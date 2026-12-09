@@ -49,6 +49,14 @@ internal static class SettingsValidator
 	{
 		var errors = new Errors();
 		floors = [];
+
+		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		if (!Enum.IsDefined(request.Method))
+		{
+			errors.Add("method", "Must be percentMax, hrr or garmin.");
+			return errors.ToDictionary();
+		}
+
 		if (request.MaxHrBpm <= 0)
 		{
 			errors.Add("maxHrBpm", "Must be positive.");
@@ -85,8 +93,19 @@ internal static class SettingsValidator
 		return errors.ToDictionary();
 	}
 
-	private static void ValidateRule(RunClassificationRule rule, string path, HashSet<string> seen, Errors errors)
+	private static void ValidateRule(RunClassificationRule? rule, string path, HashSet<string> seen, Errors errors)
 	{
+		if (rule is null)
+		{
+			errors.Add(path, "Must not be null.");
+			return;
+		}
+
+		if (!Enum.IsDefined(rule.WorkoutType))
+		{
+			errors.Add($"{path}.workoutType", "Is not a known workout type.");
+		}
+
 		if (string.IsNullOrWhiteSpace(rule.Name))
 		{
 			errors.Add($"{path}.name", "Must not be empty.");

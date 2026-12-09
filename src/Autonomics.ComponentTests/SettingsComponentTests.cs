@@ -154,6 +154,8 @@ public sealed class SettingsComponentTests
 	[InlineData("distanceRange")]
 	[InlineData("durationRange")]
 	[InlineData("elevationRange")]
+	[InlineData("workoutTypeNumber")]
+	[InlineData("nullRule")]
 	public async Task PutSettingsShouldRejectInvalidBodiesAsync(string defect)
 	{
 		// Arrange
@@ -243,6 +245,8 @@ public sealed class SettingsComponentTests
 	[InlineData("restingNotBelowMax")]
 	[InlineData("floorZero")]
 	[InlineData("unknownMethod")]
+	[InlineData("numericMethod")]
+	[InlineData("numericMethodWithFloors")]
 	[InlineData("missingMaxHr")]
 	public async Task PostHrZonesShouldRejectInvalidProfilesAsync(string defect)
 	{
@@ -280,6 +284,23 @@ public sealed class SettingsComponentTests
 		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
 		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
 		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.Count.ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task PostHrZonesShouldAcceptTheTopFloorEqualToTheMaximumAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = Profile("2017-01-01", "garmin", 190, 50);
+		SetFloors(body, 100, 120, 140, 160, 190);
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		(await ReadAsync(response))["z5Floor"]!.GetValue<int>().ShouldBe(190);
 	}
 
 	[Fact]
@@ -355,6 +376,12 @@ public sealed class SettingsComponentTests
 				rule["minDurationS"] = 600;
 				rule["maxDurationS"] = 300;
 				break;
+			case "workoutTypeNumber":
+				rule["workoutType"] = 99;
+				break;
+			case "nullRule":
+				rules.Add(null);
+				break;
 			case "elevationRange":
 				rule["minElevationGainMPerKm"] = 30;
 				rule["maxElevationGainMPerKm"] = 10;
@@ -413,6 +440,13 @@ public sealed class SettingsComponentTests
 				break;
 			case "unknownMethod":
 				body["method"] = "magic";
+				break;
+			case "numericMethod":
+				body["method"] = 7;
+				break;
+			case "numericMethodWithFloors":
+				body["method"] = 7;
+				SetFloors(body, 100, 120, 140, 160, 180);
 				break;
 			case "missingMaxHr":
 				body.Remove("maxHrBpm");
