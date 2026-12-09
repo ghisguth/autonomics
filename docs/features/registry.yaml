@@ -95,6 +95,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-08T22:42-08:00
   brief: docs/features/briefs/M0.4.md
+  rejections: {work: 1}
 - id: M0.5
   milestone: M0
   title: 'Seeder: db-seed loads the raw archive into the main database'
