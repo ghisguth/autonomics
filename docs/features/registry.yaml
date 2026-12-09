@@ -1,0 +1,143 @@
+# Autonomics task registry: THE single source of sequence and status (docs/features/README.md).
+#
+# Read it with make status-short | status | order | next | show ID=...; write it only through tools/arg.py and the
+# make targets (start-task, end-task, start-batch, end-batch), which commit their own files. `make check` lints it.
+#
+# caps:       inProgress (work units at once; a fix group counts once), batchTasks, groupMax (fix group size),
+#             workNoGo (falsifier `work` NO-GOs before a task stops), testsNoGo (`tests` NO-GOs before asking the user)
+# milestones: id M<n>, name, exit (the condition arg-review checks for MILESTONE-DONE), status open|done, closedAt,
+#             evidence (the review that closed it). M0-M3 are v1; M4 is the post-v1 backlog.
+# batches:    id B<nnn>, milestone, status open|closed, base, tasks (in run order), openedAt, closedAt, review,
+#             verdict CONTINUE|MILESTONE-DONE|ASK, proposal (the next batch, read by make start-batch)
+# tasks:      id <milestone>.<n>, milestone, title, tier T0|T1|T2 (AGENTS.md "Tiers"; only ever raised),
+#             kind feature|fix|infra|docs|process|bootstrap, status backlog|ready|in-progress|done|blocked|failed|
+#             cancelled, depends_on, brief, report, batch, group (a fix group's ids), commits, startedAt, doneAt,
+#             falsifierGoSha, rejections {work, tests}, notes (feature ids from docs/PROJECT.md, decisions, pointers).
+#             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
+
+caps: {inProgress: 1, batchTasks: 8, groupMax: 4, workNoGo: 3, testsNoGo: 4}
+milestones:
+- {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
+    import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point
+    (a second round-trip is byte-identical); a backup restored into autonomics-restore-check on prodserver; the app serves on
+    https://autonomics.example/autonomics/.', status: open}
+- {id: M1, name: Analytics & report UX, exit: 'The dashboard on both clusters shows every M1 view from seeded data; the
+    POC parity check passes for the 2026-08-14 to 2026-11-18 report on the listed metrics, every difference explained
+    (a POC bug or a deliberate change).', status: open}
+- {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without manual
+    help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores Connected
+    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: open}
+- {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green;
+    the sync-health alert fires in a drill., status: open}
+- {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
+    reason and the user approves.', status: open}
+batches: []
+tasks:
+- id: M0.1
+  milestone: M0
+  title: Repository, configs, agent workflow, docs and the gates (bootstrap)
+  tier: T2
+  kind: bootstrap
+  status: done
+  depends_on: []
+  report: docs/features/reports/M0.1.md
+  doneAt: 2026-12-08T00:00-08:00
+  notes: 'F-001. Bootstrap phases A-C and F: configs, skills and agents for three harnesses, architecture and infra docs,
+    tools/check.py and tools/arg.py. Report: docs/features/reports/M0.1.md.'
+- id: M0.2
+  milestone: M0
+  title: Stub services, database migrations, deploy and backup CronJob (bootstrap)
+  tier: T2
+  kind: bootstrap
+  status: done
+  depends_on: [M0.1]
+  report: docs/features/reports/M0.2.md
+  doneAt: 2026-12-08T00:00-08:00
+  notes: 'F-002, F-007 (backup half). Bootstrap phases D-E: API + SPA + libraries + tests, Seeder and MockGarmin stubs,
+    dbmate migrations, manifests, skaffold, deploy/e2e/smoke scripts. Report: docs/features/reports/M0.2.md.'
+- id: M0.3
+  milestone: M0
+  title: Raw landing schema (daily, activity, profile, FitIndex uploads, FIT blobs) and EF mappings
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.2]
+  notes: F-003. dbmate migrations for garmin_daily_raw, garmin_activity_raw, garmin_profile_raw, fitindex_uploads (main)
+    and activity_fit_blobs columns (blobs) exactly as docs/architecture/DATA-MODEL.md; EF entities map them, never migrate.
+    Payloads stay verbatim jsonb/bytea; keys and uniqueness per DATA-MODEL.
+- id: M0.4
+  milestone: M0
+  title: make data-import / data-export between the POC archive and data/ (Python)
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.2]
+  notes: 'F-004. tools/data_archive.py (stdlib): copy the source files only (metrics JSON, activity zips + meta, FitIndex
+    CSVs, profile JSONs; no derived CSVs, no tokens) per docs/infra/DATA.md; FORCE=1 to overwrite a non-empty data/; export
+    is the inverse and refuses to clobber newer files. Replaces the Makefile stubs.'
+- id: M0.5
+  milestone: M0
+  title: 'Seeder: db-seed loads the raw archive into the main database'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.3, M0.4]
+  notes: 'F-005. tools/Autonomics.Seeder seed: counted progress, before/after table per raw table, idempotent (re-run
+    inserts nothing), --dry-run. Component tests against a seeded test database (Testcontainers or the local Postgres,
+    decided in the brief).'
+- id: M0.6
+  milestone: M0
+  title: 'Seeder: blob-seed loads FIT zips with sha256 into the blob database'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.3, M0.4]
+  notes: F-005. activity_fit_blobs keyed by activity id, sha256 of the zip bytes, verbatim content; idempotent; before/after
+    table.
+- id: M0.7
+  milestone: M0
+  title: 'Seeder: db-sync and blob-sync write the databases back to data/ as a fixed point'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.5, M0.6]
+  notes: 'F-005. Round-trip rule in DATA-MODEL.md (jsonb key order and number formatting): import -> sync -> import ->
+    sync leaves data/ byte-identical; a test proves the fixed point on samples. Replaces the Makefile stubs.'
+- id: M0.8
+  milestone: M0
+  title: Scrubbed samples under resources/samples/ and a PII check on committed data
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.4]
+  notes: F-006. One scrubbed payload per daily/activity/profile endpoint and a small FIT file, generated by a script from
+    data/ with the redaction rules; check.py fails on unscrubbed fields (names, e-mail, GPS, device serials) in resources/samples/.
+    These samples feed MockGarmin (M2.2) and the tests.
+- id: M0.9
+  milestone: M0
+  title: Postgres password into a Secret on both clusters
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: [M0.2]
+  notes: The stub uses postgres/postgres. A generated password in a Secret (make target, never printed), read by the app,
+    migrations, backup CronJob and restore pod; local data targets read it via kubectl. docs/infra/SECRETS.md.
+- id: M0.10
+  milestone: M0
+  title: Restore drill on prodserver into autonomics-restore-check
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: [M0.11]
+  notes: F-007. Needs the user's go-ahead (production). make db-backup, make db-restore DUMP=... into the scratch database,
+    row counts compared with the live database; evidence in the report; docs/infra/BACKUP-RESTORE.md updated with the
+    real timings.
+- id: M0.11
+  milestone: M0
+  title: First production deploy and seed on prodserver
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: [M0.7, M0.9]
+  notes: Needs the user's go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
+    db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/.
