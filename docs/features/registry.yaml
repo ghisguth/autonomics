@@ -470,13 +470,15 @@ tasks:
   title: 'SPA: executive summary and weekly rollups'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.8, M1.12]
   notes: 'F-106 UI. The first task that draws a chart decides the chart library (decision for the user in its brief).
     [2026-12-09 note] Chart library decided (user, 2026-12-09): Recharts v3, wrapped in src/components/charts/ so pages
     never import recharts directly (frontend-ux section 4). The brief does not ask again; M1.14 adds the dependency and
     the wrapper.'
   batch: B001
+  startedAt: 2026-12-09T14:28-08:00
+  brief: docs/features/briefs/M1.14.md
 - id: M1.15
   milestone: M1
   title: 'SPA: like-for-like runs'
