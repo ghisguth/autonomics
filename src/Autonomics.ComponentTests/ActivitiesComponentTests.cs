@@ -184,6 +184,27 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ActivitiesShouldRefuseAWorkoutTypeThatIsNotAWireNameAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, RunId);
+		using var response = await PostAsync(client, """{"scope":"activities"}""");
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("UPDATE activities SET workout_type = 'long_z2'", source);
+
+		// Act
+		var failure = await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		failure.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
+	}
+
+	[Fact]
 	public async Task ReprocessActivitiesTwiceShouldGiveIdenticalRowsAsync()
 	{
 		// Arrange
