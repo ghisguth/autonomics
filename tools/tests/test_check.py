@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import struct
 import subprocess
 import unittest
 import zipfile
@@ -374,6 +375,28 @@ class SamplesZipTest(CtxCase):
             with open(path, "wb") as f:
                 f.write(secret + raw if case == "prefix" else raw + secret if case == "suffix" else raw)
             self.write("%s%s_meta.json" % (self.DIR, self.ZIP_ID), "{}")
+            found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+            self.assertEqual([(p, r.split(":")[0]) for _, p, r in found], [("$", "zip")], case)
+            self.assertNotIn("corp", repr(found))
+
+    def test_a_string_between_the_data_and_the_directory_or_in_a_local_extra_field_fails(self):
+        path = os.path.join(self.repo, self.DIR, self.ZIP_ID + ".zip")
+        secret = b"who" + b"@corp.com"
+        self.put_zip()
+        with open(path, "rb") as f:
+            base = f.read()
+        start = zipfile.ZipFile(path).start_dir
+        name = len(self.ZIP_ID + "_ACTIVITY.fit")
+        extra = struct.pack("<HH", 0xCAFE, len(secret)) + secret
+        local = bytearray(base[:30])
+        struct.pack_into("<H", local, 28, len(extra))
+        cases = {"gap": base[:start] + secret + base[start:],
+                 "local extra": bytes(local) + base[30:30 + name] + extra + base[30 + name:]}
+        for case, original in cases.items():
+            raw = bytearray(original)
+            struct.pack_into("<I", raw, raw.rfind(b"PK\x05\x06") + 16, start + len(secret if case == "gap" else extra))
+            with open(path, "wb") as f:
+                f.write(raw)
             found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
             self.assertEqual([(p, r.split(":")[0]) for _, p, r in found], [("$", "zip")], case)
             self.assertNotIn("corp", repr(found))

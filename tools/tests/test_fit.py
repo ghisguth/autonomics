@@ -192,6 +192,25 @@ class ScrubTest(unittest.TestCase):
         self.assertEqual(clean[b.found[2][2]:b.found[2][2] + 2], (77).to_bytes(2, "little"))
         self.assertEqual(fit.unclean(b.build()), [(20, 3), (20, 5)])
 
+    def test_a_kept_number_written_as_an_array_is_not_kept_except_in_time_in_zone(self):
+        b = FitBuilder()
+        b.define(0, 20, [(5, 24, 6), (6, 2, 4)])
+        b.data(0, [b"secret-text-in-array-ok!", 77])
+        b.define(1, 216, [(2, 8, 6)])
+        b.data(1, [bytes(range(1, 9))])
+        data = b.build()
+        clean = fit.scrub(data)
+        self.assertNotIn(b"secret", clean)
+        self.assertIn(bytes(range(1, 9)), clean)
+        self.assertEqual(fit.unclean(data), [(20, 5)])
+
+    def test_a_sets_exercise_category_arrays_are_kept(self):
+        b = FitBuilder()
+        b.define(0, 225, [(7, 6, 4), (8, 6, 4), (3, 2, 4)])
+        b.data(0, [bytes([1, 0, 2, 0, 3, 0]), bytes([4, 0, 5, 0, 6, 0]), 10])
+        self.assertEqual(fit.scrub(b.build()), b.build())
+        self.assertEqual(fit.unclean(b.build()), [])
+
     def test_unclean_names_message_and_field_never_a_value(self):
         data, _ = invented(dev=True)
         found = fit.unclean(data)

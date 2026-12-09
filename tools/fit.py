@@ -40,6 +40,8 @@ KEEP = {
     312: frozenset((0, 1, 2, 3, 4, 9, 13, 14, 25, 26, 27, 28, 74, 78, 110, 254)),
     313: frozenset((0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 65, 77, 254)),
 }
+# kept fields that are arrays on purpose: the zone times of time_in_zone, the exercise category and subtype of a set
+ARRAYS = {216: KEEP[216], 225: frozenset((7, 8))}
 
 
 class FitError(Exception):
@@ -184,10 +186,16 @@ def blank(field, big):
     return invalid.to_bytes(element, "big" if big else "little") * (field.size // element)
 
 
+def kept(message, field):
+    """True for a field on the keep-list that is one number: no string, byte or array (ARRAYS excepted)."""
+    if field.number not in KEEP.get(message.number, ()) or field.base in TEXT_TYPES:
+        return False
+    return field.number in ARRAYS.get(message.number, ()) or field.size == BASE_TYPES[field.base][0]
+
+
 def dropped(message):
-    """The fields of a message that are not on the keep-list; a string or byte field is never kept."""
-    keep = KEEP.get(message.number, ())
-    return [field for field in message.fields if field.number not in keep or field.base in TEXT_TYPES]
+    """The fields of a message that are not kept."""
+    return [field for field in message.fields if not kept(message, field)]
 
 
 def scrub(data):

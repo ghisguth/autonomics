@@ -30,6 +30,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -1160,14 +1161,21 @@ def zip_name_findings(zip_id, names):
     return found
 
 
+def local_extra(archive, info):
+    """The length of the extra field in the local header of a zip entry."""
+    archive.fp.seek(info.header_offset + 28)
+    return struct.unpack("<H", archive.fp.read(2))[0]
+
+
 def zip_extra_findings(archive, size):
     """(path, rule) pairs for zip bytes a scrub would not write: comments, extra fields, bytes outside the entries."""
     infos = archive.infolist()
     central = sum(46 + len(i.filename.encode()) + len(i.extra) + len(i.comment) for i in infos)
-    expected = archive.start_dir + central + 22 + len(archive.comment)
-    if archive.comment or any(i.comment or i.extra or i.header_offset for i in infos) or size != expected:
-        return [("$", "zip: a comment, an extra field or bytes outside the entries")]
-    return []
+    entries = sum(30 + len(i.filename.encode()) + i.compress_size for i in infos)
+    clean = not archive.comment and size == archive.start_dir + central + 22 and archive.start_dir == entries
+    clean = clean and all(not (i.comment or i.extra or i.header_offset or i.flag_bits & 8 or local_extra(archive, i))
+                          for i in infos)
+    return [] if clean else [("$", "zip: a comment, an extra field or bytes outside the entries")]
 
 
 def zip_findings(full):
