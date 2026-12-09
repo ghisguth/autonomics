@@ -6,6 +6,7 @@ using Autonomics.Seeder.HostedServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Autonomics.Seeder.ComponentTests;
@@ -21,6 +22,9 @@ public sealed partial record SeedRun(int ExitCode, string Output)
 	public static async Task<SeedRun> ExecuteCommandAsync(string command, string connection, string dataRoot, FakeTimeProvider time, params string[] extraArguments)
 	{
 		var builder = SeederHostBuilderFactory.Create([command, "--data", dataRoot, "--connection", connection, .. extraArguments]);
+
+		// The host's console logger would print an expected failure ("Seeder failed ... Connection refused") into the test run's output on a green run, which reads like a flake; the outcome is asserted from the exit code and the rich console.
+		builder.Logging.ClearProviders();
 		var output = new StringWriter();
 		builder.Services.RemoveAll<IRichConsole>();
 		builder.Services.AddSingleton<IRichConsole>(new RichConsole(output));
