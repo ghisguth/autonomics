@@ -3,6 +3,7 @@ using System;
 using Autonomics.Console;
 using Autonomics.Seeder.Commands;
 using Autonomics.Seeder.Options;
+using Autonomics.Seeder.Seeding;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,11 +33,17 @@ public static class SeederHostBuilderFactory
 		builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
 
 		builder.Services.AddSingleton<IRichConsole, RichConsole>();
+		builder.Services.AddSingleton(TimeProvider.System);
 
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SeedCommand("seed", sp.GetRequiredService<IRichConsole>(), sp.GetRequiredService<IOptions<SeederOptions>>()));
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SeedCommand("blobs-seed", sp.GetRequiredService<IRichConsole>(), sp.GetRequiredService<IOptions<SeederOptions>>()));
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("sync", sp.GetRequiredService<IRichConsole>()));
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("blobs-sync", sp.GetRequiredService<IRichConsole>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SeedCommand(
+			"seed",
+			[new DailyPayloadTable(), new ActivityTable(), new ProfilePayloadTable(), new FitIndexTable()],
+			sp.GetRequiredService<IRichConsole>(),
+			sp.GetRequiredService<IOptions<SeederOptions>>(),
+			sp.GetRequiredService<TimeProvider>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("blobs-seed", "M0.6", sp.GetRequiredService<IRichConsole>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("sync", "M0.7", sp.GetRequiredService<IRichConsole>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("blobs-sync", "M0.7", sp.GetRequiredService<IRichConsole>()));
 
 		builder.Services.AddSingleton<SeederHostedService>();
 		builder.Services.AddHostedService(sp => sp.GetRequiredService<SeederHostedService>());
