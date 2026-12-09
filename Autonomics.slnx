@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Autonomics.Testing/Autonomics.Testing.csproj" />
+  </Folder>
+</Solution>
