@@ -128,6 +128,34 @@ public sealed class StrengthProgressionTests
 	}
 
 	[Fact]
+	public void CalculateShouldFollowSessionOrderForAFallingLift()
+	{
+		// Arrange
+		var sessions = Weighted("Press", 40m, 38m, 36m, 34m, 32m, 30m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		(exercise.FirstThirdKg, exercise.LastThirdKg, exercise.DeltaKg).ShouldBe((39m, 31m, -8m));
+	}
+
+	[Theory]
+	[InlineData(135.0, false)]
+	[InlineData(135.1, true)]
+	public void CalculateShouldFlagOnlyBeyondTheBound(double last, bool expected)
+	{
+		// Arrange: MAD 0, median 100, so the bound is the 35 kg floor.
+		var sessions = Weighted("Row", 100m, 100m, 100m, 100m, (decimal)last);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells[4].Outlier.ShouldBe(expected);
+	}
+
+	[Fact]
 	public void CalculateShouldTakeTheMedianOfAWindowOfEvenSize()
 	{
 		// Arrange: 6 cells, windows of 2: median(10, 11) = 10.5, median(15, 16) = 15.5.
