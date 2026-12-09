@@ -136,17 +136,7 @@ public sealed partial class SchemaMappingTests
 					}
 
 					var words = item.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-					var type = new List<string>();
-					foreach (var word in words.Skip(1))
-					{
-						if (ConstraintKeywords.Contains(word.ToUpperInvariant()))
-						{
-							break;
-						}
-
-						type.Add(word);
-					}
-
+					var type = ColumnType(words);
 					var inlineKey = item.Contains("PRIMARY KEY", StringComparison.OrdinalIgnoreCase);
 					var notNull = inlineKey || item.Contains("NOT NULL", StringComparison.OrdinalIgnoreCase);
 					if (inlineKey)
@@ -154,7 +144,7 @@ public sealed partial class SchemaMappingTests
 						key.Add(words[0]);
 					}
 
-					columns.Add($"{table}.{words[0]} {NormalizeType(string.Join(' ', type))} {(notNull ? "not null" : "null")}");
+					columns.Add($"{table}.{words[0]} {NormalizeType(type)} {(notNull ? "not null" : "null")}");
 				}
 
 				// A table-level PRIMARY KEY (a, b) makes its columns not null.
@@ -172,11 +162,20 @@ public sealed partial class SchemaMappingTests
 				result.AddRange(columns);
 				result.Add($"{table} pk({string.Join(',', key.Order(StringComparer.Ordinal))})");
 			}
+
+			foreach (Match added in AddColumnRegex().Matches(StripComments(up)))
+			{
+				var words = added.Groups[2].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+				var notNull = added.Groups[2].Value.Contains("NOT NULL", StringComparison.OrdinalIgnoreCase);
+				result.Add($"{added.Groups[1].Value}.{words[0]} {NormalizeType(ColumnType(words))} {(notNull ? "not null" : "null")}");
+			}
 		}
 
 		result.Sort(StringComparer.Ordinal);
 		return result;
 	}
+
+	private static string ColumnType(string[] words) => string.Join(' ', words.Skip(1).TakeWhile(w => !ConstraintKeywords.Contains(w.ToUpperInvariant())));
 
 	private static string NormalizeType(string type)
 	{
@@ -264,6 +263,9 @@ public sealed partial class SchemaMappingTests
 
 	[GeneratedRegex(@"CREATE\s+TABLE\s+(\w+)\s*\(", RegexOptions.IgnoreCase)]
 	private static partial Regex CreateTableRegex();
+
+	[GeneratedRegex(@"ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+([^;]+);", RegexOptions.IgnoreCase)]
+	private static partial Regex AddColumnRegex();
 
 	[GeneratedRegex(@"^PRIMARY\s+KEY\s*\(([^)]*)\)", RegexOptions.IgnoreCase)]
 	private static partial Regex TablePrimaryKeyRegex();
