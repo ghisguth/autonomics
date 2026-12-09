@@ -26,7 +26,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | Method | Route | Status | Purpose |
 | :-- | :-- | :-- | :-- |
 | GET | `/api/status` | exists | app name, version, environment, UTC time, database reachability (`StatusResponse`) |
-| POST | `/api/internal/sync/garmin` | exists (stub) | CronJob entry: today logs and records a `sync_runs` row with status `stub`; M2: runs the sync, `202` with the run id |
+| POST | `/api/internal/sync/garmin` | exists (stub) | CronJob entry: today logs and records a `sync_runs` row with status `stub`; M2: runs the sync, `202` with the run id; when Garmin auth is not `Connected` it answers `202 { status: "skipped_auth_expired" }` and records a `skipped` run, so expired tokens never fail the CronJob Jobs; `401` stays for a missing or wrong internal token |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`) |
 | GET | `/api/sync/status` | planned M1 (stub) / M2 | auth status, last successful sync, next scheduled run — drives the banner |
 | POST | `/api/sync/garmin` | planned M2 | "Sync now" from the SPA (`trigger = manual`); `409` while a sync runs, `423` when auth is not `Connected` |
@@ -35,7 +35,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | Method | Route | Purpose |
 | :-- | :-- | :-- |
 | POST | `/api/auth/garmin/login` | body `{ password }` (the e-mail comes from the `garmin-identity` Secret); returns `{ status: "Connected" }` or `{ mfaRequired: true, challengeId }`. The password is used once and never stored or logged |
-| POST | `/api/auth/garmin/mfa` | body `{ challengeId, code }`; completes OAuth1 → OAuth2, stores encrypted tokens, sets `Connected`, starts a catch-up sync |
+| POST | `/api/auth/garmin/mfa` | body `{ challengeId, code }`; completes the login through the pluggable provider (the M2.1 spike decides it), stores the encrypted DI-OAuth2 tokens, sets `Connected`, starts a catch-up sync |
 
 ## 5. Data input — planned
 | Method | Route | Milestone | Purpose |

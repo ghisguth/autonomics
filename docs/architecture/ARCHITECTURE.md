@@ -57,7 +57,8 @@ network: it receives rows and returns rows, which keeps it unit-testable and ide
 ### 3.1 Scheduled sync
 1. CronJob (Pacific schedule) → `POST /autonomics/api/internal/sync/garmin` with `X-Autonomics-Token`.
 2. `SyncService` takes the single sync lock; if `garmin_auth_state.status != Connected` it records a `skipped` row in
-   `sync_runs` and returns `202` without contacting Garmin.
+   `sync_runs` and returns `202 { status: "skipped_auth_expired" }` without contacting Garmin (the CronJob Job
+   never fails on expired tokens; `401` is only for a bad internal token).
 3. Refresh the OAuth2 token if needed; a `401/403` or failed refresh flips status to `Expired`, records `last_error`,
    and stops (the next ticks short-circuit at step 2).
 4. Fetch the daily endpoints for the window (first run of the day: 7 days; other runs: today and yesterday) and upsert
@@ -68,8 +69,9 @@ network: it receives rows and returns rows, which keeps it unit-testable and ide
 ### 3.2 Re-auth with MFA
 `GET /api/sync/status` drives the banner. `POST /api/auth/garmin/login` (password used once, never stored) either
 completes and stores encrypted tokens, or parks the in-flight SSO state in a 5-minute in-memory cache and returns
-`{ mfaRequired, challengeId }`; `POST /api/auth/garmin/mfa` completes the OAuth1 → OAuth2 exchange, sets `Connected`
-and starts a catch-up sync. Details in [GARMIN.md](GARMIN.md).
+`{ mfaRequired, challengeId }`; `POST /api/auth/garmin/mfa` completes the login through the pluggable provider
+(the M2.1 spike decides it; a manual token import in the modal is a spike option), stores the DI-OAuth2 tokens, sets
+`Connected` and starts a catch-up sync. Details in [GARMIN.md](GARMIN.md).
 
 ### 3.3 Reprocess
 `POST /api/reprocess` (or the seeder after an import) streams raw rows and FIT blobs through the projectors and
@@ -109,4 +111,6 @@ dbmate migration Jobs → deploy → `skaffold verify` (end-to-end tests in-clus
 ## 7. Security
 LAN-only; TLS terminated at Traefik with the shared certificates. SPA routes are open on the LAN; internal routes
 (`/api/internal/**`) need `X-Autonomics-Token` and reject when the token is unset in Production. The Garmin password is
-never persisted or logged; tokens are encrypted at rest; no personal data in git.
+never persisted or logged; request bodies of `/api/auth/garmin/**` are never logged (no HTTP body logging, no
+password or MFA code in traces or spans) and those routes are served on `websecure` only, with no plain-HTTP route;
+tokens are encrypted at rest; no personal data in git.

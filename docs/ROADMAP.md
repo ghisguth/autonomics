@@ -66,8 +66,9 @@ change).
 **Goal.** Data stays current without the user: scheduled syncs on prodserver, a clear banner and an in-app re-auth (with MFA)
 when tokens expire, and a full re-projection from stored blobs.
 
-**Scope, in dependency order.** Full MockGarmin (SSO, OAuth, MFA, endpoints, FIT) → SSO + MFA + OAuth1 → OAuth2 →
-Data Protection key storage (decision: Secret/PV or database, and backup coverage) → encrypted `garmin_auth_state` →
+**Scope, in dependency order.** Full MockGarmin (SSO, OAuth, MFA, endpoints, FIT) →
+DI-OAuth2 token auth with a pluggable login provider (the M2.1 spike decides it and any manual token import) → Data
+Protection key storage (decision: Secret/PV or database, and backup coverage) → encrypted `garmin_auth_state` →
 Connect API client → sync service (rolling window, incremental activities, `sync_runs`, short-circuit) → auth API +
 banner + modal + "Sync now" → CronJobs call the real internal sync (locally against MockGarmin) → full reprocess from
 blobs → live verification on prodserver.

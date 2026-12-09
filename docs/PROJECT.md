@@ -82,8 +82,10 @@ Feature ids are stable; the registry tasks that build them name them in their no
 
 ### v1 — M2 Garmin sync, reprocess and cron
 - **F-201 Mock Garmin** — local stand-in for Garmin SSO, OAuth, MFA, Connect endpoints and FIT downloads.
-- **F-202 Garmin auth** — pure C# SSO + MFA + OAuth1 → OAuth2 (a port of `garth`), tokens encrypted at rest, status
-  machine `Connected | Expired | MfaPending | Failed`.
+- **F-202 Garmin auth** — DI-OAuth2 access and refresh tokens (reference: `garminconnect` 0.3.3, not `garth`),
+  encrypted at rest; the initial login is a pluggable provider whose implementation the M2.1 spike decides (a manual
+  token import in the re-auth modal is an option the spike decides); status machine
+  `Connected | Expired | MfaPending | Failed`.
 - **F-203 Garmin Connect client** — the 20 daily endpoints, activity list and FIT download, profile endpoints.
 - **F-204 Sync** — scheduled (Pacific time, quiet 23:00–05:00) and on demand; rolling re-fetch window for daily data,
   incremental activities, `sync_runs` history, short-circuit when auth is not `Connected`.

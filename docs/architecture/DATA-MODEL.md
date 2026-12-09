@@ -110,9 +110,10 @@ Versioned: `id`, `valid_from` (date), `max_hr_bpm`, `resting_hr_bpm`, `method` (
 `z1_floor` … `z5_floor` (bpm), `note`. An activity uses the profile valid on its date; history is never rewritten.
 
 ### `garmin_auth_state` — planned (M2)
-Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), `oauth1_token`, `oauth1_secret`,
-`oauth2_access`, `oauth2_refresh` (all encrypted with ASP.NET Core Data Protection), `oauth2_expires_at`,
-`refresh_expires_at`, `last_error`, `updated_at`.
+Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), the DI-OAuth2 token set:
+`access_token`, `refresh_token` (both encrypted with ASP.NET Core Data Protection), `access_expires_at`,
+`refresh_expires_at`, `client_id`; an optional legacy OAuth1 pair `oauth1_token`, `oauth1_secret` (encrypted, only if
+the login flow the M2.1 spike picks needs it); `last_error`, `updated_at`.
 
 ### `sync_runs` — exists (final shape; written by the stub today)
 | Column | Type | Notes |
@@ -131,7 +132,8 @@ Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), `oauth
 `jsonb` normalises key order and whitespace, so the original bytes of a POC file are not reproducible. The contract is
 a **fixed point**: files written by `db-sync` are canonical (the jsonb key order, 4-space indent, LF, one trailing
 newline); seeding them and syncing again yields byte-identical files. FIT zips and FitIndex CSVs are stored as bytes
-and round-trip exactly.
+and round-trip exactly. `db-sync` and `blob-sync` round-trip only the raw landing layer (and the blob database),
+never derived projections, which are rebuilt by reprocess.
 
 ## 7. Migration path
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.

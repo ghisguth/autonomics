@@ -20,7 +20,9 @@ between pure C# (blueprint) and a minimal auth sidecar. It is recorded as a deci
 ## 2. Authentication and token lifecycle
 - **Credentials**: the e-mail comes from the k8s Secret `garmin-identity` (`Garmin__Email`, uploaded with
   `make garmin-secret-upload[-prod]`); the password is typed into the re-auth modal, used for one login, and never
-  stored, logged or echoed in an error.
+  stored, logged or echoed in an error. Request bodies of `/api/auth/garmin/**` are never logged (no HTTP body
+  logging, no password or MFA code in traces or spans), and those routes are served on `websecure` only, with no
+  plain-HTTP route.
 - **MFA**: when Garmin asks for a code, the in-flight SSO state (cookies, CSRF, ticket context) is parked in an
   in-memory cache for 5 minutes under a random `challengeId`; `POST /api/auth/garmin/mfa` resumes it. One replica with
   the `Recreate` strategy keeps that cache valid.
