@@ -33,3 +33,18 @@ export function formatWhole(value: number): string {
 export function plural(count: number, one: string, many: string): string {
 	return `${count} ${count === 1 ? one : many}`;
 }
+
+/** A number with thousands separators and a fixed count of decimals, `247,128.1`. */
+export function formatGrouped(value: number, digits = 1): string {
+	return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** Kilograms with their unit and grouped thousands, `267.0 kg`, `247,128.1 kg`. */
+export function formatKg(value: number, digits = 1): string {
+	return `${formatGrouped(value, digits)} kg`;
+}
+
+/** A weight change in kilograms with an explicit sign (`+4.7 kg`, `-2.0 kg`); one that rounds to zero is `0.0 kg`. */
+export function formatSignedKg(value: number, digits = 1): string {
+	return `${formatSigned(value, digits)} kg`;
+}

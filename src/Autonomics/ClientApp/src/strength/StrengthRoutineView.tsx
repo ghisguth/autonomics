@@ -1,0 +1,192 @@
+import { AlertTriangle } from "lucide-react";
+import { useId } from "react";
+import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
+import { Value } from "../components/Value";
+import { formatDecimal, formatGrouped, formatKg, formatSignedKg, formatWhole, plural } from "../format/number";
+import { formatDurationHm, formatMonthDay, formatShortDay } from "../format/time";
+
+const ZEBRA_ABOVE_SESSIONS = 10;
+const noData = "No data";
+const outlierTitle = "Flagged outlier (excluded from delta)";
+
+const th = "bg-surface sticky top-0 px-3 py-2 font-medium whitespace-nowrap text-secondary";
+
+/** A number or a dash saying there is no data. */
+const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={noData} />;
+
+function Duration({ session }: { session: StrengthSessionDto }) {
+	const seconds = session.movingS ?? session.durationS;
+	if (seconds === null) {
+		return <Value value={null} format={formatDurationHm} missing={noData} />;
+	}
+
+	const timer = session.movingS !== null && session.durationS !== null && session.durationS !== session.movingS ? `Timer ${formatDurationHm(session.durationS)}` : undefined;
+	return <span title={timer}>{formatDurationHm(seconds)}</span>;
+}
+
+function SessionTable({ routine }: { routine: StrengthRoutineDto }) {
+	const zebra = routine.sessions.length > ZEBRA_ABOVE_SESSIONS;
+	const headings = ["Duration", "Sets", "Reps", "Tonnage (kg)", "Avg HR", "Max HR", "Anaer TE", "Load"];
+	return (
+		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
+			<table aria-label={`${routine.routine} sessions`} className="w-full text-sm">
+				<thead>
+					<tr>
+						<th scope="col" className={`${th} text-left`}>
+							Date
+						</th>
+						{headings.map((heading) => (
+							<th key={heading} scope="col" className={`${th} text-right`}>
+								{heading}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{routine.sessions.map((session) => (
+						<tr key={session.activityId} className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
+							<td className="px-3 py-2 text-left whitespace-nowrap">{formatShortDay(session.date)}</td>
+							{[
+								<Duration key="duration" session={session} />,
+								num(session.sets, formatWhole),
+								num(session.reps, formatWhole),
+								num(session.tonnageKg, formatGrouped),
+								num(session.avgHrBpm, formatWhole),
+								num(session.maxHrBpm, formatWhole),
+								num(session.anaerobicTe, formatDecimal),
+								num(session.trainingLoad, formatDecimal),
+							].map((content, index) => (
+								<td key={headings[index]} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+									{content}
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/** Column headers by session: `MM-DD`, with `#1`, `#2` when several sessions share a day. */
+function columnLabels(sessions: readonly StrengthSessionDto[]): Map<number, string> {
+	return new Map(
+		sessions.map((session) => {
+			const sameDay = sessions.filter((other) => other.date === session.date);
+			const label = formatMonthDay(session.date);
+			return [session.activityId, sameDay.length > 1 ? `${label} #${sameDay.indexOf(session) + 1}` : label];
+		}),
+	);
+}
+
+function MatrixCell({ cell }: { cell: StrengthCellDto | undefined }) {
+	if (cell === undefined || !cell.performed) {
+		return (
+			<td className="text-faint px-3 py-2 text-right whitespace-nowrap">
+				<span title="Not performed">—</span>
+			</td>
+		);
+	}
+
+	if (cell.maxWeightKg === null) {
+		return (
+			<td className="px-3 py-2 text-right whitespace-nowrap">
+				<span className="text-muted" title="Bodyweight">
+					BW
+				</span>
+			</td>
+		);
+	}
+
+	const volume = cell.volumeKg === null ? undefined : `Volume ${formatKg(cell.volumeKg)}`;
+	return (
+		<td title={volume} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+			{cell.outlier ? (
+				<span className="text-caution inline-flex items-center justify-end gap-1" title={outlierTitle}>
+					<AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+					<span className="sr-only">Flagged outlier</span>
+					{formatDecimal(cell.maxWeightKg)}
+				</span>
+			) : (
+				formatDecimal(cell.maxWeightKg)
+			)}
+		</td>
+	);
+}
+
+/** The colour of a change, from the value as shown: a change that rounds to zero is neutral. */
+function deltaTone(value: number): string {
+	const shown = Number(formatDecimal(value));
+	return shown > 0 ? "text-good" : shown < 0 ? "text-bad" : "text-muted";
+}
+
+function DeltaCell({ exercise }: { exercise: StrengthExerciseDto }) {
+	const { deltaKg, firstThirdKg, lastThirdKg } = exercise;
+	return (
+		<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+			{deltaKg === null || firstThirdKg === null || lastThirdKg === null ? (
+				<Value value={null} format={formatSignedKg} missing="Fewer than 2 non-outlier weighted sessions" />
+			) : (
+				<span className={`font-medium ${deltaTone(deltaKg)}`} title={`${formatKg(firstThirdKg)} → ${formatKg(lastThirdKg)}`}>
+					{formatSignedKg(deltaKg)}
+				</span>
+			)}
+		</td>
+	);
+}
+
+function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
+	if (routine.exercises.length === 0) {
+		return <p className="border-hairline bg-surface text-muted rounded-lg border p-4 text-sm">No tracked strength exercises in this routine</p>;
+	}
+
+	const labels = columnLabels(routine.sessions);
+	return (
+		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
+			<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
+				<thead>
+					<tr>
+						<th scope="col" className={`${th} left-0 z-10 text-left`}>
+							Exercise
+						</th>
+						{routine.sessions.map((session) => (
+							<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
+								{labels.get(session.activityId)}
+							</th>
+						))}
+						<th scope="col" className={`${th} text-right`}>
+							Δ kg
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{routine.exercises.map((exercise) => (
+						<tr key={exercise.exercise} className="border-hairline border-t">
+							<th scope="row" className="bg-surface sticky left-0 px-3 py-2 text-left font-normal whitespace-nowrap">
+								{exercise.exercise}
+							</th>
+							{routine.sessions.map((session) => (
+								<MatrixCell key={session.activityId} cell={exercise.cells.find((cell) => cell.activityId === session.activityId)} />
+							))}
+							<DeltaCell exercise={exercise} />
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/** One routine: its sessions and the exercise-by-session max weights, with the API's outlier flags and thirds deltas. */
+export function StrengthRoutineView({ routine }: { routine: StrengthRoutineDto }) {
+	const headingId = useId();
+	return (
+		<section aria-labelledby={headingId} className="flex flex-col gap-3">
+			<h2 id={headingId} className="text-lg font-semibold">
+				{routine.routine} <span className="text-muted text-sm font-normal">{plural(routine.sessions.length, "session", "sessions")}</span>
+			</h2>
+			<SessionTable routine={routine} />
+			<ExerciseMatrix routine={routine} />
+		</section>
+	);
+}

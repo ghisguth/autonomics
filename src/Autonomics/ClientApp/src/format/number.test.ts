@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDecimal, formatKm, formatMs, formatSigned, formatWhole, plural } from "./number";
+import { formatDecimal, formatKg, formatKm, formatMs, formatSigned, formatSignedKg, formatWhole, plural } from "./number";
 
 describe("number formatters", () => {
 	it("keeps one decimal by default and rounds half away", () => {
@@ -55,5 +55,20 @@ describe("summary formatters", () => {
 	it("shows kilometres with their unit and the digits asked for", () => {
 		expect(formatKm(12.34)).toBe("12.3 km");
 		expect(formatKm(8.04, 2)).toBe("8.04 km");
+	});
+});
+
+describe("weight formatters", () => {
+	it("groups thousands and keeps one decimal with the unit", () => {
+		expect(formatKg(267)).toBe("267.0 kg");
+		expect(formatKg(247_128.1)).toBe("247,128.1 kg");
+		expect(formatKg(0)).toBe("0.0 kg");
+	});
+
+	it("signs a weight change and never shows a negative zero", () => {
+		expect(formatSignedKg(4.7)).toBe("+4.7 kg");
+		expect(formatSignedKg(-2)).toBe("-2.0 kg");
+		expect(formatSignedKg(0)).toBe("0.0 kg");
+		expect(formatSignedKg(-0.04)).toBe("0.0 kg");
 	});
 });

@@ -63,6 +63,11 @@ export function formatShortDay(day: string): string {
 	return `${month} ${date}`;
 }
 
+/** A `YYYY-MM-DD` day as `08-04`, a narrow column header, read from its parts. */
+export function formatMonthDay(day: string): string {
+	return day.slice(5);
+}
+
 /** An inclusive day range as `Aug 14–16`, `Aug 30 – Sep 5`, or with the years when they differ; read from the parts. */
 export function formatDayRange(from: string, to: string): string {
 	if (from === to) {
