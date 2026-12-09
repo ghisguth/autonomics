@@ -266,6 +266,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T07:13-08:00
   brief: docs/features/briefs/M1.3.md
+  rejections: {work: 1}
 - id: M1.4
   milestone: M1
   title: body_measurements projection and FitIndex CSV upload
