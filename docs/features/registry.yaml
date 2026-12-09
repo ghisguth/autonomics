@@ -439,7 +439,9 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M1.3, M1.6, M2.6]
-  notes: F-204. Writes raw verbatim then re-projects; short-circuits when auth is not Connected; TimeProvider.
+  notes: 'F-204. Writes raw verbatim then re-projects; short-circuits when auth is not Connected; TimeProvider. [2026-12-09
+    note] From M0.5 (364aa96): the seeder archive upsert would overwrite a source=sync raw row with older archive data;
+    the sync service (or a seeder fix) must decide precedence before M2 sync writes rows.'
   batch: B001
 - id: M2.8
   milestone: M2
