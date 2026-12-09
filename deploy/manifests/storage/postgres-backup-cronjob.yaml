@@ -1,7 +1,7 @@
 apiVersion: v1
 # Connection surface for the nightly dump. Mirrors the credentials in deploy/manifests/autonomics/config-map.yaml and
-# the Postgres Deployment; there is no Secret for the Postgres password yet.
-# TODO(M0.9): once the password moves into a Secret, drop PGPASSWORD here and use `valueFrom.secretKeyRef`.
+# the Postgres Deployment. The in-cluster default password stays on purpose (M0.9 was cancelled; LetUsCook does the
+# same), so there is no Secret for it.
 kind: ConfigMap
 metadata:
   name: postgres-backup-config
@@ -60,11 +60,6 @@ spec:
               envFrom:
                 - configMapRef:
                     name: postgres-backup-config
-              # TODO(M0.9): replace the PGPASSWORD key above with
-              #   env:
-              #     - name: PGPASSWORD
-              #       valueFrom:
-              #         secretKeyRef: { name: postgres-credentials, key: password }
               command:
                 - /bin/bash
                 - -c
