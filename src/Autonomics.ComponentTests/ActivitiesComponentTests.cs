@@ -1,0 +1,451 @@
+using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Autonomics.Storage;
+using Autonomics.Storage.Entities;
+using Autonomics.Testing;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+using Npgsql;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.ComponentTests;
+
+/// <summary>
+/// The activities and strength_sets projection end to end over the two committed sample activities: real Postgres (the shared fixture),
+/// the zips in the in-memory blob factory, HTTP in and rows out. Expected values are read from the sample files, never typed here.
+/// </summary>
+public sealed class ActivitiesComponentTests(PostgresFixture postgres)
+{
+	private const string ReprocessPath = "/autonomics/api/reprocess";
+	private const long RunId = 90000000010;
+	private const long StrengthId = 90000000011;
+
+	private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldProjectTheSamplesAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"activities"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["activityRows"]!.GetValue<int>().ShouldBe(2);
+		json["dailyWellnessRows"].ShouldBeNull();
+		var rows = await ReadActivitiesAsync(connection);
+		rows.Select(r => r.ActivityId).ShouldBe([RunId, StrengthId]);
+
+		var runMeta = ReadMeta(RunId);
+		var run = rows[0];
+		run.TypeKey.ShouldBe(runMeta.GetProperty("activityType").GetProperty("typeKey").GetString());
+		run.Name.ShouldBe(runMeta.GetProperty("activityName").GetString());
+		run.StartTimeLocal.ShouldBe(DateTime.Parse(runMeta.GetProperty("startTimeLocal").GetString()!, CultureInfo.InvariantCulture));
+		run.Date.ShouldBe(DateOnly.FromDateTime(run.StartTimeLocal));
+		run.DistanceM.ShouldBe(Number(runMeta, "distance"));
+		run.DurationS.ShouldBe(Number(runMeta, "duration"));
+		run.MovingS.ShouldBe(Number(runMeta, "movingDuration"));
+		run.ElevationGainM.ShouldBe(Number(runMeta, "elevationGain"));
+		run.AvgSpeedMps.ShouldBe(Number(runMeta, "averageSpeed"));
+		run.TrainingLoad.ShouldBe(Number(runMeta, "activityTrainingLoad"));
+		run.AerobicTe.ShouldBe(Number(runMeta, "aerobicTrainingEffect"));
+		run.AnaerobicTe.ShouldBe(Number(runMeta, "anaerobicTrainingEffect"));
+		run.AvgRespiration.ShouldBe(Number(runMeta, "avgRespirationRate"));
+		run.AvgHrBpm.ShouldBe((int)Math.Round(runMeta.GetProperty("averageHR").GetDouble()));
+		run.MaxHrBpm.ShouldBe((int)Math.Round(runMeta.GetProperty("maxHR").GetDouble()));
+		run.AvgPowerW.ShouldBe((int)Math.Round(runMeta.GetProperty("avgPower").GetDouble()));
+		run.WPerBpm.ShouldNotBeNull();
+		run.Fastest1kS.ShouldNotBeNull();
+		Math.Abs(run.Fastest1kS.Value - (decimal)runMeta.GetProperty("fastestSplit_1000").GetDouble()).ShouldBeLessThanOrEqualTo(0.05m);
+		run.FitSha256.ShouldBe(Sha(ReadZip(RunId)));
+		run.FitVersion.ShouldBe(1);
+		run.HrSource.ShouldBe("strap");
+		run.ZoneProfileId.ShouldNotBeNull();
+		run.Zones.ShouldAllBe(z => z != null);
+		run.ProjectorVersion.ShouldBe(1);
+		run.ProjectedAt.ShouldBe(_time.GetUtcNow());
+
+		var strength = rows[1];
+		strength.TypeKey.ShouldBe("strength_training");
+		strength.DistanceM.ShouldBe(0m);
+		strength.HrSource.ShouldBe("strap");
+		strength.Zones.ShouldAllBe(z => z != null);
+		strength.Fastest1kS.ShouldBeNull();
+
+		var sets = await ReadSetsAsync(connection);
+		var entries = ReadMeta(StrengthId).GetProperty("summarizedExerciseSets").EnumerateArray().ToList();
+		sets.Select(s => (s.ActivityId, s.Ordinal)).ShouldBe(Enumerable.Range(0, entries.Count).Select(i => (StrengthId, i)));
+		var first = entries[0];
+		sets[0].Category.ShouldBe(first.GetProperty("category").GetString());
+		sets[0].SubCategory.ShouldBe(first.GetProperty("subCategory").GetString());
+		sets[0].Exercise.ShouldBe("Leg Press");
+		sets[0].Sets.ShouldBe(first.GetProperty("sets").GetInt32());
+		sets[0].Reps.ShouldBe(first.GetProperty("reps").GetInt32());
+		sets[0].MaxWeightKg.ShouldBe(first.GetProperty("maxWeight").GetDecimal() / 1000m);
+		sets[0].VolumeKg.ShouldBe(first.GetProperty("volume").GetDecimal() / 1000m);
+		var cardio = sets[1];
+		cardio.Exercise.ShouldBe("Cardio");
+		cardio.SubCategory.ShouldBeNull();
+		cardio.MaxWeightKg.ShouldBeNull();
+		cardio.VolumeKg.ShouldBeNull();
+		sets.ShouldAllBe(s => s.ProjectorVersion == 1 && s.ProjectedAt == _time.GetUtcNow());
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesTwiceShouldGiveIdenticalRowsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+		using var first = await PostAsync(client, """{"scope":"activities"}""");
+		var before = await HashRowsAsync(connection);
+		_time.Advance(TimeSpan.FromHours(1));
+
+		// Act
+		using var second = await PostAsync(client, """{"scope":"activities"}""");
+
+		// Assert
+		(await ReadAsync(second))["activityRows"]!.GetValue<int>().ShouldBe(2);
+		(await HashRowsAsync(connection)).ShouldBe(before);
+	}
+
+	[Fact]
+	public async Task ReprocessWithoutAScopeShouldFillActivityRowsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, StrengthId);
+
+		// Act
+		using var response = await PostAsync(client, "{}");
+
+		// Assert
+		var json = await ReadAsync(response);
+		json["activityRows"]!.GetValue<int>().ShouldBe(1);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.HrSource.ShouldBe("strap");
+		row.ZoneProfileId.ShouldBeNull();
+		row.Zones.ShouldAllBe(z => z == null);
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldTouchOnlyTheRangeAndSurviveAMovedStartAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+		using var full = await PostAsync(client, """{"scope":"activities"}""");
+		var strengthBefore = (await ReadActivitiesAsync(connection)).Single(r => r.ActivityId == StrengthId);
+		_time.Advance(TimeSpan.FromHours(1));
+
+		// The run's start moves from its day to the day the range names, across the range's edge.
+		var moved = new DateTime(2026, 12, 5, 7, 0, 0, DateTimeKind.Unspecified);
+		await MoveStartAsync(connection, RunId, moved);
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"activities","from":"2026-12-05","to":"2026-12-05"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(response))["activityRows"]!.GetValue<int>().ShouldBe(1);
+		var rows = await ReadActivitiesAsync(connection);
+		rows.Select(r => r.ActivityId).ShouldBe([RunId, StrengthId]);
+		rows[0].Date.ShouldBe(new DateOnly(2026, 12, 5));
+		rows[0].ProjectedAt.ShouldBe(_time.GetUtcNow());
+		rows[1].ProjectedAt.ShouldBe(strengthBefore.ProjectedAt);
+		(await ReadSetsAsync(connection)).ShouldNotBeEmpty();
+	}
+
+	[Theory]
+	[InlineData("missing-blob")]
+	[InlineData("sha-mismatch")]
+	[InlineData("corrupt-zip")]
+	public async Task ReprocessActivitiesShouldFailNamingTheActivityAndChangeNothingAsync(string fault)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, StrengthId);
+		using var first = await PostAsync(client, """{"scope":"activities"}""");
+		var before = await HashRowsAsync(connection);
+		await BreakAsync(connection, factory, fault);
+		_time.Advance(TimeSpan.FromHours(1));
+
+		// Act
+		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, """{"scope":"activities"}"""));
+
+		// Assert
+		failure.Message.ShouldContain(StrengthId.ToString(CultureInfo.InvariantCulture));
+		(await HashRowsAsync(connection)).ShouldBe(before);
+	}
+
+	private static string SamplePath(string name) => Path.Combine(AppContext.BaseDirectory, "Samples", name);
+
+	private static byte[] ReadZip(long id) => File.ReadAllBytes(SamplePath($"{id}.zip"));
+
+	private static string ReadMetaText(long id) => File.ReadAllText(SamplePath($"{id}_meta.json"));
+
+	private static JsonElement ReadMeta(long id) => JsonElement.Parse(ReadMetaText(id));
+
+	private static decimal Number(JsonElement meta, string name) => meta.GetProperty(name).GetDecimal();
+
+	private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
+		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+	private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string body)
+	{
+		using var content = new StringContent(body, Encoding.UTF8, "application/json");
+		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response) =>
+		(await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
+
+	// The zips are the committed samples: the raw row and the blob are stored as the seeder would store them.
+	private static async Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long id)
+	{
+		var token = TestContext.Current.CancellationToken;
+		var zip = ReadZip(id);
+		var meta = ReadMetaText(id);
+		var start = DateTime.Parse(JsonElement.Parse(meta).GetProperty("startTimeLocal").GetString()!, CultureInfo.InvariantCulture);
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand(
+			"INSERT INTO garmin_activity_raw (activity_id, meta, fit_sha256, start_time_local, fetched_at, source) VALUES (@id, @meta::jsonb, @sha, @start, @fetched, 'archive')",
+			source);
+		command.Parameters.AddWithValue("id", id);
+		command.Parameters.AddWithValue("meta", meta);
+		command.Parameters.AddWithValue("sha", Sha(zip));
+		command.Parameters.AddWithValue("start", start);
+		command.Parameters.AddWithValue("fetched", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
+		await command.ExecuteNonQueryAsync(token);
+		await StoreBlobAsync(factory, id, Sha(zip), zip);
+	}
+
+	private static async Task StoreBlobAsync(AutonomicsWebApplicationFactory factory, long id, string sha, byte[] zip)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		blobs.ActivityFitBlobs.Add(new ActivityFitBlobEntity { ActivityId = id, Sha256 = sha, ZipBytes = zip, CreatedAt = new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero) });
+		await blobs.SaveChangesAsync(token);
+	}
+
+	private static async Task BreakAsync(string connection, AutonomicsWebApplicationFactory factory, string fault)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		var blob = await blobs.ActivityFitBlobs.SingleAsync(token);
+		switch (fault)
+		{
+			case "missing-blob":
+				blobs.ActivityFitBlobs.Remove(blob);
+				break;
+			case "sha-mismatch":
+				blob.Sha256 = new string('0', 64);
+				break;
+			default:
+				blob.ZipBytes = Encoding.UTF8.GetBytes("not a zip");
+				blob.Sha256 = Sha(blob.ZipBytes);
+				await SetRawShaAsync(connection, blob.Sha256);
+				break;
+		}
+
+		await blobs.SaveChangesAsync(token);
+	}
+
+	private static async Task SetRawShaAsync(string connection, string sha)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("UPDATE garmin_activity_raw SET fit_sha256 = @sha", source);
+		command.Parameters.AddWithValue("sha", sha);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	private static async Task MoveStartAsync(string connection, long id, DateTime start)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("UPDATE garmin_activity_raw SET start_time_local = @start WHERE activity_id = @id", source);
+		command.Parameters.AddWithValue("start", start);
+		command.Parameters.AddWithValue("id", id);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	// A percent-of-maximum profile for 190 bpm, valid before every sample.
+	private static async Task SeedProfileAsync(string connection)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand(
+			"INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')",
+			source);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<string> HashRowsAsync(string connection)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand(
+			"SELECT md5(coalesce((SELECT string_agg((to_jsonb(a) - 'projected_at')::text, ',' ORDER BY activity_id) FROM activities a), '') || '|' || coalesce((SELECT string_agg((to_jsonb(s) - 'projected_at')::text, ',' ORDER BY activity_id, ordinal) FROM strength_sets s), ''))",
+			source);
+		return (string)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+	}
+
+	private static async Task<List<ActivityRow>> ReadActivitiesAsync(string connection)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand(
+			"SELECT activity_id, start_time_local, date, type_key, name, distance_m, duration_s, moving_s, elevation_gain_m, avg_speed_mps, training_load, aerobic_te, anaerobic_te, avg_respiration, "
+			+ "avg_hr_bpm, max_hr_bpm, avg_power_w, w_per_bpm, fastest_1k_s, hr_source, zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s, fit_sha256, fit_version, projector_version, projected_at "
+			+ "FROM activities ORDER BY activity_id",
+			source);
+		await using var reader = await command.ExecuteReaderAsync(token);
+		var rows = new List<ActivityRow>();
+		while (await reader.ReadAsync(token))
+		{
+			rows.Add(new ActivityRow(
+				await reader.GetFieldValueAsync<long>(0, token),
+				await reader.GetFieldValueAsync<DateTime>(1, token),
+				await reader.GetFieldValueAsync<DateOnly>(2, token),
+				await reader.GetFieldValueAsync<string?>(3, token),
+				await reader.GetFieldValueAsync<string?>(4, token),
+				await reader.GetFieldValueAsync<decimal?>(5, token),
+				await reader.GetFieldValueAsync<decimal?>(6, token),
+				await reader.GetFieldValueAsync<decimal?>(7, token),
+				await reader.GetFieldValueAsync<decimal?>(8, token),
+				await reader.GetFieldValueAsync<decimal?>(9, token),
+				await reader.GetFieldValueAsync<decimal?>(10, token),
+				await reader.GetFieldValueAsync<decimal?>(11, token),
+				await reader.GetFieldValueAsync<decimal?>(12, token),
+				await reader.GetFieldValueAsync<decimal?>(13, token),
+				await reader.GetFieldValueAsync<int?>(14, token),
+				await reader.GetFieldValueAsync<int?>(15, token),
+				await reader.GetFieldValueAsync<int?>(16, token),
+				await reader.GetFieldValueAsync<decimal?>(17, token),
+				await reader.GetFieldValueAsync<decimal?>(18, token),
+				await reader.GetFieldValueAsync<string>(19, token),
+				await reader.GetFieldValueAsync<long?>(20, token),
+				[
+					await reader.GetFieldValueAsync<int?>(21, token),
+					await reader.GetFieldValueAsync<int?>(22, token),
+					await reader.GetFieldValueAsync<int?>(23, token),
+					await reader.GetFieldValueAsync<int?>(24, token),
+					await reader.GetFieldValueAsync<int?>(25, token),
+				],
+				await reader.GetFieldValueAsync<string?>(26, token),
+				await reader.GetFieldValueAsync<int?>(27, token),
+				await reader.GetFieldValueAsync<int>(28, token),
+				await reader.GetFieldValueAsync<DateTimeOffset>(29, token)));
+		}
+
+		return rows;
+	}
+
+	private static async Task<List<SetRow>> ReadSetsAsync(string connection)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand(
+			"SELECT activity_id, ordinal, category, sub_category, exercise, sets, reps, max_weight_kg, volume_kg, projector_version, projected_at FROM strength_sets ORDER BY activity_id, ordinal",
+			source);
+		await using var reader = await command.ExecuteReaderAsync(token);
+		var rows = new List<SetRow>();
+		while (await reader.ReadAsync(token))
+		{
+			rows.Add(new SetRow(
+				await reader.GetFieldValueAsync<long>(0, token),
+				await reader.GetFieldValueAsync<int>(1, token),
+				await reader.GetFieldValueAsync<string?>(2, token),
+				await reader.GetFieldValueAsync<string?>(3, token),
+				await reader.GetFieldValueAsync<string>(4, token),
+				await reader.GetFieldValueAsync<int?>(5, token),
+				await reader.GetFieldValueAsync<int?>(6, token),
+				await reader.GetFieldValueAsync<decimal?>(7, token),
+				await reader.GetFieldValueAsync<decimal?>(8, token),
+				await reader.GetFieldValueAsync<int>(9, token),
+				await reader.GetFieldValueAsync<DateTimeOffset>(10, token)));
+		}
+
+		return rows;
+	}
+
+	private sealed record ActivityRow(
+		long ActivityId,
+		DateTime StartTimeLocal,
+		DateOnly Date,
+		string? TypeKey,
+		string? Name,
+		decimal? DistanceM,
+		decimal? DurationS,
+		decimal? MovingS,
+		decimal? ElevationGainM,
+		decimal? AvgSpeedMps,
+		decimal? TrainingLoad,
+		decimal? AerobicTe,
+		decimal? AnaerobicTe,
+		decimal? AvgRespiration,
+		int? AvgHrBpm,
+		int? MaxHrBpm,
+		int? AvgPowerW,
+		decimal? WPerBpm,
+		decimal? Fastest1kS,
+		string HrSource,
+		long? ZoneProfileId,
+		int?[] Zones,
+		string? FitSha256,
+		int? FitVersion,
+		int ProjectorVersion,
+		DateTimeOffset ProjectedAt);
+
+	private sealed record SetRow(
+		long ActivityId,
+		int Ordinal,
+		string? Category,
+		string? SubCategory,
+		string Exercise,
+		int? Sets,
+		int? Reps,
+		decimal? MaxWeightKg,
+		decimal? VolumeKg,
+		int ProjectorVersion,
+		DateTimeOffset ProjectedAt);
+}
