@@ -36,7 +36,7 @@ batches:
   milestone: M0
   status: open
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
-  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13]
+  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -514,4 +514,18 @@ tasks:
     before the SPA fallback. Done when: a component test asserts 404 + JSON for GET /autonomics/api/nope and /api/nope,
     the SPA routes (/autonomics/, /autonomics/some/client/route) still return index.html, and the internal token guard
     still answers 401 first.'
+  batch: B001
+- id: M0.14
+  milestone: M0
+  title: Resource requests and limits on every pod; activeDeadlineSeconds on the sync Jobs
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Only postgres-backup-cronjob.yaml sets resources; the app Deployments (local/prod), Postgres (local/prod), both
+    sync CronJobs, both migration Jobs and the e2e Job run as BestEffort (a LetUsCook AUDIT-V2 defect). Add requests and
+    limits sized from kubectl top on Rancher Desktop (note the numbers in the report), and activeDeadlineSeconds (above
+    curl --max-time 900) on the two sync CronJob templates. Done when: kubectl get pods -o custom-columns=QOS shows no
+    BestEffort pod in autonomics/autonomics-storage after make deploy, and make check-batch is green. k8s-declarative
+    skill.'
   batch: B001
