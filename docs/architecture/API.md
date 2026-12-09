@@ -111,10 +111,11 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 - `GET /api/weekly` returns `weeks`, one entry per Monday from the Monday of `from` to the Monday of `to`, oldest first,
   each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
   `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
-  (the last non-null value of each scale and tape column by reading time, then `seq`). The rules are in ANALYTICS.md §7.
+  (the last non-null value of each scale and tape column by reading time, then `seq`). The rules are in
+  ANALYTICS.md §7.
 - Numbers are `decimal` and rounded on output only (midpoints away from zero); a "last" value keeps its column's scale.
 - Zero versus null (rule 5): an absent activity is a fact, so counts and activity sums are 0 in a week without
-  activities; a daily value that no day of the week has is `null`, and a daily sum is `null`, never 0, when no day has it.
+  activities; a daily mean, sum or last value that no day of the week has is `null`, never 0.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
