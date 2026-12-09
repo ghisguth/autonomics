@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Autonomics\Autonomics.csproj" />
+    <ProjectReference Include="..\Autonomics.Analytics\Autonomics.Analytics.csproj" />
     <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
     <ProjectReference Include="..\Autonomics.Storage\Autonomics.Storage.csproj" />
   </ItemGroup>

@@ -3,6 +3,7 @@ using System;
 using Autonomics.Garmin;
 using Autonomics.Middlewares;
 using Autonomics.Options;
+using Autonomics.Projections;
 using Autonomics.ServiceDefaults;
 using Autonomics.Storage;
 
@@ -26,6 +27,7 @@ builder.Services.Configure<ApiTokenOptions>(builder.Configuration.GetSection(Api
 // left out and reported as notConfigured by /api/status.
 builder.Services.AddAutonomicsStorage(builder.Configuration);
 AddDatabaseHealthChecks(builder);
+builder.Services.AddAutonomicsProjections(builder.Configuration);
 
 builder.Services.AddSingleton<IGarminClient, NotConfiguredGarminClient>();
 

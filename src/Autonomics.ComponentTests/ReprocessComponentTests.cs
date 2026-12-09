@@ -114,6 +114,33 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		(await ReadRowsAsync(connection)).ShouldAllBe(r => r.ProjectedAt == _time.GetUtcNow());
 	}
 
+	[Fact]
+	public async Task ReprocessRunsAtTheSameTimeShouldNotCollideAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedThreeDaysAsync(connection);
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+
+		// Act
+		var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => PostAsync(client, "{}")));
+
+		// Assert
+		try
+		{
+			responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+			(await ReadRowsAsync(connection)).Count.ShouldBe(3);
+		}
+		finally
+		{
+			foreach (var response in responses)
+			{
+				response.Dispose();
+			}
+		}
+	}
+
 	[Theory]
 	[InlineData("""{"from":"2026-03-04","to":"2026-03-01"}""")]
 	[InlineData("""{"scope":"weekly"}""")]
