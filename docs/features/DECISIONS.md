@@ -1,0 +1,49 @@
+# Workflow decisions and their reasons
+
+Why the workflow is shaped this way. Read before proposing a process change (`arg-process`); a change appends a dated
+entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark (ARB) keep their origin.
+
+## Carried over
+1. **Dispatch a brief, not an id** (LUC). An implementer given a bare id invented its own diagnosis and the review then
+   audited the invention. `make start-task` refuses a task without a brief file.
+2. **The committed file is the cache** (LUC). Model cost tracks the tokens read, so the expensive model gets the
+   smallest input (a brief, a diff) and no session is kept warm; continuity lives in committed files.
+3. **Capability removal beats instructions** (LUC). Opus architects and process owners run in plan mode or with
+   read-only tools; "please delegate" failed, missing write tools did not.
+4. **The implementer spawns the falsifier** (LUC). Review is not optional and its input stays bounded to a diff.
+5. **An experiment, not an opinion** (ARB). A falsifier verdict names the change it made to try to break the claim; a
+   review that only read green output is a NO-GO.
+6. **Tiers** (ARB, 2026-11-29). T0 docs, T1 small fix, T2 full. The tier is a guess the gates check, so a wrong tier
+   costs a re-run, never a missed defect; never take a lower tier than given.
+7. **Judge only added lines; no warning level** (ARB). Old code is grandfathered, new code is clean, and an old problem
+   on a line you touch is yours. A finding is FAIL or INFO.
+8. **Every number comes from a command run in this run** (ARB, LUC). Reports quote outputs; "not measured" otherwise.
+9. **The verdict lives on disk and quotes are machine-checked** (LUC). A compaction once turned a verdict into a
+   paraphrase; `make end-task` checks report quotes against `falsifier.md`.
+10. **One writer at a time** (ARB `.omp/config.yml`, 2026-11-27). A fixer spawned three children on a one-slot
+    provider and stalled for seven hours; three LUC incidents were parallel agents on one tree.
+11. **No process change in the session of the failure** (LUC). Governance commissioned minutes after an incident turned
+    a three-file change into a five-hour task; the cool-down filters most of it.
+12. **Add a rule, retire a rule; prefer a check** (LUC). A rule a model must remember is dropped after a compaction; a
+    check is free.
+13. **Run long things in the background, never poll** (ARB, LUC). Polling burns tokens and wakes agents for nothing.
+14. **"Pre-existing" means reproduced at BASE in a worktree** (ARB).
+
+## Autonomics (2026-12-08, bootstrap)
+15. **Registry, briefs, reports and batch reviews are committed** (back from LUC). ARB kept them in `/tmp`, which lost
+    every brief and report on reboot and left no history of why a task was shaped as it was.
+16. **Falsifier before the expensive gate, with a TASK pass.** ARB removed its RESULT pass and relied on `check-task`
+    plus re-run Done-when commands. Autonomics keeps that, and adds a TASK pass (is every Done-when item really met?)
+    for T1 and T2 **before** `make check-task`, so minutes of gating are not spent on unfinished work.
+17. **Resume the falsifier, do not re-spawn it.** Re-checks go to the same agent (Claude Code `SendMessage`,
+    Antigravity `send_message`) so it keeps its context; `falsifier.md` keeps every round so a fresh agent (OMP) can
+    read the history.
+18. **Inert workflow paths.** Briefs, reports, run dirs, batch files and the registry never make the tree "dirty" for a
+    gate, because they are written while the gates run; `make end-task` lints them before committing.
+19. **Batch review replaces the referee.** `arg-review` writes the facts first, files findings as rows, proposes the
+    next batch and gives CONTINUE / MILESTONE-DONE / ASK; the user approves. Agents never pick scope alone.
+20. **No fixup commits** (private repo). Fixes are plain commits; autosquash, release notes and versions are dropped.
+21. **Strictness profile.** `bootstrap` until M3.1 (tests-changed and C# tests-fail-at-base are INFO) so working code
+    lands fast; `full` afterwards.
+22. **`make check-batch` gates production.** A local deploy plus end-to-end tests and smoke requests through Traefik at
+    the batch end; `make deploy-prod` refuses without its marker.
