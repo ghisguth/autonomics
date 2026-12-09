@@ -10,6 +10,8 @@ TOOLS = os.path.join(ROOT, "tools")
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import data_archive  # noqa: E402, F401 re-exported to the tests
+
 import arg  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
 import check  # noqa: E402, F401 re-exported to the tests
 
