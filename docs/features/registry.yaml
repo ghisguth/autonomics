@@ -615,7 +615,7 @@ tasks:
   title: Docs agree on Garmin auth (DI-OAuth2), expired-auth sync result, no body logging, raw-only round-trip
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'GARMIN.md already describes DI-OAuth2 tokens and the login spike (M2.1), but PROJECT.md F-202 (''a port of garth''),
     ROADMAP.md M2 scope, API.md (/api/auth/garmin/mfa ''OAuth1 -> OAuth2''), ARCHITECTURE.md section on re-auth and DATA-MODEL.md
@@ -631,6 +631,9 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T04:34-08:00
   brief: docs/features/briefs/M0.15.md
+  doneAt: 2026-12-09T04:35-08:00
+  report: docs/features/reports/M0.15.md
+  commits: [a24f1edc]
 - id: M4.6
   milestone: M4
   title: 'arg.py has no unblock: a blocked task cannot return to ready without a hand edit'
