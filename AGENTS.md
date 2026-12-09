@@ -55,9 +55,9 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
 - `resources/samples/`: committed, scrubbed sample payloads. `data/`: the local archive, gitignored.
 
 ## Rules
-- Small commits, subject `area: subject` with an area from `api spa models garmin analytics storage console seeder mock
-  db deploy tools tests workflow build docs data chore`; registry commits are `task(<ID>): …` and `batch(<B>): …`
-  (made by `tools/arg.py`). `make check` enforces it.
+- Small commits, subject `area: subject` with an area from
+  `api spa models garmin analytics storage console seeder mock db deploy tools tests workflow build docs data chore`;
+  registry commits are `task(<ID>): …` and `batch(<B>): …` (made by `tools/arg.py`). `make check` enforces it.
 - **Never amend, rebase, squash, reset or force anything; never push.** A fix to committed work is a new commit on top.
   Stage with `git add <paths>`, never `-A` or `commit -a`.
 - **No personal data in git**: no e-mail addresses, tokens, passwords, home paths, real names or GPS traces. The Garmin

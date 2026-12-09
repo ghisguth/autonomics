@@ -12,8 +12,9 @@ is a good outcome.
 ## Input
 A registry task id (`M1.4`). Read its row with `make show ID=M1.4` (title, tier, kind, depends_on, spec, notes). If the
 row names a `spec:` file, that spec is part of the input. A task with no id (an issue text, "in 42bce79 the weekly
-table shows – instead of 0") first gets a row: `.venv/bin/python tools/arg.py add --milestone <M> --title '…' --tier
-<T> --kind fix`, which prints the new id. If the input is ambiguous, say what is missing and stop.
+table shows – instead of 0") first gets a row:
+`.venv/bin/python tools/arg.py add --milestone <M> --title '…' --tier <T> --kind fix`, which prints the new id.
+If the input is ambiguous, say what is missing and stop.
 
 ## Output
 Exactly one file: `docs/features/briefs/<ID>.md`. Print its path and stop. Two pages at most. Do not commit it:

@@ -160,6 +160,7 @@ never reaches the HTTP call — a tautology, not coverage.
 - `dotnet build` (analyzers run with `AnalysisMode=All` + `TreatWarningsAsErrors`) — tests get the same rules.
 - `make test` runs **unit + component only**.
 - `make e2e` for changes touching the deployed contract (needs the local deployment).
-- `make format`, then verify unpiped: `dotnet format Autonomics.slnx --verify-no-changes > /tmp/fmt-verify.log 2>&1;
-  echo "format exit=$?"` must print `format exit=0` (a pipeline reports the LAST command's status).
+- `make format`, then verify unpiped:
+  `dotnet format Autonomics.slnx --verify-no-changes > /tmp/fmt-verify.log 2>&1; echo "format exit=$?"` must
+  print `format exit=0` (a pipeline reports the LAST command's status).
 - Never commit known-failing tests.

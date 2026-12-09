@@ -40,9 +40,12 @@ list", and the POC tries both shapes where Garmin returns either.
   `stats_and_body` files only).
 
 ## 2. Body measurements (`fitindex_uploads` → `body_measurements`)
-Scale CSV header: `Time of Measurement, Weight(kg), BMI, Body Fat(%), Fat-free Body Weight(kg), Subcutaneous Fat(%),
-Visceral Fat, Body Water(%), Skeletal Muscle(%), Muscle Mass(kg), Bone Mass(kg), Protein(%), BMR(kcal), Metabolic Age,
-Remarks`; tape CSV has `Neck(cm)`, `Shoulder(cm)`, `Chest(cm)`, `Waist(cm)`, `Abdomen(cm)`, `Hip(cm)`, `L-/R-Biceps`,
+Scale CSV header:
+```
+Time of Measurement, Weight(kg), BMI, Body Fat(%), Fat-free Body Weight(kg), Subcutaneous Fat(%), Visceral Fat,
+Body Water(%), Skeletal Muscle(%), Muscle Mass(kg), Bone Mass(kg), Protein(%), BMR(kcal), Metabolic Age, Remarks
+```
+The tape CSV has `Neck(cm)`, `Shoulder(cm)`, `Chest(cm)`, `Waist(cm)`, `Abdomen(cm)`, `Hip(cm)`, `L-/R-Biceps`,
 `L-/R-Thigh`, `L-/R-Calf` and a waist-hip ratio column. Dates are `MM/DD/YYYY, HH:MM:SS` (local), files start with a
 UTF-8 BOM, `--` means missing. **Every reading is kept** with its timestamp (the POC kept the first row per day,
 `export_metrics.py:57`); daily views take the last reading of the day, trends use all of them.

@@ -25,8 +25,11 @@ later commit quietly undid, a falsifier observation that was really a defect, th
 
 ## 3. Findings become tasks
 Each finding that needs work becomes one row, never prose for someone to remember:
-`.venv/bin/python tools/arg.py add --milestone <M> --title '<what, where>' --tier <T0|T1|T2> --kind <fix|docs|process>
---notes '<evidence: sha or file:line>'`. A process problem (a skill, a check, a tier rule) is `--kind process` and goes
+```bash
+.venv/bin/python tools/arg.py add --milestone <M> --title '<what, where>' --tier <T0|T1|T2> --kind <fix|docs|process> \
+  --notes '<evidence: sha or file:line>'
+```
+A process problem (a skill, a check, a tier rule) is `--kind process` and goes
 to `arg-process` later; never change the workflow yourself. At most 5 new rows per review; more means the batch should
 be re-scoped, which is an `ASK`.
 

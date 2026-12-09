@@ -24,9 +24,11 @@ If it is a task question, say so and stop. A reviewer that may also plan grows t
 > **No process change in the same session as the failure that prompted it.**
 
 If something just went wrong, the output of this skill is **one registry row** and nothing else:
-`.venv/bin/python tools/arg.py add --milestone M4 --kind process --tier T1 --title '<what failed, where>' --notes
-'<evidence>'`. The next batch review decides it, with the batch in front of it. Most entries do not survive the wait;
-that is the mechanism working.
+```bash
+.venv/bin/python tools/arg.py add --milestone M4 --kind process --tier T1 --title '<what failed, where>' --notes '<evidence>'
+```
+The next batch review decides it, with the batch in front of it. Most entries do not survive the wait; that is the
+mechanism working.
 
 **Exception:** a rule that is actively blocking work right now, or a check that is wrong and passing (a check that
 cannot fail). Say which exception applies before you proceed.

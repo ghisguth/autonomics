@@ -42,8 +42,9 @@ subagent a complete input, check what it hands back, and report the truth. The r
 | report + `make end-task` | yes | yes | yes |
 
 1. **Brief**: a T2 task with no `docs/features/briefs/<ID>.md` gets one `arg-brief` subagent (the task id); it returns
-   the brief path. If the brief has **Decisions for the user**, run `.venv/bin/python tools/arg.py block <ID> --why
-   '<the questions>'`, skip to the next task, and list the questions in the final report.
+   the brief path. If the brief has **Decisions for the user**, run
+   `.venv/bin/python tools/arg.py block <ID> --why '<the questions>'`, skip to the next task, and list the questions
+   in the final report.
 2. **Implement**: spawn one subagent running `arg-implement` with `<repo>` (`git rev-parse --show-toplevel`), the task
    id (for a group, the ids in order) and the batch id. Wait for the result (on async harnesses, end the turn until the
    reply arrives); do not start anything else meanwhile. Its hand-back is at most 10 lines; the details are in
@@ -62,10 +63,10 @@ Spawning, per harness (one subagent at a time; wait for the result: on async har
 arrives):
 - Claude Code: `Agent(subagent_type="arg-implement", prompt=...)`; briefs with `Agent(subagent_type="arg-brief", …)`;
   the review with `Agent(subagent_type="arg-review", …)` (Opus).
-- Antigravity: open the active checkout as the sole or first workspace; `invoke_subagent` with `TypeName:
-  "arg-brief"`, `"arg-implement"` or `"arg-review"` (or `send_message` to an idle implementer's `conversationId` on a
-  retry), then end the turn until the `send_message` hand-back of at most 10 lines arrives. The orchestrator runs on
-  the main agent, which has no `agent.md` of its own, so this note lives here.
+- Antigravity: open the active checkout as the sole or first workspace; `invoke_subagent` with
+  `TypeName: "arg-brief"`, `"arg-implement"` or `"arg-review"` (or `send_message` to an idle implementer's
+  `conversationId` on a retry), then end the turn until the `send_message` hand-back of at most 10 lines arrives.
+  The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
 - OMP: the `task` tool with `agent: "arg-implement"` (briefs and the review: `agent: "task"` told to read
   `skill://arg-brief` or `skill://arg-review`). OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
   one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
@@ -82,8 +83,8 @@ Every subagent prompt is complete on its own: `<repo>`, the task id, the tier, t
    file the failure as a fix task in this batch and run it like any other, then run `make check-batch` again.
 2. Spawn one `arg-review` subagent with `<repo>` and the batch id. It writes `docs/features/batches/<B>.review.md`
    (findings filed as tasks, the proposed next batch, the verdict).
-3. Print the report below and stop. The user reads the review; on their approval `make end-batch
-   REVIEW=docs/features/batches/<B>.review.md` closes the batch (and the milestone on `MILESTONE-DONE`).
+3. Print the report below and stop. The user reads the review; on their approval
+   `make end-batch REVIEW=docs/features/batches/<B>.review.md` closes the batch (and the milestone on `MILESTONE-DONE`).
 
 ```markdown
 # Batch <B>: <n> done, <n> blocked, <n> failed
