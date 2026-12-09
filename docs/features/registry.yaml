@@ -590,8 +590,9 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M1.3, M1.4, M1.6]
-  notes: F-206. POST /api/reprocess rebuilds every projection to identical rows (a test compares before/after).
+  depends_on: [M1.3, M1.4, M1.6, M1.7]
+  notes: F-206. POST /api/reprocess rebuilds every projection to identical rows (a test compares before/after). [2026-12-09
+    depends] added M1.7; removed -
   batch: B001
 - id: M2.11
   milestone: M2
