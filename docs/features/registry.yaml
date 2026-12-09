@@ -126,11 +126,13 @@ tasks:
   title: 'Seeder: blob-seed loads FIT zips with sha256 into the blob database'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.3, M0.4]
   notes: F-005. activity_fit_blobs keyed by activity id, sha256 of the zip bytes, verbatim content; idempotent; before/after
     table.
   batch: B001
+  startedAt: 2026-12-09T04:59-08:00
+  brief: docs/features/briefs/M0.6.md
 - id: M0.7
   milestone: M0
   title: 'Seeder: db-sync and blob-sync write the databases back to data/ as a fixed point'
