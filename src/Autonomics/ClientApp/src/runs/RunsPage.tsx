@@ -1,0 +1,36 @@
+import { useQuery } from "@tanstack/react-query";
+import { describeError } from "../api/client";
+import { runComparisonsQuery } from "../api/queries";
+import { useDateRange } from "../dateRange/useDateRange";
+import { plural } from "../format/number";
+import { RunGroupView } from "./RunGroupView";
+
+/** Like-for-like runs per workout type for the date range in the URL, as the API judged them. */
+export function RunsPage() {
+	const { from, to } = useDateRange();
+	const comparisons = useQuery(runComparisonsQuery(from, to));
+
+	return (
+		<section className="flex flex-col gap-6">
+			<h1 className="text-2xl font-semibold">Runs</h1>
+			{comparisons.error ? (
+				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
+					Run comparisons unavailable: {describeError(comparisons.error)}
+				</p>
+			) : comparisons.data === undefined ? (
+				<p className="text-muted text-sm">Loading the run comparisons…</p>
+			) : comparisons.data.groups.length === 0 ? (
+				<p className="border-hairline bg-surface text-muted rounded-lg border p-6 text-sm">No runs in this range</p>
+			) : (
+				<>
+					<p className="text-muted text-sm">
+						{plural(comparisons.data.totalRuns, "run", "runs")} in {plural(comparisons.data.groups.length, "workout type", "workout types")}
+					</p>
+					{comparisons.data.groups.map((group) => (
+						<RunGroupView key={group.workoutType} group={group} />
+					))}
+				</>
+			)}
+		</section>
+	);
+}

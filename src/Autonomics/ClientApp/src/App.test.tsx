@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
+import { comparisons } from "./runs/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
 import { greenDay } from "./throttle/testFixtures";
 
@@ -26,7 +27,13 @@ describe("App", () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const url = String(input);
 			const path = url.split("?")[0];
-			const bodies: Record<string, unknown> = { "/autonomics/api/status": status, "/autonomics/api/throttle": greenDay, "/autonomics/api/summary": summary, "/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks } };
+			const bodies: Record<string, unknown> = {
+				"/autonomics/api/status": status,
+				"/autonomics/api/throttle": greenDay,
+				"/autonomics/api/summary": summary,
+				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks },
+				"/autonomics/api/runs/comparisons": comparisons,
+			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
 	});
@@ -60,7 +67,6 @@ describe("App", () => {
 	});
 
 	it.each([
-		["/autonomics/runs", "Runs"],
 		["/autonomics/strength", "Strength"],
 		["/autonomics/wellness", "Wellness"],
 		["/autonomics/body", "Body"],
@@ -70,6 +76,16 @@ describe("App", () => {
 		expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
 		expect(screen.getByText("Not built yet")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
+	});
+
+	it("renders the run comparisons on /runs with the range queries", async () => {
+		renderAt("/autonomics/runs?range=30d");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 2, name: /Threshold/ })).toBeInTheDocument();
+		expect(vi.mocked(fetch).mock.calls.some((call) => String(call[0]).startsWith("/autonomics/api/runs/comparisons?from="))).toBe(true);
 	});
 
 	it("renders the summary page on /summary with its range queries", async () => {

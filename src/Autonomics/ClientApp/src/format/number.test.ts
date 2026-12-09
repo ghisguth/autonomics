@@ -51,4 +51,9 @@ describe("summary formatters", () => {
 		expect(formatSigned(-6.94)).toBe("-6.9");
 		expect(formatSigned(2)).toBe("+2.0");
 	});
+
+	it("shows kilometres with their unit and the digits asked for", () => {
+		expect(formatKm(12.34)).toBe("12.3 km");
+		expect(formatKm(8.04, 2)).toBe("8.04 km");
+	});
 });
