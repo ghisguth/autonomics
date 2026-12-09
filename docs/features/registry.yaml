@@ -721,12 +721,14 @@ tasks:
   title: 'arg.py has no unblock: a blocked task cannot return to ready without a hand edit'
   tier: T1
   kind: process
-  status: backlog
+  status: cancelled
   depends_on: []
   notes: 'B001, 2026-12-08: M0.4 was blocked on user decisions; once answered, start accepts only ready and promote only
     backlog, so the status was flipped by a hand-written registry commit (task(M0.4): unblocked). Add arg.py unblock ID
     --why (blocked -> ready, note appended) with a red-proof test; mention it in arg-orchestrate step 1 and docs/features/README.md.
-    Also missing: a notes command (M0.9 and M1.4 notes were appended the same way). For /arg-process.'
+    Also missing: a notes command (M0.9 and M1.4 notes were appended the same way). For /arg-process. [2026-12-09 cancelled]
+    Already shipped: arg.py unblock and note exist (DECISIONS.md #25, B001); used in this batch (M0.17 unblock, M1.17
+    note).'
 - id: M0.16
   milestone: M0
   title: Port LetUsCook's f428.py console UX into arg.py (status, status-short, next, order, show)
