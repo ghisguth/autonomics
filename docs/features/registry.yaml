@@ -472,9 +472,10 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M2.1, M2.2]
+  depends_on: [M2.1, M2.13]
   notes: F-202. Against MockGarmin only; status machine Connected | Expired | MfaPending | Failed. [2026-12-09 note] M0.15
     (5437c93) aligned the docs on DI-OAuth2; the title still says OAuth1 -> OAuth2 and should read DI-OAuth2 (per GARMIN.md).
+    [2026-12-09 depends] added M2.13; removed M2.2
   batch: B001
 - id: M2.4
   milestone: M2
