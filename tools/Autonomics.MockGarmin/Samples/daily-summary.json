@@ -1,0 +1,11 @@
+{
+  "calendarDate": "2026-01-01",
+  "totalSteps": 8421,
+  "activeKilocalories": 512,
+  "bmrKilocalories": 1745,
+  "restingHeartRate": 44,
+  "maxHeartRate": 151,
+  "averageStressLevel": 27,
+  "vigorousIntensityMinutes": 34,
+  "source": "synthetic sample (hand-written, not real data)"
+}

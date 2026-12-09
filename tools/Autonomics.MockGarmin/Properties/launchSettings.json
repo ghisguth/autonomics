@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Autonomics.MockGarmin": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5299",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
