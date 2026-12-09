@@ -300,6 +300,15 @@ class ExportTest(RepoCase):
         manifest = json.loads(get(self.data, data_archive.MANIFEST))
         self.assertEqual(hashlib.sha256(pretty.encode()).hexdigest(), manifest["garmin/metrics/sleep/2026-01-02.json"])
 
+    def test_json_with_different_types_is_exported(self):
+        """JSON values of another type (true vs 1, 1 vs 1.0) are different content."""
+        put(self.data, {"garmin/metrics/sleep/2026-01-02.json": '{"a": true}',
+                        "garmin/metrics/hrv/2026-01-03.json": '{"b": 2.0}'})
+        code, _, _ = self.do_export()
+        self.assertEqual(0, code)
+        self.assertEqual('{"a": true}', get(self.dest, "garmin/metrics/sleep/2026-01-02.json"))
+        self.assertEqual('{"b": 2.0}', get(self.dest, "garmin/metrics/hrv/2026-01-03.json"))
+
     def test_json_with_different_content_is_exported(self):
         """A JSON whose parsed content differs is copied."""
         put(self.data, {"garmin/metrics/sleep/2026-01-02.json": '{"a": 2}'})

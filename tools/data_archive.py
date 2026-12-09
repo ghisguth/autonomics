@@ -77,6 +77,17 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def same_json(left, right):
+    """True when two parsed JSON values are equal and of the same types (true is not 1, 1 is not 1.0)."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(same_json(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(same_json(a, b) for a, b in zip(left, right, strict=True))
+    return left == right
+
+
 def same_content(left, right):
     """True when two files are byte-equal, or both are .json with equal parsed content."""
     if left.stat().st_size == right.stat().st_size and sha256(left) == sha256(right):
@@ -84,7 +95,7 @@ def same_content(left, right):
     if left.suffix != ".json":
         return False
     try:
-        return json.loads(left.read_bytes()) == json.loads(right.read_bytes())
+        return same_json(json.loads(left.read_bytes()), json.loads(right.read_bytes()))
     except ValueError:
         return False
 
