@@ -13,4 +13,7 @@ public sealed class ReprocessResponse
 
 	/// <summary>Gets the <c>daily_wellness</c> rows written, or <see langword="null"/> when that projection did not run.</summary>
 	public int? DailyWellnessRows { get; init; }
+
+	/// <summary>Gets the <c>body_measurements</c> rows written, or <see langword="null"/> when that projection did not run.</summary>
+	public int? BodyMeasurementRows { get; init; }
 }

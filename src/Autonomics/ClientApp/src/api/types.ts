@@ -5,10 +5,13 @@
 export const DEPENDENCY_STATUSES = ["notConfigured", "reachable", "unreachable"] as const;
 export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 
+export const FITINDEX_KINDS = ["scale", "tape"] as const;
+export type FitIndexKind = (typeof FITINDEX_KINDS)[number];
+
 export const HR_ZONE_METHODS = ["percentMax", "hrr", "garmin"] as const;
 export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 
-export const REPROCESS_SCOPES = ["daily"] as const;
+export const REPROCESS_SCOPES = ["daily", "body"] as const;
 export type ReprocessScope = (typeof REPROCESS_SCOPES)[number];
 
 export const SYNC_RUN_STATUSES = ["running", "succeeded", "failed", "skipped", "stub"] as const;
@@ -114,4 +117,15 @@ export interface ReprocessResponse {
 	from: string | null;
 	to: string | null;
 	dailyWellnessRows: number | null;
+	bodyMeasurementRows: number | null;
+}
+
+export interface FitIndexUploadResponse {
+	uploadId: number;
+	kind: FitIndexKind;
+	filename: string;
+	sha256: string;
+	alreadyStored: boolean;
+	readings: number;
+	bodyMeasurementRows: number;
 }

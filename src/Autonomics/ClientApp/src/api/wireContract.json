@@ -1,13 +1,23 @@
 {
   "enums": {
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
+    "FitIndexKind": ["scale", "tape"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
-    "ReprocessScope": ["daily"],
+    "ReprocessScope": ["daily", "body"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
   "types": {
+    "FitIndexUploadResponse": {
+      "uploadId": "number",
+      "kind": "FitIndexKind",
+      "filename": "string",
+      "sha256": "string",
+      "alreadyStored": "boolean",
+      "readings": "number",
+      "bodyMeasurementRows": "number"
+    },
     "HrZoneProfileDto": {
       "id": "number",
       "validFrom": "string",
@@ -41,7 +51,8 @@
     "ReprocessResponse": {
       "from": "string | null",
       "to": "string | null",
-      "dailyWellnessRows": "number | null"
+      "dailyWellnessRows": "number | null",
+      "bodyMeasurementRows": "number | null"
     },
     "RunClassificationRule": {
       "name": "string",
