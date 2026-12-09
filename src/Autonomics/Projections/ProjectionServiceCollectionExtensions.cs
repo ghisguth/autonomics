@@ -22,6 +22,7 @@ public static class ProjectionServiceCollectionExtensions
 		{
 			services.AddSingleton<IProjection, DailyWellnessProjection>();
 			services.AddSingleton<IProjection, BodyMeasurementProjection>();
+			services.AddSingleton<IProjection, ActivityProjection>();
 			services.AddSingleton<ReprocessService>();
 			services.AddSingleton<FitIndexUploadService>();
 		}

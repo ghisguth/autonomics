@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Autonomics\Autonomics.csproj" />
+    <ProjectReference Include="..\Autonomics.Garmin\Autonomics.Garmin.csproj" />
+    <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
     <ProjectReference Include="..\Autonomics.Storage\Autonomics.Storage.csproj" />
     <ProjectReference Include="..\Autonomics.Testing\Autonomics.Testing.csproj" />
   </ItemGroup>

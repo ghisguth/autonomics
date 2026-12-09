@@ -30,6 +30,7 @@ public sealed class ReprocessService
 		ArgumentNullException.ThrowIfNull(request);
 		int? dailyWellnessRows = null;
 		int? bodyMeasurementRows = null;
+		int? activityRows = null;
 		foreach (var projection in _projections.Where(p => request.Scope is null || request.Scope == p.Scope))
 		{
 			var written = await projection.ReprocessAsync(request.From, request.To, cancellationToken).ConfigureAwait(false);
@@ -41,8 +42,12 @@ public sealed class ReprocessService
 			{
 				bodyMeasurementRows = written;
 			}
+			else if (projection.Scope == ReprocessScope.Activities)
+			{
+				activityRows = written;
+			}
 		}
 
-		return new ReprocessResponse { From = request.From, To = request.To, DailyWellnessRows = dailyWellnessRows, BodyMeasurementRows = bodyMeasurementRows };
+		return new ReprocessResponse { From = request.From, To = request.To, DailyWellnessRows = dailyWellnessRows, BodyMeasurementRows = bodyMeasurementRows, ActivityRows = activityRows };
 	}
 }

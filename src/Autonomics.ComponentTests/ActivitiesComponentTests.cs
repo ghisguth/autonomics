@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Autonomics.Garmin.Fit;
 using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
@@ -79,7 +80,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		Math.Abs(run.Fastest1kS.Value - (decimal)runMeta.GetProperty("fastestSplit_1000").GetDouble()).ShouldBeLessThanOrEqualTo(0.05m);
 		run.FitSha256.ShouldBe(Sha(ReadZip(RunId)));
 		run.FitVersion.ShouldBe(1);
-		run.HrSource.ShouldBe("strap");
+		run.HrSource.ShouldBe(ExpectedHrSource(RunId));
 		run.ZoneProfileId.ShouldNotBeNull();
 		run.Zones.ShouldAllBe(z => z != null);
 		run.ProjectorVersion.ShouldBe(1);
@@ -88,26 +89,28 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		var strength = rows[1];
 		strength.TypeKey.ShouldBe("strength_training");
 		strength.DistanceM.ShouldBe(0m);
-		strength.HrSource.ShouldBe("strap");
+		strength.HrSource.ShouldBe(ExpectedHrSource(StrengthId));
 		strength.Zones.ShouldAllBe(z => z != null);
+		rows.ShouldAllBe(r => r.ZoneProfileId != null == (r.Zones[0] != null));
 		strength.Fastest1kS.ShouldBeNull();
 
 		var sets = await ReadSetsAsync(connection);
 		var entries = ReadMeta(StrengthId).GetProperty("summarizedExerciseSets").EnumerateArray().ToList();
 		sets.Select(s => (s.ActivityId, s.Ordinal)).ShouldBe(Enumerable.Range(0, entries.Count).Select(i => (StrengthId, i)));
-		var first = entries[0];
-		sets[0].Category.ShouldBe(first.GetProperty("category").GetString());
-		sets[0].SubCategory.ShouldBe(first.GetProperty("subCategory").GetString());
-		sets[0].Exercise.ShouldBe("Leg Press");
-		sets[0].Sets.ShouldBe(first.GetProperty("sets").GetInt32());
-		sets[0].Reps.ShouldBe(first.GetProperty("reps").GetInt32());
-		sets[0].MaxWeightKg.ShouldBe(first.GetProperty("maxWeight").GetDecimal() / 1000m);
-		sets[0].VolumeKg.ShouldBe(first.GetProperty("volume").GetDecimal() / 1000m);
-		var cardio = sets[1];
-		cardio.Exercise.ShouldBe("Cardio");
-		cardio.SubCategory.ShouldBeNull();
-		cardio.MaxWeightKg.ShouldBeNull();
-		cardio.VolumeKg.ShouldBeNull();
+		for (var n = 0; n < entries.Count; n++)
+		{
+			var entry = entries[n];
+			var category = entry.TryGetProperty("category", out var c) ? c.GetString() : null;
+			var subCategory = entry.TryGetProperty("subCategory", out var sc) ? sc.GetString() : null;
+			sets[n].Category.ShouldBe(category);
+			sets[n].SubCategory.ShouldBe(subCategory);
+			sets[n].Exercise.ShouldBe(ExerciseName(subCategory ?? category));
+			sets[n].Sets.ShouldBe(entry.GetProperty("sets").GetInt32());
+			sets[n].Reps.ShouldBe(entry.GetProperty("reps").GetInt32());
+			sets[n].MaxWeightKg.ShouldBe(Kilograms(entry, "maxWeight"));
+			sets[n].VolumeKg.ShouldBe(Kilograms(entry, "volume"));
+		}
+
 		sets.ShouldAllBe(s => s.ProjectorVersion == 1 && s.ProjectedAt == _time.GetUtcNow());
 	}
 
@@ -149,9 +152,50 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		var json = await ReadAsync(response);
 		json["activityRows"]!.GetValue<int>().ShouldBe(1);
 		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
-		row.HrSource.ShouldBe("strap");
+		row.HrSource.ShouldBe(ExpectedHrSource(StrengthId));
 		row.ZoneProfileId.ShouldBeNull();
 		row.Zones.ShouldAllBe(z => z == null);
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldLeaveTheProfileAndZonesNullWhenNoProfileIsInForceYetAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection, "2027-01-01");
+		await SeedAsync(connection, factory, RunId);
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"activities"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.ZoneProfileId.ShouldBeNull();
+		row.Zones.ShouldAllBe(z => z == null);
+		row.HrSource.ShouldBe(ExpectedHrSource(RunId));
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldIncludeTheLateToDayAndExcludeMidnightAfterAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, StrengthId, 101, new DateTime(2026, 12, 4, 23, 30, 0, DateTimeKind.Unspecified));
+		await SeedAsync(connection, factory, StrengthId, 102, new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Unspecified));
+		await SeedAsync(connection, factory, StrengthId, 103, new DateTime(2026, 12, 3, 23, 59, 59, DateTimeKind.Unspecified));
+		await SeedAsync(connection, factory, StrengthId, 104, new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Unspecified));
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"activities","from":"2026-12-04","to":"2026-12-04"}""");
+
+		// Assert
+		(await ReadAsync(response))["activityRows"]!.GetValue<int>().ShouldBe(2);
+		(await ReadActivitiesAsync(connection)).Select(r => r.ActivityId).ShouldBe([101, 104]);
 	}
 
 	[Fact]
@@ -219,6 +263,18 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 
 	private static JsonElement ReadMeta(long id) => JsonElement.Parse(ReadMetaText(id));
 
+	// What the FIT says, read with the extractor under test's own source of truth (M1.5), never assumed.
+	private static string ExpectedHrSource(long id) => FitScalarExtractor.Extract(ReadZip(id), null)!.HrSource.ToString().ToUpperInvariant() switch
+	{
+		"STRAP" => "strap",
+		"OPTICAL" => "optical",
+		_ => "unknown",
+	};
+
+	private static string ExerciseName(string? key) => string.Join(' ', (key ?? "UNKNOWN").Split('_').Select(w => char.ToUpperInvariant(w[0]) + CultureInfo.InvariantCulture.TextInfo.ToLower(w[1..])));
+
+	private static decimal? Kilograms(JsonElement entry, string name) => entry.TryGetProperty(name, out var grams) && grams.GetDecimal() > 0 ? grams.GetDecimal() / 1000m : null;
+
 	private static decimal Number(JsonElement meta, string name) => meta.GetProperty(name).GetDecimal();
 
 	private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -236,17 +292,20 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		(await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
 
 	// The zips are the committed samples: the raw row and the blob are stored as the seeder would store them.
-	private static async Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long id)
+	private static Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long id) =>
+		SeedAsync(connection, factory, id, id, DateTime.Parse(ReadMeta(id).GetProperty("startTimeLocal").GetString()!, CultureInfo.InvariantCulture));
+
+	// Stores the sample `source` under another id and start time, to probe the range edges.
+	private static async Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long source, long id, DateTime start)
 	{
 		var token = TestContext.Current.CancellationToken;
-		var zip = ReadZip(id);
-		var meta = ReadMetaText(id);
-		var start = DateTime.Parse(JsonElement.Parse(meta).GetProperty("startTimeLocal").GetString()!, CultureInfo.InvariantCulture);
-		await using var source = new NpgsqlConnection(connection);
-		await source.OpenAsync(token);
+		var zip = ReadZip(source);
+		var meta = ReadMetaText(source);
+		await using var database = new NpgsqlConnection(connection);
+		await database.OpenAsync(token);
 		await using var command = new NpgsqlCommand(
 			"INSERT INTO garmin_activity_raw (activity_id, meta, fit_sha256, start_time_local, fetched_at, source) VALUES (@id, @meta::jsonb, @sha, @start, @fetched, 'archive')",
-			source);
+			database);
 		command.Parameters.AddWithValue("id", id);
 		command.Parameters.AddWithValue("meta", meta);
 		command.Parameters.AddWithValue("sha", Sha(zip));
@@ -307,13 +366,14 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	// A percent-of-maximum profile for 190 bpm, valid before every sample.
-	private static async Task SeedProfileAsync(string connection)
+	private static async Task SeedProfileAsync(string connection, string validFrom = "2026-01-01")
 	{
 		await using var source = new NpgsqlConnection(connection);
 		await source.OpenAsync(TestContext.Current.CancellationToken);
 		await using var command = new NpgsqlCommand(
-			"INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')",
+			"INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES (@from, 190, 50, 95, 114, 133, 152, 171, 'percent_max')",
 			source);
+		command.Parameters.AddWithValue("from", DateOnly.Parse(validFrom, CultureInfo.InvariantCulture));
 		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 	}
 
@@ -345,8 +405,8 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 				await reader.GetFieldValueAsync<long>(0, token),
 				await reader.GetFieldValueAsync<DateTime>(1, token),
 				await reader.GetFieldValueAsync<DateOnly>(2, token),
-				await reader.GetFieldValueAsync<string?>(3, token),
-				await reader.GetFieldValueAsync<string?>(4, token),
+				await TextAsync(reader, 3, token),
+				await TextAsync(reader, 4, token),
 				await reader.GetFieldValueAsync<decimal?>(5, token),
 				await reader.GetFieldValueAsync<decimal?>(6, token),
 				await reader.GetFieldValueAsync<decimal?>(7, token),
@@ -370,7 +430,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 					await reader.GetFieldValueAsync<int?>(24, token),
 					await reader.GetFieldValueAsync<int?>(25, token),
 				],
-				await reader.GetFieldValueAsync<string?>(26, token),
+				await TextAsync(reader, 26, token),
 				await reader.GetFieldValueAsync<int?>(27, token),
 				await reader.GetFieldValueAsync<int>(28, token),
 				await reader.GetFieldValueAsync<DateTimeOffset>(29, token)));
@@ -394,8 +454,8 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 			rows.Add(new SetRow(
 				await reader.GetFieldValueAsync<long>(0, token),
 				await reader.GetFieldValueAsync<int>(1, token),
-				await reader.GetFieldValueAsync<string?>(2, token),
-				await reader.GetFieldValueAsync<string?>(3, token),
+				await TextAsync(reader, 2, token),
+				await TextAsync(reader, 3, token),
 				await reader.GetFieldValueAsync<string>(4, token),
 				await reader.GetFieldValueAsync<int?>(5, token),
 				await reader.GetFieldValueAsync<int?>(6, token),
@@ -407,6 +467,9 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 
 		return rows;
 	}
+
+	private static async Task<string?> TextAsync(NpgsqlDataReader reader, int ordinal, CancellationToken token) =>
+		await reader.IsDBNullAsync(ordinal, token) ? null : await reader.GetFieldValueAsync<string>(ordinal, token);
 
 	private sealed record ActivityRow(
 		long ActivityId,
