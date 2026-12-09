@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -22,6 +23,21 @@ public sealed class SettingsComponentTests
 
 	private static readonly string[] DefaultRuleNames = ["Sprint", "VO2 max", "Intervals", "Threshold", "Long run (named)", "Base / recovery", "Long run (>= 18 km)", "Trail run"];
 
+	private static readonly (string Key, double Value)[] DefaultThrottle =
+	[
+		("minimumSignals", 2),
+		("baselineDays", 60),
+		("minimumBaselineDays", 21),
+		("hrvAverageDays", 7),
+		("hrvSdMultiplier", 1),
+		("hrvStatusDays", 5),
+		("hrvStatusMinimumDays", 3),
+		("sleepAverageDays", 3),
+		("sleepFloorPercentile", 20),
+		("readinessAverageDays", 3),
+		("readinessFloorPercentile", 20),
+	];
+
 	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
 
 	[Fact]
@@ -37,7 +53,8 @@ public sealed class SettingsComponentTests
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = await ReadAsync(response);
-		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
+		var throttle = json["throttle"]!.AsObject();
+		throttle.Select(p => (p.Key, p.Value!.GetValue<double>())).ShouldBe(DefaultThrottle);
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		var targets = json["targets"]!.AsObject();
 		targets.ContainsKey("weightMinKg").ShouldBeTrue();
@@ -94,7 +111,7 @@ public sealed class SettingsComponentTests
 
 		// Assert
 		var json = await ReadAsync(response);
-		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
+		json["throttle"]!.AsObject().Select(p => (p.Key, p.Value!.GetValue<double>())).ShouldBe(DefaultThrottle);
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
 		json["targets"]!["weightMaxKg"].ShouldBeNull();
@@ -117,7 +134,7 @@ public sealed class SettingsComponentTests
 		await using var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken);
 		var row = await context.AppSettings.SingleAsync(TestContext.Current.CancellationToken);
 		row.Id.ShouldBe(1);
-		row.Throttle.ShouldBe("""{"minimumSignals":3}""");
+		row.Throttle.ShouldBe("""{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20}""");
 		JsonNode.Parse(row.Targets)!["leanMassFloorKg"]!.GetValue<double>().ShouldBe(55);
 		JsonNode.Parse(row.RunClassification)!["rules"]![0]!["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
 		row.UpdatedAt.ShouldNotBeNull();
@@ -158,6 +175,26 @@ public sealed class SettingsComponentTests
 	[InlineData("elevationRange")]
 	[InlineData("workoutTypeNumber")]
 	[InlineData("nullRule")]
+	[InlineData("throttle:baselineDays=6")]
+	[InlineData("throttle:baselineDays=366")]
+	[InlineData("throttle:minimumBaselineDays=1")]
+	[InlineData("throttle:minimumBaselineDays=61")]
+	[InlineData("throttle:hrvAverageDays=0")]
+	[InlineData("throttle:hrvAverageDays=61")]
+	[InlineData("throttle:hrvStatusDays=0")]
+	[InlineData("throttle:hrvStatusDays=61")]
+	[InlineData("throttle:hrvStatusMinimumDays=0")]
+	[InlineData("throttle:hrvStatusMinimumDays=6")]
+	[InlineData("throttle:sleepAverageDays=0")]
+	[InlineData("throttle:sleepAverageDays=61")]
+	[InlineData("throttle:readinessAverageDays=0")]
+	[InlineData("throttle:readinessAverageDays=61")]
+	[InlineData("throttle:hrvSdMultiplier=-0.5")]
+	[InlineData("throttle:hrvSdMultiplier=5.5")]
+	[InlineData("throttle:sleepFloorPercentile=0")]
+	[InlineData("throttle:sleepFloorPercentile=100")]
+	[InlineData("throttle:readinessFloorPercentile=0")]
+	[InlineData("throttle:readinessFloorPercentile=100")]
 	public async Task PutSettingsShouldRejectInvalidBodiesAsync(string defect)
 	{
 		// Arrange
@@ -173,6 +210,35 @@ public sealed class SettingsComponentTests
 		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
 		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
 		(await ReadAsync(get))["updatedAt"].ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("baselineDays", 7)]
+	[InlineData("baselineDays", 365)]
+	[InlineData("minimumBaselineDays", 2)]
+	[InlineData("hrvStatusMinimumDays", 5)]
+	[InlineData("hrvSdMultiplier", 0)]
+	[InlineData("hrvSdMultiplier", 5)]
+	[InlineData("sleepFloorPercentile", 0.5)]
+	[InlineData("readinessFloorPercentile", 99.5)]
+	public async Task PutSettingsShouldAcceptTheBoundsOfTheThrottleRulesAsync(string key, double value)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["throttle"]![key] = value;
+		if (key == "baselineDays" && value < 21)
+		{
+			// The default minimumBaselineDays (21) would no longer fit in the baseline.
+			body["throttle"]!["minimumBaselineDays"] = value;
+		}
+
+		// Act
+		using var response = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	[Fact]
@@ -345,7 +411,15 @@ public sealed class SettingsComponentTests
 
 	private static JsonObject Defective(string defect)
 	{
+		ArgumentNullException.ThrowIfNull(defect);
 		var body = ValidSettings();
+		if (defect.StartsWith("throttle:", StringComparison.Ordinal))
+		{
+			var (key, value) = defect["throttle:".Length..].Split('=') is [var k, var v] ? (k, double.Parse(v, CultureInfo.InvariantCulture)) : throw new ArgumentException("Bad defect.", nameof(defect));
+			body["throttle"]![key] = value;
+			return body;
+		}
+
 		var rules = body["runClassification"]!["rules"]!.AsArray();
 		var rule = rules[0]!.AsObject();
 		switch (defect)

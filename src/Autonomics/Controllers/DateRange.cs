@@ -33,7 +33,13 @@ internal static class DateRange
 		return errors;
 	}
 
-	private static bool TryParseDay(string? value, string name, Dictionary<string, string[]> errors, out DateOnly day)
+	/// <summary>Parses one required ISO date (<c>yyyy-MM-dd</c>).</summary>
+	/// <param name="value">The raw value.</param>
+	/// <param name="name">The field name the error is filed under.</param>
+	/// <param name="errors">Receives the field error when invalid.</param>
+	/// <param name="day">The day when valid.</param>
+	/// <returns><see langword="true"/> when valid.</returns>
+	internal static bool TryParseDay(string? value, string name, Dictionary<string, string[]> errors, out DateOnly day)
 	{
 		day = default;
 		if (string.IsNullOrWhiteSpace(value))

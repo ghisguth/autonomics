@@ -1,4 +1,5 @@
 using Autonomics.Projections;
+using Autonomics.ReadModels;
 using Autonomics.Storage;
 
 using Microsoft.AspNetCore.Hosting;
@@ -91,11 +92,12 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 
 			if (_withoutDatabase)
 			{
-				// What AddAutonomicsStorage and AddAutonomicsProjections leave out when no connection string is configured.
+				// What AddAutonomicsStorage, AddAutonomicsProjections and AddAutonomicsReadModels leave out when no connection string is configured.
 				services.RemoveAll<IDbContextFactory<AutonomicsDbContext>>();
 				services.RemoveAll<IRollupStore>();
 				services.RemoveAll<IRunComparisonStore>();
 				services.RemoveAll<IStrengthStore>();
+				services.RemoveAll<ThrottleService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
 				services.RemoveAll<IProjection>();

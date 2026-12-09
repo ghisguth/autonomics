@@ -14,16 +14,18 @@ internal static class SettingsValidator
 	/// <summary>The most data signals the Readiness Throttle has.</summary>
 	internal const int SignalCount = 3;
 
+	private const int MinBaselineDays = 7;
+	private const int MaxBaselineDays = 365;
+	private const int LeastBaselineValues = 2;
+	private const double MaxSdMultiplier = 5;
+
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
 
 	internal static Dictionary<string, string[]> Validate(SettingsDto settings)
 	{
 		var errors = new Errors();
-		if (settings.Throttle.MinimumSignals is < 1 or > SignalCount)
-		{
-			errors.Add("throttle.minimumSignals", $"Must be between 1 and {SignalCount}.");
-		}
+		ValidateThrottle(settings.Throttle, errors);
 
 		var targets = settings.Targets;
 		if (targets.WeightMinKg > targets.WeightMaxKg)
@@ -91,6 +93,53 @@ internal static class SettingsValidator
 		}
 
 		return errors.ToDictionary();
+	}
+
+	private static void ValidateThrottle(ThrottleSettings throttle, Errors errors)
+	{
+		if (throttle.MinimumSignals is < 1 or > SignalCount)
+		{
+			errors.Add("throttle.minimumSignals", $"Must be between 1 and {SignalCount}.");
+		}
+
+		if (throttle.BaselineDays is < MinBaselineDays or > MaxBaselineDays)
+		{
+			errors.Add("throttle.baselineDays", $"Must be between {MinBaselineDays} and {MaxBaselineDays}.");
+		}
+
+		// A window that cannot fit in the baseline is checked against the baseline as given, so one bad value never hides another.
+		var baseline = throttle.BaselineDays;
+		CheckWindow(throttle.MinimumBaselineDays, LeastBaselineValues, baseline, "minimumBaselineDays", errors);
+		CheckWindow(throttle.HrvAverageDays, 1, baseline, "hrvAverageDays", errors);
+		CheckWindow(throttle.HrvStatusDays, 1, baseline, "hrvStatusDays", errors);
+		CheckWindow(throttle.HrvStatusMinimumDays, 1, throttle.HrvStatusDays, "hrvStatusMinimumDays", errors);
+		CheckWindow(throttle.SleepAverageDays, 1, baseline, "sleepAverageDays", errors);
+		CheckWindow(throttle.ReadinessAverageDays, 1, baseline, "readinessAverageDays", errors);
+
+		if (throttle.HrvSdMultiplier is not (>= 0 and <= MaxSdMultiplier))
+		{
+			errors.Add("throttle.hrvSdMultiplier", $"Must be between 0 and {MaxSdMultiplier}.");
+		}
+
+		CheckPercentile(throttle.SleepFloorPercentile, "sleepFloorPercentile", errors);
+		CheckPercentile(throttle.ReadinessFloorPercentile, "readinessFloorPercentile", errors);
+	}
+
+	private static void CheckWindow(int days, int least, int most, string field, Errors errors)
+	{
+		if (days < least || days > most)
+		{
+			errors.Add($"throttle.{field}", $"Must be between {least} and {most}.");
+		}
+	}
+
+	private static void CheckPercentile(double percentile, string field, Errors errors)
+	{
+		// Written so that NaN fails too.
+		if (percentile is not (> 0 and < 100))
+		{
+			errors.Add($"throttle.{field}", "Must be above 0 and below 100.");
+		}
 	}
 
 	private static void ValidateRule(RunClassificationRule? rule, string path, HashSet<string> seen, Errors errors)
