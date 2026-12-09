@@ -1,0 +1,15 @@
+# Rancher Desktop only: Postgres on the host at localhost:5440 for tools, `make dev-server` and the data targets.
+# A separate LoadBalancer so it can use 5440: LetUsCook's Postgres already holds host port 5432, and a second port on
+# the in-cluster Service would make the load balancer try to bind 5432 too. In-cluster clients use Service postgres.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-host
+  namespace: autonomics-storage
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 5440
+      targetPort: 5432
+  selector:
+    app: postgres

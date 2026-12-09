@@ -205,7 +205,7 @@ prod-tls-copy: ## Copy the shared TLS secret from default into autonomics on pro
 		| kubectl --context=$(CTX_PROD) -n autonomics apply -f - >/dev/null
 	@echo "✅ TLS secret copied into autonomics on $(CTX_PROD)."
 
-initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage, LoadBalancer on localhost:5440)
+initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage; on the host at localhost:5440)
 	@$(LOCK) local-cluster run $@ skaffold run --profile storage --kube-context=$(CTX_LOCAL)
 
 initialize-storage-prod: ## Deploy the production volume, Postgres and the nightly backup CronJob

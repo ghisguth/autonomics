@@ -5,7 +5,8 @@ metadata:
 manifests:
   rawYaml:
     - manifests/storage/namespace.yaml
-    - manifests/storage/postgres-service-local.yaml
+    - manifests/storage/postgres-service.yaml
+    - manifests/storage/postgres-host-service-local.yaml
     - manifests/storage/postgres-deployment-local.yaml
 
 deploy:
@@ -18,7 +19,7 @@ profiles:
     manifests:
       rawYaml:
         - manifests/storage/namespace.yaml
-        - manifests/storage/postgres-service-prod.yaml
+        - manifests/storage/postgres-service.yaml
         - manifests/storage/postgres-deployment-prod.yaml
         # Prod only: the nightly dump writes to the production host's disk, which does not exist in the Rancher
         # Desktop VM (whose Postgres is ephemeral anyway).

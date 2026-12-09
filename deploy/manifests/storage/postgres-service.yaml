@@ -1,0 +1,14 @@
+# The in-cluster address of Postgres on both clusters: postgres.autonomics-storage.svc.cluster.local:5432 (the app,
+# the migration Jobs, the backup CronJob). Rancher Desktop also gets postgres-host (postgres-host-service-local.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: autonomics-storage
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5432
+      targetPort: 5432
+  selector:
+    app: postgres
