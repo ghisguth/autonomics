@@ -20,6 +20,8 @@ manifests:
     - manifests/autonomics/deployment-local.yaml
     - manifests/autonomics/service.yaml
     - manifests/autonomics/ingressroute-local.yaml
+    - manifests/autonomics/garmin-sync-morning-cronjob.yaml
+    - manifests/autonomics/garmin-sync-day-cronjob.yaml
 deploy:
   kubectl:
     defaultNamespace: autonomics

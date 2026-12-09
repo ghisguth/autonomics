@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: garmin-sync-day
+  namespace: autonomics
+spec:
+  # Pacific time, through the day; nothing between 23:00 and 05:00 (docs/architecture/GARMIN.md §4).
+  schedule: "0 9,12,15,17,19,21,23 * * *"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Never retry: a failed tick waits for the next one, so an outage never turns into a burst of calls.
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: trigger
+              image: curlimages/curl:8.11.1
+              env:
+                # Not optional: without the token the internal route rejects the call, so fail visibly here.
+                - name: API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: api-token-secret
+                      key: ApiToken__Token
+              command: ["/bin/sh", "-c"]
+              args:
+                - >-
+                  curl --fail-with-body --silent --show-error --max-time 900
+                  -X POST -H "X-Autonomics-Token: ${API_TOKEN}"
+                  http://autonomics.autonomics.svc.cluster.local/autonomics/api/internal/sync/garmin
+                  && echo "sync triggered"
