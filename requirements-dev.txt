@@ -1,0 +1,4 @@
+# Python workflow tooling (tools/*.py). Installed into .venv by `make bootstrap`.
+# Standard library plus PyYAML (the registry is YAML); ruff pinned so `make check` is reproducible.
+PyYAML==6.0.3
+ruff==0.17.6
