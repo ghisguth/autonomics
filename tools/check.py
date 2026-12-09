@@ -1054,10 +1054,14 @@ def named_targets(lines, numbers):
 
 
 def check_make_targets(ctx):
-    """Every `make <target>` a Markdown file names exists (added lines; every doc when the Makefile changed)."""
+    """Every `make <target>` a Markdown file names exists (added lines; every doc when the Makefile changed).
+
+    Workflow files are never scanned: a brief names targets its task will add, a report the ones that existed then.
+    """
     targets = make_targets(ctx.text("Makefile"))
     if "Makefile" in ctx.added:
-        docs = [p for p in git(ctx.repo, "ls-files", "*.md").stdout.splitlines() if ctx.lines(p) is not None]
+        docs = [p for p in git(ctx.repo, "ls-files", "*.md").stdout.splitlines()
+                if not is_inert(p) and ctx.lines(p) is not None]
         scope = {p: range(1, len(ctx.lines(p)) + 1) for p in docs}
     else:
         scope = {p: ctx.added[p] for p in ctx.changed(lambda p: p.endswith(".md"))}

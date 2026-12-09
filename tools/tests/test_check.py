@@ -194,6 +194,16 @@ class MakeTargetsTest(CtxCase):
         ctx.added = check.collect_added(self.repo, ctx.base)
         self.assertEqual(names(check.check_make_targets(ctx)), ["make-targets"])
 
+    def test_a_makefile_change_skips_workflow_files(self):
+        self.write("Makefile", "old:\n\t@true\n")
+        self.write("docs/features/briefs/M0.8.md", "`make samples` arrives with this task\n")
+        self.write("docs/features/reports/M0.1.md", "`make gone` existed then\n")
+        self.commit("build: make")
+        ctx = check.Ctx(self.repo, self.head(), ruff=RUFF, python=PYTHON)
+        self.write("Makefile", "new:\n\t@true\n")
+        ctx.added = check.collect_added(self.repo, ctx.base)
+        self.assertEqual(names(check.check_make_targets(ctx)), [])
+
 
 class SolutionTest(CtxCase):
     def setUp(self):
