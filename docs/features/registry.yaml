@@ -83,7 +83,7 @@ tasks:
   title: make data-import / data-export between the POC archive and data/ (Python)
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.2]
   notes: 'F-004. tools/data_archive.py (stdlib): copy the source files only (metrics JSON, activity zips + meta, FitIndex
     CSVs, profile JSONs; no derived CSVs, no tokens) per docs/infra/DATA.md; FORCE=1 to overwrite a non-empty data/; export
@@ -96,6 +96,10 @@ tasks:
   startedAt: 2026-12-08T22:42-08:00
   brief: docs/features/briefs/M0.4.md
   rejections: {work: 1}
+  doneAt: 2026-12-08T22:52-08:00
+  report: docs/features/reports/M0.4.md
+  commits: [522c2a93, 0925f433, 51ec2a99, 3ee57f54, 898db4e6, b1e5a759]
+  falsifierGoSha: 9a7430a3
 - id: M0.5
   milestone: M0
   title: 'Seeder: db-seed loads the raw archive into the main database'
