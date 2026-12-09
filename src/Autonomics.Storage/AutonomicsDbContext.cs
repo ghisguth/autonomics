@@ -44,6 +44,12 @@ public sealed class AutonomicsDbContext : DbContext
 	/// <summary>Gets the projected FitIndex readings.</summary>
 	public DbSet<BodyMeasurementEntity> BodyMeasurements => Set<BodyMeasurementEntity>();
 
+	/// <summary>Gets the projected activities.</summary>
+	public DbSet<ActivityEntity> Activities => Set<ActivityEntity>();
+
+	/// <summary>Gets the projected strength sets.</summary>
+	public DbSet<StrengthSetEntity> StrengthSets => Set<StrengthSetEntity>();
+
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -208,5 +214,56 @@ public sealed class AutonomicsDbContext : DbContext
 		body.Property(e => e.WaistHipRatio).HasColumnName("waist_hip_ratio").HasColumnType("numeric");
 		body.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
 		body.Property(e => e.ProjectedAt).HasColumnName("projected_at");
+
+		var activities = modelBuilder.Entity<ActivityEntity>();
+		activities.ToTable("activities");
+		activities.HasKey(e => e.ActivityId);
+		activities.Property(e => e.ActivityId).HasColumnName("activity_id").ValueGeneratedNever();
+		activities.Property(e => e.StartTimeLocal).HasColumnName("start_time_local").HasColumnType("timestamp without time zone");
+		activities.Property(e => e.Date).HasColumnName("date");
+		activities.Property(e => e.TypeKey).HasColumnName("type_key");
+		activities.Property(e => e.Name).HasColumnName("name");
+		activities.Property(e => e.DistanceM).HasColumnName("distance_m").HasColumnType("numeric");
+		activities.Property(e => e.DurationS).HasColumnName("duration_s").HasColumnType("numeric");
+		activities.Property(e => e.MovingS).HasColumnName("moving_s").HasColumnType("numeric");
+		activities.Property(e => e.ElevationGainM).HasColumnName("elevation_gain_m").HasColumnType("numeric");
+		activities.Property(e => e.AvgSpeedMps).HasColumnName("avg_speed_mps").HasColumnType("numeric");
+		activities.Property(e => e.TrainingLoad).HasColumnName("training_load").HasColumnType("numeric");
+		activities.Property(e => e.AerobicTe).HasColumnName("aerobic_te").HasColumnType("numeric");
+		activities.Property(e => e.AnaerobicTe).HasColumnName("anaerobic_te").HasColumnType("numeric");
+		activities.Property(e => e.AvgRespiration).HasColumnName("avg_respiration").HasColumnType("numeric");
+		activities.Property(e => e.AvgHrBpm).HasColumnName("avg_hr_bpm");
+		activities.Property(e => e.MaxHrBpm).HasColumnName("max_hr_bpm");
+		activities.Property(e => e.AvgPowerW).HasColumnName("avg_power_w");
+		activities.Property(e => e.WPerBpm).HasColumnName("w_per_bpm").HasColumnType("numeric");
+		activities.Property(e => e.DecouplingPercent).HasColumnName("decoupling_percent").HasColumnType("numeric");
+		activities.Property(e => e.Fastest1kS).HasColumnName("fastest_1k_s").HasColumnType("numeric");
+		activities.Property(e => e.Fastest5kS).HasColumnName("fastest_5k_s").HasColumnType("numeric");
+		activities.Property(e => e.HrSource).HasColumnName("hr_source");
+		activities.Property(e => e.ZoneProfileId).HasColumnName("zone_profile_id");
+		activities.Property(e => e.Z1S).HasColumnName("z1_s");
+		activities.Property(e => e.Z2S).HasColumnName("z2_s");
+		activities.Property(e => e.Z3S).HasColumnName("z3_s");
+		activities.Property(e => e.Z4S).HasColumnName("z4_s");
+		activities.Property(e => e.Z5S).HasColumnName("z5_s");
+		activities.Property(e => e.FitSha256).HasColumnName("fit_sha256");
+		activities.Property(e => e.FitVersion).HasColumnName("fit_version");
+		activities.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
+		activities.Property(e => e.ProjectedAt).HasColumnName("projected_at");
+
+		var sets = modelBuilder.Entity<StrengthSetEntity>();
+		sets.ToTable("strength_sets");
+		sets.HasKey(e => new { e.ActivityId, e.Ordinal });
+		sets.Property(e => e.ActivityId).HasColumnName("activity_id").ValueGeneratedNever();
+		sets.Property(e => e.Ordinal).HasColumnName("ordinal").ValueGeneratedNever();
+		sets.Property(e => e.Category).HasColumnName("category");
+		sets.Property(e => e.SubCategory).HasColumnName("sub_category");
+		sets.Property(e => e.Exercise).HasColumnName("exercise");
+		sets.Property(e => e.Sets).HasColumnName("sets");
+		sets.Property(e => e.Reps).HasColumnName("reps");
+		sets.Property(e => e.MaxWeightKg).HasColumnName("max_weight_kg").HasColumnType("numeric");
+		sets.Property(e => e.VolumeKg).HasColumnName("volume_kg").HasColumnType("numeric");
+		sets.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
+		sets.Property(e => e.ProjectedAt).HasColumnName("projected_at");
 	}
 }
