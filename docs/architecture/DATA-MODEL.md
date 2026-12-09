@@ -57,7 +57,7 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 
 ## 3. Blob database (`autonomics-blobs`)
 
-### `activity_fit_blobs` — exists (empty until M0.6)
+### `activity_fit_blobs` — exists (filled by `make blob-seed`, M0.6)
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `activity_id` | `bigint` | PK |

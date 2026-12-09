@@ -176,7 +176,7 @@ db-seed: ## Load data/ into the main database (raw tables, idempotent, before/af
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-blob-seed: ## Load the FIT zips in data/ into the blob database (not implemented until task M0.6: exits 1)
+blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verbatim with their sha256; DRY_RUN=1 writes nothing)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
