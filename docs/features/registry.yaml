@@ -37,7 +37,7 @@ batches:
   milestone: M0
   status: open
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
-  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.15]
+  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -619,3 +619,4 @@ tasks:
     Antigravity, OMP /skill:arg-implement), order lanes, brief/report viewing. Reference: ../LetUsCook/tools/f428.py,
     its Makefile targets and docs/features/f428-workflow.md. The brief inventories every f428.py feature as ported / adapted
     / dropped with a reason.'
+  batch: B001
