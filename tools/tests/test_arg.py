@@ -461,6 +461,61 @@ class OrderGoldenTest(GoldenCase):
         self.assertLessEqual(max(len(line) for line in self.ok("--no-color", "order").splitlines()), 80)
 
 
+class ViewTest(ArgCase):
+    def setUp(self):
+        super().setUp()
+        self.write("docs/features/briefs/M0.2.md", "# M0.2 brief\nthe brief text\n")
+        self.write("docs/features/reports/M0.1.md", "# M0.1 report\nthe report text\n")
+
+    def test_cat_prints_the_brief_or_report_of_a_task_a_conventional_name_or_a_path(self):
+        for argv in (("brief", "M0.2"), ("brief", "docs/features/briefs/M0.2.md"), ("brief", "M0.2.md")):
+            self.assertEqual(self.ok(*argv, "--cat"), "# M0.2 brief\nthe brief text\n", argv)
+        self.assertEqual(self.ok("report", "--no-mdcat", "M0.1"), "# M0.1 report\nthe report text\n")
+
+    def test_a_registered_path_wins_over_the_conventional_one(self):
+        reg = self.reg()
+        reg["tasks"][1]["brief"] = "docs/other/brief.md"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.write("docs/other/brief.md", "registered\n")
+        self.assertEqual(self.ok("brief", "M0.2", "--cat"), "registered\n")
+
+    def test_a_missing_file_or_task_is_refused(self):
+        self.assertIn("brief not found for task M0.3 (status: ready)", self.refused("brief", "M0.3", "--cat"))
+        self.assertIn("report not found for task M0.2", self.refused("report", "M0.2", "--cat"))
+        self.assertIn("brief not found for M9.9", self.refused("brief", "M9.9", "--cat"))
+        self.assertIn("refused:", self.refused("report", "nothing.md", "--cat"))
+
+    def test_mdcat_gets_the_theme_full_width_and_no_stdin_unless_a_terminal(self):
+        calls, real_run = [], arg.subprocess.run
+
+        def fake_run(command, **kwargs):
+            """Record the mdcat call; git (which the tool also runs through subprocess) is the real one."""
+            if command[0] != "/opt/mdcat":
+                return real_run(command, **kwargs)
+            calls.append((command, kwargs))
+            return mock.Mock(returncode=0)
+        with mock.patch.object(arg.shutil, "which", return_value="/opt/mdcat"), \
+                mock.patch.object(arg, "detect_terminal_theme", return_value="light"), \
+                mock.patch("sys.stdin", io.StringIO()), mock.patch.object(arg.subprocess, "run", side_effect=fake_run):
+            code, out, _ = self.run_arg("brief", "M0.2")
+        self.assertEqual((code, out), (0, ""))
+        command, kwargs = calls[0]
+        self.assertEqual(command, ["/opt/mdcat", "--theme", "light", "--full-width", "docs/features/briefs/M0.2.md"])
+        self.assertEqual((kwargs["cwd"], kwargs["stdin"]), (self.repo, arg.subprocess.DEVNULL))
+
+    def test_without_mdcat_the_file_is_printed_as_text(self):
+        with mock.patch.object(arg.shutil, "which", return_value=None):
+            self.assertEqual(self.ok("brief", "M0.2"), "# M0.2 brief\nthe brief text\n")
+
+    def test_the_theme_follows_the_macos_appearance(self):
+        for stdout, theme in (("Dark\n", "dark"), ("", "light")):
+            with mock.patch.object(arg.sys, "platform", "darwin"), \
+                    mock.patch.object(arg.subprocess, "run", return_value=mock.Mock(stdout=stdout)):
+                self.assertEqual(arg.detect_terminal_theme(), theme)
+        with mock.patch.object(arg.sys, "platform", "linux"):
+            self.assertEqual(arg.detect_terminal_theme(), "dark")
+
+
 class SimpleWritesTest(ArgCase):
     def test_add_commits_a_new_row(self):
         out = self.ok("add", "--milestone", "M0", "--title", "x", "--tier", "T1", "--kind", "fix", "--depends", "M0.2")

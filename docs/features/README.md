@@ -54,6 +54,8 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
 | `make order` | open tasks in dependency order |
 | `make show ID=M1.4` | one task row |
+| `make brief ID=M1.4` / `make report ID=M1.4` | the brief or report through mdcat (`ARGS=--cat`: plain text) |
+| `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
 | `make start-batch [IDS=M1.1,M1.2]` | open a batch (from the approved review proposal, or the given ids) |
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
 | `make check` / `make check-task` / `make check-batch` | the three gates |

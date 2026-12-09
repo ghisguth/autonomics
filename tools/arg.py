@@ -5,6 +5,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
   order                       open tasks in dependency order
   show ID                     one task row, and whether its brief and report exist
+  brief|report ID [--cat]     a task's brief or report (an id or a file path) through mdcat; --cat: plain text
   check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
   batch-facts B               the facts section of a batch review (tasks, falsifier rounds, NO-GOs, commits, days)
   add --milestone M --title T --tier T0|T1|T2 --kind K [--depends IDS] [--notes N] [--batch B] [--backlog]
@@ -35,6 +36,7 @@ import datetime
 import os
 import re
 import shutil
+import subprocess
 import sys
 import textwrap
 
@@ -414,6 +416,11 @@ def brief_on_disk(repo, task):
     return on_disk(repo, task, "brief", brief_path(task["id"]))
 
 
+def report_on_disk(repo, task):
+    """The report's repository path, or None."""
+    return on_disk(repo, task, "report", report_path(task["id"]))
+
+
 def id_cell(repo, task):
     """A task id padded to 7, bold yellow; italic while no brief is on disk (the architect still owes one)."""
     return paint(Clr.BYEL if brief_on_disk(repo, task) else Clr.BYIT, "%-7s" % task["id"])
@@ -687,6 +694,53 @@ def cmd_order(repo, _args):
     lines += [""] + [paint(Clr.DIM, line) for note in notes for line in wrapped(note, "    ", "  ")]
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
+
+
+def detect_terminal_theme():
+    """dark or light: macOS's appearance setting, dark elsewhere."""
+    if sys.platform != "darwin":
+        return "dark"
+    try:
+        proc = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True,
+                              check=False)
+    except OSError:
+        return "dark"
+    return "dark" if "Dark" in proc.stdout else "light"
+
+
+def render_markdown(repo, path, plain):
+    """Show a Markdown file through mdcat (full width, the terminal's theme); plain text when asked or without mdcat."""
+    mdcat = shutil.which("mdcat")
+    if plain or not mdcat:
+        sys.stdout.write(check.read_text(path))
+        return 0
+    stdin = None if sys.stdin.isatty() else subprocess.DEVNULL
+    command = [mdcat, "--theme", detect_terminal_theme(), "--full-width", os.path.relpath(path, repo)]
+    return subprocess.run(command, cwd=repo, stdin=stdin, check=False).returncode
+
+
+def find_document(repo, reg, ident, kind):
+    """The file of `arg.py brief|report ID`: a file path, a task's registered or conventional file; RefusedError
+    when there is none."""
+    for candidate in (ident, os.path.join(repo, ident)):
+        if os.path.isfile(candidate):
+            return candidate
+    folder, on_disk_of = (BRIEFS, brief_on_disk) if kind == "brief" else (REPORTS, report_on_disk)
+    task = next((t for t in reg["tasks"] if t.get("id") == ident), None)
+    if task is not None:
+        found = on_disk_of(repo, task)
+        if found:
+            return os.path.join(repo, found)
+        raise RefusedError("%s not found for task %s (status: %s)" % (kind, ident, task.get("status")))
+    for name in ("%s.md" % ident, ident):
+        if os.path.isfile(os.path.join(repo, folder, name)):
+            return os.path.join(repo, folder, name)
+    raise RefusedError("%s not found for %s" % (kind, ident))
+
+
+def cmd_view(repo, args):
+    """arg.py brief ID and report ID."""
+    return render_markdown(repo, find_document(repo, load(repo), args.id, args.command), args.plain)
 
 
 def cmd_show(repo, args):
@@ -1451,6 +1505,10 @@ def build_parser():
     sub.add_parser("status-short").set_defaults(short=True)
     for name in ("show", "promote", "start", "end", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    for name in ("brief", "report"):
+        view = sub.add_parser(name, help="show a task's %s (a task id or a file) through mdcat" % name)
+        view.add_argument("id")
+        view.add_argument("--no-mdcat", "--cat", dest="plain", action="store_true", help="plain text, no mdcat")
     add = sub.add_parser("add", help="a new task row")
     add.add_argument("--milestone", required=True)
     add.add_argument("--title", required=True)
@@ -1491,11 +1549,11 @@ def build_parser():
 
 
 COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, "order": cmd_order, "show": cmd_show,
-            "check": cmd_check, "batch-facts": cmd_batch_facts, "add": cmd_add, "promote": cmd_promote,
-            "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle, "cancel": cmd_settle,
-            "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start, "batch-end": cmd_batch_end,
-            "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove, "unblock": cmd_unblock, "note": cmd_note,
-            "save-brief": cmd_save_brief, "depends": cmd_depends}
+            "brief": cmd_view, "report": cmd_view, "check": cmd_check, "batch-facts": cmd_batch_facts, "add": cmd_add,
+            "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
+            "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
+            "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
+            "unblock": cmd_unblock, "note": cmd_note, "save-brief": cmd_save_brief, "depends": cmd_depends}
 
 
 def main(argv=None):

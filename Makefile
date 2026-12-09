@@ -119,20 +119,29 @@ check-batch: ## Before a production deploy (about 10 minutes): check-task from t
 
 ##@ 🗂️ Workflow (docs/features/README.md; the registry decides what runs)
 next: ## The next step, with the exact command and <- YOU ARE HERE
-	@$(PYTHON) tools/arg.py next
+##  ARGS=--color  (every read target takes ARGS: --color[=always|never|auto], --no-color)
+	@$(PYTHON) tools/arg.py next $(ARGS)
 
 status: ## Milestones, the open batch and every task
-	@$(PYTHON) tools/arg.py status
+	@$(PYTHON) tools/arg.py status $(ARGS)
 
-status-short: ## Milestones, the open batch and the current milestone's open tasks
-	@$(PYTHON) tools/arg.py status-short
+status-short: ## Milestones, the open batch and the open milestone's tasks
+	@$(PYTHON) tools/arg.py status-short $(ARGS)
 
-order: ## Open tasks in dependency order
-	@$(PYTHON) tools/arg.py order
+order: ## Open tasks in dependency order, in steps
+	@$(PYTHON) tools/arg.py order $(ARGS)
 
 show: ## One task row, and whether its brief and report exist
 ##  ID=M1.4
-	@$(PYTHON) tools/arg.py show '$(ID)'
+	@$(PYTHON) tools/arg.py show '$(ID)' $(ARGS)
+
+brief: ## A task's brief through mdcat (a task id or a file)
+##  ID=M1.4  ARGS=--cat  (plain text)
+	@$(PYTHON) tools/arg.py brief '$(ID)' $(ARGS)
+
+report: ## A task's report through mdcat (a task id or a file)
+##  ID=M1.4  ARGS=--cat  (plain text)
+	@$(PYTHON) tools/arg.py report '$(ID)' $(ARGS)
 
 start-task: ## Start a task or fix group: checks, in-progress, commit brief + registry, record BASE, print R=
 ##  ID=M1.4  (a fix group: ID=M1.7,M1.8)
