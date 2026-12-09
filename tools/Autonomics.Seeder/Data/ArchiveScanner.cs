@@ -33,38 +33,33 @@ public sealed class ArchiveScanner
 			throw new DirectoryNotFoundException($"No archive at '{dataRoot}'. Run `make data-import FROM=../FitnessHealth/data` first.");
 		}
 
+		var layout = new ArchiveLayout(dataRoot);
 		long bytes = 0;
-		var metrics = Path.Combine(dataRoot, "garmin", "metrics");
-		var endpoints = Directory.Exists(metrics) ? Directory.GetDirectories(metrics).OrderBy(d => d, StringComparer.Ordinal).ToArray() : [];
+		var endpoints = layout.DailyDirectories();
 		var daily = new SortedDictionary<string, int>(StringComparer.Ordinal);
 		using (var progress = _console.StartProgress("Scanning daily payloads", endpoints.Length))
 		{
 			foreach (var endpoint in endpoints)
 			{
-				var files = Directory.GetFiles(endpoint, "*.json");
+				var files = ArchiveLayout.DailyFiles(endpoint);
 				daily[Path.GetFileName(endpoint)] = files.Length;
-				bytes += files.Sum(f => new FileInfo(f).Length);
+				bytes += Size(files);
 				progress.Advance();
 			}
 		}
 
-		var profiles = Count(metrics, "*.json", ref bytes);
-		var activities = Path.Combine(dataRoot, "garmin", "activities");
-		var meta = Count(activities, "*_meta.json", ref bytes);
-		var zips = Count(activities, "*.zip", ref bytes);
-		var fitIndex = Count(Path.Combine(dataRoot, "fitindex"), "*.csv", ref bytes);
+		var profiles = Count(layout.ProfileFiles(), ref bytes);
+		var meta = Count(layout.ActivityMetaFiles(), ref bytes);
+		var zips = Count(layout.ActivityZipFiles(), ref bytes);
+		var fitIndex = Count(layout.FitIndexFiles(), ref bytes);
 		return new ArchiveScan(daily, profiles, meta, zips, fitIndex, bytes);
 	}
 
-	private static int Count(string directory, string pattern, ref long bytes)
-	{
-		if (!Directory.Exists(directory))
-		{
-			return 0;
-		}
+	private static long Size(string[] files) => files.Sum(f => new FileInfo(f).Length);
 
-		var files = Directory.GetFiles(directory, pattern);
-		bytes += files.Sum(f => new FileInfo(f).Length);
+	private static int Count(string[] files, ref long bytes)
+	{
+		bytes += Size(files);
 		return files.Length;
 	}
 }

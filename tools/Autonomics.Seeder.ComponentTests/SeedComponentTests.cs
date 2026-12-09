@@ -41,13 +41,13 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		var daily = await QueryAsync(connection, "select date::text, endpoint, payload::text, fetched_at, source from garmin_daily_raw order by date, endpoint");
 		daily.Select(r => $"{r[0]} {r[1]}").ShouldBe(["2026-01-01 sleep", "2026-01-02 hrv", "2026-01-02 sleep"]);
 		JsonNode.DeepEquals(JsonNode.Parse((string)daily[0][2]!), JsonNode.Parse("""{"score": 80, "stages": [1, 2, 3]}""")).ShouldBeTrue();
-		daily.ShouldAllBe(r => (DateTimeOffset)r[3]! == instant && (string)r[4]! == "archive");
+		daily.ShouldAllBe(r => Instant(r[3]) == instant && (string)r[4]! == "archive");
 
 		var activities = await QueryAsync(connection, "select activity_id, fit_sha256, start_time_local, fetched_at, source from garmin_activity_raw order by activity_id");
 		activities[0][1].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/42.zip"))));
 		activities[1][1].ShouldBe(DBNull.Value);
 		activities[0][2].ShouldBe(new DateTime(2026, 1, 5, 7, 30, 15, DateTimeKind.Unspecified));
-		activities.ShouldAllBe(r => (DateTimeOffset)r[3]! == instant && (string)r[4]! == "archive");
+		activities.ShouldAllBe(r => Instant(r[3]) == instant && (string)r[4]! == "archive");
 
 		var profiles = await QueryAsync(connection, "select kind, payload::text, source from garmin_profile_raw order by kind");
 		profiles.Select(r => (string)r[0]!).ShouldBe(["devices", "user_profile"]);
@@ -60,7 +60,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 			var sha = (string)upload[3]!;
 			upload[1].ShouldBe($"{upload[0]}-{sha[..12]}.csv");
 			((string)upload[2]!)[0].ShouldBe('﻿');
-			((DateTimeOffset)upload[4]!).ShouldBe(instant);
+			Instant(upload[4]).ShouldBe(instant);
 		}
 
 		uploads[0][3].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("fitindex/invented-scale-export.csv"))));
@@ -108,7 +108,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 2, 3]);
 		var rows = await QueryAsync(connection, "select endpoint, date::text, fetched_at from garmin_daily_raw order by date, endpoint");
-		rows.Select(r => (DateTimeOffset)r[2]!).ShouldBe([second, first, first]);
+		rows.Select(r => Instant(r[2])).ShouldBe([second, first, first]);
 	}
 
 	[Fact]
@@ -153,6 +153,8 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 	}
 
 	public void Dispose() => _archive.Dispose();
+
+	private static DateTimeOffset Instant(object? timestamptz) => new(DateTime.SpecifyKind((DateTime)timestamptz!, DateTimeKind.Utc));
 
 	private static async Task<List<object?[]>> QueryAsync(string connection, string sql)
 	{
