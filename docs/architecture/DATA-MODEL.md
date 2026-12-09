@@ -125,7 +125,7 @@ sources do not support it.
 | `hr_source` | `text` | `strap`, `optical` or `unknown` (no FIT file counts as `unknown`) |
 | `zone_profile_id` | `bigint` null | `hr_zone_profiles.id` the zone seconds were computed against; null exactly when `z1_s` is null |
 | `z1_s` … `z5_s` | `integer` null | seconds in each zone, from the FIT |
-| `workout_type`, `workout_rule` | `text` null | run classification (ANALYTICS.md §4): the type as its wire name (`longZ2`) and the name of the rule that gave it; both null for a non-run, `workout_rule` null for a run no rule matched (`other`) |
+| `workout_type`, `workout_rule` | `text` null | run classification (ANALYTICS.md §4): the type as its wire name (`longZ2`) and the name of the rule that gave it; both null for a non-run (so a run is exactly `workout_type IS NOT NULL`), `workout_rule` null for a run no rule matched (`other`); `workout_type` is checked against the 8 wire names |
 | `fit_sha256`, `fit_version` | `text`, `integer` null | the zip the FIT values came from and the extractor rule version; null without a stored file |
 | `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (2); the only column two runs may differ in |
 
@@ -220,6 +220,7 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 ## 7. Migration path
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
-`body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6); M1 tasks add
+`body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6);
+`20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7); M1 tasks add
 derived and settings tables; M2 adds `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is
 not maintained by hand (it went stale in LetUsCook).

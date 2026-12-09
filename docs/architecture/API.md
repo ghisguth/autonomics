@@ -85,7 +85,8 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
-  (`throttle.minimumSignals` 2, no rules, targets `null`), and `updatedAt` is `null` until the first `PUT`.
+  (`throttle.minimumSignals` 2, the 8 default run-classification rules of ANALYTICS.md §4, targets `null`), and
+  `updatedAt` is `null` until the first `PUT`.
 - `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings.
   `400` (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `weightMinKg` above
   `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
