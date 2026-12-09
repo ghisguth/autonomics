@@ -246,6 +246,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T06:56-08:00
   brief: docs/features/briefs/M1.2.md
+  rejections: {work: 1}
 - id: M1.3
   milestone: M1
   title: daily_wellness projection and reprocess (daily)
