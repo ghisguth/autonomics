@@ -19,7 +19,7 @@ Status of each table: **exists** (migrated today) or **planned** (the milestone 
 
 ## 2. Raw layer (`autonomics`)
 
-### `garmin_daily_raw` — planned (M0.3)
+### `garmin_daily_raw` — exists
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `date` | `date` | local calendar day; PK part |
@@ -28,7 +28,7 @@ Status of each table: **exists** (migrated today) or **planned** (the milestone 
 | `fetched_at` | `timestamptz` | last fetch (upsert updates it) |
 | `source` | `text` | `archive` (seeded from files) or `sync` |
 
-### `garmin_activity_raw` — planned (M0.3)
+### `garmin_activity_raw` — exists
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `activity_id` | `bigint` | Garmin activity id; PK |
@@ -37,7 +37,7 @@ Status of each table: **exists** (migrated today) or **planned** (the milestone 
 | `start_time_local` | `timestamp` | copied from `meta` for indexing |
 | `fetched_at`, `source` | | as above |
 
-### `garmin_profile_raw` — planned (M0.3)
+### `garmin_profile_raw` — exists
 Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, `personal_records`.
 | Column | Type | Notes |
 | :-- | :-- | :-- |
@@ -45,7 +45,7 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | `payload` | `jsonb` | verbatim |
 | `fetched_at`, `source` | | as above |
 
-### `fitindex_uploads` — planned (M0.3)
+### `fitindex_uploads` — exists
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `bigserial` | PK |
@@ -134,6 +134,7 @@ newline); seeding them and syncing again yields byte-identical files. FIT zips a
 and round-trip exactly.
 
 ## 7. Migration path
-`20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`. M0.3 adds
-the raw tables; M1 tasks add derived and settings tables; M2 adds `garmin_auth_state`. Every migration has a working
-`down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).
+`20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
+`20261208000100_raw_landing.sql` adds the four raw tables (M0.3); M1 tasks add derived and settings tables; M2 adds
+`garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went
+stale in LetUsCook).
