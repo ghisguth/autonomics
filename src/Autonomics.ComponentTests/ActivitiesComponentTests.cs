@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Autonomics.Garmin.Fit;
+using Autonomics.Models;
 using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
@@ -92,6 +93,15 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		strength.HrSource.ShouldBe(ExpectedHrSource(StrengthId));
 		strength.Zones.ShouldAllBe(z => z != null);
 		rows.ShouldAllBe(r => r.ZoneProfileId != null == (r.Zones[0] != null));
+		foreach (var row in rows)
+		{
+			var expected = FitScalarExtractor.Extract(ReadZip(row.ActivityId), SeededProfile(row.ZoneProfileId!.Value)).ShouldNotBeNull();
+			row.ZoneProfileId.ShouldBe(expected.ZoneProfileId);
+			row.Zones.ShouldBe([expected.Z1S, expected.Z2S, expected.Z3S, expected.Z4S, expected.Z5S]);
+			row.DecouplingPercent.ShouldBe(expected.DecouplingPercent);
+			row.Fastest5kS.ShouldBe(expected.Fastest5kS);
+		}
+
 		strength.Fastest1kS.ShouldBeNull();
 
 		var sets = await ReadSetsAsync(connection);
@@ -321,6 +331,21 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 
 	private static decimal Number(JsonElement meta, string name) => meta.GetProperty(name).GetDecimal();
 
+	// The profile SeedProfileAsync stores, as the extractor takes it.
+	private static HrZoneProfileDto SeededProfile(long id) => new()
+	{
+		Id = id,
+		ValidFrom = new DateOnly(2026, 1, 1),
+		Method = HrZoneMethod.PercentMax,
+		MaxHrBpm = 190,
+		RestingHrBpm = 50,
+		Z1Floor = 95,
+		Z2Floor = 114,
+		Z3Floor = 133,
+		Z4Floor = 152,
+		Z5Floor = 171,
+	};
+
 	private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
@@ -438,7 +463,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		await source.OpenAsync(token);
 		await using var command = new NpgsqlCommand(
 			"SELECT activity_id, start_time_local, date, type_key, name, distance_m, duration_s, moving_s, elevation_gain_m, avg_speed_mps, training_load, aerobic_te, anaerobic_te, avg_respiration, "
-			+ "avg_hr_bpm, max_hr_bpm, avg_power_w, w_per_bpm, fastest_1k_s, hr_source, zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s, fit_sha256, fit_version, projector_version, projected_at "
+			+ "avg_hr_bpm, max_hr_bpm, avg_power_w, w_per_bpm, fastest_1k_s, hr_source, zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s, fit_sha256, fit_version, projector_version, projected_at, decoupling_percent, fastest_5k_s "
 			+ "FROM activities ORDER BY activity_id",
 			source);
 		await using var reader = await command.ExecuteReaderAsync(token);
@@ -477,7 +502,9 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 				await TextAsync(reader, 26, token),
 				await reader.GetFieldValueAsync<int?>(27, token),
 				await reader.GetFieldValueAsync<int>(28, token),
-				await reader.GetFieldValueAsync<DateTimeOffset>(29, token)));
+				await reader.GetFieldValueAsync<DateTimeOffset>(29, token),
+				await reader.GetFieldValueAsync<decimal?>(30, token),
+				await reader.GetFieldValueAsync<decimal?>(31, token)));
 		}
 
 		return rows;
@@ -541,7 +568,9 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		string? FitSha256,
 		int? FitVersion,
 		int ProjectorVersion,
-		DateTimeOffset ProjectedAt);
+		DateTimeOffset ProjectedAt,
+		decimal? DecouplingPercent,
+		decimal? Fastest5kS);
 
 	private sealed record SetRow(
 		long ActivityId,
