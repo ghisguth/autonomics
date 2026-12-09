@@ -39,7 +39,7 @@ batches:
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M1.2, M1.3, M1.4, M1.5, M1.6,
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M2.3, M2.4, M2.5, M2.6,
-    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19]
+    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19, M0.20]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -962,3 +962,12 @@ tasks:
     adding dependencies on every batch sink. Decide in /arg-process: honour batches.tasks order among ready tasks, or
     drop "in run order" from the registry header and docs/features/README.md and keep dependencies as the only sequencing
     tool.'
+- id: M0.20
+  milestone: M0
+  title: 'Flaky BodyMeasurements upload test: ShouldNotContain("abc") matches the random trace id'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Found in M1.9 (report docs/features/reports/M1.9.md): failed 3 of ~10 component-suite runs. Test from 884e9c5.'
+  batch: B001
