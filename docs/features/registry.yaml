@@ -870,7 +870,7 @@ tasks:
   title: 'Pin the committed sample day: make samples help and DATA.md name DATE=2026-12-06 and its source'
   tier: T1
   kind: fix
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'From M0.17 (report: the Makefile help example still says DATE=2026-11-18). The committed samples come from ../FitnessHealth/data
     on 2026-12-06, but bare make samples reads data/ (local import, newest day 2026-11-18) and picks the newest complete
@@ -878,7 +878,9 @@ tasks:
     a different day and breaks the golden tests. Change Makefile:176 help to DATE=2026-12-06, and add a DATA.md line under
     make samples: the committed day and source, and the exact rebuild command (make samples FROM=../FitnessHealth/data
     DATE=2026-12-06), which must leave git status clean. Refreshing data/ and the local database (make data-import, make
-    db-seed) is the users call, not this task.'
+    db-seed) is the users call, not this task. [2026-12-09 cancelled] Done outside a task run by the architect on the
+    user''s word: 2526b50. Verified in a worktree: make samples FROM=../FitnessHealth/data DATE=2026-12-06 leaves git
+    status clean; bare FROM=data rewrites 47 files.'
   batch: B001
 - id: M0.19
   milestone: M0
