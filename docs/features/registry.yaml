@@ -367,7 +367,7 @@ tasks:
   title: Summary and weekly rollups API
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.1, M1.3, M1.4, M1.6, M1.7]
   notes: F-106. Date range (default 60-90 days), key cards, weekly table (VO2 max, HRV, RHR, sleep, readiness, run km,
     strength sessions, total load). [2026-12-09 depends] added M1.7; removed -
@@ -375,6 +375,10 @@ tasks:
   startedAt: 2026-12-09T11:17-08:00
   brief: docs/features/briefs/M1.8.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T12:50-08:00
+  report: docs/features/reports/M1.8.md
+  commits: [4f3ddf87, f23f5e99, b6c9170e, 49d51071, c9d2a9a8, 02ca1f7f, 18b81251, b7971228]
+  falsifierGoSha: b7971228
 - id: M1.9
   milestone: M1
   title: Like-for-like runs API
