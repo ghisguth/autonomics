@@ -432,7 +432,8 @@ tasks:
   notes: 'F-110. VO2/ACWR, load balance, HRV/recovery, sleep architecture, vitals, scale and tape progression; accessible
     summaries; arg-review may split it. [2026-12-09 depends] added M1.21; removed - [2026-12-09 note] UI only: GET /api/wellness,
     GET /api/body and the VO2 phases come from M1.21; this task renders the chart families and filterable daily tables
-    against them.'
+    against them. [2026-12-09 note] Chart library decided (user, 2026-12-09): Recharts v3 through the src/components/charts/
+    wrappers M1.14 adds. Charts read the daily series only: no 1 Hz FIT stream charts or downsampling here, that is M4.2.'
   batch: B001
 - id: M1.18
   milestone: M1
