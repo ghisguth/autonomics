@@ -83,14 +83,15 @@ tasks:
   title: make data-import / data-export between the POC archive and data/ (Python)
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M0.2]
   notes: 'F-004. tools/data_archive.py (stdlib): copy the source files only (metrics JSON, activity zips + meta, FitIndex
     CSVs, profile JSONs; no derived CSVs, no tokens) per docs/infra/DATA.md; FORCE=1 to overwrite a non-empty data/; export
     is the inverse and refuses to clobber newer files. Replaces the Makefile stubs. [2026-12-08 blocked] D1: export skip
     .json files whose parsed content is unchanged (b, recommended) or copy every byte-differing file (a)? D2: clobber-newer
     = abort whole export exit 1 with FORCE=1 override (a, recommended) or skip and warn (b)? D3: import FORCE=1 = overlay
-    without deletes (a, recommended) or empty data/ first (b)? See docs/features/briefs/M0.4.md'
+    without deletes (a, recommended) or empty data/ first (b)? See docs/features/briefs/M0.4.md [2026-12-08 ready] unblocked
+    by the user: D1-D3 answered in the brief.'
   batch: B001
 - id: M0.5
   milestone: M0
