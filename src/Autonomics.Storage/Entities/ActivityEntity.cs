@@ -89,6 +89,12 @@ public sealed class ActivityEntity
 	/// <summary>Gets or sets <c>z5_s</c>.</summary>
 	public int? Z5S { get; set; }
 
+	/// <summary>Gets or sets the workout type of a run (wire name, e.g. <c>longZ2</c>); null for an activity that is not a run.</summary>
+	public string? WorkoutType { get; set; }
+
+	/// <summary>Gets or sets the name of the rule that gave <see cref="WorkoutType"/>; null when none matched.</summary>
+	public string? WorkoutRule { get; set; }
+
 	/// <summary>Gets or sets the sha256 of the zip the FIT scalars were read from; null without a stored file.</summary>
 	public string? FitSha256 { get; set; }
 

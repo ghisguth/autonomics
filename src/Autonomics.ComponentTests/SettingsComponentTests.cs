@@ -20,6 +20,8 @@ public sealed class SettingsComponentTests
 	private const string SettingsPath = "/autonomics/api/settings";
 	private const string HrZonesPath = "/autonomics/api/settings/hr-zones";
 
+	private static readonly string[] DefaultRuleNames = ["Sprint", "VO2 max", "Intervals", "Threshold", "Long run (named)", "Base / recovery", "Long run (>= 18 km)", "Trail run"];
+
 	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
 
 	[Fact]
@@ -36,7 +38,7 @@ public sealed class SettingsComponentTests
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = await ReadAsync(response);
 		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
-		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		var targets = json["targets"]!.AsObject();
 		targets.ContainsKey("weightMinKg").ShouldBeTrue();
 		targets["weightMinKg"].ShouldBeNull();
@@ -93,7 +95,7 @@ public sealed class SettingsComponentTests
 		// Assert
 		var json = await ReadAsync(response);
 		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
-		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
 		json["targets"]!["weightMaxKg"].ShouldBeNull();
 		json["updatedAt"].ShouldBeNull();
@@ -139,7 +141,7 @@ public sealed class SettingsComponentTests
 		put.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = await ReadAsync(get);
 		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(1);
-		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"].ShouldBeNull();
 	}
 

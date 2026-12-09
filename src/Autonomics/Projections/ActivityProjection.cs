@@ -46,6 +46,7 @@ public sealed class ActivityProjection : IProjection
 	public async Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
 	{
 		var profiles = await _settings.GetHrZoneProfilesAsync(cancellationToken).ConfigureAwait(false);
+		var rules = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification.Rules;
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
@@ -53,7 +54,7 @@ public sealed class ActivityProjection : IProjection
 		await context.Database.ExecuteSqlRawAsync("LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
 
 		var projectedAt = _timeProvider.GetUtcNow();
-		var rows = await ProjectAsync(context, profiles, fromDate, toDate, cancellationToken).ConfigureAwait(false);
+		var rows = await ProjectAsync(context, profiles, rules, fromDate, toDate, cancellationToken).ConfigureAwait(false);
 
 		// The raw stream is finished (Npgsql has no MARS), so the range can be replaced; an activity whose start moved across the edge is replaced too, by its id.
 		var ids = rows.Select(r => r.ActivityId).ToArray();
@@ -101,6 +102,8 @@ public sealed class ActivityProjection : IProjection
 		Z3S = row.Z3S,
 		Z4S = row.Z4S,
 		Z5S = row.Z5S,
+		WorkoutType = row.WorkoutType,
+		WorkoutRule = row.WorkoutRule,
 		FitSha256 = row.FitSha256,
 		FitVersion = row.FitVersion,
 		ProjectorVersion = row.ProjectorVersion,
@@ -174,7 +177,7 @@ public sealed class ActivityProjection : IProjection
 
 	// The raw rows are read first (Npgsql has no MARS); the blobs come from the other database, one zip at a time. A stored file that is missing,
 	// does not match its hash or cannot be decoded fails the whole run: skipping it would silently drop its zones.
-	private async Task<List<ActivityRow>> ProjectAsync(AutonomicsDbContext context, IReadOnlyList<HrZoneProfileDto> profiles, DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
+	private async Task<List<ActivityRow>> ProjectAsync(AutonomicsDbContext context, IReadOnlyList<HrZoneProfileDto> profiles, IReadOnlyList<RunClassificationRule> rules, DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
 	{
 		var from = fromDate?.ToDateTime(TimeOnly.MinValue);
 		var until = toDate?.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -201,7 +204,7 @@ public sealed class ActivityProjection : IProjection
 					fitVersion = FitActivityScalars.Version;
 				}
 
-				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit)));
+				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit, rules)));
 			}
 
 			return rows;

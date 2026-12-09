@@ -30,6 +30,7 @@ namespace Autonomics.ComponentTests;
 /// </summary>
 public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 {
+	private const string SettingsPath = "/autonomics/api/settings";
 	private const string ReprocessPath = "/autonomics/api/reprocess";
 	private const long RunId = 90000000010;
 	private const long StrengthId = 90000000011;
@@ -84,11 +85,15 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		run.HrSource.ShouldBe(ExpectedHrSource(RunId));
 		run.ZoneProfileId.ShouldNotBeNull();
 		run.Zones.ShouldAllBe(z => z != null);
-		run.ProjectorVersion.ShouldBe(1);
+		run.ProjectorVersion.ShouldBe(2);
+		run.WorkoutType.ShouldBe("other");
+		run.WorkoutRule.ShouldBeNull();
 		run.ProjectedAt.ShouldBe(_time.GetUtcNow());
 
 		var strength = rows[1];
 		strength.TypeKey.ShouldBe("strength_training");
+		strength.WorkoutType.ShouldBeNull();
+		strength.WorkoutRule.ShouldBeNull();
 		strength.DistanceM.ShouldBe(0m);
 		strength.HrSource.ShouldBe(ExpectedHrSource(StrengthId));
 		strength.Zones.ShouldAllBe(z => z != null);
@@ -123,7 +128,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 			sets[n].VolumeKg.ShouldBe(Kilograms(entry, "volume"));
 		}
 
-		sets.ShouldAllBe(s => s.ProjectorVersion == 1 && s.ProjectedAt == _time.GetUtcNow());
+		sets.ShouldAllBe(s => s.ProjectorVersion == 2 && s.ProjectedAt == _time.GetUtcNow());
 	}
 
 	[Fact]
@@ -146,6 +151,36 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		expected.Fastest5kS.ShouldNotBeNull();
 		row.Fastest1kS.ShouldBe(expected.Fastest1kS);
 		row.Fastest5kS.ShouldBe(expected.Fastest5kS);
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldClassifyTheRunWithTheSavedRulesOnlyAfterTheNextReprocessAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+		using var first = await PostAsync(client, """{"scope":"activities"}""");
+		var before = await ReadActivitiesAsync(connection);
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"Hilly","workoutType":"trail","minElevationGainMPerKm":5},{"name":"Everything","workoutType":"sprint"}]}""");
+
+		// Act
+		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri(SettingsPath, UriKind.Relative), body, TestContext.Current.CancellationToken);
+		var untouched = await ReadActivitiesAsync(connection);
+		using var second = await PostAsync(client, """{"scope":"activities"}""");
+		var after = await ReadActivitiesAsync(connection);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		before.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe([("other", null), (null, null)]);
+		untouched.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe(before.Select(r => (r.WorkoutType, r.WorkoutRule)));
+		var gain = Number(ReadMeta(RunId), "elevationGain") / (Number(ReadMeta(RunId), "distance") / 1000m);
+		gain.ShouldBeGreaterThanOrEqualTo(5m);
+		after.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe([("trail", "Hilly"), (null, null)]);
 	}
 
 	[Fact]
@@ -503,7 +538,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		await source.OpenAsync(token);
 		await using var command = new NpgsqlCommand(
 			"SELECT activity_id, start_time_local, date, type_key, name, distance_m, duration_s, moving_s, elevation_gain_m, avg_speed_mps, training_load, aerobic_te, anaerobic_te, avg_respiration, "
-			+ "avg_hr_bpm, max_hr_bpm, avg_power_w, w_per_bpm, fastest_1k_s, hr_source, zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s, fit_sha256, fit_version, projector_version, projected_at, decoupling_percent, fastest_5k_s "
+			+ "avg_hr_bpm, max_hr_bpm, avg_power_w, w_per_bpm, fastest_1k_s, hr_source, zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s, fit_sha256, fit_version, projector_version, projected_at, decoupling_percent, fastest_5k_s, workout_type, workout_rule "
 			+ "FROM activities ORDER BY activity_id",
 			source);
 		await using var reader = await command.ExecuteReaderAsync(token);
@@ -544,7 +579,9 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 				await reader.GetFieldValueAsync<int>(28, token),
 				await reader.GetFieldValueAsync<DateTimeOffset>(29, token),
 				await reader.GetFieldValueAsync<decimal?>(30, token),
-				await reader.GetFieldValueAsync<decimal?>(31, token)));
+				await reader.GetFieldValueAsync<decimal?>(31, token),
+				await TextAsync(reader, 32, token),
+				await TextAsync(reader, 33, token)));
 		}
 
 		return rows;
@@ -610,7 +647,9 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		int ProjectorVersion,
 		DateTimeOffset ProjectedAt,
 		decimal? DecouplingPercent,
-		decimal? Fastest5kS);
+		decimal? Fastest5kS,
+		string? WorkoutType,
+		string? WorkoutRule);
 
 	private sealed record SetRow(
 		long ActivityId,
