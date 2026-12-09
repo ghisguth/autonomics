@@ -151,13 +151,13 @@ end-batch: ## Close the open batch with the review's verdict (MILESTONE-DONE clo
 	@$(PYTHON) tools/arg.py batch-end --review '$(REVIEW)'
 
 ##@ 💾 Data (docs/infra/DATA.md)
-data-import: ## Copy the POC archive's source files into data/ (task M0.4)
-##  FROM=../FitnessHealth/data  FORCE=1 (overwrite a non-empty data/)
-	@echo "❌ data-import is not implemented yet (task M0.4)."; exit 1
+data-import: ## Copy the POC archive's source files into data/, printing counts per kind
+##  FROM=../FitnessHealth/data  FORCE=1 (overlay a non-empty data/, deletes nothing)  DRY_RUN=1
+	@$(PYTHON) tools/data_archive.py import $(if $(FROM),--from '$(FROM)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
-data-export: ## Copy data/ back into the POC folder (task M0.4)
-##  TO=../FitnessHealth/data
-	@echo "❌ data-export is not implemented yet (task M0.4)."; exit 1
+data-export: ## Copy data/ back into the POC folder (refuses changed files and a dirty git tree there)
+##  TO=../FitnessHealth/data  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
+	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
 db-seed: ## Load data/ into the main database (stub: scans and reports until task M0.5)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
