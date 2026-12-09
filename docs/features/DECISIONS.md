@@ -47,3 +47,7 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     lands fast; `full` afterwards.
 22. **`make check-batch` gates production.** A local deploy plus end-to-end tests and smoke requests through Traefik at
     the batch end; `make deploy-prod` refuses without its marker.
+23. **The implementer spawns and resumes the falsifier itself in Claude Code** (smoke test, 2026-12-08). A Sonnet
+    subagent with every tool spawned `arg-falsify`, then resumed it with `SendMessage`; the resumed falsifier still
+    held a word from its first round, so the context survives. `Agent` takes no `name`, and `SendMessage` may be a
+    deferred tool that is loaded with `ToolSearch` first. The orchestrator fallback is not needed.

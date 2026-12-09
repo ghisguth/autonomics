@@ -85,13 +85,14 @@ Do not spawn the falsifier on a red check.
 4. **First round**: spawn the falsifier with **only** `<repo>`, the task id and tier, the brief path,
    `git diff <BASE>`, the claim, and `$R`. One call; wait for the result (on async harnesses, end the turn until the
    reply arrives):
-   - Claude Code: `Agent(subagent_type="arg-falsify", name="falsify-<ID>", prompt=...)`, then save the agent id it
-     returns: `echo <id> > "$(git rev-parse --git-path arg)/falsifier-<ID>"`.
+   - Claude Code: `Agent(subagent_type="arg-falsify", prompt=...)`, then save the agent id it returns:
+     `echo <id> > "$(git rev-parse --git-path arg)/falsifier-<ID>"`.
    - Antigravity: `invoke_subagent` with `TypeName: "arg-falsify"`; save its `conversationId` the same way.
    - OMP: the `task` tool with `agent: "arg-falsify"` (one task; never batch it with anything else).
 5. **Re-check rounds resume the same falsifier**, so it keeps its context: give it only the fix commits
    (`git diff <sha it reviewed>..HEAD`) and what each fixes.
-   - Claude Code: `SendMessage(to=<saved id>, ...)` (a finished agent resumes from its transcript).
+   - Claude Code: `SendMessage(to=<saved id>, ...)` (a finished agent resumes from its transcript; SendMessage may
+     be a deferred tool: load it with `ToolSearch("select:SendMessage")` first).
    - Antigravity: `send_message` to the saved `conversationId`.
    - OMP (no resume): a new `arg-falsify` task given `$R/falsifier.md` (every earlier round) and the diff since the
      last reviewed sha. The committed verdict file is the durable context in every harness.

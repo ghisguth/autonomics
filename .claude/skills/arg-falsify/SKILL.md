@@ -55,7 +55,7 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 ## Round <n> — <sha reviewed> (<first pass | re-check of round n-1>)
 **CODE:** <GO | NO-GO | n/a (T1)>
 **Class:** <work | tests | ->
-**TASK:** <GO | NO-GO>
+**TASK:** <GO | NO-GO>          (a fix group: one `**TASK (<ID>):** <GO | NO-GO>` line per item)
 **Experiment:** I did <X>; I expected <Y>; <what happened>.
 ### Findings
 1. <what is wrong> — `<command that shows it>` — smallest fix: <...>
@@ -67,6 +67,7 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 <what the cap or the input left out, or "none">
 ```
 The first round starts the file with `# <ID> — falsifier` above its section.
+`tools/check.py stamp` reads these lines of the newest round literally: keep the bold labels exactly as above.
 
 ## 6. Re-check rounds
 You are resumed with the fix commits since the sha you reviewed. You still remember the earlier rounds; if you were

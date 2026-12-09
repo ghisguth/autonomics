@@ -102,7 +102,10 @@ tasks (`M1.4`), batches (`B001`). Briefs, reports, falsifier verdicts and batch 
 - **Falsifier before the expensive gate**: the implementer commits, gets CODE/TASK GO, stamps it
   (`tools/check.py stamp --task <ID>`), then runs `make check-task`. Production code changed after the stamp needs a
   new round. Re-checks resume the same falsifier (its verdict file `docs/features/runs/<ID>/falsifier.md` keeps every
-  round), never a cold one.
+  round), never a cold one. The stamp reads only the newest `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a
+  fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line.
+- **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `fail`, `cancel`, and
+  the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. Never hand-edit a status.
 - **Stamps** live in `$(git rev-parse --git-path arg)`: `base`, `falsifier-go`, `check-task.pass`, `batch-base`,
   `check-batch.pass`. Workflow files (`docs/features/{briefs,reports,runs,batches}/`, `registry.yaml`) are inert: they
   never make the tree dirty for a gate.
@@ -111,18 +114,20 @@ tasks (`M1.4`), batches (`B001`). Briefs, reports, falsifier verdicts and batch 
 
 Check levels (`tools/check.py`; style and content checks look at lines added since BASE):
 - `make check` (about a minute): Python lint (ruff, strict ruff on added lines), Markdown width 120, commit subjects,
-  personal data, AGENTS.md size (Antigravity's 24 KB rule-file limit), registry lint, `dotnet build` (warnings are
-  errors), whitespace format of changed C#, solution and package rules, SPA type check, eslint, prettier.
+  personal data, AGENTS.md size (Antigravity's 24 KB rule-file limit), registry lint, `make` targets named in docs,
+  `dotnet build` (warnings are errors), whitespace format of changed C#, solution and package rules, SPA type check,
+  eslint, prettier.
 - `make check-task` (minutes, before a task is done): `check`, full `dotnet format` verify, C# unit and component tests,
   Python and vitest suites, a clean tree after the tests, new Python tests failing at BASE.
   Writes `check-task.pass`.
 - `make check-batch` (before a deploy, about 10 minutes): `check-task` from the batch base, a deploy to Rancher Desktop
   with the end-to-end suite, and smoke requests through Traefik. Writes `check-batch.pass`; `make deploy-prod` refuses
-  without it.
+  without it (`WHY='…'` overrides, only on the user's word).
 
 There are no warnings: a finding fails or is an INFO note, and an old problem on a line you touch is yours.
 `tools/check.toml` holds the strictness profile (`bootstrap` until M3.1 turns it `full`). A `# noqa: CODE` needs a
-reason after the code; a deliberate exception is `# arg-allow: <check> <reason>`. `make check V=1` shows every finding.
+reason after the code; a deliberate exception is `# arg-allow: <C901|dup-func|getattr-default> <reason>`.
+`make check V=1` shows every finding.
 
 ## Build, run, test
 ```bash
