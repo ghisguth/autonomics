@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RunComparisonVerdict, WorkoutType } from "../api/types";
 import { RunGroupView } from "./RunGroupView";
 import { deltas, group, session, sessions } from "./testFixtures";
@@ -191,12 +191,15 @@ describe("RunGroupView session table", () => {
 		expect(within(unknown).getByText("HR source unknown")).toHaveClass("text-caution");
 	});
 
-	it("renders two sessions on one date as two rows", () => {
+	it("renders two sessions on one date as two rows without a duplicate-key warning", () => {
+		const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, date: "2026-10-03", distanceKm: 5 }), session({ activityId: 2, date: "2026-10-03", distanceKm: 9 })], deltas: null })} />);
 
 		const [a, b] = rows();
 		expect(cellsOf(a)[1]).toHaveTextContent("5.00 km");
 		expect(cellsOf(b)[1]).toHaveTextContent("9.00 km");
+		expect(errors).not.toHaveBeenCalled();
+		errors.mockRestore();
 	});
 
 	it("emphasises the basis columns and mutes the context columns of a peak group", () => {
