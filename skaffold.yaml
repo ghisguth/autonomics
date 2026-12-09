@@ -40,3 +40,9 @@ profiles:
         path: /requires
         value:
           - path: deploy/skaffold-migration.yaml
+  - name: verify
+    patches:
+      - op: replace
+        path: /requires
+        value:
+          - path: deploy/skaffold-verify.yaml

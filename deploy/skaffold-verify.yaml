@@ -1,0 +1,41 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-verify
+build:
+  tagPolicy:
+    sha256: {}
+  local:
+    useBuildkit: true
+    push: false
+  artifacts:
+    - image: autonomics.example/autonomics-e2e
+      context: ../
+      docker:
+        dockerfile: src/Autonomics.EndToEndTests/Dockerfile
+verify:
+  - name: autonomics-e2e
+    container:
+      name: autonomics-e2e
+      image: autonomics.example/autonomics-e2e
+      env:
+        # The path base is part of the URL; tests use relative paths (api/status, livez).
+        - name: TEST_SERVER_URL
+          value: "http://autonomics.autonomics.svc.cluster.local/autonomics/"
+        - name: DOTNET_CLI_TELEMETRY_OPTOUT
+          value: "1"
+        - name: TESTINGPLATFORM_TELEMETRY_OPTOUT
+          value: "1"
+    executionMode:
+      kubernetesCluster:
+        # Run the Job in the app namespace so cluster DNS resolves the Service.
+        overrides: '{ "metadata": { "namespace": "autonomics" } }'
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    build:
+      platforms: ["linux/amd64"]
+      local:
+        useBuildkit: true
+        push: true

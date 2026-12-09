@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run only the in-cluster end-to-end tests (skaffold verify) against the current deployment.
+# Usage: deploy/scripts/e2e.sh <kube-context> [prod]        (make e2e, make e2e-prod)
+set -euo pipefail
+[[ ${1:-} == production && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
+[[ ${1:-} == rancher-desktop && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
+
+KUBE_CONTEXT="${1:?usage: e2e.sh <kube-context> [prod]}"
+PROFILE_PREFIX=""
+if [ "${2:-}" = "prod" ]; then
+	PROFILE_PREFIX="prod,"
+fi
+
+cd "$(dirname "$0")/../.."
+_BUILD_JSON=$(mktemp)
+_KUBECONFIG=$(mktemp)
+trap 'rm -f "$_BUILD_JSON" "$_KUBECONFIG"' EXIT
+
+echo "🔨 Building the end-to-end test image for [${KUBE_CONTEXT}]..."
+skaffold --kube-context="${KUBE_CONTEXT}" build -p "${PROFILE_PREFIX}verify" -q > "$_BUILD_JSON"
+echo "🔬 Running end-to-end tests in-cluster on [${KUBE_CONTEXT}]..."
+kubectl --context="${KUBE_CONTEXT}" -n autonomics delete job autonomics-e2e --ignore-not-found
+kubectl config view --minify --flatten --context="${KUBE_CONTEXT}" > "$_KUBECONFIG"
+KUBECONFIG="$_KUBECONFIG" skaffold verify -p "${PROFILE_PREFIX}verify" -a "$_BUILD_JSON"
