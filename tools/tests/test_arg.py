@@ -125,6 +125,13 @@ class ReadCommandsTest(ArgCase):
         self.assertIn("brief file: docs/features/briefs/M0.2.md (missing)", self.ok("show", "M0.2"))
         self.assertIn("no task M9.1", self.refused("show", "M9.1"))
 
+    def test_long_exit_conditions_are_wrapped(self):
+        reg = self.reg()
+        reg["milestones"][0]["exit"] = "every word of a long exit condition " * 8
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        for command in ("status", "next"):
+            self.assertLessEqual(max(len(line) for line in self.ok(command).splitlines()), check.WIDTH, command)
+
     def test_next_without_a_batch_suggests_one(self):
         out = self.ok("next")
         self.assertIn("NO OPEN BATCH", out)
@@ -195,6 +202,12 @@ class StartTest(ArgCase):
         self.write("docs/features/briefs/M0.2.md", "brief\n")
         self.write("src/x.cs", "class X {}\n")
         self.assertIn("uncommitted work outside docs/features/", self.refused("start", "M0.2"))
+
+    def test_every_reason_is_listed_at_once(self):
+        err = self.refused("start", "M0.3")
+        self.assertIn("no batch is open", err)
+        self.assertIn("M0.3 has no brief", err)
+        self.assertIn("depends on M0.2", err)
 
     def test_group_rules(self):
         self.ok("batch-start", "--ids", "M0.4,M0.2,M0.5")

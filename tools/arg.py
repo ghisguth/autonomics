@@ -301,6 +301,12 @@ def counts(tasks):
                      if any(t.get("status") == s for t in tasks)) or "no tasks"
 
 
+def exit_lines(milestone, indent):
+    """A milestone's exit condition, wrapped to the output width."""
+    return "\n".join(textwrap.wrap("exit: %s" % milestone.get("exit", ""), check.WIDTH, initial_indent=indent,
+                                    subsequent_indent=indent + "      "))
+
+
 def milestone_lines(reg):
     """One line per milestone with its task counts."""
     lines = []
@@ -335,7 +341,7 @@ def cmd_status(repo, args):
         tasks = sorted((t for t in reg["tasks"] if t.get("milestone") == m["id"]), key=lambda t: id_key(t["id"]))
         if args.short:
             tasks = [t for t in tasks if t.get("status") not in TERMINAL]
-        out += ["", paint(Clr.BLD, "%s %s" % (m["id"], m.get("name", ""))), "  exit: %s" % m.get("exit", "")]
+        out += ["", paint(Clr.BLD, "%s %s" % (m["id"], m.get("name", ""))), exit_lines(m, "  ")]
         out += [task_line(t) for t in tasks] or ["  (nothing open)"]
     sys.stdout.write("\n".join(out) + "\n")
     return 0
@@ -520,7 +526,7 @@ def cmd_next(repo, _args):
         sys.stdout.write("every milestone is done\n")
         return 0
     lines = ["Autonomics · %s %s" % (paint(Clr.BLD, milestone["id"]), milestone.get("name", "")),
-             paint(Clr.DIM, "exit: %s" % milestone.get("exit", "")), ""]
+             paint(Clr.DIM, exit_lines(milestone, "")), ""]
     batch = open_batch(reg)
     if batch is None:
         lines += no_batch_runbook(reg)
@@ -657,14 +663,12 @@ def group_problems(reg, batch, tasks):
 def start_problems(repo, reg, tasks):
     """Every reason the tasks cannot start now."""
     batch = open_batch(reg)
-    if batch is None:
-        return ["no batch is open: make start-batch first"]
-    problems = []
+    problems = [] if batch else ["no batch is open: make start-batch first"]
     for task in tasks:
         tid = task["id"]
         if task.get("status") != "ready":
             problems.append("%s is %s, not ready" % (tid, task.get("status")))
-        if tid not in (batch.get("tasks") or []):
+        if batch and tid not in (batch.get("tasks") or []):
             problems.append("%s is not in the open batch %s" % (tid, batch["id"]))
         if not exists(repo, brief_path(tid)):
             problems.append("%s has no brief: %s" % (tid, brief_path(tid)))
@@ -672,7 +676,7 @@ def start_problems(repo, reg, tasks):
     if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "inProgress"):
         problems.append("in progress already: %s (cap %d)" % (", ".join(sorted(in_progress_units(reg))),
                                                               cap(reg, "inProgress")))
-    problems += group_problems(reg, batch, tasks)
+    problems += group_problems(reg, batch, tasks) if batch else []
     dirty = check.dirty_paths(repo)
     if dirty:
         problems.append("the tree has uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5]))
