@@ -10,7 +10,8 @@ TOOLS = os.path.join(ROOT, "tools")
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-import check  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
+import arg  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
+import check  # noqa: E402, F401 re-exported to the tests
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "Test",
            "GIT_COMMITTER_EMAIL": "dev@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}

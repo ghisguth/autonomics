@@ -1,0 +1,938 @@
+"""The registry tool: docs/features/registry.yaml is the single source of sequence (milestones, batches, tasks).
+
+Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error)
+  next                        the next step: a runbook with [x] per stage done, <- YOU ARE HERE and the exact command
+  status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
+  order                       open tasks in dependency order
+  show ID                     one task row, and whether its brief and report exist
+  check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
+  batch-facts B               the facts section of a batch review (tasks, falsifier rounds, NO-GOs, commits, days)
+  add --milestone M --title T --tier T0|T1|T2 --kind K [--depends IDS] [--notes N] [--batch B] [--backlog]
+  promote ID                  backlog -> ready
+  retier ID TIER              raise a task's tier (never lower)
+  reject ID --class work|tests   record a falsifier NO-GO; at the cap, stop
+  block|fail|cancel ID --why TEXT
+  start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
+  end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
+  batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
+  batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone)
+
+Write commands commit only the files they own (`git commit --only`), with `task(<ID>): ...` or `batch(<B>): ...`.
+The registry's leading comment block is kept on every save. Colors only on a terminal with NO_COLOR unset.
+"""
+import argparse
+import datetime
+import os
+import re
+import sys
+import textwrap
+
+import yaml
+
+import check
+from check import Clr, paint
+
+TASK_STATUSES = ("backlog", "ready", "in-progress", "done", "blocked", "failed", "cancelled")
+TERMINAL = ("done", "failed", "cancelled")
+SETTLED = TERMINAL + ("blocked",)  # a batch can close over these
+OPEN = ("backlog", "ready", "in-progress", "blocked")
+KINDS = ("feature", "fix", "infra", "docs", "process", "bootstrap")
+GROUP_KINDS = ("fix", "docs")
+VERDICTS = ("CONTINUE", "MILESTONE-DONE", "ASK")
+CAPS = ("inProgress", "batchTasks", "groupMax", "workNoGo", "testsNoGo")
+BACKLOG_MILESTONE = "M4"
+BRIEFS = "docs/features/briefs"
+REPORTS = "docs/features/reports"
+BATCHES = "docs/features/batches"
+MILESTONE_ID = re.compile(r"^M\d+$")
+BATCH_ID = re.compile(r"^B\d{3}$")
+VERDICT_LINE = re.compile(r"^#.*—\s*(%s)\s*$" % "|".join(VERDICTS), re.MULTILINE)
+PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
+
+
+class RefusedError(Exception):
+    """A command that cannot run in the current state (exit 1, with the reason)."""
+
+
+# ---------------------------------------------------------------- registry io
+
+
+def registry_path(repo):
+    """Absolute path of the registry."""
+    return os.path.join(repo, check.REGISTRY)
+
+
+def load(repo):
+    """The registry; RefusedError when it does not exist."""
+    reg = check.load_registry(repo)
+    if reg is None:
+        raise RefusedError("%s does not exist yet" % check.REGISTRY)
+    for key in ("milestones", "batches", "tasks"):
+        reg[key] = reg.get(key) or []
+    reg["caps"] = reg.get("caps") or {}
+    return reg
+
+
+def save(repo, reg):
+    """Rewrite the registry, keeping its leading comment block."""
+    header = []
+    for line in check.read_text(registry_path(repo)).splitlines(keepends=True):
+        if line.startswith("#") or not line.strip():
+            header.append(line)
+        else:
+            break
+    body = yaml.safe_dump(reg, sort_keys=False, allow_unicode=True, width=116, default_flow_style=None)
+    with open(registry_path(repo), "w", encoding="utf-8") as f:
+        f.write("".join(header) + body)
+
+
+def commit_paths(repo, paths, message):
+    """Commit exactly these paths (untracked ones added first); nothing else that is staged goes along."""
+    check.git(repo, "add", "--", *paths)
+    proc = check.git(repo, "commit", "-q", "--only", "-m", message, "--", *paths, check=False)
+    if proc.returncode != 0:
+        raise RefusedError("git commit failed, the files are written; commit them by hand: %s" %
+                      (proc.stdout + proc.stderr).strip()[-300:])
+    sys.stdout.write("committed %s: %s\n" % (check.head_sha(repo)[:8], message))
+
+
+def now():
+    """Local time, to the minute, ISO 8601."""
+    return datetime.datetime.now().astimezone().isoformat(timespec="minutes")
+
+
+def id_key(task_id):
+    """Natural sort key of a task id (M1.10 after M1.9)."""
+    m = re.match(r"^M(\d+)\.(\d+)$", str(task_id))
+    return (int(m.group(1)), int(m.group(2))) if m else (999, 999)
+
+
+def task_of(reg, task_id):
+    """The row of a task id; RefusedError when there is none."""
+    for task in reg["tasks"]:
+        if task.get("id") == task_id:
+            return task
+    raise RefusedError("no task %s in the registry" % task_id)
+
+
+def milestone_of(reg, milestone_id):
+    """The milestone row, or None."""
+    return next((m for m in reg["milestones"] if m.get("id") == milestone_id), None)
+
+
+def open_batch(reg):
+    """The open batch, or None."""
+    return next((b for b in reg["batches"] if b.get("status") == "open"), None)
+
+
+def current_milestone(reg):
+    """The first milestone that is not done, or None."""
+    return next((m for m in reg["milestones"] if m.get("status") != "done"), None)
+
+
+def brief_path(task_id):
+    """Repository path of a task's brief."""
+    return "%s/%s.md" % (BRIEFS, task_id)
+
+
+def report_path(task_id):
+    """Repository path of a task's report."""
+    return "%s/%s.md" % (REPORTS, task_id)
+
+
+def exists(repo, path):
+    """True when a repository path exists."""
+    return os.path.isfile(os.path.join(repo, path))
+
+
+def unmet(reg, task):
+    """Dependencies of a task that are not done."""
+    rows = {t["id"]: t for t in reg["tasks"]}
+    return [d for d in task.get("depends_on") or [] if rows.get(d, {}).get("status") != "done"]
+
+
+def in_progress_units(reg):
+    """In-progress work units: a fix group counts once."""
+    return {t.get("group") or t["id"] for t in reg["tasks"] if t.get("status") == "in-progress"}
+
+
+def cap(reg, name):
+    """A cap of the registry."""
+    return int(reg["caps"].get(name, 0))
+
+
+# ---------------------------------------------------------------- lint
+
+
+def lint_ids(reg):
+    """Problems with milestone and task ids, enums and milestones of tasks."""
+    problems = []
+    milestones = [m.get("id") for m in reg["milestones"]]
+    problems += ["milestone id %r is not M<n>" % m for m in milestones if not MILESTONE_ID.match(str(m))]
+    problems += ["milestone %s is listed twice" % m for m in sorted(set(milestones)) if milestones.count(m) > 1]
+    problems += ["milestone %s: status %r" % (m.get("id"), m.get("status")) for m in reg["milestones"]
+                 if m.get("status") not in ("open", "done")]
+    ids = [t.get("id") for t in reg["tasks"]]
+    problems += ["task %s is listed twice" % i for i in sorted(set(ids), key=id_key) if ids.count(i) > 1]
+    for task in reg["tasks"]:
+        tid, milestone = task.get("id"), task.get("milestone")
+        if not re.fullmatch(check.TASK_ID, str(tid)) or not str(tid).startswith("%s." % milestone):
+            problems.append("task %s: id must be <milestone>.<n> of its milestone %s" % (tid, milestone))
+        if milestone not in milestones:
+            problems.append("task %s: milestone %s does not exist" % (tid, milestone))
+        for field, allowed in (("status", TASK_STATUSES), ("tier", check.TIERS), ("kind", KINDS)):
+            if task.get(field) not in allowed:
+                problems.append("task %s: %s %r is not one of %s" % (tid, field, task.get(field), ", ".join(allowed)))
+        if not str(task.get("title") or "").strip():
+            problems.append("task %s: no title" % tid)
+    return problems
+
+
+def dependency_cycle(reg):
+    """One dependency cycle as a list of ids, or []."""
+    graph = {t["id"]: list(t.get("depends_on") or []) for t in reg["tasks"]}
+    state = {}
+
+    def visit(node, path):
+        state[node] = "open"
+        for dep in graph.get(node, []):
+            if state.get(dep) == "open":
+                return path[path.index(dep):] + [dep] if dep in path else [node, dep]
+            if dep not in state:
+                found = visit(dep, path + [dep])
+                if found:
+                    return found
+        state[node] = "done"
+        return []
+
+    for node in sorted(graph, key=id_key):
+        if node not in state:
+            found = visit(node, [node])
+            if found:
+                return found
+    return []
+
+
+def lint_links(reg):
+    """Problems with dependencies and batch links."""
+    rows = {t.get("id"): t for t in reg["tasks"]}
+    problems = ["task %s depends on %s, which does not exist" % (t["id"], d)
+                for t in reg["tasks"] for d in t.get("depends_on") or [] if d not in rows]
+    cycle = dependency_cycle(reg)
+    if cycle:
+        problems.append("dependency cycle: %s" % " -> ".join(cycle))
+    batches = {b.get("id"): b for b in reg["batches"]}
+    problems += ["batch id %r is not B<nnn>" % b for b in batches if not BATCH_ID.match(str(b))]
+    if sum(b.get("status") == "open" for b in reg["batches"]) > 1:
+        problems.append("more than one batch is open")
+    for batch in reg["batches"]:
+        problems += ["batch %s lists %s, which does not exist" % (batch.get("id"), i)
+                     for i in batch.get("tasks") or [] if i not in rows]
+        if batch.get("status") == "closed" and batch.get("verdict") not in VERDICTS:
+            problems.append("batch %s is closed without a verdict" % batch.get("id"))
+    for task in reg["tasks"]:
+        batch = batches.get(task.get("batch"))
+        if task.get("batch") and (batch is None or task["id"] not in (batch.get("tasks") or [])):
+            problems.append("task %s names batch %s, which does not list it" % (task["id"], task.get("batch")))
+    return problems
+
+
+def lint_state(reg, repo):
+    """Problems with the state of tasks: caps, briefs, reports, stamps."""
+    problems = ["caps.%s is missing" % c for c in CAPS if c not in reg["caps"]]
+    units = in_progress_units(reg)
+    if reg["caps"].get("inProgress") is not None and len(units) > cap(reg, "inProgress"):
+        problems.append("%d tasks in progress (cap %d): %s" % (len(units), cap(reg, "inProgress"),
+                                                               ", ".join(sorted(units))))
+    batch = open_batch(reg)
+    for task in reg["tasks"]:
+        tid, status, kind = task.get("id"), task.get("status"), task.get("kind")
+        if status == "in-progress":
+            if not exists(repo, brief_path(tid)):
+                problems.append("task %s is in progress without %s" % (tid, brief_path(tid)))
+            if batch is None or tid not in (batch.get("tasks") or []):
+                problems.append("task %s is in progress outside the open batch" % tid)
+        if status == "done" and kind != "bootstrap":
+            if not exists(repo, report_path(tid)):
+                problems.append("task %s is done without %s" % (tid, report_path(tid)))
+            if task.get("tier") != "T0" and not task.get("falsifierGoSha"):
+                problems.append("task %s (%s) is done without falsifierGoSha" % (tid, task.get("tier")))
+    return problems
+
+
+def problems_of(reg, repo):
+    """Every registry problem."""
+    return lint_ids(reg) + lint_links(reg) + lint_state(reg, repo)
+
+
+def cmd_check(repo, _args):
+    """arg.py check."""
+    reg = load(repo)
+    problems = problems_of(reg, repo)
+    for problem in problems:
+        sys.stdout.write("problem: %s\n" % problem)
+    if problems:
+        return 1
+    sys.stdout.write("registry: ok (%d milestones, %d batches, %d tasks)\n" %
+                     (len(reg["milestones"]), len(reg["batches"]), len(reg["tasks"])))
+    return 0
+
+
+# ---------------------------------------------------------------- read commands
+
+
+def status_word(status):
+    """A task status, colored."""
+    color = {"done": Clr.GRN, "in-progress": Clr.YEL, "ready": Clr.CYN, "blocked": Clr.RED, "failed": Clr.RED,
+             "backlog": Clr.DIM, "cancelled": Clr.DIM}.get(status, "")
+    return paint(color, "%-11s" % status)
+
+
+def task_line(task, width=check.WIDTH):
+    """One line per task: id, status, tier, kind, title (clipped to the width)."""
+    fields = (task["id"], task.get("status"), task.get("tier"), task.get("kind"))
+    title = check.clip(str(task.get("title") or ""), max(20, width - len("  %-6s %-11s %-2s %-9s " % fields)))
+    return "  %-6s %s %-2s %-9s " % (fields[0], status_word(fields[1]), fields[2], fields[3]) + title
+
+
+def counts(tasks):
+    """'3 done, 2 ready' for a list of tasks, in status order."""
+    return ", ".join("%d %s" % (sum(t.get("status") == s for t in tasks), s) for s in TASK_STATUSES
+                     if any(t.get("status") == s for t in tasks)) or "no tasks"
+
+
+def milestone_lines(reg):
+    """One line per milestone with its task counts."""
+    lines = []
+    for m in reg["milestones"]:
+        tasks = [t for t in reg["tasks"] if t.get("milestone") == m["id"]]
+        mark = paint(Clr.GRN, "done") if m.get("status") == "done" else paint(Clr.YEL, "open")
+        lines.append("%-4s %s %s  (%s)" % (m["id"], mark, m.get("name", ""), counts(tasks)))
+    return lines
+
+
+def batch_lines(reg):
+    """The open batch and its tasks, or a note that none is open."""
+    batch = open_batch(reg)
+    if batch is None:
+        closed = [b for b in reg["batches"] if b.get("status") == "closed"]
+        last = (" (last: %s, %s)" % (closed[-1]["id"], closed[-1].get("verdict"))) if closed else ""
+        return ["no open batch%s" % last]
+    rows = {t["id"]: t for t in reg["tasks"]}
+    lines = ["batch %s (%s) opened %s, base %s" % (batch["id"], batch.get("milestone"), batch.get("openedAt"),
+                                                   str(batch.get("base"))[:8])]
+    return lines + [task_line(rows[i]) for i in batch.get("tasks") or [] if i in rows]
+
+
+def cmd_status(repo, args):
+    """arg.py status and status-short."""
+    reg = load(repo)
+    out = [paint(Clr.BLD, "Milestones")] + milestone_lines(reg) + ["", paint(Clr.BLD, "Batch")] + batch_lines(reg)
+    current = current_milestone(reg)
+    for m in reg["milestones"]:
+        if args.short and m is not current:
+            continue
+        tasks = sorted((t for t in reg["tasks"] if t.get("milestone") == m["id"]), key=lambda t: id_key(t["id"]))
+        if args.short:
+            tasks = [t for t in tasks if t.get("status") not in TERMINAL]
+        out += ["", paint(Clr.BLD, "%s %s" % (m["id"], m.get("name", ""))), "  exit: %s" % m.get("exit", "")]
+        out += [task_line(t) for t in tasks] or ["  (nothing open)"]
+    sys.stdout.write("\n".join(out) + "\n")
+    return 0
+
+
+def plan_order(reg):
+    """Open tasks of open milestones in dependency order (Kahn's algorithm, milestone then id order breaks ties)."""
+    open_milestones = [m["id"] for m in reg["milestones"] if m.get("status") != "done"]
+    todo = {t["id"]: t for t in reg["tasks"] if t.get("status") in OPEN and t.get("milestone") in open_milestones}
+    rank = {mid: n for n, mid in enumerate(open_milestones)}
+    order = []
+    while todo:
+        free = [t for t in todo.values() if not [d for d in unmet(reg, t) if d in todo]]
+        if not free:
+            order += sorted(todo.values(), key=lambda t: id_key(t["id"]))  # a cycle: check reports it
+            break
+        nxt = min(free, key=lambda t: (rank.get(t.get("milestone"), 99), id_key(t["id"])))
+        order.append(nxt)
+        del todo[nxt["id"]]
+    return order
+
+
+def cmd_order(repo, _args):
+    """arg.py order."""
+    reg = load(repo)
+    order = plan_order(reg)
+    lines = []
+    for n, task in enumerate(order, 1):
+        after = unmet(reg, task)
+        lines.append("%3d %s%s" % (n, task_line(task).lstrip(), paint(Clr.DIM, "  after " + ",".join(after))
+                                   if after else ""))
+    sys.stdout.write("\n".join(lines or ["nothing open"]) + "\n")
+    return 0
+
+
+def cmd_show(repo, args):
+    """arg.py show ID."""
+    reg = load(repo)
+    task = task_of(reg, args.id)
+    sys.stdout.write(yaml.safe_dump(task, sort_keys=False, allow_unicode=True, width=116))
+    for label, path in (("brief", brief_path(args.id)), ("report", report_path(args.id))):
+        sys.stdout.write("%s file: %s (%s)\n" % (label, path, "exists" if exists(repo, path) else "missing"))
+    return 0
+
+
+def falsifier_rounds(repo, task_id):
+    """(rounds, NO-GO verdicts) in a task's falsifier.md."""
+    text = check.read_text(os.path.join(repo, check.run_dir([task_id]), "falsifier.md"))
+    rounds = len(check.ROUND.findall(text))
+    nogos = sum(v == "NO-GO" for _, _, v in check.VERDICT.findall(text))
+    return rounds, nogos
+
+
+def batch_of(reg, batch_id):
+    """The batch row; RefusedError when there is none."""
+    batch = next((b for b in reg["batches"] if b.get("id") == batch_id), None)
+    if batch is None:
+        raise RefusedError("no batch %s in the registry" % batch_id)
+    return batch
+
+
+def cmd_batch_facts(repo, args):
+    """arg.py batch-facts B: the facts a review writes down first."""
+    reg = load(repo)
+    batch = batch_of(reg, args.id)
+    rows = {t["id"]: t for t in reg["tasks"]}
+    tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
+    base = batch.get("base") or check.root_commit(repo)
+    commits = check.commits_since(repo, base)
+    lines = ["batch %s · milestone %s · base %s · head %s" % (batch["id"], batch.get("milestone"), str(base)[:8],
+                                                             check.head_sha(repo)[:8]),
+             "opened %s · closed %s · %d commits since base" % (batch.get("openedAt"), batch.get("closedAt") or "-",
+                                                                len(commits)),
+             "tasks: %s" % counts(tasks), "",
+             "| Task | Tier | Status | Falsifier rounds | NO-GOs | Rejections (work/tests) |",
+             "| :-- | :-- | :-- | :-- | :-- | :-- |"]
+    for task in tasks:
+        rounds, nogos = falsifier_rounds(repo, task["id"])
+        rej = task.get("rejections") or {}
+        lines.append("| %s | %s | %s | %d | %d | %d/%d |" % (task["id"], task.get("tier"), task.get("status"), rounds,
+                                                            nogos, rej.get("work", 0), rej.get("tests", 0)))
+    milestone = milestone_of(reg, batch.get("milestone")) or {}
+    still = [t["id"] for t in reg["tasks"] if t.get("milestone") == milestone.get("id")
+             and t.get("status") not in TERMINAL]
+    lines += ["", "milestone exit: %s" % milestone.get("exit", "-"),
+              "milestone tasks still open: %s" % (", ".join(sorted(still, key=id_key)) or "none")]
+    sys.stdout.write("\n".join(lines) + "\n")
+    return 0
+
+
+# ---------------------------------------------------------------- next
+
+
+def mark(done, here):
+    """[x], or [ ] with the YOU ARE HERE pointer on the first stage not done."""
+    if done:
+        return paint(Clr.GRN, "[x]")
+    return paint(Clr.RED, "[ ]") + " " + paint(Clr.YEL, "<- YOU ARE HERE") if here else paint(Clr.DIM, "[ ]")
+
+
+def runbook(stages):
+    """Lines for (title, done, command, note) stages; the first stage not done is 'here'."""
+    here = next((n for n, s in enumerate(stages) if not s[1]), len(stages))
+    lines = []
+    for n, (title, done, command, note) in enumerate(stages):
+        lines.append("  %d. %-12s %s" % (n + 1, title, mark(done, n == here)))
+        if not done:
+            lines += ["       " + paint(Clr.CYN, command)] + (["       " + paint(Clr.DIM, note)] if note else [])
+    return lines
+
+
+def next_in_batch(reg, batch):
+    """The task (or group) the batch runs next: an in-progress one, else the first ready one; [] when none."""
+    rows = {t["id"]: t for t in reg["tasks"]}
+    tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
+    running = [t for t in tasks if t.get("status") == "in-progress"]
+    if running:
+        group = running[0].get("group")
+        return [t for t in tasks if group and t.get("group") == group] or running[:1]
+    return [t for t in tasks if t.get("status") == "ready"][:1]
+
+
+def task_runbook(repo, tasks):
+    """The runbook of one task or group of the open batch."""
+    ids = ",".join(t["id"] for t in tasks)
+    first = tasks[0]
+    tier = check.group_tier(tasks)
+    started = first.get("status") == "in-progress"
+    briefed = all(exists(repo, brief_path(t["id"])) for t in tasks)
+    stamped = started and bool(check.read_arg(repo, "falsifier-go"))
+    passed = started and check.marker_problem(repo, "check-task.pass", "") is None
+    brief_cmd = "/arg-brief %s   (Opus; T2)" % first["id"] if tier == "T2" else \
+        "the orchestrator writes %s from the issue text" % brief_path(first["id"])
+    stages = [("BRIEF", briefed, brief_cmd, "or run /arg-orchestrate: it briefs, implements and reviews each task"),
+              ("START", started, "make start-task ID=%s" % ids, "commits the brief, records BASE, prints R="),
+              ("IMPLEMENT", stamped or (started and tier == "T0"), "/arg-implement %s   (Sonnet)" % ids,
+               "red test, code, make check, commit, falsifier %s, tools/check.py stamp --task %s" %
+               ({"T1": "TASK pass", "T2": "CODE + TASK"}.get(tier, "(none for T0)"), ids)),
+              ("CHECK-TASK", passed, "make check-task", "minutes; run it once in the background"),
+              ("END", False, "make end-task ID=%s" % ids, "report first: %s" % report_path(first["id"]))]
+    head = ["NEXT  %s  [%s %s]  %s" % (paint(Clr.YEL, ids), tier, first.get("kind"), first.get("title"))]
+    if first.get("notes"):
+        head += textwrap.wrap("notes " + " ".join(str(first["notes"]).split()), check.WIDTH - 6,
+                              subsequent_indent="      ")[:4]
+    return head + [""] + runbook(stages)
+
+
+def batch_end_runbook(repo, batch):
+    """The runbook once every task of the open batch is settled."""
+    review = "%s/%s.review.md" % (BATCHES, batch["id"])
+    stages = [("CHECK-BATCH", check.marker_problem(repo, "check-batch.pass", "") is None,
+               "make check-batch >%s/%s-check-batch.log 2>&1" % (BATCHES, batch["id"]),
+               "about 10 minutes: local deploy, e2e, smoke through Traefik"),
+              ("REVIEW", exists(repo, review), "/arg-review %s   (Opus)" % batch["id"],
+               "writes %s with the next batch's proposal" % review),
+              ("END-BATCH", False, "make end-batch REVIEW=%s" % review, "after you read and approve the review")]
+    return ["BATCH %s: every task is settled" % batch["id"], ""] + runbook(stages)
+
+
+def no_batch_runbook(reg):
+    """The runbook while no batch is open."""
+    closed = [b for b in reg["batches"] if b.get("status") == "closed"]
+    proposal = (closed[-1].get("proposal") or []) if closed else []
+    if proposal:
+        review = closed[-1].get("review")
+        stages = [("REVIEW", True, "", ""), ("APPROVE", False, "read %s, then: make start-batch" % review,
+                                              "opens a batch with the proposal: %s" % ", ".join(proposal))]
+        return ["NO OPEN BATCH  (last: %s, %s)" % (closed[-1]["id"], closed[-1].get("verdict")), ""] + runbook(stages)
+    ready = [t for t in plan_order(reg) if t.get("status") == "ready" and not unmet(reg, t)]
+    first = [t["id"] for t in ready[:max(1, cap(reg, "batchTasks") // 2)]]
+    lines = ["NO OPEN BATCH and no review proposal: you pick the batch (make order lists the open tasks)", ""]
+    if first:
+        lines += ["  suggestion: " + paint(Clr.CYN, "make start-batch IDS=%s" % ",".join(first))]
+    return lines
+
+
+def cmd_next(repo, _args):
+    """arg.py next."""
+    reg = load(repo)
+    milestone = current_milestone(reg)
+    if milestone is None:
+        sys.stdout.write("every milestone is done\n")
+        return 0
+    lines = ["Autonomics · %s %s" % (paint(Clr.BLD, milestone["id"]), milestone.get("name", "")),
+             paint(Clr.DIM, "exit: %s" % milestone.get("exit", "")), ""]
+    batch = open_batch(reg)
+    if batch is None:
+        lines += no_batch_runbook(reg)
+    else:
+        tasks = next_in_batch(reg, batch)
+        lines += task_runbook(repo, tasks) if tasks else batch_end_runbook(repo, batch)
+    sys.stdout.write("\n".join(lines) + "\n")
+    return 0
+
+
+# ---------------------------------------------------------------- simple writes
+
+
+def next_task_id(reg, milestone):
+    """The next free id of a milestone."""
+    numbers = [id_key(t["id"])[1] for t in reg["tasks"] if t.get("milestone") == milestone]
+    return "%s.%d" % (milestone, max(numbers, default=0) + 1)
+
+
+def split_list(value):
+    """Ids from a comma-separated option."""
+    return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def cmd_add(repo, args):
+    """arg.py add: a new task row."""
+    reg = load(repo)
+    if milestone_of(reg, args.milestone) is None:
+        raise RefusedError("no milestone %s" % args.milestone)
+    depends = split_list(args.depends)
+    for dep in depends:
+        task_of(reg, dep)
+    task_id = next_task_id(reg, args.milestone)
+    backlog = args.backlog or args.milestone == BACKLOG_MILESTONE
+    row = {"id": task_id, "milestone": args.milestone, "title": args.title, "tier": args.tier, "kind": args.kind,
+           "status": "backlog" if backlog else "ready", "depends_on": depends}
+    if args.notes:
+        row["notes"] = args.notes
+    if args.batch:
+        batch = open_batch(reg)
+        if batch is None or batch["id"] != args.batch:
+            raise RefusedError("batch %s is not the open batch" % args.batch)
+        row["status"], row["batch"] = "ready", batch["id"]
+        batch["tasks"] = list(batch.get("tasks") or []) + [task_id]
+    reg["tasks"].append(row)
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "task(%s): added" % task_id)
+    sys.stdout.write("%s\n" % task_id)
+    return 0
+
+
+def update_task(repo, task_id, change, message):
+    """Load, change one task with change(reg, task), save and commit with `task(<ID>): message`."""
+    reg = load(repo)
+    task = task_of(reg, task_id)
+    change(reg, task)
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "task(%s): %s" % (task_id, message))
+    return reg, task
+
+
+def cmd_promote(repo, args):
+    """arg.py promote ID."""
+    def change(_reg, task):
+        if task.get("status") != "backlog":
+            raise RefusedError("%s is %s, not backlog" % (task["id"], task.get("status")))
+        task["status"] = "ready"
+    update_task(repo, args.id, change, "promoted")
+    return 0
+
+
+def cmd_retier(repo, args):
+    """arg.py retier ID TIER: only upwards."""
+    def change(_reg, task):
+        if check.TIERS.index(args.tier) <= check.TIERS.index(task.get("tier") or "T0"):
+            raise RefusedError("%s is %s; a tier is only ever raised" % (task["id"], task.get("tier")))
+        task["tier"] = args.tier
+    update_task(repo, args.id, change, "retiered to %s" % args.tier)
+    return 0
+
+
+def cmd_settle(repo, args):
+    """arg.py block, fail and cancel: the status, with the reason appended to the notes."""
+    status = {"block": "blocked", "fail": "failed", "cancel": "cancelled"}[args.command]
+
+    def change(_reg, task):
+        if task.get("status") in TERMINAL:
+            raise RefusedError("%s is already %s" % (task["id"], task.get("status")))
+        task["status"] = status
+        note = "[%s %s] %s" % (now()[:10], status, args.why)
+        task["notes"] = (str(task["notes"]) + " " + note) if task.get("notes") else note
+    update_task(repo, args.id, change, status)
+    return 0
+
+
+def cmd_reject(repo, args):
+    """arg.py reject ID --class work|tests: count a falsifier NO-GO; exit 1 at the cap."""
+    def change(_reg, task):
+        rejections = dict(task.get("rejections") or {})
+        rejections[args.cls] = int(rejections.get(args.cls, 0)) + 1
+        task["rejections"] = rejections
+    reg, task = update_task(repo, args.id, change, "falsifier NO-GO (%s)" % args.cls)
+    count = task["rejections"][args.cls]
+    limit = cap(reg, "workNoGo" if args.cls == "work" else "testsNoGo")
+    if count >= limit:
+        what = "stop and report" if args.cls == "work" else "ask the user how to prove it"
+        sys.stdout.write("CAP: %d %s NO-GOs on %s (cap %d): %s\n" % (count, args.cls, args.id, limit, what))
+        return 1
+    sys.stdout.write("%s: %d %s NO-GOs (cap %d)\n" % (args.id, count, args.cls, limit))
+    return 0
+
+
+# ---------------------------------------------------------------- start and end
+
+
+def group_problems(reg, batch, tasks):
+    """Why these tasks cannot run together as one fix group; [] for a single task or a valid group."""
+    if len(tasks) == 1:
+        return []
+    order = list(batch.get("tasks") or [])
+    positions = [order.index(t["id"]) for t in tasks if t["id"] in order]
+    problems = []
+    if len(tasks) > cap(reg, "groupMax"):
+        problems.append("a group holds at most %d tasks" % cap(reg, "groupMax"))
+    problems += ["%s is %s: only T0/T1 tasks form a group" % (t["id"], t.get("tier")) for t in tasks
+                 if t.get("tier") not in ("T0", "T1")]
+    problems += ["%s is a %s task: only %s tasks form a group" % (t["id"], t.get("kind"), "/".join(GROUP_KINDS))
+                 for t in tasks if t.get("kind") not in GROUP_KINDS]
+    if len(positions) == len(tasks) and positions != list(range(positions[0], positions[0] + len(tasks))):
+        problems.append("a group is consecutive tasks of the batch, in batch order")
+    return problems
+
+
+def start_problems(repo, reg, tasks):
+    """Every reason the tasks cannot start now."""
+    batch = open_batch(reg)
+    if batch is None:
+        return ["no batch is open: make start-batch first"]
+    problems = []
+    for task in tasks:
+        tid = task["id"]
+        if task.get("status") != "ready":
+            problems.append("%s is %s, not ready" % (tid, task.get("status")))
+        if tid not in (batch.get("tasks") or []):
+            problems.append("%s is not in the open batch %s" % (tid, batch["id"]))
+        if not exists(repo, brief_path(tid)):
+            problems.append("%s has no brief: %s" % (tid, brief_path(tid)))
+        problems += ["%s depends on %s, which is not done" % (tid, d) for d in unmet(reg, task)]
+    if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "inProgress"):
+        problems.append("in progress already: %s (cap %d)" % (", ".join(sorted(in_progress_units(reg))),
+                                                              cap(reg, "inProgress")))
+    problems += group_problems(reg, batch, tasks)
+    dirty = check.dirty_paths(repo)
+    if dirty:
+        problems.append("the tree has uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5]))
+    return problems
+
+
+def cmd_start(repo, args):
+    """arg.py start ID[,ID] (make start-task)."""
+    ids = check.split_ids(args.id)
+    reg = load(repo)
+    tasks = [task_of(reg, i) for i in ids]
+    problems = start_problems(repo, reg, tasks)
+    if problems:
+        raise RefusedError("cannot start %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    stamp = now()
+    for task in tasks:
+        task.update({"status": "in-progress", "startedAt": stamp, "brief": brief_path(task["id"])})
+        if len(ids) > 1:
+            task["group"] = args.id
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY] + [brief_path(i) for i in ids], "task(%s): started" % args.id)
+    base = check.head_sha(repo)
+    check.write_arg(repo, "base", base)
+    cleared = [m for m in check.TASK_MARKERS if check.remove_arg(repo, m)]
+    run = check.run_dir(ids)
+    os.makedirs(os.path.join(repo, run), exist_ok=True)
+    sys.stdout.write("BASE recorded as %s%s\n" % (base, " (cleared %s)" % ", ".join(cleared) if cleared else ""))
+    sys.stdout.write("R=%s\n" % run)
+    sys.stdout.write("next: red test, implement, make check, commit, falsifier, tools/check.py stamp --task %s, "
+                     "make check-task, report, make end-task ID=%s\n" % (args.id, args.id))
+    return 0
+
+
+def workflow_files(repo, ids):
+    """The workflow files a task's end commits: reports, and the run dir's text files (logs are gitignored)."""
+    files = [report_path(i) for i in ids if exists(repo, report_path(i))]
+    run = os.path.join(repo, check.run_dir(ids))
+    if os.path.isdir(run):
+        for base, _, names in os.walk(run):
+            files += [os.path.relpath(os.path.join(base, n), repo).replace(os.sep, "/") for n in sorted(names)
+                      if not n.endswith(".log")]
+    return files
+
+
+def lint_workflow_files(repo, paths):
+    """Markdown and personal-data findings on whole workflow files (they are never seen by make check)."""
+    rules = check.redact_rules(repo)
+    found = []
+    for path in paths:
+        lines = check.read_text(os.path.join(repo, path)).splitlines()
+        numbers = range(1, len(lines) + 1)
+        if path.endswith(".md"):
+            found += check.markdown_findings(path, lines, numbers)
+        found += check.content_findings(path, lines, numbers, rules)
+    return found
+
+
+def refuse_findings(what, findings):
+    """RefusedError with one line per FAIL finding, when there are any."""
+    bad = ["%s:%d: %s" % (f[2], f[3], f[4]) if f[2] else f[4] for f in findings if f[1] == "FAIL"]
+    if bad:
+        raise RefusedError("%s:\n  - %s" % (what, "\n  - ".join(bad)))
+
+
+def task_commits(repo, base):
+    """Short shas of the work commits since a task's BASE (registry commits left out)."""
+    return [sha[:8] for sha, subject in check.commits_since(repo, base)
+            if not subject.startswith(("task(", "batch("))]
+
+
+def cmd_end(repo, args):
+    """arg.py end ID[,ID] (make end-task)."""
+    ids = check.split_ids(args.id)
+    reg = load(repo)
+    tasks = [task_of(reg, i) for i in ids]
+    problems = ["%s is %s, not in-progress" % (t["id"], t.get("status")) for t in tasks
+                if t.get("status") != "in-progress"]
+    dirty = check.dirty_paths(repo)
+    if dirty:
+        problems.append("uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5]))
+    if problems:
+        raise RefusedError("cannot end %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    refuse_findings("the report check failed", check.check_report(repo, ids))
+    files = workflow_files(repo, ids)
+    refuse_findings("the workflow files break a rule", lint_workflow_files(repo, files + [brief_path(i) for i in ids]))
+    base = check.read_arg(repo, "base") or check.root_commit(repo)
+    stamp, done = check.read_arg(repo, "falsifier-go"), now()
+    for task in tasks:
+        task.update({"status": "done", "doneAt": done, "report": report_path(task["id"]),
+                     "commits": task_commits(repo, base)})
+        if task.get("tier") != "T0" and stamp:
+            task["falsifierGoSha"] = stamp[:8]
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY] + files, "task(%s): done" % args.id)
+    return 0
+
+
+# ---------------------------------------------------------------- batches
+
+
+def next_batch_id(reg):
+    """B001, B002, ..."""
+    numbers = [int(b["id"][1:]) for b in reg["batches"] if BATCH_ID.match(str(b.get("id")))]
+    return "B%03d" % (max(numbers, default=0) + 1)
+
+
+def batch_ids(reg, value):
+    """The ids of a new batch: the given ones, else the last closed batch's proposal."""
+    if value:
+        return check.split_ids(value)
+    closed = [b for b in reg["batches"] if b.get("status") == "closed"]
+    proposal = list(closed[-1].get("proposal") or []) if closed else []
+    if not proposal:
+        raise RefusedError("no ids given and no review proposal to take them from: make start-batch IDS=M0.3,M0.4")
+    return proposal
+
+
+def batch_file_text(batch, tasks):
+    """docs/features/batches/<B>.md: the plan of the batch."""
+    lines = ["# Batch %s — %s" % (batch["id"], batch["milestone"]),
+             "opened %s · base %s · tasks %d" % (batch["openedAt"][:10], batch["base"][:8], len(tasks)), "",
+             "| # | Task | Tier | Kind | Title | Status |", "| :-- | :-- | :-- | :-- | :-- | :-- |"]
+    lines += ["| %d | %s | %s | %s | %s | %s |" % (n, t["id"], t.get("tier"), t.get("kind"),
+                                                  str(t.get("title")).replace("|", "/"), t.get("status"))
+              for n, t in enumerate(tasks, 1)]
+    return "\n".join(lines + ["", "## Notes", "<groups, decisions, blocked questions: written as the batch runs>", ""])
+
+
+def cmd_batch_start(repo, args):
+    """arg.py batch-start [--ids IDS] (make start-batch)."""
+    reg = load(repo)
+    if open_batch(reg):
+        raise RefusedError("batch %s is still open: make end-batch first" % open_batch(reg)["id"])
+    ids = batch_ids(reg, args.ids)
+    tasks = [task_of(reg, i) for i in ids]
+    problems = ["%s is %s: only ready or backlog tasks join a batch" % (t["id"], t.get("status")) for t in tasks
+                if t.get("status") not in ("ready", "backlog")]
+    if len(ids) > cap(reg, "batchTasks"):
+        problems.append("%d tasks is over the batch cap %d" % (len(ids), cap(reg, "batchTasks")))
+    dirty = check.dirty_paths(repo)
+    if dirty:
+        problems.append("uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5]))
+    if problems:
+        raise RefusedError("cannot open a batch:\n  - %s" % "\n  - ".join(problems))
+    milestones = [t["milestone"] for t in tasks if t["milestone"] != BACKLOG_MILESTONE] or [tasks[0]["milestone"]]
+    batch = {"id": next_batch_id(reg), "milestone": milestones[0], "status": "open", "base": check.head_sha(repo),
+             "tasks": ids, "openedAt": now()}
+    for task in tasks:
+        if task["status"] == "backlog":
+            sys.stdout.write("promoted %s from the backlog\n" % task["id"])
+        task.update({"status": "ready", "batch": batch["id"]})
+    reg["batches"].append(batch)
+    path = "%s/%s.md" % (BATCHES, batch["id"])
+    os.makedirs(os.path.join(repo, BATCHES), exist_ok=True)
+    with open(os.path.join(repo, path), "w", encoding="utf-8") as f:
+        f.write(batch_file_text(batch, tasks))
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY, path], "batch(%s): opened" % batch["id"])
+    check.write_arg(repo, "batch-base", check.head_sha(repo))
+    sys.stdout.write("batch %s opened with %s; next: /arg-orchestrate (or make next)\n" % (batch["id"], ", ".join(ids)))
+    return 0
+
+
+def parse_review(text):
+    """(verdict, proposal ids) of a review file; RefusedError when the verdict is missing."""
+    verdict = VERDICT_LINE.search(text)
+    if not verdict:
+        raise RefusedError("the review has no title line ending in — %s" % " | ".join(VERDICTS))
+    proposal = PROPOSAL.search(text)
+    return verdict.group(1), split_list(proposal.group(1)) if proposal else []
+
+
+def cmd_batch_end(repo, args):
+    """arg.py batch-end --review FILE (make end-batch)."""
+    reg = load(repo)
+    batch = open_batch(reg)
+    if batch is None:
+        raise RefusedError("no batch is open")
+    review = os.path.relpath(os.path.abspath(args.review), repo).replace(os.sep, "/")
+    if not exists(repo, review):
+        raise RefusedError("%s does not exist" % review)
+    verdict, proposal = parse_review(check.read_text(os.path.join(repo, review)))
+    rows = {t["id"]: t for t in reg["tasks"]}
+    problems = ["%s is %s" % (i, rows[i].get("status")) for i in batch.get("tasks") or []
+                if i in rows and rows[i].get("status") not in SETTLED]
+    problems += ["the proposal names %s, which is not in the registry" % i for i in proposal if i not in rows]
+    marker = check.marker_problem(repo, "check-batch.pass", "run make check-batch")
+    problems += [marker] if marker else []
+    if problems:
+        raise RefusedError("cannot close %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
+    refuse_findings("the review breaks a rule", lint_workflow_files(repo, [review]))
+    batch.update({"status": "closed", "closedAt": now(), "review": review, "verdict": verdict, "proposal": proposal})
+    paths = [check.REGISTRY, review]
+    if verdict == "MILESTONE-DONE":
+        milestone = milestone_of(reg, batch["milestone"])
+        milestone.update({"status": "done", "closedAt": batch["closedAt"], "evidence": review})
+    save(repo, reg)
+    commit_paths(repo, paths, "batch(%s): closed (%s)" % (batch["id"], verdict))
+    check.remove_arg(repo, "batch-base")
+    sys.stdout.write("batch %s closed: %s; proposal %s\n" % (batch["id"], verdict, ", ".join(proposal) or "none"))
+    return 0
+
+
+# ---------------------------------------------------------------- command line
+
+
+def build_parser():
+    """The command line."""
+    parser = argparse.ArgumentParser(prog="arg.py", description="The Autonomics registry tool.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("next", "order", "check"):
+        sub.add_parser(name)
+    sub.add_parser("status").set_defaults(short=False)
+    sub.add_parser("status-short").set_defaults(short=True)
+    for name in ("show", "promote", "start", "end", "batch-facts"):
+        sub.add_parser(name).add_argument("id")
+    add = sub.add_parser("add", help="a new task row")
+    add.add_argument("--milestone", required=True)
+    add.add_argument("--title", required=True)
+    add.add_argument("--tier", required=True, choices=check.TIERS)
+    add.add_argument("--kind", required=True, choices=KINDS)
+    add.add_argument("--depends", help="comma-separated task ids")
+    add.add_argument("--notes")
+    add.add_argument("--batch", help="add the task to this (open) batch")
+    add.add_argument("--backlog", action="store_true", help="status backlog instead of ready")
+    retier = sub.add_parser("retier")
+    retier.add_argument("id")
+    retier.add_argument("tier", choices=check.TIERS)
+    reject = sub.add_parser("reject")
+    reject.add_argument("id")
+    reject.add_argument("--class", dest="cls", required=True, choices=("work", "tests"))
+    for name in ("block", "fail", "cancel"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("id")
+        cmd.add_argument("--why", required=True)
+    sub.add_parser("batch-start").add_argument("--ids", help="comma-separated task ids (else the last proposal)")
+    sub.add_parser("batch-end").add_argument("--review", required=True)
+    return parser
+
+
+COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, "order": cmd_order, "show": cmd_show,
+            "check": cmd_check, "batch-facts": cmd_batch_facts, "add": cmd_add, "promote": cmd_promote,
+            "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle, "cancel": cmd_settle,
+            "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start, "batch-end": cmd_batch_end}
+
+
+def main(argv=None):
+    """Entry point: dispatch the command and map errors to exit codes."""
+    args = build_parser().parse_args(argv)
+    check.setup_colors(sys.stdout, os.environ)
+    try:
+        repo = check.git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip()
+        return COMMANDS[args.command](repo, args)
+    except RefusedError as exc:
+        sys.stderr.write("refused: %s\n" % exc)
+        return 1
+    except (check.UsageError, check.GitError, OSError, yaml.YAMLError) as exc:
+        sys.stderr.write("error: %s\n" % exc)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,336 @@
+"""Tests for tools/arg.py: the registry commands, each refusal (red proof) next to the path that works."""
+import contextlib
+import io
+import os
+import unittest
+
+import yaml
+
+from helpers import RepoCase, arg, check, sh
+
+HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
+REGISTRY = {
+    "caps": {"inProgress": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3},
+    "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded", "status": "open"},
+                   {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "open"},
+                   {"id": "M4", "name": "Backlog", "exit": "-", "status": "open"}],
+    "batches": [],
+    "tasks": [
+        {"id": "M0.1", "milestone": "M0", "title": "bootstrap", "tier": "T2", "kind": "bootstrap", "status": "done",
+         "depends_on": []},
+        {"id": "M0.2", "milestone": "M0", "title": "schema", "tier": "T2", "kind": "feature", "status": "ready",
+         "depends_on": ["M0.1"]},
+        {"id": "M0.3", "milestone": "M0", "title": "seeder", "tier": "T2", "kind": "feature", "status": "ready",
+         "depends_on": ["M0.2"]},
+        {"id": "M0.4", "milestone": "M0", "title": "typo", "tier": "T0", "kind": "fix", "status": "ready",
+         "depends_on": []},
+        {"id": "M0.5", "milestone": "M0", "title": "wrap", "tier": "T1", "kind": "fix", "status": "ready",
+         "depends_on": []},
+        {"id": "M4.1", "milestone": "M4", "title": "idea", "tier": "T2", "kind": "feature", "status": "backlog",
+         "depends_on": []},
+    ],
+}
+GO_T2 = ("# M0.2 — falsifier\n\n## Round 1 — abc (first pass)\n**CODE:** GO\n**Class:** -\n**TASK:** GO\n"
+         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n")
+QUOTE = "I deleted the new column mapping; I expected the schema test to fail; it failed."
+
+
+class ArgCase(RepoCase):
+    """A repository with a registry committed."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(REGISTRY, sort_keys=False))
+        self.write("Makefile", "check:\n\t@true\n")
+        self.commit("docs: registry")
+
+    def run_arg(self, *argv):
+        """(exit code, stdout, stderr) of arg.py in the repository."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.chdir(self.repo), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = arg.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def ok(self, *argv):
+        """stdout of a command that must succeed."""
+        code, out, err = self.run_arg(*argv)
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def refused(self, *argv):
+        """stderr of a command that must be refused (exit 1)."""
+        code, out, err = self.run_arg(*argv)
+        self.assertEqual(code, 1, out + err)
+        return err
+
+    def reg(self):
+        """The registry as it is on disk."""
+        return yaml.safe_load(self.read(check.REGISTRY))
+
+    def row(self, task_id):
+        """One task row on disk."""
+        return next(t for t in self.reg()["tasks"] if t["id"] == task_id)
+
+    def subject(self):
+        """HEAD's subject."""
+        return sh(self.repo, "log", "-1", "--format=%s").strip()
+
+    def open_batch(self, ids):
+        """Open a batch and give each task a committed-later brief."""
+        self.ok("batch-start", "--ids", ids)
+        for task_id in ids.split(","):
+            self.write("docs/features/briefs/%s.md" % task_id, "# %s\nbrief\n" % task_id)
+
+
+class LintTest(ArgCase):
+    def test_clean_registry_passes(self):
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def mutate_and_lint(self, change):
+        """Apply change(reg) on disk and return the problems check prints."""
+        reg = self.reg()
+        change(reg)
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual(code, 1)
+        return out
+
+    def test_each_rule_has_a_red_proof(self):
+        cases = [
+            (lambda r: r["tasks"].append(dict(r["tasks"][1])), "listed twice"),
+            (lambda r: r["tasks"][1].update(id="M1.9"), "id must be"),
+            (lambda r: r["tasks"][1].update(status="doing"), "status 'doing'"),
+            (lambda r: r["tasks"][1].update(depends_on=["M9.9"]), "does not exist"),
+            (lambda r: r["tasks"][1].update(depends_on=["M0.3"]), "dependency cycle"),
+            (lambda r: r["caps"].pop("groupMax"), "caps.groupMax"),
+            (lambda r: r["tasks"][2].update(status="done"), "without docs/features/reports/M0.3.md"),
+            (lambda r: r["tasks"][1].update(status="in-progress"), "without docs/features/briefs/M0.2.md"),
+            (lambda r: r["tasks"][1].update(batch="B007"), "names batch B007"),
+            (lambda r: r["batches"].append({"id": "B001", "status": "closed", "tasks": []}), "without a verdict"),
+        ]
+        for change, expected in cases:
+            self.assertIn(expected, self.mutate_and_lint(change), expected)
+            self.write(check.REGISTRY, HEADER + yaml.safe_dump(REGISTRY, sort_keys=False))
+
+
+class ReadCommandsTest(ArgCase):
+    def test_status_order_and_show(self):
+        self.assertIn("M0   open Foundation", self.ok("status"))
+        short = self.ok("status-short")
+        self.assertIn("M0.2", short)
+        self.assertNotIn("M4.1", short)
+        order = [line.split()[1] for line in self.ok("order").splitlines()]
+        self.assertLess(order.index("M0.2"), order.index("M0.3"))
+        self.assertEqual(order[-1], "M4.1")
+        self.assertIn("brief file: docs/features/briefs/M0.2.md (missing)", self.ok("show", "M0.2"))
+        self.assertIn("no task M9.1", self.refused("show", "M9.1"))
+
+    def test_next_without_a_batch_suggests_one(self):
+        out = self.ok("next")
+        self.assertIn("NO OPEN BATCH", out)
+        self.assertIn("make start-batch IDS=M0.2", out)
+
+    def test_next_walks_the_task_runbook(self):
+        self.open_batch("M0.2")
+        out = self.ok("next")
+        self.assertIn("1. BRIEF        [x]", out)
+        self.assertIn("make start-task ID=M0.2", out)
+        self.assertIn("<- YOU ARE HERE", out.split("2. START")[1].splitlines()[0])
+
+
+class SimpleWritesTest(ArgCase):
+    def test_add_commits_a_new_row(self):
+        out = self.ok("add", "--milestone", "M0", "--title", "x", "--tier", "T1", "--kind", "fix", "--depends", "M0.2")
+        self.assertEqual(out.splitlines()[-1], "M0.6")
+        self.assertEqual(self.row("M0.6")["status"], "ready")
+        self.assertEqual(self.subject(), "task(M0.6): added")
+        self.assertTrue(self.read(check.REGISTRY).startswith(HEADER))
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+
+    def test_add_to_the_backlog_and_refusals(self):
+        self.ok("add", "--milestone", "M4", "--title", "y", "--tier", "T2", "--kind", "feature")
+        self.assertEqual(self.row("M4.2")["status"], "backlog")
+        self.assertIn("no milestone M7", self.refused("add", "--milestone", "M7", "--title", "z", "--tier", "T1",
+                                                      "--kind", "fix"))
+        self.assertIn("not the open batch", self.refused("add", "--milestone", "M0", "--title", "z", "--tier", "T1",
+                                                         "--kind", "fix", "--batch", "B001"))
+
+    def test_add_into_the_open_batch(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.ok("add", "--milestone", "M0", "--title", "fix it", "--tier", "T1", "--kind", "fix", "--batch", "B001")
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.2", "M0.6"])
+        self.assertEqual(self.row("M0.6")["batch"], "B001")
+
+    def test_promote_retier_and_settle(self):
+        self.ok("promote", "M4.1")
+        self.assertEqual(self.row("M4.1")["status"], "ready")
+        self.assertIn("not backlog", self.refused("promote", "M4.1"))
+        self.ok("retier", "M0.5", "T2")
+        self.assertIn("only ever raised", self.refused("retier", "M0.5", "T1"))
+        self.ok("block", "M0.3", "--why", "which chart library?")
+        self.assertEqual(self.row("M0.3")["status"], "blocked")
+        self.assertIn("which chart library?", self.row("M0.3")["notes"])
+        self.ok("cancel", "M0.4", "--why", "not needed")
+        self.assertIn("already cancelled", self.refused("fail", "M0.4", "--why", "x"))
+
+    def test_reject_stops_at_the_cap(self):
+        self.ok("reject", "M0.2", "--class", "work")
+        code, out, _ = self.run_arg("reject", "M0.2", "--class", "work")
+        self.assertEqual(code, 1)
+        self.assertIn("CAP: 2 work NO-GOs", out)
+        self.assertEqual(self.row("M0.2")["rejections"], {"work": 2})
+
+
+class StartTest(ArgCase):
+    def test_refusals(self):
+        self.assertIn("no batch is open", self.refused("start", "M0.2"))
+        self.ok("batch-start", "--ids", "M0.2,M0.3,M0.4,M0.5")
+        err = self.refused("start", "M0.3")
+        self.assertIn("M0.3 has no brief", err)
+        self.assertIn("depends on M0.2", err)
+        self.assertIn("is not in the open batch", self.refused("start", "M4.1"))
+        self.write("docs/features/briefs/M0.4.md", "brief\n")
+        self.ok("block", "M0.4", "--why", "a question for the user")
+        self.assertIn("M0.4 is blocked, not ready", self.refused("start", "M0.4"))
+        self.write("docs/features/briefs/M0.2.md", "brief\n")
+        self.write("src/x.cs", "class X {}\n")
+        self.assertIn("uncommitted work outside docs/features/", self.refused("start", "M0.2"))
+
+    def test_group_rules(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.2,M0.5")
+        for task_id in ("M0.2", "M0.4", "M0.5"):
+            self.write("docs/features/briefs/%s.md" % task_id, "brief\n")
+        err = self.refused("start", "M0.4,M0.5")
+        self.assertIn("consecutive", err)
+        err = self.refused("start", "M0.4,M0.2")
+        self.assertIn("only T0/T1 tasks form a group", err)
+
+    def test_start_commits_records_base_and_clears_markers(self):
+        self.open_batch("M0.2")
+        check.write_arg(self.repo, "falsifier-go", "deadbeef")
+        out = self.ok("start", "M0.2")
+        self.assertEqual(self.subject(), "task(M0.2): started")
+        self.assertEqual(check.read_arg(self.repo, "base"), self.head())
+        self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
+        self.assertIn("R=docs/features/runs/M0.2", out)
+        self.assertTrue(os.path.isdir(os.path.join(self.repo, "docs/features/runs/M0.2")))
+        self.assertEqual(self.row("M0.2")["status"], "in-progress")
+        self.assertIn("docs/features/briefs/M0.2.md", sh(self.repo, "show", "--name-only", "HEAD"))
+        self.assertIn("in progress already", self.refused("start", "M0.2"))  # and it is no longer ready
+
+    def test_a_group_starts_as_one_unit(self):
+        self.open_batch("M0.4,M0.5")
+        self.ok("start", "M0.4,M0.5")
+        self.assertEqual(self.subject(), "task(M0.4,M0.5): started")
+        self.assertEqual({self.row("M0.4")["group"], self.row("M0.5")["group"]}, {"M0.4,M0.5"})
+        self.assertIn("registry: ok", self.ok("check"))
+
+
+class EndTest(ArgCase):
+    def started(self):
+        """M0.2 started, its work committed, falsifier GO stamped, check-task green, the report written."""
+        self.open_batch("M0.2")
+        self.ok("start", "M0.2")
+        self.write("src/schema.sql", "create table t ();\n")
+        work = self.commit("db: schema", "src/schema.sql")
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2)
+        self.write("docs/features/runs/M0.2/check-task.log", "noise\n")
+        check.write_arg(self.repo, "falsifier-go", work)
+        check.write_arg(self.repo, "check-task.pass", work)
+        self.write("docs/features/reports/M0.2.md", '# M0.2: schema — GO\nCommit(s): %s db: schema (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (work[:8], work[:8], QUOTE))
+        return work
+
+    def test_end_marks_done_and_commits_the_workflow_files(self):
+        work = self.started()
+        self.ok("end", "M0.2")
+        row = self.row("M0.2")
+        self.assertEqual((row["status"], row["falsifierGoSha"], row["commits"]), ("done", work[:8], [work[:8]]))
+        self.assertEqual(self.subject(), "task(M0.2): done")
+        committed = sh(self.repo, "show", "--name-only", "--format=", "HEAD").split()
+        self.assertEqual(sorted(committed), [check.REGISTRY, "docs/features/reports/M0.2.md",
+                                             "docs/features/runs/M0.2/falsifier.md"])
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_end_refuses_without_the_task_gate(self):
+        self.started()
+        check.remove_arg(self.repo, "check-task.pass")
+        self.assertIn("no check-task.pass", self.refused("end", "M0.2"))
+        self.assertEqual(self.row("M0.2")["status"], "in-progress")
+
+    def test_end_refuses_personal_data_in_the_report(self):
+        work = self.started()
+        self.write("docs/features/reports/M0.2.md", "# M0.2 — GO\n%s by alice" % work[:8] + "@" + "corp.com\n")
+        self.assertIn("e-mail address", self.refused("end", "M0.2"))
+
+    def test_end_refuses_a_task_not_started(self):
+        self.assertIn("is ready, not in-progress", self.refused("end", "M0.3"))
+
+
+class BatchTest(ArgCase):
+    def test_batch_start_refusals(self):
+        self.assertIn("no review proposal", self.refused("batch-start"))
+        self.assertIn("over the batch cap", self.refused("batch-start", "--ids", "M0.2,M0.3,M0.4,M0.5,M4.1"))
+        self.assertIn("only ready or backlog", self.refused("batch-start", "--ids", "M0.1"))
+        self.ok("batch-start", "--ids", "M0.2")
+        self.assertIn("still open", self.refused("batch-start", "--ids", "M0.3"))
+
+    def test_batch_start_writes_the_plan_and_promotes_backlog(self):
+        out = self.ok("batch-start", "--ids", "M0.2,M4.1")
+        self.assertIn("promoted M4.1", out)
+        batch = self.reg()["batches"][0]
+        self.assertEqual((batch["id"], batch["milestone"], batch["status"]), ("B001", "M0", "open"))
+        self.assertEqual(self.subject(), "batch(B001): opened")
+        self.assertIn("| 2 | M4.1 | T2 | feature | idea | ready |", self.read("docs/features/batches/B001.md"))
+        self.assertEqual(check.read_arg(self.repo, "batch-base"), self.head())
+
+    def review(self, verdict, proposal):
+        """Write the B001 review file."""
+        path = "docs/features/batches/B001.review.md"
+        self.write(path, "# B001 review — M0 Foundation — %s\nreviewed today\n\n## 6. Proposed next batch\n"
+                         "proposal: [%s]\n" % (verdict, proposal))
+        return path
+
+    def test_batch_end_closes_the_milestone_and_the_proposal_feeds_the_next_batch(self):
+        self.ok("batch-start", "--ids", "M0.4")
+        self.ok("cancel", "M0.4", "--why", "duplicate")
+        path = self.review("MILESTONE-DONE", "M0.3, M0.5")
+        self.assertIn("no check-batch.pass", self.refused("batch-end", "--review", path))
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        self.ok("batch-end", "--review", path)
+        reg = self.reg()
+        self.assertEqual((reg["batches"][0]["verdict"], reg["batches"][0]["proposal"]),
+                         ("MILESTONE-DONE", ["M0.3", "M0.5"]))
+        self.assertEqual(reg["milestones"][0]["status"], "done")
+        self.assertEqual(self.subject(), "batch(B001): closed (MILESTONE-DONE)")
+        self.assertIn("make start-batch", self.ok("next"))
+        self.ok("batch-start")
+        self.assertEqual(self.reg()["batches"][1]["tasks"], ["M0.3", "M0.5"])
+
+    def test_batch_end_refusals(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        self.assertIn("M0.2 is ready", self.refused("batch-end", "--review", self.review("CONTINUE", "")))
+        self.assertIn("no title line", self.refused("batch-end", "--review", self.review("MAYBE", "")))
+
+    def test_batch_facts(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2.replace("**CODE:** GO", "**CODE:** NO-GO"))
+        out = self.ok("batch-facts", "B001")
+        self.assertIn("| M0.2 | T2 | ready | 1 | 1 | 0/0 |", out)
+        self.assertIn("milestone tasks still open: M0.2", out)
+
+
+class NextBatchEndTest(ArgCase):
+    def test_settled_batch_points_at_check_batch_then_review(self):
+        self.ok("batch-start", "--ids", "M0.4")
+        self.ok("cancel", "M0.4", "--why", "x")
+        out = self.ok("next")
+        self.assertIn("every task is settled", out)
+        self.assertIn("make check-batch", out)
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        self.assertIn("/arg-review B001", self.ok("next"))
+
+
+if __name__ == "__main__":
+    unittest.main()
