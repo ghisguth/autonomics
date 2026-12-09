@@ -74,8 +74,17 @@ public sealed class ArchiveLayout
 	{
 		ArgumentNullException.ThrowIfNull(fileName);
 		activityId = 0;
-		return fileName.EndsWith(MetaSuffix, StringComparison.Ordinal)
-			&& long.TryParse(fileName[..^MetaSuffix.Length], NumberStyles.None, CultureInfo.InvariantCulture, out activityId);
+		var stem = fileName.EndsWith(MetaSuffix, StringComparison.Ordinal) ? fileName[..^MetaSuffix.Length] : string.Empty;
+
+		// Canonical digits only: "042" would be the same activity as "44" in the database but not the same zip on disk.
+		if (long.TryParse(stem, NumberStyles.None, CultureInfo.InvariantCulture, out activityId)
+			&& string.Equals(stem, activityId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+		{
+			return true;
+		}
+
+		activityId = 0;
+		return false;
 	}
 
 	/// <summary>Parses an activity's <c>startTimeLocal</c> (the device's local wall clock, no zone).</summary>

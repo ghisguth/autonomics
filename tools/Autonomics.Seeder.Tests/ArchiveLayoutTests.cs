@@ -31,6 +31,8 @@ public sealed class ArchiveLayoutTests : IDisposable
 	[InlineData("-4_meta.json", false, 0L)]
 	[InlineData("abc_meta.json", false, 0L)]
 	[InlineData("42.json", false, 0L)]
+	[InlineData("042_meta.json", false, 0L)]
+	[InlineData("+42_meta.json", false, 0L)]
 	public void ActivityMetaNamesShouldParseTheIdBeforeTheSuffix(string name, bool valid, long expectedId)
 	{
 		// Act

@@ -27,8 +27,9 @@ internal static partial class JsonPayload
 		{
 			text = Strict.GetString(bytes);
 			using var document = JsonDocument.Parse(text);
+			RequireValidStrings(document.RootElement);
 		}
-		catch (Exception ex) when (ex is JsonException or DecoderFallbackException)
+		catch (Exception ex) when (ex is JsonException or DecoderFallbackException or InvalidOperationException)
 		{
 			throw new ArchiveInvalidException($"{display} is not valid UTF-8 JSON.", ex);
 		}
@@ -39,6 +40,45 @@ internal static partial class JsonPayload
 		}
 
 		return text;
+	}
+
+	// Postgres rejects what System.Text.Json parses but cannot decode, such as a lone surrogate escape; reading each
+	// string (and property name) throws for it, so the file is named instead of failing later inside COPY.
+	private static void RequireValidStrings(JsonElement element)
+	{
+		switch (element.ValueKind)
+		{
+			case JsonValueKind.String:
+				_ = element.GetString();
+				break;
+			case JsonValueKind.Array:
+				foreach (var item in element.EnumerateArray())
+				{
+					RequireValidStrings(item);
+				}
+
+				break;
+			case JsonValueKind.Object:
+				foreach (var property in element.EnumerateObject())
+				{
+					_ = property.Name;
+					RequireValidStrings(property.Value);
+				}
+
+				break;
+			case JsonValueKind.Undefined:
+				break;
+			case JsonValueKind.Number:
+				break;
+			case JsonValueKind.True:
+				break;
+			case JsonValueKind.False:
+				break;
+			case JsonValueKind.Null:
+				break;
+			default:
+				break;
+		}
 	}
 
 	[GeneratedRegex(@"(?<!\\)(\\\\)*\\u0000")]

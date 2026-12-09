@@ -199,6 +199,8 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 	[InlineData("fitindex/invented-unknown.csv", "Nope,Header\n1,2\n", "fitindex/(name withheld)")]
 	[InlineData("garmin/metrics/hrv/2026-01-09.json", """{"truncated": """, "garmin/metrics/hrv/2026-01-09.json is not valid UTF-8 JSON")]
 	[InlineData("garmin/metrics/hrv/2026-01-09.json", """{"text": "a\u0000b"}""", "garmin/metrics/hrv/2026-01-09.json holds a \\u0000 escape")]
+	[InlineData("garmin/metrics/hrv/2026-01-09.json", """{"text": "a\ud800b"}""", "garmin/metrics/hrv/2026-01-09.json is not valid UTF-8 JSON")]
+	[InlineData("garmin/activities/0044_meta.json", """{"activityId": 44, "startTimeLocal": "2026-01-06 18:00:00"}""", "garmin/activities/0044_meta.json")]
 	public async Task SeedShouldRefuseAnInvalidArchiveWithNothingWrittenAsync(string badFile, string content, string expectedMessage)
 	{
 		// Arrange
