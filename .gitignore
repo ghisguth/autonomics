@@ -1,0 +1,46 @@
+# OS and editors
+.DS_Store
+.vs/
+.vscode/
+.idea/
+*.swp
+*.user
+*.suo
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esult*/
+artifacts/
+*.sln
+coverage/
+coveragereport/
+*.trx
+
+# Node / SPA
+node_modules/
+src/Autonomics/ClientApp/dist/
+src/Autonomics/wwwroot/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Local data archive (health data and Garmin payloads): never committed. See docs/infra/DATA.md
+/data/
+# Local redaction rules for the PII scan (may name real people or places)
+/resources/redact.json
+
+# Workflow logs (run dirs are committed, logs are not)
+docs/features/runs/**/*.log
+
+# Local agent settings
+.claude/settings.local.json
+
+# Secrets and certificates
+*.pem
+*.key
+.env
+.env.*
