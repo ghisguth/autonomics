@@ -1,3 +1,4 @@
+using Autonomics.Console;
 using Autonomics.Seeder.Commands;
 using Autonomics.Seeder.HostedServices;
 
@@ -58,6 +59,8 @@ public sealed class SeederHostComponentTests
 
 	private static async Task<int> RunAsync(HostApplicationBuilder builder)
 	{
+		builder.Services.RemoveAll<IRichConsole>();
+		builder.Services.AddSingleton<IRichConsole>(new RichConsole(TextWriter.Null));
 		using var host = builder.Build();
 		var service = host.Services.GetRequiredService<SeederHostedService>();
 		using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));

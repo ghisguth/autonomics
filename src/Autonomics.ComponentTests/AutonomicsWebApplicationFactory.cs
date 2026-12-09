@@ -35,6 +35,10 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
+		// Quiet test output: warnings and errors only; the test host has no wwwroot, so its missing-WebRootPath warning is noise.
+		builder.UseSetting("Logging:LogLevel:Default", "Warning");
+		builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.StaticFiles", "Error");
+
 		builder.ConfigureTestServices(services =>
 		{
 			ReplaceWithInMemory<AutonomicsDbContext>(services, _databaseName);

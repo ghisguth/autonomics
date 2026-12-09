@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging;
 
 using Shouldly;
 
@@ -14,7 +16,7 @@ public sealed class MockGarminTests
 	[Fact]
 	public async Task HealthShouldAnswerAsync()
 	{
-		await using var factory = new WebApplicationFactory<Program>();
+		await using var factory = new QuietFactory();
 		using var client = factory.CreateClient();
 
 		using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken);
@@ -25,7 +27,7 @@ public sealed class MockGarminTests
 	[Fact]
 	public async Task DailySummaryShouldServeTheSampleForTheRequestedDayAsync()
 	{
-		await using var factory = new WebApplicationFactory<Program>();
+		await using var factory = new QuietFactory();
 		using var client = factory.CreateClient();
 
 		using var response = await client.GetAsync(new Uri("/usersummary-service/usersummary/daily/2026-11-18", UriKind.Relative), TestContext.Current.CancellationToken);
@@ -40,11 +42,20 @@ public sealed class MockGarminTests
 	[Fact]
 	public async Task DailySummaryShouldRejectABadDateAsync()
 	{
-		await using var factory = new WebApplicationFactory<Program>();
+		await using var factory = new QuietFactory();
 		using var client = factory.CreateClient();
 
 		using var response = await client.GetAsync(new Uri("/usersummary-service/usersummary/daily/yesterday", UriKind.Relative), TestContext.Current.CancellationToken);
 
 		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+	}
+
+	private sealed class QuietFactory : WebApplicationFactory<Program>
+	{
+		protected override void ConfigureWebHost(IWebHostBuilder builder)
+		{
+			ArgumentNullException.ThrowIfNull(builder);
+			builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+		}
 	}
 }

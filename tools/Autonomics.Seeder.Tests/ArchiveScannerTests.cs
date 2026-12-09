@@ -23,7 +23,7 @@ public sealed class ArchiveScannerTests : IDisposable
 		Write("garmin/activities/42.zip", "zip");
 		Write("garmin/activities/42.csv", "derived");
 		Write("fitindex/scale.csv", "Time of Measurement");
-		var scanner = new ArchiveScanner(new RichConsole());
+		var scanner = new ArchiveScanner(new RichConsole(TextWriter.Null));
 
 		// Act
 		var scan = scanner.Scan(_root);
@@ -42,7 +42,7 @@ public sealed class ArchiveScannerTests : IDisposable
 	public void ScanOfAMissingArchiveShouldSayHowToCreateIt()
 	{
 		// Arrange
-		var scanner = new ArchiveScanner(new RichConsole());
+		var scanner = new ArchiveScanner(new RichConsole(TextWriter.Null));
 
 		// Act / Assert
 		var error = Should.Throw<DirectoryNotFoundException>(() => scanner.Scan(_root));
