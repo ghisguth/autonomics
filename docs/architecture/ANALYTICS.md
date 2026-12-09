@@ -111,11 +111,27 @@ trends use all of them.
 ## 4. Run classification (replaces name substrings)
 The POC classified by activity name (`export_progress.py:181-235`: "threshold", "interval", "long" ...), which dumped
 21–25 km trail long runs into "Other Runs". Autonomics evaluates an ordered rule list from
-`app_settings.run_classification`; the first match wins. A rule may test: `type_key` (running, trail_running,
-treadmill_running), distance and duration ranges, elevation gain per km, time in zones (e.g. ≥ 15 min in Z4),
-structured-workout flags in the meta, and a name pattern as the last resort. Types: `threshold`, `intervals`,
-`vo2max`, `sprint`, `long_z2`, `base_recovery`, `trail`, `other`. Hard types (threshold, intervals, vo2max, sprint)
-are compared on the effort-matched peak; the rest on steady state. Every activity records which rule matched.
+`app_settings.run_classification` while it projects `activities`, and stores the type (`workout_type`, wire names
+`threshold`, `intervals`, `vo2max`, `sprint`, `longZ2`, `baseRecovery`, `trail`, `other`) and the name of the rule that
+gave it (`workout_rule`). Hard types (threshold, intervals, vo2max, sprint) are compared on the effort-matched peak;
+the rest on steady state.
+- **Which activities**: a run is `activityType.typeKey == "running"` or an `activityType.parentTypeId` of 1
+  (`trail_running`, `treadmill_running`). Anything else gets null `workout_type` and `workout_rule`.
+- **Matching**: a rule matches when every predicate it sets holds; the first match wins. A run no rule matches is
+  `other` with a null rule. `typeKeys` empty means any run. Distance, duration and elevation ranges are inclusive;
+  elevation per km is `elevation_gain_m / (distance_m / 1000)`; a null input (and a null or 0 distance for elevation)
+  fails the predicate that needs it, it is never read as 0. `zone` + `minZoneS` needs `z<zone>_s >= minZoneS`: a run
+  without FIT zones fails. `namePattern` is a .NET regex (`RegexOptions.None`, 100 ms timeout) tested against the name;
+  a missing name fails and a timeout counts as no match.
+- **Structured workout**: `structuredWorkout` is true when the raw meta has a non-null `workoutId`. It is not derived
+  from `hasIntensityIntervals` or from `splitSummaries` (run/walk splits carry `INTERVAL_ACTIVE` without a workout).
+- **Default list** (`RunClassificationSettings.Rules`, used until a PUT saves another): Sprint, VO2 max, Intervals,
+  Threshold, Long run (named), Base / recovery, then `longZ2` from 18 km and `trail` for `trail_running`. Name rules
+  come first because 166 of the 173 runs the POC labelled carry a structured-workout name; distance and type follow.
+  Name patterns are word-bounded (`\bthreshold\b`, `intervals?`) so place names and words like "baseline" do not match.
+- **Rule changes**: the classification is part of the projection (`ActivityProjector.Version` 2). A saved rule change
+  takes effect at the next activities reprocess (`POST /api/reprocess`), like an HR zone profile change; saving the
+  settings does not reproject.
 
 ## 5. Like-for-like run comparisons
 Per workout type, a table over the range (date, distance, average pace, fastest 1 km, fastest 5 km, average HR, max HR,

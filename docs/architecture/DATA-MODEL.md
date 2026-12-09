@@ -125,10 +125,11 @@ sources do not support it.
 | `hr_source` | `text` | `strap`, `optical` or `unknown` (no FIT file counts as `unknown`) |
 | `zone_profile_id` | `bigint` null | `hr_zone_profiles.id` the zone seconds were computed against; null exactly when `z1_s` is null |
 | `z1_s` … `z5_s` | `integer` null | seconds in each zone, from the FIT |
+| `workout_type`, `workout_rule` | `text` null | run classification (ANALYTICS.md §4): the type as its wire name (`longZ2`) and the name of the rule that gave it; both null for a non-run, `workout_rule` null for a run no rule matched (`other`) |
 | `fit_sha256`, `fit_version` | `text`, `integer` null | the zip the FIT values came from and the extractor rule version; null without a stored file |
-| `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (1); the only column two runs may differ in |
+| `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (2); the only column two runs may differ in |
 
-`workout_type` (run classification) and `outlier` (strength) are not columns yet: M1.7 and M1.10 add them.
+`outlier` (strength) is not a column yet: M1.10 adds it.
 
 ### `strength_sets` — exists
 One row per `summarizedExerciseSets` entry of any activity (M1.6). Primary key (`activity_id`, `ordinal`);
