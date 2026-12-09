@@ -2,6 +2,7 @@
 import contextlib
 import io
 import os
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -69,6 +70,10 @@ class ArgCase(RepoCase):
         self.assertEqual(code, 1, out + err)
         return err
 
+    def planned(self):
+        """Task ids in the order `order` lists them."""
+        return re.findall(r"lane \d+ +(M\d+\.\d+)", self.ok("--no-color", "order"))
+
     def reg(self):
         """The registry as it is on disk."""
         return yaml.safe_load(self.read(check.REGISTRY))
@@ -125,7 +130,7 @@ class ReadCommandsTest(ArgCase):
         short = self.ok("status-short")
         self.assertIn("M0.2", short)
         self.assertNotIn("M4.1", short)  # the POOL shows counts only in the short form
-        order = [line.split()[1] for line in self.ok("order").splitlines()]
+        order = self.planned()
         self.assertLess(order.index("M0.2"), order.index("M0.3"))
         self.assertNotIn("M4.1", order)  # a planned milestone's task waits until it is pulled into a batch
         self.assertIn("brief file: docs/features/briefs/M0.2.md (missing)", self.ok("show", "M0.2"))
@@ -376,6 +381,84 @@ class NextGoldenTest(GoldenCase):
         self.assertIn("YOU: make start-task ID=M0.3", out)
         self.assertIn("first ready task of B001 in run order", out)
         self.assertNotIn("(on disk, not yet registered", out)
+
+
+class OrderTest(ArgCase):
+    def set_tasks(self, **depends):
+        """Give tasks the dependencies {M0_3: [...]} and write the registry."""
+        reg = self.reg()
+        for key, deps in depends.items():
+            self.row_of(reg, key.replace("_", ".")).update(depends_on=deps)
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+
+    @staticmethod
+    def row_of(reg, task_id):
+        """A task row of a loaded registry."""
+        return next(t for t in reg["tasks"] if t["id"] == task_id)
+
+    def test_the_task_that_unblocks_most_goes_first_then_registry_order(self):
+        self.set_tasks(M0_3=["M0.2", "M0.5"], M0_4=["M0.5"])
+        self.assertEqual(self.planned(), ["M0.5", "M0.2", "M0.3", "M0.4"])  # M0.5 unblocks two, M0.2 only one
+        self.set_tasks(M0_3=["M0.2"], M0_4=[])
+        self.assertEqual(self.planned(), ["M0.2", "M0.3", "M0.4", "M0.5"])  # M0.2 unblocks one: first; the rest by row
+
+    def test_a_running_task_fills_step_one(self):
+        self.open_batch("M0.4,M0.2")
+        self.ok("start", "M0.4")
+        self.assertEqual(self.planned()[0], "M0.4")
+
+    def test_a_row_shows_step_lane_kind_state_and_what_it_waits_on(self):
+        out = self.ok("--no-color", "order")
+        self.assertIn("Autonomics order — 1 lane(s) over milestone M0", out)
+        self.assertIn("lane 1 = this checkout", out)
+        self.assertRegex(out, r"1\. lane 1  M0\.2 +feature +schema +ready")
+        self.assertRegex(out, r"lane 1  M0\.3 +feature +seeder +waits  after M0\.2")
+        self.assertIn("A step is a slot, not a duration", out)
+        self.assertIn("tools/resource-lock.sh", out)
+
+    def test_a_dependency_that_will_never_finish_leaves_a_stuck_row(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.ok("fail", "M0.2", "--why", "gave up")
+        out = self.ok("--no-color", "order")
+        self.assertIn("stuck  M0.3  waits on M0.2 (failed, M0) — nothing open will finish it", out)
+        self.assertNotIn("lane 1  M0.3", out)
+
+    def test_a_cancelled_dependency_is_not_stuck_and_a_blocked_task_says_why(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.ok("cancel", "M0.2", "--why", "superseded")
+        self.ok("block", "M0.4", "--why", "waiting for the user")
+        with mock.patch.dict(os.environ, {"COLUMNS": "140"}):
+            out = self.ok("--no-color", "order")
+        self.assertNotIn("stuck", out)
+        self.assertRegex(out, r"M0\.3 +feature +seeder +ready")
+        self.assertIn("blocked: ", out)
+        self.assertIn("waiting for the user", out)
+
+    def test_nothing_open_says_so(self):
+        reg = self.reg()
+        for task in reg["tasks"]:
+            task["status"] = "done"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.assertIn("nothing left to run in the open milestone", self.ok("order"))
+
+    def test_a_long_title_is_cut_with_an_ellipsis_to_fit_the_terminal(self):
+        reg = self.reg()
+        self.row_of(reg, "M0.3")["title"] = "a title that never ends " * 6
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        lines = self.ok("--no-color", "order").splitlines()
+        self.assertLessEqual(max(len(line) for line in lines), 80)
+        self.assertTrue(any("…" in line for line in lines))
+
+
+class OrderGoldenTest(GoldenCase):
+    def test_order_plain(self):
+        self.assert_golden("order.txt", self.ok("order"))
+
+    def test_order_colored(self):
+        self.assert_golden("order.color.txt", self.ok("--color", "always", "order"))
+
+    def test_no_line_is_wider_than_the_terminal(self):
+        self.assertLessEqual(max(len(line) for line in self.ok("--no-color", "order").splitlines()), 80)
 
 
 class SimpleWritesTest(ArgCase):
@@ -668,8 +751,7 @@ class MilestoneSequenceTest(ArgCase):
     def test_a_batch_pulls_from_a_planned_milestone_and_order_shows_it(self):
         self.ok("batch-start", "--ids", "M0.2")
         self.ok("batch-add", "M4.1")
-        order = [line.split()[1] for line in self.ok("order").splitlines()]
-        self.assertIn("M4.1", order)
+        self.assertIn("M4.1", self.planned())
         self.assertEqual(self.reg()["batches"][0]["milestone"], "M0")
 
 

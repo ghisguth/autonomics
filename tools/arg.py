@@ -353,21 +353,6 @@ def apply_color(choice):
 # ---------------------------------------------------------------- read commands
 
 
-def status_word(status):
-    """A task status, colored."""
-    color = {"done": Clr.GRN, "in-progress": Clr.YEL, "ready": Clr.CYN, "blocked": Clr.RED, "failed": Clr.RED,
-             "backlog": Clr.DIM, "cancelled": Clr.DIM}.get(status, "")
-    return paint(color, "%-11s" % status)
-
-
-def task_line(task):
-    """One line per task: id, status, tier, kind, title (clipped to the terminal width)."""
-    width = terminal_width()
-    fields = (task["id"], task.get("status"), task.get("tier"), task.get("kind"))
-    title = check.clip(str(task.get("title") or ""), max(20, width - len("  %-6s %-11s %-2s %-9s " % fields)))
-    return "  %-6s %s %-2s %-9s " % (fields[0], status_word(fields[1]), fields[2], fields[3]) + title
-
-
 def counts(tasks):
     """'3 done, 2 ready' for a list of tasks, in status order."""
     return ", ".join("%d %s" % (sum(t.get("status") == s for t in tasks), s) for s in TASK_STATUSES
@@ -565,14 +550,10 @@ def cmd_status(repo, args):
     return 0
 
 
-def plan_order(reg):
-    """Unfinished tasks of the open milestone and of the open batch (which may pull from any milestone), in
-    dependency order (Kahn's algorithm; milestone order, then id, breaks ties)."""
-    current = current_milestone(reg)
-    batch = open_batch(reg)
-    pulled = set(batch.get("tasks") or []) if batch else set()
-    todo = {t["id"]: t for t in reg["tasks"] if t.get("status") in OPEN
-            and ((current and t.get("milestone") == current["id"]) or t["id"] in pulled)}
+def dependency_order(reg):
+    """Unfinished tasks of the open milestone and of the open batch, in dependency order for batch-add (Kahn's
+    algorithm; milestone order, then id, breaks ties). `order` plans with plan_order instead."""
+    todo = order_scope(reg)
     rank = {m["id"]: n for n, m in enumerate(reg["milestones"])}
     order = []
     while todo:
@@ -586,16 +567,125 @@ def plan_order(reg):
     return order
 
 
+def order_scope(reg):
+    """The unfinished tasks `order` plans: those of the open milestone and those of the open batch (which may pull
+    from any milestone), by id."""
+    current, batch = current_milestone(reg), open_batch(reg)
+    pulled = set(batch.get("tasks") or []) if batch else set()
+    return {t["id"]: t for t in reg["tasks"] if t.get("status") in OPEN
+            and ((current and t.get("milestone") == current["id"]) or t["id"] in pulled)}
+
+
+def order_weight(pending):
+    """A function giving the work a task unblocks (itself plus everything that waits on it, transitively)."""
+    dependents = {tid: [] for tid in pending}
+    for tid, task in pending.items():
+        for dep in task.get("depends_on") or []:
+            if dep in dependents:
+                dependents[dep].append(tid)
+    weights = {}
+
+    def weight(tid, seen=frozenset()):
+        if tid not in weights:
+            weights[tid] = 1 + sum(weight(d, seen | {tid}) for d in dependents[tid] if d not in seen)
+        return weights[tid]
+    return weight
+
+
+def place_step(chosen, lane_of, lanes):
+    """(lane, task) pairs of one step: a chain stays in the lane its predecessor ran in, the rest take free lanes."""
+    free = list(range(1, max(lanes, len(chosen)) + 1))
+    placed = []
+    for task in sorted(chosen, key=lambda t: -len(t.get("depends_on") or [])):
+        want = next((lane_of[d] for d in task.get("depends_on") or [] if lane_of.get(d) in free), free[0])
+        free.remove(want)
+        lane_of[task["id"]] = want
+        placed.append((want, task))
+    return sorted(placed, key=lambda p: p[0])
+
+
+def plan_order(reg, lanes):
+    """Every unfinished task of the open milestone and batch in steps of at most `lanes` tasks. A task enters a step
+    once its dependencies finished in an earlier step (done and cancelled count as finished); among those the one
+    that unblocks the most work goes first, then the older milestone, then registry order. Running tasks fill step 1.
+    Returns the steps as (lane, task) lists and the tasks that wait on something nothing open will finish."""
+    pending = order_scope(reg)
+    index = {t["id"]: n for n, t in enumerate(reg["tasks"])}
+    rank = {m["id"]: n for n, m in enumerate(reg["milestones"])}
+    finished = {t["id"] for t in reg["tasks"] if t.get("status") in MET}
+    weight = order_weight(pending)
+    running = sorted((t for t in pending.values() if t.get("status") == "in-progress"), key=lambda t: index[t["id"]])
+    steps, lane_of = [], {}
+    while pending:
+        chosen = list(running) if not steps else []
+        ready = sorted((t for t in pending.values() if t not in chosen
+                        and all(d in finished for d in t.get("depends_on") or [])),
+                       key=lambda t: (rank.get(t.get("milestone"), 99), -weight(t["id"]), index[t["id"]]))
+        chosen += ready[:max(0, lanes - len(chosen))]
+        if not chosen:
+            break
+        steps.append(place_step(chosen, lane_of, lanes))
+        for _, task in steps[-1]:
+            finished.add(task["id"])
+            del pending[task["id"]]
+    return steps, sorted(pending.values(), key=lambda t: index[t["id"]])
+
+
+def order_state(reg, task):
+    """What a planned task is: in-progress, backlog, blocked: <why>, ready or waits."""
+    waits, status = unmet(reg, task), task.get("status")
+    if status in ("in-progress", "backlog"):
+        return status
+    if status == "blocked" and not waits:
+        return "blocked: " + " ".join(str(task.get("notes") or "see notes").split())[:60]
+    return "waits" if waits else "ready"
+
+
+def order_row(reg, head, lane, task):
+    """One planned task: step, lane, id, kind, the title cut to fit, its state and what it waits on."""
+    tail = "  after %s" % ", ".join(unmet(reg, task)) if unmet(reg, task) else ""
+    state = order_state(reg, task)
+    lead = "%s lane %d  %-7s %-10s " % (head, lane, task["id"], task.get("kind"))
+    title = " ".join(str(task.get("title")).split())
+    space = terminal_width() - len(lead) - len(tail) - 4
+    room = max(20, space - len(state))
+    title = title if len(title) <= room else title[:room - 1] + "…"
+    state_room = max(len("blocked: "), space - room)
+    state = state if len(state) <= state_room else state[:state_room - 1] + "…"
+    return "%s %s  %s %-10s %s  %s%s" % (paint(Clr.BLD, head), paint(Clr.CYN, "lane %d" % lane),
+                                         paint(Clr.BYEL, "%-7s" % task["id"]), task.get("kind"), highlight(title),
+                                         status_cell(state, 0), paint(Clr.DIM, tail))
+
+
+def stuck_row(reg, task):
+    """A task that waits on something no open milestone or batch will finish."""
+    rows = {t["id"]: t for t in reg["tasks"]}
+    waits = ["%s (%s, %s)" % (d, rows[d].get("status"), rows[d].get("milestone")) if d in rows else d
+             for d in unmet(reg, task)]
+    return "  %s  %s  waits on %s — nothing open will finish it" % (paint(Clr.RED, "stuck"), task["id"],
+                                                                   ", ".join(waits))
+
+
 def cmd_order(repo, _args):
     """arg.py order."""
     reg = load(repo)
-    order = plan_order(reg)
-    lines = []
-    for n, task in enumerate(order, 1):
-        after = unmet(reg, task)
-        lines.append("%3d %s%s" % (n, task_line(task).lstrip(), paint(Clr.DIM, "  after " + ",".join(after))
-                                   if after else ""))
-    sys.stdout.write("\n".join(lines or ["nothing open"]) + "\n")
+    lanes = max(1, cap(reg, "inProgress"))
+    steps, stuck = plan_order(reg, lanes)
+    current, batch = current_milestone(reg), open_batch(reg)
+    scope = ["milestone %s" % current["id"]] if current else []
+    scope += ["batch %s" % batch["id"]] if batch else []
+    title = "%s — %d lane(s) over %s" % (paint(Clr.BBLU, "Autonomics order"), lanes, " and ".join(scope) or "(nothing)")
+    lines = [title,
+             paint(Clr.DIM, "  " + "   ".join("lane %d = this checkout" % n for n in range(1, lanes + 1))), ""]
+    for n, step in enumerate(steps, 1):
+        lines += [order_row(reg, "%3d." % n if i == 0 else "    ", lane, task) for i, (lane, task) in enumerate(step)]
+    if not steps:
+        lines.append(paint(Clr.DIM, "  nothing left to run in the open milestone"))
+    lines += [stuck_row(reg, task) for task in stuck]
+    notes = ("A step is a slot, not a duration: a lane takes its next task when its current one is done.",
+             "Heavy shared work (deploys, check-batch, end-to-end runs) is queued by tools/resource-lock.sh.")
+    lines += [""] + [paint(Clr.DIM, line) for note in notes for line in wrapped(note, "    ", "  ")]
+    sys.stdout.write("\n".join(lines) + "\n")
     return 0
 
 
@@ -822,7 +912,7 @@ def no_batch_runbook(reg):
         return runbook([("REVIEW", True, detail("%s  (%s)" % (review, closed[-1].get("verdict")))),
                         ("START-BATCH", False, detail("read the review, then: make start-batch", Clr.CYN)
                          + detail("opens a batch with the proposal: %s" % ", ".join(proposal), Clr.DIM))])
-    ready = [t for t in plan_order(reg) if t.get("status") == "ready" and not unmet(reg, t)]
+    ready = [t for step in plan_order(reg, 1)[0] for _, t in step if t.get("status") == "ready" and not unmet(reg, t)]
     first = [t["id"] for t in ready[:max(1, cap(reg, "batchTasks") // 2)]]
     pick = detail("you pick the batch (make order lists the open tasks)")
     return runbook([("START-BATCH", False, pick + (detail("make start-batch IDS=%s" % ",".join(first), Clr.CYN)
@@ -1265,7 +1355,7 @@ def cmd_batch_add(repo, args):
         problems.append("%d open tasks is over the batch cap %d" % (total, cap(reg, "batchTasks")))
     if problems:
         raise RefusedError("cannot add to %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
-    rank = {t["id"]: n for n, t in enumerate(plan_order(reg))}
+    rank = {t["id"]: n for n, t in enumerate(dependency_order(reg))}
     added = sorted(tasks, key=lambda t: (rank.get(t["id"], len(rank)), id_key(t["id"])))
     for task in added:
         if task["status"] == "backlog":

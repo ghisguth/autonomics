@@ -1,0 +1,13 @@
+Autonomics order — 1 lane(s) over milestone M0 and batch B001
+  lane 1 = this checkout
+
+  1. lane 1  M0.2    feature    Seeder: import the archive into …  in-progress
+  2. lane 1  M0.3    feature    Blob store  waits  after M0.2
+  3. lane 1  M0.4    fix        Typo in the README  waits  after M0.2, M0.3
+  4. lane 1  M0.5    docs       Restore check on Om…  blocked: waiting for th…
+  5. lane 1  M1.1    feature    Weekly rollup  waits  after M0.3
+
+  A step is a slot, not a duration: a lane takes its next task when its current
+    one is done.
+  Heavy shared work (deploys, check-batch, end-to-end runs) is queued by
+    tools/resource-lock.sh.
