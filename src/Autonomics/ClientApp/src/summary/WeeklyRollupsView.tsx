@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { WeeklyRollupDto } from "../api/types";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
-import { formatDecimal, formatKm, formatWhole } from "../format/number";
+import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
 import { formatDayRange, formatDurationHm } from "../format/time";
-import { Value } from "./Value";
+import { Value } from "../components/Value";
 import { weeklyCharts } from "./weeklyCharts";
 
 const ZEBRA_ABOVE_WEEKS = 10;
@@ -22,8 +22,6 @@ function Sub({ children }: { children: ReactNode }) {
 		</>
 	);
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function Row({ week, zebra }: { week: WeeklyRollupDto; zebra: boolean }) {
 	const { wellness: w, training: t, body: b } = week;

@@ -23,3 +23,8 @@ export function formatSigned(value: number, digits = 1): string {
 export function formatWhole(value: number): string {
 	return String(Math.round(value));
 }
+
+/** A count with its noun, `1 run` or `3 runs`. */
+export function plural(count: number, one: string, many: string): string {
+	return `${count} ${count === 1 ? one : many}`;
+}

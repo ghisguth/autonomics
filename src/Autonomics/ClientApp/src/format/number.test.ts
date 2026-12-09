@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDecimal, formatKm, formatMs, formatSigned, formatWhole } from "./number";
+import { formatDecimal, formatKm, formatMs, formatSigned, formatWhole, plural } from "./number";
 
 describe("number formatters", () => {
 	it("keeps one decimal by default and rounds half away", () => {
@@ -36,5 +36,11 @@ describe("summary formatters", () => {
 		expect(formatWhole(61.4)).toBe("61");
 		expect(formatWhole(61.5)).toBe("62");
 		expect(formatWhole(0)).toBe("0");
+	});
+
+	it("names a count in the singular only for one", () => {
+		expect(plural(1, "run", "runs")).toBe("1 run");
+		expect(plural(0, "run", "runs")).toBe("0 runs");
+		expect(plural(3, "session", "sessions")).toBe("3 sessions");
 	});
 });

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { SummaryResponse, Vo2RangeDto } from "../api/types";
-import { formatDecimal, formatKm, formatSigned } from "../format/number";
+import { Value } from "../components/Value";
+import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatDurationHm, formatShortDay } from "../format/time";
-import { Value } from "./Value";
 
 function Card({ name, children }: { name: string; children: ReactNode }) {
 	return (
@@ -20,8 +20,6 @@ function Big({ children }: { children: ReactNode }) {
 function Sub({ children }: { children: ReactNode }) {
 	return <p className="text-muted mt-1 text-xs tabular-nums">{children}</p>;
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function changeTone(change: number): string {
 	return change > 0 ? "text-good" : change < 0 ? "text-bad" : "text-muted";
