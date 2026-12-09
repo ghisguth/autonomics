@@ -482,14 +482,16 @@ def scorecard_lines(repo, batch, tasks):
     if rounds:
         round_text = "max %s  mean %s" % (paint(Clr.BLD, str(max(rounds))),
                                           paint(Clr.BLD, "%.1f" % (sum(rounds) / len(rounds))))
-    clock_text = paint(Clr.DIM, "— (no done task carries startedAt/doneAt)")
+    clock_lines = [paint(Clr.DIM, "— (no done task carries startedAt/doneAt)")]
     if any(hours is not None for _, hours in clocks):
-        clock_text = "  ".join("%s=%s" % (paint(Clr.BYEL, i), "%.1f" % h if h is not None else "—") for i, h in clocks)
+        text = "  ".join("%s=%s" % (i, "%.1f" % h if h is not None else "—") for i, h in clocks)
+        lines = wrapped(text, " " * 24)
+        clock_lines = [highlight(lines[0][24:])] + [highlight(line) for line in lines[1:]]
     return [paint(Clr.BMAG, "scorecard %s" % batch["id"]),
             scorecard_label("tasks done") + "%s/%d" % (paint(Clr.BLD, str(len(done))), len(counted)),
             scorecard_label("rounds to close") + round_text,
             scorecard_label("falsifier NO-GOs") + paint(Clr.BLD, str(sum(n for _, n in found))),
-            scorecard_label("wall clock (h)") + clock_text]
+            scorecard_label("wall clock (h)") + clock_lines[0], *clock_lines[1:]]
 
 
 def batch_block(repo, reg, batch, short):

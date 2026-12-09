@@ -337,6 +337,19 @@ class StatusGoldenTest(GoldenCase):
         self.assertIn("falsifier NO-GOs      2", out)  # CODE and TASK of round 1
         self.assertIn("M0.1=1.5", out)
 
+    def test_a_long_wall_clock_line_wraps_under_its_label(self):
+        reg = self.reg()
+        for n in range(10, 22):
+            reg["tasks"].append({"id": "M0.%d" % n, "milestone": "M0", "title": "t", "tier": "T0", "kind": "fix",
+                                 "status": "done", "depends_on": [], "startedAt": "2026-12-08T09:00+01:00",
+                                 "doneAt": "2026-12-08T09:30+01:00"})
+            reg["batches"][0]["tasks"].append("M0.%d" % n)
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        lines = self.ok("--no-color", "status").splitlines()
+        self.assertLessEqual(max(len(line) for line in lines), 80)
+        at = next(n for n, line in enumerate(lines) if "wall clock" in line)
+        self.assertRegex(lines[at + 1], r"^ {24}M0\.\d+=")
+
 
 class NextGoldenTest(GoldenCase):
     def test_next_plain(self):
