@@ -347,10 +347,13 @@ tasks:
   title: 'SPA shell: layout, tokens, routing, date range, API client, status bar (stub sync status)'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M1.1]
-  notes: F-111. frontend-ux skill; the status bar shows sync status from GET /api/sync/runs until M2.8 brings auth status
-    and re-auth; FitIndex upload entry point.
+  notes: 'F-111. frontend-ux skill; the status bar shows sync status from GET /api/sync/runs until M2.8 brings auth status
+    and re-auth; FitIndex upload entry point. [2026-12-09 blocked] Four decisions in docs/features/briefs/M1.12.md: D1
+    react-router v7 (recommended) or in-house router; D2 @tanstack/react-query (recommended) or in-house useApi; D3 sticky
+    header with tabs (recommended) or left sidebar; D4 range presets with ?range=90d, default 90, America/Los_Angeles
+    (recommended) or explicit from/to, default 60, browser-local.'
   batch: B001
 - id: M1.13
   milestone: M1
