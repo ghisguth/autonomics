@@ -81,7 +81,7 @@ class WalkTest(unittest.TestCase):
         for broken in (flipped, data[:-5], data[:5], b"", data + b"\x00", data[:8] + b"XXXX" + data[12:]):
             with self.assertRaises(fit.FitError, msg=len(broken)):
                 list(fit.walk(broken))
-        b.body += bytes([9, 0, 0])
+        b.body += bytes([9])
         with self.assertRaises(fit.FitError):
             list(fit.walk(b.build()))
 

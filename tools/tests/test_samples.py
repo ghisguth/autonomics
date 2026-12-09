@@ -374,6 +374,7 @@ class FitRefusalTest(SamplesCase):
             clean[-3:-2] = b"x"
             return bytes(clean) + SERIAL_TWO.to_bytes(4, "little")
         self.assertIn("serial", self.refused(leaky))
+        self.assertIn("unreadable", self.refused(leaky))
 
     def test_the_real_activity_id_left_in_the_fit_is_refused(self):
         self.assertIn("id", self.refused(lambda data: SCRUB(data) + RUN.encode() + STRENGTH.encode()))
