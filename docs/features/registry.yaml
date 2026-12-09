@@ -235,7 +235,7 @@ tasks:
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.3, M1.1]
   notes: 'F-104. Decision for the user in the brief: HR zones from Garmin hrTimeInZone or recomputed from FIT against
     the profile in force on the date (ANALYTICS.md). Thresholds and run rules live here too. [2026-12-09 blocked] Two
@@ -244,6 +244,8 @@ tasks:
     (A, recommended) or seeded from a k8s Secret at startup (B, new row). [2026-12-09 ready] user answered on 2026-12-09;
     answers in the brief''s Decisions section'
   batch: B001
+  startedAt: 2026-12-09T06:56-08:00
+  brief: docs/features/briefs/M1.2.md
 - id: M1.3
   milestone: M1
   title: daily_wellness projection and reprocess (daily)
