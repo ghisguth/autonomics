@@ -81,6 +81,18 @@ class MarkdownTest(CtxCase):
         self.assertEqual(check.check_markdown(self.ctx()), [])
 
 
+class InertScopeTest(CtxCase):
+    def test_workflow_files_are_outside_a_tasks_gate(self):
+        self.write("docs/features/briefs/M1.2.md", "w" * 200 + " " + HOME + "\n")
+        self.commit("task(M1.2): brief")
+        self.write("docs/features/runs/M1.1/falsifier.md", "split `span\n")
+        self.write("docs/a.md", "w" * 130 + "\n")
+        ctx = self.ctx()
+        self.assertEqual(sorted(ctx.added), ["docs/a.md"])
+        self.assertEqual(names(check.check_markdown(ctx)), ["markdown"])
+        self.assertEqual(check.check_content(ctx), [])
+
+
 class WaiverTest(CtxCase):
     def test_noqa_with_codes_and_reason_passes(self):
         self.write("tools/a.py", "import os  %s: F401 kept for the re-export\n" % NOQA)

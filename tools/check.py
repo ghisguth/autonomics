@@ -483,13 +483,15 @@ def count_lines(data):
 
 
 def collect_added(repo, base):
-    """Added lines per path: the working tree against base, plus every line of untracked files."""
+    """Added lines per path: the working tree against base, plus every line of untracked files. Inert workflow files
+    are left out: they are written by other roles while a task runs (a brief saved ahead, a falsifier round) and are
+    linted by the command that commits them (save-brief, end-task, end-batch), never by a task's gate."""
     diff = git(repo, "diff", base, "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv",
                "--diff-filter=d").stdout
-    added = parse_added(diff)
+    added = {p: lines for p, lines in parse_added(diff).items() if not is_inert(p)}
     for path in git(repo, "ls-files", "--others", "--exclude-standard").stdout.splitlines():
         data = read_bytes(os.path.join(repo, path))
-        if data is not None and b"\0" not in data:
+        if data is not None and b"\0" not in data and not is_inert(path):
             added[path] = set(range(1, count_lines(data) + 1))
     return added
 
