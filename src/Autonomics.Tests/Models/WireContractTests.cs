@@ -50,6 +50,17 @@ public sealed class WireContractTests
 	}
 
 	[Fact]
+	public void WirePropertiesShouldHonourIgnoreAndRename()
+	{
+		// Arrange / Act
+		var names = WireProperties(WireOptions(), typeof(Sample)).Select(p => p.Name).ToList();
+
+		// Assert
+		names.ShouldBe(["kept", "added"]);
+		JsonSerializer.Serialize(new Sample(), WireOptions()).ShouldBe("""{"kept":"","added":""}""");
+	}
+
+	[Fact]
 	public void ReflectionShouldFindTheKnownModels()
 	{
 		// Arrange / Act
@@ -60,6 +71,10 @@ public sealed class WireContractTests
 		enums.ShouldContain(nameof(DependencyStatus));
 		types.ShouldContain(nameof(StatusResponse));
 	}
+
+	// An always-ignored property stays in the type info with no getter; MVC never sends it.
+	private static IEnumerable<JsonPropertyInfo> WireProperties(JsonSerializerOptions options, Type type) =>
+		options.GetTypeInfo(type).Properties.Where(p => p.Get is not null);
 
 	private static JsonSerializerOptions WireOptions()
 	{
@@ -97,7 +112,7 @@ public sealed class WireContractTests
 		foreach (var type in GetWireTypes())
 		{
 			var properties = new JsonObject();
-			foreach (var property in options.GetTypeInfo(type).Properties)
+			foreach (var property in WireProperties(options, type))
 			{
 				properties[property.Name] = WireType(property);
 			}
@@ -156,5 +171,16 @@ public sealed class WireContractTests
 		}
 
 		return dir?.FullName ?? throw new InvalidOperationException("Could not locate repository root containing Autonomics.slnx.");
+	}
+
+	private sealed class Sample
+	{
+		public string Kept { get; init; } = string.Empty;
+
+		[JsonIgnore]
+		public string Hidden { get; init; } = string.Empty;
+
+		[JsonPropertyName("added")]
+		public string Renamed { get; init; } = string.Empty;
 	}
 }
