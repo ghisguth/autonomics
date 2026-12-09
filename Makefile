@@ -172,11 +172,11 @@ data-export: ## Copy data/ back into the POC folder (refuses changed files and a
 ##  TO=../FitnessHealth/data  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
 	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
-db-seed: ## Load data/ into the main database (stub: scans and reports until task M0.5)
+db-seed: ## Load data/ into the main database (raw tables, idempotent, before/after table)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-blob-seed: ## Load the FIT zips in data/ into the blob database (stub until task M0.6)
+blob-seed: ## Load the FIT zips in data/ into the blob database (not implemented until task M0.6: exits 1)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 

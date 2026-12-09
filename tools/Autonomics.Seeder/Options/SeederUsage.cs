@@ -16,9 +16,9 @@ public static class SeederUsage
 		console.WriteLine();
 		console.WriteLine("Commands:");
 		console.WriteLine("  seed                       Load daily payloads, activity meta, profiles and FitIndex CSVs (default).");
-		console.WriteLine("  blobs-seed                 Load activity FIT zips into the blob database.");
-		console.WriteLine("  sync                       Write the main database back into data/ (task M0.7).");
-		console.WriteLine("  blobs-sync                 Write the blob database back into data/ (task M0.7).");
+		console.WriteLine("  blobs-seed                 Load activity FIT zips into the blob database (task M0.6; fails until then).");
+		console.WriteLine("  sync                       Write the main database back into data/ (task M0.7; fails until then).");
+		console.WriteLine("  blobs-sync                 Write the blob database back into data/ (task M0.7; fails until then).");
 		console.WriteLine();
 		console.WriteLine("Options:");
 		console.WriteLine("  --data <path>              The archive root (default: data/ in the repository).");

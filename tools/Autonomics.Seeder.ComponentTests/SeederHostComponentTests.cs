@@ -57,10 +57,25 @@ public sealed class SeederHostComponentTests
 		exitCode.ShouldBe(1);
 	}
 
-	private static async Task<int> RunAsync(HostApplicationBuilder builder)
+	[Fact]
+	public async Task BlobsSeedShouldFailAndNameItsTaskUntilItIsImplementedAsync()
+	{
+		// Arrange: the real blobs-seed command, which used to be a stub that exited 0.
+		var builder = SeederHostBuilderFactory.Create(["blobs-seed"]);
+		var output = new StringWriter();
+
+		// Act
+		var exitCode = await RunAsync(builder, output);
+
+		// Assert
+		exitCode.ShouldBe(1);
+		output.ToString().ShouldContain("'blobs-seed' is not implemented yet (task M0.6).");
+	}
+
+	private static async Task<int> RunAsync(HostApplicationBuilder builder, TextWriter? output = null)
 	{
 		builder.Services.RemoveAll<IRichConsole>();
-		builder.Services.AddSingleton<IRichConsole>(new RichConsole(TextWriter.Null));
+		builder.Services.AddSingleton<IRichConsole>(new RichConsole(output ?? TextWriter.Null));
 		using var host = builder.Build();
 		var service = host.Services.GetRequiredService<SeederHostedService>();
 		using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));

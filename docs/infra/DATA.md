@@ -36,4 +36,10 @@
   (`kubectl --context=production -n autonomics-storage port-forward svc/postgres 5441:5432`, checked by
   `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
 
-Until M0.4–M0.7 land, the seeder is a stub that scans `data/` and prints what it would load.
+`make db-seed` (M0.5) is real: one transaction, counted progress per table, then one Before / Inserted / Updated /
+Unchanged / After table; a run that finds nothing new prints Inserted 0 and Updated 0 and leaves `fetched_at` alone.
+A row is updated only when its payload differs as jsonb, so reformatted files change nothing. FitIndex CSVs are stored
+once per sha256 under the neutral name `<kind>-<12 hex>.csv`; the file name is never read into the database or printed.
+An unknown endpoint directory, file name, activity id or CSV header refuses the whole archive (exit 1, nothing
+written, the paths listed). `DRY_RUN=1` prints the same table and rolls back. Until M0.6 and M0.7 land, `blob-seed`,
+`db-sync` and `blob-sync` exit 1 with "not implemented yet".
