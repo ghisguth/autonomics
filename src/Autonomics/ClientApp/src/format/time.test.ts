@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatAge, formatInstant, formatLocalDay } from "./time";
+import { formatAge, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatShortDay } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -40,5 +40,25 @@ describe("formatLocalDay", () => {
 		expect(formatLocalDay("2026-10-15")).toBe("Thu, Oct 15");
 		expect(formatLocalDay("2026-01-01")).toBe("Thu, Jan 1");
 		expect(formatLocalDay("2026-12-31")).toBe("Thu, Dec 31");
+	});
+});
+
+describe("duration and day labels", () => {
+	it("shows seconds as hours and zero-padded minutes", () => {
+		expect(formatDurationHm(154_800)).toBe("43h 00m");
+		expect(formatDurationHm(3_660)).toBe("1h 01m");
+		expect(formatDurationHm(0)).toBe("0h 00m");
+		expect(formatDurationHm(3_599)).toBe("0h 59m");
+	});
+
+	it("labels a day from its parts", () => {
+		expect(formatShortDay("2026-08-14")).toBe("Aug 14");
+	});
+
+	it("labels a range within a month, across months and across years", () => {
+		expect(formatDayRange("2026-08-14", "2026-08-16")).toBe("Aug 14–16");
+		expect(formatDayRange("2026-08-14", "2026-08-14")).toBe("Aug 14");
+		expect(formatDayRange("2026-08-30", "2026-09-05")).toBe("Aug 30 – Sep 5");
+		expect(formatDayRange("2026-12-28", "2027-01-03")).toBe("Dec 28, 2026 – Jan 3, 2027");
 	});
 });

@@ -43,3 +43,37 @@ export function formatLocalDay(day: string): string {
 	const [year, month, date] = day.split("-").map(Number);
 	return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(Date.UTC(year, month - 1, date)));
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function dayParts(day: string): { year: number; month: string; date: number } {
+	const [year, month, date] = day.split("-").map(Number);
+	return { year, month: MONTHS[month - 1], date };
+}
+
+/** Seconds as whole hours and zero-padded minutes, `43h 00m`; seconds below a minute are dropped. */
+export function formatDurationHm(seconds: number): string {
+	const minutes = Math.floor(seconds / MINUTE_S);
+	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+/** A `YYYY-MM-DD` day as `Aug 14`, read from its parts. */
+export function formatShortDay(day: string): string {
+	const { month, date } = dayParts(day);
+	return `${month} ${date}`;
+}
+
+/** An inclusive day range as `Aug 14–16`, `Aug 30 – Sep 5`, or with the years when they differ; read from the parts. */
+export function formatDayRange(from: string, to: string): string {
+	if (from === to) {
+		return formatShortDay(from);
+	}
+
+	const a = dayParts(from);
+	const b = dayParts(to);
+	if (a.year !== b.year) {
+		return `${a.month} ${a.date}, ${a.year} – ${b.month} ${b.date}, ${b.year}`;
+	}
+
+	return a.month === b.month ? `${a.month} ${a.date}–${b.date}` : `${a.month} ${a.date} – ${b.month} ${b.date}`;
+}

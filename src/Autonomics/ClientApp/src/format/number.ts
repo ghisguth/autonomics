@@ -7,3 +7,19 @@ export function formatDecimal(value: number, digits = 1): string {
 export function formatMs(value: number): string {
 	return `${formatDecimal(value)} ms`;
 }
+
+/** Kilometres with their unit, `12.3 km`. */
+export function formatKm(value: number): string {
+	return `${formatDecimal(value)} km`;
+}
+
+/** A change with an explicit sign (`+0.4`, `-1.3`); zero carries none. */
+export function formatSigned(value: number, digits = 1): string {
+	const text = formatDecimal(value, digits);
+	return value > 0 ? `+${text}` : text;
+}
+
+/** A count or score as a whole number. */
+export function formatWhole(value: number): string {
+	return String(Math.round(value));
+}

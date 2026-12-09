@@ -32,3 +32,13 @@ describe("design tokens", () => {
 		expect(mapped.filter((name) => !light.includes(name))).toEqual([]);
 	});
 });
+
+describe("chart tokens", () => {
+	const chart = [1, 2, 3, 4, 5, 6].map((n) => `--chart-${n}`);
+
+	it("defines six chart colours in both themes and maps them as colours", () => {
+		expect(chart.filter((name) => !light.includes(name))).toEqual([]);
+		expect(chart.filter((name) => !dark.includes(name))).toEqual([]);
+		expect(chart.filter((name) => !mapped.includes(name))).toEqual([]);
+	});
+});

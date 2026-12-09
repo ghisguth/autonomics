@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDecimal, formatMs } from "./number";
+import { formatDecimal, formatKm, formatMs, formatSigned, formatWhole } from "./number";
 
 describe("number formatters", () => {
 	it("keeps one decimal by default and rounds half away", () => {
@@ -16,5 +16,25 @@ describe("number formatters", () => {
 	it("shows milliseconds with their unit", () => {
 		expect(formatMs(48.46)).toBe("48.5 ms");
 		expect(formatMs(61)).toBe("61.0 ms");
+	});
+});
+
+describe("summary formatters", () => {
+	it("shows kilometres with one decimal and the unit", () => {
+		expect(formatKm(0)).toBe("0.0 km");
+		expect(formatKm(12.34)).toBe("12.3 km");
+	});
+
+	it("signs a change, with a plain minus", () => {
+		expect(formatSigned(0.44)).toBe("+0.4");
+		expect(formatSigned(-1.25)).toBe("-1.3");
+		expect(formatSigned(0)).toBe("0.0");
+		expect(formatSigned(2, 0)).toBe("+2");
+	});
+
+	it("rounds to a whole number", () => {
+		expect(formatWhole(61.4)).toBe("61");
+		expect(formatWhole(61.5)).toBe("62");
+		expect(formatWhole(0)).toBe("0");
 	});
 });
