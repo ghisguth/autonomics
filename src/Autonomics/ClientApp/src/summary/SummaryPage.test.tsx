@@ -42,4 +42,12 @@ describe("SummaryPage", () => {
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("Summary unavailable: No database is configured.");
 	});
+
+	it("says so when only the weekly rollups fail", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes("/api/weekly") ? new Response(JSON.stringify({ title: "Range too long.", status: 400 }), { status: 400 }) : new Response(JSON.stringify(summary))));
+
+		renderWithProviders(<SummaryPage />, url);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Summary unavailable: Range too long.");
+	});
 });
