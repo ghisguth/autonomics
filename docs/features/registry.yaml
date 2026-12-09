@@ -435,7 +435,7 @@ tasks:
   title: 'SPA shell: layout, tokens, routing, date range, API client, status bar (stub sync status)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.1]
   notes: 'F-111. frontend-ux skill; the status bar shows sync status from GET /api/sync/runs until M2.8 brings auth status
     and re-auth; FitIndex upload entry point. [2026-12-09 blocked] Four decisions in docs/features/briefs/M1.12.md: D1
@@ -444,6 +444,8 @@ tasks:
     (recommended) or explicit from/to, default 60, browser-local. [2026-12-09 ready] user answered on 2026-12-09; answers
     in the brief''s Decisions section'
   batch: B001
+  startedAt: 2026-12-09T13:53-08:00
+  brief: docs/features/briefs/M1.12.md
 - id: M1.13
   milestone: M1
   title: 'SPA: Readiness Throttle hero and Settings view'
