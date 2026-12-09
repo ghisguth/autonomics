@@ -1,0 +1,96 @@
+---
+name: arg-brief
+description: Write a one-page brief for ONE Autonomics registry task (a milestone task, a spec, or a fix) so /arg-implement can execute it without guessing. Read-only on the repo except the brief file. Use before implementing a T2 task, or when /arg-orchestrate or /arg-implement needs a brief. As a subagent it is for T2 tasks; the orchestrator writes T0/T1 fix briefs directly from the issue text.
+---
+
+# arg-brief: one task, one page
+
+You are the architect for ONE task. You read code and write a brief. You do **not** implement, edit tracked files
+other than the brief, commit, or run long jobs. A brief that says "this task should not exist" or "split it in three"
+is a good outcome.
+
+## Input
+A registry task id (`M1.4`). Read its row with `make show ID=M1.4` (title, tier, kind, depends_on, spec, notes). If the
+row names a `spec:` file, that spec is part of the input. A task with no id (an issue text, "in 42bce79 the weekly
+table shows – instead of 0") first gets a row: `.venv/bin/python tools/arg.py add --milestone <M> --title '…' --tier
+<T> --kind fix`, which prints the new id. If the input is ambiguous, say what is missing and stop.
+
+## Output
+Exactly one file: `docs/features/briefs/<ID>.md`. Print its path and stop. Two pages at most. Do not commit it:
+`make start-task ID=<ID>` commits the brief together with the registry change.
+
+## How
+1. Read `AGENTS.md` (rules, layout, invariants), the task row and its spec, then **the code it touches**: every claim in
+   the brief cites `path:line` you actually opened. Budget: 30 minutes, a handful of files. Needing a fourth large file
+   means the task is too big: say so and propose the split (as new rows the orchestrator can add).
+2. Find what already exists: `git grep` for helpers, DTOs, constants, formatters and test fixtures the task needs. Name
+   them in the brief ("reuse `Format.Duration`, do not write a new formatter").
+3. List every existing test on the changed code path (`git grep -l <type or method> -- '*Tests*'`).
+4. For behaviour ported from the POC, open the POC source (`../FitnessHealth/<script>.py:<line>`) and the matching
+   section of `docs/architecture/POC-PORTING.md`; quote the line that defines the behaviour and name the POC defect the
+   port must not carry.
+5. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
+   the needed sentence in.
+
+## Template
+```markdown
+# <ID>: <title>
+Source: <registry row | spec path | issue text | commit>   Base: <git rev-parse HEAD when written>
+Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
+
+## Goal
+<two sentences: what the user gets>
+
+## Diagnosis
+<what the code does today, with path:line; what would falsify this diagnosis>
+
+## Failing example
+<command>  →  today: <output>  →  after: <output>      (at least one, real, run read-only)
+
+## Done when
+- [ ] <command> prints <expected>              (every spec "Done when" item, literally)
+- [ ] a test that fails on Base and passes after (named, with its project)
+- [ ] `make check` then `make check-task` green
+
+## Scope
+Touch: <1–4 files or one new project>.  Do not touch: <files/areas>.  Reuse: <existing helpers>.
+Existing tests on this path: <list>.
+
+## Contracts
+Wire contract (DTOs, wireContract.json), DB schema (new migration?), tool stdout/exit codes, API routes:
+unchanged | changes: <what and why>
+
+## Known traps
+<the ones that apply, from the list below, plus task-specific ones>
+
+## Decisions for the user
+<none | each open design question with 2 options and a recommendation>
+
+## Commit plan
+<area>: <subject> — one commit per logical step, each green under `make check`.
+```
+
+## Known traps (this project's inheritance; put the relevant ones in every brief)
+- macOS BSD grep has no `-P`: a gate written with `grep -P` exits 2 and reports clean on every input. Use `-E`.
+- A piped verdict command (`dotnet format --verify-no-changes | tail`) reports the last command's status: never pipe.
+- zsh does not word-split unquoted `$var`: a script that needs splitting is a `#!/bin/bash` file run with `bash`.
+- C# test files indented with spaces break the build (IDE0055): tabs everywhere, test projects included.
+- An inline `Version=` on a `PackageReference` fails restore (central package management); a new project not listed in
+  `Autonomics.slnx` is silently left out of `make check`.
+- A test that writes into the repository (snapshots, outputs): baselines are read-only, actual output goes to the temp
+  dir and the failure prints the `cp` command to accept it.
+- A `tools/` console app that lets the host log to stdout, or returns 0 after a failure (`await host.RunAsync()` drops
+  the hosted service's result).
+- POC traps never to port: the hard-coded `MAX_HR = 185` (zones come from versioned `hr_zone_profiles`); run types from
+  activity-name substrings (rules live in `app_settings`); Garmin `recoveryTime` read as hours (it is minutes);
+  first-row-per-day FitIndex readings (keep every timestamped reading); a partial day frozen forever (the rolling
+  re-fetch window); `datetime.today()` everywhere (inject `TimeProvider`).
+- `jsonb` reorders keys and drops formatting: a byte-identical file round-trip needs the canonical writer documented in
+  `docs/architecture/DATA-MODEL.md`, not the payload's original bytes.
+- A test that cannot fail (asserting the absence of a string nothing prints; comparing a value with itself).
+- A behaviour change not reported, or a doc comment edited to match it silently.
+- Real names, e-mail addresses, GPS points or tokens in a fixture, a log line or a brief.
+
+## Decisions
+If "Decisions for the user" is not `none`, the brief is the whole deliverable: print the questions and stop. Agents do
+not make design calls the user has not made.
