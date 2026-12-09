@@ -381,6 +381,36 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ReprocessBodyShouldWaitForARunThatHoldsTheTableLockAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		using var upload = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R1, "82"))));
+		var token = TestContext.Current.CancellationToken;
+		await using var holder = new NpgsqlConnection(connection);
+		await holder.OpenAsync(token);
+		await using var transaction = await holder.BeginTransactionAsync(token);
+		await using (var lockCommand = new NpgsqlCommand("LOCK TABLE body_measurements IN SHARE ROW EXCLUSIVE MODE", holder, transaction))
+		{
+			await lockCommand.ExecuteNonQueryAsync(token);
+		}
+
+		// Act: with the lock held the run cannot finish, so a caller that gives up after a second is cancelled; once the lock is free a run succeeds.
+		using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(token);
+		giveUp.CancelAfter(TimeSpan.FromSeconds(1));
+		var waited = await Should.ThrowAsync<TaskCanceledException>(() => PostCancellableAsync(client, """{"scope":"body"}""", giveUp.Token));
+		await transaction.CommitAsync(token);
+		using var response = await PostCancellableAsync(client, """{"scope":"body"}""", token);
+
+		// Assert
+		waited.ShouldNotBeNull();
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		upload.StatusCode.ShouldBe(HttpStatusCode.Created);
+	}
+
+	[Fact]
 	public async Task UploadWithoutADatabaseShouldReturn503Async()
 	{
 		// Arrange
@@ -432,10 +462,12 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		return await client.PostAsync(new Uri(UploadPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
 	}
 
-	private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string body)
+	private static Task<HttpResponseMessage> PostAsync(HttpClient client, string body) => PostCancellableAsync(client, body, TestContext.Current.CancellationToken);
+
+	private static async Task<HttpResponseMessage> PostCancellableAsync(HttpClient client, string body, CancellationToken cancellationToken)
 	{
 		using var content = new StringContent(body, Encoding.UTF8, "application/json");
-		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
+		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, cancellationToken);
 	}
 
 	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response) =>
