@@ -6,5 +6,7 @@
     <Project Path="src/Autonomics.ServiceDefaults/Autonomics.ServiceDefaults.csproj" />
     <Project Path="src/Autonomics.Models/Autonomics.Models.csproj" />
     <Project Path="src/Autonomics.Storage/Autonomics.Storage.csproj" />
+    <Project Path="src/Autonomics.Garmin/Autonomics.Garmin.csproj" />
+    <Project Path="src/Autonomics.Garmin.Tests/Autonomics.Garmin.Tests.csproj" />
   </Folder>
 </Solution>
