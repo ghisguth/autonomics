@@ -9,8 +9,8 @@ export function formatMs(value: number): string {
 }
 
 /** Kilometres with their unit, `12.3 km`. */
-export function formatKm(value: number): string {
-	return `${formatDecimal(value)} km`;
+export function formatKm(value: number, digits = 1): string {
+	return `${formatDecimal(value, digits)} km`;
 }
 
 /** A change with an explicit sign (`+0.4`, `-1.3`); a change that rounds to zero is a plain `0.0`, never `-0.0`. */
