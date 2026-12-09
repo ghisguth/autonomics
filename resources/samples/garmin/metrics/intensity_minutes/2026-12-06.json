@@ -1,0 +1,81 @@
+{
+    "userProfilePK": 90000001,
+    "calendarDate": "2026-12-06",
+    "startTimestampGMT": "2026-12-06T08:00:00.0",
+    "endTimestampGMT": "2026-12-07T08:00:00.0",
+    "startTimestampLocal": "2026-12-06T00:00:00.0",
+    "endTimestampLocal": "2026-12-07T00:00:00.0",
+    "weeklyModerate": 53,
+    "weeklyVigorous": 354,
+    "weeklyTotal": 761,
+    "weekGoal": 150,
+    "dayOfGoalMet": "Mon",
+    "startDayMinutes": 462,
+    "endDayMinutes": 761,
+    "moderateMinutes": 7,
+    "vigorousMinutes": 146,
+    "imValueDescriptorsDTOList": [
+        {
+            "index": 0,
+            "key": "timestamp"
+        },
+        {
+            "index": 1,
+            "key": "value"
+        }
+    ],
+    "imValuesArray": [
+        [
+            1796586299999,
+            2
+        ],
+        [
+            1796587199999,
+            2
+        ],
+        [
+            1796592599999,
+            21
+        ],
+        [
+            1796593499999,
+            30
+        ],
+        [
+            1796594399999,
+            27
+        ],
+        [
+            1796595299999,
+            28
+        ],
+        [
+            1796596199999,
+            30
+        ],
+        [
+            1796597099999,
+            30
+        ],
+        [
+            1796597999999,
+            30
+        ],
+        [
+            1796598899999,
+            30
+        ],
+        [
+            1796599799999,
+            30
+        ],
+        [
+            1796600699999,
+            28
+        ],
+        [
+            1796601599999,
+            11
+        ]
+    ]
+}

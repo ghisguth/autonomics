@@ -33,7 +33,7 @@
         },
         "vo2MaxRunning": 51.0,
         "vo2MaxCycling": null,
-        "lactateThresholdSpeed": 0.35277679,
+        "lactateThresholdSpeed": 0.3555545600000001,
         "lactateThresholdHeartRate": 162,
         "diveNumber": null,
         "intensityMinutesCalcMethod": "AUTO",
@@ -44,7 +44,7 @@
         "hydrationAutoGoalEnabled": true,
         "firstbeatMaxStressScore": null,
         "firstbeatCyclingLtTimestamp": null,
-        "firstbeatRunningLtTimestamp": 1163806521,
+        "firstbeatRunningLtTimestamp": 1164319638,
         "thresholdHeartRateAutoDetected": false,
         "ftpAutoDetected": null,
         "trainingStatusPausedDate": null,
@@ -62,12 +62,12 @@
         "externalBottomTime": null,
         "availableTrainingDays": [
             "TUESDAY",
-            "WEDNESDAY",
-            "FRIDAY",
             "THURSDAY",
-            "MONDAY",
             "SUNDAY",
-            "SATURDAY"
+            "WEDNESDAY",
+            "SATURDAY",
+            "FRIDAY",
+            "MONDAY"
         ],
         "preferredLongTrainingDays": [
             "SUNDAY"

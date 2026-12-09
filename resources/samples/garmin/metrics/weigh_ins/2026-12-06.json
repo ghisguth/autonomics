@@ -1,10 +1,10 @@
 {
-    "startDate": "2026-11-18",
-    "endDate": "2026-11-18",
+    "startDate": "2026-12-06",
+    "endDate": "2026-12-06",
     "dateWeightList": [],
     "totalAverage": {
-        "from": 1794960000000,
-        "until": 1795046399999,
+        "from": 1796515200000,
+        "until": 1796601599999,
         "weight": null,
         "bmi": null,
         "bodyFat": null,
