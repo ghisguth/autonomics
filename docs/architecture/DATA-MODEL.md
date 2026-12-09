@@ -101,13 +101,34 @@ rules), `distance_m`, `duration_s`, `moving_s`, `elevation_gain_m`, `avg_hr_bpm`
 
 ## 5. Settings and state (`autonomics`)
 
-### `app_settings` — planned (M1)
-Single row (`id = 1`): `throttle` (jsonb: rules and thresholds), `run_classification` (jsonb: ordered rules),
-`targets` (jsonb: weight band, lean-mass floor), `updated_at`. Validated by typed options on read.
+### `app_settings` — exists
+Single row (`id = 1`, a CHECK keeps it so; the migration seeds it with empty sections and no personal value).
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `id` | `integer` | PK, always 1 |
+| `throttle` | `jsonb` | Readiness Throttle options (`minimumSignals`; the baseline rules arrive with M1.11) |
+| `run_classification` | `jsonb` | `{ "rules": [...] }`, the ordered rules of ANALYTICS.md §4 |
+| `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg`; null until set |
+| `updated_at` | `timestamptz` | null until the first `PUT /api/settings` |
 
-### `hr_zone_profiles` — planned (M1)
-Versioned: `id`, `valid_from` (date), `max_hr_bpm`, `resting_hr_bpm`, `method` (`percent_max` | `hrr` | `garmin`),
-`z1_floor` … `z5_floor` (bpm), `note`. An activity uses the profile valid on its date; history is never rewritten.
+Keys use the wire names (camelCase), so a stored value is the API body. A missing key takes the C# initializer default
+on read (`{}` is all defaults), and `PUT` stores every section in full: a saved value outlives a later code default.
+
+### `hr_zone_profiles` — exists
+Versioned and append-only; no profile is seeded, the first one is entered with `POST /api/settings/hr-zones`.
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `id` | `bigserial` | PK |
+| `valid_from` | `date` | unique; the first local day the profile is in force |
+| `max_hr_bpm`, `resting_hr_bpm` | `integer` | |
+| `z1_floor` … `z5_floor` | `integer` | lower bound of each zone, bpm |
+| `method` | `text` | `percent_max`, `hrr` or `garmin`: how the floors were made; consumers use only the floors |
+| `note` | `text` null | |
+
+A CHECK constraint keeps `resting_hr_bpm < max_hr_bpm` and `0 < z1_floor < … < z5_floor <= max_hr_bpm`. An activity uses
+the profile with the greatest `valid_from` on or before its date; before the first one there is no zone. Zone n is
+`[zn_floor, zn+1_floor)`, zone 5 is open-ended and a heart rate below `z1_floor` is in no zone. History is never
+rewritten: a correction is a new profile, then a reprocess.
 
 ### `garmin_auth_state` — planned (M2)
 Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), the DI-OAuth2 token set:
