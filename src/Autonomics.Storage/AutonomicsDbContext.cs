@@ -32,6 +32,12 @@ public sealed class AutonomicsDbContext : DbContext
 	/// <summary>Gets the uploaded FitIndex CSV files.</summary>
 	public DbSet<FitIndexUploadEntity> FitIndexUploads => Set<FitIndexUploadEntity>();
 
+	/// <summary>Gets the single row of tunable settings.</summary>
+	public DbSet<AppSettingsEntity> AppSettings => Set<AppSettingsEntity>();
+
+	/// <summary>Gets the versioned HR zone profiles.</summary>
+	public DbSet<HrZoneProfileEntity> HrZoneProfiles => Set<HrZoneProfileEntity>();
+
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -88,5 +94,29 @@ public sealed class AutonomicsDbContext : DbContext
 		upload.Property(e => e.RawCsv).HasColumnName("raw_csv");
 		upload.Property(e => e.Sha256).HasColumnName("sha256");
 		upload.Property(e => e.UploadedAt).HasColumnName("uploaded_at");
+
+		var settings = modelBuilder.Entity<AppSettingsEntity>();
+		settings.ToTable("app_settings");
+		settings.HasKey(e => e.Id);
+		settings.Property(e => e.Id).HasColumnName("id").ValueGeneratedNever();
+		settings.Property(e => e.Throttle).HasColumnName("throttle").HasColumnType("jsonb");
+		settings.Property(e => e.RunClassification).HasColumnName("run_classification").HasColumnType("jsonb");
+		settings.Property(e => e.Targets).HasColumnName("targets").HasColumnType("jsonb");
+		settings.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+
+		var zones = modelBuilder.Entity<HrZoneProfileEntity>();
+		zones.ToTable("hr_zone_profiles");
+		zones.HasKey(e => e.Id);
+		zones.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+		zones.Property(e => e.ValidFrom).HasColumnName("valid_from");
+		zones.Property(e => e.MaxHrBpm).HasColumnName("max_hr_bpm");
+		zones.Property(e => e.RestingHrBpm).HasColumnName("resting_hr_bpm");
+		zones.Property(e => e.Z1Floor).HasColumnName("z1_floor");
+		zones.Property(e => e.Z2Floor).HasColumnName("z2_floor");
+		zones.Property(e => e.Z3Floor).HasColumnName("z3_floor");
+		zones.Property(e => e.Z4Floor).HasColumnName("z4_floor");
+		zones.Property(e => e.Z5Floor).HasColumnName("z5_floor");
+		zones.Property(e => e.Method).HasColumnName("method");
+		zones.Property(e => e.Note).HasColumnName("note");
 	}
 }
