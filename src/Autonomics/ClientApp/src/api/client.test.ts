@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fetchSettings, fetchStatus, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
+import { ApiError, describeError, fetchSettings, fetchStatus, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
 import type { FitIndexUploadResponse, SettingsDto } from "./types";
 
 function problem(status: number, body: Record<string, unknown>): Response {
@@ -114,5 +114,11 @@ describe("api client", () => {
 		await fetchSettings();
 
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/throttle", "/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings"]);
+	});
+
+	it("describes an error by its problem title, else its HTTP status", () => {
+		expect(describeError(new ApiError(503, "No database is configured.", null, null))).toBe("No database is configured.");
+		expect(describeError(new ApiError(502, null, null, null))).toBe("HTTP 502");
+		expect(describeError(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
 	});
 });

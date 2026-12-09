@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { createQueryClient } from "./api/queries";
 import { AppShell } from "./shell/AppShell";
+import { DashboardPage } from "./shell/DashboardPage";
 import { NotFoundPage, PlaceholderPage } from "./shell/Pages";
 import { routerBasename, routes } from "./shell/routes";
 
@@ -16,7 +17,7 @@ export default function App({ client }: { client?: QueryClient }) {
 				<Routes>
 					<Route element={<AppShell />}>
 						{routes.map((route) => (
-							<Route key={route.path} path={route.path} element={<PlaceholderPage route={route} />} />
+							<Route key={route.path} path={route.path} element={route.path === "/" ? <DashboardPage /> : <PlaceholderPage route={route} />} />
 						))}
 						<Route path="*" element={<NotFoundPage />} />
 					</Route>

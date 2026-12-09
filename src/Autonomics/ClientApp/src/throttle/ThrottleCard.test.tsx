@@ -1,0 +1,44 @@
+import { screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SettingsDto } from "../api/types";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { ThrottleCard } from "./ThrottleCard";
+import { greenDay, throttleSettings } from "./testFixtures";
+
+const settings = { throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null } satisfies SettingsDto;
+
+describe("ThrottleCard", () => {
+	beforeEach(() => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === "/autonomics/api/throttle") {
+				return new Response(JSON.stringify(greenDay));
+			}
+
+			return url === "/autonomics/api/settings" ? new Response(JSON.stringify(settings)) : new Response("", { status: 404 });
+		});
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	it("reads today's throttle and the settings, then shows the card with the window labels", async () => {
+		renderWithProviders(<ThrottleCard />);
+
+		expect(screen.getByText(/Loading the Readiness Throttle/)).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
+		expect(await screen.findAllByText("3-day average vs 60-day baseline")).toHaveLength(2);
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map((call) => String(call[0]))
+				.sort(),
+		).toEqual(["/autonomics/api/settings", "/autonomics/api/throttle"]);
+	});
+
+	it("says why the throttle is unavailable", async () => {
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "No database is configured.", status: 503 }), { status: 503 }));
+
+		renderWithProviders(<ThrottleCard />);
+
+		expect(await screen.findByText("Throttle unavailable: No database is configured.")).toBeInTheDocument();
+	});
+});

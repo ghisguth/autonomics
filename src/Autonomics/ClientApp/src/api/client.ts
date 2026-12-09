@@ -25,6 +25,15 @@ export class ApiError extends Error {
 	}
 }
 
+/** What went wrong, for a message: the problem title, else `HTTP <status>`, else the error's own message. */
+export function describeError(error: unknown): string {
+	if (error instanceof ApiError) {
+		return error.title ?? `HTTP ${error.status}`;
+	}
+
+	return error instanceof Error ? error.message : String(error);
+}
+
 function withQuery(path: string, query?: ApiQuery): string {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query ?? {})) {

@@ -1,0 +1,50 @@
+import type { ThrottleDayDto, ThrottleSettings, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
+
+/** Invented numbers shared by the throttle tests; never the calibration or local data. */
+export const throttleSettings: ThrottleSettings = {
+	minimumSignals: 2,
+	baselineDays: 60,
+	minimumBaselineDays: 21,
+	hrvAverageDays: 7,
+	hrvSdMultiplier: 1,
+	hrvStatusDays: 5,
+	hrvStatusMinimumDays: 3,
+	sleepAverageDays: 3,
+	sleepFloorPercentile: 20,
+	readinessAverageDays: 3,
+	readinessFloorPercentile: 20,
+};
+
+export function signal(verdict: ThrottleVerdict, overrides: Partial<ThrottleSignalDto> = {}): ThrottleSignalDto {
+	return { verdict, value: null, baseline: null, threshold: null, baselineCount: 0, previousValue: null, lowStatusDays: null, ...overrides };
+}
+
+/** All three signals clear, with values and thresholds. */
+export const greenDay: ThrottleDayDto = {
+	date: "2026-10-15",
+	condition: "green",
+	directive: "Directive for a green day, as the API words it.",
+	hrv: signal("clear", { value: 52.34, baseline: 50.12, threshold: 44.56, baselineCount: 58, lowStatusDays: 1 }),
+	sleep: signal("clear", { value: 81.6, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
+	readiness: signal("clear", { value: 64.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 62.18 }),
+};
+
+/** Red because HRV fired alone; the sleep and readiness values are above nothing that fired. */
+export const redDay: ThrottleDayDto = {
+	date: "2026-10-16",
+	condition: "red",
+	directive: "Directive for a red day, as the API words it.",
+	hrv: signal("fired", { value: 40.04, baseline: 50.12, threshold: 44.56, baselineCount: 58, lowStatusDays: 4 }),
+	sleep: signal("clear", { value: 79.5, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
+	readiness: signal("clear", { value: 61.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 60.15 }),
+};
+
+/** Nothing to judge: every signal without data. */
+export const unknownDay: ThrottleDayDto = {
+	date: "2026-10-17",
+	condition: "unknown",
+	directive: null,
+	hrv: signal("noData"),
+	sleep: signal("noData"),
+	readiness: signal("noData"),
+};

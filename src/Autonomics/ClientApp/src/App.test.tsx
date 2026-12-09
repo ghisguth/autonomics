@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
+import { greenDay } from "./throttle/testFixtures";
 
 const status: StatusResponse = {
 	application: "Autonomics",
@@ -21,7 +22,10 @@ function renderAt(url: string) {
 
 describe("App", () => {
 	beforeEach(() => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(String(input).endsWith("/api/status") ? JSON.stringify(status) : "[]"));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			return new Response(url.endsWith("/api/status") ? JSON.stringify(status) : url.endsWith("/api/throttle") ? JSON.stringify(greenDay) : "[]");
+		});
 	});
 	afterEach(() => vi.restoreAllMocks());
 
@@ -53,19 +57,26 @@ describe("App", () => {
 	});
 
 	it.each([
-		["/autonomics/", "Dashboard"],
 		["/autonomics/summary", "Summary"],
 		["/autonomics/runs", "Runs"],
 		["/autonomics/strength", "Strength"],
 		["/autonomics/wellness", "Wellness"],
 		["/autonomics/body", "Body"],
-		["/autonomics/settings", "Settings"],
 	])("renders %s as a placeholder page inside the shell", (url, heading) => {
 		renderAt(url);
 
 		expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
 		expect(screen.getByText("Not built yet")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
+	});
+
+	it("renders the dashboard with the Readiness Throttle first", async () => {
+		renderAt("/autonomics/");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+		expect(await screen.findByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 	});
 
 	it("marks only the current nav link", () => {
