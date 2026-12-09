@@ -1,7 +1,7 @@
 """Tests for tools/fit.py on invented FIT files built piece by piece: walker, keep-list scrub, CRC."""
 import unittest
 
-from fitdata import ANT, ELEMENT, INVALID, MAC, NAME, SERIAL, SERIAL_TWO, crc_bitwise, invented
+from fitdata import ANT, ELEMENT, INVALID, MAC, NAME, SERIAL, SERIAL_TWO, FitBuilder, crc_bitwise, invented
 
 from helpers import fit
 
@@ -165,6 +165,14 @@ class ScrubTest(unittest.TestCase):
             self.assertNotIn(MAC, clean)
             self.assertNotIn(b"Waldo", clean)
             self.assertEqual(fit.secrets(clean), [])
+
+    def test_a_small_z_value_is_a_flag_not_a_secret(self):
+        b = FitBuilder()
+        b.define(0, 26, [(5, 4, 12), (6, 4, 12)])
+        b.data(0, [5, SERIAL])
+        data = b.build()
+        self.assertEqual(fit.secrets(data), [SERIAL.to_bytes(4, "little")])
+        self.assertEqual(fit.unclean(fit.scrub(data)), [])
 
     def test_unclean_names_message_and_field_never_a_value(self):
         data, _ = invented(dev=True)
