@@ -231,6 +231,50 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Theory]
+	[InlineData("LOCK TABLE activities IN SHARE ROW EXCLUSIVE MODE")]
+	[InlineData("LOCK TABLE strength_sets IN SHARE ROW EXCLUSIVE MODE")]
+	public async Task ReprocessActivitiesShouldTakeTheTableLocksBeforeReadingTheRawRowsAsync(string lockSql)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, StrengthId);
+		var token = TestContext.Current.CancellationToken;
+		await using var holder = new NpgsqlConnection(connection);
+		await holder.OpenAsync(token);
+		await using var transaction = await holder.BeginTransactionAsync(token);
+#pragma warning disable CA2100 // The statement is one of the two literal inline data values.
+		await using (var lockCommand = new NpgsqlCommand(lockSql, holder, transaction))
+		{
+			await lockCommand.ExecuteNonQueryAsync(token);
+		}
+#pragma warning restore CA2100
+
+		// Act: a second activity lands while the lock is held; a run that took the locks first reads it, one that read before waiting would miss it.
+#pragma warning disable CA2025 // The run is awaited in the finally block below, before the client is disposed.
+		var run = PostAsync(client, """{"scope":"activities"}""");
+#pragma warning restore CA2025
+		HttpResponseMessage response;
+		try
+		{
+			await Task.Delay(TimeSpan.FromSeconds(1), token);
+			await SeedAsync(connection, factory, RunId);
+			await transaction.CommitAsync(token);
+		}
+		finally
+		{
+			response = await run;
+		}
+
+		using var disposable = response;
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(response))["activityRows"]!.GetValue<int>().ShouldBe(2);
+	}
+
+	[Theory]
 	[InlineData("missing-blob")]
 	[InlineData("sha-mismatch")]
 	[InlineData("corrupt-zip")]
