@@ -1,5 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, describeError, fetchSettings, fetchRunComparisons, fetchStatus, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
+import {
+	ApiError,
+	describeError,
+	fetchSettings,
+	fetchRunComparisons,
+	fetchStatus,
+	fetchStrength,
+	fetchSummary,
+	fetchSyncRuns,
+	fetchThrottle,
+	fetchThrottleHistory,
+	fetchWeekly,
+	getJson,
+	putJson,
+	saveSettings,
+	uploadFitIndexCsv,
+} from "./client";
 import type { FitIndexUploadResponse, SettingsDto } from "./types";
 
 function problem(status: number, body: Record<string, unknown>): Response {
@@ -131,6 +147,14 @@ describe("api client", () => {
 		await fetchRunComparisons("2026-08-14", "2026-11-18");
 
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/runs/comparisons?from=2026-08-14&to=2026-11-18"]);
+	});
+
+	it("asks for the strength progression of a range", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
+
+		await fetchStrength("2026-08-14", "2026-11-18");
+
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/strength?from=2026-08-14&to=2026-11-18"]);
 	});
 
 	it("describes an error by its problem title, else its HTTP status", () => {

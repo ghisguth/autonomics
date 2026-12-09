@@ -5,6 +5,7 @@ import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
 import { comparisons } from "./runs/testFixtures";
+import { strength } from "./strength/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
 import { greenDay } from "./throttle/testFixtures";
 
@@ -33,6 +34,7 @@ describe("App", () => {
 				"/autonomics/api/summary": summary,
 				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks },
 				"/autonomics/api/runs/comparisons": comparisons,
+				"/autonomics/api/strength": strength,
 			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
@@ -67,7 +69,6 @@ describe("App", () => {
 	});
 
 	it.each([
-		["/autonomics/strength", "Strength"],
 		["/autonomics/wellness", "Wellness"],
 		["/autonomics/body", "Body"],
 	])("renders %s as a placeholder page inside the shell", (url, heading) => {
@@ -86,6 +87,16 @@ describe("App", () => {
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("heading", { level: 2, name: /Threshold/ })).toBeInTheDocument();
 		expect(vi.mocked(fetch).mock.calls.some((call) => String(call[0]).startsWith("/autonomics/api/runs/comparisons?from="))).toBe(true);
+	});
+
+	it("renders the strength progression on /strength with the range queries", async () => {
+		renderAt("/autonomics/strength?range=30d");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Strength" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Strength" })).toHaveAttribute("aria-current", "page");
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 2, name: /Full Body A/ })).toBeInTheDocument();
+		expect(vi.mocked(fetch).mock.calls.some((call) => String(call[0]).startsWith("/autonomics/api/strength?from="))).toBe(true);
 	});
 
 	it("renders the summary page on /summary with its range queries", async () => {

@@ -1,4 +1,4 @@
-import type { FitIndexUploadResponse, RunComparisonsResponse, SettingsDto, StatusResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse } from "./types";
+import type { FitIndexUploadResponse, RunComparisonsResponse, SettingsDto, StatusResponse, StrengthResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
@@ -130,4 +130,9 @@ export function fetchWeekly(from: string, to: string, signal?: AbortSignal): Pro
 /** Fetches `GET /api/runs/comparisons?from=&to=`: like-for-like runs per workout type, judged by the API. */
 export function fetchRunComparisons(from: string, to: string, signal?: AbortSignal): Promise<RunComparisonsResponse> {
 	return getJson<RunComparisonsResponse>("runs/comparisons", { from, to }, signal);
+}
+
+/** Fetches `GET /api/strength?from=&to=`: strength sessions per routine with the exercise matrix, outliers and deltas judged by the API. */
+export function fetchStrength(from: string, to: string, signal?: AbortSignal): Promise<StrengthResponse> {
+	return getJson<StrengthResponse>("strength", { from, to }, signal);
 }
