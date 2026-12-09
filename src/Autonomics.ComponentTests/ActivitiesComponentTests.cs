@@ -93,9 +93,11 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		strength.HrSource.ShouldBe(ExpectedHrSource(StrengthId));
 		strength.Zones.ShouldAllBe(z => z != null);
 		rows.ShouldAllBe(r => r.ZoneProfileId != null == (r.Zones[0] != null));
+		var profileId = await ReadProfileIdAsync(connection);
 		foreach (var row in rows)
 		{
-			var expected = FitScalarExtractor.Extract(ReadZip(row.ActivityId), SeededProfile(row.ZoneProfileId!.Value)).ShouldNotBeNull();
+			row.ZoneProfileId.ShouldBe(profileId);
+			var expected = FitScalarExtractor.Extract(ReadZip(row.ActivityId), SeededProfile(profileId)).ShouldNotBeNull();
 			row.ZoneProfileId.ShouldBe(expected.ZoneProfileId);
 			row.Zones.ShouldBe([expected.Z1S, expected.Z2S, expected.Z3S, expected.Z4S, expected.Z5S]);
 			row.DecouplingPercent.ShouldBe(expected.DecouplingPercent);
@@ -122,6 +124,28 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		}
 
 		sets.ShouldAllBe(s => s.ProjectorVersion == 1 && s.ProjectedAt == _time.GetUtcNow());
+	}
+
+	[Fact]
+	public async Task ReprocessActivitiesShouldTakeTheFastestSplitsFromTheFitWhenTheMetaHasNoneAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, RunId, 201, new DateTime(2026, 11, 22, 13, 13, 16, DateTimeKind.Unspecified), withoutSplits: true);
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"activities"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		var expected = FitScalarExtractor.Extract(ReadZip(RunId), null).ShouldNotBeNull();
+		expected.Fastest1kS.ShouldNotBeNull();
+		expected.Fastest5kS.ShouldNotBeNull();
+		row.Fastest1kS.ShouldBe(expected.Fastest1kS);
+		row.Fastest5kS.ShouldBe(expected.Fastest5kS);
 	}
 
 	[Fact]
@@ -346,6 +370,22 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		Z5Floor = 171,
 	};
 
+	private static string WithoutSplits(string meta)
+	{
+		var node = JsonNode.Parse(meta)!.AsObject();
+		node.Remove("fastestSplit_1000").ShouldBeTrue();
+		node.Remove("fastestSplit_5000").ShouldBeTrue();
+		return node.ToJsonString();
+	}
+
+	private static async Task<long> ReadProfileIdAsync(string connection)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("SELECT id FROM hr_zone_profiles", source);
+		return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+	}
+
 	private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
@@ -365,11 +405,11 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		SeedAsync(connection, factory, id, id, DateTime.Parse(ReadMeta(id).GetProperty("startTimeLocal").GetString()!, CultureInfo.InvariantCulture));
 
 	// Stores the sample `source` under another id and start time, to probe the range edges.
-	private static async Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long source, long id, DateTime start)
+	private static async Task SeedAsync(string connection, AutonomicsWebApplicationFactory factory, long source, long id, DateTime start, bool withoutSplits = false)
 	{
 		var token = TestContext.Current.CancellationToken;
 		var zip = ReadZip(source);
-		var meta = ReadMetaText(source);
+		var meta = withoutSplits ? WithoutSplits(ReadMetaText(source)) : ReadMetaText(source);
 		await using var database = new NpgsqlConnection(connection);
 		await database.OpenAsync(token);
 		await using var command = new NpgsqlCommand(
