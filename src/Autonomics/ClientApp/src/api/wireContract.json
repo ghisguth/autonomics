@@ -140,6 +140,47 @@
       "database": "DependencyStatus",
       "blobDatabase": "DependencyStatus"
     },
+    "StrengthCellDto": {
+      "activityId": "number",
+      "performed": "boolean",
+      "maxWeightKg": "number | null",
+      "volumeKg": "number | null",
+      "outlier": "boolean"
+    },
+    "StrengthExerciseDto": {
+      "exercise": "string",
+      "cells": "StrengthCellDto[]",
+      "firstThirdKg": "number | null",
+      "lastThirdKg": "number | null",
+      "deltaKg": "number | null"
+    },
+    "StrengthResponse": {
+      "from": "string",
+      "to": "string",
+      "sessions": "number",
+      "spanDays": "number",
+      "sessionsPerWeek": "number | null",
+      "totalTonnageKg": "number | null",
+      "routines": "StrengthRoutineDto[]"
+    },
+    "StrengthRoutineDto": {
+      "routine": "string",
+      "sessions": "StrengthSessionDto[]",
+      "exercises": "StrengthExerciseDto[]"
+    },
+    "StrengthSessionDto": {
+      "activityId": "number",
+      "date": "string",
+      "durationS": "number | null",
+      "movingS": "number | null",
+      "sets": "number | null",
+      "reps": "number | null",
+      "tonnageKg": "number | null",
+      "avgHrBpm": "number | null",
+      "maxHrBpm": "number | null",
+      "anaerobicTe": "number | null",
+      "trainingLoad": "number | null"
+    },
     "SummaryResponse": {
       "from": "string",
       "to": "string",

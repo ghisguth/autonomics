@@ -292,3 +292,49 @@ export interface RunComparisonsResponse {
 	totalRuns: number;
 	groups: RunWorkoutGroupDto[];
 }
+
+export interface StrengthSessionDto {
+	activityId: number;
+	date: string;
+	durationS: number | null;
+	movingS: number | null;
+	sets: number | null;
+	reps: number | null;
+	tonnageKg: number | null;
+	avgHrBpm: number | null;
+	maxHrBpm: number | null;
+	anaerobicTe: number | null;
+	trainingLoad: number | null;
+}
+
+export interface StrengthCellDto {
+	activityId: number;
+	performed: boolean;
+	maxWeightKg: number | null;
+	volumeKg: number | null;
+	outlier: boolean;
+}
+
+export interface StrengthExerciseDto {
+	exercise: string;
+	cells: StrengthCellDto[];
+	firstThirdKg: number | null;
+	lastThirdKg: number | null;
+	deltaKg: number | null;
+}
+
+export interface StrengthRoutineDto {
+	routine: string;
+	sessions: StrengthSessionDto[];
+	exercises: StrengthExerciseDto[];
+}
+
+export interface StrengthResponse {
+	from: string;
+	to: string;
+	sessions: number;
+	spanDays: number;
+	sessionsPerWeek: number | null;
+	totalTonnageKg: number | null;
+	routines: StrengthRoutineDto[];
+}

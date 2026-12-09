@@ -30,6 +30,11 @@ import {
 	type SettingsDto,
 	type SummaryResponse,
 	type StatusResponse,
+	type StrengthCellDto,
+	type StrengthExerciseDto,
+	type StrengthResponse,
+	type StrengthRoutineDto,
+	type StrengthSessionDto,
 	type SyncRunDto,
 	type SyncRunStatus,
 	type SyncTrigger,
@@ -98,7 +103,15 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																								? "RunComparisonDeltaDto"
 																								: [T] extends [RunWorkoutGroupDto]
 																									? "RunWorkoutGroupDto"
-																									: never;
+																									: [T] extends [StrengthSessionDto]
+																										? "StrengthSessionDto"
+																										: [T] extends [StrengthCellDto]
+																											? "StrengthCellDto"
+																											: [T] extends [StrengthExerciseDto]
+																												? "StrengthExerciseDto"
+																												: [T] extends [StrengthRoutineDto]
+																													? "StrengthRoutineDto"
+																													: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -376,6 +389,52 @@ const runComparisonsResponse: Descriptor<RunComparisonsResponse> = {
 	groups: "RunWorkoutGroupDto[]",
 };
 
+const strengthSessionDto: Descriptor<StrengthSessionDto> = {
+	activityId: "number",
+	date: "string",
+	durationS: "number | null",
+	movingS: "number | null",
+	sets: "number | null",
+	reps: "number | null",
+	tonnageKg: "number | null",
+	avgHrBpm: "number | null",
+	maxHrBpm: "number | null",
+	anaerobicTe: "number | null",
+	trainingLoad: "number | null",
+};
+
+const strengthCellDto: Descriptor<StrengthCellDto> = {
+	activityId: "number",
+	performed: "boolean",
+	maxWeightKg: "number | null",
+	volumeKg: "number | null",
+	outlier: "boolean",
+};
+
+const strengthExerciseDto: Descriptor<StrengthExerciseDto> = {
+	exercise: "string",
+	cells: "StrengthCellDto[]",
+	firstThirdKg: "number | null",
+	lastThirdKg: "number | null",
+	deltaKg: "number | null",
+};
+
+const strengthRoutineDto: Descriptor<StrengthRoutineDto> = {
+	routine: "string",
+	sessions: "StrengthSessionDto[]",
+	exercises: "StrengthExerciseDto[]",
+};
+
+const strengthResponse: Descriptor<StrengthResponse> = {
+	from: "string",
+	to: "string",
+	sessions: "number",
+	spanDays: "number",
+	sessionsPerWeek: "number | null",
+	totalTonnageKg: "number | null",
+	routines: "StrengthRoutineDto[]",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
 	FitIndexUploadResponse: fitIndexUploadResponse,
 	HrZoneProfileDto: hrZoneProfileDto,
@@ -390,6 +449,11 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	RunWorkoutGroupDto: runWorkoutGroupDto,
 	SettingsDto: settingsDto,
 	StatusResponse: statusResponse,
+	StrengthCellDto: strengthCellDto,
+	StrengthExerciseDto: strengthExerciseDto,
+	StrengthResponse: strengthResponse,
+	StrengthRoutineDto: strengthRoutineDto,
+	StrengthSessionDto: strengthSessionDto,
 	SummaryResponse: summaryResponse,
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
