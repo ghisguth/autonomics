@@ -455,12 +455,16 @@ tasks:
   title: 'SPA: Readiness Throttle hero and Settings view'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.2, M1.11, M1.12]
   notes: F-109, F-104 UI.
   batch: B001
   startedAt: 2026-12-09T14:09-08:00
   brief: docs/features/briefs/M1.13.md
+  doneAt: 2026-12-09T14:27-08:00
+  report: docs/features/reports/M1.13.md
+  commits: [69f57611, f8021b92, 7f019bd0, 3ea21455, 2cb42e24, f62ab074]
+  falsifierGoSha: f62ab074
 - id: M1.14
   milestone: M1
   title: 'SPA: executive summary and weekly rollups'
