@@ -381,7 +381,7 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public async Task ReprocessBodyShouldWaitForARunThatHoldsTheTableLockAsync()
+	public async Task ReprocessBodyShouldTakeTheTableLockBeforeReadingTheUploadsAsync()
 	{
 		// Arrange
 		var connection = await postgres.CreateDatabaseAsync();
@@ -397,17 +397,46 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 			await lockCommand.ExecuteNonQueryAsync(token);
 		}
 
-		// Act: with the lock held the run cannot finish, so a caller that gives up after a second is cancelled; once the lock is free a run succeeds.
-		using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(token);
-		giveUp.CancelAfter(TimeSpan.FromSeconds(1));
-		var waited = await Should.ThrowAsync<TaskCanceledException>(() => PostCancellableAsync(client, """{"scope":"body"}""", giveUp.Token));
-		await transaction.CommitAsync(token);
-		using var response = await PostCancellableAsync(client, """{"scope":"body"}""", token);
+		// Act: a second file lands while the lock is held; a run that took the lock first reads it, one that read before waiting would miss it.
+#pragma warning disable CA2025 // The run is awaited in the finally block below, before the client is disposed.
+		var run = PostAsync(client, """{"scope":"body"}""");
+#pragma warning restore CA2025
+		HttpResponseMessage response;
+		try
+		{
+			await Task.Delay(TimeSpan.FromSeconds(1), token);
+			await InsertUploadAsync(connection, "tape", Csv(TapeHeader, Tape(R3, "38")), "late");
+			await transaction.CommitAsync(token);
+		}
+		finally
+		{
+			response = await run;
+		}
+
+		using var disposable = response;
 
 		// Assert
-		waited.ShouldNotBeNull();
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(response))["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(2);
 		upload.StatusCode.ShouldBe(HttpStatusCode.Created);
+	}
+
+	[Fact]
+	public async Task ReprocessBodyShouldFailAndChangeNothingWhenAStoredFileNoLongerParsesAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		using var upload = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R1, "82"))));
+		await InsertUploadAsync(connection, "scale", "not a csv", "broken");
+
+		// Act
+		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, """{"scope":"body"}"""));
+
+		// Assert
+		failure.Message.ShouldContain("upload 2");
+		(await ReadRowsAsync(connection)).Select(r => r.WeightKg).ShouldBe([82m]);
 	}
 
 	[Fact]
@@ -463,12 +492,10 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		return await client.PostAsync(new Uri(UploadPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
 	}
 
-	private static Task<HttpResponseMessage> PostAsync(HttpClient client, string body) => PostCancellableAsync(client, body, TestContext.Current.CancellationToken);
-
-	private static async Task<HttpResponseMessage> PostCancellableAsync(HttpClient client, string body, CancellationToken cancellationToken)
+	private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string body)
 	{
 		using var content = new StringContent(body, Encoding.UTF8, "application/json");
-		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, cancellationToken);
+		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
 	}
 
 	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response) =>
@@ -488,6 +515,19 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		await source.OpenAsync(TestContext.Current.CancellationToken);
 		await using var command = new NpgsqlCommand("DELETE FROM body_measurements WHERE date = '2026-03-02'", source);
 		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	private static async Task InsertUploadAsync(string connection, string kind, string csv, string sha)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand("INSERT INTO fitindex_uploads (kind, filename, raw_csv, sha256, uploaded_at) VALUES (@kind, 'x.csv', @csv, @sha, @at)", source);
+		command.Parameters.AddWithValue("kind", kind);
+		command.Parameters.AddWithValue("csv", csv);
+		command.Parameters.AddWithValue("sha", sha);
+		command.Parameters.AddWithValue("at", new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
+		await command.ExecuteNonQueryAsync(token);
 	}
 
 	private static async Task<string> HashRowsAsync(string connection)
