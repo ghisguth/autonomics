@@ -41,6 +41,9 @@ public sealed class AutonomicsDbContext : DbContext
 	/// <summary>Gets the projected daily wellness rows.</summary>
 	public DbSet<DailyWellnessEntity> DailyWellness => Set<DailyWellnessEntity>();
 
+	/// <summary>Gets the projected FitIndex readings.</summary>
+	public DbSet<BodyMeasurementEntity> BodyMeasurements => Set<BodyMeasurementEntity>();
+
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -168,5 +171,42 @@ public sealed class AutonomicsDbContext : DbContext
 		wellness.Property(e => e.SourceEndpoints).HasColumnName("source_endpoints");
 		wellness.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
 		wellness.Property(e => e.ProjectedAt).HasColumnName("projected_at");
+
+		var body = modelBuilder.Entity<BodyMeasurementEntity>();
+		body.ToTable("body_measurements");
+		body.HasKey(e => new { e.Kind, e.MeasuredLocal, e.Seq });
+		body.Property(e => e.Kind).HasColumnName("kind").ValueGeneratedNever();
+		body.Property(e => e.MeasuredLocal).HasColumnName("measured_local").HasColumnType("timestamp without time zone").ValueGeneratedNever();
+		body.Property(e => e.Seq).HasColumnName("seq").ValueGeneratedNever();
+		body.Property(e => e.Date).HasColumnName("date");
+		body.Property(e => e.UploadId).HasColumnName("upload_id");
+		body.Property(e => e.WeightKg).HasColumnName("weight_kg").HasColumnType("numeric");
+		body.Property(e => e.Bmi).HasColumnName("bmi").HasColumnType("numeric");
+		body.Property(e => e.BodyFatPercent).HasColumnName("body_fat_percent").HasColumnType("numeric");
+		body.Property(e => e.FatFreeKg).HasColumnName("fat_free_kg").HasColumnType("numeric");
+		body.Property(e => e.SubcutaneousFatPercent).HasColumnName("subcutaneous_fat_percent").HasColumnType("numeric");
+		body.Property(e => e.VisceralFat).HasColumnName("visceral_fat").HasColumnType("numeric");
+		body.Property(e => e.BodyWaterPercent).HasColumnName("body_water_percent").HasColumnType("numeric");
+		body.Property(e => e.SkeletalMusclePercent).HasColumnName("skeletal_muscle_percent").HasColumnType("numeric");
+		body.Property(e => e.MuscleMassKg).HasColumnName("muscle_mass_kg").HasColumnType("numeric");
+		body.Property(e => e.BoneMassKg).HasColumnName("bone_mass_kg").HasColumnType("numeric");
+		body.Property(e => e.ProteinPercent).HasColumnName("protein_percent").HasColumnType("numeric");
+		body.Property(e => e.BmrKcal).HasColumnName("bmr_kcal").HasColumnType("numeric");
+		body.Property(e => e.MetabolicAge).HasColumnName("metabolic_age").HasColumnType("numeric");
+		body.Property(e => e.NeckCm).HasColumnName("neck_cm").HasColumnType("numeric");
+		body.Property(e => e.ShoulderCm).HasColumnName("shoulder_cm").HasColumnType("numeric");
+		body.Property(e => e.ChestCm).HasColumnName("chest_cm").HasColumnType("numeric");
+		body.Property(e => e.WaistCm).HasColumnName("waist_cm").HasColumnType("numeric");
+		body.Property(e => e.AbdomenCm).HasColumnName("abdomen_cm").HasColumnType("numeric");
+		body.Property(e => e.HipCm).HasColumnName("hip_cm").HasColumnType("numeric");
+		body.Property(e => e.BicepsLeftCm).HasColumnName("biceps_left_cm").HasColumnType("numeric");
+		body.Property(e => e.BicepsRightCm).HasColumnName("biceps_right_cm").HasColumnType("numeric");
+		body.Property(e => e.ThighLeftCm).HasColumnName("thigh_left_cm").HasColumnType("numeric");
+		body.Property(e => e.ThighRightCm).HasColumnName("thigh_right_cm").HasColumnType("numeric");
+		body.Property(e => e.CalfLeftCm).HasColumnName("calf_left_cm").HasColumnType("numeric");
+		body.Property(e => e.CalfRightCm).HasColumnName("calf_right_cm").HasColumnType("numeric");
+		body.Property(e => e.WaistHipRatio).HasColumnName("waist_hip_ratio").HasColumnType("numeric");
+		body.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
+		body.Property(e => e.ProjectedAt).HasColumnName("projected_at");
 	}
 }

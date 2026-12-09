@@ -11,7 +11,7 @@ public sealed class FitIndexUploadEntity
 	/// <summary>Gets or sets the file kind: <c>scale</c> or <c>tape</c>.</summary>
 	public required string Kind { get; set; }
 
-	/// <summary>Gets or sets the file name as uploaded, without a path.</summary>
+	/// <summary>Gets or sets the neutral name <c>&lt;kind&gt;-&lt;first 12 hex of sha256&gt;.csv</c>; the uploaded name carries a real name and is never stored (DATA-MODEL.md §2).</summary>
 	public required string Filename { get; set; }
 
 	/// <summary>Gets or sets the CSV text, verbatim including a leading UTF-8 BOM. Note for the seeder: <c>File.ReadAllText</c> strips the BOM, so read the bytes and decode without dropping it.</summary>

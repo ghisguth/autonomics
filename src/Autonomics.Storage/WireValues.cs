@@ -7,7 +7,7 @@ using Autonomics.Models;
 namespace Autonomics.Storage;
 
 /// <summary>
-/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c> and <c>hr_zone_profiles.method</c> for each enum value. The database keeps
+/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c>, <c>hr_zone_profiles.method</c> and <c>body_measurements.kind</c> for each enum value. The database keeps
 /// snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
 /// </summary>
 public static class WireValues
@@ -35,6 +35,12 @@ public static class WireValues
 		[HrZoneMethod.Garmin] = "garmin",
 	};
 
+	private static readonly Dictionary<FitIndexKind, string> FitIndexKinds = new()
+	{
+		[FitIndexKind.Scale] = "scale",
+		[FitIndexKind.Tape] = "tape",
+	};
+
 	/// <summary>Returns the stored text of a trigger.</summary>
 	/// <param name="trigger">The trigger.</param>
 	/// <returns>The column value.</returns>
@@ -50,6 +56,11 @@ public static class WireValues
 	/// <returns>The column value.</returns>
 	public static string ToText(HrZoneMethod method) => Methods[method];
 
+	/// <summary>Returns the stored text of a FitIndex file kind.</summary>
+	/// <param name="kind">The kind.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(FitIndexKind kind) => FitIndexKinds[kind];
+
 	/// <summary>Parses a stored trigger.</summary>
 	/// <param name="text">The column value.</param>
 	/// <returns>The trigger.</returns>
@@ -64,6 +75,11 @@ public static class WireValues
 	/// <param name="text">The column value.</param>
 	/// <returns>The method.</returns>
 	public static HrZoneMethod ParseHrZoneMethod(string text) => Parse(Methods, text, "hr_zone_profiles.method");
+
+	/// <summary>Parses a stored FitIndex file kind.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The kind.</returns>
+	public static FitIndexKind ParseFitIndexKind(string text) => Parse(FitIndexKinds, text, "fitindex_uploads.kind");
 
 	private static TEnum Parse<TEnum>(Dictionary<TEnum, string> map, string text, string column)
 		where TEnum : struct, Enum

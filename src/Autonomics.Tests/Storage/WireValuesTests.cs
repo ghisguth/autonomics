@@ -30,4 +30,25 @@ public sealed class WireValuesTests
 		// Arrange / Act / Assert
 		Should.Throw<InvalidOperationException>(() => WireValues.ParseHrZoneMethod("percentMax"));
 	}
+
+	[Theory]
+	[InlineData(FitIndexKind.Scale, "scale")]
+	[InlineData(FitIndexKind.Tape, "tape")]
+	public void FitIndexKindShouldMapToTheTextTheMigrationAllows(FitIndexKind kind, string text)
+	{
+		// Arrange / Act
+		var stored = WireValues.ToText(kind);
+		var parsed = WireValues.ParseFitIndexKind(text);
+
+		// Assert
+		stored.ShouldBe(text);
+		parsed.ShouldBe(kind);
+	}
+
+	[Fact]
+	public void UnknownFitIndexKindTextShouldThrow()
+	{
+		// Arrange / Act / Assert
+		Should.Throw<InvalidOperationException>(() => WireValues.ParseFitIndexKind("Scale"));
+	}
 }
