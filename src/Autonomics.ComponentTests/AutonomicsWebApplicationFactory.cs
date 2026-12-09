@@ -95,6 +95,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IDbContextFactory<AutonomicsDbContext>>();
 				services.RemoveAll<IRollupStore>();
 				services.RemoveAll<IRunComparisonStore>();
+				services.RemoveAll<IStrengthStore>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
 				services.RemoveAll<IProjection>();

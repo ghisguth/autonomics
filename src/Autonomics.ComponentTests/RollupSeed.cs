@@ -35,6 +35,27 @@ internal static class RollupSeed
 		await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 	}
 
+	public static async Task AddStrengthSetsAsync(AutonomicsWebApplicationFactory factory, params StrengthSetEntity[] rows)
+	{
+		await using var context = await CreateContextAsync(factory);
+		await context.StrengthSets.AddRangeAsync(rows, TestContext.Current.CancellationToken);
+		await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+	}
+
+	public static StrengthSetEntity StrengthSet(ActivityEntity activity, int ordinal, string exercise, decimal? maxWeightKg, decimal? volumeKg, int? sets = null, int? reps = null, string? category = "SQUAT") => new()
+	{
+		ActivityId = activity.ActivityId,
+		Ordinal = ordinal,
+		Exercise = exercise,
+		Category = category,
+		MaxWeightKg = maxWeightKg,
+		VolumeKg = volumeKg,
+		Sets = sets,
+		Reps = reps,
+		ProjectorVersion = 3,
+		ProjectedAt = ProjectedAt,
+	};
+
 	public static async Task AddBodyAsync(AutonomicsWebApplicationFactory factory, params BodyMeasurementEntity[] rows)
 	{
 		await using var context = await CreateContextAsync(factory);

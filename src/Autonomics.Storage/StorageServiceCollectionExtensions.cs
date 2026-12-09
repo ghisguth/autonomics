@@ -62,6 +62,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton<ISettingsStore, SettingsStore>();
 			services.AddSingleton<IRollupStore, RollupStore>();
 			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
+			services.AddSingleton<IStrengthStore, StrengthStore>();
 		}
 
 		if (blobs is not null)
