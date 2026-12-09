@@ -30,6 +30,12 @@ and prints the LetUsCook target to run when one is missing.
 `migration`, `verify` (end-to-end Job). Every sub-config has a `prod` profile activated by the kube-context
 `production` that swaps in the `-prod` manifests and turns on push.
 
+Host directories on prodserver are never made by hand: the PV (`/data/k3s-pv/autonomics-postgres`) and the backup volume
+(`/data/k3s-pv/autonomics-backups`) are `hostPath` with `type: DirectoryOrCreate`, so the kubelet (root) creates them
+on the first mount; your user cannot `mkdir` under the root-owned `/data/k3s-pv`. Postgres then chowns its data
+directory to uid 999 with mode 700, which the host lists as `dnsmasq` (as for `default-postgres`). The PV and PVC
+come from `make initialize-storage-prod` (profile `storage-volume`, part of `make initialize-prod`).
+
 `deploy/scripts/deploy.sh <context> [prod]` is the pipeline behind `make deploy` / `make deploy-prod`:
 1. `skaffold build` (app, migration, e2e images);
 2. unit + component tests (`dotnet test`), blocking;
