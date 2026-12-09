@@ -212,6 +212,27 @@ class SamplesTest(CtxCase):
         self.assertNotIn(REAL_NAME, found[0][4] + found[0][2])
         self.assertIn("<key>.deviceId", found[0][4])
 
+    def test_a_one_word_key_matching_a_redact_rule_is_not_shown(self):
+        self.write("resources/redact.json", json.dumps([["Zorbel", "a name"]]))
+        for payload in ({"Zorbel": {"deviceId": int(REAL_ID)}}, {"Zorbel": "x"}):
+            found = self.findings_of(payload)
+            self.assertTrue(found)
+            self.assertNotIn("Zorbel", " ".join(f[4] + f[2] for f in found))
+
+    def test_ds_store_is_ignored_and_other_dotfiles_are_not(self):
+        root = os.path.join(self.repo, "resources", "samples")
+        self.write("resources/samples/.DS_Store", "x")
+        self.assertEqual(check.sample_findings(root, []), [])
+        self.write("resources/samples/.hidden", "x")
+        self.assertEqual(len(check.sample_findings(root, [])), 1)
+
+    def test_a_symlink_is_refused(self):
+        root = os.path.join(self.repo, "resources", "samples", "garmin", "metrics")
+        self.put({"a": 1})
+        os.symlink(os.path.join(root, "summary", "2026-01-02.json"), os.path.join(root, "user_profile.json"))
+        found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+        self.assertEqual([f[0] for f in found], ["garmin/metrics/user_profile.json"])
+
     def test_name_key_fails(self):
         for key in ("ownerFullName", "displayName", "locationName", "postalCode", "deviceName", "description"):
             self.assert_flagged({"a": {key: REAL_NAME}}, "name", REAL_NAME)

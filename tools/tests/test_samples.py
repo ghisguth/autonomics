@@ -162,7 +162,8 @@ class SelectionTest(SamplesCase):
 
     def test_stdout_lists_day_counts_and_synthetic_activity_ids(self):
         lines = "\n".join(self.run_samples())
-        self.assertIn("daily payloads", lines)
+        counts = re.findall(r"^\s+(daily payloads|profiles|activity meta)\s+(\d+)$", lines, re.MULTILINE)
+        self.assertEqual(counts, [("daily payloads", "3"), ("profiles", "3"), ("activity meta", "2")])
         self.assertEqual(len(re.findall(r"activity (\d+) (\w+)", lines)), 2)
         for real in (USER, DEVICE, RUN, STRENGTH, SERIAL, NAME, PLACE):
             self.assertNotIn(real, lines)
@@ -240,6 +241,13 @@ class ScrubTest(SamplesCase):
         with self.assertRaises(data_archive.RefusedError):
             self.run_samples()
 
+    def test_a_number_under_a_time_key_equal_to_an_id_is_kept(self):
+        write(self.source, "garmin/metrics/summary/%s.json" % DAY, {"startTimeLocal": int(DEVICE), "d": int(DEVICE)})
+        self.run_samples()
+        out = json.loads(self.outputs()["garmin/metrics/summary/%s.json" % DAY])
+        self.assertEqual(out["startTimeLocal"], int(DEVICE))
+        self.assertNotEqual(out["d"], int(DEVICE))
+
     def test_output_passes_the_check_and_two_runs_are_byte_identical(self):
         self.run_samples()
         self.assertEqual(check.sample_findings(self.out, RULES), [])
@@ -251,6 +259,11 @@ class ScrubTest(SamplesCase):
 
 
 class RefusalTest(SamplesCase):
+    def test_a_real_id_left_in_an_object_key_is_a_leak(self):
+        write(self.source, "garmin/metrics/summary/%s.json" % DAY, {"x" + DEVICE + "0": 1, "d": int(DEVICE)})
+        with self.assertRaises(data_archive.RefusedError):
+            self.run_samples()
+
     def prior(self):
         """Put a marker file in the output folder and return the tree."""
         write(self.out, "garmin/marker.json", {"a": 1})

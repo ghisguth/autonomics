@@ -1099,9 +1099,9 @@ def text_problem(text, rules):
     return "redact" if any(p.search(text) for p, _ in rules) else None
 
 
-def sample_segment(key):
+def sample_segment(key, rules):
     """A JSON key as it may be shown in a finding: plain names only, anything else is <key>."""
-    ok = SAFE_SEGMENT.fullmatch(key) and not text_problem(key, [])
+    ok = SAFE_SEGMENT.fullmatch(key) and not text_problem(key, rules)
     return key if ok else "<key>"
 
 
@@ -1124,7 +1124,7 @@ def node_findings(node, path, key, rules):
         return scalar_findings(path, key, node, rules)
     found = []
     for name, value in node.items():
-        child = path + "." + sample_segment(name)
+        child = path + "." + sample_segment(name, rules)
         if text_problem(name, rules):
             found.append((path + ".<key>", text_problem(name, rules)))
         if BIG_NUMBER.fullmatch(name) and not SYNTHETIC_ID.fullmatch(name):
