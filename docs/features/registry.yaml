@@ -36,7 +36,7 @@ batches:
   milestone: M0
   status: open
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
-  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14]
+  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.15]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -528,4 +528,23 @@ tasks:
     curl --max-time 900) on the two sync CronJob templates. Done when: kubectl get pods -o custom-columns=QOS shows no
     BestEffort pod in autonomics/autonomics-storage after make deploy, and make check-batch is green. k8s-declarative
     skill.'
+  batch: B001
+- id: M0.15
+  milestone: M0
+  title: Docs agree on Garmin auth (DI-OAuth2), expired-auth sync result, no body logging, raw-only round-trip
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'GARMIN.md already describes DI-OAuth2 tokens and the login spike (M2.1), but PROJECT.md F-202 (''a port of garth''),
+    ROADMAP.md M2 scope, API.md (/api/auth/garmin/mfa ''OAuth1 -> OAuth2''), ARCHITECTURE.md section on re-auth and DATA-MODEL.md
+    garmin_auth_state (oauth1_token/secret columns) still say OAuth1 -> OAuth2. Align them: DI-OAuth2 access/refresh,
+    a pluggable initial-login provider decided by the spike, and a manual token-import fallback in the re-auth modal as
+    an option for the spike to decide. Also write down: (a) API.md: POST /api/internal/sync/garmin answers 202 {status:
+    skipped_auth_expired} when Garmin auth is not Connected, so expired tokens never fail the CronJob Jobs; 401 stays
+    for a bad internal token; (b) GARMIN.md + ARCHITECTURE.md: request bodies of /api/auth/garmin/** are never logged
+    (no HTTP body logging, no password/MFA code in traces), and there is no HTTP route (websecure only); (c) DATA-MODEL.md
+    section 6: db-sync/blob-sync round-trip only the raw landing layer, never derived projections. Prose only; the blueprint
+    under docs/ideas/ stays verbatim. M2.3''s registry title still says OAuth1 -> OAuth2: note it in the report for the
+    review to retitle.'
   batch: B001
