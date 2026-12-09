@@ -645,7 +645,7 @@ tasks:
   title: Port LetUsCook's f428.py console UX into arg.py (status, status-short, next, order, show)
   tier: T2
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User, 2026-12-08: the console output is for the user (agents read the registry), and f428.py''s rendering was
     tuned by hand over months; arg.py re-implemented it from scratch and lost it. Port, do not redesign: colors per status,
@@ -658,3 +658,8 @@ tasks:
   startedAt: 2026-12-08T23:38-08:00
   brief: docs/features/briefs/M0.16.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T03:02-08:00
+  report: docs/features/reports/M0.16.md
+  commits: [d667a8a6, f5c9f318, 9cf9c41b, 2c0749de, 6e3bd4ab, '26063808', 619ad26f, 4c9c69e6, fe59a4e5, a299ab2f, c5c4c549,
+    40d0c253, 38e0d05b, 26e28fde]
+  falsifierGoSha: 6c9e87f4
