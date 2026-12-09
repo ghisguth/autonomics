@@ -479,6 +479,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T14:28-08:00
   brief: docs/features/briefs/M1.14.md
+  rejections: {tests: 1}
 - id: M1.15
   milestone: M1
   title: 'SPA: like-for-like runs'
