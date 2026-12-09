@@ -400,7 +400,7 @@ tasks:
   title: Strength progression API
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.1, M1.6, M1.8]
   notes: 'F-108. Per routine (Full Body A / B): session tonnage, per-exercise max-weight matrix, outlier-safe deltas.
     [2026-12-09 depends] added M1.8; removed - [2026-12-09 note] D1 A and D2 A answered by the user on 2026-12-09 (brief
@@ -409,6 +409,10 @@ tasks:
   startedAt: 2026-12-09T13:15-08:00
   brief: docs/features/briefs/M1.10.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T13:29-08:00
+  report: docs/features/reports/M1.10.md
+  commits: [957b1627, d98bf116, c2d97676, f383523c, d5f7c900]
+  falsifierGoSha: 6490871d
 - id: M1.11
   milestone: M1
   title: Readiness Throttle engine and API
