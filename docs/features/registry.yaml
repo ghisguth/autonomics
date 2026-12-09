@@ -39,7 +39,7 @@ batches:
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M0.11, M0.10, M1.2, M1.3,
     M1.4, M1.5, M1.6, M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M2.3,
-    M2.4, M2.5, M2.6, M2.7, M2.8, M2.9, M2.10]
+    M2.4, M2.5, M2.6, M2.7, M2.8, M2.9, M2.10, M0.17]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -692,3 +692,15 @@ tasks:
   commits: [d667a8a6, f5c9f318, 9cf9c41b, 2c0749de, 6e3bd4ab, '26063808', 619ad26f, 4c9c69e6, fe59a4e5, a299ab2f, c5c4c549,
     40d0c253, 38e0d05b, 26e28fde]
   falsifierGoSha: 6c9e87f4
+- id: M0.17
+  milestone: M0
+  title: Scrubbed FIT samples and a FIT scan in the samples check
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.8]
+  notes: 'F-006, split from M0.8 (see docs/features/briefs/M0.8.md "Proposed split"): samples.py adds scrubbed <synthetic
+    id>.zip FIT files for the M0.8 activities via a stdlib FIT walker (positions, serials, ANT ids, strings set to invalid
+    values, CRC recomputed, fixed zip timestamps); the samples check opens zips and fails on .gpx, developer fields or
+    a valid value in a denied field; a test proves HR, speed, distance, power, cadence and altitude bytes unchanged.'
+  batch: B001
