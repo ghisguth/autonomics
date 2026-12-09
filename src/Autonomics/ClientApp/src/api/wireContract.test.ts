@@ -5,6 +5,8 @@ import {
 	FITINDEX_KINDS,
 	HR_ZONE_METHODS,
 	REPROCESS_SCOPES,
+	RUN_COMPARISON_BASES,
+	RUN_COMPARISON_VERDICTS,
 	SYNC_RUN_STATUSES,
 	SYNC_TRIGGERS,
 	WORKOUT_TYPES,
@@ -19,6 +21,12 @@ import {
 	type ReprocessScope,
 	type RunClassificationRule,
 	type RunClassificationSettings,
+	type RunComparisonBasis,
+	type RunComparisonDeltaDto,
+	type RunComparisonSessionDto,
+	type RunComparisonsResponse,
+	type RunComparisonVerdict,
+	type RunWorkoutGroupDto,
 	type SettingsDto,
 	type SummaryResponse,
 	type StatusResponse,
@@ -50,37 +58,47 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 				? "HrZoneMethod"
 				: [T] extends [ReprocessScope]
 					? "ReprocessScope"
-					: [T] extends [SyncRunStatus]
-						? "SyncRunStatus"
-						: [T] extends [SyncTrigger]
-							? "SyncTrigger"
-							: [T] extends [WorkoutType]
-								? "WorkoutType"
-								: [T] extends [string]
-									? "string"
-									: [T] extends [number]
-										? "number"
-										: [T] extends [boolean]
-											? "boolean"
-											: [T] extends [ThrottleSettings]
-												? "ThrottleSettings"
-												: [T] extends [RunClassificationSettings]
-													? "RunClassificationSettings"
-													: [T] extends [TargetSettings]
-														? "TargetSettings"
-														: [T] extends [RunClassificationRule]
-															? "RunClassificationRule"
-															: [T] extends [Vo2RangeDto]
-																? "Vo2RangeDto"
-																: [T] extends [WeeklyWellnessDto]
-																	? "WeeklyWellnessDto"
-																	: [T] extends [WeeklyTrainingDto]
-																		? "WeeklyTrainingDto"
-																		: [T] extends [WeeklyBodyDto]
-																			? "WeeklyBodyDto"
-																			: [T] extends [WeeklyRollupDto]
-																				? "WeeklyRollupDto"
-																				: never;
+					: [T] extends [RunComparisonBasis]
+						? "RunComparisonBasis"
+						: [T] extends [RunComparisonVerdict]
+							? "RunComparisonVerdict"
+							: [T] extends [SyncRunStatus]
+								? "SyncRunStatus"
+								: [T] extends [SyncTrigger]
+									? "SyncTrigger"
+									: [T] extends [WorkoutType]
+										? "WorkoutType"
+										: [T] extends [string]
+											? "string"
+											: [T] extends [number]
+												? "number"
+												: [T] extends [boolean]
+													? "boolean"
+													: [T] extends [ThrottleSettings]
+														? "ThrottleSettings"
+														: [T] extends [RunClassificationSettings]
+															? "RunClassificationSettings"
+															: [T] extends [TargetSettings]
+																? "TargetSettings"
+																: [T] extends [RunClassificationRule]
+																	? "RunClassificationRule"
+																	: [T] extends [Vo2RangeDto]
+																		? "Vo2RangeDto"
+																		: [T] extends [WeeklyWellnessDto]
+																			? "WeeklyWellnessDto"
+																			: [T] extends [WeeklyTrainingDto]
+																				? "WeeklyTrainingDto"
+																				: [T] extends [WeeklyBodyDto]
+																					? "WeeklyBodyDto"
+																					: [T] extends [WeeklyRollupDto]
+																						? "WeeklyRollupDto"
+																						: [T] extends [RunComparisonSessionDto]
+																							? "RunComparisonSessionDto"
+																							: [T] extends [RunComparisonDeltaDto]
+																								? "RunComparisonDeltaDto"
+																								: [T] extends [RunWorkoutGroupDto]
+																									? "RunWorkoutGroupDto"
+																									: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -91,6 +109,8 @@ const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 	FitIndexKind: FITINDEX_KINDS,
 	HrZoneMethod: HR_ZONE_METHODS,
 	ReprocessScope: REPROCESS_SCOPES,
+	RunComparisonBasis: RUN_COMPARISON_BASES,
+	RunComparisonVerdict: RUN_COMPARISON_VERDICTS,
 	SyncRunStatus: SYNC_RUN_STATUSES,
 	SyncTrigger: SYNC_TRIGGERS,
 	WorkoutType: WORKOUT_TYPES,
@@ -301,6 +321,61 @@ const weeklyResponse: Descriptor<WeeklyResponse> = {
 	weeks: "WeeklyRollupDto[]",
 };
 
+const runComparisonSessionDto: Descriptor<RunComparisonSessionDto> = {
+	activityId: "number",
+	date: "string",
+	typeKey: "string | null",
+	workoutRule: "string | null",
+	hrSource: "string",
+	distanceKm: "number | null",
+	durationS: "number | null",
+	avgPaceSPerKm: "number | null",
+	fastest1kS: "number | null",
+	fastest5kS: "number | null",
+	avgHrBpm: "number | null",
+	maxHrBpm: "number | null",
+	z4Min: "number | null",
+	avgRespiration: "number | null",
+	avgPowerW: "number | null",
+	wPerBpm: "number | null",
+	decouplingPercent: "number | null",
+	trainingLoad: "number | null",
+};
+
+const runComparisonDeltaDto: Descriptor<RunComparisonDeltaDto> = {
+	windowSize: "number",
+	firstFrom: "string",
+	firstTo: "string",
+	lastFrom: "string",
+	lastTo: "string",
+	avgPaceSPerKm: "number | null",
+	fastest1kS: "number | null",
+	fastest5kS: "number | null",
+	avgHrBpm: "number | null",
+	maxHrBpm: "number | null",
+	z4Min: "number | null",
+	avgRespiration: "number | null",
+	avgPowerW: "number | null",
+	wPerBpm: "number | null",
+	trainingLoad: "number | null",
+};
+
+const runWorkoutGroupDto: Descriptor<RunWorkoutGroupDto> = {
+	workoutType: "WorkoutType",
+	basis: "RunComparisonBasis",
+	sessions: "RunComparisonSessionDto[]",
+	deltas: "RunComparisonDeltaDto | null",
+	verdict: "RunComparisonVerdict",
+	verdictSummary: "string | null",
+};
+
+const runComparisonsResponse: Descriptor<RunComparisonsResponse> = {
+	from: "string",
+	to: "string",
+	totalRuns: "number",
+	groups: "RunWorkoutGroupDto[]",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
 	FitIndexUploadResponse: fitIndexUploadResponse,
 	HrZoneProfileDto: hrZoneProfileDto,
@@ -309,6 +384,10 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	ReprocessResponse: reprocessResponse,
 	RunClassificationRule: runClassificationRule,
 	RunClassificationSettings: runClassificationSettings,
+	RunComparisonDeltaDto: runComparisonDeltaDto,
+	RunComparisonSessionDto: runComparisonSessionDto,
+	RunComparisonsResponse: runComparisonsResponse,
+	RunWorkoutGroupDto: runWorkoutGroupDto,
 	SettingsDto: settingsDto,
 	StatusResponse: statusResponse,
 	SummaryResponse: summaryResponse,

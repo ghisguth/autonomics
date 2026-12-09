@@ -14,6 +14,12 @@ export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 export const REPROCESS_SCOPES = ["daily", "body", "activities"] as const;
 export type ReprocessScope = (typeof REPROCESS_SCOPES)[number];
 
+export const RUN_COMPARISON_BASES = ["peak", "steadyState"] as const;
+export type RunComparisonBasis = (typeof RUN_COMPARISON_BASES)[number];
+
+export const RUN_COMPARISON_VERDICTS = ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"] as const;
+export type RunComparisonVerdict = (typeof RUN_COMPARISON_VERDICTS)[number];
+
 export const SYNC_RUN_STATUSES = ["running", "succeeded", "failed", "skipped", "stub"] as const;
 export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];
 
@@ -230,4 +236,59 @@ export interface WeeklyResponse {
 	from: string;
 	to: string;
 	weeks: WeeklyRollupDto[];
+}
+
+export interface RunComparisonSessionDto {
+	activityId: number;
+	date: string;
+	typeKey: string | null;
+	workoutRule: string | null;
+	hrSource: string;
+	distanceKm: number | null;
+	durationS: number | null;
+	avgPaceSPerKm: number | null;
+	fastest1kS: number | null;
+	fastest5kS: number | null;
+	avgHrBpm: number | null;
+	maxHrBpm: number | null;
+	z4Min: number | null;
+	avgRespiration: number | null;
+	avgPowerW: number | null;
+	wPerBpm: number | null;
+	decouplingPercent: number | null;
+	trainingLoad: number | null;
+}
+
+export interface RunComparisonDeltaDto {
+	windowSize: number;
+	firstFrom: string;
+	firstTo: string;
+	lastFrom: string;
+	lastTo: string;
+	avgPaceSPerKm: number | null;
+	fastest1kS: number | null;
+	fastest5kS: number | null;
+	avgHrBpm: number | null;
+	maxHrBpm: number | null;
+	z4Min: number | null;
+	avgRespiration: number | null;
+	avgPowerW: number | null;
+	wPerBpm: number | null;
+	trainingLoad: number | null;
+}
+
+export interface RunWorkoutGroupDto {
+	workoutType: WorkoutType;
+	basis: RunComparisonBasis;
+	sessions: RunComparisonSessionDto[];
+	deltas: RunComparisonDeltaDto | null;
+	verdict: RunComparisonVerdict;
+	verdictSummary: string | null;
+}
+
+export interface RunComparisonsResponse {
+	from: string;
+	to: string;
+	totalRuns: number;
+	groups: RunWorkoutGroupDto[];
 }

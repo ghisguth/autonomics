@@ -4,6 +4,8 @@
     "FitIndexKind": ["scale", "tape"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
     "ReprocessScope": ["daily", "body", "activities"],
+    "RunComparisonBasis": ["peak", "steadyState"],
+    "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
@@ -72,6 +74,57 @@
     },
     "RunClassificationSettings": {
       "rules": "RunClassificationRule[]"
+    },
+    "RunComparisonDeltaDto": {
+      "windowSize": "number",
+      "firstFrom": "string",
+      "firstTo": "string",
+      "lastFrom": "string",
+      "lastTo": "string",
+      "avgPaceSPerKm": "number | null",
+      "fastest1kS": "number | null",
+      "fastest5kS": "number | null",
+      "avgHrBpm": "number | null",
+      "maxHrBpm": "number | null",
+      "z4Min": "number | null",
+      "avgRespiration": "number | null",
+      "avgPowerW": "number | null",
+      "wPerBpm": "number | null",
+      "trainingLoad": "number | null"
+    },
+    "RunComparisonSessionDto": {
+      "activityId": "number",
+      "date": "string",
+      "typeKey": "string | null",
+      "workoutRule": "string | null",
+      "hrSource": "string",
+      "distanceKm": "number | null",
+      "durationS": "number | null",
+      "avgPaceSPerKm": "number | null",
+      "fastest1kS": "number | null",
+      "fastest5kS": "number | null",
+      "avgHrBpm": "number | null",
+      "maxHrBpm": "number | null",
+      "z4Min": "number | null",
+      "avgRespiration": "number | null",
+      "avgPowerW": "number | null",
+      "wPerBpm": "number | null",
+      "decouplingPercent": "number | null",
+      "trainingLoad": "number | null"
+    },
+    "RunComparisonsResponse": {
+      "from": "string",
+      "to": "string",
+      "totalRuns": "number",
+      "groups": "RunWorkoutGroupDto[]"
+    },
+    "RunWorkoutGroupDto": {
+      "workoutType": "WorkoutType",
+      "basis": "RunComparisonBasis",
+      "sessions": "RunComparisonSessionDto[]",
+      "deltas": "RunComparisonDeltaDto | null",
+      "verdict": "RunComparisonVerdict",
+      "verdictSummary": "string | null"
     },
     "SettingsDto": {
       "throttle": "ThrottleSettings",
