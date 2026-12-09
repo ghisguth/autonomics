@@ -19,5 +19,5 @@ check "/" 200
 check "/api/status" 200
 check "/readyz" 200
 check "/swagger/v1" 200
-check "/api/internal/sync/garmin" 405
+check "/api/internal/sync/garmin" 401   # the token guard answers before routing
 exit $fail
