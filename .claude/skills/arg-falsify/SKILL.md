@@ -19,7 +19,7 @@ context. Read the brief, the diff, and the code around the diff; do not survey t
 You never edit tracked files, never commit, never deploy, never run `make check-task` or `make check-batch` (the
 implementer runs them after you), and never call a real external API (only `tools/Autonomics.MockGarmin`). Mutations
 of tracked files are made in your worktree `/tmp/autonomics/<checkout>/worktrees/falsify` (create it with
-`git worktree add --detach … HEAD` on the first round, `git -C … checkout --detach <sha>` on later rounds; keep it
+`git worktree add --detach … HEAD` when it does not exist, otherwise `git -C … checkout --detach <sha>`; keep it
 between rounds so builds stay warm; `<checkout>` is `basename "$(git rev-parse --show-toplevel)"`).
 
 ## 2. CODE pass (T2): is the code right and clean?

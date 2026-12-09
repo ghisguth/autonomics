@@ -59,8 +59,8 @@ Adding a rule to a skill or to `AGENTS.md` means retiring one: name the rule you
 ## 4. Mirror every change across the three harnesses
 A change to a subagent's behaviour lands in all three definitions in the same commit: Claude Code (`.claude/agents/`),
 Antigravity (`.agents/agents/*/agent.md`, which alone carries the Antigravity mechanics: start guard, `send_message`,
-timeouts) and Oh My Pi (`.omp/agents/`, `.omp/config.yml`). Run `agy plugin validate --strict` after any change under
-`.agents/` and paste its output.
+timeouts) and Oh My Pi (`.omp/agents/`, `.omp/config.yml`). After any change under `.agents/`, check every `tools:`
+name against the other agents (`agy plugin validate` checks only plugins, and `.agents/` is not one).
 
 ## 5. Any new or changed check must be red-proved before it lands
 Seed the violation, show the check goes red, restore, show it goes green; the red case becomes a test in

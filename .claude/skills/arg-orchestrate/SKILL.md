@@ -16,6 +16,18 @@ subagent a complete input, check what it hands back, and report the truth. The r
   in this conversation, run `make start-batch` (it takes the proposal); otherwise print `make next` and stop — the
   user chooses a batch, you do not. `make start-batch` records the batch base, writes
   `docs/features/batches/<B>.md` (the plan) and commits `batch(<B>): opened`.
+- **The user's word on scope is the approval.** When the user asks to change the batch or a row, do it at once with
+  the registry commands and say what you did; never answer that "the rules forbid" it:
+  - bring existing tasks in, from any milestone: `tools/arg.py batch-add <IDS>` (`--next` to run them first); take
+    not-started ones out: `tools/arg.py batch-remove <IDS>`; the batch cap counts only tasks not yet settled;
+  - a blocked task whose questions are answered: write the answers into its brief's Decisions section, then
+    `tools/arg.py unblock <ID> --why '<answered>'`;
+  - dependencies and notes: `tools/arg.py depends <ID> --add/--remove <IDS>`, `tools/arg.py note <ID> '<text>'`.
+  Only when no command exists for what the user asks, say so in one line and ask whether to hand-edit
+  `registry.yaml` (then `tools/arg.py check`) or to have the tool extended; do not lecture about the process.
+- Milestones run one at a time (`done`, one `open`, then `planned`); a batch belongs to the open milestone and may
+  pull tasks from any later one. A dependency that is `done` or `cancelled` no longer holds a task back; a brief whose
+  task depended on a cancelled one says whether the task still needs what the cancelled task would have provided.
 - **Fix items** given by the user ("you implemented X; fix issues 1..N"): give each a row first,
   `.venv/bin/python tools/arg.py add --milestone <M> --kind fix --tier <T0|T1|T2> --title '<issue>' --batch <B>`, and
   write its brief yourself to `docs/features/briefs/<ID>.md`: the issue text, the commit that introduced the code at
@@ -24,10 +36,12 @@ subagent a complete input, check what it hands back, and report the truth. The r
   - **T0, prose docs and comments only**: no code, nothing under `.agents/`, `.claude/` or `.omp/`, no config.
   - **T1, small fix or small, mechanical harness edit**: at most two files outside tests and docs, no contract,
     schema, route or flag change; the issue already names the file:line and its Done-when. A harness edit under
-    `.agents/` puts `agy plugin validate --strict` in Done-when. The tier is a guess the gates check: a wrong one costs
-    a re-run, never a missed defect.
+    `.agents/` lists in Done-when that every `tools:` name already appears in another `.agents/agents/*/agent.md` (agy
+    has no validator for a folder that is not a plugin). The tier is a guess the gates check: a wrong one costs a
+    re-run, never a missed defect.
   - **T2, everything else**, or any doubt.
-  Consecutive T0/T1 fix tasks of the batch form a **group** of up to 4 per implementer run. Never group T2 tasks.
+  Consecutive T0/T1 tasks of the batch (kind fix, docs, infra or process) form a **group** of up to 4 per implementer
+  run. Never group T2 or feature tasks.
 - Show the plan (the batch file), then start at once. Do not ask for approval unless a task needs a decision.
 
 ## 1. Per task (or group), strictly in the batch order
@@ -67,8 +81,8 @@ arrives):
   `TypeName: "arg-brief"`, `"arg-implement"` or `"arg-review"` (or `send_message` to an idle implementer's
   `conversationId` on a retry), then end the turn until the `send_message` hand-back of at most 10 lines arrives.
   The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
-- OMP: the `task` tool with `agent: "arg-implement"` (briefs and the review: `agent: "task"` told to read
-  `skill://arg-brief` or `skill://arg-review`). OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
+- OMP: the `task` tool with `agent: "arg-implement"`, and `agent: "arg-review"` for the review (briefs: `agent: "task"`
+  told to read `skill://arg-brief`). OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
   one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
   is being written). Never two agents that write files or commit at the same time, and never let a subagent spawn its
   own subagents (the falsifier under the implementer is the one exception).
@@ -79,7 +93,9 @@ Every subagent prompt is complete on its own: `<repo>`, the task id, the tier, t
 
 ## 2. End of batch
 1. Run `make check-batch >docs/features/batches/<B>-check-batch.log 2>&1` once (about 10 minutes, deploys to Rancher
-   Desktop: long timeout or background, never polled; on Antigravity pass `NotificationTimeoutSeconds: 1800`). Red:
+   Desktop: long timeout or background, never polled; on Antigravity pass `NotificationTimeoutSeconds: 1800`, call
+   `manage_task(Action="status")` once only if woken by the timeout, and if it is still running end the turn and wait
+   again; never start a second `make check-batch`). Red:
    file the failure as a fix task in this batch and run it like any other, then run `make check-batch` again.
 2. Spawn one `arg-review` subagent with `<repo>` and the batch id. It writes `docs/features/batches/<B>.review.md`
    (findings filed as tasks, the proposed next batch, the verdict).

@@ -12,6 +12,7 @@ tools:
   - run_command
   - manage_task
   - write_file
+  - edit_file
   - send_message
 skills:
   - skills/arg-falsify

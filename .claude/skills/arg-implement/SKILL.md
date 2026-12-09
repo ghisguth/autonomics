@@ -16,16 +16,19 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
   - **T0, prose docs and comments only**: no `.cs`/`.ts`/`.tsx`/`.py`/`.sql`/`.yaml` change, nothing under
     `.agents/`, `.claude/`, `.omp/`, no JSON/TOML/Makefile/csproj config. Steps 0, 1, 3, 4, 7 and 8. No falsifier.
   - **T1, small fix or small, mechanical harness edit** (`.agents/`, `.claude/`, `.omp/`; put
-    `agy plugin validate --strict` in Done-when for `.agents/` changes): every step; step 6 is the **TASK pass only**.
+    for `.agents/` changes, Done-when checks every `tools:` name against the other agents): every step; step 6 is the
+    **TASK pass only**.
   - **T2, spec items, workflow behaviour changes, contract or schema changes, multi-file logic**: every step; step 6
     is the **CODE and TASK passes**.
   - Every tier proves it is done itself: after `make check-task` is GREEN, run every Done-when command again at HEAD
-    and paste each command with its real output under Proof.
+    and paste each command with its real output under Proof (a number or byte-identical claim included: the command
+    that measures it, e.g. `cmp`).
   - When the work outgrows its tier (code or config in T0; in T1 a contract or schema change, a new route or flag, a
     third file outside tests and docs), stop before committing and say so in the report. Never take a lower tier than
     you were given.
-- A fix group (up to 4 consecutive T0/T1 fix tasks of the open batch): `make start-task ID=M1.7,M1.8` starts them
-  together with one BASE. Steps 1–4 run per item, in order, one commit each, with `make check` before each commit.
+- A fix group (up to 4 consecutive T0/T1 fix, docs, infra or process tasks of the open batch):
+  `make start-task ID=M1.7,M1.8` starts them together with one BASE. Steps 1–4 run per item, in order, one commit each,
+  with `make check` and the item's targeted tests before each commit.
   Step 6 is one falsifier round over the group (a TASK verdict per item); step 7 one `make check-task`; step 8 one
   report per item and `make end-task ID=M1.7,M1.8`.
 - If the brief lists **Decisions for the user**, stop and print them. You make no design calls.
@@ -55,6 +58,7 @@ Only the brief's scope. The rules that no check can enforce:
   production cluster or its database.
 - No personal data in code, tests, fixtures or logs (names, e-mail, GPS, tokens).
 - Never poll or `sleep` in a loop; run long commands once and read their output.
+- Stop every process you start (dev server, MockGarmin, `dotnet run`, port-forwards) before you hand back.
 - To look at an old commit, use `git worktree add /tmp/autonomics/<checkout>/worktrees/<name> <rev>` and remove it
   after; never `git checkout <rev>` or `git checkout -- <file>` over work in this tree.
 - A failure is "pre-existing" only if you ran the same command at BASE in such a worktree and it failed there too.
@@ -114,7 +118,9 @@ Write `docs/features/reports/<ID>.md` from `docs/features/templates/report.md`. 
 section quotes the latest round's Experiment line verbatim from `$R/falsifier.md` (`make end-task` checks the quote).
 Then `make end-task ID=<ID>`: it checks `check-task.pass` = HEAD, the stamp, the report (HEAD's sha, the quotes) and the
 Markdown/personal-data rules on the workflow files, then marks the task done and commits the report, the run dir and
-the registry as `task(<ID>): done`. Hand back to the parent at most 10 lines: commits, gate status, report path.
+the registry as `task(<ID>): done`. Then remove the falsifier's worktree so the next task starts clean:
+`git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify` (ignore "not a working tree"). Hand back to
+the parent at most 10 lines: commits, gate status, report path.
 
 ```markdown
 # <ID>: <title> — GO

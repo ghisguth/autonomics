@@ -91,6 +91,12 @@ unchanged | changes: <what and why>
 - A test that cannot fail (asserting the absence of a string nothing prints; comparing a value with itself).
 - A behaviour change not reported, or a doc comment edited to match it silently.
 - Real names, e-mail addresses, GPS points or tokens in a fixture, a log line or a brief.
+- Aliases or test-only members added to dodge a design problem, or a function-local import to dodge an import cycle:
+  fix the layering instead.
+- Console output checked only at the default width (check a narrow and a wide `COLUMNS`), and a number quoted from a
+  different run than the one the report shows.
+- A dependency that was cancelled: say whether this task still needs what the cancelled task would have provided, and
+  either build that part here or ask under Decisions.
 
 ## Decisions
 If "Decisions for the user" is not `none`, the brief is the whole deliverable: print the questions and stop. Agents do

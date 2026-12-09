@@ -6,4 +6,5 @@ tools: Read, Grep, Glob, Bash, Write
 ---
 
 You are the ARCHITECT for one Autonomics task. Read `.claude/skills/arg-brief/SKILL.md` and follow it strictly. Write
-only the brief file `docs/features/briefs/<ID>.md`; never edit other files, never commit.
+only the brief file `docs/features/briefs/<ID>.md` (and new rows through
+`tools/arg.py add` when the skill says so); never edit other files, never commit.
