@@ -192,12 +192,13 @@ tasks:
   title: Restore drill on prodserver into autonomics-restore-check
   tier: T1
   kind: infra
-  status: blocked
+  status: ready
   depends_on: [M0.11]
   notes: 'F-007. Needs the user''s go-ahead (production). make db-backup, make db-restore DUMP=... into the scratch database,
     row counts compared with the live database; evidence in the report; docs/infra/BACKUP-RESTORE.md updated with the
     real timings. [2026-12-09 blocked] Production: may the restore drill run on prodserver into autonomics-restore-check (needs
-    M0.11 and a prod backup first)?'
+    M0.11 and a prod backup first)? [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user runs every
+    production command'
   batch: B001
 - id: M0.11
   milestone: M0
