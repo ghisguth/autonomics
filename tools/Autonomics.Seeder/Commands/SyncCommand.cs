@@ -6,7 +6,7 @@ using Autonomics.Console;
 namespace Autonomics.Seeder.Commands;
 
 /// <summary>
-/// A command whose task has not landed (<c>sync</c> and <c>blobs-sync</c>: M0.7; <c>blobs-seed</c>: M0.6). It says so
+/// A command whose task has not landed (<c>sync</c> and <c>blobs-sync</c>: M0.7). It says so
 /// and fails rather than pretending to succeed.
 /// </summary>
 public sealed class SyncCommand : ISeederCommand

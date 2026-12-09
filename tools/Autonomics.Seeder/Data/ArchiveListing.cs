@@ -7,10 +7,12 @@ namespace Autonomics.Seeder.Data;
 /// <param name="Profiles">The profile payloads.</param>
 /// <param name="Activities">The activities.</param>
 /// <param name="FitIndex">The FitIndex exports.</param>
+/// <param name="Zips">Every <c>garmin/activities/*.zip</c> path, with or without a summary and whatever its name (only <c>blobs-seed</c> reads them).</param>
 /// <param name="Problems">The display paths of every file or directory with a name or header the layout does not know.</param>
 public sealed record ArchiveListing(
 	IReadOnlyList<DailyFile> Daily,
 	IReadOnlyList<ProfileFile> Profiles,
 	IReadOnlyList<ActivityFile> Activities,
 	IReadOnlyList<FitIndexFile> FitIndex,
+	IReadOnlyList<string> Zips,
 	IReadOnlyList<string> Problems);

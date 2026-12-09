@@ -26,6 +26,11 @@ internal interface ISeedTable
 	/// <summary>Gets the SQL that merges the staged rows into the table; it takes the instant as <c>@now</c>.</summary>
 	string MergeSql { get; }
 
+	/// <summary>Gets a line to print after the table about what the archive holds, or <see langword="null"/>.</summary>
+	/// <param name="listing">The archive listing.</param>
+	/// <returns>The note, or <see langword="null"/> when there is nothing to say.</returns>
+	string? Note(ArchiveListing listing) => null;
+
 	/// <summary>Gets how many rows <see cref="StageAsync"/> will stage.</summary>
 	/// <param name="listing">The archive listing.</param>
 	/// <returns>The row count, the progress total.</returns>

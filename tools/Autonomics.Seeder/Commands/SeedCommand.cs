@@ -17,13 +17,14 @@ using Npgsql;
 namespace Autonomics.Seeder.Commands;
 
 /// <summary>
-/// <c>seed</c> (and, from task M0.6, <c>blobs-seed</c>): loads the archive into the raw tables it is given, in one
+/// <c>seed</c> and <c>blobs-seed</c>: loads the archive into the raw tables it is given, in one
 /// transaction, with counted progress and one before/after table. A dry run stages and counts the same way and never merges.
 /// </summary>
 internal sealed class SeedCommand : ISeederCommand
 {
 	private const int NameWidth = 21;
 	private const int NumberWidth = 10;
+	private const int CommandTimeoutSeconds = 600; // the blob table's COPY and merge move over 100 MB, over a port-forward in production
 
 	private readonly IReadOnlyList<ISeedTable> _tables;
 	private readonly IRichConsole _console;
@@ -88,6 +89,11 @@ internal sealed class SeedCommand : ISeederCommand
 
 		Print(results);
 		_console.WriteLine();
+		foreach (var note in _tables.Select(t => t.Note(listing)).OfType<string>())
+		{
+			_console.WriteBadge(StatusBadge.Info, note);
+		}
+
 		if (options.DryRun)
 		{
 			_console.WriteBadge(StatusBadge.DryRun, "Nothing was written.");
@@ -108,7 +114,7 @@ internal sealed class SeedCommand : ISeederCommand
 
 	private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		await using var command = new NpgsqlCommand(sql, connection);
+		await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = CommandTimeoutSeconds };
 		if (sql.Contains("@now", StringComparison.Ordinal))
 		{
 			command.Parameters.AddWithValue("now", now);
@@ -164,7 +170,7 @@ internal sealed class SeedCommand : ISeederCommand
 		long inserted;
 		long updated;
 		long unchanged;
-		await using (var classify = new NpgsqlCommand(table.ClassifySql, connection))
+		await using (var classify = new NpgsqlCommand(table.ClassifySql, connection) { CommandTimeout = CommandTimeoutSeconds })
 		await using (var reader = await classify.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
 		{
 			await reader.ReadAsync(cancellationToken).ConfigureAwait(false);

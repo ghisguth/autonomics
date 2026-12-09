@@ -25,6 +25,7 @@ public sealed class ArchiveLayout
 	private const string DateFormat = "yyyy-MM-dd";
 	private const string StartTimeFormat = "yyyy-MM-dd HH:mm:ss";
 	private const string MetaSuffix = "_meta.json";
+	private const string ZipSuffix = ".zip";
 
 	private readonly string _root;
 
@@ -73,18 +74,17 @@ public sealed class ArchiveLayout
 	public static bool TryParseActivityMetaName(string fileName, out long activityId)
 	{
 		ArgumentNullException.ThrowIfNull(fileName);
-		activityId = 0;
-		var stem = fileName.EndsWith(MetaSuffix, StringComparison.Ordinal) ? fileName[..^MetaSuffix.Length] : string.Empty;
+		return TryParseCanonicalId(fileName.EndsWith(MetaSuffix, StringComparison.Ordinal) ? fileName[..^MetaSuffix.Length] : string.Empty, out activityId);
+	}
 
-		// Canonical digits only: "042" would be the same activity as "44" in the database but not the same zip on disk.
-		if (long.TryParse(stem, NumberStyles.None, CultureInfo.InvariantCulture, out activityId)
-			&& string.Equals(stem, activityId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
-		{
-			return true;
-		}
-
-		activityId = 0;
-		return false;
+	/// <summary>Parses an activity FIT archive's file name (<c>&lt;id&gt;.zip</c>).</summary>
+	/// <param name="fileName">The file name.</param>
+	/// <param name="activityId">The activity id.</param>
+	/// <returns>Whether the name is an activity FIT archive name.</returns>
+	public static bool TryParseActivityZipName(string fileName, out long activityId)
+	{
+		ArgumentNullException.ThrowIfNull(fileName);
+		return TryParseCanonicalId(fileName.EndsWith(ZipSuffix, StringComparison.Ordinal) ? fileName[..^ZipSuffix.Length] : string.Empty, out activityId);
 	}
 
 	/// <summary>Parses an activity's <c>startTimeLocal</c> (the device's local wall clock, no zone).</summary>
@@ -130,7 +130,7 @@ public sealed class ArchiveLayout
 	/// <summary>Builds the path of an activity's FIT archive.</summary>
 	/// <param name="activityId">The Garmin activity id.</param>
 	/// <returns>The path.</returns>
-	public string ActivityZipPath(long activityId) => Path.Combine(ActivitiesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}.zip");
+	public string ActivityZipPath(long activityId) => Path.Combine(ActivitiesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}{ZipSuffix}");
 
 	/// <summary>Gets the daily payload directories, in ordinal order.</summary>
 	/// <returns>The directories; none when the metrics directory is missing.</returns>
@@ -147,7 +147,7 @@ public sealed class ArchiveLayout
 
 	/// <summary>Gets the activity FIT archives, in ordinal order.</summary>
 	/// <returns>The paths.</returns>
-	public string[] ActivityZipFiles() => Files(ActivitiesDirectory, "*.zip");
+	public string[] ActivityZipFiles() => Files(ActivitiesDirectory, $"*{ZipSuffix}");
 
 	/// <summary>Gets the FitIndex CSV files, in ordinal order.</summary>
 	/// <returns>The paths.</returns>
@@ -232,7 +232,20 @@ public sealed class ArchiveLayout
 			}
 		}
 
-		return new ArchiveListing(daily, profiles, activities, fitIndex, problems);
+		return new ArchiveListing(daily, profiles, activities, fitIndex, ActivityZipFiles(), problems);
+	}
+
+	// Canonical digits only: "042" would be the same activity as "44" in the database but not the same file on disk.
+	private static bool TryParseCanonicalId(string stem, out long activityId)
+	{
+		if (long.TryParse(stem, NumberStyles.None, CultureInfo.InvariantCulture, out activityId)
+			&& string.Equals(stem, activityId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+		{
+			return true;
+		}
+
+		activityId = 0;
+		return false;
 	}
 
 	private static string ReadHeaderLine(string path)
