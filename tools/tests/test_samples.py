@@ -1,0 +1,286 @@
+"""Tests for tools/samples.py on an invented archive: every value below is made up and built in pieces."""
+import contextlib
+import io
+import json
+import os
+import re
+import tempfile
+import unittest
+import zipfile
+
+from helpers import check, data_archive, samples
+
+USER = "71234" + "56781"
+DEVICE = "71234" + "56782"
+RUN = "71234" + "56783"
+STRENGTH = "71234" + "56784"
+OLD_RUN = "71234" + "56785"
+GPX_RUN = "71234" + "56786"
+SERIAL = "55501" + "23456"
+STAMP = 1767225600000
+SLEEP_ID = str(STAMP)
+UUID = "1b2c3d4e-" + "1111-4222-8333-" + "444455556666"
+NAME = "Ali" + "ce Smith"
+PLACE = "Spring" + "field"
+BIRTH = "1985" + "-05-05"
+SECRET = "Secret" + " Place"
+RULES = [(re.compile("Secret[ ]Place"), "a town")]
+DAY = "2026-01-02"
+ENDPOINTS = ("summary", "sleep", "training_status")
+
+
+def write(root, rel, payload):
+    """Write a JSON file under a root."""
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f)
+
+
+def write_zip(root, rel, names):
+    """Write a zip holding empty files with the given names."""
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for name in names:
+            z.writestr(name, b"x")
+
+
+def meta(activity_id, type_key, start, **extra):
+    """An invented activity meta payload."""
+    body = {"activityId": int(activity_id), "activityName": NAME + " run", "ownerFullName": NAME, "ownerId": int(USER),
+            "ownerDisplayName": NAME, "ownerProfileImageUrlLarge": "https://x.example.org/" + USER,
+            "activityUUID": {"uuid": UUID}, "deviceId": int(DEVICE), "locationName": PLACE,
+            "startLatitude": 52.5, "startLongitude": 4.25, "endLatitude": 52.6, "endLongitude": 4.35,
+            "startTimeLocal": start, "activityType": {"typeKey": type_key, "typeId": 1}, "workoutId": int(DEVICE)}
+    body.update(extra)
+    return body
+
+
+def build(root):
+    """Make the invented archive: two complete days, a partial third, five activities."""
+    for endpoint in ENDPOINTS:
+        for day in ("2026-01-01", DAY):
+            write(root, "garmin/metrics/%s/%s.json" % (endpoint, day), payload(endpoint, day))
+    write(root, "garmin/metrics/summary/2026-01-03.json", {"partial": True})
+    write(root, "garmin/metrics/user_profile.json", {"id": int(USER), "userData": {
+        "birthDate": BIRTH, "weatherLocation": {"latitude": 52.5, "longitude": 4.25, "locationName": PLACE}}})
+    write(root, "garmin/metrics/devices.json", [{"deviceId": int(DEVICE), "serialNumber": SERIAL,
+                                                 "displayName": NAME + " watch", "deviceSettingsFile": "s/" + SERIAL}])
+    write(root, "garmin/metrics/personal_records.json", [{"activityId": int(RUN), "id": 1234567, "typeId": 3}])
+    run = {"avgPower": 250.0, "distance": 6000.0}
+    activities = (
+        (RUN, "running", "2026-01-02 08:00:00", run, ("a_ACTIVITY.fit",)),
+        (STRENGTH, "strength_training", "2026-01-01 08:00:00", {"summarizedExerciseSets": [{"sets": 3}]},
+         ("b_ACTIVITY.fit",)),
+        (OLD_RUN, "running", "2025-12-01 08:00:00", run, ("c_ACTIVITY.fit",)),
+        (GPX_RUN, "running", "2026-01-02 09:00:00", run, ("d_UNKNOWN.gpx",)),
+    )
+    for activity_id, type_key, start, extra, names in activities:
+        write(root, "garmin/activities/%s_meta.json" % activity_id, meta(activity_id, type_key, start, **extra))
+        write_zip(root, "garmin/activities/%s.zip" % activity_id, names)
+    write(root, "garmin/activities/%d_meta.json" % (int(RUN) + 100),
+          meta(str(int(RUN) + 100), "running", "2026-01-02 10:00:00", avgPower=250.0, distance=3000.0))
+    write_zip(root, "garmin/activities/%d.zip" % (int(RUN) + 100), ("e_ACTIVITY.fit",))
+    write(root, "garmin/activities/%d_meta.json" % (int(RUN) + 200),
+          meta(str(int(RUN) + 200), "running", "2026-01-05 10:00:00", avgPower=250.0, distance=9000.0))
+    write_zip(root, "garmin/activities/%d.zip" % (int(RUN) + 200), ("f_ACTIVITY.fit",))
+    write(root, "garmin/tokens/oauth.json", {"token": "never read"})
+
+
+def payload(endpoint, day):
+    """An invented daily payload of an endpoint."""
+    if endpoint == "summary":
+        return {"day": day, "userProfileId": int(USER), "userDailySummaryId": int(USER), "uuid": UUID, "steps": 100,
+                "ownerDisplayName": NAME, "startLatitude": 52.5, "note": "we met in " + SECRET}
+    if endpoint == "sleep":
+        return {"dailySleepDTO": {"id": STAMP, "sleepStartTimestampGMT": STAMP, "userProfilePK": int(USER)},
+                "sleepLevels": [[STAMP, 3], [STAMP + 60000, 2]]}
+    return {"recordedDevices": [{"deviceId": int(DEVICE), "deviceName": NAME + " watch"}],
+            "map": {DEVICE: {"deviceId": int(DEVICE), "trainingStatus": 7}}}
+
+
+def read_tree(root):
+    """{relative path: bytes} of every file under a folder."""
+    found = {}
+    for base, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(base, name)
+            with open(path, "rb") as f:
+                found[os.path.relpath(path, root)] = f.read()
+    return found
+
+
+class SamplesCase(unittest.TestCase):
+    def setUp(self):
+        """An invented archive, an empty repository folder for the output and the redact rules."""
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.source = os.path.join(self.tmp.name, "source")
+        self.out = os.path.join(self.tmp.name, "out")
+        build(self.source)
+
+    def run_samples(self, date=None, rules=RULES):
+        """The stdout lines of one generate run into self.out."""
+        return samples.generate(self.source, self.out, date, rules)
+
+    def outputs(self):
+        """{relative path: bytes} of the output."""
+        return read_tree(self.out)
+
+    def text(self):
+        """All output bytes as one text."""
+        return b"\n".join(self.outputs().values()).decode("utf-8")
+
+
+class SelectionTest(SamplesCase):
+    def test_newest_complete_day_one_file_per_endpoint_and_the_profiles(self):
+        lines = self.run_samples()
+        files = sorted(self.outputs())
+        daily = [f for f in files if f.startswith("garmin/metrics/") and f.endswith(DAY + ".json")]
+        self.assertEqual(len(daily), len(ENDPOINTS))
+        self.assertFalse([f for f in files if "2026-01-01" in f or "2026-01-03" in f])
+        profiles = [f for f in files if re.fullmatch(r"garmin/metrics/[^/]+\.json", f)]
+        self.assertEqual(profiles, ["garmin/metrics/devices.json", "garmin/metrics/personal_records.json",
+                                    "garmin/metrics/user_profile.json"])
+        self.assertEqual(len(files), len(ENDPOINTS) + 3 + 2)
+        self.assertFalse([f for f in files if "tokens" in f or f.endswith(".zip")])
+        self.assertIn(DAY, lines[0])
+
+    def test_activities_are_the_newest_qualifying_run_and_strength_with_a_fit(self):
+        self.run_samples()
+        metas = sorted(f for f in self.outputs() if f.endswith("_meta.json"))
+        types = sorted(json.loads(self.outputs()[f])["activityType"]["typeKey"] for f in metas)
+        self.assertEqual(types, ["running", "strength_training"])
+        run = next(f for f in metas if "running" in self.outputs()[f].decode())
+        self.assertIn("avgPower", self.outputs()[run].decode())
+        self.assertIn("6000", self.outputs()[run].decode())
+
+    def test_stdout_lists_day_counts_and_synthetic_activity_ids(self):
+        lines = "\n".join(self.run_samples())
+        self.assertIn("daily payloads", lines)
+        self.assertEqual(len(re.findall(r"activity (\d+) (\w+)", lines)), 2)
+        for real in (USER, DEVICE, RUN, STRENGTH, SERIAL, NAME, PLACE):
+            self.assertNotIn(real, lines)
+
+    def test_date_without_every_endpoint_and_other_usage_errors(self):
+        for date in ("2026-01-03", "1999-01-01"):
+            with self.assertRaises(data_archive.UsageError):
+                self.run_samples(date)
+        with self.assertRaises(data_archive.UsageError):
+            samples.generate(os.path.join(self.tmp.name, "missing"), self.out, None, [])
+        os.remove(os.path.join(self.source, "garmin", "activities", STRENGTH + "_meta.json"))
+        with self.assertRaises(data_archive.UsageError):
+            self.run_samples()
+
+
+class ScrubTest(SamplesCase):
+    def test_inputs_hold_the_real_values_and_outputs_none_of_them(self):
+        source = b"\n".join(read_tree(self.source).values()).decode("utf-8", errors="replace")
+        real = (USER, DEVICE, RUN, STRENGTH, SERIAL, NAME, PLACE, BIRTH, UUID, SECRET, "52.5")
+        for value in real:
+            self.assertIn(value, source)
+        self.run_samples()
+        for value in real:
+            self.assertNotIn(value, self.text())
+        for rel in self.outputs():
+            for value in (USER, DEVICE, RUN, STRENGTH, SERIAL):
+                self.assertNotIn(value, rel)
+
+    def test_one_device_id_gives_one_synthetic_id_everywhere_with_the_same_digits(self):
+        self.run_samples()
+        out = self.outputs()
+        summary = json.loads(out["garmin/metrics/training_status/%s.json" % DAY])
+        devices = json.loads(out["garmin/metrics/devices.json"])
+        key = next(iter(summary["map"]))
+        synthetic = devices[0]["deviceId"]
+        self.assertEqual(str(synthetic), key)
+        self.assertEqual(summary["map"][key]["deviceId"], synthetic)
+        self.assertEqual(summary["recordedDevices"][0]["deviceId"], synthetic)
+        self.assertEqual(len(key), len(DEVICE))
+        self.assertGreater(synthetic, 2 ** 31)
+        self.assertTrue(check.SYNTHETIC_ID.fullmatch(key))
+
+    def test_names_gps_birth_date_uuid_serial_and_redact_rules_are_replaced(self):
+        self.run_samples()
+        out = self.outputs()
+        profile = json.loads(out["garmin/metrics/user_profile.json"])
+        self.assertEqual(profile["userData"]["birthDate"], "1990-01-01")
+        self.assertIsNone(profile["userData"]["weatherLocation"]["latitude"])
+        self.assertTrue(profile["userData"]["weatherLocation"]["locationName"].startswith("Sample"))
+        summary = json.loads(out["garmin/metrics/summary/%s.json" % DAY])
+        self.assertEqual(summary["uuid"], "00000000-0000-4000-8000-000000000001")
+        self.assertEqual(summary["note"], "we met in a town")
+        self.assertIsNone(summary["startLatitude"])
+        devices = json.loads(out["garmin/metrics/devices.json"])
+        self.assertTrue(check.SYNTHETIC_ID.fullmatch(devices[0]["serialNumber"]))
+        self.assertEqual(len(devices[0]["serialNumber"]), len(SERIAL))
+        self.assertNotIn(SERIAL, devices[0]["deviceSettingsFile"])
+
+    def test_an_id_equal_to_a_timestamp_leaves_the_timestamp_intact(self):
+        self.run_samples()
+        sleep = json.loads(self.outputs()["garmin/metrics/sleep/%s.json" % DAY])
+        self.assertEqual(sleep["dailySleepDTO"]["sleepStartTimestampGMT"], STAMP)
+        self.assertEqual(sleep["sleepLevels"], [[STAMP, 3], [STAMP + 60000, 2]])
+        self.assertNotEqual(sleep["dailySleepDTO"]["id"], STAMP)
+        self.assertEqual(len(str(sleep["dailySleepDTO"]["id"])), len(SLEEP_ID))
+
+    def test_output_passes_the_check_and_two_runs_are_byte_identical(self):
+        self.run_samples()
+        self.assertEqual(check.sample_findings(self.out, RULES), [])
+        first = self.outputs()
+        self.assertTrue(all(b.endswith((b"}\n", b"]\n")) for b in first.values()))
+        self.assertIn(b'\n    "', first["garmin/metrics/user_profile.json"])
+        self.run_samples()
+        self.assertEqual(self.outputs(), first)
+
+
+class RefusalTest(SamplesCase):
+    def prior(self):
+        """Put a marker file in the output folder and return the tree."""
+        write(self.out, "garmin/marker.json", {"a": 1})
+        return self.outputs()
+
+    def test_output_that_fails_the_check_is_refused_and_writes_nothing(self):
+        write(self.source, "garmin/metrics/summary/%s.json" % DAY, {"mail": "alice" + "@" + "corp.com"})
+        before = self.prior()
+        with self.assertRaises(data_archive.RefusedError) as caught:
+            self.run_samples()
+        self.assertNotIn("corp.com", str(caught.exception))
+        self.assertEqual(self.outputs(), before)
+
+    def test_a_real_id_left_in_a_longer_digit_run_is_a_leak_and_writes_nothing(self):
+        write(self.source, "garmin/metrics/summary/%s.json" % DAY, {"note": "x" + DEVICE + "0", "d": int(DEVICE)})
+        before = self.prior()
+        with self.assertRaises(data_archive.RefusedError) as caught:
+            self.run_samples()
+        self.assertNotIn(DEVICE, str(caught.exception))
+        self.assertEqual(self.outputs(), before)
+
+
+class MainTest(SamplesCase):
+    def run_main(self, *args):
+        """(exit code, stdout, stderr) of samples.main."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = samples.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_main_writes_under_the_repository_samples_folder(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(repo)
+        code, text, _ = self.run_main("--from", self.source, "--repo", repo)
+        self.assertEqual(code, 0)
+        self.assertIn(DAY, text)
+        self.assertTrue(os.path.isfile(os.path.join(repo, "resources", "samples", "garmin", "metrics",
+                                                    "devices.json")))
+
+    def test_usage_errors_exit_2_with_one_error_line(self):
+        code, text, err = self.run_main("--repo", self.tmp.name)
+        self.assertEqual((code, text), (2, ""))
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertTrue(err.startswith("error: "))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -23,7 +23,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
-.PHONY: data-import data-export db-seed blob-seed db-sync blob-sync prod-pf-check
+.PHONY: data-import data-export samples db-seed blob-seed db-sync blob-sync prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
@@ -171,6 +171,10 @@ data-import: ## Copy the POC archive's source files into data/, printing counts 
 data-export: ## Copy data/ back into the POC folder (refuses changed files and a dirty git tree there)
 ##  TO=../FitnessHealth/data  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
 	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
+
+samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, ids replaced; the check refuses the rest)
+##  FROM=data (default; ../FitnessHealth/data works too)  DATE=2026-11-18 (default: the newest complete day)
+	@$(PYTHON) tools/samples.py $(if $(FROM),--from '$(FROM)') $(if $(DATE),--date '$(DATE)')
 
 db-seed: ## Load data/ into the main database (raw tables, idempotent, before/after table)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'

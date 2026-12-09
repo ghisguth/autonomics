@@ -8,9 +8,9 @@
 - **`data/`** in this repository — the same layout, **gitignored**, the local working copy of the archive.
 - **Postgres** — the raw layer ([../architecture/DATA-MODEL.md](../architecture/DATA-MODEL.md)); the source of truth
   once sync runs (M2), backed up nightly on prodserver.
-- **`resources/samples/`** — small, scrubbed samples committed for tests and the mock (task M0.8): no names, ids that
-  identify the account, GPS points or e-mail addresses. `resources/redact.json` (gitignored) holds extra local
-  redaction rules for the PII check.
+- **`resources/samples/`** — small, scrubbed samples committed for tests and the mock: no names, ids that
+  identify the account, GPS points or e-mail addresses. `make samples` writes them (see below);
+  `resources/redact.json` (gitignored) holds extra local redaction rules for the PII check and the generator.
 
 ## The flows
 ```
@@ -21,6 +21,23 @@
   (`tools/data_archive.py`). A non-empty `data/` (ignoring `.DS_Store`) is refused (exit 2) without `FORCE=1`; `FORCE=1`
   overlays, deletes nothing and prints how many files in `data/` no longer exist in the source. Import writes
   `data/.import-manifest.json`, the sha256 of every file it copied.
+- `make samples [FROM=data DATE=YYYY-MM-DD]` — `tools/samples.py` turns one day of the archive (default `data/`; the
+  newest day every endpoint folder holds, or `DATE`) into `resources/samples/garmin/`, laid out like `data/`: one
+  payload per daily endpoint (20), the profile payloads (3) and two activity metas (the newest `running` one with power
+  and 5 km or more, the newest `strength_training` one with exercise sets, each only when its zip holds a `.fit`).
+  It prints the day, a count per kind and the synthetic activity ids; a second run is byte-identical. Scrub rules
+  (`tools/check.py`, one list for the generator and the check): GPS numbers become null; name and place keys
+  (`ownerDisplayName`, `ownerFullName`, `displayName`, `deviceName`, `activityName`, `locationName`, `description`,
+  `postalCode`, ...) become `Sample <key>`; `ownerProfileImageUrl*` null; `birthDate` `1990-01-01`; every uuid
+  `00000000-0000-4000-8000-<n>`; every id of 7+ digits (keys `id`, `pk`, `*Id`, `*PK`, `serialNumber`, and digit-only
+  object keys) a synthetic id `9`, zeros and an index of the same length (above int32, one per real id, so devices,
+  summaries and `training_status` maps still agree); ids are replaced in every other place too, except under time keys
+  and 13-digit epoch values (a sleep record id equals a timestamp). `resources/redact.json` rules are applied to every
+  key and string. Output that breaks a rule or still holds a replaced id exits 1 and writes nothing; stdout never
+  shows a real value. `make check` (check `samples`) scans every file under `resources/samples/`: only archive JSON
+  files (daily, profile, meta), only placeholders in those fields, no e-mail address, home path or redact match;
+  findings name the file and JSON path, never the value. FIT zips are a follow-up (M0.17); FitIndex CSVs are not
+  sampled.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads
   and FitIndex CSVs / FIT zips, with counted progress and a before/after table per table. Idempotent (upserts).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
