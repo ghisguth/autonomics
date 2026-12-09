@@ -23,7 +23,9 @@ public sealed class ProjectionRegistrationTests
 
 		// Assert
 		services.ShouldContain(d => d.ServiceType == typeof(IProjection) && d.ImplementationType == typeof(DailyWellnessProjection));
+		services.ShouldContain(d => d.ServiceType == typeof(IProjection) && d.ImplementationType == typeof(BodyMeasurementProjection));
 		services.ShouldContain(d => d.ServiceType == typeof(ReprocessService));
+		services.ShouldContain(d => d.ServiceType == typeof(FitIndexUploadService));
 	}
 
 	[Fact]

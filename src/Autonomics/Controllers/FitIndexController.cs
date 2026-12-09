@@ -1,0 +1,87 @@
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Analytics.Projections;
+using Autonomics.Models;
+using Autonomics.Projections;
+
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Autonomics.Controllers;
+
+/// <summary>FitIndex CSV upload (docs/architecture/API.md §5). A SPA route: no token.</summary>
+[ApiController]
+[Route("api/fitindex")]
+public sealed class FitIndexController : ControllerBase
+{
+	/// <summary>The problem <c>type</c> of a file that is not a valid FitIndex CSV.</summary>
+	public const string InvalidFileProblemType = "urn:autonomics:problem:fitindex-csv-invalid";
+
+	private const int MaxFileBytes = 5 * 1024 * 1024;
+	private const int MultipartOverheadBytes = 64 * 1024;
+
+	private readonly FitIndexUploadService? _service;
+
+	/// <summary>Initializes a new instance of the <see cref="FitIndexController"/> class.</summary>
+	/// <param name="service">The upload service, or <see langword="null"/> when no database is configured.</param>
+	public FitIndexController(FitIndexUploadService? service = null)
+	{
+		_service = service;
+	}
+
+	/// <summary>Stores a FitIndex scale or tape CSV verbatim and rebuilds <c>body_measurements</c> from every stored file.</summary>
+	/// <param name="file">The CSV, as the multipart field <c>file</c>; at most 5 MiB.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns><c>201</c> for a new file or <c>200</c> for bytes stored before, both with the upload and the rows written; <c>400</c> for a missing or invalid file; <c>413</c> over 5 MiB; <c>503</c> without a database.</returns>
+	[HttpPost("uploads")]
+	[Consumes("multipart/form-data")]
+	[RequestSizeLimit(MaxFileBytes + MultipartOverheadBytes)]
+	[RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes + MultipartOverheadBytes)]
+	[ProducesResponseType<FitIndexUploadResponse>(StatusCodes.Status201Created)]
+	[ProducesResponseType<FitIndexUploadResponse>(StatusCodes.Status200OK)]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+	public async Task<IActionResult> UploadAsync(IFormFile? file, CancellationToken cancellationToken)
+	{
+		if (_service is null)
+		{
+			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+
+		if (file is null || file.Length == 0)
+		{
+			return InvalidFile("The multipart field 'file' is missing or empty.");
+		}
+
+		if (file.Length > MaxFileBytes)
+		{
+			return Problem(title: "The file is larger than 5 MiB.", statusCode: StatusCodes.Status413PayloadTooLarge);
+		}
+
+		byte[] bytes;
+		await using (var stream = file.OpenReadStream())
+		{
+			using var buffer = new MemoryStream((int)file.Length);
+			await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+			bytes = buffer.ToArray();
+		}
+
+		FitIndexUploadResponse response;
+		try
+		{
+			response = await _service.StoreAsync(bytes, cancellationToken).ConfigureAwait(false);
+		}
+		catch (FitIndexCsvException ex)
+		{
+			return InvalidFile(ex.Message);
+		}
+
+		return response.AlreadyStored ? Ok(response) : StatusCode(StatusCodes.Status201Created, response);
+	}
+
+	private ObjectResult InvalidFile(string detail) =>
+		Problem(type: InvalidFileProblemType, title: "The file is not a valid FitIndex CSV.", detail: detail, statusCode: StatusCodes.Status400BadRequest);
+}

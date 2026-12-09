@@ -21,7 +21,9 @@ public static class ProjectionServiceCollectionExtensions
 		if (StorageServiceCollectionExtensions.ResolveConnectionString(configuration, StorageServiceCollectionExtensions.MainConnectionName, "AUTONOMICS_POSTGRES") is not null)
 		{
 			services.AddSingleton<IProjection, DailyWellnessProjection>();
+			services.AddSingleton<IProjection, BodyMeasurementProjection>();
 			services.AddSingleton<ReprocessService>();
+			services.AddSingleton<FitIndexUploadService>();
 		}
 
 		return services;

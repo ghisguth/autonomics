@@ -168,8 +168,9 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 
 		// Assert
 		newer.StatusCode.ShouldBe(HttpStatusCode.Created);
-		var newerId = (await ReadAsync(newer))["uploadId"]!.GetValue<long>();
-		(await ReadAsync(newer))["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(2);
+		var newerJson = await ReadAsync(newer);
+		var newerId = newerJson["uploadId"]!.GetValue<long>();
+		newerJson["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(2);
 		var rows = await ReadRowsAsync(connection);
 		rows.Select(r => (r.MeasuredLocal, r.WeightKg, r.UploadId)).ShouldBe([(At(2026, 3, 1, 7, 10), 82.5m, newerId), (At(2026, 3, 2, 7, 5), 80.5m, newerId)]);
 		(await ReadUploadsAsync(connection)).Count.ShouldBe(2);

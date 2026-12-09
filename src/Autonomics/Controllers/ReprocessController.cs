@@ -57,7 +57,7 @@ public sealed class ReprocessController : ControllerBase
 		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
 		if (request.Scope is { } scope && !Enum.IsDefined(scope))
 		{
-			errors["scope"] = ["Must be daily."];
+			errors["scope"] = ["Must be daily or body."];
 		}
 
 		if (request.From is { } from && request.To is { } to && from > to)
