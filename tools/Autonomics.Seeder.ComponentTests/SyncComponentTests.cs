@@ -157,6 +157,23 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task BlobsSyncShouldRefuseANegativeActivityIdAndWriteNothingAsync()
+	{
+		// Arrange
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes) values (-7, 'abc', '\\x504b'::bytea), (7, 'def', '\\x504b01'::bytea)");
+		var target = NewTarget();
+
+		// Act
+		var run = await SyncAsync("blobs-sync", blobs, target);
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain("-7");
+		Directory.GetFileSystemEntries(target).ShouldBeEmpty();
+	}
+
+	[Fact]
 	public async Task SyncShouldCreateTheArchiveRootWhenItIsMissingAsync()
 	{
 		// Arrange
