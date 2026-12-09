@@ -1,0 +1,54 @@
+Autonomics · milestone M0 — Foundation
+batch B001 (M0) · 2/6 settled · base 50e700cd
+exit    seeded and served
+
+NEXT    M0.2  [T2 feature]  Seeder: import the archive into Postgres with before
+        and after tables, see docs/PROJECT.md and tools/arg.py (F-12)
+why     M0.2 is in-progress since 2026-12-08T11:00+01:00: finish it
+notes   Decided with the user on 2026-12-08: show the brief of every task before
+        its row; keep the exit conditions in the registry, never in the console.
+        Decided with the user on 2026-12-08: show the brief of every task before
+        its row; keep the exit conditions in the registry, never in the console.
+        Decided with the user on 2026-12-08: show the brief of every task before
+        its row; keep the exit conditions i…
+        (`make show ID=M0.2` for the rest)
+
+  RUNBOOK — who runs what; [x] = already done. Full detail:
+          docs/features/README.md §3
+
+  1. BRIEF       [x]
+                 docs/features/briefs/M0.2.md
+                 Read it before spending anything on it; <=2 pages.
+
+  2. START       [x]
+                 M0.2 is in-progress since 2026-12-08T11:00+01:00
+
+  3. IMPLEMENT   [ ] <- YOU ARE HERE   pick ONE lane, in this checkout on main
+
+     lane A (Claude Code)
+         Sonnet bypass -> /arg-implement M0.2
+         -> implements, falsifier CODE + TASK until GO, stamp, make check-task,
+            report, make end-task
+
+     lane B (Antigravity)
+         agy -> /arg-implement M0.2
+         -> same order and gates as lane A
+
+     omp (Oh My Pi)
+         omp -> /skill:arg-implement M0.2
+         (omp has no bare /arg-implement; it arrives as plain text)
+         -> same order and gates as lane A
+
+     every lane runs make check-task and make end-task itself; or
+     /arg-orchestrate (omp: /skill:arg-orchestrate) runs the whole batch
+
+  4. CHECK-TASK  [ ]
+                 make check-task
+                 minutes; run it once in the background
+
+  5. END         [ ]
+                 make end-task ID=M0.2
+                 report first: docs/features/reports/M0.2.md
+
+  6. BATCH END   [ ]   when no task in B001 is left to run:
+                 make check-batch, /arg-review B001, make end-batch

@@ -374,12 +374,6 @@ def counts(tasks):
                      if any(t.get("status") == s for t in tasks)) or "no tasks"
 
 
-def exit_lines(milestone, indent):
-    """A milestone's exit condition, wrapped to the output width."""
-    return "\n".join(textwrap.wrap("exit: %s" % milestone.get("exit", ""), terminal_width(), initial_indent=indent,
-                                    subsequent_indent=indent + "      "))
-
-
 HIGHLIGHT = re.compile(
     r"(?P<rule>§\s*[0-9]+(?:\.[0-9]+)*[a-z]?(?:\s+rules?\s+\d+(?:[-,]\s*\d+)*)?|rules?\s+\d+(?:[-,]\s*\d+)*)"
     r"|(?P<path>\b(?:tools|docs|src|db|deploy|resources|\.claude|\.agents|\.omp)/[A-Za-z0-9_./-]+(?::\d+)?\b"
@@ -662,23 +656,36 @@ def cmd_batch_facts(repo, args):
 
 # ---------------------------------------------------------------- next
 
+STAGE_INDENT = " " * 17  # a stage header is "  n. TITLE" padded to 17; its details start under the mark
+RUNBOOK_DOC = "docs/features/README.md §3"
+NOTES_LIMIT = 400
 
-def mark(done, here):
-    """[x], or [ ] with the YOU ARE HERE pointer on the first stage not done."""
+
+def stage_mark(done, here):
+    """[x], or [ ] with the YOU ARE HERE pointer on the first stage not done, or a dim [ ]."""
     if done:
-        return paint(Clr.GRN, "[x]")
-    return paint(Clr.RED, "[ ]") + " " + paint(Clr.YEL, "<- YOU ARE HERE") if here else paint(Clr.DIM, "[ ]")
+        return paint(Clr.BGRN, "[x]")
+    if here:
+        return "%s %s" % (paint(Clr.BRED, "[ ]"), paint(Clr.BYEL, "<- YOU ARE HERE"))
+    return paint(Clr.DIM, "[ ]")
+
+
+def detail(text, code=""):
+    """A stage's detail text wrapped under the mark, painted line by line."""
+    return [paint(code, line) if code else line for line in wrapped(text, STAGE_INDENT)]
+
+
+def stage(number, title, done, here, details, trail=""):
+    """A stage: '  1. BRIEF       [x]' and its detail lines."""
+    head = "  %s%s%s" % (paint(Clr.BLD, ("%d. %s" % (number, title)).ljust(15)), stage_mark(done, here), trail)
+    return [head] + details + [""]
 
 
 def runbook(stages):
-    """Lines for (title, done, command, note) stages; the first stage not done is 'here'."""
-    here = next((n for n, s in enumerate(stages) if not s[1]), len(stages))
-    lines = []
-    for n, (title, done, command, note) in enumerate(stages):
-        lines.append("  %d. %-12s %s" % (n + 1, title, mark(done, n == here)))
-        if not done:
-            lines += ["       " + paint(Clr.CYN, command)] + (["       " + paint(Clr.DIM, note)] if note else [])
-    return lines
+    """Lines for (title, done, details) stages; the first stage not done is 'here'."""
+    here = next((n for n, st in enumerate(stages) if not st[1]), len(stages))
+    return [line for n, (title, done, details) in enumerate(stages)
+            for line in stage(n + 1, title, done, n == here, details)]
 
 
 def next_in_batch(reg, batch):
@@ -693,41 +700,117 @@ def next_in_batch(reg, batch):
     return [t for t in tasks if t.get("status") == "ready" and not unmet(reg, t)][:1]
 
 
-def task_runbook(repo, tasks):
-    """The runbook of one task or group of the open batch."""
+GOALS = {"T0": "implements (no falsifier at T0), make check-task, report, make end-task",
+         "T1": "implements, falsifier TASK pass until GO, stamp, make check-task, report, make end-task",
+         "T2": "implements, falsifier CODE + TASK until GO, stamp, make check-task, report, make end-task"}
+
+
+def brief_stage(repo, tasks, tier):
+    """Details of the BRIEF stage: where the briefs are, or who writes the first one."""
+    first = tasks[0]
+    if all(brief_on_disk(repo, t) for t in tasks):
+        lines = []
+        for task in tasks:
+            lines += detail(brief_on_disk(repo, task), Clr.CYN)
+            if not task.get("brief"):
+                lines += detail("(on disk, not yet registered — `start` records it)", Clr.DIM)
+        return lines + detail("Read it before spending anything on it; <=2 pages.")
+    path = brief_path(first["id"])
+    if tier != "T2":
+        return detail("the orchestrator writes %s from the issue text" % path)
+    return (detail("ARCHITECT · Opus") + detail("/arg-brief %s" % first["id"], Clr.CYN)
+            + detail("omp -> /skill:arg-brief %s" % first["id"], Clr.CYN)
+            + detail("-> writes %s, then stops. You review it." % path)
+            + detail("or /arg-orchestrate: it briefs, implements and reviews each task", Clr.DIM))
+
+
+def start_stage(tasks, ids):
+    """Details of the START stage: since when, or the command."""
+    first = tasks[0]
+    if first.get("status") == "in-progress":
+        return ["%s%s is %s since %s" % (STAGE_INDENT, paint(Clr.BYEL, ids), status_cell("in-progress", 0),
+                                        first.get("startedAt", "?"))]
+    return (["%sYOU: %s" % (STAGE_INDENT, paint(Clr.CYN, "make start-task ID=%s" % ids))]
+            + detail("(commits the brief + registry, records BASE)", Clr.DIM))
+
+
+def lanes(ids, tier):
+    """The IMPLEMENT stage's three harness launch forms, each with what it runs."""
+    goal = wrapped("-> " + GOALS[tier], " " * 12, " " * 9)
+    same = wrapped("-> same order and gates as lane A", " " * 12, " " * 9)
+    omp = "/skill:arg-implement %s" % ids
+    return (["", "     lane A (Claude Code)", "         Sonnet bypass -> " + paint(Clr.CYN, "/arg-implement %s" % ids)]
+            + goal + ["", "     lane B (Antigravity)", "         agy -> " + paint(Clr.CYN, "/arg-implement %s" % ids)]
+            + same + ["", "     omp (Oh My Pi)", "         omp -> " + paint(Clr.CYN, omp),
+                      "         " + paint(Clr.DIM, "(omp has no bare /arg-implement; it arrives as plain text)")]
+            + same + [""]
+            + [paint(Clr.DIM, line) for line in wrapped("every lane runs make check-task and make end-task itself; "
+                                                        "or /arg-orchestrate (omp: /skill:arg-orchestrate) runs the "
+                                                        "whole batch", " " * 5)])
+
+
+def task_stages(repo, batch, tasks):
+    """The six stages of one task or fix group of the open batch, ready for printing."""
     ids = ",".join(t["id"] for t in tasks)
     first = tasks[0]
     tier = check.group_tier(tasks)
     started = first.get("status") == "in-progress"
-    briefed = all(exists(repo, brief_path(t["id"])) for t in tasks)
     stamped = started and bool(check.read_arg(repo, "falsifier-go"))
+    implemented = stamped or (started and tier == "T0")
     passed = started and check.marker_problem(repo, "check-task.pass", "") is None
-    brief_cmd = "/arg-brief %s   (Opus; T2)" % first["id"] if tier == "T2" else \
-        "the orchestrator writes %s from the issue text" % brief_path(first["id"])
-    stages = [("BRIEF", briefed, brief_cmd, "or run /arg-orchestrate: it briefs, implements and reviews each task"),
-              ("START", started, "make start-task ID=%s" % ids, "commits the brief, records BASE, prints R="),
-              ("IMPLEMENT", stamped or (started and tier == "T0"), "/arg-implement %s   (Sonnet)" % ids,
-               "red test, code, make check, commit, falsifier %s, tools/check.py stamp --task %s" %
-               ({"T1": "TASK pass", "T2": "CODE + TASK"}.get(tier, "(none for T0)"), ids)),
-              ("CHECK-TASK", passed, "make check-task", "minutes; run it once in the background"),
-              ("END", False, "make end-task ID=%s" % ids, "report first: %s" % report_path(first["id"]))]
-    head = ["NEXT  %s  [%s %s]  %s" % (paint(Clr.YEL, ids), tier, first.get("kind"), first.get("title"))]
-    if first.get("notes"):
-        head += textwrap.wrap("notes " + " ".join(str(first["notes"]).split()), terminal_width() - 6,
-                              subsequent_indent="      ")[:4]
-    return head + [""] + runbook(stages)
+    briefed = all(brief_on_disk(repo, t) for t in tasks)
+    here = [briefed, started, implemented, passed, False].index(False)
+    lines = stage(1, "BRIEF", briefed, here == 0, brief_stage(repo, tasks, tier))
+    lines += stage(2, "START", started, here == 1, start_stage(tasks, ids))
+    lines += stage(3, "IMPLEMENT", implemented, here == 2, lanes(ids, tier),
+                   "   pick ONE lane, in this checkout on main")
+    lines += stage(4, "CHECK-TASK", passed, here == 3, detail("make check-task", Clr.CYN)
+                   + detail("minutes; run it once in the background", Clr.DIM))
+    lines += stage(5, "END", False, here == 4, detail("make end-task ID=%s" % ids, Clr.CYN)
+                   + detail("report first: %s" % report_path(first["id"]), Clr.DIM))
+    return lines + stage(6, "BATCH END", False, False, detail("make check-batch, /arg-review %s, make end-batch" %
+                                                              batch["id"], Clr.CYN),
+                         "   when no task in %s is left to run:" % batch["id"])
+
+
+def notes_lines(tasks):
+    """The tasks' notes collapsed to one paragraph, cut at 400 characters, with the pointer to the rest."""
+    lines = []
+    for task in [t for t in tasks if t.get("notes")]:
+        notes = " ".join(str(task["notes"]).split())
+        prefix = "%s: " % task["id"] if len(tasks) > 1 else ""
+        text = prefix + (notes[:NOTES_LIMIT] + "…" if len(notes) > NOTES_LIMIT else notes)
+        body = textwrap.wrap(text, max(40, terminal_width() - 8))
+        if len(notes) > NOTES_LIMIT:
+            body.append("(`make show ID=%s` for the rest)" % task["id"])
+        lead = " " * 8 if lines else "%s   " % paint(Clr.CYN, "notes")
+        lines += [(lead if n == 0 else " " * 8) + highlight(line) for n, line in enumerate(body)]
+    return lines
+
+
+def next_head(tasks, why):
+    """NEXT, why and notes for the task or group the batch runs next."""
+    ids = ",".join(t["id"] for t in tasks)
+    lead = "NEXT    %s  [%s %s]  " % (ids, check.group_tier(tasks), tasks[0].get("kind"))
+    color_lead = "%s    %s  [%s %s]  " % (paint(Clr.BGRN, "NEXT"), paint(Clr.BYEL, ids), check.group_tier(tasks),
+                                          paint(Clr.CYN, str(tasks[0].get("kind"))))
+    title = wrapped(" / ".join(str(t.get("title")) for t in tasks), " " * 8, " " * len(lead))
+    out = [color_lead + highlight(title[0][len(lead):])] if title else [color_lead]
+    out += [highlight(line) for line in title[1:]]
+    return out + ["%s     %s" % (paint(Clr.CYN, "why"), highlight(why))] + notes_lines(tasks)
 
 
 def batch_end_runbook(repo, batch):
     """The runbook once every task of the open batch is settled."""
     review = "%s/%s.review.md" % (BATCHES, batch["id"])
     stages = [("CHECK-BATCH", check.marker_problem(repo, "check-batch.pass", "") is None,
-               "make check-batch >%s/%s-check-batch.log 2>&1" % (BATCHES, batch["id"]),
-               "about 10 minutes: local deploy, e2e, smoke through Traefik"),
-              ("REVIEW", exists(repo, review), "/arg-review %s   (Opus)" % batch["id"],
-               "writes %s with the next batch's proposal" % review),
-              ("END-BATCH", False, "make end-batch REVIEW=%s" % review, "after you read and approve the review")]
-    return ["BATCH %s: every task is settled" % batch["id"], ""] + runbook(stages)
+               detail("make check-batch >%s/%s-check-batch.log 2>&1" % (BATCHES, batch["id"]), Clr.CYN)
+               + detail("about 10 minutes: local deploy, e2e, smoke through Traefik", Clr.DIM)),
+              ("REVIEW", exists(repo, review), detail("/arg-review %s   (Opus)" % batch["id"], Clr.CYN)
+               + detail("writes %s with the next batch's proposal" % review, Clr.DIM)),
+              ("END-BATCH", False, detail("make end-batch REVIEW=%s" % review, Clr.CYN)
+               + detail("after you read and approve the review", Clr.DIM))]
+    return runbook(stages)
 
 
 def no_batch_runbook(reg):
@@ -736,15 +819,35 @@ def no_batch_runbook(reg):
     proposal = (closed[-1].get("proposal") or []) if closed else []
     if proposal:
         review = closed[-1].get("review")
-        stages = [("REVIEW", True, "", ""), ("APPROVE", False, "read %s, then: make start-batch" % review,
-                                              "opens a batch with the proposal: %s" % ", ".join(proposal))]
-        return ["NO OPEN BATCH  (last: %s, %s)" % (closed[-1]["id"], closed[-1].get("verdict")), ""] + runbook(stages)
+        return runbook([("REVIEW", True, detail("%s  (%s)" % (review, closed[-1].get("verdict")))),
+                        ("START-BATCH", False, detail("read the review, then: make start-batch", Clr.CYN)
+                         + detail("opens a batch with the proposal: %s" % ", ".join(proposal), Clr.DIM))])
     ready = [t for t in plan_order(reg) if t.get("status") == "ready" and not unmet(reg, t)]
     first = [t["id"] for t in ready[:max(1, cap(reg, "batchTasks") // 2)]]
-    lines = ["NO OPEN BATCH and no review proposal: you pick the batch (make order lists the open tasks)", ""]
-    if first:
-        lines += ["  suggestion: " + paint(Clr.CYN, "make start-batch IDS=%s" % ",".join(first))]
-    return lines
+    pick = detail("you pick the batch (make order lists the open tasks)")
+    return runbook([("START-BATCH", False, pick + (detail("make start-batch IDS=%s" % ",".join(first), Clr.CYN)
+                                                    if first else []))])
+
+
+def nothing_to_run(why):
+    """The NOTHING TO RUN headline."""
+    return "%s — %s" % (paint(Clr.BYEL, "NOTHING TO RUN"), why)
+
+
+def next_why(tasks, batch):
+    """Why these tasks are next."""
+    ids = ", ".join(t["id"] for t in tasks)
+    if tasks[0].get("status") == "in-progress":
+        return "%s is in-progress since %s: finish it" % (ids, tasks[0].get("startedAt", "?"))
+    return "first ready task of %s in run order" % batch["id"]
+
+
+def runbook_head():
+    """The RUNBOOK heading and what it means, wrapped, then a blank line."""
+    text = "RUNBOOK — who runs what; [x] = already done. Full detail: %s" % RUNBOOK_DOC
+    lines = wrapped(text, " " * 10, " " * 2)
+    first = lines[0].replace("RUNBOOK", paint(Clr.BLD, "RUNBOOK"), 1)
+    return [first] + [paint(Clr.DIM, line) for line in lines[1:]] + [""]
 
 
 def cmd_next(repo, _args):
@@ -752,17 +855,24 @@ def cmd_next(repo, _args):
     reg = load(repo)
     milestone = current_milestone(reg)
     if milestone is None:
-        sys.stdout.write("no milestone is open (every milestone is done or planned)\n")
+        sys.stdout.write("%s · every milestone is done\n" % paint(Clr.BBLU, "Autonomics"))
         return 0
-    lines = ["Autonomics · %s %s" % (paint(Clr.BLD, milestone["id"]), milestone.get("name", "")),
-             paint(Clr.DIM, exit_lines(milestone, "")), ""]
+    lines = ["%s · milestone %s — %s" % (paint(Clr.BBLU, "Autonomics"), paint(Clr.BLD, milestone["id"]),
+                                         milestone.get("name", "")), highlight(batch_line(reg))]
+    lines += [paint(Clr.DIM, line) for line in wrapped("exit    %s" % milestone.get("exit", ""), " " * 8, "")]
+    lines.append("")
     batch = open_batch(reg)
-    if batch is None:
-        lines += no_batch_runbook(reg)
+    tasks = next_in_batch(reg, batch) if batch else []
+    if tasks:
+        lines += next_head(tasks, next_why(tasks, batch)) + [""]
+        lines += runbook_head()
+        lines += task_stages(repo, batch, tasks)
+    elif batch:
+        lines += [nothing_to_run("every task is settled in batch %s" % batch["id"]), ""]
+        lines += batch_end_runbook(repo, batch)
     else:
-        tasks = next_in_batch(reg, batch)
-        lines += task_runbook(repo, tasks) if tasks else batch_end_runbook(repo, batch)
-    sys.stdout.write("\n".join(lines) + "\n")
+        lines += [nothing_to_run("NO OPEN BATCH"), ""] + no_batch_runbook(reg)
+    sys.stdout.write("\n".join(lines).rstrip("\n") + "\n")
     return 0
 
 

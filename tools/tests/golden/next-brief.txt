@@ -1,0 +1,52 @@
+Autonomics · milestone M0 — Foundation
+batch B001 (M0) · 3/6 settled · base 50e700cd
+exit    seeded and served
+
+NEXT    M0.3  [T2 feature]  Blob store
+why     first ready task of B001 in run order
+
+  RUNBOOK — who runs what; [x] = already done. Full detail:
+          docs/features/README.md §3
+
+  1. BRIEF       [ ] <- YOU ARE HERE
+                 ARCHITECT · Opus
+                 /arg-brief M0.3
+                 omp -> /skill:arg-brief M0.3
+                 -> writes docs/features/briefs/M0.3.md, then stops. You review
+                 it.
+                 or /arg-orchestrate: it briefs, implements and reviews each
+                 task
+
+  2. START       [ ]
+                 YOU: make start-task ID=M0.3
+                 (commits the brief + registry, records BASE)
+
+  3. IMPLEMENT   [ ]   pick ONE lane, in this checkout on main
+
+     lane A (Claude Code)
+         Sonnet bypass -> /arg-implement M0.3
+         -> implements, falsifier CODE + TASK until GO, stamp, make check-task,
+            report, make end-task
+
+     lane B (Antigravity)
+         agy -> /arg-implement M0.3
+         -> same order and gates as lane A
+
+     omp (Oh My Pi)
+         omp -> /skill:arg-implement M0.3
+         (omp has no bare /arg-implement; it arrives as plain text)
+         -> same order and gates as lane A
+
+     every lane runs make check-task and make end-task itself; or
+     /arg-orchestrate (omp: /skill:arg-orchestrate) runs the whole batch
+
+  4. CHECK-TASK  [ ]
+                 make check-task
+                 minutes; run it once in the background
+
+  5. END         [ ]
+                 make end-task ID=M0.3
+                 report first: docs/features/reports/M0.3.md
+
+  6. BATCH END   [ ]   when no task in B001 is left to run:
+                 make check-batch, /arg-review B001, make end-batch

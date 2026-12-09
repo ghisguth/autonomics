@@ -136,7 +136,14 @@ class ReadCommandsTest(ArgCase):
         reg["milestones"][0]["exit"] = "every word of a long exit condition " * 8
         self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
         for command in ("status", "next"):
-            self.assertLessEqual(max(len(line) for line in self.ok(command).splitlines()), check.WIDTH, command)
+            self.assertLessEqual(max(len(line) for line in self.ok(command).splitlines()), 80, command)
+
+    def test_next_names_a_started_group_by_its_ids(self):
+        self.open_batch("M0.4,M0.5")
+        self.ok("start", "M0.4,M0.5")
+        out = self.ok("next")
+        self.assertIn("NEXT    M0.4,M0.5  [T1 fix]  typo / wrap", out)
+        self.assertIn("/arg-implement M0.4,M0.5", out)
 
     def test_next_without_a_batch_suggests_one(self):
         out = self.ok("next")
@@ -146,7 +153,7 @@ class ReadCommandsTest(ArgCase):
     def test_next_walks_the_task_runbook(self):
         self.open_batch("M0.2")
         out = self.ok("next")
-        self.assertIn("1. BRIEF        [x]", out)
+        self.assertRegex(out, r"1\. BRIEF +\[x\]")
         self.assertIn("make start-task ID=M0.2", out)
         self.assertIn("<- YOU ARE HERE", out.split("2. START")[1].splitlines()[0])
 
@@ -317,6 +324,58 @@ class StatusGoldenTest(GoldenCase):
         self.assertIn("max 2  mean 2.0", out)
         self.assertIn("falsifier NO-GOs      2", out)  # CODE and TASK of round 1
         self.assertIn("M0.1=1.5", out)
+
+
+class NextGoldenTest(GoldenCase):
+    def test_next_plain(self):
+        self.assert_golden("next.txt", self.ok("next"))
+
+    def test_next_colored(self):
+        self.assert_golden("next.color.txt", self.ok("--color", "always", "next"))
+
+    def test_next_asks_the_architect_for_a_missing_brief(self):
+        reg = self.reg()
+        reg["tasks"][1].update(status="done", doneAt="2026-12-08T12:00+01:00")
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.assert_golden("next-brief.txt", self.ok("next"))
+
+    def test_the_runbook_marks_the_stage_you_are_at_and_names_the_three_lanes(self):
+        out = self.ok("next")
+        self.assertRegex(out, r"1\. BRIEF +\[x\]\n +docs/features/briefs/M0\.2\.md")
+        self.assertRegex(out, r"2\. START +\[x\]\n +M0\.2 is in-progress +since 2026-12-08T11:00\+01:00")
+        self.assertRegex(out, r"3\. IMPLEMENT +\[ \] <- YOU ARE HERE")
+        self.assertEqual(out.count("<- YOU ARE HERE"), 1)
+        for line in ("Sonnet bypass -> /arg-implement M0.2", "agy -> /arg-implement M0.2",
+                     "omp -> /skill:arg-implement M0.2"):
+            self.assertIn(line, out)
+        self.assertIn("lane A (Claude Code)", out)
+        self.assertIn("lane B (Antigravity)", out)
+        self.assertIn("omp (Oh My Pi)", out)
+
+    def test_long_notes_are_cut_with_the_pointer_to_show(self):
+        out = self.ok("next")
+        self.assertIn("…\n        (`make show ID=M0.2` for the rest)", out)
+        reg = self.reg()
+        reg["tasks"][1]["notes"] = "short note"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        out = self.ok("next")
+        self.assertIn("notes   short note", out)
+        self.assertNotIn("make show", out)
+
+    def test_no_line_is_wider_than_the_terminal(self):
+        for command in ("next",):
+            self.assertLessEqual(max(len(line) for line in self.ok("--no-color", command).splitlines()), 80)
+
+    def test_a_task_not_started_shows_the_start_command(self):
+        reg = self.reg()
+        reg["tasks"][1]["status"] = "done"
+        reg["tasks"][2]["brief"] = "docs/features/briefs/M0.3.md"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.write("docs/features/briefs/M0.3.md", "brief\n")
+        out = self.ok("next")
+        self.assertIn("YOU: make start-task ID=M0.3", out)
+        self.assertIn("first ready task of B001 in run order", out)
+        self.assertNotIn("(on disk, not yet registered", out)
 
 
 class SimpleWritesTest(ArgCase):
@@ -533,7 +592,7 @@ class WorkflowCommandsTest(ArgCase):
 
     def test_next_skips_a_task_whose_dependency_is_open(self):
         self.open_batch("M0.3,M0.2")
-        self.assertIn("NEXT  M0.2", self.ok("next"))
+        self.assertIn("NEXT    M0.2", self.ok("next"))
 
     def test_batch_add_orders_by_dependency_and_promotes_backlog(self):
         self.ok("batch-start", "--ids", "M0.4")
