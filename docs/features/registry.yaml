@@ -260,7 +260,7 @@ tasks:
   title: body_measurements projection and FitIndex CSV upload
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M0.5, M1.1]
   notes: 'F-102. Every timestamped scale and tape reading (several per day; the POC kept the first row per day); MM/DD/YYYY
     local dates, BOM, ''--'' as missing; upload endpoint stores the CSV verbatim then re-projects. [2026-12-08 user] FitIndex
@@ -272,7 +272,8 @@ tasks:
     it (union, recommended: a partial export cannot delete data) or drop it (newest export is the truth). [2026-12-09
     blocked] Two decisions in docs/features/briefs/M1.4.md: (1) deleted readings: union across uploads (A, recommended)
     or newest upload per kind wins (B); (2) two readings at the same second: keep both with seq (A, recommended) or first
-    wins and count droppedReadings (B).'
+    wins and count droppedReadings (B). [2026-12-09 ready] user answered on 2026-12-09; answers in the brief''s Decisions
+    section'
   batch: B001
 - id: M1.5
   milestone: M1
