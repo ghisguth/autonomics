@@ -203,6 +203,16 @@ public sealed class RunComparisonsTests
 		sessions.Select(s => s.AvgPaceSPerKm).ShouldBe([null, null]);
 	}
 
+	[Fact]
+	public void CalculateShouldRoundAnInexactPaceToOneDecimalOnTheSession()
+	{
+		// Arrange / Act
+		var session = Calculate(Run(1, "other", avgSpeedMps: 3m)).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.AvgPaceSPerKm.ShouldBe(333.3m);
+	}
+
 	[Theory]
 	[InlineData(200, 190, 150, 150, RunComparisonVerdict.Improving)]
 	[InlineData(200, 190, 150, 152, RunComparisonVerdict.Improving)]
