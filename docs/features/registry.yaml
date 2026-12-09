@@ -293,6 +293,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T07:39-08:00
   brief: docs/features/briefs/M1.4.md
+  rejections: {work: 1}
 - id: M1.5
   milestone: M1
   title: FIT scalar extractor (Autonomics.Garmin)
