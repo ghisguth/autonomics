@@ -641,6 +641,12 @@ dotnet_diagnostic.VSTHRD002.severity = error
 # Not working with xUnit dependency injection.
 dotnet_diagnostic.xUnit1041.severity = none
 
+[tools/Autonomics.Seeder*/**.cs]
+
+# CA2100: SQL built from strings. The seeder's SQL is assembled from compile-time table definitions (fixed table and
+# column names), and the test fixtures create databases with generated names; nothing a user types reaches it.
+dotnet_diagnostic.CA2100.severity = none
+
 # Python workflow tools (tools/*.py): ruff style, see ruff.toml and the python-tools skill
 [*.py]
 indent_style = space
