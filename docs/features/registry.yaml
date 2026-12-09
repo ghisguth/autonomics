@@ -384,10 +384,12 @@ tasks:
   title: Like-for-like runs API
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.1, M1.7]
   notes: F-107. Per workout type; hard sessions on the effort-matched peak, easy/long on steady-state pace, HR, power.
   batch: B001
+  startedAt: 2026-12-09T12:50-08:00
+  brief: docs/features/briefs/M1.9.md
 - id: M1.10
   milestone: M1
   title: Strength progression API
