@@ -1,0 +1,52 @@
+using System;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Models;
+using Autonomics.Storage;
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
+
+namespace Autonomics.Controllers;
+
+/// <summary>What is running, where, and whether its databases answer (<c>GET /api/status</c>).</summary>
+[ApiController]
+[Route("api/status")]
+public sealed class StatusController : ControllerBase
+{
+	private readonly IDatabaseProbe _probe;
+	private readonly IHostEnvironment _environment;
+	private readonly TimeProvider _timeProvider;
+
+	/// <summary>Initializes a new instance of the <see cref="StatusController"/> class.</summary>
+	/// <param name="probe">Probes both databases.</param>
+	/// <param name="environment">The hosting environment.</param>
+	/// <param name="timeProvider">The clock.</param>
+	public StatusController(IDatabaseProbe probe, IHostEnvironment environment, TimeProvider timeProvider)
+	{
+		_probe = probe;
+		_environment = environment;
+		_timeProvider = timeProvider;
+	}
+
+	/// <summary>Returns the application status.</summary>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The status payload.</returns>
+	[HttpGet]
+	public async Task<ActionResult<StatusResponse>> GetAsync(CancellationToken cancellationToken)
+	{
+		var database = await _probe.MainAsync(cancellationToken).ConfigureAwait(false);
+		var blobDatabase = await _probe.BlobsAsync(cancellationToken).ConfigureAwait(false);
+		return Ok(new StatusResponse
+		{
+			Application = "Autonomics",
+			Version = typeof(StatusController).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0",
+			Environment = _environment.EnvironmentName,
+			ServerTimeUtc = _timeProvider.GetUtcNow(),
+			Database = database,
+			BlobDatabase = blobDatabase,
+		});
+	}
+}

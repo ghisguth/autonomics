@@ -1,0 +1,107 @@
+using System;
+
+using Autonomics.Garmin;
+using Autonomics.Middlewares;
+using Autonomics.Options;
+using Autonomics.ServiceDefaults;
+using Autonomics.Storage;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
+builder.Services.Configure<ApiTokenOptions>(builder.Configuration.GetSection(ApiTokenOptions.Section));
+
+// One NpgsqlDataSource per database, shared by EF Core and raw Npgsql; a database without a connection string is
+// left out and reported as notConfigured by /api/status.
+builder.Services.AddAutonomicsStorage(builder.Configuration);
+AddDatabaseHealthChecks(builder);
+
+builder.Services.AddSingleton<IGarminClient, NotConfiguredGarminClient>();
+
+var app = builder.Build();
+
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+	ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+};
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
+if (app.Environment.IsDevelopment())
+{
+	app.UseDeveloperExceptionPage();
+}
+
+// The app owns its /autonomics path base (Traefik forwards the full path, no strip-prefix). Scalar's own route
+// keeps the prefix so its relative OpenAPI path resolves from the browser.
+app.Use((context, next) =>
+{
+	var path = context.Request.Path;
+	if (path.StartsWithSegments("/autonomics/swagger", StringComparison.OrdinalIgnoreCase))
+	{
+		return next();
+	}
+
+	if (path.StartsWithSegments("/autonomics", out var remaining))
+	{
+		context.Request.PathBase = "/autonomics";
+		context.Request.Path = remaining;
+	}
+
+	return next();
+});
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+
+app.UseMiddleware<ApiTokenMiddleware>();
+
+app.MapDefaultEndpoints();
+
+app.MapOpenApi();
+app.MapScalarApiReference("/autonomics/swagger", options =>
+{
+	options.WithOpenApiRoutePattern("../../autonomics/openapi/{documentName}.json");
+});
+app.MapScalarApiReference("/swagger", options =>
+{
+	options.WithOpenApiRoutePattern("../openapi/{documentName}.json");
+});
+app.MapGet("/autonomics/swagger", () => Results.Redirect("/autonomics/swagger/v1"));
+app.MapGet("/swagger", () => Results.Redirect("/swagger/v1"));
+app.MapControllers();
+app.MapFallbackToFile("index.html");
+
+await app.RunAsync().ConfigureAwait(false);
+
+static void AddDatabaseHealthChecks(WebApplicationBuilder builder)
+{
+	var checks = builder.Services.AddHealthChecks();
+	var main = StorageServiceCollectionExtensions.ResolveConnectionString(builder.Configuration, StorageServiceCollectionExtensions.MainConnectionName, "AUTONOMICS_POSTGRES");
+	if (main is not null)
+	{
+		checks.AddNpgSql(main, name: "postgres", tags: ["ready"]);
+	}
+
+	var blobs = StorageServiceCollectionExtensions.ResolveConnectionString(builder.Configuration, StorageServiceCollectionExtensions.BlobsConnectionName, "AUTONOMICS_POSTGRES_BLOBS");
+	if (blobs is not null)
+	{
+		checks.AddNpgSql(blobs, name: "postgres-blobs", tags: ["ready"]);
+	}
+}
+
+/// <summary>Exposes the implicit Program class to the component-test project (WebApplicationFactory&lt;Program&gt;).</summary>
+public partial class Program;

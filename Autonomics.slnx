@@ -10,5 +10,6 @@
     <Project Path="src/Autonomics.Garmin.Tests/Autonomics.Garmin.Tests.csproj" />
     <Project Path="src/Autonomics.Analytics/Autonomics.Analytics.csproj" />
     <Project Path="src/Autonomics.Analytics.Tests/Autonomics.Analytics.Tests.csproj" />
+    <Project Path="src/Autonomics/Autonomics.csproj" />
   </Folder>
 </Solution>

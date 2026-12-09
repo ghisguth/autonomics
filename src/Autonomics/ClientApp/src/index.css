@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens: the single source of colour. Components use the semantic utilities below (text-primary, bg-surface,
+ * border-hairline, text-good, ...), never raw values. Light and dark differ only in these values (frontend-ux skill).
+ */
+:root {
+	--background: oklch(98.5% 0.002 247);
+	--surface: oklch(100% 0 0);
+	--surface-muted: oklch(96.7% 0.003 265);
+	--text-primary: oklch(21% 0.034 265);
+	--text-secondary: oklch(37.3% 0.034 260);
+	--text-muted: oklch(44.6% 0.03 257);
+	--text-faint: oklch(55.1% 0.027 264);
+	--hairline: oklch(92.8% 0.006 265);
+	--hairline-strong: oklch(87.2% 0.01 258);
+	--brand: oklch(62.3% 0.214 259);
+	--good: oklch(52.7% 0.154 150);
+	--good-subtle: oklch(96.2% 0.044 157);
+	--bad: oklch(50.5% 0.213 27);
+	--bad-subtle: oklch(93.6% 0.032 18);
+	--caution: oklch(55.5% 0.163 49);
+}
+
+.dark {
+	--background: oklch(13% 0.028 262);
+	--surface: oklch(21% 0.034 265);
+	--surface-muted: oklch(27.8% 0.033 257);
+	--text-primary: oklch(96.7% 0.003 265);
+	--text-secondary: oklch(87.2% 0.01 258);
+	--text-muted: oklch(70.7% 0.022 261);
+	--text-faint: oklch(55.1% 0.027 264);
+	--hairline: oklch(27.8% 0.033 257);
+	--hairline-strong: oklch(37.3% 0.034 260);
+	--brand: oklch(70.7% 0.165 255);
+	--good: oklch(79.2% 0.209 152);
+	--good-subtle: oklch(26.6% 0.065 153);
+	--bad: oklch(70.4% 0.191 22);
+	--bad-subtle: oklch(25.8% 0.092 26);
+	--caution: oklch(75% 0.183 55);
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-surface: var(--surface);
+	--color-surface-muted: var(--surface-muted);
+	--color-primary: var(--text-primary);
+	--color-secondary: var(--text-secondary);
+	--color-muted: var(--text-muted);
+	--color-faint: var(--text-faint);
+	--color-hairline: var(--hairline);
+	--color-hairline-strong: var(--hairline-strong);
+	--color-brand: var(--brand);
+	--color-good: var(--good);
+	--color-good-subtle: var(--good-subtle);
+	--color-bad: var(--bad);
+	--color-bad-subtle: var(--bad-subtle);
+	--color-caution: var(--caution);
+}
+
+body {
+	@apply bg-background text-primary antialiased;
+}
