@@ -13,5 +13,6 @@
     <Project Path="src/Autonomics/Autonomics.csproj" />
     <Project Path="src/Autonomics.Tests/Autonomics.Tests.csproj" />
     <Project Path="src/Autonomics.ComponentTests/Autonomics.ComponentTests.csproj" />
+    <Project Path="src/Autonomics.EndToEndTests/Autonomics.EndToEndTests.csproj" />
   </Folder>
 </Solution>
