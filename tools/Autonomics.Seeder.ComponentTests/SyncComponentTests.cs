@@ -91,6 +91,34 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SyncShouldRewriteAFileWhoseBytesDifferAndLeaveNoTemporaryFileAsync()
+	{
+		// Arrange: a synced archive, then one file in the old formatting and one with a same-length change.
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var target = NewTarget();
+		await SyncAsync("sync", main, target);
+		var old = Path.Combine(target, "garmin", "metrics", "sleep", "2026-01-01.json");
+		var canonical = await File.ReadAllBytesAsync(old, TestContext.Current.CancellationToken);
+		await File.WriteAllTextAsync(old, "{\"score\": 80, \"stages\": [1, 2, 3]}", TestContext.Current.CancellationToken);
+		var same = Path.Combine(target, "garmin", "metrics", "hrv", "2026-01-02.json");
+		var hrv = await File.ReadAllBytesAsync(same, TestContext.Current.CancellationToken);
+		var changed = (byte[])hrv.Clone();
+		changed[^3] ^= 1;
+		await File.WriteAllBytesAsync(same, changed, TestContext.Current.CancellationToken);
+
+		// Act
+		var run = await SyncAsync("sync", main, target);
+
+		// Assert
+		run.Row("garmin_daily_raw").ShouldBe([3, 2, 1]);
+		(await File.ReadAllBytesAsync(old, TestContext.Current.CancellationToken)).ShouldBe(canonical);
+		(await File.ReadAllBytesAsync(same, TestContext.Current.CancellationToken)).ShouldBe(hrv);
+		Tree(target).Keys.ShouldNotContain(k => k.EndsWith(".tmp", StringComparison.Ordinal));
+	}
+
+	[Fact]
 	public async Task SyncShouldNotWriteAFitIndexFileWhoseBytesTheArchiveAlreadyHoldsAsync()
 	{
 		// Arrange

@@ -47,13 +47,13 @@ public sealed class CanonicalJsonTests
 	public void ToBytesShouldEscapeOnlyWhatJsonRequiresAndSurrogatePairs()
 	{
 		// Arrange: quote, tab, a control character, é, markup characters and an emoji (a surrogate pair).
-		const string json = "{\"s\":\"\\\"q\\\" \\t \\u0001 é <a href='x'>&</a> \\ud83d\\ude00\"}";
+		const string json = "{\"s\":\"\\\"q\\\" \\t \\u0001 é <a href='x'>&</a> \\u00a0 \\ud83d\\ude00\"}";
 
 		// Act
 		var text = Text(json);
 
 		// Assert
-		text.ShouldBe("{\n    \"s\": \"\\\"q\\\" \\t \\u0001 é <a href='x'>&</a> \\uD83D\\uDE00\"\n}\n");
+		text.ShouldBe("{\n    \"s\": \"\\\"q\\\" \\t \\u0001 é <a href='x'>&</a> \\u00A0 \\uD83D\\uDE00\"\n}\n");
 	}
 
 	[Fact]

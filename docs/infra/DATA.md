@@ -50,7 +50,7 @@ alone. A zip whose bytes changed is updated and its `created_at` moves to that r
 empty zip or two zips with identical bytes refuse the run (exit 1, nothing written, the paths listed). A zip without
 its `<id>_meta.json` is loaded and reported in one INFO line.
 
-`make db-sync` and `make blob-sync` (M0.7) are the reverse, from one read-only snapshot: each raw row becomes one file
+`make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,
 `fitindex/<kind>-<12 hex>.csv`), JSON in the canonical format (jsonb key order, 4-space indent, LF, one trailing
 newline; [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
