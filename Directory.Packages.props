@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageVersion Include="AspNetCore.HealthChecks.Npgsql" Version="9.0.0" />
     <PackageVersion Include="AsyncFixer" Version="1.6.0" />
+    <PackageVersion Include="Garmin.FIT.Sdk" Version="21.223.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.SpaProxy" Version="11.0.0" />

@@ -1,0 +1,252 @@
+using Autonomics.Garmin.Fit;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.Garmin.Tests;
+
+public sealed class FitScalarExtractorTests
+{
+	private static readonly Models.HrZoneProfileDto Profile = FitZipBuilder.RoundProfile;
+
+	[Theory]
+	[InlineData(95, 0)]
+	[InlineData(113, 0)]
+	[InlineData(114, 1)]
+	[InlineData(132, 1)]
+	[InlineData(133, 2)]
+	[InlineData(152, 3)]
+	[InlineData(170, 3)]
+	[InlineData(171, 4)]
+	[InlineData(250, 4)]
+	public void ZonesShouldPutHeartRateAtAFloorInThatZone(int heartRate, int zoneIndex)
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(11, 1, heartRate)));
+
+		var expected = new int?[] { 0, 0, 0, 0, 0 };
+		expected[zoneIndex] = 10;
+		Zones(scalars).ShouldBe(expected);
+		scalars.ZoneProfileId.ShouldBe(Profile.Id);
+	}
+
+	[Fact]
+	public void ZonesShouldCountNothingBelowTheFirstFloor()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(11, 1, 94)));
+
+		Zones(scalars).ShouldBe([0, 0, 0, 0, 0]);
+		scalars.ZoneProfileId.ShouldBe(Profile.Id);
+	}
+
+	[Fact]
+	public void ZonesShouldHoldEachHeartRateUntilTheNextRecord()
+	{
+		FitSample[] samples = [new(0, 100), new(7, 120), new(20, 140), new(21, 200)];
+
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		Zones(scalars).ShouldBe([7, 13, 1, 0, 0]);
+	}
+
+	[Fact]
+	public void ZonesShouldSkipAGapOverFiveMinutes()
+	{
+		FitSample[] samples = [new(0, 100), new(301, 100), new(311, 100), new(611, 100)];
+
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		Zones(scalars).ShouldBe([310, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void ZonesShouldBeNullWithoutAProfile()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(11, 1, 120)), withProfile: false);
+
+		Zones(scalars).ShouldBe([null, null, null, null, null]);
+		scalars.ZoneProfileId.ShouldBeNull();
+	}
+
+	[Fact]
+	public void ZonesShouldBeNullWithoutHeartRate()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Moving(4, 100, 1)));
+
+		Zones(scalars).ShouldBe([null, null, null, null, null]);
+		scalars.ZoneProfileId.ShouldBeNull();
+	}
+
+	[Fact]
+	public void HrSourceShouldBeStrapWhenADeviceHasType120()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), deviceTypes: [4, 120]);
+
+		Extract(zip).HrSource.ShouldBe(HrSource.Strap);
+	}
+
+	[Fact]
+	public void HrSourceShouldBeOpticalWithHeartRateAndNoStrap()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), deviceTypes: [4]);
+
+		Extract(zip).HrSource.ShouldBe(HrSource.Optical);
+	}
+
+	[Fact]
+	public void HrSourceShouldBeUnknownWithoutHeartRate()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Moving(4, 100, 1));
+
+		Extract(zip).HrSource.ShouldBe(HrSource.Unknown);
+	}
+
+	[Fact]
+	public void FastestShouldReadConstantPace()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Moving(4, 5200, 10)));
+
+		scalars.Fastest1kS.ShouldBe(250.0m);
+		scalars.Fastest5kS.ShouldBe(1250.0m);
+	}
+
+	[Fact]
+	public void FastestShouldFindAFasterMiddleKilometre()
+	{
+		var samples = new List<FitSample>();
+		uint t = 0;
+		float distance = 0;
+		void Leg(float speed, float meters)
+		{
+			for (var covered = 0f; covered < meters; covered += speed * 10)
+			{
+				samples.Add(new FitSample(t, null, distance));
+				t += 10;
+				distance += speed * 10;
+			}
+		}
+
+		Leg(4, 1000);
+		Leg(5, 1000);
+		Leg(4, 1000);
+		samples.Add(new FitSample(t, null, distance));
+
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		scalars.Fastest1kS.ShouldBe(200.0m);
+		scalars.Fastest5kS.ShouldBeNull();
+	}
+
+	[Fact]
+	public void FastestShouldInterpolateBetweenRecords()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Moving(3.5, 1100, 3)));
+
+		scalars.Fastest1kS.ShouldBe(285.7m);
+	}
+
+	[Fact]
+	public void FastestShouldIgnoreADistanceThatGoesBackwards()
+	{
+		var samples = FitZipBuilder.Moving(4, 1300, 10).ToList();
+		samples[10] = samples[10] with { Distance = 0 };
+
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		scalars.Fastest1kS.ShouldBe(250.0m);
+	}
+
+	[Fact]
+	public void FastestShouldBeNullWhenTheDistanceIsNeverReached()
+	{
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Moving(4, 900, 10)));
+
+		scalars.Fastest1kS.ShouldBeNull();
+		scalars.Fastest5kS.ShouldBeNull();
+	}
+
+	[Fact]
+	public void DecouplingShouldCompareTheHalvesByPower()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, null, 200)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	[Fact]
+	public void DecouplingShouldFallBackToSpeedWithoutPower()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	[Fact]
+	public void DecouplingShouldBeNullBelowOneHundredSamples()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 99).Select(i => new FitSample((uint)i, i < 50 ? 100 : 125, null, null, 200)));
+
+		Extract(zip).DecouplingPercent.ShouldBeNull();
+	}
+
+	[Fact]
+	public void SessionShouldGiveAverageHeartRatePowerAndWattsPerBeat()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 250)]);
+
+		var scalars = Extract(zip);
+
+		scalars.AvgHrBpm.ShouldBe(125);
+		scalars.AvgPowerW.ShouldBe(250);
+		scalars.WPerBpm.ShouldBe(2.00m);
+	}
+
+	[Fact]
+	public void SessionShouldBeIgnoredWhenThereAreTwo()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 250), (130, 260)]);
+
+		var scalars = Extract(zip);
+
+		scalars.AvgHrBpm.ShouldBeNull();
+		scalars.AvgPowerW.ShouldBeNull();
+		scalars.WPerBpm.ShouldBeNull();
+	}
+
+	[Fact]
+	public void ExtractShouldReturnNullForAZipWithoutFit()
+	{
+		FitScalarExtractor.Extract(FitZipBuilder.GpxZip(), Profile).ShouldBeNull();
+	}
+
+	[Fact]
+	public void ExtractShouldRejectTwoFitMembers()
+	{
+		var fit = FitZipBuilder.Fit(FitZipBuilder.Steady(3, 1, 120));
+		var zip = FitZipBuilder.Zip(("a.fit", fit), ("B.FIT", fit));
+
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(zip, Profile));
+	}
+
+	[Fact]
+	public void ExtractShouldRejectBytesThatAreNotAZip()
+	{
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract([1, 2, 3, 4], Profile));
+	}
+
+	[Fact]
+	public void ExtractShouldRejectAFitWithAFlippedCrcByte()
+	{
+		var fit = FitZipBuilder.Fit(FitZipBuilder.Steady(5, 1, 120));
+		fit[^1] ^= 0xFF;
+
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit(fit), Profile));
+	}
+
+	private static FitActivityScalars Extract(byte[] zip, bool withProfile = true) =>
+		FitScalarExtractor.Extract(zip, withProfile ? Profile : null).ShouldNotBeNull();
+
+	private static int?[] Zones(FitActivityScalars s) => [s.Z1S, s.Z2S, s.Z3S, s.Z4S, s.Z5S];
+
+	private static IEnumerable<FitSample> TwoHalves(Func<int, FitSample> sample) => Enumerable.Range(0, 200).Select(sample);
+}

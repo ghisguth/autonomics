@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Garmin.FIT.Sdk" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
@@ -19,7 +20,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\resources\samples\garmin\activities\90000000010.zip" Link="Samples\90000000010.zip" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\resources\samples\garmin\activities\90000000010_meta.json" Link="Samples\90000000010_meta.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\resources\samples\garmin\activities\90000000011.zip" Link="Samples\90000000011.zip" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\resources\samples\garmin\activities\90000000011_meta.json" Link="Samples\90000000011_meta.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Autonomics.Garmin\Autonomics.Garmin.csproj" />
+    <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
+    <ProjectReference Include="..\Autonomics.Testing\Autonomics.Testing.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,125 @@
+using System.IO.Compression;
+using System.Text;
+
+using Autonomics.Models;
+
+using Dynastream.Fit;
+
+namespace Autonomics.Garmin.Tests;
+
+/// <summary>Writes synthetic activity FIT files with the SDK encoder and zips them in memory.</summary>
+internal static class FitZipBuilder
+{
+	private const uint StartSeconds = 1_000_000_000;
+
+	/// <summary>The profile of the M1.2 round example.</summary>
+	public static HrZoneProfileDto RoundProfile { get; } = new()
+	{
+		Id = 7,
+		ValidFrom = new DateOnly(2026, 1, 1),
+		Method = HrZoneMethod.Garmin,
+		MaxHrBpm = 190,
+		RestingHrBpm = 50,
+		Z1Floor = 95,
+		Z2Floor = 114,
+		Z3Floor = 133,
+		Z4Floor = 152,
+		Z5Floor = 171,
+	};
+
+	public static byte[] Fit(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null)
+	{
+		using var stream = new MemoryStream();
+		var encode = new Encode(ProtocolVersion.V20);
+		encode.Open(stream);
+
+		var fileId = new FileIdMesg();
+		fileId.SetType(Dynastream.Fit.File.Activity);
+		fileId.SetManufacturer(Manufacturer.Development);
+		encode.Write(fileId);
+
+		foreach (var deviceType in deviceTypes ?? [])
+		{
+			var device = new DeviceInfoMesg();
+			device.SetDeviceType(deviceType);
+			encode.Write(device);
+		}
+
+		foreach (var sample in samples)
+		{
+			var record = new RecordMesg();
+			record.SetTimestamp(new Dynastream.Fit.DateTime(StartSeconds + sample.Seconds));
+			if (sample.HeartRate is { } hr)
+			{
+				record.SetHeartRate((byte)hr);
+			}
+
+			if (sample.Distance is { } distance)
+			{
+				record.SetDistance(distance);
+			}
+
+			if (sample.Speed is { } speed)
+			{
+				record.SetEnhancedSpeed(speed);
+			}
+
+			if (sample.Power is { } power)
+			{
+				record.SetPower((ushort)power);
+			}
+
+			encode.Write(record);
+		}
+
+		foreach (var (hr, power) in sessions ?? [])
+		{
+			var session = new SessionMesg();
+			if (hr is { } avgHr)
+			{
+				session.SetAvgHeartRate(avgHr);
+			}
+
+			if (power is { } avgPower)
+			{
+				session.SetAvgPower(avgPower);
+			}
+
+			encode.Write(session);
+		}
+
+		encode.Close();
+		return stream.ToArray();
+	}
+
+	public static byte[] Zip(params (string Name, byte[] Content)[] members)
+	{
+		using var stream = new MemoryStream();
+		using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+		{
+			foreach (var (name, content) in members)
+			{
+				var entry = archive.CreateEntry(name);
+				using var entryStream = entry.Open();
+				entryStream.Write(content);
+			}
+		}
+
+		return stream.ToArray();
+	}
+
+	public static byte[] ZipOfFit(byte[] fit) => Zip(("1_ACTIVITY.fit", fit));
+
+	public static byte[] ZipOfSamples(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null) =>
+		ZipOfFit(Fit(samples, deviceTypes, sessions));
+
+	public static byte[] GpxZip() => Zip(("1.gpx", Encoding.UTF8.GetBytes("<gpx/>")));
+
+	/// <summary>Samples at a fixed step with a constant heart rate.</summary>
+	public static IEnumerable<FitSample> Steady(int count, uint step, int heartRate) =>
+		Enumerable.Range(0, count).Select(i => new FitSample((uint)i * step, heartRate));
+
+	/// <summary>Samples that cover distance at a speed, one record every <paramref name="step"/> seconds.</summary>
+	public static IEnumerable<FitSample> Moving(double speed, double meters, uint step) =>
+		Enumerable.Range(0, (int)Math.Ceiling(meters / (speed * step)) + 1).Select(i => new FitSample((uint)i * step, null, (float)(i * step * speed), (float)speed));
+}
