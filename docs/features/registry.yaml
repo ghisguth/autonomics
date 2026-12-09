@@ -39,7 +39,7 @@ batches:
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M1.2, M1.3, M1.4, M1.5, M1.6,
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M2.3, M2.4, M2.5, M2.6,
-    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21, M2.12, M2.13]
+    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21, M2.12, M2.13, M1.22]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -846,4 +846,19 @@ tasks:
     follow-up row): mobile SSO login, MFA challenge, DI-OAuth2 exchange and refresh, issuing the access tokens the M2.12
     Connect mock accepts. Scriptable: MFA required, wrong MFA code, bad credentials, refresh token expired, 429 on login.
     If the decision is a login sidecar or manual token import, mock only what that path talks to.'
+  batch: B001
+- id: M1.22
+  milestone: M1
+  title: 'Seeder: db-seed never overwrites a source=sync raw row with archive data'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: [M1.19]
+  notes: 'From M0.5 (report: upsert overwrites a source=sync row with an older archive payload) and M2.7. RawTable.MergeSql
+    stamps source=archive and @now and updates on any payload difference; archive files carry no fetched_at/source, and
+    the POC archive stops 2026-12-06 while sync re-fetches a rolling window, so a sync row is never older than the archive.
+    Rule to brief: a differing archive file never replaces a source=sync row (garmin_daily_raw, garmin_activity_raw, garmin_profile_raw);
+    it is counted and named in the before/after table (stdout contract: golden output updated deliberately), dry run included;
+    equal rows stay Unchanged and keep source=sync. DATA-MODEL.md §6 and DATA.md (db-seed) state the precedence. After
+    M1.19 because both edit the seed tables; M2.7 waits on it.'
   batch: B001
