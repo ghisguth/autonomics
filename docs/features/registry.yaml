@@ -212,7 +212,11 @@ tasks:
     Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the machine
     that runs make db-seed against prod. [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user runs
     every production command [2026-12-09 depends] added M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19; removed
-    -'
+    - [2026-12-09 note] Last but one in B001 is now enforced by dependencies: make order ranks the open milestone first
+    (tools/arg.py plan_order), so without them M0.11 came right after M1.5. It waits on every B001 task nothing else waits
+    on (M1.15-M1.18, M1.20, M2.8-M2.10, M0.19). Seeding fills only the raw layer: after db-seed (raw rows and, with M1.19,
+    settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every projection is built
+    on prodserver; the brief checks projection row counts.'
   batch: B001
 - id: M1.1
   milestone: M1
