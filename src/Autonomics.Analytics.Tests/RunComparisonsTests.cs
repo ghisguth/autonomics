@@ -295,6 +295,54 @@ public sealed class RunComparisonsTests
 		group.Verdict.ShouldBe(expected);
 	}
 
+	[Theory]
+	[InlineData(-2.1, 0, RunComparisonVerdict.Improving)]
+	[InlineData(-2.1, 2, RunComparisonVerdict.Improving)]
+	[InlineData(-2.1, 2.1, RunComparisonVerdict.Mixed)]
+	[InlineData(-2, 0, RunComparisonVerdict.Mixed)]
+	[InlineData(-2, -2, RunComparisonVerdict.Improving)]
+	[InlineData(-1.9, -1.9, RunComparisonVerdict.Mixed)]
+	[InlineData(-1.9, -2, RunComparisonVerdict.Improving)]
+	[InlineData(0, -2, RunComparisonVerdict.Improving)]
+	[InlineData(2, -2, RunComparisonVerdict.Improving)]
+	[InlineData(2, 2.9, RunComparisonVerdict.Mixed)]
+	[InlineData(2, 3, RunComparisonVerdict.Regressing)]
+	[InlineData(0, 3, RunComparisonVerdict.Regressing)]
+	[InlineData(2.1, 2, RunComparisonVerdict.Regressing)]
+	[InlineData(2, 2, RunComparisonVerdict.Mixed)]
+	[InlineData(2.1, 1.9, RunComparisonVerdict.Mixed)]
+	[InlineData(2.1, -1, RunComparisonVerdict.EasierAtSlowerPace)]
+	[InlineData(2, -1, RunComparisonVerdict.Mixed)]
+	[InlineData(1.5, 0, RunComparisonVerdict.Mixed)]
+	[InlineData(-1.5, 0, RunComparisonVerdict.Mixed)]
+	public void JudgeShouldKeepATwoSecondDeadBandOnTheSteadyStatePace(double pace, double hr, RunComparisonVerdict expected)
+	{
+		// Arrange / Act
+		var verdict = RunComparisons.Judge(RunComparisonBasis.SteadyState, (decimal)pace, null, (decimal)hr, null, null);
+
+		// Assert
+		verdict.ShouldBe(expected);
+	}
+
+	[Theory]
+	[InlineData(-2, 0, RunComparisonVerdict.Improving)]
+	[InlineData(-1.9, 0, RunComparisonVerdict.Mixed)]
+	[InlineData(-1.9, -3, RunComparisonVerdict.Improving)]
+	[InlineData(-2, 2.1, RunComparisonVerdict.Mixed)]
+	[InlineData(2, 0, RunComparisonVerdict.Regressing)]
+	[InlineData(1.9, 0, RunComparisonVerdict.Mixed)]
+	[InlineData(1.9, 3, RunComparisonVerdict.Regressing)]
+	[InlineData(2, -2.1, RunComparisonVerdict.Mixed)]
+	[InlineData(2, -2, RunComparisonVerdict.Regressing)]
+	public void JudgeShouldKeepTheTwoSecondEdgesOnThePeakFastestKilometre(double fastest, double maxHr, RunComparisonVerdict expected)
+	{
+		// Arrange / Act
+		var verdict = RunComparisons.Judge(RunComparisonBasis.Peak, null, (decimal)fastest, null, (decimal)maxHr, null);
+
+		// Assert
+		verdict.ShouldBe(expected);
+	}
+
 	[Fact]
 	public void CalculateShouldAnswerInsufficientDataForASteadyStateTypeWithoutAPace()
 	{

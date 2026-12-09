@@ -38,6 +38,17 @@ public static class RunComparisons
 		return new RunComparisonsResponse { From = from, To = to, TotalRuns = typed.Count, Groups = groups };
 	}
 
+	/// <summary>Judges the first-to-latest change of a group from its unrounded deltas; a null delta compares false.</summary>
+	/// <param name="basis">What the group is judged on.</param>
+	/// <param name="avgPaceSPerKm">The change of the average pace in seconds per kilometre.</param>
+	/// <param name="fastest1kS">The change of the fastest kilometre in seconds.</param>
+	/// <param name="avgHrBpm">The change of the average heart rate.</param>
+	/// <param name="maxHrBpm">The change of the maximum heart rate.</param>
+	/// <param name="avgRespiration">The change of the average respiration rate.</param>
+	/// <returns>The verdict of at least two sessions; <see cref="RunComparisonVerdict.InsufficientData"/> when the judging delta is missing.</returns>
+	public static RunComparisonVerdict Judge(RunComparisonBasis basis, decimal? avgPaceSPerKm, decimal? fastest1kS, decimal? avgHrBpm, decimal? maxHrBpm, decimal? avgRespiration) =>
+		basis == RunComparisonBasis.Peak ? JudgePeak(fastest1kS, maxHrBpm) : JudgeSteadyState(avgPaceSPerKm, avgHrBpm, avgRespiration);
+
 	private static WorkoutType ParseType(string text) =>
 		Enum.GetValues<WorkoutType>().Cast<WorkoutType?>().FirstOrDefault(t => string.Equals(RunClassifier.WireName(t!.Value), text, StringComparison.Ordinal))
 		?? throw new InvalidOperationException($"Unknown activities.workout_type value '{text}'.");
@@ -95,41 +106,41 @@ public static class RunComparisons
 
 	private static decimal? Rounded(decimal? value, int decimals) => value is { } v ? Rounding.Round(v, decimals) : null;
 
-	private static RunComparisonVerdict Judge(RunComparisonBasis basis, Exact d) => basis == RunComparisonBasis.Peak ? JudgePeak(d) : JudgeSteadyState(d);
+	private static RunComparisonVerdict Judge(RunComparisonBasis basis, Exact d) => Judge(basis, d.AvgPaceSPerKm, d.Fastest1kS, d.AvgHrBpm, d.MaxHrBpm, d.AvgRespiration);
 
-	private static RunComparisonVerdict JudgePeak(Exact d)
+	private static RunComparisonVerdict JudgePeak(decimal? fastest1kS, decimal? maxHrBpm)
 	{
-		if (d.Fastest1kS is not { } fastest)
+		if (fastest1kS is not { } fastest)
 		{
 			return RunComparisonVerdict.InsufficientData;
 		}
 
-		if ((fastest <= -Step && !(d.MaxHrBpm > Step)) || (Math.Abs(fastest) < Step && d.MaxHrBpm <= -3m))
+		if ((fastest <= -Step && !(maxHrBpm > Step)) || (Math.Abs(fastest) < Step && maxHrBpm <= -3m))
 		{
 			return RunComparisonVerdict.Improving;
 		}
 
-		return (fastest >= Step && !(d.MaxHrBpm < -Step)) || (Math.Abs(fastest) < Step && d.MaxHrBpm >= 3m) ? RunComparisonVerdict.Regressing : RunComparisonVerdict.Mixed;
+		return (fastest >= Step && !(maxHrBpm < -Step)) || (Math.Abs(fastest) < Step && maxHrBpm >= 3m) ? RunComparisonVerdict.Regressing : RunComparisonVerdict.Mixed;
 	}
 
-	private static RunComparisonVerdict JudgeSteadyState(Exact d)
+	private static RunComparisonVerdict JudgeSteadyState(decimal? avgPaceSPerKm, decimal? avgHrBpm, decimal? avgRespiration)
 	{
-		if (d.AvgPaceSPerKm is not { } pace)
+		if (avgPaceSPerKm is not { } pace)
 		{
 			return RunComparisonVerdict.InsufficientData;
 		}
 
-		if ((pace < -Step && !(d.AvgHrBpm > Step)) || (Math.Abs(pace) <= Step && d.AvgHrBpm <= -Step))
+		if ((pace < -Step && !(avgHrBpm > Step)) || (Math.Abs(pace) <= Step && avgHrBpm <= -Step))
 		{
 			return RunComparisonVerdict.Improving;
 		}
 
-		if (pace > Step && !(d.AvgHrBpm >= Step) && (d.AvgHrBpm <= -1m || d.AvgRespiration <= -1m))
+		if (pace > Step && !(avgHrBpm >= Step) && (avgHrBpm <= -1m || avgRespiration <= -1m))
 		{
 			return RunComparisonVerdict.EasierAtSlowerPace;
 		}
 
-		return (pace > Step && d.AvgHrBpm >= Step) || (Math.Abs(pace) <= Step && d.AvgHrBpm >= 3m) ? RunComparisonVerdict.Regressing : RunComparisonVerdict.Mixed;
+		return (pace > Step && avgHrBpm >= Step) || (Math.Abs(pace) <= Step && avgHrBpm >= 3m) ? RunComparisonVerdict.Regressing : RunComparisonVerdict.Mixed;
 	}
 
 	private static string Summarise(RunComparisonBasis basis, Exact d, int window, int count)
