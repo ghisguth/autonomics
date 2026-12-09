@@ -1,0 +1,50 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { SummaryCardsView } from "./SummaryCardsView";
+import { emptySummary, summary } from "./testFixtures";
+
+const card = (name: string) => screen.getByRole("group", { name });
+const text = (name: string) => card(name).textContent?.replace(/\s+/g, " ").trim();
+
+describe("SummaryCardsView", () => {
+	it("shows the key numbers with their units and the coverage", () => {
+		render(<SummaryCardsView summary={summary} />);
+
+		expect(screen.getByText("Data on 90 of 97 days")).toBeInTheDocument();
+		expect(text("VO2 Max")).toBe("VO2 Max50.0 → 51.5Aug 15 → Nov 10+1.5");
+		expect(text("Avg HRV")).toBe("Avg HRV48.5 ms");
+		expect(text("Avg RHR")).toBe("Avg RHR52.3 bpm");
+		expect(text("Avg Sleep Score")).toBe("Avg Sleep Score81.6 / 100");
+		expect(text("Avg Readiness")).toBe("Avg Readiness64.2 / 100");
+		expect(text("Avg Stress")).toBe("Avg Stress27.4");
+		expect(text("Running")).toBe("Running245.7 km31 runs · 43h 00m");
+		expect(text("Strength")).toBe("Strength18 sessions");
+		expect(text("Swimming")).toBe("Swimming4 sessions");
+		expect(text("Total Load")).toBe("Total Load9120.5");
+	});
+
+	it("colours a rising VO2 Max good and a falling one bad", () => {
+		const { rerender } = render(<SummaryCardsView summary={summary} />);
+		expect(within(card("VO2 Max")).getByText("+1.5")).toHaveClass("text-good");
+
+		rerender(<SummaryCardsView summary={{ ...summary, vo2Max: { ...summary.vo2Max, change: -0.8 } }} />);
+		expect(within(card("VO2 Max")).getByText("-0.8")).toHaveClass("text-bad");
+
+		rerender(<SummaryCardsView summary={{ ...summary, vo2Max: { ...summary.vo2Max, change: 0 } }} />);
+		expect(within(card("VO2 Max")).getByText("0.0")).toHaveClass("text-muted");
+	});
+
+	it("shows a dash with a reason for missing wellness and a real zero for no activity", () => {
+		render(<SummaryCardsView summary={emptySummary} />);
+
+		for (const name of ["VO2 Max", "Avg HRV", "Avg RHR", "Avg Sleep Score", "Avg Readiness", "Avg Stress"]) {
+			expect(within(card(name)).getByTitle("No data in this range")).toHaveTextContent("—");
+		}
+
+		expect(text("Running")).toBe("Running0.0 km0 runs · 0h 00m");
+		expect(text("Strength")).toBe("Strength0 sessions");
+		expect(text("Swimming")).toBe("Swimming0 sessions");
+		expect(text("Total Load")).toBe("Total Load0.0");
+		expect(screen.getByText("Data on 0 of 97 days")).toBeInTheDocument();
+	});
+});

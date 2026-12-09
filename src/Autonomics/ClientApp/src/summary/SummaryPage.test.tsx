@@ -1,0 +1,45 @@
+import { screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { SummaryPage } from "./SummaryPage";
+import { summary, weeks } from "./testFixtures";
+
+const url = "/summary?from=2026-08-14&to=2026-11-18";
+
+describe("SummaryPage", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const requested = String(input);
+			if (requested === "/autonomics/api/summary?from=2026-08-14&to=2026-11-18") {
+				return new Response(JSON.stringify(summary));
+			}
+
+			return requested === "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18" ? new Response(JSON.stringify({ from: "2026-08-14", to: "2026-11-18", weeks })) : new Response("", { status: 404 });
+		});
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	it("fetches the summary and the weeks for the URL range and shows both", async () => {
+		renderWithProviders(<SummaryPage />, url);
+
+		expect(screen.getByText(/Loading the summary/)).toBeInTheDocument();
+		expect(await screen.findByRole("group", { name: "Avg HRV" })).toHaveTextContent("48.5 ms");
+		const table = await screen.findByRole("table", { name: "Weekly rollups" });
+		expect(within(table).getAllByRole("row")).toHaveLength(4);
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map((call) => String(call[0]))
+				.sort(),
+		).toEqual(["/autonomics/api/summary?from=2026-08-14&to=2026-11-18", "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18"]);
+	});
+
+	it("says why the summary is unavailable", async () => {
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "No database is configured.", status: 503 }), { status: 503 }));
+
+		renderWithProviders(<SummaryPage />, url);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Summary unavailable: No database is configured.");
+	});
+});

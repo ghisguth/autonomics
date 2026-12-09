@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, describeError, fetchSettings, fetchStatus, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
+import { ApiError, describeError, fetchSettings, fetchStatus, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
 import type { FitIndexUploadResponse, SettingsDto } from "./types";
 
 function problem(status: number, body: Record<string, unknown>): Response {
@@ -114,6 +114,15 @@ describe("api client", () => {
 		await fetchSettings();
 
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/throttle", "/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings"]);
+	});
+
+	it("fetches the summary and the weekly rollups for a range", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+
+		await fetchSummary("2026-08-14", "2026-11-18");
+		await fetchWeekly("2026-08-14", "2026-11-18");
+
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/summary?from=2026-08-14&to=2026-11-18", "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18"]);
 	});
 
 	it("describes an error by its problem title, else its HTTP status", () => {

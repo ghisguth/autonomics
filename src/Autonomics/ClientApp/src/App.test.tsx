@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
+import { summary, weeks } from "./summary/testFixtures";
 import { greenDay } from "./throttle/testFixtures";
 
 const status: StatusResponse = {
@@ -24,7 +25,9 @@ describe("App", () => {
 	beforeEach(() => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const url = String(input);
-			return new Response(url.endsWith("/api/status") ? JSON.stringify(status) : url.endsWith("/api/throttle") ? JSON.stringify(greenDay) : "[]");
+			const path = url.split("?")[0];
+			const bodies: Record<string, unknown> = { "/autonomics/api/status": status, "/autonomics/api/throttle": greenDay, "/autonomics/api/summary": summary, "/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks } };
+			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
 	});
 	afterEach(() => vi.restoreAllMocks());
@@ -57,7 +60,6 @@ describe("App", () => {
 	});
 
 	it.each([
-		["/autonomics/summary", "Summary"],
 		["/autonomics/runs", "Runs"],
 		["/autonomics/strength", "Strength"],
 		["/autonomics/wellness", "Wellness"],
@@ -68,6 +70,15 @@ describe("App", () => {
 		expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
 		expect(screen.getByText("Not built yet")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
+	});
+
+	it("renders the summary page on /summary with its range queries", async () => {
+		renderAt("/autonomics/summary?range=30d");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Summary" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Summary" })).toHaveAttribute("aria-current", "page");
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
+		expect(await screen.findByRole("group", { name: "Avg HRV" })).toBeInTheDocument();
 	});
 
 	it("renders the dashboard with the Readiness Throttle first", async () => {

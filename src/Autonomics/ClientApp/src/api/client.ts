@@ -1,4 +1,4 @@
-import type { FitIndexUploadResponse, SettingsDto, StatusResponse, SyncRunDto, ThrottleDayDto } from "./types";
+import type { FitIndexUploadResponse, SettingsDto, StatusResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
@@ -115,4 +115,14 @@ export function fetchSettings(signal?: AbortSignal): Promise<SettingsDto> {
 /** `PUT /api/settings`: replaces all three sections; answers with the stored settings. */
 export function saveSettings(settings: SettingsDto, signal?: AbortSignal): Promise<SettingsDto> {
 	return putJson<SettingsDto>("settings", settings, signal);
+}
+
+/** Fetches `GET /api/summary?from=&to=`: the executive key numbers of the range. */
+export function fetchSummary(from: string, to: string, signal?: AbortSignal): Promise<SummaryResponse> {
+	return getJson<SummaryResponse>("summary", { from, to }, signal);
+}
+
+/** Fetches `GET /api/weekly?from=&to=`: Monday-to-Sunday rollups, the first and last week clipped to the range. */
+export function fetchWeekly(from: string, to: string, signal?: AbortSignal): Promise<WeeklyResponse> {
+	return getJson<WeeklyResponse>("weekly", { from, to }, signal);
 }

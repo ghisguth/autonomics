@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queries";
 import { AppShell } from "./shell/AppShell";
 import { SettingsPage } from "./settings/SettingsPage";
 import { DashboardPage } from "./shell/DashboardPage";
+import { SummaryPage } from "./summary/SummaryPage";
 import { NotFoundPage, PlaceholderPage } from "./shell/Pages";
 import { routerBasename, routes, type AppRoute } from "./shell/routes";
 
@@ -12,6 +13,8 @@ function PageFor({ route }: { route: AppRoute }) {
 	switch (route.path) {
 		case "/":
 			return <DashboardPage />;
+		case "/summary":
+			return <SummaryPage />;
 		case "/settings":
 			return <SettingsPage />;
 		default:
