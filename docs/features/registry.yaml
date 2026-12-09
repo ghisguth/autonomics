@@ -344,7 +344,7 @@ tasks:
   title: Run classification rules (replacing name substrings)
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.2, M1.6]
   notes: 'F-105. Rule-based workout types (threshold, intervals, VO2 max, sprint, long run Z2, base/recovery, trail, other)
     from settings; tested on the POC''s labelled runs. [2026-12-09 note] ANALYTICS.md §4 lists "structured-workout flags
@@ -358,6 +358,10 @@ tasks:
   startedAt: 2026-12-09T11:00-08:00
   brief: docs/features/briefs/M1.7.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T11:17-08:00
+  report: docs/features/reports/M1.7.md
+  commits: ['10723200', e4fb24fa, e935ce4a, c64b2b9f, a3ddf39a, 3b3d2b40, b88ef4b6, 52fef94f, 2a1dc9be, 886bd7ed]
+  falsifierGoSha: 55cb004e
 - id: M1.8
   milestone: M1
   title: Summary and weekly rollups API
