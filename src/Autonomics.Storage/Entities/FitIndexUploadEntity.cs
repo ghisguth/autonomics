@@ -1,0 +1,25 @@
+using System;
+
+namespace Autonomics.Storage.Entities;
+
+/// <summary>A row of <c>fitindex_uploads</c>: one uploaded FitIndex CSV, verbatim (DATA-MODEL.md §2).</summary>
+public sealed class FitIndexUploadEntity
+{
+	/// <summary>Gets or sets the upload id (<c>bigserial</c>).</summary>
+	public long Id { get; set; }
+
+	/// <summary>Gets or sets the file kind: <c>scale</c> or <c>tape</c>.</summary>
+	public required string Kind { get; set; }
+
+	/// <summary>Gets or sets the file name as uploaded, without a path.</summary>
+	public required string Filename { get; set; }
+
+	/// <summary>Gets or sets the CSV text, verbatim including a leading UTF-8 BOM. Note for the seeder: <c>File.ReadAllText</c> strips the BOM, so read the bytes and decode without dropping it.</summary>
+	public required string RawCsv { get; set; }
+
+	/// <summary>Gets or sets the sha256 (lower-case hex) of the file bytes; unique, so re-uploading the same file is a no-op.</summary>
+	public required string Sha256 { get; set; }
+
+	/// <summary>Gets or sets when the file was uploaded (UTC, offset zero).</summary>
+	public DateTimeOffset UploadedAt { get; set; }
+}

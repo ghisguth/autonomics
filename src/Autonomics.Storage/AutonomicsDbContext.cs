@@ -20,6 +20,18 @@ public sealed class AutonomicsDbContext : DbContext
 	/// <summary>Gets the sync history.</summary>
 	public DbSet<SyncRunEntity> SyncRuns => Set<SyncRunEntity>();
 
+	/// <summary>Gets the raw daily Garmin payloads.</summary>
+	public DbSet<GarminDailyRawEntity> GarminDailyRaw => Set<GarminDailyRawEntity>();
+
+	/// <summary>Gets the raw Garmin activity summaries.</summary>
+	public DbSet<GarminActivityRawEntity> GarminActivityRaw => Set<GarminActivityRawEntity>();
+
+	/// <summary>Gets the raw Garmin profile payloads.</summary>
+	public DbSet<GarminProfileRawEntity> GarminProfileRaw => Set<GarminProfileRawEntity>();
+
+	/// <summary>Gets the uploaded FitIndex CSV files.</summary>
+	public DbSet<FitIndexUploadEntity> FitIndexUploads => Set<FitIndexUploadEntity>();
+
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -39,5 +51,42 @@ public sealed class AutonomicsDbContext : DbContext
 		syncRun.Property(e => e.DailyUpserts).HasColumnName("daily_upserts");
 		syncRun.Property(e => e.ActivitiesAdded).HasColumnName("activities_added");
 		syncRun.Property(e => e.Error).HasColumnName("error");
+
+		var daily = modelBuilder.Entity<GarminDailyRawEntity>();
+		daily.ToTable("garmin_daily_raw");
+		daily.HasKey(e => new { e.Date, e.Endpoint });
+		daily.Property(e => e.Date).HasColumnName("date");
+		daily.Property(e => e.Endpoint).HasColumnName("endpoint");
+		daily.Property(e => e.Payload).HasColumnName("payload").HasColumnType("jsonb");
+		daily.Property(e => e.FetchedAt).HasColumnName("fetched_at");
+		daily.Property(e => e.Source).HasColumnName("source");
+
+		var activity = modelBuilder.Entity<GarminActivityRawEntity>();
+		activity.ToTable("garmin_activity_raw");
+		activity.HasKey(e => e.ActivityId);
+		activity.Property(e => e.ActivityId).HasColumnName("activity_id").ValueGeneratedNever();
+		activity.Property(e => e.Meta).HasColumnName("meta").HasColumnType("jsonb");
+		activity.Property(e => e.FitSha256).HasColumnName("fit_sha256");
+		activity.Property(e => e.StartTimeLocal).HasColumnName("start_time_local").HasColumnType("timestamp without time zone");
+		activity.Property(e => e.FetchedAt).HasColumnName("fetched_at");
+		activity.Property(e => e.Source).HasColumnName("source");
+
+		var profile = modelBuilder.Entity<GarminProfileRawEntity>();
+		profile.ToTable("garmin_profile_raw");
+		profile.HasKey(e => e.Kind);
+		profile.Property(e => e.Kind).HasColumnName("kind").ValueGeneratedNever();
+		profile.Property(e => e.Payload).HasColumnName("payload").HasColumnType("jsonb");
+		profile.Property(e => e.FetchedAt).HasColumnName("fetched_at");
+		profile.Property(e => e.Source).HasColumnName("source");
+
+		var upload = modelBuilder.Entity<FitIndexUploadEntity>();
+		upload.ToTable("fitindex_uploads");
+		upload.HasKey(e => e.Id);
+		upload.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+		upload.Property(e => e.Kind).HasColumnName("kind");
+		upload.Property(e => e.Filename).HasColumnName("filename");
+		upload.Property(e => e.RawCsv).HasColumnName("raw_csv");
+		upload.Property(e => e.Sha256).HasColumnName("sha256");
+		upload.Property(e => e.UploadedAt).HasColumnName("uploaded_at");
 	}
 }
