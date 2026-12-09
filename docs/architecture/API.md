@@ -60,8 +60,9 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
    type or meaning) is a contract change named in the task's brief.
-2. **`wireContract.json`** (in the SPA source) lists every wire enum and its values; a C# unit test reflects the enums
-   and a vitest test checks the TypeScript side against the same file (task M1 "wire contract lock").
+2. **`wireContract.json`** (in the SPA source) lists every wire enum and **every DTO shape**; a C# unit test reflects
+   `Autonomics.Models` and a vitest test plus `tsc` check the TypeScript side against the same file. To regenerate
+   after a model change, run the `cp` command the failing C# test prints, then `make format`.
 3. Golden payload snapshots for the read models arrive in M3 (`BaselineFile.Verify`).
 4. Read endpoints never call Garmin; mutating SPA routes are idempotent where they can be (uploads by sha256, settings
    by full replacement).
