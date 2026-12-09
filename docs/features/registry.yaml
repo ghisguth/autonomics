@@ -256,7 +256,7 @@ tasks:
   title: daily_wellness projection and reprocess (daily)
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.5]
   notes: 'F-101. One row per day from garmin_daily_raw per ANALYTICS.md field map; recoveryTime is minutes; projector
     version and source keys on every row; POST /api/reprocess?scope=daily. [2026-12-09 blocked] Two decisions in docs/features/briefs/M1.3.md:
@@ -267,6 +267,10 @@ tasks:
   startedAt: 2026-12-09T07:13-08:00
   brief: docs/features/briefs/M1.3.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T07:39-08:00
+  report: docs/features/reports/M1.3.md
+  commits: [28d787ce, c78a608e, d1fe3959, a18d56db, 42728ae0, d87b283f, 8dddec1f, ca62c1f9, ffb09e49, a088ec8b]
+  falsifierGoSha: a088ec8b
 - id: M1.4
   milestone: M1
   title: body_measurements projection and FitIndex CSV upload
