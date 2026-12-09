@@ -176,7 +176,7 @@ tasks:
   title: 'Wire contract lock: C# DTOs <-> TypeScript types and wireContract.json, tested on both sides'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.2]
   notes: 'F-111 (contract). Comes first: every later API task extends the contract. A C# test generates/compares wireContract.json
     from Autonomics.Models; a vitest test checks the TS types against it (LetUsCook pattern).'
@@ -184,6 +184,10 @@ tasks:
   startedAt: 2026-12-08T22:53-08:00
   brief: docs/features/briefs/M1.1.md
   rejections: {work: 1}
+  doneAt: 2026-12-08T23:00-08:00
+  report: docs/features/reports/M1.1.md
+  commits: [7de9aabd, 394b70c1, b1020c87, 958dd3e1]
+  falsifierGoSha: ae103af8
 - id: M1.2
   milestone: M1
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
