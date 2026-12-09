@@ -730,12 +730,15 @@ tasks:
   title: Scrubbed FIT samples and a FIT scan in the samples check
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M0.8]
   notes: 'F-006, split from M0.8 (see docs/features/briefs/M0.8.md "Proposed split"): samples.py adds scrubbed <synthetic
     id>.zip FIT files for the M0.8 activities via a stdlib FIT walker (positions, serials, ANT ids, strings set to invalid
     values, CRC recomputed, fixed zip timestamps); the samples check opens zips and fails on .gpx, developer fields or
-    a valid value in a denied field; a test proves HR, speed, distance, power, cadence and altitude bytes unchanged.'
+    a valid value in a denied field; a test proves HR, speed, distance, power, cadence and altitude bytes unchanged. [2026-12-09
+    blocked] Two decisions in docs/features/briefs/M0.17.md: (1) keep altitude/ascent/descent in the committed sample
+    run (A, recommended) or invalidate them (B); (2) scrub FIT by a keep-list of training fields (A, recommended) or the
+    row denylist (B).'
   batch: B001
 - id: M1.19
   milestone: M1
