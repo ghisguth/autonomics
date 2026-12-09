@@ -425,9 +425,9 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M1.3, M1.4, M1.12]
+  depends_on: [M1.3, M1.4, M1.12, M1.21]
   notes: F-110. VO2/ACWR, load balance, HRV/recovery, sleep architecture, vitals, scale and tape progression; accessible
-    summaries; arg-review may split it.
+    summaries; arg-review may split it. [2026-12-09 depends] added M1.21; removed -
   batch: B001
 - id: M1.18
   milestone: M1
