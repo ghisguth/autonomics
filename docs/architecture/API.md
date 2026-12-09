@@ -60,16 +60,17 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
   (`throttle.minimumSignals` 2, no rules, targets `null`), and `updatedAt` is `null` until the first `PUT`.
-- `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
-  (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `weightMinKg` above `weightMaxKg`; a
-  rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its maximum
-  (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together.
+- `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings.
+  `400` (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `weightMinKg` above
+  `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
+  maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together,
+  an unknown `workoutType` or a null rule.
 - `POST /api/settings/hr-zones` takes `validFrom`, `method`, `maxHrBpm`, `restingHrBpm`, an optional `note` and either
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with
-  the stored profile; `400` when `restingHrBpm` is not below `maxHrBpm`, the floors are partial, not strictly ascending,
-  not positive or above `maxHrBpm`; `409` when `validFrom` is not after the newest profile's. Profiles are never
-  changed or deleted. Both routes answer `503` without a database.
+  the stored profile; `400` when `method` is unknown, `restingHrBpm` is not below `maxHrBpm`, the floors are partial,
+  not strictly ascending, not positive or above `maxHrBpm`; `409` when `validFrom` is not after the newest profile's.
+  Profiles are never changed or deleted. Both routes answer `503` without a database.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
