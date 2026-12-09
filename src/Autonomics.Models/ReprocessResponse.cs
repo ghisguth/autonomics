@@ -16,4 +16,7 @@ public sealed class ReprocessResponse
 
 	/// <summary>Gets the <c>body_measurements</c> rows written, or <see langword="null"/> when that projection did not run.</summary>
 	public int? BodyMeasurementRows { get; init; }
+
+	/// <summary>Gets the <c>activities</c> rows written (their <c>strength_sets</c> are rebuilt with them), or <see langword="null"/> when that projection did not run.</summary>
+	public int? ActivityRows { get; init; }
 }

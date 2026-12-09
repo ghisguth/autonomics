@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Autonomics.Models;
 
-/// <summary>Which projections <c>POST /api/reprocess</c> rebuilds; a later milestone adds <c>activities</c>.</summary>
+/// <summary>Which projections <c>POST /api/reprocess</c> rebuilds; each scope also fills its response field.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ReprocessScope
 {
@@ -13,4 +13,8 @@ public enum ReprocessScope
 	/// <summary>The <c>body_measurements</c> projection.</summary>
 	[JsonStringEnumMemberName("body")]
 	Body,
+
+	/// <summary>The <c>activities</c> and <c>strength_sets</c> projections.</summary>
+	[JsonStringEnumMemberName("activities")]
+	Activities,
 }

@@ -170,6 +170,7 @@ const reprocessResponse: Descriptor<ReprocessResponse> = {
 	to: "string | null",
 	dailyWellnessRows: "number | null",
 	bodyMeasurementRows: "number | null",
+	activityRows: "number | null",
 };
 
 const fitIndexUploadResponse: Descriptor<FitIndexUploadResponse> = {

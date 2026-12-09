@@ -3,7 +3,7 @@
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
     "FitIndexKind": ["scale", "tape"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
-    "ReprocessScope": ["daily", "body"],
+    "ReprocessScope": ["daily", "body", "activities"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
@@ -52,7 +52,8 @@
       "from": "string | null",
       "to": "string | null",
       "dailyWellnessRows": "number | null",
-      "bodyMeasurementRows": "number | null"
+      "bodyMeasurementRows": "number | null",
+      "activityRows": "number | null"
     },
     "RunClassificationRule": {
       "name": "string",
