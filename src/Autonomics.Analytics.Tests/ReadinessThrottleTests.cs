@@ -1,3 +1,5 @@
+using Autonomics.Models;
+
 using Shouldly;
 
 using Xunit;

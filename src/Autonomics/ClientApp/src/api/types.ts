@@ -5,11 +5,17 @@
 export const DEPENDENCY_STATUSES = ["notConfigured", "reachable", "unreachable"] as const;
 export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 
+export const HR_ZONE_METHODS = ["percentMax", "hrr", "garmin"] as const;
+export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
+
 export const SYNC_RUN_STATUSES = ["running", "succeeded", "failed", "skipped", "stub"] as const;
 export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];
 
 export const SYNC_TRIGGERS = ["schedule", "manual", "catchUp"] as const;
 export type SyncTrigger = (typeof SYNC_TRIGGERS)[number];
+
+export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"] as const;
+export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
 export interface StatusResponse {
 	application: string;
@@ -29,4 +35,68 @@ export interface SyncRunDto {
 	dailyUpserts: number;
 	activitiesAdded: number;
 	error: string | null;
+}
+
+export interface ThrottleSettings {
+	minimumSignals: number;
+}
+
+export interface RunClassificationRule {
+	name: string;
+	workoutType: WorkoutType;
+	typeKeys: string[];
+	minDistanceM: number | null;
+	maxDistanceM: number | null;
+	minDurationS: number | null;
+	maxDurationS: number | null;
+	minElevationGainMPerKm: number | null;
+	maxElevationGainMPerKm: number | null;
+	zone: number | null;
+	minZoneS: number | null;
+	structuredWorkout: boolean | null;
+	namePattern: string | null;
+}
+
+export interface RunClassificationSettings {
+	rules: RunClassificationRule[];
+}
+
+export interface TargetSettings {
+	weightMinKg: number | null;
+	weightMaxKg: number | null;
+	leanMassFloorKg: number | null;
+}
+
+export interface SettingsDto {
+	throttle: ThrottleSettings;
+	runClassification: RunClassificationSettings;
+	targets: TargetSettings;
+	updatedAt: string | null;
+}
+
+export interface HrZoneProfileDto {
+	id: number;
+	validFrom: string;
+	method: HrZoneMethod;
+	maxHrBpm: number;
+	restingHrBpm: number;
+	z1Floor: number;
+	z2Floor: number;
+	z3Floor: number;
+	z4Floor: number;
+	z5Floor: number;
+	note: string | null;
+}
+
+export interface NewHrZoneProfile {
+	validFrom: string;
+	method: HrZoneMethod;
+	maxHrBpm: number;
+	restingHrBpm: number;
+	z1Floor: number | null;
+	z2Floor: number | null;
+	z3Floor: number | null;
+	z4Floor: number | null;
+	z5Floor: number | null;
+	note: string | null;
 }

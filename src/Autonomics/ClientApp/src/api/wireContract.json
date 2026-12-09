@@ -1,10 +1,61 @@
 {
   "enums": {
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
+    "HrZoneMethod": ["percentMax", "hrr", "garmin"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
-    "SyncTrigger": ["schedule", "manual", "catchUp"]
+    "SyncTrigger": ["schedule", "manual", "catchUp"],
+    "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
   "types": {
+    "HrZoneProfileDto": {
+      "id": "number",
+      "validFrom": "string",
+      "method": "HrZoneMethod",
+      "maxHrBpm": "number",
+      "restingHrBpm": "number",
+      "z1Floor": "number",
+      "z2Floor": "number",
+      "z3Floor": "number",
+      "z4Floor": "number",
+      "z5Floor": "number",
+      "note": "string | null"
+    },
+    "NewHrZoneProfile": {
+      "validFrom": "string",
+      "method": "HrZoneMethod",
+      "maxHrBpm": "number",
+      "restingHrBpm": "number",
+      "z1Floor": "number | null",
+      "z2Floor": "number | null",
+      "z3Floor": "number | null",
+      "z4Floor": "number | null",
+      "z5Floor": "number | null",
+      "note": "string | null"
+    },
+    "RunClassificationRule": {
+      "name": "string",
+      "workoutType": "WorkoutType",
+      "typeKeys": "string[]",
+      "minDistanceM": "number | null",
+      "maxDistanceM": "number | null",
+      "minDurationS": "number | null",
+      "maxDurationS": "number | null",
+      "minElevationGainMPerKm": "number | null",
+      "maxElevationGainMPerKm": "number | null",
+      "zone": "number | null",
+      "minZoneS": "number | null",
+      "structuredWorkout": "boolean | null",
+      "namePattern": "string | null"
+    },
+    "RunClassificationSettings": {
+      "rules": "RunClassificationRule[]"
+    },
+    "SettingsDto": {
+      "throttle": "ThrottleSettings",
+      "runClassification": "RunClassificationSettings",
+      "targets": "TargetSettings",
+      "updatedAt": "string | null"
+    },
     "StatusResponse": {
       "application": "string",
       "version": "string",
@@ -22,6 +73,14 @@
       "dailyUpserts": "number",
       "activitiesAdded": "number",
       "error": "string | null"
+    },
+    "TargetSettings": {
+      "weightMinKg": "number | null",
+      "weightMaxKg": "number | null",
+      "leanMassFloorKg": "number | null"
+    },
+    "ThrottleSettings": {
+      "minimumSignals": "number"
     }
   }
 }

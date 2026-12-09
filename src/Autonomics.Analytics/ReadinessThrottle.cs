@@ -1,5 +1,7 @@
 using System;
 
+using Autonomics.Models;
+
 namespace Autonomics.Analytics;
 
 /// <summary>
