@@ -108,6 +108,14 @@ describe("App", () => {
 		expect(window.location.search).toBe("?range=30d");
 	});
 
+	it("renders the settings form on /settings", async () => {
+		renderAt("/autonomics/settings");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
+	});
+
 	it("hides the range control on Settings", () => {
 		renderAt("/autonomics/settings");
 

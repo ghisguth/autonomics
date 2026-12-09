@@ -3,9 +3,21 @@ import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { createQueryClient } from "./api/queries";
 import { AppShell } from "./shell/AppShell";
+import { SettingsPage } from "./settings/SettingsPage";
 import { DashboardPage } from "./shell/DashboardPage";
 import { NotFoundPage, PlaceholderPage } from "./shell/Pages";
-import { routerBasename, routes } from "./shell/routes";
+import { routerBasename, routes, type AppRoute } from "./shell/routes";
+
+function PageFor({ route }: { route: AppRoute }) {
+	switch (route.path) {
+		case "/":
+			return <DashboardPage />;
+		case "/settings":
+			return <SettingsPage />;
+		default:
+			return <PlaceholderPage route={route} />;
+	}
+}
 
 /** The app: data layer, router under the base path, and the shell with one route per view. */
 export default function App({ client }: { client?: QueryClient }) {
@@ -17,7 +29,7 @@ export default function App({ client }: { client?: QueryClient }) {
 				<Routes>
 					<Route element={<AppShell />}>
 						{routes.map((route) => (
-							<Route key={route.path} path={route.path} element={route.path === "/" ? <DashboardPage /> : <PlaceholderPage route={route} />} />
+							<Route key={route.path} path={route.path} element={<PageFor route={route} />} />
 						))}
 						<Route path="*" element={<NotFoundPage />} />
 					</Route>

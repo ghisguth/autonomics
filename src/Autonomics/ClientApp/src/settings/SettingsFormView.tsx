@@ -1,0 +1,104 @@
+import { Check, Save } from "lucide-react";
+import type { FormEvent } from "react";
+import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
+import type { FieldErrors, FormValues } from "./form";
+
+export interface SettingsFormViewProps {
+	values: FormValues;
+	errors: FieldErrors;
+	formError: string | null;
+	saving: boolean;
+	saved: boolean;
+	pristine: boolean;
+	onChange: (id: string, value: string) => void;
+	onSubmit: () => void;
+}
+
+interface InputProps {
+	id: string;
+	label: string;
+	kind: FieldKind;
+	value: string;
+	error: string | undefined;
+	onChange: (id: string, value: string) => void;
+}
+
+function NumberField({ id, label, kind, value, error, onChange }: InputProps) {
+	return (
+		<div className="flex flex-col gap-1">
+			<label htmlFor={id} className="text-secondary text-sm">
+				{label}
+			</label>
+			<input
+				id={id}
+				type="number"
+				step={kind === "int" ? "1" : "any"}
+				value={value}
+				aria-invalid={error !== undefined}
+				aria-describedby={error === undefined ? undefined : `${id}-error`}
+				onChange={(event) => onChange(id, event.target.value)}
+				className={`bg-surface h-11 rounded-md border px-3 text-sm tabular-nums ${error === undefined ? "border-hairline-strong" : "border-bad"}`}
+			/>
+			{error !== undefined && (
+				<p id={`${id}-error`} className="text-bad text-xs">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
+/** The settings form: throttle thresholds and personal targets, with one Save. */
+export function SettingsFormView({ values, errors, formError, saving, saved, pristine, onChange, onSubmit }: SettingsFormViewProps) {
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		onSubmit();
+	};
+
+	return (
+		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
+			<fieldset className="border-hairline bg-surface rounded-lg border p-4">
+				<legend className="px-2 text-lg font-semibold">Readiness Throttle</legend>
+				<div className="flex flex-col gap-4">
+					{throttleGroups.map((group) => (
+						<div key={group.title}>
+							<h3 className="text-muted mb-2 text-sm font-medium">{group.title}</h3>
+							<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+								{group.fields.map((field) => {
+									const id = throttlePath(field.key);
+									return <NumberField key={id} id={id} label={field.label} kind={field.kind} value={values[id]} error={errors[id]} onChange={onChange} />;
+								})}
+							</div>
+						</div>
+					))}
+				</div>
+			</fieldset>
+			<fieldset className="border-hairline bg-surface rounded-lg border p-4">
+				<legend className="px-2 text-lg font-semibold">Personal targets</legend>
+				<div className="grid gap-4 sm:grid-cols-3">
+					{targetFields.map((field) => {
+						const id = targetPath(field.key);
+						return <NumberField key={id} id={id} label={field.label} kind="decimal" value={values[id]} error={errors[id]} onChange={onChange} />;
+					})}
+				</div>
+			</fieldset>
+			<div className="flex flex-wrap items-center gap-4">
+				<button type="submit" disabled={pristine || saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
+					<Save aria-hidden className="size-4" />
+					{saving ? "Saving…" : "Save"}
+				</button>
+				{saved && (
+					<p role="status" className="text-good inline-flex items-center gap-1 text-sm">
+						<Check aria-hidden className="size-4" />
+						Settings saved
+					</p>
+				)}
+				{formError !== null && (
+					<p role="alert" className="text-bad text-sm">
+						{formError}
+					</p>
+				)}
+			</div>
+		</form>
+	);
+}

@@ -1,0 +1,65 @@
+import type { TargetSettings, ThrottleSettings } from "../api/types";
+
+/** `int`: a whole number the C# model stores as an integer (step 1); `decimal`: any number (step any). */
+export type FieldKind = "int" | "decimal";
+
+export interface ThrottleField {
+	readonly key: keyof ThrottleSettings;
+	readonly label: string;
+	readonly kind: FieldKind;
+}
+
+export interface TargetField {
+	readonly key: keyof TargetSettings;
+	readonly label: string;
+}
+
+export interface ThrottleGroup {
+	readonly title: string;
+	readonly fields: readonly ThrottleField[];
+}
+
+/** The throttle form, by group. Ranges are the server's to judge; the form only checks that a field is a number. */
+export const throttleGroups: readonly ThrottleGroup[] = [
+	{
+		title: "General",
+		fields: [
+			{ key: "minimumSignals", label: "Signals needed for a verdict", kind: "int" },
+			{ key: "baselineDays", label: "Baseline window (days)", kind: "int" },
+			{ key: "minimumBaselineDays", label: "Minimum baseline days", kind: "int" },
+		],
+	},
+	{
+		title: "HRV",
+		fields: [
+			{ key: "hrvAverageDays", label: "HRV average (days)", kind: "int" },
+			{ key: "hrvSdMultiplier", label: "HRV threshold (SD below baseline)", kind: "decimal" },
+			{ key: "hrvStatusDays", label: "HRV status window (days)", kind: "int" },
+			{ key: "hrvStatusMinimumDays", label: "LOW, UNBALANCED or POOR days that fire", kind: "int" },
+		],
+	},
+	{
+		title: "Sleep",
+		fields: [
+			{ key: "sleepAverageDays", label: "Sleep average (days)", kind: "int" },
+			{ key: "sleepFloorPercentile", label: "Sleep floor percentile", kind: "decimal" },
+		],
+	},
+	{
+		title: "Readiness",
+		fields: [
+			{ key: "readinessAverageDays", label: "Readiness average (days)", kind: "int" },
+			{ key: "readinessFloorPercentile", label: "Readiness floor percentile", kind: "decimal" },
+		],
+	},
+];
+
+export const targetFields: readonly TargetField[] = [
+	{ key: "weightMinKg", label: "Weight band low (kg)" },
+	{ key: "weightMaxKg", label: "Weight band high (kg)" },
+	{ key: "leanMassFloorKg", label: "Lean mass floor (kg)" },
+];
+
+/** The form's field id, which is also the server's error key: `throttle.baselineDays`, `targets.weightMinKg`. */
+export const throttlePath = (key: keyof ThrottleSettings) => `throttle.${key}`;
+export const targetPath = (key: keyof TargetSettings) => `targets.${key}`;
