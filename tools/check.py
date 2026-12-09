@@ -1,0 +1,1674 @@
+"""Mechanical gate for a change: style, history and content checks on the lines ADDED since a BASE commit.
+
+Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 usage error)
+  quick [--base SHA] [-v]     about a minute: Python (ruff, strict ruff, waivers, AST checks), Markdown, history,
+                              personal data, AGENTS.md size, registry lint, make targets named in docs, C# build and
+                              whitespace format, solution and package rules, SPA type check, eslint and prettier
+  task [--base SHA] [-v]      minutes: quick, full dotnet format, C#, Python and vitest suites, tree unchanged, new
+                              Python tests fail at BASE, tests-changed; writes <arg>/check-task.pass
+  batch [--base SHA] [-v]     task from the batch base, then make deploy (Rancher Desktop, e2e) and the Traefik smoke
+                              requests; writes <arg>/check-batch.pass
+  stamp --task ID[,ID]        record HEAD in <arg>/falsifier-go when the newest round of runs/<ID>/falsifier.md says
+                              TASK: GO (and CODE: GO for T2)
+  report --task ID[,ID]       validate the task report(s) against the markers, the stamp and falsifier.md
+  deploy-gate [--why TEXT]    refuse a production deploy unless check-batch.pass is HEAD (inert commits allowed)
+
+<arg> is `git rev-parse --git-path arg`. BASE comes from --base, the BASE environment variable, <arg>/base (written by
+`make start-task`), else the root commit. Old code is grandfathered: every style and content check looks only at added
+lines (committed, uncommitted and untracked). Workflow files (docs/features/{briefs,reports,runs,batches}/ and
+docs/features/registry.yaml) are inert: they never make the tree dirty for a gate. There is no warning level: a finding
+is a FAIL, or INFO (a fact, never a failure). A deliberate exception carries "arg-allow: <check> <reason>" after a hash
+(on the def line for C901 and dup-func); one without a reason, or naming another check, fails by itself. -v shows every
+finding (else 10 per check). Colors only on a terminal with NO_COLOR unset. The strictness profile is tools/check.toml.
+"""
+import argparse
+import ast
+import contextlib
+import difflib
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tomllib
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK_ROOT = "/tmp/autonomics"  # <checkout name>/{worktrees,logs} below it
+STRICT_CONFIG = os.path.join(ROOT, "tools", "ruff-strict.toml")
+PROFILE_FILE = os.path.join("tools", "check.toml")
+REGISTRY = "docs/features/registry.yaml"
+SOLUTION = "Autonomics.slnx"
+PACKAGES = "Directory.Packages.props"
+CLIENT = "src/Autonomics/ClientApp"
+SMOKE_URL = "https://localhost/autonomics"
+INERT_DIRS = ("docs/features/briefs/", "docs/features/reports/", "docs/features/runs/", "docs/features/batches/")
+TASK_MARKERS = ("falsifier-go", "check-task.pass")  # what the previous task left in the arg folder
+HARNESS_DIRS = (".claude/", ".agents/", ".omp/")
+AREAS = ("api", "spa", "models", "garmin", "analytics", "storage", "console", "seeder", "mock", "db", "deploy", "tools",
+         "tests", "workflow", "build", "docs", "data", "chore")
+TASK_ID = r"M\d+\.\d+"
+SUBJECT = re.compile(r"^(?:(?:%s): \S|task\(%s(?:,%s)*\): \S|batch\(B\d{3}\): \S)" % ("|".join(AREAS), TASK_ID,
+                                                                                        TASK_ID))
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+NOQA = re.compile(r"#\s*noqa\b(?P<tail>[^\n]*)", re.IGNORECASE)
+NOQA_CODES = re.compile(r"\s*:\s*[A-Z]+[0-9]+(?:\s*[, ]\s*[A-Z]+[0-9]+)*(?P<reason>.*)$")
+ALLOW = re.compile(r"#\s*arg-allow\b(?P<tail>[^\n]*)")
+ALLOW_TAIL = re.compile(r"^:\s*(?P<check>\S+)\s*(?P<reason>.*)$")
+WAIVABLE = ("C901", "dup-func", "getattr-default")
+UPPER = re.compile(r"^_?[A-Z][A-Z0-9_]+$")
+HOME_PATH = re.compile(r"/(?:Users|home)/([A-Za-z0-9._-]+)/")
+ALLOWED_HOMES = ("Shared", "you", "dev")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+ALLOWED_EMAIL = ("example.com", "example.org", "users.noreply.github.com")
+LOCAL_DOMAINS = (".local", ".internal", ".localhost")  # user@host of a connection URL inside a cluster, not mail
+VERBATIM = ("docs/ideas/",)  # the user's own documents, kept word for word: no Markdown style check
+URL = re.compile(r"https?://\S+")
+REF_LINK = re.compile(r"\[([^\]\n]+)\]\[([^\]\n]*)\]")
+CODE_SPAN = re.compile(r"`([^`]*)`")
+MAKE_IN_SPAN = re.compile(r"\bmake ([a-z][a-z0-9-]*)")
+MAKE_IN_FENCE = re.compile(r"^\s*(?:\$\s*)?make ([a-z][a-z0-9-]*)")
+MAKE_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_-]*)\s*:(?!=)")
+ROUND = re.compile(r"^## Round (\d+)\b.*$", re.MULTILINE)
+VERDICT = re.compile(r"^\*\*(CODE|TASK)(?: \(([^)]*)\))?:\*\*\s*(GO|NO-GO|n/a)\b", re.MULTILINE)
+EXPERIMENT = re.compile(r"^\*\*Experiment:\*\*\s*\S", re.MULTILINE)
+QUOTES = (re.compile(r"""^\s*>\s*["“]([^"”\n]{20,})["”]""", re.MULTILINE),
+          re.compile(r"""\*["“]([^"”\n]{20,})["”]\*"""))
+BUILD_ERROR = re.compile(r"^\s*(?P<path>[^\s(][^(]*?)\((?P<line>\d+),\d+\): error (?P<msg>[^\[]*)")
+FORMAT_ERROR = re.compile(r"^\s*(?P<path>[^\s(][^(]*?)\((?P<line>\d+),\d+\): error (?P<msg>.*)$")
+PACKAGE_VERSION = re.compile(r"<PackageVersion\s+Include=\"([^\"]+)\"\s+Version=\"([^\"]+)\"")
+INLINE_VERSION = re.compile(r"<PackageReference\b[^>]*\bVersion=")
+CS_BUILD_FILES = (".cs", ".csproj", ".props", ".targets", ".slnx", ".editorconfig", ".ruleset", ".rsp")
+CS_BUILD_NAMES = ("global.json", "stylecop.json")
+MARKDOWN_WIDTH = 120
+AGENTS_LIMIT = 24000
+SHOWN = 10
+NAME_WIDTH = 18
+WIDTH = 120
+TIERS = ("T0", "T1", "T2")
+MEANINGS = {
+    "ruff": ("repo ruff rules are broken", "run .venv/bin/ruff check . and fix what it lists"),
+    "ruff-strict": ("a strict rule is broken on a line you added or touched", "fix it (C901: split the function)"),
+    "noqa": ("a noqa comment is bare or has no reason", "name the rule codes and write a reason after them"),
+    "arg-allow": ("an arg-allow comment has no reason or an unknown check", "write: arg-allow: <check> <reason>"),
+    "alias": ("a module-level name only renames another name", "use the original name where it is needed"),
+    "test-only": ("a new top-level name is used by tests only, or nowhere", "use it in the tool or delete it"),
+    "dup-func": ("a function copies another one", "reuse it; a real exception: arg-allow on the def line"),
+    "getattr-default": ("getattr with a default hides a missing field", "read the attribute directly"),
+    "markdown": ("a Markdown line is too wide, has trailing space or a split code span", "re-wrap it to 120"),
+    "history": ("a commit subject or the history shape is wrong", "use 'area: text' subjects, no merges"),
+    "paths": ("a real user's home path is in an added line", "write a relative path, ~ or /Users/you/"),
+    "email": ("an e-mail address other than the placeholders is in an added line", "write dev@example.com"),
+    "redact": ("an added line matches a rule of resources/redact.json", "remove or rewrite that text"),
+    "agents-size": ("AGENTS.md is over the 24,000 bytes Antigravity accepts", "shorten AGENTS.md"),
+    "registry": ("docs/features/registry.yaml breaks a registry rule", "fix the row; tools/arg.py check lists all"),
+    "make-targets": ("a doc names a make target the Makefile does not have", "fix the name or add the target"),
+    "dotnet-build": ("dotnet build has errors (warnings are errors)", "run make build and fix the first error"),
+    "cs-format": ("changed C# files are not formatted", "run make format (dotnet format) and commit"),
+    "solution": ("a project or package rule is broken", "list the project in Autonomics.slnx; versions only in "
+                 "Directory.Packages.props, never removed"),
+    "spa-types": ("the SPA does not type-check", "cd src/Autonomics/ClientApp && npm run typecheck"),
+    "spa-lint": ("eslint reports problems in the SPA", "npm run lint (npm run lint:fix for the fixable ones)"),
+    "spa-format": ("SPA files are not prettier-formatted", "make format, or npm run prettify in ClientApp"),
+    "cs-format-full": ("dotnet format --verify-no-changes fails on the solution", "run make format and commit"),
+    "tests-cs": ("a C# unit or component test fails", "run make test and fix the first failure"),
+    "tests-py": ("a Python tool test fails", "run make test-py and fix the first failure"),
+    "tests-client": ("a vitest test fails", "run make test-client and fix the first failure"),
+    "tree-unchanged": ("running the tests changed files in the tree", "stop the test writing into the repository"),
+    "tests-fail-at-base": ("a new test passes at BASE, so it tests nothing", "make it fail without the change"),
+    "tests-changed": ("code changed and no test did", "add or change a test for the change"),
+    "deploy": ("the local deploy (build, migrations, rollout, e2e) failed", "read the deploy log named above"),
+    "smoke": ("a request through Traefik and TLS failed", "curl -sk the failing URL; check the IngressRoute"),
+    "stamp": ("the falsifier verdict does not allow a stamp", "get GO on every pass the tier needs"),
+    "report": ("the task report does not match the markers or falsifier.md", "run check-task, stamp, fix quotes"),
+    "deploy-gate": ("production needs a green make check-batch at HEAD", "run make check-batch (or WHY='...')"),
+}
+TEST_RUNNER = """
+import json, sys, unittest
+class Result(unittest.TestResult):
+    def __init__(self):
+        super().__init__()
+        self.passed = []
+    def addSuccess(self, test):
+        self.passed.append(test.id())
+result = Result()
+unittest.defaultTestLoader.loadTestsFromNames(sys.argv[1:]).run(result)
+print("RESULT " + json.dumps(result.passed))
+"""
+
+
+class Clr:
+    """ANSI codes; empty strings while colors are off."""
+
+    RED = GRN = YEL = CYN = DIM = BLD = RST = ""
+
+
+def configure_colors(on):
+    """Turn the color codes on or off."""
+    codes = {"RED": "\033[31m", "GRN": "\033[32m", "YEL": "\033[33m", "CYN": "\033[36m", "DIM": "\033[2m",
+             "BLD": "\033[1m", "RST": "\033[0m"}
+    for name, code in codes.items():
+        setattr(Clr, name, code if on else "")
+
+
+def setup_colors(stream, environ):
+    """Colors only for a terminal with NO_COLOR unset; returns whether they are on."""
+    on = bool(stream.isatty() and not environ.get("NO_COLOR"))
+    configure_colors(on)
+    return on
+
+
+class UsageError(Exception):
+    """A problem with how the tool was called (exit 2)."""
+
+
+class GitError(Exception):
+    """A git command that had to succeed did not."""
+
+
+def fail(check, path, line, message):
+    """A finding that makes the run red."""
+    return (check, "FAIL", path, line, message)
+
+
+def info(check, message):
+    """A fact shown with the findings of a check; it never fails the run."""
+    return (check, "INFO", "", 0, message)
+
+
+def clip(text, width=WIDTH):
+    """The text cut to the width with '...' (every printed line stays within the width)."""
+    if len(text) <= width:
+        return text
+    return text[:width - 3] + "..."
+
+
+def paint(code, text):
+    """The text in a color; Clr holds empty strings when colors are off."""
+    return code + text + Clr.RST
+
+
+def section_lines(findings, verbose):
+    """The findings of one check under its result line, grouped by file (10 FAILs unless verbose), then the notes."""
+    fails = [f for f in findings if f[1] == "FAIL"]
+    shown = fails if verbose else fails[:SHOWN]
+    lines = []
+    by_path = {}
+    for finding in shown + [f for f in findings if f[1] != "FAIL"]:
+        by_path.setdefault(finding[2], []).append(finding)
+    for path, group in by_path.items():
+        if path:
+            lines.append(paint(Clr.CYN, clip("  " + path)))
+        for _, level, _, line, message in group:
+            text = clip("%s%s%s%s" % ("    " if path else "  ", "info: " if level == "INFO" else "",
+                                      "%d: " % line if line else "", message))
+            lines.append(paint(Clr.RED if level == "FAIL" else Clr.DIM, text))
+    if len(shown) < len(fails):
+        lines.append("  ... %d more, -v shows all" % (len(fails) - len(shown)))
+    return lines
+
+
+def result_line(name, counts, took):
+    """One row: check, status (ok, INFO or FAIL), number of findings, time; padding comes before the colors."""
+    status = "FAIL" if counts["FAIL"] else "INFO" if counts["INFO"] else "ok"
+    color = {"FAIL": Clr.RED, "INFO": Clr.DIM, "ok": Clr.GRN}[status]
+    return "%-*s %s %5d  %.1fs" % (NAME_WIDTH, name, paint(color, "%-6s" % status), counts["FAIL"] or counts["INFO"],
+                                   took)
+
+
+class Report:
+    """Findings per check, shown one check at a time: on a terminal a live line says what runs and for how long, in
+    a pipe a line says what starts; either way the result line and the findings follow the moment a check ends."""
+
+    TICK = 1.0  # seconds between redraws of the live line
+
+    def __init__(self, out=None, verbose=False):
+        """Start empty; out is the stream the lines go to (default stdout)."""
+        self.out = out or sys.stdout
+        self.verbose = verbose
+        self.live = bool(self.out.isatty())
+        self.order = []
+        self.counts = {}
+        self.times = {}
+        self.status = ""
+        self.started = 0.0
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.ticker = None
+
+    def register(self, names):
+        """Make sure the checks appear in the summary even without findings."""
+        for name in names:
+            if name not in self.counts:
+                self.order.append(name)
+                self.counts[name] = {"FAIL": 0, "INFO": 0}
+
+    def draw(self):
+        """Redraw the live line (terminal only): what runs and the seconds so far."""
+        width = max(1, shutil.get_terminal_size().columns - 1)
+        text = clip("%s  %ds" % (self.status, time.time() - self.started), width)
+        with self.lock:
+            self.out.write("\r" + paint(Clr.DIM, text.ljust(width)))
+            self.out.flush()
+
+    def tick(self):
+        """The ticker thread: a redraw every second until the check ends."""
+        while not self.stop.wait(self.TICK):
+            self.draw()
+
+    def begin(self, name, doing):
+        """A check starts: the live line on a terminal, one line elsewhere."""
+        self.status = "%s: %s" % (name, doing)
+        self.started = time.time()
+        if self.live:
+            self.stop.clear()
+            self.draw()
+            self.ticker = threading.Thread(target=self.tick, daemon=True)
+            self.ticker.start()
+        else:
+            self.out.write("> %s\n" % clip(self.status, WIDTH - 2))
+            self.out.flush()
+
+    def end(self):
+        """The running check ended: stop the ticker and wipe the live line."""
+        if self.ticker:
+            self.stop.set()
+            self.ticker.join()
+            self.ticker = None
+            with self.lock:
+                self.out.write("\r" + " " * max(1, shutil.get_terminal_size().columns - 1) + "\r")
+
+    def record(self, names, findings, took):
+        """Show a finished check: its result line, then its findings; the secondary names of a group follow."""
+        grouped = {name: [] for name in names}
+        for finding in findings:
+            grouped.setdefault(finding[0], []).append(finding)
+        for name, items in grouped.items():
+            self.register([name])
+            for finding in items:
+                self.counts[name][finding[1]] += 1
+            self.times[name] = took if name == names[0] else 0.0
+            self.out.write("\n".join([result_line(name, self.counts[name], self.times[name])] +
+                                     section_lines(items, self.verbose)) + "\n")
+        self.out.flush()
+
+    def run(self, names, func, *args, doing=""):
+        """Run one check (func returns findings); `doing` says what it runs."""
+        self.register(names)
+        self.begin(names[0], doing or "running")
+        started = time.time()
+        try:
+            findings = func(*args)
+        finally:
+            self.end()
+        self.record(names, findings, time.time() - started)
+
+    def failures(self):
+        """Number of FAIL findings so far."""
+        return sum(c["FAIL"] for c in self.counts.values())
+
+    def finish(self):
+        """Print the summary, what each failed check means and the verdict; return the exit code."""
+        head = "%-*s %-6s %5s  %s" % (NAME_WIDTH, "check", "status", "count", "time")
+        rows = [result_line(n, self.counts[n], self.times.get(n, 0.0)) for n in self.order]
+        self.out.write("\n" + "\n".join([paint(Clr.BLD, head)] + rows) + "\n")
+        bad = [n for n in self.order if self.counts[n]["FAIL"]]
+        if bad:
+            self.out.write("\nwhat the failures mean, and what to do\n")
+            for name in bad:
+                means, todo = MEANINGS[name]
+                self.out.write(clip("  %s: means: %s / do: %s" % (name, means, todo)) + "\n")
+        failures = self.failures()
+        self.out.write("check: GREEN\n" if not failures else "check: RED (%d failures)\n" % failures)
+        self.out.flush()
+        return 1 if failures else 0
+
+
+def run_cmd(cmd, cwd, env=None, timeout=None):
+    """Run a command and return the CompletedProcess with text output."""
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=env, timeout=timeout, check=False)
+
+
+def git(repo, *args, check=True, env=None):
+    """Run git in repo; raise GitError on failure unless check is false."""
+    proc = run_cmd(["git", "-c", "core.quotepath=off"] + list(args), repo, env)
+    if check and proc.returncode != 0:
+        raise GitError("git %s: %s" % (" ".join(args), proc.stderr.strip()))
+    return proc
+
+
+def arg_file(repo, name):
+    """Path of a file in the per-worktree arg folder (git rev-parse --git-path works in linked worktrees)."""
+    folder = git(repo, "rev-parse", "--git-path", "arg").stdout.strip()
+    if not os.path.isabs(folder):
+        folder = os.path.join(repo, folder)
+    return os.path.join(folder, name)
+
+
+def write_arg(repo, name, text):
+    """Write a marker file into the arg folder; returns its path."""
+    path = arg_file(repo, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+    return path
+
+
+def read_arg(repo, name):
+    """Content of an arg marker, or None when it does not exist."""
+    path = arg_file(repo, name)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def remove_arg(repo, name):
+    """Delete an arg marker; True when it existed."""
+    path = arg_file(repo, name)
+    if not os.path.isfile(path):
+        return False
+    os.remove(path)
+    return True
+
+
+def head_sha(repo):
+    """Full sha of HEAD."""
+    return git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+def is_inert(path):
+    """True for the workflow files that never make the tree dirty for a gate."""
+    return path == REGISTRY or path.startswith(INERT_DIRS)
+
+
+def is_code(path):
+    """True for a path a falsifier stamp covers: everything except inert files and prose Markdown (Markdown under the
+    agent harness folders is behaviour and counts)."""
+    if is_inert(path):
+        return False
+    return not path.endswith(".md") or path.startswith(HARNESS_DIRS)
+
+
+def dirty_paths(repo):
+    """Paths git status lists, inert workflow files left out."""
+    found = []
+    for line in git(repo, "status", "--porcelain", "-uall").stdout.splitlines():
+        path = line[3:].split(" -> ")[-1].strip('"')
+        if not is_inert(path):
+            found.append(path)
+    return found
+
+
+def changed_since(repo, sha, keep):
+    """Paths changed between a commit and HEAD for which keep(path) is true."""
+    return [p for p in git(repo, "diff", "--name-only", sha, "HEAD").stdout.split() if keep(p)]
+
+
+def marker_problem(repo, name, what):
+    """None when the marker names HEAD, or a commit whose only successors add inert files; else the problem."""
+    sha = read_arg(repo, name)
+    if not sha:
+        return "no %s marker: %s" % (name, what)
+    if git(repo, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode != 0:
+        return "%s names %s, which is not an ancestor of HEAD: %s" % (name, sha[:8], what)
+    moved = changed_since(repo, sha, lambda p: not is_inert(p))
+    if moved:
+        return "%s is %s and %d files changed since (%s): %s" % (name, sha[:8], len(moved), ", ".join(moved[:3]), what)
+    return None
+
+
+def root_commit(repo):
+    """The first commit of the history."""
+    return git(repo, "rev-list", "--max-parents=0", "HEAD").stdout.split()[0]
+
+
+def resolve_base(repo, arg=None, env=None, stored_name="base"):
+    """Return (sha, where it came from): --base, env BASE, the arg marker, else the root commit."""
+    env = os.environ if env is None else env
+    stored = read_arg(repo, stored_name)
+    if arg:
+        source, ref = "--base", arg
+    elif env.get("BASE"):
+        source, ref = "env BASE", env["BASE"]
+    elif stored:
+        source, ref = "arg/%s marker" % stored_name, stored
+    else:
+        source, ref = "root commit", root_commit(repo)
+    proc = git(repo, "rev-parse", "--verify", "--quiet", ref + "^{commit}", check=False)
+    if proc.returncode != 0:
+        raise UsageError("BASE %s (%s) is not a commit" % (ref, source))
+    return proc.stdout.strip(), source
+
+
+def parse_added(diff_text):
+    """Map path to the set of added line numbers (new side) from a zero-context diff."""
+    added = {}
+    path = None
+    in_header = False
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            in_header, path = True, None
+        elif in_header and line.startswith("+++ "):
+            path = line[6:].rstrip("\t") if line.startswith("+++ b/") else None
+            if path is not None:
+                added.setdefault(path, set())
+        elif path is not None and HUNK.match(line):
+            in_header = False
+            m = HUNK.match(line)
+            start = int(m.group(1))
+            count = 1 if m.group(2) is None else int(m.group(2))
+            added[path].update(range(start, start + count))
+    return added
+
+
+def read_bytes(path):
+    """Bytes of a file, or None when it is missing."""
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def count_lines(data):
+    """Number of lines in a bytes object (a last line without newline counts)."""
+    return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+
+
+def collect_added(repo, base):
+    """Added lines per path: the working tree against base, plus every line of untracked files."""
+    diff = git(repo, "diff", base, "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv",
+               "--diff-filter=d").stdout
+    added = parse_added(diff)
+    for path in git(repo, "ls-files", "--others", "--exclude-standard").stdout.splitlines():
+        data = read_bytes(os.path.join(repo, path))
+        if data is not None and b"\0" not in data:
+            added[path] = set(range(1, count_lines(data) + 1))
+    return added
+
+
+def source_path(path):
+    """True for the Python tool files the AST checks cover: tools/*.py, tests left out."""
+    return path.endswith(".py") and path.startswith("tools/") and not path.startswith("tools/tests/")
+
+
+class Ctx:
+    """A repo, a base and the added lines of the change; files are read and parsed once."""
+
+    def __init__(self, repo, base, added=None, ruff=None, python=None):
+        """Collect the added lines unless they are given."""
+        self.repo = repo
+        self.base = base
+        self.added = collect_added(repo, base) if added is None else added
+        self.ruff = ruff
+        self.python = python
+        self.texts = {}
+        self.trees = {}
+
+    def lines(self, path):
+        """Lines of a working-tree file; None when it is missing or binary."""
+        if path not in self.texts:
+            data = read_bytes(os.path.join(self.repo, path))
+            self.texts[path] = None if data is None or b"\0" in data else \
+                data.decode("utf-8", errors="replace").splitlines()
+        return self.texts[path]
+
+    def text(self, path):
+        """Whole text of a working-tree file ('' when missing)."""
+        return "\n".join(self.lines(path) or [])
+
+    def tree(self, path):
+        """Parsed AST of a Python file; None on a syntax error or a missing file."""
+        if path not in self.trees:
+            tree = None
+            if self.lines(path) is not None:
+                with contextlib.suppress(SyntaxError, ValueError):
+                    tree = ast.parse(self.text(path), filename=path)
+            self.trees[path] = tree
+        return self.trees[path]
+
+    def changed(self, keep):
+        """Sorted changed paths (still present) for which keep(path) is true."""
+        return sorted(p for p in self.added if keep(p) and os.path.isfile(os.path.join(self.repo, p)))
+
+    def python_files(self, folder):
+        """Every .py file directly in or below a folder of the working tree (relative, '/'-separated)."""
+        found = []
+        for base, dirs, files in os.walk(os.path.join(self.repo, folder)):
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "bin", "obj", "node_modules")]
+            found += [os.path.relpath(os.path.join(base, f), self.repo).replace(os.sep, "/")
+                      for f in files if f.endswith(".py")]
+        return sorted(found)
+
+    def source_files(self):
+        """The Python tool files (tools/*.py, tests left out)."""
+        return [p for p in self.python_files("tools") if source_path(p)]
+
+    def text_files(self):
+        """(path, lines, added line numbers) of every changed text file."""
+        for path in sorted(self.added):
+            lines = self.lines(path)
+            if lines is not None:
+                yield path, lines, self.added[path]
+
+
+def decorators(node):
+    """Decorator expressions of a def or class node (none for any other node)."""
+    return node.decorator_list if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
+
+
+def intersects(node, lines):
+    """True when a node's line range (decorators included) holds an added line."""
+    first = min([node.lineno] + [d.lineno for d in decorators(node)])
+    return any(n in lines for n in range(first, (node.end_lineno or node.lineno) + 1))
+
+
+# ---------------------------------------------------------------- Python
+
+
+def check_ruff_repo(ctx):
+    """The repository's own ruff configuration over everything."""
+    proc = run_cmd([ctx.ruff, "check", "--output-format", "concise", "--no-cache", "."], ctx.repo)
+    if proc.returncode == 0:
+        return []
+    found = []
+    for line in proc.stdout.splitlines():
+        m = re.match(r"^(.+?):(\d+):\d+: (.*)$", line)
+        if m:
+            found.append(fail("ruff", m.group(1), int(m.group(2)), m.group(3)))
+    return found or [fail("ruff", "", 0, (proc.stdout + proc.stderr).strip()[:300])]
+
+
+def function_touched(filename, row, lines):
+    """True when the function defined at `row` has an added line anywhere in its body: a function that grows past
+    the complexity limit is the change's problem even when its def line is old."""
+    if not lines:
+        return False
+    try:
+        with open(filename, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno == row:
+            return intersects(node, lines)
+    return False
+
+
+def ruff_findings(proc, repo, added):
+    """Strict ruff diagnostics (JSON) on added lines only, plus C901 on a function whose body was touched."""
+    try:
+        diags = json.loads(proc.stdout or "[]")
+    except ValueError:
+        return [fail("ruff-strict", "", 0, "ruff did not run: " + (proc.stderr.strip() or "no output"))]
+    if proc.returncode not in (0, 1):
+        return [fail("ruff-strict", "", 0, "ruff failed: " + proc.stderr.strip())]
+    found = []
+    top = os.path.realpath(repo)
+    for diag in diags:
+        rel = os.path.relpath(os.path.realpath(diag["filename"]), top).replace(os.sep, "/")
+        row = diag["location"]["row"]
+        lines = added.get(rel, ())
+        message = "%s %s" % (diag["code"], diag["message"])
+        if row in lines or (diag["code"] == "C901" and function_touched(diag["filename"], row, lines)):
+            found.append(fail("ruff-strict", rel, row, message))
+    return sorted(found, key=lambda f: (f[2], f[3]))
+
+
+def check_ruff_strict(ctx):
+    """tools/ruff-strict.toml over the changed Python files, kept to added lines."""
+    files = ctx.changed(lambda p: p.endswith(".py"))
+    if not files:
+        return []
+    cmd = [ctx.ruff, "check", "--config", STRICT_CONFIG, "--output-format", "json", "--no-cache", "--force-exclude"]
+    found = ruff_findings(run_cmd(cmd + files, ctx.repo), ctx.repo, ctx.added)
+    return [f for f in found if not (f[4].startswith("C901") and waived_by(ctx, f[2], f[3], "C901"))]
+
+
+def noqa_problem(line):
+    """What is wrong with the noqa comment on a line (bare, or codes without a reason); None when fine."""
+    m = NOQA.search(line)
+    if not m:
+        return None
+    codes = NOQA_CODES.match(m.group("tail"))
+    if not codes:
+        return "bare noqa: name the rule codes and give a reason after them"
+    if not codes.group("reason").strip():
+        return "noqa without a reason after the codes"
+    return None
+
+
+def allow_problem(line):
+    """What is wrong with the arg-allow comment on a line (no check, an unknown one, no reason); None when fine."""
+    m = ALLOW.search(line)
+    if not m:
+        return None
+    tail = ALLOW_TAIL.match(m.group("tail").strip())
+    if not tail:
+        return "arg-allow needs a colon, a check and a reason (%s)" % ", ".join(WAIVABLE)
+    if tail.group("check") not in WAIVABLE:
+        return "arg-allow names %r, which cannot be waived (%s)" % (tail.group("check"), ", ".join(WAIVABLE))
+    return None if tail.group("reason").strip() else "arg-allow %s without a reason" % tail.group("check")
+
+
+def waived_by(ctx, path, line, check):
+    """True when the line carries a valid arg-allow comment for the check (a problem one waives nothing)."""
+    lines = ctx.lines(path) or []
+    text = lines[line - 1] if 0 < line <= len(lines) else ""
+    m = ALLOW.search(text)
+    tail = ALLOW_TAIL.match(m.group("tail").strip()) if m else None
+    return bool(tail) and allow_problem(text) is None and tail.group("check") == check
+
+
+def scan_comments(ctx, check, problem_of):
+    """One finding for every added line of a Python file that problem_of(line) objects to."""
+    found = []
+    for path in ctx.changed(lambda p: p.endswith(".py")):
+        lines = ctx.lines(path) or []
+        for n in sorted(ctx.added[path]):
+            problem = problem_of(lines[n - 1]) if n <= len(lines) else None
+            if problem:
+                found.append(fail(check, path, n, problem))
+    return found
+
+
+def check_noqa(ctx):
+    """Added noqa comments must name codes and give a reason."""
+    return scan_comments(ctx, "noqa", noqa_problem)
+
+
+def check_allow(ctx):
+    """Added arg-allow comments must name a waivable check and give a reason."""
+    return scan_comments(ctx, "arg-allow", allow_problem)
+
+
+def module_bindings(tree, modules):
+    """(project module names, other names) a module binds by import or top-level def/class."""
+    mods, others = set(), set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            mods.update((a.asname or a.name.split(".")[0]) for a in node.names if a.name.split(".")[-1] in modules)
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                (mods if a.name in modules else others).add(a.asname or a.name)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            others.add(node.name)
+    return mods, others
+
+
+def alias_of(value, mods, others):
+    """Describe an assignment value that merely renames something else; None when it does not."""
+    if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name) and value.value.id in mods:
+        return "%s.%s" % (value.value.id, value.attr)
+    if isinstance(value, ast.Name) and value.id in others:
+        return value.id
+    return None
+
+
+def check_alias(ctx):
+    """Module-level one-name aliases of another module's attribute or of a function or class."""
+    modules = {os.path.splitext(os.path.basename(p))[0] for p in ctx.source_files()}
+    found = []
+    for path in ctx.changed(source_path):
+        tree = ctx.tree(path)
+        if tree is None:
+            continue
+        mods, others = module_bindings(tree, modules)
+        for node in tree.body:
+            single = isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+            target = alias_of(node.value, mods, others) if single and intersects(node, ctx.added[path]) else None
+            if target:
+                found.append(fail("alias", path, node.lineno, "%s is an alias of %s: use the original" %
+                                  (node.targets[0].id, target)))
+    return found
+
+
+def module_constants(tree):
+    """(name, line) of the UPPER_CASE names assigned at module level."""
+    names = []
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names += [(t.id, node.lineno) for t in targets if isinstance(t, ast.Name) and UPPER.match(t.id)]
+    return names
+
+
+def top_level_names(tree):
+    """(name, line) of top-level defs, classes and UPPER_CASE constants."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return [(n.name, n.lineno) for n in tree.body if isinstance(n, kinds)] + module_constants(tree)
+
+
+def used_elsewhere(name, own_path, own_line, texts):
+    """True when the name occurs in a file other than at its own definition line."""
+    word = re.compile(r"\b%s\b" % re.escape(name))
+    for path, lines in texts.items():
+        for n, line in enumerate(lines, 1):
+            if word.search(line) and not (path == own_path and n == own_line):
+                return True
+    return False
+
+
+def check_test_only(ctx):
+    """New top-level names that only tests use, or that nothing uses at all."""
+    changed = [p for p in ctx.changed(source_path) if ctx.tree(p) is not None]
+    if not changed:
+        return []
+    sources = {p: ctx.lines(p) or [] for p in ctx.source_files()}
+    tests = {p: ctx.lines(p) or [] for p in ctx.python_files("tools/tests")}
+    found = []
+    for path in changed:
+        tree = ctx.tree(path)
+        callables = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+        for name, line in top_level_names(tree):
+            if line not in ctx.added[path] or name.startswith("__") or name in ("main", "run"):
+                continue
+            if used_elsewhere(name, path, line, sources):
+                continue
+            if used_elsewhere(name, path, line, tests):
+                found.append(fail("test-only", path, line, "%s is used by tests only: dead code in the tool" % name))
+            elif name in callables:
+                found.append(fail("test-only", path, line, "%s is used nowhere: dead code" % name))
+    return found
+
+
+def node_tokens(node):
+    """Preorder tokens of a node: types plus attribute names, literals and keyword names (no variable names)."""
+    out = []
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        out.append(type(current).__name__)
+        if isinstance(current, ast.Attribute):
+            out.append(current.attr)
+        elif isinstance(current, ast.Constant):
+            out.append(repr(current.value))
+        elif isinstance(current, ast.keyword) and current.arg:
+            out.append(current.arg)
+        stack.extend(reversed(list(ast.iter_child_nodes(current))))
+    return out
+
+
+def function_tokens(func):
+    """Token list of a function body with variable and argument names normalised away (docstring left out)."""
+    body = list(func.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]
+    return [token for stmt in body for token in node_tokens(stmt)]
+
+
+def statement_count(func):
+    """Statements inside a function, nested ones included."""
+    return sum(isinstance(n, ast.stmt) for n in ast.walk(func)) - 1
+
+
+def function_infos(ctx, path):
+    """(node, statements, tokens) of every function of a file with at least 3 statements."""
+    tree = ctx.tree(path)
+    infos = []
+    for node in ast.walk(tree) if tree is not None else []:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement_count(node) >= 3:
+            infos.append((node, statement_count(node), function_tokens(node)))
+    return infos
+
+
+def best_match(tokens, count, others):
+    """(ratio, other path, other function) of the most similar function among the candidates."""
+    matcher = difflib.SequenceMatcher(None, autojunk=False)
+    matcher.set_seq2(tokens)
+    best = (0.0, "", None)
+    for path, func, other_count, other_tokens in others:
+        if abs(other_count - count) > 2:
+            continue
+        matcher.set_seq1(other_tokens)
+        if matcher.real_quick_ratio() < 0.8 or matcher.quick_ratio() < 0.8:
+            continue
+        ratio = 1.0 if other_tokens == tokens else matcher.ratio()
+        if ratio > best[0]:
+            best = (ratio, path, func)
+    return best
+
+
+def check_dup_func(ctx):
+    """New or changed functions (5+ statements) that copy another function of the Python tools."""
+    mine = []
+    for path in ctx.changed(source_path):
+        mine += [(path,) + item for item in function_infos(ctx, path)
+                 if statement_count(item[0]) >= 5 and intersects(item[0], ctx.added[path])]
+    if not mine:
+        return []
+    others = [(p, f, c, t) for p in ctx.source_files() for f, c, t in function_infos(ctx, p)]
+    pairs = {}
+    for path, func, count, tokens in mine:
+        ratio, other_path, other = best_match(tokens, count, [o for o in others if o[1] is not func])
+        if ratio >= 0.8:
+            pairs[frozenset([(path, func.lineno), (other_path, other.lineno)])] = (ratio, (path, func),
+                                                                                  (other_path, other))
+    found = []
+    for ratio, left, right in pairs.values():
+        (path, func), (other_path, other) = sorted([left, right], key=lambda s: (s[0], s[1].lineno), reverse=True)
+        if not (waived_by(ctx, path, func.lineno, "dup-func") or waived_by(ctx, other_path, other.lineno, "dup-func")):
+            found.append(fail("dup-func", path, func.lineno, "%s is %d%% like %s (%s:%d)" %
+                              (func.name, round(ratio * 100), other.name, other_path, other.lineno)))
+    return sorted(found, key=lambda f: (f[2], f[3]))
+
+
+def check_getattr_default(ctx):
+    """getattr with a literal name and a default hides a missing field."""
+    found = []
+    for path in ctx.changed(source_path):
+        for node in ast.walk(ctx.tree(path)) if ctx.tree(path) is not None else []:
+            is_call = isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
+            if is_call and len(node.args) == 3 and isinstance(node.args[1], ast.Constant) \
+                    and isinstance(node.args[1].value, str) and node.lineno in ctx.added[path] \
+                    and not waived_by(ctx, path, node.lineno, "getattr-default"):
+                found.append(fail("getattr-default", path, node.lineno,
+                                  "getattr(x, %r, default): read the attribute directly or fix the producer" %
+                                  node.args[1].value))
+    return found
+
+
+# ---------------------------------------------------------------- Markdown, history, content
+
+
+def markdown_scan(lines):
+    """Per line number: (text, exempt) for a Markdown file; code fences and a leading front matter are exempt."""
+    out = {}
+    front = bool(lines) and lines[0].strip() == "---"
+    fenced = False
+    for n, line in enumerate(lines, 1):
+        if front:
+            out[n] = (line, True)
+            front = n == 1 or line.strip() != "---"
+            continue
+        marker = line.lstrip().startswith(("```", "~~~"))
+        out[n] = (line, fenced or marker)
+        fenced = fenced != marker
+    return out
+
+
+def reference_definitions(lines):
+    """Lower-cased names of the link reference definitions ([name]: url) of a Markdown file."""
+    names = set()
+    for line in lines:
+        m = re.match(r"^\s*\[([^\]]+)\]:\s", line)
+        if m:
+            names.add(m.group(1).strip().lower())
+    return names
+
+
+def markdown_line_problems(line, definitions):
+    """Problems of one prose line of Markdown: width, trailing space, split code span, missing link definition."""
+    problems = []
+    plain = URL.sub("", line) if URL.search(line) else line
+    if len(plain) > MARKDOWN_WIDTH and not line.startswith("|"):
+        problems.append("line is %d characters (limit %d)" % (len(line), MARKDOWN_WIDTH))
+    if line != line.rstrip():
+        problems.append("trailing whitespace")
+    if line.count("`") % 2:
+        problems.append("odd number of backticks (code span split across lines?)")
+    for m in REF_LINK.finditer(CODE_SPAN.sub("", line)):
+        ref = (m.group(2) or m.group(1)).strip().lower()
+        if ref not in definitions:
+            problems.append("link reference [%s] has no definition in this file" % ref)
+    return problems
+
+
+def markdown_findings(path, lines, numbers):
+    """Markdown findings for the given line numbers of one file."""
+    scan = markdown_scan(lines)
+    definitions = reference_definitions(lines)
+    found = []
+    for n in sorted(numbers):
+        line, exempt = scan.get(n, ("", True))
+        if not exempt:
+            found += [fail("markdown", path, n, p) for p in markdown_line_problems(line, definitions)]
+    return found
+
+
+def check_markdown(ctx):
+    """Added lines of changed Markdown files."""
+    found = []
+    for path in ctx.changed(lambda p: p.endswith(".md") and not p.startswith(VERBATIM)):
+        found += markdown_findings(path, ctx.lines(path) or [], ctx.added[path])
+    return found
+
+
+def commits_since(repo, base):
+    """(sha, subject) of the commits in BASE..HEAD, oldest first."""
+    out = git(repo, "log", "--reverse", "--format=%H%x00%s", base + "..HEAD").stdout
+    return [tuple(line.split("\0", 1)) for line in out.splitlines() if line]
+
+
+def check_history(ctx):
+    """BASE is an ancestor, no merges, `area: subject` (or task/batch registry) subjects."""
+    repo = ctx.repo
+    if git(repo, "merge-base", "--is-ancestor", ctx.base, "HEAD", check=False).returncode != 0:
+        return [fail("history", "", 0, "history rewritten since BASE (amend/rebase?)")]
+    merges = git(repo, "rev-list", "--merges", ctx.base + "..HEAD").stdout.split()
+    found = [fail("history", "", 0, "merge commit %s in BASE..HEAD" % m[:8]) for m in merges]
+    for sha, subject in commits_since(repo, ctx.base):
+        if not SUBJECT.match(subject):
+            found.append(fail("history", "", 0, "%s: subject %r is not 'area: text' (areas: %s)" %
+                              (sha[:8], subject, " ".join(AREAS))))
+    return found
+
+
+def home_problem(line):
+    """True when a line holds the home directory of a real user."""
+    return any(name not in ALLOWED_HOMES for name in HOME_PATH.findall(line))
+
+
+def email_problem(line):
+    """True when a line holds an e-mail address outside the placeholder domains."""
+    return any(d.lower() not in ALLOWED_EMAIL and not d.lower().endswith(LOCAL_DOMAINS) for d in EMAIL.findall(line))
+
+
+def redact_rules(repo):
+    """[(pattern, replacement)] of the gitignored resources/redact.json; empty when it does not exist."""
+    path = os.path.join(repo, "resources", "redact.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [(re.compile(p), r) for p, r in json.load(f)]
+
+
+def content_findings(path, lines, numbers, rules):
+    """Personal-data findings (home paths, e-mail addresses, redaction rules) for line numbers of one file."""
+    found = []
+    for n in sorted(numbers):
+        line = lines[n - 1] if n <= len(lines) else ""
+        if home_problem(line):
+            found.append(fail("paths", path, n, "home path of a real user: use a relative path, ~ or /Users/you/"))
+        if email_problem(line):
+            found.append(fail("email", path, n, "e-mail address: use dev@example.com"))
+        found += [fail("redact", path, n, "matches a redaction rule (replacement: %s)" % r)
+                  for p, r in rules if p.search(line)]
+    return found
+
+
+def check_content(ctx):
+    """Home paths, e-mail addresses and redaction rules on the added lines of every changed text file."""
+    rules = redact_rules(ctx.repo)
+    found = []
+    for path, lines, added in ctx.text_files():
+        found += content_findings(path, lines, added, rules)
+    return found
+
+
+def check_agents_size(ctx):
+    """AGENTS.md size in bytes; Antigravity caps rule files at 24,000 bytes. INFO when it was edited."""
+    path = os.path.join(ctx.repo, "AGENTS.md")
+    size = os.path.getsize(path) if os.path.isfile(path) else 0
+    found = []
+    if size > AGENTS_LIMIT:
+        found.append(fail("agents-size", "AGENTS.md", 0, "%d bytes is over %d" % (size, AGENTS_LIMIT)))
+    if "AGENTS.md" in ctx.added:
+        found.append(info("agents-size", "AGENTS.md is %d bytes (limit %d)" % (size, AGENTS_LIMIT)))
+    return found
+
+
+def check_registry(ctx):
+    """tools/arg.py check on the registry (a note while there is no registry yet)."""
+    if not os.path.isfile(os.path.join(ctx.repo, REGISTRY)):
+        return [info("registry", "%s does not exist yet" % REGISTRY)]
+    proc = run_cmd([ctx.python, os.path.join("tools", "arg.py"), "check"], ctx.repo)
+    problems = [line[len("problem: "):] for line in proc.stdout.splitlines() if line.startswith("problem: ")]
+    if proc.returncode == 0:
+        return []
+    return [fail("registry", REGISTRY, 0, p) for p in problems] or \
+        [fail("registry", REGISTRY, 0, "arg.py check exited %d: %s" % (proc.returncode,
+                                                                       (proc.stderr or proc.stdout).strip()[-200:]))]
+
+
+def make_targets(text):
+    """The target names a Makefile defines."""
+    return {m.group(1) for m in (MAKE_TARGET.match(line) for line in text.splitlines()) if m}
+
+
+def named_targets(lines, numbers):
+    """(line, target) of the `make <target>` commands in code spans and fenced lines of a Markdown file."""
+    scan = markdown_scan(lines)
+    found = []
+    for n in sorted(numbers):
+        line, fenced = scan.get(n, ("", True))
+        if "LetUsCook" in line:
+            continue  # a command of the sibling repository
+        if fenced:
+            found += [(n, m.group(1)) for m in [MAKE_IN_FENCE.match(line)] if m]
+        else:
+            found += [(n, m.group(1)) for span in CODE_SPAN.findall(line) for m in MAKE_IN_SPAN.finditer(span)]
+    return found
+
+
+def check_make_targets(ctx):
+    """Every `make <target>` a Markdown file names exists (added lines; every doc when the Makefile changed)."""
+    targets = make_targets(ctx.text("Makefile"))
+    if "Makefile" in ctx.added:
+        docs = [p for p in git(ctx.repo, "ls-files", "*.md").stdout.splitlines() if ctx.lines(p) is not None]
+        scope = {p: range(1, len(ctx.lines(p)) + 1) for p in docs}
+    else:
+        scope = {p: ctx.added[p] for p in ctx.changed(lambda p: p.endswith(".md"))}
+    found = []
+    for path, numbers in sorted(scope.items()):
+        found += [fail("make-targets", path, n, "make %s: no such target in the Makefile" % t)
+                  for n, t in named_targets(ctx.lines(path) or [], numbers) if t not in targets]
+    return found
+
+
+# ---------------------------------------------------------------- C# and SPA
+
+
+def cs_relevant(path):
+    """True for a path that can change the result of dotnet build."""
+    if path.startswith(CLIENT + "/"):
+        return False
+    name = os.path.basename(path)
+    return name in CS_BUILD_NAMES or name.startswith("Directory.") or path.endswith(CS_BUILD_FILES) or \
+        (path.startswith(("src/", "tools/Autonomics.")) and path.endswith(".json"))
+
+
+def build_findings(name, proc, pattern, repo):
+    """Findings from MSBuild-style error lines (path(line,col): error ...), one per distinct line."""
+    found = []
+    seen = set()
+    for line in (proc.stdout + proc.stderr).splitlines():
+        m = pattern.match(line)
+        if not m:
+            continue
+        path = m.group("path").strip()
+        rel = os.path.relpath(path, repo).replace(os.sep, "/") if os.path.isabs(path) else path
+        key = (rel, int(m.group("line")), m.group("msg").strip())
+        if key not in seen:
+            seen.add(key)
+            found.append(fail(name, rel, key[1], key[2]))
+    if proc.returncode != 0 and not found:
+        tail = [x for x in (proc.stdout + proc.stderr).strip().splitlines() if x.strip()][-5:]
+        found.append(fail(name, "", 0, "exit code %d: %s" % (proc.returncode, " | ".join(tail))))
+    return found
+
+
+def check_dotnet_build(ctx):
+    """dotnet build of the solution (warnings are errors), when a build input changed."""
+    if not any(cs_relevant(p) for p in ctx.added):
+        return [info("dotnet-build", "skipped: no C# or build file changed since BASE")]
+    proc = run_cmd(["dotnet", "build", SOLUTION, "-nologo", "-v:q", "-clp:NoSummary", "-p:SkipClientApp=true"],
+                   ctx.repo)
+    return build_findings("dotnet-build", proc, BUILD_ERROR, ctx.repo)
+
+
+def check_cs_format(ctx):
+    """dotnet format whitespace on the changed C# files."""
+    files = ctx.changed(lambda p: p.endswith(".cs"))
+    if not files:
+        return []
+    proc = run_cmd(["dotnet", "format", "whitespace", ".", "--folder", "--verify-no-changes", "--include"] + files,
+                   ctx.repo)
+    return build_findings("cs-format", proc, FORMAT_ERROR, ctx.repo)
+
+
+def package_versions(text):
+    """{package: version} of the PackageVersion items of Directory.Packages.props."""
+    return {m.group(1): m.group(2) for m in PACKAGE_VERSION.finditer(text)}
+
+
+def check_solution(ctx):
+    """Every project is in the solution; no inline package versions; no PackageVersion removed since BASE."""
+    listed = set(re.findall(r'Path="([^"]+\.csproj)"', ctx.text(SOLUTION)))
+    tracked = git(ctx.repo, "ls-files", "--cached", "--others", "--exclude-standard", "*.csproj").stdout.splitlines()
+    found = [fail("solution", p, 0, "project is not listed in %s" % SOLUTION) for p in sorted(set(tracked) - listed)]
+    found += [fail("solution", p, 0, "%s lists a project that does not exist" % SOLUTION)
+              for p in sorted(listed) if not os.path.isfile(os.path.join(ctx.repo, p))]
+    for path in ctx.changed(lambda p: p.endswith((".csproj", ".props", ".targets")) and p != PACKAGES):
+        lines = ctx.lines(path) or []
+        found += [fail("solution", path, n, "inline package version: versions live only in %s" % PACKAGES)
+                  for n in sorted(ctx.added[path]) if n <= len(lines) and INLINE_VERSION.search(lines[n - 1])]
+    base_text = git(ctx.repo, "show", "%s:%s" % (ctx.base, PACKAGES), check=False).stdout
+    before, now = package_versions(base_text), package_versions(ctx.text(PACKAGES))
+    found += [fail("solution", PACKAGES, 0, "PackageVersion %s was removed (the list is append-only)" % name)
+              for name in sorted(set(before) - set(now))]
+    found += [info("solution", "%s: %s -> %s" % (name, before[name], now[name]))
+              for name in sorted(set(before) & set(now)) if before[name] != now[name]]
+    return found
+
+
+def check_spa(ctx):
+    """tsc -b, eslint and prettier --check in the SPA, when a file under ClientApp changed."""
+    if not any(p.startswith(CLIENT + "/") for p in ctx.added):
+        return [info("spa-types", "skipped: nothing under %s changed since BASE" % CLIENT)]
+    client = os.path.join(ctx.repo, CLIENT)
+    if not os.path.isdir(os.path.join(client, "node_modules")):
+        return [fail("spa-types", CLIENT, 0, "node_modules is missing: run make bootstrap")]
+    found = []
+    for name, script in (("spa-types", "typecheck"), ("spa-lint", "lint"), ("spa-format", "ispretty")):
+        proc = run_cmd(["npm", "run", "--silent", script], client)
+        if proc.returncode != 0:
+            lines = [x.strip() for x in (proc.stdout + proc.stderr).splitlines() if x.strip()]
+            found += [fail(name, CLIENT, 0, line) for line in lines[:20]] or \
+                [fail(name, CLIENT, 0, "npm run %s exited %d" % (script, proc.returncode))]
+    return found
+
+
+QUICK_CHECKS = (
+    (("ruff",), check_ruff_repo, "ruff check ."),
+    (("ruff-strict",), check_ruff_strict, "ruff check --config tools/ruff-strict.toml on the changed .py files"),
+    (("noqa",), check_noqa, "scanning added lines for noqa comments"),
+    (("arg-allow",), check_allow, "scanning added lines for arg-allow comments"),
+    (("alias",), check_alias, "parsing changed tools for one-name aliases"),
+    (("test-only",), check_test_only, "looking for new names that only tests use"),
+    (("dup-func",), check_dup_func, "comparing new or changed functions with every tool function"),
+    (("getattr-default",), check_getattr_default, "parsing changed tools for getattr with a default"),
+    (("markdown",), check_markdown, "scanning added lines of changed .md files"),
+    (("history",), check_history, "git log BASE..HEAD: subjects and merges"),
+    (("paths", "email", "redact"), check_content, "scanning added lines for personal data"),
+    (("agents-size",), check_agents_size, "size of AGENTS.md against the rule loaders' limit"),
+    (("registry",), check_registry, "tools/arg.py check"),
+    (("make-targets",), check_make_targets, "make targets named in Markdown against the Makefile"),
+    (("dotnet-build",), check_dotnet_build, "dotnet build Autonomics.slnx (warnings are errors)"),
+    (("cs-format",), check_cs_format, "dotnet format whitespace on the changed .cs files"),
+    (("solution",), check_solution, "solution membership and central package rules"),
+    (("spa-types", "spa-lint", "spa-format"), check_spa, "npm run typecheck, lint and ispretty in ClientApp"),
+)
+
+
+def venv_tools(repo):
+    """(python, ruff) of the repo's .venv; a UsageError when it is missing."""
+    python = os.path.join(repo, ".venv", "bin", "python")
+    ruff = os.path.join(repo, ".venv", "bin", "ruff")
+    for tool in (python, ruff):
+        if not os.path.exists(tool):
+            raise UsageError("%s does not exist: run 'make bootstrap' (the checks never fall back to system python)"
+                             % os.path.relpath(tool, repo))
+    return python, ruff
+
+
+def run_quick(report, repo, base):
+    """The quick level: every style, history and content check on the change since base; returns the Ctx."""
+    python, ruff = venv_tools(repo)
+    ctx = Ctx(repo, base, ruff=ruff, python=python)
+    for names, func, doing in QUICK_CHECKS:
+        report.run(names, func, ctx, doing=doing)
+    return ctx
+
+
+# ---------------------------------------------------------------- task level
+
+
+def profile(repo):
+    """The strictness profile of tools/check.toml: 'bootstrap' or 'full'."""
+    path = os.path.join(repo, PROFILE_FILE)
+    if not os.path.isfile(path):
+        return "full"
+    with open(path, "rb") as f:
+        value = tomllib.load(f).get("profile", "full")
+    if value not in ("bootstrap", "full"):
+        raise UsageError("%s: profile %r is not bootstrap or full" % (PROFILE_FILE, value))
+    return value
+
+
+def output_tail(output, count=20):
+    """The last non-empty lines of a command's output."""
+    return [line.strip() for line in output.splitlines() if line.strip()][-count:]
+
+
+def check_command(name, cmd, cwd, summary):
+    """Run a test command: INFO with the lines matching summary on success, FAIL with the output's tail otherwise."""
+    proc = run_cmd(cmd, cwd, env=dict(os.environ, NO_COLOR="1", DOTNET_CLI_TELEMETRY_OPTOUT="1"))
+    output = proc.stdout + proc.stderr
+    if proc.returncode == 0:
+        lines = [line.strip() for line in output.splitlines() if re.search(summary, line)]
+        return [info(name, line) for line in lines[-6:]] or [info(name, "passed")]
+    bad = [line.strip() for line in output.splitlines() if re.search(r"\b(failed|error|FAIL|ERROR)\b", line)]
+    return [fail(name, "", 0, "exit code %d" % proc.returncode)] + \
+        [fail(name, "", 0, line) for line in (bad[:20] or output_tail(output))]
+
+
+def suite_findings(name, returncode, output):
+    """Findings of one unittest run: any failure or error is red, there is no allowance for known failures."""
+    ran = re.search(r"^Ran (\d+) tests?", output, re.MULTILINE)
+    counts = re.search(r"^FAILED \((.*)\)", output, re.MULTILINE)
+    bad = [line.strip() for line in output.splitlines() if re.match(r"^(FAIL|ERROR): ", line)]
+    if returncode == 0 and ran and not counts:
+        return [info(name, "%s tests" % ran.group(1))]
+    head = "%s tests, %s" % (ran.group(1) if ran else "no", counts.group(1) if counts else "exit code %d" % returncode)
+    found = [fail(name, "", 0, head)] + [fail(name, "", 0, line) for line in bad[:20]]
+    if not ran:
+        found.append(fail(name, "", 0, output.strip()[-300:]))
+    return found
+
+
+def check_python_suite(repo, python):
+    """The Python tool tests (tools/tests)."""
+    proc = run_cmd([python, "-m", "unittest", "discover", "-s", "tools/tests"], repo,
+                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NO_COLOR="1"))
+    return suite_findings("tests-py", proc.returncode, proc.stdout + proc.stderr)
+
+
+def tree_snapshot(repo):
+    """git status --porcelain plus a content hash of every listed file (status alone misses edits)."""
+    status = git(repo, "status", "--porcelain", "-uall").stdout
+    hashes = {}
+    for line in status.splitlines():
+        path = line[3:].split(" -> ")[-1].strip('"')
+        data = read_bytes(os.path.join(repo, path))
+        if data is not None:
+            hashes[path] = hashlib.sha1(data).hexdigest()
+    return status, hashes
+
+
+def snapshot_findings(name, before, after, what):
+    """Findings for two snapshots that should be equal."""
+    if before == after:
+        return []
+    paths = sorted(set(before[1]) ^ set(after[1]) | {p for p in before[1] if before[1].get(p) != after[1].get(p)})
+    return [fail(name, p, 0, "%s changed the tree" % what) for p in (paths or ["(status output differs)"])[:20]]
+
+
+def work_dir(repo, folder):
+    """/tmp/autonomics/<checkout>/<folder>, created."""
+    path = os.path.join(WORK_ROOT, os.path.basename(repo), folder)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+@contextlib.contextmanager
+def throwaway_worktree(repo, rev):
+    """A temporary detached worktree of rev under /tmp/autonomics/<checkout>/worktrees, always removed afterwards."""
+    path = tempfile.mkdtemp(prefix="wt-", dir=work_dir(repo, "worktrees"))
+    try:
+        git(repo, "worktree", "add", "--detach", path, rev)
+        yield path
+    finally:
+        git(repo, "worktree", "remove", "--force", path, check=False)
+        shutil.rmtree(path, ignore_errors=True)
+        git(repo, "worktree", "prune", check=False)
+
+
+def test_method_ids(tree, module):
+    """{module.Class.method: def line} of the test methods in a parsed test file."""
+    found = {}
+    for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)] if tree is not None else []:
+        for node in cls.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+                found["%s.%s.%s" % (module, cls.name, node.name)] = node.lineno
+    return found
+
+
+def new_test_methods(ctx, path):
+    """(module.Class.method, line) of the NEW test methods of a file: a def line the change added, for a test that
+    did not exist at BASE. An edited or re-wrapped existing test may pass at BASE; a new one must not."""
+    module = os.path.splitext(os.path.basename(path))[0]
+    try:
+        base_tree = ast.parse(git(ctx.repo, "show", "%s:%s" % (ctx.base, path)).stdout)
+    except (GitError, SyntaxError, ValueError):
+        base_tree = None
+    existing = test_method_ids(base_tree, module)
+    return [(tid, line) for tid, line in test_method_ids(ctx.tree(path), module).items()
+            if line in ctx.added[path] and tid not in existing]
+
+
+def passes_at_base_waived(lines, line):
+    """True when a test's def line or the line above carries a passes-at-base reason."""
+    marker = re.compile(r"#\s*passes-at-base:\s*\S")
+    return any(marker.search(lines[i]) for i in (line - 1, line - 2) if 0 <= i < len(lines))
+
+
+def run_tests_at(python, root, ids):
+    """Ids of the tests that pass when run in the tree at root (the venv Python, PYTHONPATH on that tree's
+    tools/tests, so PyYAML imports and each test file imports that tree's tools)."""
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.path.join(root, "tools", "tests"))
+    proc = run_cmd([python, "-c", TEST_RUNNER] + ids, root, env=env, timeout=600)
+    for line in reversed(proc.stdout.splitlines()):
+        if line.startswith("RESULT "):
+            return set(json.loads(line[7:]))
+    return set()
+
+
+def check_tests_fail_at_base(ctx):
+    """Every new Python test must fail at BASE; one that passes there tests nothing of the change."""
+    files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
+    tests = {path: new_test_methods(ctx, path) for path in files}
+    ids = [test for methods in tests.values() for test, _ in methods]
+    if not ids:
+        return [info("tests-fail-at-base", "no new Python tests")]
+    found = []
+    with throwaway_worktree(ctx.repo, ctx.base) as root:
+        for path in files:
+            target = os.path.join(root, path)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(os.path.join(ctx.repo, path), target)
+        passed = run_tests_at(ctx.python, root, ids)
+    for path, methods in tests.items():
+        found += [fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change (or add "
+                       "'# passes-at-base: reason')" % test)
+                  for test, line in methods if test in passed and not passes_at_base_waived(ctx.lines(path), line)]
+    return found or [info("tests-fail-at-base", "%d new Python tests fail at BASE" % len(ids))]
+
+
+def check_cs_fail_at_base(level):
+    """The C# counterpart of tests-fail-at-base: not built until M3.1 (a note in bootstrap, a failure in full)."""
+    message = "C# new-tests-fail-at-base is not implemented yet (task M3.1)"
+    return [info("tests-fail-at-base", message)] if level == "bootstrap" else [fail("tests-fail-at-base", "", 0,
+                                                                                    message)]
+
+
+def is_test_path(path):
+    """True for a test file: a *.Tests / *.ComponentTests / *.EndToEndTests project, tools/tests, or a SPA test."""
+    return bool(re.search(r"\.(Tests|ComponentTests|EndToEndTests)/", path)) or path.startswith("tools/tests/") or \
+        bool(re.search(r"\.test\.tsx?$", path))
+
+
+def check_tests_changed(ctx, level):
+    """Code changed (C#, Python tools, SPA sources) but no test did: INFO in bootstrap, FAIL in full."""
+    code = [p for p in ctx.added if p.endswith((".cs", ".py", ".ts", ".tsx")) and not is_test_path(p)]
+    if not code or any(is_test_path(p) for p in ctx.added):
+        return []
+    message = "%d code files changed (%s) and no test did" % (len(code), ", ".join(sorted(code)[:3]))
+    return [info("tests-changed", message + " (profile bootstrap)")] if level == "bootstrap" else \
+        [fail("tests-changed", "", 0, message)]
+
+
+def run_task(report, repo, base):
+    """The task level; returns the Ctx, or None when quick is red."""
+    ctx = run_quick(report, repo, base)
+    if report.failures():
+        return None
+    level = profile(repo)
+    before = tree_snapshot(repo)
+    report.run(["cs-format-full"], check_command, "cs-format-full",
+               ["dotnet", "format", SOLUTION, "--verify-no-changes"], repo, r"(?!)",
+               doing="dotnet format Autonomics.slnx --verify-no-changes")
+    report.run(["tests-cs"], check_command, "tests-cs", ["make", "test"], repo,
+               r"(total|Total tests|Passed!|succeeded):?", doing="make test (C# unit and component tests)")
+    report.run(["tests-py"], check_python_suite, repo, ctx.python, doing="python -m unittest discover -s tools/tests")
+    report.run(["tests-client"], check_command, "tests-client", ["npm", "test"], os.path.join(repo, CLIENT),
+               r"^\s*(Tests|Test Files)\s", doing="vitest run")
+    report.run(["tree-unchanged"], snapshot_findings, "tree-unchanged", before, tree_snapshot(repo), "the tests",
+               doing="git status and file hashes against the start of the tests")
+    report.run(["tests-fail-at-base"], lambda: check_tests_fail_at_base(ctx) + check_cs_fail_at_base(level),
+               doing="new Python tests against a BASE worktree")
+    report.run(["tests-changed"], check_tests_changed, ctx, level, doing="code changes against test changes")
+    return ctx
+
+
+def write_pass(report, repo, name):
+    """Write a pass marker on a green run (not on a dirty tree), delete it on a red one; return the exit code."""
+    if report.failures():
+        remove_arg(repo, name)
+    elif dirty_paths(repo):
+        report.out.write("note: no %s written, the tree is dirty (commit, then run the check again)\n" % name)
+    else:
+        report.out.write("note: wrote %s\n" % write_arg(repo, name, head_sha(repo)))
+    return report.finish()
+
+
+# ---------------------------------------------------------------- batch level
+
+
+def run_logged(cmd, repo, log_name):
+    """Run a long command with its output in /tmp/autonomics/<checkout>/logs/<log_name>; (exit code, log path)."""
+    log = os.path.join(work_dir(repo, "logs"), log_name)
+    with open(log, "w", encoding="utf-8") as out:
+        proc = subprocess.run(cmd, cwd=repo, stdout=out, stderr=subprocess.STDOUT, check=False)
+    return proc.returncode, log
+
+
+def check_deploy(repo):
+    """make deploy on Rancher Desktop: images, unit and component tests, migrations, rollout, in-cluster e2e."""
+    code, log = run_logged(["make", "deploy"], repo, "deploy.log")
+    if code == 0:
+        return [info("deploy", "make deploy passed (log: %s)" % log)]
+    with open(log, encoding="utf-8", errors="replace") as f:
+        tail = output_tail(f.read(), 15)
+    return [fail("deploy", "", 0, "make deploy exited %d (log: %s)" % (code, log))] + \
+        [fail("deploy", "", 0, line) for line in tail]
+
+
+def check_smoke(repo):
+    """The smoke requests through Traefik and TLS from the host."""
+    proc = run_cmd(["bash", "deploy/scripts/smoke.sh", SMOKE_URL], repo)
+    lines = [line for line in proc.stdout.splitlines() if line.strip()]
+    found = [fail("smoke", "", 0, line) for line in lines if line.startswith("FAIL")]
+    if proc.returncode != 0 and not found:
+        found.append(fail("smoke", "", 0, "smoke.sh exited %d: %s" % (proc.returncode, proc.stderr.strip()[-200:])))
+    return found or [info("smoke", "%d requests answered as expected" % len(lines))]
+
+
+def run_batch(report, repo, base):
+    """The batch level: task from the batch base, then the local deploy and the smoke requests."""
+    if run_task(report, repo, base) is None or report.failures():
+        return
+    report.run(["deploy"], check_deploy, repo, doing="make deploy to Rancher Desktop (about 10 minutes)")
+    if not report.failures():
+        report.run(["smoke"], check_smoke, repo, doing="smoke.sh %s" % SMOKE_URL)
+
+
+# ---------------------------------------------------------------- stamp, report, deploy gate
+
+
+def read_text(path):
+    """Text of a file; '' when it does not exist."""
+    data = read_bytes(path)
+    return "" if data is None else data.decode("utf-8", errors="replace")
+
+
+def load_registry(repo):
+    """The registry as a dict, or None when it does not exist."""
+    path = os.path.join(repo, REGISTRY)
+    return yaml.safe_load(read_text(path)) or {} if os.path.isfile(path) else None
+
+
+def split_ids(value):
+    """Task ids from 'M1.7' or 'M1.7,M1.8'."""
+    ids = [part.strip() for part in (value or "").split(",") if part.strip()]
+    if not ids or any(not re.fullmatch(TASK_ID, i) for i in ids):
+        raise UsageError("task id(s) %r: use M<m>.<n>, or a comma-separated group" % value)
+    return ids
+
+
+def task_rows(repo, ids):
+    """The registry rows of the ids (a UsageError when the registry or a row is missing)."""
+    reg = load_registry(repo)
+    if reg is None:
+        raise UsageError("%s does not exist" % REGISTRY)
+    rows = {t.get("id"): t for t in reg.get("tasks") or []}
+    missing = [i for i in ids if i not in rows]
+    if missing:
+        raise UsageError("no task %s in %s" % (", ".join(missing), REGISTRY))
+    return [rows[i] for i in ids]
+
+
+def group_tier(rows):
+    """The highest tier of a task or group."""
+    return max((r.get("tier") or "T2" for r in rows), key=TIERS.index)
+
+
+def run_dir(ids):
+    """The run dir of a task or group (a group uses its first id)."""
+    return "docs/features/runs/%s" % ids[0]
+
+
+def newest_round(text):
+    """(round number, its text) of the last '## Round <n>' section of falsifier.md; (0, '') when there is none."""
+    rounds = list(ROUND.finditer(text))
+    if not rounds:
+        return 0, ""
+    return int(rounds[-1].group(1)), text[rounds[-1].start():]
+
+
+def verdict_problems(text, tier, ids):
+    """What the newest falsifier round lacks for a stamp: CODE: GO for T2, TASK: GO (per item for a group)."""
+    number, section = newest_round(text)
+    if not number:
+        return ["falsifier.md has no '## Round <n>' section"]
+    verdicts = VERDICT.findall(section)
+    problems = []
+    if tier == "T2" and not any(kind == "CODE" and value == "GO" for kind, _, value in verdicts):
+        problems.append("round %d has no '**CODE:** GO' line (tier T2)" % number)
+    tasks = [(item, value) for kind, item, value in verdicts if kind == "TASK"]
+    if not tasks:
+        problems.append("round %d has no '**TASK:**' line" % number)
+    problems += ["round %d: TASK%s is %s" % (number, " (%s)" % item if item else "", value)
+                 for item, value in tasks if value != "GO"]
+    if len(ids) > 1:
+        named = {item for item, _ in tasks}
+        problems += ["round %d has no '**TASK (%s):**' line" % (number, i) for i in ids if i not in named]
+    if not EXPERIMENT.search(section):
+        problems.append("round %d has no '**Experiment:**' line" % number)
+    return problems
+
+
+def check_stamp(repo, ids):
+    """Findings for a falsifier stamp of HEAD; writes falsifier-go when there are none."""
+    rows = task_rows(repo, ids)
+    tier = group_tier(rows)
+    if tier == "T0":
+        return [fail("stamp", "", 0, "T0 tasks have no falsifier: nothing to stamp")]
+    dirty = dirty_paths(repo)
+    if dirty:
+        return [fail("stamp", p, 0, "uncommitted: commit first, the stamp is for HEAD") for p in dirty[:10]]
+    path = os.path.join(run_dir(ids), "falsifier.md")
+    problems = verdict_problems(read_text(os.path.join(repo, path)), tier, ids)
+    if problems:
+        return [fail("stamp", path, 0, p) for p in problems]
+    write_arg(repo, "falsifier-go", head_sha(repo))
+    return [info("stamp", "falsifier-go recorded for %s (%s, %s)" % (head_sha(repo)[:8], ",".join(ids), tier))]
+
+
+def normalise_space(text):
+    """Whitespace-normalised text, for quote matching."""
+    return " ".join(text.split())
+
+
+def falsifier_findings(repo, ids):
+    """For T1/T2: the falsifier-go stamp still describes the code, and the verdict file allows it."""
+    found = []
+    stamp = read_arg(repo, "falsifier-go")
+    if not stamp:
+        found.append(fail("report", "", 0, "no falsifier-go stamp: tools/check.py stamp --task %s" % ",".join(ids)))
+    elif git(repo, "merge-base", "--is-ancestor", stamp, "HEAD", check=False).returncode != 0:
+        found.append(fail("report", "", 0, "falsifier-go %s is not an ancestor of HEAD" % stamp[:8]))
+    else:
+        found += [fail("report", p, 0, "changed since the falsifier stamp (%s): a new round is needed" % stamp[:8])
+                  for p in changed_since(repo, stamp, is_code)]
+    path = os.path.join(run_dir(ids), "falsifier.md")
+    tier = group_tier(task_rows(repo, ids))
+    found += [fail("report", path, 0, p) for p in verdict_problems(read_text(os.path.join(repo, path)), tier, ids)]
+    return found
+
+
+def quote_findings(report_path, body, evidence):
+    """Quoted spans of a report that are not in the falsifier file."""
+    found = []
+    for pattern in QUOTES:
+        for m in pattern.finditer(body):
+            if normalise_space(m.group(1)) not in evidence:
+                found.append(fail("report", report_path, body[:m.start()].count("\n") + 1,
+                                  "quote not found in falsifier.md: %s" % m.group(1)[:60]))
+    return found
+
+
+def check_report(repo, ids):
+    """Validate the report(s) of a task or group: markers, stamp, falsifier verdicts, quotes and HEAD's sha."""
+    head = head_sha(repo)
+    problem = marker_problem(repo, "check-task.pass", "run make check-task")
+    found = [fail("report", "", 0, problem)] if problem else []
+    tier = group_tier(task_rows(repo, ids))
+    if tier != "T0":
+        found += falsifier_findings(repo, ids)
+    evidence = normalise_space(read_text(os.path.join(repo, run_dir(ids), "falsifier.md")))
+    for task_id in ids:
+        path = "docs/features/reports/%s.md" % task_id
+        body = read_text(os.path.join(repo, path))
+        if not body.strip():
+            found.append(fail("report", path, 0, "report is missing or empty"))
+            continue
+        if tier != "T0":
+            found += quote_findings(path, body, evidence)
+        shas = re.findall(r"\b[0-9a-f]{7,40}\b", body)
+        if not any(head.startswith(s) for s in shas):
+            found.append(fail("report", path, 0, "the report does not contain HEAD's sha (%s)" % head[:8]))
+    return found
+
+
+def check_deploy_gate(repo, why):
+    """Production deploys need check-batch.pass at HEAD (inert commits allowed) and a clean tree; WHY overrides."""
+    problems = [marker_problem(repo, "check-batch.pass", "run make check-batch")]
+    dirty = dirty_paths(repo)
+    if dirty:
+        problems.append("uncommitted changes: %s" % ", ".join(dirty[:5]))
+    problems = [p for p in problems if p]
+    if problems and why:
+        return [info("deploy-gate", "overridden: %s (WHY: %s)" % (p, why)) for p in problems]
+    return [fail("deploy-gate", "", 0, p) for p in problems] or [info("deploy-gate", "check-batch.pass covers HEAD")]
+
+
+# ---------------------------------------------------------------- command line
+
+
+def build_parser():
+    """The command line."""
+    parser = argparse.ArgumentParser(prog="check.py", description="Mechanical gate for a change since BASE.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("quick", "task", "batch"):
+        cmd = sub.add_parser(name, help="%s level checks" % name)
+        cmd.add_argument("--base", help="BASE commit (else env BASE, the recorded one, the root commit)")
+        cmd.add_argument("-v", "--verbose", action="store_true", help="show every finding, not 10 per check")
+    for name, text in (("stamp", "record HEAD as falsifier-go from runs/<ID>/falsifier.md"),
+                       ("report", "validate the report(s) of a task or group")):
+        cmd = sub.add_parser(name, help=text)
+        cmd.add_argument("--task", required=True, help="task id, or a comma-separated fix group")
+    gate = sub.add_parser("deploy-gate", help="refuse a production deploy without check-batch.pass at HEAD")
+    gate.add_argument("--why", help="override the gate, with the reason printed")
+    return parser
+
+
+def command_levels(repo, args):
+    """check.py quick, task and batch."""
+    stored = "batch-base" if args.command == "batch" else "base"
+    base, source = resolve_base(repo, args.base, stored_name=stored)
+    sys.stdout.write("BASE: %s (%s)\n" % (base, source))
+    report = Report(verbose=args.verbose)
+    if args.command == "quick":
+        run_quick(report, repo, base)
+        return report.finish()
+    if args.command == "task":
+        run_task(report, repo, base)
+        return write_pass(report, repo, "check-task.pass")
+    run_batch(report, repo, base)
+    if not report.failures() and not dirty_paths(repo):
+        write_arg(repo, "check-task.pass", head_sha(repo))
+    return write_pass(report, repo, "check-batch.pass")
+
+
+def main(argv=None):
+    """Entry point: dispatch the command and map errors to exit codes."""
+    args = build_parser().parse_args(argv)
+    setup_colors(sys.stdout, os.environ)
+    try:
+        repo = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip()
+        if args.command in ("quick", "task", "batch"):
+            return command_levels(repo, args)
+        report = Report()
+        if args.command == "stamp":
+            report.run(["stamp"], check_stamp, repo, split_ids(args.task), doing="the newest falsifier round")
+        elif args.command == "report":
+            report.run(["report"], check_report, repo, split_ids(args.task),
+                       doing="the report against the markers and falsifier.md")
+        else:
+            report.run(["deploy-gate"], check_deploy_gate, repo, args.why, doing="check-batch.pass against HEAD")
+        return report.finish()
+    except (UsageError, GitError, OSError) as exc:
+        sys.stderr.write("error: %s\n" % exc)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

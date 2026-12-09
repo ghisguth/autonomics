@@ -1,0 +1,64 @@
+"""Shared helpers for the tool tests: throwaway git repositories (tests never touch the real one)."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TOOLS = os.path.join(ROOT, "tools")
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+import check  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
+
+GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "Test",
+           "GIT_COMMITTER_EMAIL": "dev@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def sh(repo, *args):
+    """Run git in repo with a fixed identity; returns stdout (raises on failure)."""
+    env = dict(os.environ, **GIT_ENV)
+    return subprocess.run(["git", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"] + list(args),
+                          cwd=repo, env=env, capture_output=True, text=True, check=True).stdout
+
+
+class RepoCase(unittest.TestCase):
+    """A test with a fresh git repository at self.repo holding one empty root commit (self.base)."""
+
+    def setUp(self):
+        """Make the repository."""
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = os.path.realpath(self.tmp.name)
+        sh(self.repo, "init", "-q")
+        sh(self.repo, "config", "user.name", "Test")
+        sh(self.repo, "config", "user.email", "dev@example.com")
+        sh(self.repo, "config", "commit.gpgsign", "false")
+        sh(self.repo, "commit", "-q", "--allow-empty", "-m", "chore: root")
+        self.base = sh(self.repo, "rev-parse", "HEAD").strip()
+
+    def tearDown(self):
+        """Remove the repository."""
+        self.tmp.cleanup()
+
+    def write(self, path, text):
+        """Write a file in the repository (parents created)."""
+        full = os.path.join(self.repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def read(self, path):
+        """Text of a file in the repository."""
+        with open(os.path.join(self.repo, path), encoding="utf-8") as f:
+            return f.read()
+
+    def commit(self, message, *paths):
+        """Stage the paths (all when none) and commit; returns the new sha."""
+        sh(self.repo, "add", *(paths or ["-A"]))
+        sh(self.repo, "commit", "-q", "-m", message)
+        return sh(self.repo, "rev-parse", "HEAD").strip()
+
+    def head(self):
+        """HEAD's sha."""
+        return sh(self.repo, "rev-parse", "HEAD").strip()

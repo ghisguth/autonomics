@@ -1,0 +1,447 @@
+"""Tests for tools/check.py: every check has a red proof (the violation seeded, the check fails) and a clean case."""
+import io
+import os
+import subprocess
+import unittest
+
+from helpers import ROOT, RepoCase, check
+
+PYTHON = os.path.join(ROOT, ".venv", "bin", "python")
+RUFF = os.path.join(ROOT, ".venv", "bin", "ruff")
+NOQA = "# no" + "qa"
+ALLOW = "# arg-" + "allow"
+HOME = "/" + "Users/" + "alice/"
+MAIL = "alice" + "@" + "corp.com"
+
+
+def names(findings, level="FAIL"):
+    """The check names of the findings at a level."""
+    return [f[0] for f in findings if f[1] == level]
+
+
+class CtxCase(RepoCase):
+    """A RepoCase with a Ctx over the working tree against the root commit."""
+
+    def ctx(self):
+        """A fresh Ctx (added lines collected now)."""
+        return check.Ctx(self.repo, self.base, ruff=RUFF, python=PYTHON)
+
+
+class SubjectTest(unittest.TestCase):
+    def test_area_task_and_batch_subjects_pass(self):
+        for subject in ("tools: add the gate", "task(M1.4): started", "task(M1.7,M1.8): done", "batch(B001): opened"):
+            self.assertTrue(check.SUBJECT.match(subject), subject)
+
+    def test_unknown_area_and_bad_ids_fail(self):
+        for subject in ("feature: x", "Tools: x", "task(1.4): x", "batch(B1): x", "tools:x", "fixup! tools: x"):
+            self.assertFalse(check.SUBJECT.match(subject), subject)
+
+
+class HistoryTest(CtxCase):
+    def test_good_subjects_pass(self):
+        self.write("a.txt", "a\n")
+        self.commit("docs: a")
+        self.assertEqual(check.check_history(self.ctx()), [])
+
+    def test_bad_subject_fails(self):
+        self.write("a.txt", "a\n")
+        self.commit("Add a")
+        self.assertEqual(names(check.check_history(self.ctx())), ["history"])
+
+    def test_base_not_an_ancestor_fails(self):
+        self.write("a.txt", "a\n")
+        self.commit("docs: a")
+        ctx = self.ctx()
+        self.write("b.txt", "b\n")
+        other = self.commit("docs: b")
+        subprocess.run(["git", "reset", "-q", "--hard", "HEAD~1"], cwd=self.repo, check=True)
+        ctx.base = other
+        self.assertIn("rewritten", check.check_history(ctx)[0][4])
+
+
+class MarkdownTest(CtxCase):
+    def test_clean_lines_pass(self):
+        self.write("doc.md", "# Title\nshort `code` line\n```\n" + "x" * 200 + "\n```\n| " + "y" * 200 + " |\n")
+        self.assertEqual(check.check_markdown(self.ctx()), [])
+
+    def test_wide_trailing_split_span_and_reference_fail(self):
+        self.write("doc.md", "w" * 121 + "\ntrailing \nsplit `span\nsee [x][missing]\n")
+        found = check.check_markdown(self.ctx())
+        self.assertEqual([f[3] for f in found], [1, 2, 3, 4])
+
+    def test_only_added_lines_are_judged(self):
+        self.write("doc.md", "w" * 130 + "\n")
+        self.commit("docs: old debt")
+        ctx = check.Ctx(self.repo, self.head(), ruff=RUFF, python=PYTHON)
+        self.write("doc.md", "w" * 130 + "\nnew line\n")
+        self.assertEqual(check.check_markdown(ctx), [])
+
+    def test_verbatim_documents_are_exempt(self):
+        self.write("docs/ideas/blueprint.md", "w" * 300 + "\n")
+        self.assertEqual(check.check_markdown(self.ctx()), [])
+
+
+class WaiverTest(CtxCase):
+    def test_noqa_with_codes_and_reason_passes(self):
+        self.write("tools/a.py", "import os  %s: F401 kept for the re-export\n" % NOQA)
+        self.assertEqual(check.check_noqa(self.ctx()), [])
+
+    def test_bare_and_reasonless_noqa_fail(self):
+        self.write("tools/a.py", "import os  %s\nimport re  %s: F401\n" % (NOQA, NOQA))
+        self.assertEqual(len(check.check_noqa(self.ctx())), 2)
+
+    def test_allow_rules(self):
+        self.write("tools/a.py", "x = 1  %s: dup-func needed twice\ny = 2  %s: markdown why\nz = 3  %s: C901\n" %
+                   (ALLOW, ALLOW, ALLOW))
+        found = check.check_allow(self.ctx())
+        self.assertEqual([f[3] for f in found], [2, 3])
+
+
+class AstTest(CtxCase):
+    def test_alias_fails_and_plain_constant_passes(self):
+        self.write("tools/a.py", "import os\n\n\ndef f():\n    return 1\n\n\nG = f\nH = 3\n")
+        found = check.check_alias(self.ctx())
+        self.assertEqual([(f[0], f[3]) for f in found], [("alias", 8)])
+
+    def test_test_only_and_unused_names_fail(self):
+        self.write("tools/a.py", "def used():\n    return 1\n\n\ndef tested():\n    return 2\n\n\ndef dead():\n"
+                                 "    return 3\n\n\nX = used()\n")
+        self.write("tools/tests/test_a.py", "from a import tested\n")
+        found = check.check_test_only(self.ctx())
+        self.assertEqual(sorted(f[4].split()[0] for f in found), ["dead", "tested"])
+
+    def test_dup_func_fails_and_waiver_passes(self):
+        body = "    a = x + 1\n    b = a * 2\n    c = b - 3\n    d = c // 4\n    return d\n"
+        self.write("tools/a.py", "def one(x):\n" + body + "\n\ndef two(y):\n" + body.replace("x", "y") + "\n")
+        self.assertEqual(names(check.check_dup_func(self.ctx())), ["dup-func"])
+        self.write("tools/a.py", "def one(x):\n" + body + "\n\ndef two(y):  %s: dup-func kept apart on purpose\n" %
+                   ALLOW + body.replace("x", "y") + "\n")
+        self.assertEqual(check.check_dup_func(self.ctx()), [])
+
+    def test_getattr_default_fails(self):
+        self.write("tools/a.py", "def f(o):\n    return getattr(o, 'name', None)\n\n\ndef g(o, n):\n"
+                                 "    return getattr(o, n, None)\n")
+        found = check.check_getattr_default(self.ctx())
+        self.assertEqual([f[3] for f in found], [2])
+
+
+class RuffTest(CtxCase):
+    def test_strict_rule_on_added_line_fails(self):
+        self.write("tools/a.py", "import os\n")
+        self.assertEqual(names(check.check_ruff_strict(self.ctx())), ["ruff-strict"])
+
+    def test_clean_file_passes(self):
+        self.write("tools/a.py", '"""Doc."""\n\n\ndef f():\n    """Doc."""\n    return 1\n')
+        self.assertEqual(check.check_ruff_strict(self.ctx()), [])
+
+
+class ContentTest(CtxCase):
+    def test_home_path_and_mail_fail(self):
+        self.write("notes.txt", "see %s\nmail %s\n" % (HOME + "x", MAIL))
+        self.assertEqual(sorted(names(check.check_content(self.ctx()))), ["email", "paths"])
+
+    def test_placeholders_and_cluster_dsn_pass(self):
+        self.write("notes.txt", "~/x /" + "Users/you/x dev@example.com postgres://u:p" + "@" +
+                   "postgres.ns.svc.cluster.local:5432/db\n")
+        self.assertEqual(check.check_content(self.ctx()), [])
+
+    def test_redaction_rule_fails_without_printing_the_text(self):
+        self.write("resources/redact.json", '[["Secret[ ]Place", "a town"]]')
+        self.write("notes.txt", "we met in Secret Place\n")
+        found = [f for f in check.check_content(self.ctx()) if f[0] == "redact"]
+        self.assertEqual(len(found), 1)
+        self.assertNotIn("Secret", found[0][4])
+
+
+class AgentsSizeTest(CtxCase):
+    def test_over_limit_fails_and_edit_is_noted(self):
+        self.write("AGENTS.md", "x" * (check.AGENTS_LIMIT + 1))
+        found = check.check_agents_size(self.ctx())
+        self.assertEqual((names(found), names(found, "INFO")), (["agents-size"], ["agents-size"]))
+
+    def test_small_file_passes(self):
+        self.write("AGENTS.md", "short\n")
+        self.assertEqual(names(check.check_agents_size(self.ctx())), [])
+
+
+class MakeTargetsTest(CtxCase):
+    def test_unknown_target_fails_and_known_passes(self):
+        self.write("Makefile", "VAR := 1\ncheck: ## gate\n\t@true\nstart-task:\n\t@true\n")
+        self.commit("build: make")
+        self.write("doc.md", "run `make check` then `make check-tsk ID=1`\n```\nmake start-task\nmake nope\n```\n"
+                             "make sure prose is ignored; `make initialize-traefik` in LetUsCook is skipped\n")
+        found = check.check_make_targets(check.Ctx(self.repo, self.head(), ruff=RUFF, python=PYTHON))
+        self.assertEqual([(f[3], f[4].split(":")[0]) for f in found], [(1, "make check-tsk"), (4, "make nope")])
+
+    def test_a_makefile_change_rescans_every_doc(self):
+        self.write("Makefile", "old:\n\t@true\n")
+        self.write("doc.md", "`make old`\n")
+        self.commit("build: make")
+        ctx = check.Ctx(self.repo, self.head(), ruff=RUFF, python=PYTHON)
+        self.write("Makefile", "new:\n\t@true\n")
+        ctx.added = check.collect_added(self.repo, ctx.base)
+        self.assertEqual(names(check.check_make_targets(ctx)), ["make-targets"])
+
+
+class SolutionTest(CtxCase):
+    def setUp(self):
+        super().setUp()
+        self.write("Autonomics.slnx", '<Solution><Project Path="src/A/A.csproj" /></Solution>\n')
+        self.write("src/A/A.csproj", "<Project />\n")
+        self.write("Directory.Packages.props", '<PackageVersion Include="Pkg" Version="1.0" />\n'
+                                               '<PackageVersion Include="Old" Version="2.0" />\n')
+        self.commit("build: solution")
+        self.base = self.head()
+
+    def test_clean_solution_passes(self):
+        self.assertEqual(check.check_solution(self.ctx()), [])
+
+    def test_unlisted_project_inline_version_and_removed_package_fail(self):
+        self.write("src/B/B.csproj", '<Project><PackageReference Include="Pkg" Version="1.0" /></Project>\n')
+        self.write("Directory.Packages.props", '<PackageVersion Include="Pkg" Version="1.1" />\n')
+        found = check.check_solution(self.ctx())
+        self.assertEqual(len(names(found)), 3)
+        self.assertEqual(len(names(found, "INFO")), 1)  # the version bump is a note
+
+
+class BuildParsingTest(unittest.TestCase):
+    def test_msbuild_errors_become_findings(self):
+        out = "/repo/src/A/X.cs(12,5): error CS0103: The name 'y' does not exist [/repo/src/A/A.csproj]\n" * 2
+        proc = subprocess.CompletedProcess([], 1, out, "")
+        found = check.build_findings("dotnet-build", proc, check.BUILD_ERROR, "/repo")
+        self.assertEqual([(f[2], f[3]) for f in found], [("src/A/X.cs", 12)])
+
+    def test_failure_without_error_lines_still_fails(self):
+        proc = subprocess.CompletedProcess([], 1, "restore failed\n", "")
+        self.assertEqual(names(check.build_findings("dotnet-build", proc, check.BUILD_ERROR, "/repo")),
+                         ["dotnet-build"])
+
+    def test_build_inputs(self):
+        self.assertTrue(check.cs_relevant("src/Autonomics/Program.cs"))
+        self.assertTrue(check.cs_relevant("Directory.Build.props"))
+        self.assertTrue(check.cs_relevant("src/Autonomics/appsettings.json"))
+        self.assertFalse(check.cs_relevant("src/Autonomics/ClientApp/package.json"))
+        self.assertFalse(check.cs_relevant("docs/API.md"))
+
+
+class SpaTest(CtxCase):
+    def test_skipped_without_client_changes(self):
+        self.write("docs/a.md", "a\n")
+        self.assertEqual(names(check.check_spa(self.ctx())), [])
+
+    def test_missing_node_modules_fails(self):
+        self.write(check.CLIENT + "/src/a.ts", "export {};\n")
+        self.assertEqual(names(check.check_spa(self.ctx())), ["spa-types"])
+
+
+class InertTest(RepoCase):
+    def test_inert_paths(self):
+        self.assertTrue(check.is_inert("docs/features/registry.yaml"))
+        self.assertTrue(check.is_inert("docs/features/runs/M1.4/falsifier.md"))
+        self.assertFalse(check.is_inert("docs/features/README.md"))
+        self.assertFalse(check.is_code("docs/PROJECT.md"))
+        self.assertTrue(check.is_code(".claude/skills/arg-implement/SKILL.md"))
+        self.assertTrue(check.is_code("tools/check.py"))
+
+    def test_dirty_paths_ignore_workflow_files(self):
+        self.write("docs/features/briefs/M1.4.md", "brief\n")
+        self.assertEqual(check.dirty_paths(self.repo), [])
+        self.write("tools/x.py", "x = 1\n")
+        self.assertEqual(check.dirty_paths(self.repo), ["tools/x.py"])
+
+    def test_marker_allows_inert_commits_only(self):
+        self.assertIn("no check-task.pass", check.marker_problem(self.repo, "check-task.pass", "run it"))
+        check.write_arg(self.repo, "check-task.pass", self.head())
+        self.assertIsNone(check.marker_problem(self.repo, "check-task.pass", "run it"))
+        self.write("docs/features/reports/M1.4.md", "r\n")
+        self.commit("task(M1.4): done")
+        self.assertIsNone(check.marker_problem(self.repo, "check-task.pass", "run it"))
+        self.write("tools/x.py", "x = 1\n")
+        self.commit("tools: x")
+        self.assertIn("changed since", check.marker_problem(self.repo, "check-task.pass", "run it"))
+
+
+REGISTRY = """caps: {inProgress: 1}
+milestones: [{id: M1, name: one, exit: x, status: open}]
+batches: []
+tasks:
+- {id: M1.1, milestone: M1, title: a, tier: T2, kind: feature, status: in-progress}
+- {id: M1.2, milestone: M1, title: b, tier: T1, kind: fix, status: in-progress}
+- {id: M1.3, milestone: M1, title: c, tier: T1, kind: fix, status: in-progress}
+- {id: M1.4, milestone: M1, title: d, tier: T0, kind: docs, status: in-progress}
+"""
+ROUND_GO = """# M1.1 — falsifier
+
+## Round 1 — abc1234 (first pass)
+**CODE:** NO-GO
+**Class:** work
+**TASK:** GO
+**Experiment:** I removed the guard; I expected a red test; the test went red.
+
+## Round 2 — def5678 (re-check of round 1)
+**CODE:** GO
+**Class:** -
+**TASK:** GO
+**Experiment:** I reverted the fix hunk again; I expected the new test to fail; it failed with 401 != 202.
+"""
+
+
+class FalsifierTest(RepoCase):
+    def setUp(self):
+        super().setUp()
+        self.write("docs/features/registry.yaml", REGISTRY)
+        self.commit("task(M1.1): started")
+
+    def test_only_the_newest_round_counts(self):
+        self.assertEqual(check.verdict_problems(ROUND_GO, "T2", ["M1.1"]), [])
+        older = ROUND_GO.split("## Round 2")[0]
+        self.assertEqual(len(check.verdict_problems(older, "T2", ["M1.1"])), 1)
+
+    def test_t1_needs_task_go_only_and_experiment(self):
+        text = "## Round 1 — x\n**CODE:** n/a (T1)\n**TASK:** GO\n**Experiment:** I did a thing to break it.\n"
+        self.assertEqual(check.verdict_problems(text, "T1", ["M1.2"]), [])
+        self.assertEqual(len(check.verdict_problems(text.replace("**Experiment:**", "Notes:"), "T1", ["M1.2"])), 1)
+        self.assertEqual(check.verdict_problems("", "T1", ["M1.2"]), ["falsifier.md has no '## Round <n>' section"])
+
+    def test_group_needs_a_task_verdict_per_item(self):
+        text = "## Round 1 — x\n**TASK (M1.2):** GO\n**TASK (M1.3):** NO-GO\n**Experiment:** I broke it on purpose.\n"
+        problems = check.verdict_problems(text, "T1", ["M1.2", "M1.3"])
+        self.assertEqual(problems, ["round 1: TASK (M1.3) is NO-GO"])
+
+    def test_stamp_writes_marker_on_go_and_refuses_otherwise(self):
+        self.assertEqual(names(check.check_stamp(self.repo, ["M1.1"])), ["stamp"])
+        self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
+        self.assertEqual(names(check.check_stamp(self.repo, ["M1.1"])), [])
+        self.assertEqual(check.read_arg(self.repo, "falsifier-go"), self.head())
+
+    def test_stamp_refuses_dirty_code_and_t0(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
+        self.write("tools/x.py", "x = 1\n")
+        self.assertEqual(names(check.check_stamp(self.repo, ["M1.1"])), ["stamp"])
+        self.assertIn("T0", check.check_stamp(self.repo, ["M1.4"])[0][4])
+
+
+class ReportTest(FalsifierTest):
+    def ready(self):
+        """Work committed, falsifier GO, stamp and check-task markers, a report quoting the experiment."""
+        self.write("tools/x.py", "x = 1\n")
+        sha = self.commit("tools: x")
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
+        check.write_arg(self.repo, "falsifier-go", sha)
+        check.write_arg(self.repo, "check-task.pass", sha)
+        quote = "I reverted the fix hunk again; I expected the new test to fail; it failed with 401 != 202."
+        self.write("docs/features/reports/M1.1.md", '# M1.1 — GO\nCommit(s): %s tools: x (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (sha[:8], sha[:8], quote))
+        return sha
+
+    def test_consistent_report_passes(self):
+        self.ready()
+        self.assertEqual(check.check_report(self.repo, ["M1.1"]), [])
+
+    def test_invented_quote_fails(self):
+        self.ready()
+        text = self.read("docs/features/reports/M1.1.md").replace("401 != 202", "all good, nothing failed")
+        self.write("docs/features/reports/M1.1.md", text)
+        self.assertIn("quote not found", check.check_report(self.repo, ["M1.1"])[0][4])
+
+    def test_code_after_the_stamp_fails(self):
+        self.ready()
+        self.write("tools/y.py", "y = 1\n")
+        self.commit("tools: y")
+        messages = " ".join(f[4] for f in check.check_report(self.repo, ["M1.1"]))
+        self.assertIn("changed since the falsifier stamp", messages)
+        self.assertIn("check-task.pass", messages)
+
+    def test_missing_head_sha_fails(self):
+        self.ready()
+        self.write("docs/features/reports/M1.1.md", "# M1.1 — GO\nno sha here\n")
+        self.assertIn("HEAD's sha", check.check_report(self.repo, ["M1.1"])[0][4])
+
+    def test_t0_needs_no_falsifier(self):
+        self.write("docs/x.md", "x\n")
+        sha = self.commit("docs: x")
+        check.write_arg(self.repo, "check-task.pass", sha)
+        self.write("docs/features/reports/M1.4.md", "# M1.4 — GO\nCommit(s): %s docs: x\n" % sha[:8])
+        self.assertEqual(check.check_report(self.repo, ["M1.4"]), [])
+
+
+class DeployGateTest(RepoCase):
+    def test_gate(self):
+        self.assertEqual(names(check.check_deploy_gate(self.repo, None)), ["deploy-gate"])
+        self.assertEqual(names(check.check_deploy_gate(self.repo, "hotfix approved")), [])
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        self.assertEqual(names(check.check_deploy_gate(self.repo, None)), [])
+        self.write("src/a.cs", "class A {}\n")
+        self.assertEqual(names(check.check_deploy_gate(self.repo, None)), ["deploy-gate"])
+
+
+class SuiteTest(unittest.TestCase):
+    def test_suite_findings(self):
+        self.assertEqual(names(check.suite_findings("tests-py", 0, "Ran 3 tests in 0.1s\n\nOK\n"), "INFO"),
+                         ["tests-py"])
+        bad = check.suite_findings("tests-py", 1, "FAIL: test_x (m.C.test_x)\nRan 3 tests\nFAILED (failures=1)\n")
+        self.assertEqual(len(names(bad)), 2)
+        self.assertEqual(names(check.suite_findings("tests-py", 1, "ImportError: nope\n")), ["tests-py"] * 2)
+
+    def test_snapshot_findings(self):
+        self.assertEqual(check.snapshot_findings("t", ("", {}), ("", {}), "x"), [])
+        self.assertEqual(names(check.snapshot_findings("t", ("", {}), (" M a", {"a": "1"}), "x")), ["t"])
+
+
+class TestsChangedTest(CtxCase):
+    def test_bootstrap_notes_and_full_fails(self):
+        self.write("src/Autonomics/A.cs", "class A {}\n")
+        ctx = self.ctx()
+        self.assertEqual(names(check.check_tests_changed(ctx, "bootstrap"), "INFO"), ["tests-changed"])
+        self.assertEqual(names(check.check_tests_changed(ctx, "full")), ["tests-changed"])
+        self.write("src/Autonomics.Tests/ATests.cs", "class T {}\n")
+        self.assertEqual(check.check_tests_changed(self.ctx(), "full"), [])
+
+    def test_profile_is_read_and_validated(self):
+        self.assertEqual(check.profile(self.repo), "full")
+        self.write("tools/check.toml", 'profile = "bootstrap"\n')
+        self.assertEqual(check.profile(self.repo), "bootstrap")
+        self.write("tools/check.toml", 'profile = "loose"\n')
+        with self.assertRaises(check.UsageError):
+            check.profile(self.repo)
+
+
+class FailAtBaseTest(CtxCase):
+    def test_new_test_passing_at_base_fails_and_red_one_passes(self):
+        self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                                            "    def test_old(self):\n        pass\n")
+        self.commit("tests: old")
+        self.base = self.head()
+        self.write("tools/x.py", "VALUE = 2\n")
+        self.write("tools/tests/test_x.py", "import os\nimport sys\nimport unittest\n\n"
+                   "sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))\n\n\n"
+                   "class T(unittest.TestCase):\n    def test_old(self):\n        pass\n\n"
+                   "    def test_vacuous(self):\n        self.assertTrue(True)\n\n"
+                   "    def test_real(self):\n        import x\n        self.assertEqual(x.VALUE, 2)\n")
+        found = check.check_tests_fail_at_base(self.ctx())
+        self.assertEqual([(f[0], f[4].split()[0]) for f in found if f[1] == "FAIL"],
+                         [("tests-fail-at-base", "test_x.T.test_vacuous")])
+
+
+class ReportOutputTest(unittest.TestCase):
+    def test_red_run_explains_each_failure(self):
+        out = io.StringIO()
+        report = check.Report(out=out)
+        report.run(["markdown"], lambda: [check.fail("markdown", "a.md", 3, "too wide")])
+        report.run(["history"], list)
+        self.assertEqual(report.finish(), 1)
+        text = out.getvalue()
+        self.assertIn("markdown: means:", text)
+        self.assertTrue(text.rstrip().endswith("check: RED (1 failures)"))
+
+    def test_green_run(self):
+        out = io.StringIO()
+        report = check.Report(out=out)
+        report.run(["history"], list)
+        self.assertEqual(report.finish(), 0)
+        self.assertIn("check: GREEN", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

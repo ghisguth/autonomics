@@ -1,0 +1,4 @@
+# Strictness profile of tools/check.py (docs/features/DECISIONS.md, entry 21).
+#   bootstrap: tests-changed and the C# tests-fail-at-base check are INFO, so working features land fast.
+#   full:      both FAIL. Task M3.1 switches the profile (and implements the C# check).
+profile = "bootstrap"
