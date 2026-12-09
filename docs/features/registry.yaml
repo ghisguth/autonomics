@@ -326,11 +326,13 @@ tasks:
   title: activities and strength_sets projections
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.5]
   notes: F-103. From garmin_activity_raw + the extractor; strength sets normalised (exercise, sets, reps, max weight,
     tonnage) with unit sanity; reprocess scope activities.
   batch: B001
+  startedAt: 2026-12-09T10:26-08:00
+  brief: docs/features/briefs/M1.6.md
 - id: M1.7
   milestone: M1
   title: Run classification rules (replacing name substrings)
