@@ -197,6 +197,13 @@ class ColorAndWidthTest(ArgCase):
                 mock.patch.object(arg.shutil, "get_terminal_size", side_effect=ValueError):
             self.assertEqual(arg.terminal_width(), 120)
 
+    def test_columns_beats_the_controlling_terminal(self):
+        with mock.patch("builtins.open", mock.mock_open()), \
+                mock.patch.object(arg.os, "get_terminal_size", return_value=os.terminal_size((200, 24))):
+            self.assertEqual(arg.terminal_width(), 80)  # COLUMNS=80 from setUp
+            with mock.patch.dict(os.environ, {"COLUMNS": ""}):
+                self.assertEqual(arg.terminal_width(), 200)
+
     def test_status_rows_follow_the_terminal_width(self):
         reg = self.reg()
         reg["tasks"][1]["title"] = "a title that goes on " * 8
