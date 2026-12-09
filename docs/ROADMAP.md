@@ -55,8 +55,9 @@ SPA shell (status bar shows sync status from a stub until M2) → SPA views (thr
 runs, strength, wellness/body charts) → POC parity check.
 
 **Decisions for the user inside M1.** HR zones from Garmin's `hrTimeInZone` or recomputed from FIT against the zone
-profile; the chart library; the throttle's initial thresholds (calibrated on Aug–Nov 2026, see
-[architecture/ANALYTICS.md](architecture/ANALYTICS.md)).
+profile; the throttle's initial thresholds (calibrated on Aug–Nov 2026, see
+[architecture/ANALYTICS.md](architecture/ANALYTICS.md)). Decided 2026-12-09: the chart library is Recharts v3, wrapped
+in `src/components/charts/` (M1.14); 1 Hz FIT stream charts and their downsampling wait for M4.2.
 
 **Exit.** The dashboard on both clusters shows every M1 view from seeded data; the parity check passes for the POC's
 2026-08-14 → 2026-11-18 report on the listed metrics, with every difference explained (a POC bug or a deliberate

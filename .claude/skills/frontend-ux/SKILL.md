@@ -50,8 +50,8 @@ system is wrong — fix the token.
   rows, horizontal scroll inside the card (never page-level).
 
 ## 4. Charts
-- One chart library, chosen in the M1 charts task; wrap it in `src/components/charts/` so pages never import the
-  library directly.
+- One chart library: Recharts v3 (user, 2026-12-09), wrapped in `src/components/charts/` (M1.14) so pages never
+  import `recharts` directly.
 - Series colors from `--chart-*` tokens; axes, grid and labels from text/hairline tokens; both themes checked.
 - Every chart has: a title, units on the axis, a tooltip with the exact value and date, an empty state, and an
   accessible summary (`aria-label` or a visually hidden table).
