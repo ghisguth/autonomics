@@ -141,3 +141,159 @@ tasks:
   depends_on: [M0.7, M0.9]
   notes: Needs the user's go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
     db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/.
+- id: M1.1
+  milestone: M1
+  title: 'Wire contract lock: C# DTOs <-> TypeScript types and wireContract.json, tested on both sides'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.2]
+  notes: 'F-111 (contract). Comes first: every later API task extends the contract. A C# test generates/compares wireContract.json
+    from Autonomics.Models; a vitest test checks the TS types against it (LetUsCook pattern).'
+- id: M1.2
+  milestone: M1
+  title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.3, M1.1]
+  notes: 'F-104. Decision for the user in the brief: HR zones from Garmin hrTimeInZone or recomputed from FIT against
+    the profile in force on the date (ANALYTICS.md). Thresholds and run rules live here too.'
+- id: M1.3
+  milestone: M1
+  title: daily_wellness projection and reprocess (daily)
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.5]
+  notes: F-101. One row per day from garmin_daily_raw per ANALYTICS.md field map; recoveryTime is minutes; projector version
+    and source keys on every row; POST /api/reprocess?scope=daily.
+- id: M1.4
+  milestone: M1
+  title: body_measurements projection and FitIndex CSV upload
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.5, M1.1]
+  notes: F-102. Every timestamped scale and tape reading (several per day; the POC kept the first row per day); MM/DD/YYYY
+    local dates, BOM, '--' as missing; upload endpoint stores the CSV verbatim then re-projects.
+- id: M1.5
+  milestone: M1
+  title: FIT scalar extractor (Autonomics.Garmin)
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.6, M1.2]
+  notes: 'F-103. From the FIT blob: HR zones against the zone profile, aerobic decoupling, strap vs optical HR, fastest
+    1 km / 5 km, power, W/bpm, strength sets. Golden tests on resources/samples FIT files.'
+- id: M1.6
+  milestone: M1
+  title: activities and strength_sets projections
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.5]
+  notes: F-103. From garmin_activity_raw + the extractor; strength sets normalised (exercise, sets, reps, max weight,
+    tonnage) with unit sanity; reprocess scope activities.
+- id: M1.7
+  milestone: M1
+  title: Run classification rules (replacing name substrings)
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.2, M1.6]
+  notes: F-105. Rule-based workout types (threshold, intervals, VO2 max, sprint, long run Z2, base/recovery, trail, other)
+    from settings; tested on the POC's labelled runs.
+- id: M1.8
+  milestone: M1
+  title: Summary and weekly rollups API
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.1, M1.3, M1.4, M1.6]
+  notes: F-106. Date range (default 60-90 days), key cards, weekly table (VO2 max, HRV, RHR, sleep, readiness, run km,
+    strength sessions, total load).
+- id: M1.9
+  milestone: M1
+  title: Like-for-like runs API
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.1, M1.7]
+  notes: F-107. Per workout type; hard sessions on the effort-matched peak, easy/long on steady-state pace, HR, power.
+- id: M1.10
+  milestone: M1
+  title: Strength progression API
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.1, M1.6]
+  notes: 'F-108. Per routine (Full Body A / B): session tonnage, per-exercise max-weight matrix, outlier-safe deltas.'
+- id: M1.11
+  milestone: M1
+  title: Readiness Throttle engine and API
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.2, M1.3]
+  notes: 'F-109. Baseline-relative rules from ANALYTICS.md (calibration Aug-Nov 2026); Green/Red, directive, per-signal
+    breakdown, historical strip. Decision for the user in the brief: the initial thresholds.'
+- id: M1.12
+  milestone: M1
+  title: 'SPA shell: layout, tokens, routing, date range, API client, status bar (stub sync status)'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.1]
+  notes: F-111. frontend-ux skill; the status bar shows sync status from GET /api/sync/runs until M2.8 brings auth status
+    and re-auth; FitIndex upload entry point.
+- id: M1.13
+  milestone: M1
+  title: 'SPA: Readiness Throttle hero and Settings view'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.2, M1.11, M1.12]
+  notes: F-109, F-104 UI.
+- id: M1.14
+  milestone: M1
+  title: 'SPA: executive summary and weekly rollups'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.8, M1.12]
+  notes: F-106 UI. The first task that draws a chart decides the chart library (decision for the user in its brief).
+- id: M1.15
+  milestone: M1
+  title: 'SPA: like-for-like runs'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.9, M1.12]
+  notes: F-107 UI.
+- id: M1.16
+  milestone: M1
+  title: 'SPA: strength progression'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.10, M1.12]
+  notes: F-108 UI.
+- id: M1.17
+  milestone: M1
+  title: 'SPA: wellness and body charts with daily tables'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.3, M1.4, M1.12]
+  notes: F-110. VO2/ACWR, load balance, HRV/recovery, sleep architecture, vitals, scale and tape progression; accessible
+    summaries; arg-review may split it.
+- id: M1.18
+  milestone: M1
+  title: POC parity check (Python) for the 2026-08-14 to 2026-11-18 report
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.8, M1.9, M1.10, M1.11]
+  notes: F-112. Compares API numbers with the POC report's metrics; every difference listed with its explanation (POC
+    bug or deliberate change). Needed for the M1 exit.
