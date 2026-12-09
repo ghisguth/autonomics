@@ -51,6 +51,17 @@ class ArgCase(RepoCase):
         self.write("Makefile", "check:\n\t@true\n")
         self.commit("docs: registry")
 
+    def assert_golden(self, name, text):
+        """The text equals tools/tests/golden/<name>; a mismatch is saved in the temp dir, with the cp to accept it."""
+        with open(os.path.join(GOLDEN_DIR, name), encoding="utf-8") as f:
+            want = f.read()
+        if want != text:
+            actual = os.path.join(tempfile.gettempdir(), "arg-golden-" + name)
+            with open(actual, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.fail("%s differs; if the change is intended: cp %s %s\n%s" %
+                      (name, actual, os.path.join(GOLDEN_DIR, name), text))
+
     def run_arg(self, *argv):
         """(exit code, stdout, stderr) of arg.py in the repository."""
         out, err = io.StringIO(), io.StringIO()
@@ -268,17 +279,6 @@ class GoldenCase(ArgCase):
         self.write("docs/features/runs/M0.1/falsifier.md", FALSIFIER)
         self.commit("docs: golden registry")
 
-    def assert_golden(self, name, text):
-        """The text equals tools/tests/golden/<name>; a mismatch is saved in the temp dir, with the cp to accept it."""
-        with open(os.path.join(GOLDEN_DIR, name), encoding="utf-8") as f:
-            want = f.read()
-        if want != text:
-            actual = os.path.join(tempfile.gettempdir(), "arg-golden-" + name)
-            with open(actual, "w", encoding="utf-8") as f:
-                f.write(text)
-            self.fail("%s differs; if the change is intended: cp %s %s\n%s" %
-                      (name, actual, os.path.join(GOLDEN_DIR, name), text))
-
 
 class StatusGoldenTest(GoldenCase):
     def test_status_plain(self):
@@ -329,6 +329,13 @@ class StatusGoldenTest(GoldenCase):
         self.assertIn("M4.2", self.ok("--no-color", "status"))
         self.assertIn("…", self.ok("--no-color", "status"))  # a pool row is cut with an ellipsis
 
+    def test_a_finished_task_never_shows_after_even_with_an_open_dependency(self):
+        reg = self.reg()
+        reg["tasks"][0]["depends_on"] = ["M0.3"]  # M0.1 is done, M0.3 is not
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        row = next(line for line in self.ok("--no-color", "status").splitlines() if "M0.1 " in line)
+        self.assertNotIn("[after", row)
+
     def test_the_batch_block_has_a_scorecard_from_the_registry_and_the_falsifier_file(self):
         out = self.ok("--no-color", "status")
         self.assertIn("[~] B001  milestone M0", out)
@@ -349,6 +356,44 @@ class StatusGoldenTest(GoldenCase):
         self.assertLessEqual(max(len(line) for line in lines), 80)
         at = next(n for n, line in enumerate(lines) if "wall clock" in line)
         self.assertRegex(lines[at + 1], r"^ {24}M0\.\d+=")
+
+
+WRITE_COMMANDS = [
+    ["check"], ["add", "--milestone", "M0", "--title", "new thing", "--tier", "T1", "--kind", "fix", "--notes", "n"],
+    ["add", "--milestone", "M9", "--title", "x", "--tier", "T1", "--kind", "fix"],
+    ["add", "--milestone", "M4", "--title", "pool", "--tier", "T2", "--kind", "feature", "--backlog"],
+    ["promote", "M4.1"], ["promote", "M0.2"], ["retier", "M0.4", "T1"], ["reject", "M0.5", "--class", "work"],
+    ["reject", "M0.5", "--class", "tests"], ["block", "M0.5", "--why", "stuck"], ["unblock", "M0.5", "--why", "ok"],
+    ["note", "M0.5", "hello"], ["depends", "M0.5", "--add", "M0.4"], ["cancel", "M0.7", "--why", "dup"],
+    ["fail", "M9.9", "--why", "x"], ["batch-start", "--ids", "M0.2,M0.4"], ["batch-add", "M0.3"],
+    ["batch-add", "M4.2", "--next"], ["batch-remove", "M4.2"], ["start", "M0.4"], ["start", "M0.2"], ["end", "M0.4"],
+    ["batch-facts", "B001"], ["check"], ["save-brief", "M0.3"], ["show", "M0.2"]]
+
+
+class WriteCommandsGoldenTest(ArgCase):
+    """check and every write command print the same bytes as before the console port (golden made at BASE)."""
+
+    def normalized(self, text):
+        """The text without shas and dates (they differ per run)."""
+        return re.sub(r"\b[0-9a-f]{7,40}\b", "SHA", re.sub(r"\d{4}-\d\d-\d\d(T[\d:.+-]+)?", "TS", text))
+
+    def test_check_and_write_commands_are_byte_identical_to_base(self):  # passes-at-base: the golden is BASE's output
+        reg = self.reg()
+        reg["tasks"] += [
+            {"id": "M0.6", "milestone": "M0", "title": "blocked one", "tier": "T1", "kind": "fix", "status": "blocked",
+             "depends_on": [], "notes": "x" * 500},
+            {"id": "M0.7", "milestone": "M0", "title": "dup", "tier": "T1", "kind": "fix", "status": "ready",
+             "depends_on": []},
+            {"id": "M4.2", "milestone": "M4", "title": "idea2", "tier": "T1", "kind": "fix", "status": "backlog",
+             "depends_on": []}]
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: more rows")
+        blocks = []
+        for argv in WRITE_COMMANDS:
+            code, out, err = self.run_arg(*argv)
+            blocks.append("$ %s -> %s\n%s--err--\n%s" % (" ".join(argv), code, out, err))
+        text = self.normalized("".join(blocks))
+        self.assert_golden("write-commands.txt", text)
 
 
 class NextGoldenTest(GoldenCase):
@@ -376,6 +421,25 @@ class NextGoldenTest(GoldenCase):
         self.assertIn("lane A (Claude Code)", out)
         self.assertIn("lane B (Antigravity)", out)
         self.assertIn("omp (Oh My Pi)", out)
+
+    def test_a_brief_on_disk_but_not_registered_says_start_records_it(self):
+        out = self.ok("next")
+        self.assertNotIn("not yet registered", out)
+        reg = self.reg()
+        del reg["tasks"][1]["brief"]
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.assertIn("(on disk, not yet registered — `start` records it)", self.ok("next"))
+
+    def test_a_fix_groups_notes_carry_the_task_id(self):
+        reg = self.reg()
+        reg["tasks"][1]["status"] = "done"
+        reg["tasks"][3].update(status="in-progress", group="M0.4,M0.5", notes="first note")
+        reg["tasks"][4].update(status="in-progress", group="M0.4,M0.5", notes="second note")
+        reg["batches"][0]["tasks"] = ["M0.4", "M0.5"]
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        out = self.ok("--no-color", "next")
+        self.assertIn("notes   M0.4: first note", out)
+        self.assertIn("        M0.5: second note", out)
 
     def test_long_notes_are_cut_with_the_pointer_to_show(self):
         out = self.ok("next")
@@ -453,6 +517,26 @@ class OrderTest(ArgCase):
         self.assertRegex(out, r"M0\.3 +feature +seeder +ready")
         self.assertIn("blocked: ", out)
         self.assertIn("waiting for the user", out)
+
+    def test_a_blocked_task_with_an_open_dependency_waits_instead_of_saying_blocked(self):
+        reg = self.reg()
+        self.row_of(reg, "M0.4")["status"] = "blocked"
+        self.row_of(reg, "M0.4")["depends_on"] = ["M0.3"]
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        out = self.ok("--no-color", "order")
+        self.assertRegex(out, r"M0\.4 +fix +typo +waits")
+        self.assertNotIn("blocked:", out)
+
+    def test_a_long_after_list_is_cut_instead_of_overflowing(self):
+        reg = self.reg()
+        for n in range(10, 15):
+            reg["tasks"].append({"id": "M0.%d" % n, "milestone": "M0", "title": "t", "tier": "T0", "kind": "fix",
+                                 "status": "ready", "depends_on": []})
+        self.row_of(reg, "M0.5")["depends_on"] = ["M0.%d" % n for n in range(10, 15)] + ["M0.2", "M0.3"]
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        lines = self.ok("--no-color", "order").splitlines()
+        self.assertLessEqual(max(len(line) for line in lines), 80)
+        self.assertTrue(any("after M0.10" in line and "…" in line for line in lines))
 
     def test_nothing_open_says_so(self):
         reg = self.reg()

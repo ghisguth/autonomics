@@ -1,0 +1,108 @@
+$ check -> 0
+registry: ok (3 milestones, 0 batches, 9 tasks)
+--err--
+$ add --milestone M0 --title new thing --tier T1 --kind fix --notes n -> 0
+committed SHA: task(M0.8): added
+M0.8
+--err--
+$ add --milestone M9 --title x --tier T1 --kind fix -> 1
+--err--
+refused: no milestone M9
+$ add --milestone M4 --title pool --tier T2 --kind feature --backlog -> 0
+committed SHA: task(M4.3): added
+M4.3
+--err--
+$ promote M4.1 -> 0
+committed SHA: task(M4.1): promoted
+--err--
+$ promote M0.2 -> 1
+--err--
+refused: M0.2 is ready, not backlog
+$ retier M0.4 T1 -> 0
+committed SHA: task(M0.4): retiered to T1
+--err--
+$ reject M0.5 --class work -> 0
+committed SHA: task(M0.5): falsifier NO-GO (work)
+M0.5: 1 work NO-GOs (cap 2)
+--err--
+$ reject M0.5 --class tests -> 0
+committed SHA: task(M0.5): falsifier NO-GO (tests)
+M0.5: 1 tests NO-GOs (cap 3)
+--err--
+$ block M0.5 --why stuck -> 0
+committed SHA: task(M0.5): blocked
+--err--
+$ unblock M0.5 --why ok -> 0
+committed SHA: task(M0.5): unblocked
+--err--
+$ note M0.5 hello -> 0
+committed SHA: task(M0.5): note
+--err--
+$ depends M0.5 --add M0.4 -> 0
+committed SHA: task(M0.5): dependencies changed
+--err--
+$ cancel M0.7 --why dup -> 0
+committed SHA: task(M0.7): cancelled
+--err--
+$ fail M9.9 --why x -> 1
+--err--
+refused: no task M9.9 in the registry
+$ batch-start --ids M0.2,M0.4 -> 0
+committed SHA: batch(B001): opened
+batch B001 opened with M0.2, M0.4; next: /arg-orchestrate (or make next)
+--err--
+$ batch-add M0.3 -> 0
+committed SHA: batch(B001): added M0.3
+--err--
+$ batch-add M4.2 --next -> 0
+promoted M4.2 from the backlog
+committed SHA: batch(B001): added M4.2
+--err--
+$ batch-remove M4.2 -> 0
+committed SHA: batch(B001): removed M4.2
+--err--
+$ start M0.4 -> 1
+--err--
+refused: cannot start M0.4:
+  - M0.4 has no brief: docs/features/briefs/M0.4.md
+$ start M0.2 -> 1
+--err--
+refused: cannot start M0.2:
+  - M0.2 has no brief: docs/features/briefs/M0.2.md
+$ end M0.4 -> 1
+--err--
+refused: cannot end M0.4:
+  - M0.4 is ready, not in-progress
+$ batch-facts B001 -> 0
+batch B001 · milestone M0 · base SHA · head SHA
+opened TS · closed - · 4 commits since base
+tasks: 3 ready
+
+| Task | Tier | Status | Falsifier rounds | NO-GOs | Rejections (work/tests) |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| M0.2 | T2 | ready | 0 | 0 | 0/0 |
+| M0.4 | T1 | ready | 0 | 0 | 0/0 |
+| M0.3 | T2 | ready | 0 | 0 | 0/0 |
+
+milestone exit: seeded
+milestone tasks still open: M0.2, M0.3, M0.4, M0.5, M0.6, M0.8
+--err--
+$ check -> 0
+registry: ok (3 milestones, 1 batches, 11 tasks)
+--err--
+$ save-brief M0.3 -> 1
+--err--
+refused: docs/features/briefs/M0.3.md does not exist
+$ show M0.2 -> 0
+id: M0.2
+milestone: M0
+title: schema
+tier: T2
+kind: feature
+status: ready
+depends_on:
+- M0.1
+batch: B001
+brief file: docs/features/briefs/M0.2.md (missing)
+report file: docs/features/reports/M0.2.md (missing)
+--err--

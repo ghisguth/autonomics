@@ -651,15 +651,18 @@ def order_state(reg, task):
 
 
 def order_row(reg, head, lane, task):
-    """One planned task: step, lane, id, kind, the title cut to fit, its state and what it waits on."""
+    """One planned task: step, lane, id, kind, the title cut to fit, its state and what it waits on (cut when the
+    title would fall under 20 characters)."""
     tail = "  after %s" % ", ".join(unmet(reg, task)) if unmet(reg, task) else ""
     state = order_state(reg, task)
     lead = "%s lane %d  %-7s %-10s " % (head, lane, task["id"], task.get("kind"))
     title = " ".join(str(task.get("title")).split())
-    space = terminal_width() - len(lead) - len(tail) - 4
-    room = max(20, space - len(state))
+    space = terminal_width() - len(lead) - 4
+    tail_room = max(len("  after "), space - 20 - len(state))
+    tail = tail if len(tail) <= tail_room else tail[:tail_room - 1] + "…"
+    room = max(20, space - len(tail) - len(state))
     title = title if len(title) <= room else title[:room - 1] + "…"
-    state_room = max(len("blocked: "), space - room)
+    state_room = max(len("blocked: "), space - room - len(tail))
     state = state if len(state) <= state_room else state[:state_room - 1] + "…"
     return "%s %s  %s %-10s %s  %s%s" % (paint(Clr.BLD, head), paint(Clr.CYN, "lane %d" % lane),
                                          paint(Clr.BYEL, "%-7s" % task["id"]), task.get("kind"), highlight(title),
