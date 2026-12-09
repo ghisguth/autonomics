@@ -316,6 +316,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T10:09-08:00
   brief: docs/features/briefs/M1.5.md
+  rejections: {tests: 1}
 - id: M1.6
   milestone: M1
   title: activities and strength_sets projections
