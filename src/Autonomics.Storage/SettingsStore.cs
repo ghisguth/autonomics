@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Models;
+using Autonomics.Storage.Entities;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Autonomics.Storage;
+
+/// <summary>EF Core implementation of <see cref="ISettingsStore"/>.</summary>
+public sealed class SettingsStore : ISettingsStore
+{
+	// The options a bare AddControllers() uses, so the stored jsonb keys equal the wire keys.
+	private static readonly JsonSerializerOptions Json = JsonSerializerOptions.Web;
+
+	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
+	private readonly TimeProvider _timeProvider;
+
+	/// <summary>Initializes a new instance of the <see cref="SettingsStore"/> class.</summary>
+	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
+	/// <param name="timeProvider">The clock.</param>
+	public SettingsStore(IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider)
+	{
+		_contextFactory = contextFactory;
+		_timeProvider = timeProvider;
+	}
+
+	/// <inheritdoc />
+	public async Task<SettingsDto> GetAsync(CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var row = await context.AppSettings.AsNoTracking().SingleOrDefaultAsync(e => e.Id == AppSettingsEntity.SingleRowId, cancellationToken).ConfigureAwait(false);
+		return row is null ? new SettingsDto() : ToDto(row);
+	}
+
+	/// <inheritdoc />
+	public async Task<SettingsDto> ReplaceAsync(SettingsDto settings, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(settings);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+		// A missing row (an empty in-memory database) is all defaults; the migration seeds it in Postgres.
+		var row = await context.AppSettings.SingleOrDefaultAsync(e => e.Id == AppSettingsEntity.SingleRowId, cancellationToken).ConfigureAwait(false);
+		if (row is null)
+		{
+			row = new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = "{}" };
+			context.AppSettings.Add(row);
+		}
+
+		row.Throttle = JsonSerializer.Serialize(settings.Throttle, Json);
+		row.RunClassification = JsonSerializer.Serialize(settings.RunClassification, Json);
+		row.Targets = JsonSerializer.Serialize(settings.Targets, Json);
+		row.UpdatedAt = _timeProvider.GetUtcNow();
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return ToDto(row);
+	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<HrZoneProfileDto>> GetHrZoneProfilesAsync(CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var rows = await context.HrZoneProfiles.AsNoTracking().OrderByDescending(e => e.ValidFrom).ToListAsync(cancellationToken).ConfigureAwait(false);
+		return [.. rows.Select(ToDto)];
+	}
+
+	/// <inheritdoc />
+	public async Task<HrZoneProfileDto?> AppendHrZoneProfileAsync(HrZoneProfileDto profile, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+		// The unique index only rejects an equal date; the append-only rule (strictly after the newest) is enforced here.
+		var newest = await context.HrZoneProfiles.AsNoTracking().OrderByDescending(e => e.ValidFrom).Select(e => (DateOnly?)e.ValidFrom).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+		if (newest is not null && profile.ValidFrom <= newest)
+		{
+			return null;
+		}
+
+		var entity = new HrZoneProfileEntity
+		{
+			ValidFrom = profile.ValidFrom,
+			MaxHrBpm = profile.MaxHrBpm,
+			RestingHrBpm = profile.RestingHrBpm,
+			Z1Floor = profile.Z1Floor,
+			Z2Floor = profile.Z2Floor,
+			Z3Floor = profile.Z3Floor,
+			Z4Floor = profile.Z4Floor,
+			Z5Floor = profile.Z5Floor,
+			Method = WireValues.ToText(profile.Method),
+			Note = profile.Note,
+		};
+		context.HrZoneProfiles.Add(entity);
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return ToDto(entity);
+	}
+
+	private static SettingsDto ToDto(AppSettingsEntity row) => new()
+	{
+		Throttle = Read<ThrottleSettings>(row.Throttle, "app_settings.throttle"),
+		RunClassification = Read<RunClassificationSettings>(row.RunClassification, "app_settings.run_classification"),
+		Targets = Read<TargetSettings>(row.Targets, "app_settings.targets"),
+		UpdatedAt = row.UpdatedAt,
+	};
+
+	private static T Read<T>(string json, string column) =>
+		JsonSerializer.Deserialize<T>(json, Json) ?? throw new InvalidOperationException($"{column} holds a JSON null.");
+
+	private static HrZoneProfileDto ToDto(HrZoneProfileEntity entity) => new()
+	{
+		Id = entity.Id,
+		ValidFrom = entity.ValidFrom,
+		Method = WireValues.ParseHrZoneMethod(entity.Method),
+		MaxHrBpm = entity.MaxHrBpm,
+		RestingHrBpm = entity.RestingHrBpm,
+		Z1Floor = entity.Z1Floor,
+		Z2Floor = entity.Z2Floor,
+		Z3Floor = entity.Z3Floor,
+		Z4Floor = entity.Z4Floor,
+		Z5Floor = entity.Z5Floor,
+		Note = entity.Note,
+	};
+}

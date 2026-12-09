@@ -7,7 +7,7 @@ using Autonomics.Models;
 namespace Autonomics.Storage;
 
 /// <summary>
-/// The text stored in <c>sync_runs.trigger</c> and <c>sync_runs.status</c> for each enum value. The database keeps
+/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c> and <c>hr_zone_profiles.method</c> for each enum value. The database keeps
 /// snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
 /// </summary>
 public static class WireValues
@@ -28,6 +28,13 @@ public static class WireValues
 		[SyncRunStatus.Stub] = "stub",
 	};
 
+	private static readonly Dictionary<HrZoneMethod, string> Methods = new()
+	{
+		[HrZoneMethod.PercentMax] = "percent_max",
+		[HrZoneMethod.Hrr] = "hrr",
+		[HrZoneMethod.Garmin] = "garmin",
+	};
+
 	/// <summary>Returns the stored text of a trigger.</summary>
 	/// <param name="trigger">The trigger.</param>
 	/// <returns>The column value.</returns>
@@ -38,6 +45,11 @@ public static class WireValues
 	/// <returns>The column value.</returns>
 	public static string ToText(SyncRunStatus status) => Statuses[status];
 
+	/// <summary>Returns the stored text of an HR zone method.</summary>
+	/// <param name="method">The method.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(HrZoneMethod method) => Methods[method];
+
 	/// <summary>Parses a stored trigger.</summary>
 	/// <param name="text">The column value.</param>
 	/// <returns>The trigger.</returns>
@@ -47,6 +59,11 @@ public static class WireValues
 	/// <param name="text">The column value.</param>
 	/// <returns>The status.</returns>
 	public static SyncRunStatus ParseStatus(string text) => Parse(Statuses, text, "sync_runs.status");
+
+	/// <summary>Parses a stored HR zone method.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The method.</returns>
+	public static HrZoneMethod ParseHrZoneMethod(string text) => Parse(Methods, text, "hr_zone_profiles.method");
 
 	private static TEnum Parse<TEnum>(Dictionary<TEnum, string> map, string text, string column)
 		where TEnum : struct, Enum

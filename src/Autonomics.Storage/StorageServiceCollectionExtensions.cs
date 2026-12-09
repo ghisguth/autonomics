@@ -59,6 +59,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton(dataSource);
 			services.AddDbContextFactory<AutonomicsDbContext>(options => options.UseNpgsql(dataSource));
 			services.AddSingleton<ISyncRunStore, SyncRunStore>();
+			services.AddSingleton<ISettingsStore, SettingsStore>();
 		}
 
 		if (blobs is not null)
