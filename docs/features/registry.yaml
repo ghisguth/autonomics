@@ -504,10 +504,12 @@ tasks:
   title: 'SPA: strength progression'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.10, M1.12]
   notes: F-108 UI.
   batch: B001
+  startedAt: 2026-12-09T15:05-08:00
+  brief: docs/features/briefs/M1.16.md
 - id: M1.17
   milestone: M1
   title: 'SPA: wellness and body charts with daily tables'
