@@ -175,8 +175,6 @@ public sealed class SettingsComponentTests
 	[InlineData("elevationRange")]
 	[InlineData("workoutTypeNumber")]
 	[InlineData("nullRule")]
-
-	// The other windows are shrunk with it so that only the bound itself is broken.
 	[InlineData("throttle:baselineDays=6,minimumBaselineDays=6,hrvAverageDays=6")]
 	[InlineData("throttle:baselineDays=366")]
 	[InlineData("throttle:minimumBaselineDays=1")]
