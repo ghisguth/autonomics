@@ -203,10 +203,12 @@ tasks:
   title: First production deploy and seed on prodserver
   tier: T1
   kind: infra
-  status: ready
+  status: blocked
   depends_on: [M0.7, M0.9]
-  notes: Needs the user's go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
-    db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/.
+  notes: 'Needs the user''s go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
+    db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/. [2026-12-09 blocked]
+    Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the machine
+    that runs make db-seed against prod.'
   batch: B001
 - id: M1.1
   milestone: M1
