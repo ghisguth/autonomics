@@ -256,7 +256,7 @@ db-backup: ## Run the production backup CronJob now and print its log
 		kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=complete --timeout=900s job/postgres-backup-manual && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage logs "$$(kubectl --context=$(CTX_PROD) -n autonomics-storage get pods -l job-name=postgres-backup-manual --field-selector=status.phase=Succeeded -o name | tail -n 1)"'
 
-RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"Directory"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}]}]}}
+RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"Directory"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
 TARGET_DB ?= autonomics-restore-check
 db-restore: ## List production dumps, or restore DUMP into TARGET_DB (a scratch database by default)
 ##  DUMP=autonomics-20261209-030000.dump  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
