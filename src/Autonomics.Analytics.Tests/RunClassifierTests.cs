@@ -75,6 +75,7 @@ public sealed class RunClassifierTests
 
 	[Theory]
 	[InlineData("trail_running", true)]
+	[InlineData("Trail_Running", false)]
 	[InlineData("running", false)]
 	[InlineData(null, false)]
 	public void ClassifyShouldMatchTheTypeKeys(string? typeKey, bool matches)
