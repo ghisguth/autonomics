@@ -28,6 +28,10 @@
   and no `.gpx`, which `tools/fit.py` reads and which has no developer field) and their two FIT zips
   `<synthetic id>.zip` (27 files). It prints the day, a count per kind (`activity zips` included) and the synthetic
   activity ids; a second run is byte-identical on one machine (the zips use fixed metadata and deflate level 9).
+  **The committed samples are 2026-12-06 from `../FitnessHealth/data`** (M0.17). Rebuild or verify them only with
+  `make samples FROM=../FitnessHealth/data DATE=2026-12-06`, which leaves `git status` clean; without both, the
+  newest complete day of whichever archive is read is sampled (local `data/` holds an older import, the POC folder
+  keeps growing) and the golden tests break. Moving to another day is a deliberate change of this line and the tests.
   The FIT is scrubbed by a keep-list, not a denylist (`tools/fit.py` `KEEP`): the bytes of the training fields
   (record timestamp, heart rate, speed and enhanced speed, distance, power, cadence and fractional cadence, altitude
   and enhanced altitude; the values of lap, session, set, split, event, activity, sport and time-in-zone) stay, and

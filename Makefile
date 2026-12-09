@@ -173,7 +173,7 @@ data-export: ## Copy data/ back into the POC folder (refuses changed files and a
 	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
 samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, ids replaced; the check refuses the rest)
-##  FROM=data (default; ../FitnessHealth/data works too)  DATE=2026-11-18 (default: the newest complete day)
+##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=../FitnessHealth/data DATE=2026-12-06
 	@$(PYTHON) tools/samples.py $(if $(FROM),--from '$(FROM)') $(if $(DATE),--date '$(DATE)')
 
 db-seed: ## Load data/ into the main database (raw tables, idempotent, before/after table)
