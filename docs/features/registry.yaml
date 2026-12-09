@@ -344,7 +344,7 @@ tasks:
   title: Run classification rules (replacing name substrings)
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M1.2, M1.6]
   notes: 'F-105. Rule-based workout types (threshold, intervals, VO2 max, sprint, long run Z2, base/recovery, trail, other)
     from settings; tested on the POC''s labelled runs. [2026-12-09 note] ANALYTICS.md §4 lists "structured-workout flags
@@ -352,7 +352,8 @@ tasks:
     and M1.6 projects no column for it. The brief decides, with evidence from the archive metas (which keys exist, how
     often): drop it from §4, or add the predicate and its column (a projector version bump in activities, from the raw
     meta). [2026-12-09 blocked] D1 in the brief: ship default run-classification rules as the C# initializer (A, recommended)
-    or no defaults until entered in the rules editor (B)'
+    or no defaults until entered in the rules editor (B) [2026-12-09 ready] user answered D1 A on 2026-12-09 (8-rule default
+    with word boundaries); answer in the brief Decisions section'
   batch: B001
 - id: M1.8
   milestone: M1
