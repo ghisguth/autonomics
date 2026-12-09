@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatAge, formatInstant, formatLocalDay } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
@@ -28,19 +28,15 @@ describe("formatInstant", () => {
 });
 
 describe("formatLocalDay", () => {
-	const zone = process.env.TZ;
 	beforeEach(() => {
-		process.env.TZ = "America/Los_Angeles";
+		vi.stubEnv("TZ", "America/Los_Angeles");
 	});
 	afterEach(() => {
-		if (zone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = zone;
-		}
+		vi.unstubAllEnvs();
 	});
 
 	it("names the calendar day itself, not the previous one in a zone behind UTC", () => {
+		expect(new Date("2026-10-15").getDate()).toBe(14);
 		expect(formatLocalDay("2026-10-15")).toBe("Thu, Oct 15");
 		expect(formatLocalDay("2026-01-01")).toBe("Thu, Jan 1");
 		expect(formatLocalDay("2026-12-31")).toBe("Thu, Dec 31");
