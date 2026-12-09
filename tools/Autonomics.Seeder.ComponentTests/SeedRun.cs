@@ -13,10 +13,14 @@ namespace Autonomics.Seeder.ComponentTests;
 /// <summary>The outcome of one run of the shipped seeder host.</summary>
 public sealed partial record SeedRun(int ExitCode, string Output)
 {
-	/// <summary>Runs <c>seed</c> (or another command) through the shipped host against a test database.</summary>
-	public static async Task<SeedRun> ExecuteAsync(string connection, string dataRoot, FakeTimeProvider time, params string[] extraArguments)
+	/// <summary>Runs <c>seed</c> through the shipped host against a test database.</summary>
+	public static Task<SeedRun> ExecuteAsync(string connection, string dataRoot, FakeTimeProvider time, params string[] extraArguments) =>
+		ExecuteCommandAsync("seed", connection, dataRoot, time, extraArguments);
+
+	/// <summary>Runs one command (<c>seed</c>, <c>blobs-seed</c>) through the shipped host against a test database.</summary>
+	public static async Task<SeedRun> ExecuteCommandAsync(string command, string connection, string dataRoot, FakeTimeProvider time, params string[] extraArguments)
 	{
-		var builder = SeederHostBuilderFactory.Create(["seed", "--data", dataRoot, "--connection", connection, .. extraArguments]);
+		var builder = SeederHostBuilderFactory.Create([command, "--data", dataRoot, "--connection", connection, .. extraArguments]);
 		var output = new StringWriter();
 		builder.Services.RemoveAll<IRichConsole>();
 		builder.Services.AddSingleton<IRichConsole>(new RichConsole(output));

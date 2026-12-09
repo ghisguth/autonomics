@@ -9,12 +9,14 @@ using Xunit;
 namespace Autonomics.Seeder.ComponentTests;
 
 /// <summary>
-/// One real Postgres per test assembly. The <c>-- migrate:up</c> sections of <c>db/migrations</c> are applied once to a
-/// template database; every test gets its own copy, so tests never share rows and never touch the local cluster.
+/// One real Postgres per test assembly. The <c>-- migrate:up</c> sections of <c>db/migrations</c> and
+/// <c>db/blobs/migrations</c> are applied once to two template databases; every test gets its own copies, so tests
+/// never share rows and never touch the local cluster.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
 	private const string Template = "autonomics_template";
+	private const string BlobTemplate = "autonomics_blobs_template";
 	private const string Up = "-- migrate:up";
 	private const string Down = "-- migrate:down";
 
@@ -25,14 +27,8 @@ public sealed class PostgresFixture : IAsyncLifetime
 		_container = new PostgreSqlBuilder("postgres:17").Build();
 		await _container.StartAsync(TestContext.Current.CancellationToken);
 
-		await ExecuteAsync("postgres", $"CREATE DATABASE {Template}");
-		foreach (var migration in Directory.GetFiles(Path.Combine(FindRepositoryRoot(), "db", "migrations"), "*.sql").Order(StringComparer.Ordinal))
-		{
-			var text = await File.ReadAllTextAsync(migration, TestContext.Current.CancellationToken);
-			var start = text.IndexOf(Up, StringComparison.Ordinal) + Up.Length;
-			var end = text.IndexOf(Down, StringComparison.Ordinal);
-			await ExecuteAsync(Template, text[start..end]);
-		}
+		await MigrateTemplateAsync(Template, Path.Combine("db", "migrations"));
+		await MigrateTemplateAsync(BlobTemplate, Path.Combine("db", "blobs", "migrations"));
 	}
 
 	public async ValueTask DisposeAsync()
@@ -45,12 +41,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 
 	/// <summary>Creates a migrated, empty database for one test.</summary>
 	/// <returns>Its connection string.</returns>
-	public async Task<string> CreateDatabaseAsync()
-	{
-		var name = $"test_{Guid.NewGuid():N}";
-		await ExecuteAsync("postgres", $"CREATE DATABASE {name} TEMPLATE {Template}");
-		return ConnectionString(name, pooling: true);
-	}
+	public Task<string> CreateDatabaseAsync() => CreateFromAsync(Template);
+
+	/// <summary>Creates a migrated, empty blob database for one test.</summary>
+	/// <returns>Its connection string.</returns>
+	public Task<string> CreateBlobDatabaseAsync() => CreateFromAsync(BlobTemplate);
 
 	private static string FindRepositoryRoot()
 	{
@@ -61,6 +56,25 @@ public sealed class PostgresFixture : IAsyncLifetime
 		}
 
 		return directory?.FullName ?? throw new InvalidOperationException("Autonomics.slnx not found above the test binaries.");
+	}
+
+	private async Task<string> CreateFromAsync(string template)
+	{
+		var name = $"test_{Guid.NewGuid():N}";
+		await ExecuteAsync("postgres", $"CREATE DATABASE {name} TEMPLATE {template}");
+		return ConnectionString(name, pooling: true);
+	}
+
+	private async Task MigrateTemplateAsync(string template, string migrations)
+	{
+		await ExecuteAsync("postgres", $"CREATE DATABASE {template}");
+		foreach (var migration in Directory.GetFiles(Path.Combine(FindRepositoryRoot(), migrations), "*.sql").Order(StringComparer.Ordinal))
+		{
+			var text = await File.ReadAllTextAsync(migration, TestContext.Current.CancellationToken);
+			var start = text.IndexOf(Up, StringComparison.Ordinal) + Up.Length;
+			var end = text.IndexOf(Down, StringComparison.Ordinal);
+			await ExecuteAsync(template, text[start..end]);
+		}
 	}
 
 	private string ConnectionString(string database, bool pooling) =>
