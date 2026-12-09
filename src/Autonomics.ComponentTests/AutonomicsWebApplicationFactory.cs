@@ -21,6 +21,10 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 	/// <summary>The API token configured for the app under test.</summary>
 	public const string ApiToken = "component-test-token";
 
+	/// <summary>The text of the stand-in <c>index.html</c> the app serves for client routes.</summary>
+	public const string IndexMarker = "autonomics-component-test-index";
+
+	private readonly string _webRoot = Path.Combine(Path.GetTempPath(), "autonomics-tests", $"wwwroot-{Guid.NewGuid():N}");
 	private readonly string _databaseName = $"autonomics-{Guid.NewGuid():N}";
 
 	/// <inheritdoc />
@@ -30,14 +34,18 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 
 		builder.UseEnvironment(Environments.Production);
 
+		// The Vite build is not part of the test host, so a temporary wwwroot stands in for it.
+		Directory.CreateDirectory(_webRoot);
+		File.WriteAllText(Path.Combine(_webRoot, "index.html"), $"<!doctype html><title>{IndexMarker}</title>");
+		builder.UseWebRoot(_webRoot);
+
 		// UseSetting (not ConfigureAppConfiguration) so Program.cs sees the values while it registers services.
 		builder.UseSetting("ConnectionStrings:Postgres", "Host=unused.invalid;Database=autonomics");
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
-		// Quiet test output: warnings and errors only; the test host has no wwwroot, so its missing-WebRootPath warning is noise.
+		// Quiet test output: warnings and errors only.
 		builder.UseSetting("Logging:LogLevel:Default", "Warning");
-		builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.StaticFiles", "Error");
 
 		builder.ConfigureTestServices(services =>
 		{
@@ -53,6 +61,16 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				}
 			});
 		});
+	}
+
+	/// <inheritdoc />
+	protected override void Dispose(bool disposing)
+	{
+		base.Dispose(disposing);
+		if (disposing && Directory.Exists(_webRoot))
+		{
+			Directory.Delete(_webRoot, recursive: true);
+		}
 	}
 
 	private static void ReplaceWithInMemory<TContext>(IServiceCollection services, string databaseName)

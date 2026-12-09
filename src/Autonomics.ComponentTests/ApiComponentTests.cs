@@ -104,6 +104,62 @@ public sealed class ApiComponentTests
 		list[0]!["trigger"]!.GetValue<string>().ShouldBe("schedule");
 	}
 
+	[Theory]
+	[InlineData("/autonomics/api/nope")]
+	[InlineData("/api/nope")]
+	[InlineData("/autonomics/api/internal/nope")]
+	public async Task UnknownApiRouteShouldReturnNotFoundProblemDetailsAsync(string path)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+		request.Headers.Add("X-Autonomics-Token", AutonomicsWebApplicationFactory.ApiToken);
+
+		// Act
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		var json = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+		json.ShouldNotBeNull();
+		json["status"]!.GetValue<int>().ShouldBe(404);
+	}
+
+	[Fact]
+	public async Task UnknownInternalApiRouteWithoutTheTokenShouldBeUnauthorizedAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/autonomics/api/internal/nope", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+	}
+
+	[Theory]
+	[InlineData("/autonomics/")]
+	[InlineData("/autonomics/some/client/route")]
+	public async Task ClientRoutesShouldServeTheSpaIndexAsync(string path)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("text/html");
+		var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		body.ShouldContain(AutonomicsWebApplicationFactory.IndexMarker);
+	}
+
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 }

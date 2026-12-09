@@ -83,6 +83,9 @@ app.MapScalarApiReference("/swagger", options =>
 app.MapGet("/autonomics/swagger", () => Results.Redirect("/autonomics/swagger/v1"));
 app.MapGet("/swagger", () => Results.Redirect("/swagger/v1"));
 app.MapControllers();
+
+// An unknown API route is a 404 ProblemDetails, never the SPA's index.html (the more specific pattern wins over the SPA fallback).
+app.MapFallback("/api/{**slug}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
 app.MapFallbackToFile("index.html");
 
 await app.RunAsync().ConfigureAwait(false);
