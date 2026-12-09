@@ -424,6 +424,13 @@ class FailAtBaseTest(CtxCase):
                          [("tests-fail-at-base", "test_x.T.test_vacuous")])
 
 
+class PassesAtBaseMarkerTest(unittest.TestCase):
+    def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):
+        self.assertTrue(check.passes_at_base_waived(["# passes-at-base: pure refactor", "def test_x(self):"], 2))
+        self.assertTrue(check.passes_at_base_waived(["// passes-at-base: pure refactor", "public void X()"], 2))
+        self.assertFalse(check.passes_at_base_waived(["// passes-at-base:", "public void X()"], 2))
+
+
 class ReportOutputTest(unittest.TestCase):
     def test_red_run_explains_each_failure(self):
         out = io.StringIO()

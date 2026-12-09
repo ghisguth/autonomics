@@ -1316,7 +1316,7 @@ def new_test_methods(ctx, path):
 
 def passes_at_base_waived(lines, line):
     """True when a test's def line or the line above carries a passes-at-base reason."""
-    marker = re.compile(r"#\s*passes-at-base:\s*\S")
+    marker = re.compile(r"(?:#|//)\s*passes-at-base:\s*\S")
     return any(marker.search(lines[i]) for i in (line - 1, line - 2) if 0 <= i < len(lines))
 
 
