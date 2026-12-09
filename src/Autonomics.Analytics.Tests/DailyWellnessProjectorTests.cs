@@ -282,6 +282,37 @@ public sealed class DailyWellnessProjectorTests
 	}
 
 	[Fact]
+	public void ProjectShouldNullAValueTheNumeric41ColumnsCannotHold()
+	{
+		// Arrange
+		var day = Raw(
+			("training_readiness", """[{"timestamp":"2026-03-01T10:00:00.0","recoveryTime":60000}]"""),
+			("max_metrics", """[{"generic":{"vo2MaxPreciseValue":1000}}]"""),
+			("fitnessage", """{"fitnessAge":-1000.5}"""));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.RecoveryTimeH.ShouldBeNull();
+		row.Vo2Max.ShouldBeNull();
+		row.FitnessAge.ShouldBeNull();
+		DailyWellnessProjector.Project(Raw(("max_metrics", """[{"generic":{"vo2MaxPreciseValue":999.94}}]"""))).Vo2Max.ShouldBe(999.9m);
+	}
+
+	[Fact]
+	public void ProjectShouldCombineTheFlagAndDateOfBothMapsPerDevice()
+	{
+		// Arrange: 10 is flagged only in the load map, 20 is dated later only in the status map.
+		var day = Raw(("training_status", """{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":{"10":{"primaryTrainingDevice":true,"calendarDate":"2026-02-01"},"20":{"calendarDate":"2026-02-01"}}},"mostRecentTrainingStatus":{"latestTrainingStatusData":{"10":{"calendarDate":"2026-02-01"},"20":{"calendarDate":"2026-03-01"}}}}"""));
+		var dates = Raw(("training_status", """{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":{"10":{"calendarDate":"2026-03-01"},"20":{"calendarDate":"2026-02-01"}}},"mostRecentTrainingStatus":{"latestTrainingStatusData":{"10":{"calendarDate":"2026-01-01"},"20":{"calendarDate":"2026-01-01"}}}}"""));
+
+		// Act / Assert
+		DailyWellnessProjector.Project(day).TrainingDeviceId.ShouldBe(10L);
+		DailyWellnessProjector.Project(dates).TrainingDeviceId.ShouldBe(10L);
+	}
+
+	[Fact]
 	public void ProjectShouldReadTheDeviceFromWhicheverMapHoldsIt()
 	{
 		// Arrange

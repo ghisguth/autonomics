@@ -16,6 +16,7 @@ public static class DailyWellnessProjector
 	public const int Version = 1;
 
 	private const decimal MinutesPerHour = 60m;
+	private const decimal MaxNumeric41 = 1000m;
 
 	private static readonly string[] SleepScores = ["dailySleepDTO", "sleepScores"];
 
@@ -89,7 +90,7 @@ public static class DailyWellnessProjector
 			RespirationWakingAvg = JsonPath.Number(JsonPath.Find(respiration, "avgWakingRespirationValue")),
 			RespirationSleepAvg = JsonPath.Number(JsonPath.Find(respiration, "avgSleepRespirationValue")),
 			ReadinessScore = JsonPath.Integer(JsonPath.Find(readiness, "score")),
-			RecoveryTimeH = recoveryMinutes is { } minutes ? Math.Round(minutes / MinutesPerHour, 1, MidpointRounding.AwayFromZero) : null,
+			RecoveryTimeH = OneDecimal(recoveryMinutes / MinutesPerHour),
 			HrvLastNightMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "lastNightAvg")),
 			Hrv7dAvgMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "weeklyAvg")),
 			HrvStatus = JsonPath.Text(JsonPath.Find(hrv, "hrvSummary", "status")),
@@ -101,8 +102,8 @@ public static class DailyWellnessProjector
 			StressAvg = JsonPath.Integer(JsonPath.Find(Root("stress"), "avgStressLevel")),
 			BodyBatteryCharged = JsonPath.Integer(JsonPath.Find(bodyBattery, JsonPath.First, "charged")),
 			BodyBatteryDrained = JsonPath.Integer(JsonPath.Find(bodyBattery, JsonPath.First, "drained")),
-			Vo2Max = vo2 is { } precise ? Math.Round(precise, 1, MidpointRounding.AwayFromZero) : null,
-			FitnessAge = JsonPath.Number(JsonPath.Find(Root("fitnessage"), "fitnessAge")) is { } age ? Math.Round(age, 1, MidpointRounding.AwayFromZero) : null,
+			Vo2Max = OneDecimal(vo2),
+			FitnessAge = OneDecimal(JsonPath.Number(JsonPath.Find(Root("fitnessage"), "fitnessAge"))),
 			HeatAcclimationPercent = JsonPath.Integer(JsonPath.Find(acclimation, "heatAcclimationPercentage")),
 			AltitudeAcclimationPercent = JsonPath.Integer(JsonPath.Find(acclimation, "acclimationPercentage")),
 			LoadAerobicLow = device.Load("monthlyLoadAerobicLow"),
@@ -121,6 +122,18 @@ public static class DailyWellnessProjector
 			SourceEndpoints = [.. documents.Keys.Order(StringComparer.Ordinal)],
 			ProjectorVersion = Version,
 		};
+	}
+
+	/// <summary>Rounds to one decimal for a <c>numeric(4,1)</c> column; a value that column cannot hold (1000 or more) is null, not an overflow.</summary>
+	private static decimal? OneDecimal(decimal? value)
+	{
+		if (value is not { } number)
+		{
+			return null;
+		}
+
+		var rounded = Math.Round(number, 1, MidpointRounding.AwayFromZero);
+		return Math.Abs(rounded) < MaxNumeric41 ? rounded : null;
 	}
 
 	/// <summary>The newest entry by <c>timestamp</c> (an ISO text, so ordinal order is time order); Garmin's list order is not relied on.</summary>
