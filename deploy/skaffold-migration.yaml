@@ -1,0 +1,34 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-migration
+build:
+  tagPolicy:
+    sha256: {}
+  local:
+    useBuildkit: true
+    push: false
+  artifacts:
+    - image: autonomics.example/autonomics-migration
+      context: ../db
+      docker:
+        dockerfile: Dockerfile
+manifests:
+  rawYaml:
+    - manifests/autonomics/namespace.yaml
+    - manifests/autonomics/schema-migration-job.yaml
+    - manifests/autonomics/blobs-migration-job.yaml
+deploy:
+  kubectl:
+    defaultNamespace: autonomics
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    build:
+      platforms: ["linux/amd64"]
+      local:
+        useBuildkit: true
+        push: true
+    deploy:
+      kubeContext: production

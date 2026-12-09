@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: blobs-migration
+  namespace: autonomics
+spec:
+  template:
+    spec:
+      containers:
+        - name: dbmate
+          image: autonomics.example/autonomics-migration
+          args: ["--migrations-dir", "/db/blobs/migrations", "up"]
+          env:
+            # dbmate creates the autonomics-blobs database if it does not exist.
+            - name: DATABASE_URL
+              value: "postgres://postgres:postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics-blobs?sslmode=disable"
+      restartPolicy: Never
+  backoffLimit: 4
+  # Auto-delete the finished Job so the next  creates a fresh one that re-runs dbmate (a Job's pod
+  # template is immutable, so re-applying a Complete Job is a no-op).
+  ttlSecondsAfterFinished: 120
