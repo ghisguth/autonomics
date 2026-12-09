@@ -55,8 +55,12 @@ subagent a complete input, check what it hands back, and report the truth. The r
 | `make check-task` | once per group | once per group | once per task |
 | report + `make end-task` | yes | yes | yes |
 
-1. **Brief**: a T2 task with no `docs/features/briefs/<ID>.md` gets one `arg-brief` subagent (the task id); it returns
-   the brief path. If the brief has **Decisions for the user**, run
+1. **Brief**: check first: `ls docs/features/briefs/<ID>.md`. A brief that exists (committed or not) is used as it
+   is: never spawn a second writer for it, never overwrite or delete it; only its Decisions section is updated with
+   the user's answers. A T2 task with no brief gets one `arg-brief` subagent (the task id); it returns the brief path,
+   and you commit it at once with `.venv/bin/python tools/arg.py save-brief <ID>` (a workflow-file commit, safe while
+   a gate runs). Briefs for later tasks may be written ahead (read-only work), each saved the same way. If the brief
+   has **Decisions for the user**, run
    `.venv/bin/python tools/arg.py block <ID> --why '<the questions>'`, skip to the next task, and list the questions
    in the final report.
 2. **Implement**: spawn one subagent running `arg-implement` with `<repo>` (`git rev-parse --show-toplevel`), the task

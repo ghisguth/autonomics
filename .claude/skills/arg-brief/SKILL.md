@@ -17,8 +17,9 @@ table shows – instead of 0") first gets a row:
 If the input is ambiguous, say what is missing and stop.
 
 ## Output
-Exactly one file: `docs/features/briefs/<ID>.md`. Print its path and stop. Two pages at most. Do not commit it:
-`make start-task ID=<ID>` commits the brief together with the registry change.
+Exactly one file: `docs/features/briefs/<ID>.md`. **Check first**: if that file already exists, do not write: print
+"brief exists: <path>" and stop (a brief is never rewritten). Otherwise write it, print its path and stop. Two pages at
+most. Do not commit it: the orchestrator commits it with `tools/arg.py save-brief <ID>`.
 
 ## How
 1. Read `AGENTS.md` (rules, layout, invariants), the task row and its spec, then **the code it touches**: every claim in

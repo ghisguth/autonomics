@@ -9,8 +9,8 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
 
 ## 0. Gate
 - Input is a task id (`M1.4`) or a fix group (`M1.7,M1.8`). Read the row with `make show ID=M1.4`: its tier (T0, T1,
-  T2) and its brief `docs/features/briefs/<ID>.md`. No brief: for T2, follow `.claude/skills/arg-brief/SKILL.md` first
-  to write it, then continue; for T0/T1 the orchestrator's brief (issue text, Done-when) is required. An id alone is
+  T2) and its brief `docs/features/briefs/<ID>.md`. No brief: for T2, check that the file really is missing, then
+  follow `.claude/skills/arg-brief/SKILL.md` to write it and `tools/arg.py save-brief <ID>`, then continue; for T0/T1 the orchestrator's brief (issue text, Done-when) is required. An id alone is
   not a brief.
 - Tiers change which steps run (the same table is in arg-orchestrate):
   - **T0, prose docs and comments only**: no `.cs`/`.ts`/`.tsx`/`.py`/`.sql`/`.yaml` change, nothing under
