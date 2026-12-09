@@ -31,7 +31,13 @@ milestones:
     the sync-health alert fires in a drill., status: open}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
     reason and the user approves.', status: open}
-batches: []
+batches:
+- id: B001
+  milestone: M0
+  status: open
+  base: 50e700cd1d08cd19b898032600550f4adfd84f5f
+  tasks: [M0.3, M0.4, M0.9, M1.1]
+  openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -65,6 +71,7 @@ tasks:
   notes: F-003. dbmate migrations for garmin_daily_raw, garmin_activity_raw, garmin_profile_raw, fitindex_uploads (main)
     and activity_fit_blobs columns (blobs) exactly as docs/architecture/DATA-MODEL.md; EF entities map them, never migrate.
     Payloads stay verbatim jsonb/bytea; keys and uniqueness per DATA-MODEL.
+  batch: B001
 - id: M0.4
   milestone: M0
   title: make data-import / data-export between the POC archive and data/ (Python)
@@ -75,6 +82,7 @@ tasks:
   notes: 'F-004. tools/data_archive.py (stdlib): copy the source files only (metrics JSON, activity zips + meta, FitIndex
     CSVs, profile JSONs; no derived CSVs, no tokens) per docs/infra/DATA.md; FORCE=1 to overwrite a non-empty data/; export
     is the inverse and refuses to clobber newer files. Replaces the Makefile stubs.'
+  batch: B001
 - id: M0.5
   milestone: M0
   title: 'Seeder: db-seed loads the raw archive into the main database'
@@ -122,6 +130,7 @@ tasks:
   depends_on: [M0.2]
   notes: The stub uses postgres/postgres. A generated password in a Secret (make target, never printed), read by the app,
     migrations, backup CronJob and restore pod; local data targets read it via kubectl. docs/infra/SECRETS.md.
+  batch: B001
 - id: M0.10
   milestone: M0
   title: Restore drill on prodserver into autonomics-restore-check
@@ -150,6 +159,7 @@ tasks:
   depends_on: [M0.2]
   notes: 'F-111 (contract). Comes first: every later API task extends the contract. A C# test generates/compares wireContract.json
     from Autonomics.Models; a vitest test checks the TS types against it (LetUsCook pattern).'
+  batch: B001
 - id: M1.2
   milestone: M1
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
