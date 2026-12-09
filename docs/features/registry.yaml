@@ -1054,7 +1054,9 @@ tasks:
     under load'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: Seen once in 16 concurrent runs during M0.19 (docs/features/reports/M0.19.md); 0 of 25 isolated. Test from 1513e9c.
   batch: B001
+  startedAt: 2026-12-09T15:35-08:00
+  brief: docs/features/briefs/M0.22.md
