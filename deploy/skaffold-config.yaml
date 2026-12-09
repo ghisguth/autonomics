@@ -1,0 +1,16 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-config
+manifests:
+  rawYaml:
+    - manifests/autonomics/namespace.yaml
+    - manifests/autonomics/config-map.yaml
+deploy:
+  kubectl: {}
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    deploy:
+      kubeContext: production

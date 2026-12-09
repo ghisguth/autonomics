@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: autonomics-ingressroute-prod
+  namespace: autonomics
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # No strip-prefix middleware: the app owns its /autonomics path base.
+    - match: (Host(`autonomics.example`)) && PathPrefix(`/autonomics`)
+      kind: Rule
+      services:
+        - name: autonomics
+          port: 80
+  tls:
+    # TLS secrets are namespaced: `make prod-tls-copy` copies the shared one from the default namespace.
+    secretName: tls

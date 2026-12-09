@@ -1,0 +1,17 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: autonomics-ingressroute-local
+  namespace: autonomics
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # No strip-prefix middleware: the app owns its /autonomics path base.
+    - match: Host(`localhost`) && PathPrefix(`/autonomics`)
+      kind: Rule
+      services:
+        - name: autonomics
+          port: 80
+  tls:
+    secretName: tls

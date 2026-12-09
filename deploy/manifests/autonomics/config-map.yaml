@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autonomics-config
+  namespace: autonomics
+data:
+  # Mounted at /etc/autonomics/appsettings.json (read by Autonomics.ServiceDefaults). No secrets here: those come from
+  # the projected /etc/secrets volume (docs/infra/SECRETS.md).
+  appsettings.json: |
+    {
+      "Logging": {
+        "LogLevel": {
+          "Default": "Information",
+          "Microsoft.AspNetCore": "Warning"
+        }
+      },
+      "AllowedHosts": "*",
+      "ConnectionStrings": {
+        "Postgres": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics;Username=postgres;Password=postgres",
+        "PostgresBlobs": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics-blobs;Username=postgres;Password=postgres"
+      }
+    }

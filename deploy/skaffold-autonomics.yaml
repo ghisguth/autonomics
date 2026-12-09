@@ -1,0 +1,43 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-app
+build:
+  tagPolicy:
+    sha256: {}
+  local:
+    useBuildkit: true
+    push: false
+  artifacts:
+    - image: autonomics.example/autonomics
+      context: ../
+      docker:
+        dockerfile: src/Autonomics/Dockerfile
+manifests:
+  rawYaml:
+    - manifests/autonomics/namespace.yaml
+    - manifests/autonomics/config-map.yaml
+    - manifests/autonomics/deployment-local.yaml
+    - manifests/autonomics/service.yaml
+    - manifests/autonomics/ingressroute-local.yaml
+deploy:
+  kubectl:
+    defaultNamespace: autonomics
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    build:
+      platforms: ["linux/amd64"]
+      local:
+        useBuildkit: true
+        push: true
+    patches:
+      - op: replace
+        path: /manifests/rawYaml/2
+        value: manifests/autonomics/deployment-prod.yaml
+      - op: replace
+        path: /manifests/rawYaml/4
+        value: manifests/autonomics/ingressroute-prod.yaml
+    deploy:
+      kubeContext: production
