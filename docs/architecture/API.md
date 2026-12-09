@@ -74,8 +74,8 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | :-- | :-- | :-- |
 | GET | `/api/throttle?date=` | today's (or a date's) Condition Green/Red, directive, per-signal breakdown |
 | GET | `/api/throttle/history?from=&to=` | the daily Green/Red strip with the signals behind each day |
-| GET | `/api/summary?from=&to=` | executive key numbers for a range |
-| GET | `/api/weekly?from=&to=` | weekly rollups (Monday weeks) |
+| GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
+| GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | like-for-like tables per workout type |
 | GET | `/api/strength?from=&to=` | sessions with tonnage, per-routine exercise max-weight matrix with deltas |
 | GET | `/api/wellness?from=&to=&metrics=` | daily series for charts and tables |
@@ -98,6 +98,23 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
   the stored profile; `400` when `method` is unknown, `restingHrBpm` is not below `maxHrBpm`, the floors are partial,
   not strictly ascending, not positive or above `maxHrBpm`; `409` when `validFrom` is not after the newest profile's.
   Profiles are never changed or deleted. Both routes answer `503` without a database.
+
+### Summary and weekly contract (exists)
+- Both routes take `from` and `to`, required ISO dates (`yyyy-MM-dd`), inclusive local days. A missing or unparseable
+  value, or `to` before `from`, is `400` (`application/problem+json`, field errors on `from` / `to`); `503` without a
+  database. There is no default range: the SPA owns the 60 to 90 day presets.
+- `GET /api/summary` returns `from`, `to`, `days` (calendar days), `daysWithData` (`daily_wellness` rows),
+  `vo2Max { first, firstDate, latest, latestDate, change }`, the averages `hrvLastNightMsAvg`, `restingHrBpmAvg`,
+  `sleepScoreAvg`, `readinessScoreAvg`, `stressAvg` (1 decimal, null days skipped, null when none), and the activity
+  numbers `runSessions`, `runDistanceKm` (2 decimals), `runTimeS` (whole, moving time else elapsed), `strengthSessions`,
+  `swimSessions`, `totalLoad` (1 decimal, over every activity of the range, hikes included).
+- `GET /api/weekly` returns `weeks`, one entry per Monday from the Monday of `from` to the Monday of `to`, oldest first,
+  each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
+  `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
+  (the last non-null value of each scale and tape column by reading time, then `seq`). The rules are in ANALYTICS.md §7.
+- Numbers are `decimal` and rounded on output only (midpoints away from zero); a "last" value keeps its column's scale.
+- Zero versus null (rule 5): an absent activity is a fact, so counts and activity sums are 0 in a week without
+  activities; a daily value that no day of the week has is `null`, and a daily sum is `null`, never 0, when no day has it.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed

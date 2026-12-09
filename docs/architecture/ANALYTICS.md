@@ -156,6 +156,16 @@ which compare the median of the first and last thirds.
   measures and VO2 max. Plus per week: run km, run sessions, strength sessions, total training load.
 - Summary cards: VO2 max start → latest, average HRV, RHR, sleep score, readiness, stress, run sessions/km/time,
   strength sessions, swim sessions, total load (`export_progress.py:1349`).
+- **Clipping**: a week is clipped to the requested range (the POC's first week, 2026-08-10, holds 08-14 to 08-16);
+  each week reports the days it covers and how many have a daily row. Every week that overlaps the range is listed.
+- **Zero versus null**: activity counts and sums are over the activities that exist (a week without runs has 0 km); a
+  daily mean, sum or last value is `null` when no day has it. A null activity distance or load is skipped.
+- **Activity kinds** (`ActivityKinds.Of`): a run is an activity with a stored `workout_type` (M1.7 sets it for exactly
+  the runs, `other` included), else `strength` when the type key contains `strength`, a swim when it contains
+  `swimming`, else other. No activity name is read. `totalLoad` sums `training_load` over all activities.
+- **POC defects not carried**: (2) a sum over a week without data is `null`, not 0 (pandas `sum` gave 0 steps);
+  (3) a week with activities but no daily row is still listed (the POC built weeks from daily rows only);
+  (4) a VO2 max of 0 is a value, not missing (the POC's `if r["vo2_max"]`). Defect (1), `W-MON` weeks, is above.
 
 ## 8. Readiness Throttle
 Three signals, each judged **against the user's own baseline**, configurable in `app_settings.throttle`:
