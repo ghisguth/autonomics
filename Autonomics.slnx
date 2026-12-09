@@ -3,5 +3,6 @@
     <Project Path="src/Autonomics.Testing/Autonomics.Testing.csproj" />
     <Project Path="src/Autonomics.Console/Autonomics.Console.csproj" />
     <Project Path="src/Autonomics.Console.Tests/Autonomics.Console.Tests.csproj" />
+    <Project Path="src/Autonomics.ServiceDefaults/Autonomics.ServiceDefaults.csproj" />
   </Folder>
 </Solution>
