@@ -77,7 +77,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
-| GET | `/api/strength?from=&to=` | sessions with tonnage, per-routine exercise max-weight matrix with deltas |
+| GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/wellness?from=&to=&metrics=` | daily series for charts and tables |
 | GET | `/api/body?from=&to=` | scale and tape readings |
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
@@ -139,6 +139,24 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 - `verdictSummary` is built from the deltas only, in basis order (peak: fastest 1 km `s`, max HR `bpm`; steady state:
   pace `s/km`, avg HR `bpm`, respiration `brpm`), a null delta skipped, for example
   `fastest 1 km -5.0 s, max HR -2.0 bpm (first 1 vs last 1 of 2)`; `null` when the verdict is `insufficientData`.
+
+### Strength contract (exists)
+- `GET /api/strength` takes the same required `from` / `to` range as the summary route (`400` for a missing, bad,
+  reversed or over-3660-day range, `503` without a database; a SPA route, no token). It returns `from`, `to`,
+  `sessions`, `spanDays` (first to last session day, both counted; 0 without a session), `sessionsPerWeek`
+  (`sessions / (spanDays / 7)`, 1 decimal, `null` without a session), `totalTonnageKg` (summed unrounded, 1 decimal,
+  `null` without a positive volume) and `routines`, sorted ordinally by name. A range without sessions is `200` with
+  `routines: []`. A strength session is `ActivityKinds.Of(...) == Strength`.
+- A routine is the trimmed activity name (`Strength` when it has none): `routine`, `sessions` (by start time, then
+  activity id) and `exercises` (sorted ordinally). A session has `activityId`, `date`, `durationS`, `movingS` (whole
+  seconds), `sets`, `reps` and `tonnageKg` (summed over **every** stored exercise entry, `UNKNOWN`, `CARDIO` and `REST`
+  included; 1 decimal; `null` without values), `avgHrBpm`, `maxHrBpm`, `anaerobicTe` and `trainingLoad` (1 decimal).
+- An exercise has `exercise`, `cells`, `firstThirdKg`, `lastThirdKg` and `deltaKg` (1 decimal, rounded from the
+  unrounded difference). `cells` has one entry per session of the routine, keyed by `activityId` (two sessions of one
+  day stay apart): `performed`, `maxWeightKg` (`null` with `performed: true` is body weight, `null` when not
+  performed), `volumeKg` and `outlier`. Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the
+  exercise `Unknown` are not in the matrix. A duplicate exercise in one session takes the largest weight and the summed
+  volume. The outlier and third rules are in ANALYTICS.md §6.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed

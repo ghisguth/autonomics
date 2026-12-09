@@ -129,7 +129,8 @@ sources do not support it.
 | `fit_sha256`, `fit_version` | `text`, `integer` null | the zip the FIT values came from and the extractor rule version; null without a stored file |
 | `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (2); the only column two runs may differ in |
 
-`outlier` (strength) is not a column yet: M1.10 adds it.
+`outlier` (strength) is not stored: it is a statistic over the sessions of a requested range, computed at read time by
+`GET /api/strength` (ANALYTICS.md §6), so the per-activity projector stays pure and a scoped reprocess deterministic.
 
 ### `strength_sets` — exists
 One row per `summarizedExerciseSets` entry of any activity (M1.6). Primary key (`activity_id`, `ordinal`);

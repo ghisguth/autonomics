@@ -161,10 +161,27 @@ verdict (`GET /api/runs/comparisons`, API.md §6):
   `mixed`).
 
 ## 6. Strength progression
-Per routine (Full Body A / B, recognised from the activity name or an annotation): session tonnage and a matrix of
-exercise × session max weight. **Outlier-safe deltas**: a value more than 3 MADs from the exercise's median (e.g. a
-77.0 kg split squat logged on 09-01 among ~20 kg sessions, a unit slip) is flagged `outlier` and excluded from deltas,
-which compare the median of the first and last thirds.
+`GET /api/strength` (API.md §6) groups the strength sessions of a range (`ActivityKinds.Of` is strength) by routine,
+the trimmed activity name (`Strength` when empty): session tonnage and an exercise × session matrix of max weight.
+- **Session numbers** sum **every** `strength_sets` row of the session, the noise categories included, so sets and reps
+  equal Garmin's `totalSets`/`totalReps` (22 of 22 archive sessions) and tonnage equals the sum of the unrounded
+  `volume_kg` (247,128.125 kg over 22 sessions; the POC printed 247,128 kg). Only the matrix leaves out category
+  `UNKNOWN`, `CARDIO`, `REST` (case-insensitive; a null category stays) and the exercise `Unknown`.
+- **Cells** are keyed by activity id. A cell's weight is the largest positive `max_weight_kg` of the session's entries
+  of that exercise, its volume the sum of the positive `volume_kg`; no weight but an entry is body weight (`performed`,
+  `maxWeightKg: null`), no entry is absent.
+- **Outliers**, per `(routine, exercise)` over the requested range only (storing a flag would make scoped reprocessing
+  non-deterministic, and over years a real progression would sit far from the all-time median): with `n >= 3` weighted
+  cells, a cell is an `outlier` when `|x - median| > max(3 * MAD, 0.35 * median)`, `MAD = median(|v - median|)`. The
+  floor is needed because quantised gym plates give `MAD = 0` on most exercises (9 of 15 on Full Body A/B), and a bare
+  `3 * MAD` flagged 7 real progressions on the archive; the floor keeps the unit slips (a 77.0 kg split squat among
+  27 to 32 kg, lb/kg, one or two dumbbells). A narrower range can have fewer than 3 weighted cells and so flag nothing.
+- **Thirds**: over the `c` remaining weighted cells in session order, `c < 2` gives `null` thirds and delta; else
+  `k = max(1, c / 3)` (rounded down), `first = median(first k)`, `last = median(last k)`, `delta = last - first`
+  (even count: mean of the middle two), all rounded on output only (1.25 shows as 1.3).
+- **POC defects not carried**: (1) `last - first` of single sessions, which turned a 77.0 kg slip into -45.3 kg; (2)
+  matrix columns keyed by date, colliding for two sessions of one day; (3) each session's tonnage rounded to whole kg
+  before summing.
 
 ## 7. Executive summary and weekly rollups
 - **Weeks are Monday–Sunday** (the POC's report used Monday weeks, `export_progress.py:1301`, while
