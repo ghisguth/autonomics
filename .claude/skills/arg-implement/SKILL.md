@@ -10,8 +10,8 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
 ## 0. Gate
 - Input is a task id (`M1.4`) or a fix group (`M1.7,M1.8`). Read the row with `make show ID=M1.4`: its tier (T0, T1,
   T2) and its brief `docs/features/briefs/<ID>.md`. No brief: for T2, check that the file really is missing, then
-  follow `.claude/skills/arg-brief/SKILL.md` to write it and `tools/arg.py save-brief <ID>`, then continue; for T0/T1 the orchestrator's brief (issue text, Done-when) is required. An id alone is
-  not a brief.
+  follow `.claude/skills/arg-brief/SKILL.md` to write it and `tools/arg.py save-brief <ID>`, then continue; for T0/T1
+  the orchestrator's brief (issue text, Done-when) is required. An id alone is not a brief.
 - Tiers change which steps run (the same table is in arg-orchestrate):
   - **T0, prose docs and comments only**: no `.cs`/`.ts`/`.tsx`/`.py`/`.sql`/`.yaml` change, nothing under
     `.agents/`, `.claude/`, `.omp/`, no JSON/TOML/Makefile/csproj config. Steps 0, 1, 3, 4, 7 and 8. No falsifier.
@@ -27,8 +27,8 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
     third file outside tests and docs), stop before committing and say so in the report. Never take a lower tier than
     you were given.
 - A fix group (up to 4 consecutive T0/T1 fix, docs, infra or process tasks of the open batch):
-  `make start-task ID=M1.7,M1.8` starts them together with one BASE. Steps 1–4 run per item, in order, one commit each,
-  with `make check` and the item's targeted tests before each commit.
+  `make start-task ID=M1.7,M1.8` starts them together with one BASE. Steps 1–4 run per item, in order, one commit
+  each, with `make check` and the item's targeted tests before each commit.
   Step 6 is one falsifier round over the group (a TASK verdict per item); step 7 one `make check-task`; step 8 one
   report per item and `make end-task ID=M1.7,M1.8`.
 - If the brief lists **Decisions for the user**, stop and print them. You make no design calls.
