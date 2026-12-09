@@ -56,6 +56,7 @@ public static class RunClassifier
 		&& NameMatches(facts.Name, rule.NamePattern);
 
 	// A null value fails a predicate that needs it; it is never read as 0.
+	// Bounds are compared as doubles: the settings validator accepts any double, and a bound beyond decimal's range must not throw.
 	private static bool InRange(decimal? value, double? min, double? max)
 	{
 		if (min is null && max is null)
@@ -63,7 +64,7 @@ public static class RunClassifier
 			return true;
 		}
 
-		return value is { } number && (min is not { } low || number >= (decimal)low) && (max is not { } high || number <= (decimal)high);
+		return value is { } number && (min is not { } low || (double)number >= low) && (max is not { } high || (double)number <= high);
 	}
 
 	private static decimal? ElevationPerKilometer(RunFacts facts) =>

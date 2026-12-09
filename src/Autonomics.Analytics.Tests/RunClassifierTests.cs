@@ -123,6 +123,21 @@ public sealed class RunClassifierTests
 	}
 
 	[Theory]
+	[InlineData(1e30, true)]
+	[InlineData(-1e30, false)]
+	public void ClassifyShouldCompareBoundsBeyondTheDecimalRange(double bound, bool matches)
+	{
+		// Arrange: the settings validator accepts any double.
+		var rule = Rule("Huge", WorkoutType.Sprint, minDistanceM: -1e30, maxDistanceM: bound);
+
+		// Act
+		var result = RunClassifier.Classify(Facts(), [rule]);
+
+		// Assert
+		(result.Rule == "Huge").ShouldBe(matches);
+	}
+
+	[Theory]
 	[InlineData(1800.0, true)]
 	[InlineData(1799.0, false)]
 	[InlineData(null, false)]
