@@ -48,12 +48,12 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
   every projection over every day. `scope` is `daily`, `body` or `activities`; absent runs every registered
   projection in scope order. `from` and `to` are local days, inclusive, either may be absent.
 - `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows, bodyMeasurementRows, activityRows }`: the request's
-  range echoed (`null` when absent) and the rows written per projection (`null` when it did not run). A run replaces the projected
-  rows of its range with ones rebuilt from the raw rows, so a day whose raw rows are gone loses its row and a repeat run
-  gives identical rows (`projected_at` aside). Scope `body` rebuilds `body_measurements` from every stored FitIndex
-  upload and replaces only the rows dated in the range (the merge across uploads always sees every file). `400`
-  (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for `from` after `to`; `503` without a
-  database. Two runs at the same time are serialised by a table lock.
+  range echoed (`null` when absent) and the rows written per projection (`null` when it did not run). A run replaces
+  the projected rows of its range with ones rebuilt from the raw rows, so a day whose raw rows are gone loses its row
+  and a repeat run gives identical rows (`projected_at` aside). Scope `body` rebuilds `body_measurements` from every
+  stored FitIndex upload and replaces only the rows dated in the range (the merge across uploads always sees every
+  file). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for `from` after `to`;
+  `503` without a database. Two runs at the same time are serialised by a table lock.
 - A SPA route: no token (`/api/internal/**` stays token-guarded).
 
 ### FitIndex upload contract (exists)
