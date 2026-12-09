@@ -168,6 +168,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T05:27-08:00
   brief: docs/features/briefs/M0.8.md
+  rejections: {work: 1}
 - id: M0.9
   milestone: M0
   title: Postgres password into a Secret on both clusters
