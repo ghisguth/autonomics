@@ -55,6 +55,13 @@ describe("WeeklyRollupsView", () => {
 		expect(screen.queryByRole("table", { name: "Weekly rollups" })).not.toBeInTheDocument();
 	});
 
+	it("keeps the table when a week has sessions but no wellness days", () => {
+		render(<WeeklyRollupsView weeks={[week("2026-08-24", { daysWithData: 0, training: { runSessions: 1, runDistanceKm: 5 } })]} />);
+
+		expect(screen.getByRole("table", { name: "Weekly rollups" })).toBeInTheDocument();
+		expect(screen.queryByText("No weekly data in this range")).not.toBeInTheDocument();
+	});
+
 	it("shows an empty state for no weeks", () => {
 		render(<WeeklyRollupsView weeks={[]} />);
 

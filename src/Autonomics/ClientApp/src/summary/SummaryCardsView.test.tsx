@@ -47,4 +47,10 @@ describe("SummaryCardsView", () => {
 		expect(text("Total Load")).toBe("Total Load0.0");
 		expect(screen.getByText("Data on 0 of 97 days")).toBeInTheDocument();
 	});
+
+	it("shows a real zero of a nullable average as a number, not a dash", () => {
+		render(<SummaryCardsView summary={{ ...summary, stressAvg: 0 }} />);
+
+		expect(text("Avg Stress")).toBe("Avg Stress0.0");
+	});
 });

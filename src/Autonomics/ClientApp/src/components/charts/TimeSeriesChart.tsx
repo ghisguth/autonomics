@@ -1,6 +1,7 @@
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatLocalDay, formatShortDay } from "../../format/time";
+import { ChartTooltip } from "./ChartTooltip";
 import type { ChartPoint, ChartSeries } from "./types";
 
 const HEIGHT = 240;
@@ -18,23 +19,6 @@ interface TimeSeriesChartProps {
 
 function hasValue(data: readonly ChartPoint[]): boolean {
 	return data.some((point) => Object.values(point.values).some((value) => value !== null));
-}
-
-function ChartTooltip({ active, payload, label, unit }: Partial<TooltipContentProps> & { unit: string }) {
-	if (!active || !payload || payload.length === 0) {
-		return null;
-	}
-
-	return (
-		<div className="border-hairline bg-surface text-primary rounded-md border p-2 text-xs shadow-sm">
-			<p className="font-medium">{formatLocalDay(String(label))}</p>
-			{payload.map((entry) => (
-				<p key={String(entry.dataKey)} className="tabular-nums" style={{ color: entry.color }}>
-					{entry.name}: {typeof entry.value === "number" ? `${formatDecimal(entry.value)} ${unit}` : "—"}
-				</p>
-			))}
-		</div>
-	);
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, one unit on the y axis, the exact value in the tooltip. */
