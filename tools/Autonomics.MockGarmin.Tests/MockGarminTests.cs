@@ -30,12 +30,12 @@ public sealed class MockGarminTests
 		await using var factory = new QuietFactory();
 		using var client = factory.CreateClient();
 
-		using var response = await client.GetAsync(new Uri("/usersummary-service/usersummary/daily/2026-11-18", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var response = await client.GetAsync(new Uri("/usersummary-service/usersummary/daily/2026-12-06", UriKind.Relative), TestContext.Current.CancellationToken);
 
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
 		json.ShouldNotBeNull();
-		json["calendarDate"]!.GetValue<string>().ShouldBe("2026-11-18");
+		json["calendarDate"]!.GetValue<string>().ShouldBe("2026-12-06");
 		json["totalSteps"]!.GetValue<int>().ShouldBe(8421);
 	}
 
