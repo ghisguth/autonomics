@@ -21,7 +21,8 @@ PF_CMD    = kubectl --context=$(CTX_PROD) -n autonomics-storage port-forward svc
 PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to production Postgres on localhost:5441. In another terminal:"; echo "   $(PF_CMD)"; exit 1; }; }
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap clean build test test-client format dev-server locks
+.PHONY: help bootstrap clean build test test-py test-client format dev-server locks
+.PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch
 .PHONY: data-import data-export db-seed blob-seed db-sync blob-sync prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
@@ -87,6 +88,9 @@ build: ## dotnet build of the whole solution (warnings are errors)
 test: ## C# unit and component tests (end-to-end tests opt out; see make e2e)
 	dotnet test $(SLN)
 
+test-py: ## Python tool tests (tools/tests, unittest)
+	$(PYTHON) -m unittest discover -s tools/tests
+
 test-client: ## SPA tests (vitest)
 	cd $(CLIENT) && npm test
 
@@ -99,6 +103,52 @@ dev-server: ## Run the API on https://localhost:5201 with the Vite dev server (h
 
 locks: ## Show the resource-lock holders, ages and queues
 	@$(LOCK) status
+
+##@ ✅ Checks (changes are judged on the lines added since BASE; old code is grandfathered)
+check: ## Quick checks (about a minute): Python, Markdown, history, personal data, registry, C# build, SPA lint
+##  BASE=sha  (default: the one make start-task recorded, else the root commit)   V=1  every finding
+	$(PYTHON) tools/check.py quick $(if $(BASE),--base $(BASE)) $(if $(V),-v)
+
+check-task: ## Everything a task needs (minutes): check, dotnet format, C#/Python/vitest suites, clean tree; writes the marker
+##  BASE=sha  V=1
+	$(PYTHON) tools/check.py task $(if $(BASE),--base $(BASE)) $(if $(V),-v)
+
+check-batch: ## Before a production deploy (about 10 minutes): check-task from the batch base, make deploy, smoke via Traefik
+##  BASE=sha  (default: the batch base make start-batch recorded)   V=1
+	@$(LOCK) local-cluster run $@ $(PYTHON) tools/check.py batch $(if $(BASE),--base $(BASE)) $(if $(V),-v)
+
+##@ 🗂️ Workflow (docs/features/README.md; the registry decides what runs)
+next: ## The next step, with the exact command and <- YOU ARE HERE
+	@$(PYTHON) tools/arg.py next
+
+status: ## Milestones, the open batch and every task
+	@$(PYTHON) tools/arg.py status
+
+status-short: ## Milestones, the open batch and the current milestone's open tasks
+	@$(PYTHON) tools/arg.py status-short
+
+order: ## Open tasks in dependency order
+	@$(PYTHON) tools/arg.py order
+
+show: ## One task row, and whether its brief and report exist
+##  ID=M1.4
+	@$(PYTHON) tools/arg.py show '$(ID)'
+
+start-task: ## Start a task or fix group: checks, in-progress, commit brief + registry, record BASE, print R=
+##  ID=M1.4  (a fix group: ID=M1.7,M1.8)
+	@$(PYTHON) tools/arg.py start '$(ID)'
+
+end-task: ## Finish a task or fix group: markers, stamp, report, lint the workflow files, done, commit
+##  ID=M1.4
+	@$(PYTHON) tools/arg.py end '$(ID)'
+
+start-batch: ## Open a batch from the last review's proposal, or from IDS
+##  IDS=M1.1,M1.2
+	@$(PYTHON) tools/arg.py batch-start $(if $(IDS),--ids '$(IDS)')
+
+end-batch: ## Close the open batch with the review's verdict (MILESTONE-DONE closes the milestone)
+##  REVIEW=docs/features/batches/B001.review.md
+	@$(PYTHON) tools/arg.py batch-end --review '$(REVIEW)'
 
 ##@ 💾 Data (docs/infra/DATA.md)
 data-import: ## Copy the POC archive's source files into data/ (task M0.4)
@@ -176,7 +226,9 @@ migrate-prod: ## Run the dbmate migration Jobs on prodserver.Home
 deploy: ## Build, test, migrate, deploy and verify (e2e) on Rancher Desktop
 	@bash deploy/scripts/deploy.sh $(CTX_LOCAL)
 
-deploy-prod: ## The same pipeline on prodserver.Home
+deploy-prod: ## The same pipeline on prodserver.Home; refuses unless make check-batch passed at HEAD
+##  WHY='reason'  (deploy without the marker; the reason is printed)
+	@$(PYTHON) tools/check.py deploy-gate $(if $(WHY),--why '$(WHY)')
 	@bash deploy/scripts/deploy.sh $(CTX_PROD) prod
 
 e2e: ## Run the in-cluster end-to-end tests against the local deployment
