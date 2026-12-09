@@ -66,12 +66,14 @@ tasks:
   title: Raw landing schema (daily, activity, profile, FitIndex uploads, FIT blobs) and EF mappings
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.2]
   notes: F-003. dbmate migrations for garmin_daily_raw, garmin_activity_raw, garmin_profile_raw, fitindex_uploads (main)
     and activity_fit_blobs columns (blobs) exactly as docs/architecture/DATA-MODEL.md; EF entities map them, never migrate.
     Payloads stay verbatim jsonb/bytea; keys and uniqueness per DATA-MODEL.
   batch: B001
+  startedAt: 2026-12-08T22:27-08:00
+  brief: docs/features/briefs/M0.3.md
 - id: M0.4
   milestone: M0
   title: make data-import / data-export between the POC archive and data/ (Python)
