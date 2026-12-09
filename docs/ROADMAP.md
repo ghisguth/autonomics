@@ -36,8 +36,10 @@ the raw layer of Postgres, locally and on prodserver, and can be written back to
 
 **Scope.** Raw landing schema (daily payloads, activity metadata, profile payloads, FitIndex uploads, FIT blobs);
 `make data-import` / `make data-export`; the C# seeder (`db-seed`, `blob-seed`, `db-sync`, `blob-sync`) with counted
-progress and before/after tables; scrubbed samples under `resources/samples/` and a PII check; the Postgres password
-in a Secret; a restore drill on prodserver; the first production deploy.
+progress and before/after tables; scrubbed samples under `resources/samples/` and a PII check; a restore drill on prodserver;
+the first production deploy (after the batch's M1 and M2 work, followed by a full
+reprocess). The Postgres password in a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in
+LetUsCook.
 
 **Exit.** Both schemas migrated on both clusters; `make db-seed` and `make blob-seed` import the full archive with
 before/after tables; `make db-sync` + `make blob-sync` reproduce the archive as a fixed point (a second round-trip is
@@ -67,12 +69,13 @@ change).
 **Goal.** Data stays current without the user: scheduled syncs on prodserver, a clear banner and an in-app re-auth (with MFA)
 when tokens expire, and a full re-projection from stored blobs.
 
-**Scope, in dependency order.** Full MockGarmin (SSO, OAuth, MFA, endpoints, FIT) →
-DI-OAuth2 token auth with a pluggable login provider (the M2.1 spike decides it and any manual token import) → Data
-Protection key storage (decision: Secret/PV or database, and backup coverage) → encrypted `garmin_auth_state` →
-Connect API client → sync service (rolling window, incremental activities, `sync_runs`, short-circuit) → auth API +
-banner + modal + "Sync now" → CronJobs call the real internal sync (locally against MockGarmin) → full reprocess from
-blobs → live verification on prodserver.
+**Scope, in dependency order.** The login spike (M2.1: plain-HTTP C# login vs a login sidecar, or a manual token import)
+→ MockGarmin, in two parts: Connect endpoints, FIT downloads and failure scenarios (independent of the spike), then SSO,
+MFA and DI-OAuth2 token exchange (after it) → DI-OAuth2 token auth with a pluggable login provider (per the spike) →
+Data Protection key storage (decided: a table in the `autonomics` database, so backups carry it) → encrypted
+`garmin_auth_state` → Connect API client → sync service (rolling window, incremental activities, `sync_runs`,
+short-circuit) → auth API + banner + modal + "Sync now" → CronJobs call the real internal sync (locally against
+MockGarmin) → full reprocess from blobs → live verification on prodserver.
 
 The blueprint placed the re-auth banner in M1; the M1 status bar ships the shell against a stub status and the real
 re-auth lands here, where the auth client exists.
