@@ -135,6 +135,14 @@ newline); seeding them and syncing again yields byte-identical files. FIT zips a
 and round-trip exactly. `db-sync` and `blob-sync` round-trip only the raw landing layer (and the blob database),
 never derived projections, which are rebuilt by reprocess.
 
+Canonical JSON in detail: properties in the order `payload::text` prints them (jsonb sorts keys by length, then
+bytewise); containers indented 4 spaces per level, `{}` and `[]` for empty ones; numbers written as the text jsonb
+prints them, never re-formatted through a double; strings escape only what JSON requires (`\"`, `\\`, control
+characters as `\n`, `\t`, `\uXXXX`) and non-ASCII characters in the basic plane stay as UTF-8 (`é`, `<`, `&` are not
+escaped); characters outside the basic plane are written as a surrogate-pair escape (`\uD83D\uDE00`). A FitIndex CSV
+is written once per sha256: if the archive already holds those bytes under any name, `db-sync` does not add a second
+file.
+
 ## 7. Migration path
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); M1 tasks add derived and settings tables; M2 adds

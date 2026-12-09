@@ -48,5 +48,16 @@ with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One 
 same counted progress and `DRY_RUN=1` as `db-seed`; a second run prints Inserted 0, Updated 0 and leaves `created_at`
 alone. A zip whose bytes changed is updated and its `created_at` moves to that run. A name other than `<id>.zip`, an
 empty zip or two zips with identical bytes refuse the run (exit 1, nothing written, the paths listed). A zip without
-its `<id>_meta.json` is loaded and reported in one INFO line. Until M0.7 lands, `db-sync` and `blob-sync` exit 1 with
-"not implemented yet".
+its `<id>_meta.json` is loaded and reported in one INFO line.
+
+`make db-sync` and `make blob-sync` (M0.7) are the reverse, from one read-only snapshot: each raw row becomes one file
+(`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,
+`fitindex/<kind>-<12 hex>.csv`), JSON in the canonical format (jsonb key order, 4-space indent, LF, one trailing
+newline; [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
+only when its bytes differ (through a temporary file, so a cancel leaves no torn file); missing directories, the root
+included, are created, so syncing into an empty `--data` restores an archive. Nothing is ever deleted. A CSV whose bytes
+the archive already holds under another name (the originals keep their real names) is not written again. One table
+prints `Rows | Written | Unchanged`, then `Wrote N file(s) from M tables.`; `DRY_RUN=1` prints the same counts, creates
+nothing and ends with `Nothing was written.`. A row whose file would not seed back (a negative activity id) refuses the
+run (exit 1, nothing written, the rows listed by id). The first sync after `make data-import` rewrites the POC-formatted
+JSON into canonical form; `make data-export` then skips those files as parsed-equal.

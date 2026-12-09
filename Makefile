@@ -180,11 +180,11 @@ blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verba
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-db-sync: ## Write the main database back into data/ (task M0.7)
+db-sync: ## Write the raw tables back into data/ as canonical files (fixed point; never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-blob-sync: ## Write the blob database back into data/ (task M0.7)
+blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
