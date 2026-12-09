@@ -902,3 +902,16 @@ tasks:
     step. Done when the cause is named with a reproduction (e.g. a loop of N check-task-equivalent runs) and the fix makes
     N runs green; no retry wrapper that hides a real race.'
   batch: B001
+- id: M4.7
+  milestone: M4
+  title: 'make order and make next ignore the batch run order: open milestone first, then most unblocking'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'Found 2026-12-09: registry.yaml says batch tasks are "in run order", but plan_order (tools/arg.py:616-640) sorts
+    ready tasks by milestone rank, then unblocking weight, then registry row order; batches.tasks is never read. Effect:
+    M0.11 (production deploy, which the user put last but one in B001) was step 2 right after M1.5, held back only by
+    adding dependencies on every batch sink. Decide in /arg-process: honour batches.tasks order among ready tasks, or
+    drop "in run order" from the registry header and docs/features/README.md and keep dependencies as the only sequencing
+    tool.'
