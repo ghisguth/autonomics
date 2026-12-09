@@ -798,7 +798,8 @@ tasks:
   status: ready
   depends_on: [M1.2]
   notes: 'Local Postgres is an emptyDir: a re-initialised database gets its HR-zone profile back from data/ like every
-    other row, not from a manual POST.'
+    other row, not from a manual POST. [2026-12-09 note] Raw-table seed precedence (source=sync never overwritten) is
+    M1.22, not this task; DATA-MODEL.md §6 wording for settings stays here (brief Done-when).'
   batch: B001
 - id: M1.20
   milestone: M1
