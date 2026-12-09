@@ -8,6 +8,8 @@
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
+    "ThrottleCondition": ["unknown", "green", "red"],
+    "ThrottleVerdict": ["fired", "clear", "noData"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
   "types": {
@@ -214,8 +216,35 @@
       "weightMaxKg": "number | null",
       "leanMassFloorKg": "number | null"
     },
+    "ThrottleDayDto": {
+      "date": "string",
+      "condition": "ThrottleCondition",
+      "directive": "string | null",
+      "hrv": "ThrottleSignalDto",
+      "sleep": "ThrottleSignalDto",
+      "readiness": "ThrottleSignalDto"
+    },
     "ThrottleSettings": {
-      "minimumSignals": "number"
+      "minimumSignals": "number",
+      "baselineDays": "number",
+      "minimumBaselineDays": "number",
+      "hrvAverageDays": "number",
+      "hrvSdMultiplier": "number",
+      "hrvStatusDays": "number",
+      "hrvStatusMinimumDays": "number",
+      "sleepAverageDays": "number",
+      "sleepFloorPercentile": "number",
+      "readinessAverageDays": "number",
+      "readinessFloorPercentile": "number"
+    },
+    "ThrottleSignalDto": {
+      "verdict": "ThrottleVerdict",
+      "value": "number | null",
+      "baseline": "number | null",
+      "threshold": "number | null",
+      "baselineCount": "number",
+      "previousValue": "number | null",
+      "lowStatusDays": "number | null"
     },
     "Vo2RangeDto": {
       "first": "number | null",

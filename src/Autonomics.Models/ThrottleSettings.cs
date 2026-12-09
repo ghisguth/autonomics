@@ -1,11 +1,41 @@
 namespace Autonomics.Models;
 
 /// <summary>
-/// The Readiness Throttle's configuration (stored in <c>app_settings.throttle</c>). Only the data-sufficiency rule
-/// exists in the bootstrap; the baseline-relative rules arrive with the engine task.
+/// The Readiness Throttle's configuration (stored in <c>app_settings.throttle</c>); the defaults are the rules of
+/// docs/architecture/ANALYTICS.md §8. Every window ends on the judged day, inclusive.
 /// </summary>
 public sealed class ThrottleSettings
 {
-	/// <summary>Gets how many of the three signals must be present before a verdict is attempted (1 to 3).</summary>
+	/// <summary>Gets how many of the three signals must be evaluable before a verdict is attempted (1 to 3).</summary>
 	public int MinimumSignals { get; init; } = 2;
+
+	/// <summary>Gets how many days the baseline window spans (7 to 365).</summary>
+	public int BaselineDays { get; init; } = 60;
+
+	/// <summary>Gets how many daily values the baseline window needs before a baseline exists.</summary>
+	public int MinimumBaselineDays { get; init; } = 21;
+
+	/// <summary>Gets how many days the HRV average spans.</summary>
+	public int HrvAverageDays { get; init; } = 7;
+
+	/// <summary>Gets how many standard deviations below the baseline the HRV average may fall (0 to 5).</summary>
+	public double HrvSdMultiplier { get; init; } = 1.0;
+
+	/// <summary>Gets how many days the HRV status rule looks back.</summary>
+	public int HrvStatusDays { get; init; } = 5;
+
+	/// <summary>Gets how many of the status days must be LOW, UNBALANCED or POOR for the status rule to fire.</summary>
+	public int HrvStatusMinimumDays { get; init; } = 3;
+
+	/// <summary>Gets how many days the sleep score average spans.</summary>
+	public int SleepAverageDays { get; init; } = 3;
+
+	/// <summary>Gets the percentile (strictly between 0 and 100) of the baseline sleep scores the average must not fall below.</summary>
+	public double SleepFloorPercentile { get; init; } = 20;
+
+	/// <summary>Gets how many days the readiness average spans.</summary>
+	public int ReadinessAverageDays { get; init; } = 3;
+
+	/// <summary>Gets the percentile (strictly between 0 and 100) of the baseline readiness scores the average must not fall below.</summary>
+	public double ReadinessFloorPercentile { get; init; } = 20;
 }

@@ -8,43 +8,381 @@ namespace Autonomics.Analytics.Tests;
 
 public sealed class ReadinessThrottleTests
 {
+	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
+	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
+
+	private static readonly DateOnly Today = new(2026, 3, 10);
+
+	private static readonly double?[] Flat = [60, 60, 60, 60, 60];
+	private static readonly double?[] Dip = [60, 60, 60, 60, 10];
+
+	[Fact]
+	public void SleepFloorShouldBeTheLinearPercentileBetweenClosestRanks()
+	{
+		// Arrange
+		var days = Series(Today, sleep: [1, 2, 3, 4, 5]);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		Near(day.Sleep.Threshold, 1.8);
+		Near(day.Sleep.Baseline, 3.0);
+		day.Sleep.BaselineCount.ShouldBe(5);
+		Near(day.Sleep.Value, 5.0);
+		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
 	[Theory]
-	[InlineData(61.0, 57.0, null, true)]
-	[InlineData(61.0, null, null, false)]
-	[InlineData(null, null, null, false)]
-	public void HasEnoughDataShouldRequireTwoSignalsByDefault(double? hrv, double? sleep, double? readiness, bool expected)
+	[InlineData(10, ThrottleVerdict.Clear)]
+	[InlineData(5, ThrottleVerdict.Fired)]
+	public void SleepShouldFireOnlyStrictlyBelowTheFloor(double latest, ThrottleVerdict expected)
 	{
 		// Arrange
-		var throttle = new ReadinessThrottle(new ThrottleSettings());
-		var inputs = new ThrottleInputs { HrvSevenDayAverageMs = hrv, SleepScoreThreeDayAverage = sleep, ReadinessThreeDayAverage = readiness };
+		var days = Series(Today, sleep: [10, 20, 30, 40, latest]);
 
 		// Act
-		var enough = throttle.HasEnoughData(inputs);
+		var day = Evaluate(days, Settings());
 
 		// Assert
-		enough.ShouldBe(expected);
+		day.Sleep.Verdict.ShouldBe(expected);
 	}
 
 	[Fact]
-	public void EvaluateWithoutSignalsShouldBeUnknown()
+	public void SleepAverageShouldSkipMissingCellsAndMissingDays()
 	{
-		// Arrange
-		var throttle = new ReadinessThrottle(new ThrottleSettings());
+		// Arrange: the middle day has no row at all, the day before has a null cell.
+		var days = new List<ThrottleDay>
+		{
+			new(Today.AddDays(-4), SleepScore: 60),
+			new(Today.AddDays(-3), SleepScore: 60),
+			new(Today.AddDays(-2), SleepScore: 60),
+			new(Today.AddDays(-1), SleepScore: null),
+			new(Today, SleepScore: 40),
+		};
 
 		// Act
-		var condition = throttle.Evaluate(new ThrottleInputs());
+		var day = Evaluate(days, Settings(sleepAverageDays: 3));
 
 		// Assert
-		condition.ShouldBe(ThrottleCondition.Unknown);
+		Near(day.Sleep.Value, 50.0);
+		day.Sleep.BaselineCount.ShouldBe(4);
 	}
 
 	[Fact]
-	public void EvaluateShouldRejectMissingInputs()
+	public void HrvThresholdShouldUseTheSampleStandardDeviation()
+	{
+		// Arrange: mean 5, sum of squares 32 over n - 1 = 7.
+		var days = Series(Today, hrv: [2, 4, 4, 4, 5, 5, 7, 9]);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 8, minimumBaselineDays: 8));
+
+		// Assert
+		Near(day.Hrv.Baseline, 5.0);
+		Near(day.Hrv.Threshold, 5.0 - Math.Sqrt(32.0 / 7.0));
+		Near(day.Hrv.Value, 9.0);
+	}
+
+	[Theory]
+	[InlineData(25, ThrottleVerdict.Clear, ThrottleCondition.Green)]
+	[InlineData(24, ThrottleVerdict.Fired, ThrottleCondition.Red)]
+	public void HrvAverageShouldFireOnlyStrictlyBelowTheThreshold(double latest, ThrottleVerdict expected, ThrottleCondition condition)
+	{
+		// Arrange: with a multiplier of 0 the threshold is the baseline mean, 25 and 24.8.
+		var days = Series(Today, hrv: [10, 20, 30, 40, latest], sleep: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(hrvSdMultiplier: 0));
+
+		// Assert
+		day.Hrv.Verdict.ShouldBe(expected);
+		day.Condition.ShouldBe(condition);
+	}
+
+	[Fact]
+	public void ConfiguredSdMultiplierShouldFlipAVerdict()
+	{
+		// Arrange
+		var days = Series(Today, hrv: [10, 20, 30, 40, 22], sleep: Flat);
+
+		// Act
+		var atZero = Evaluate(days, Settings(hrvSdMultiplier: 0));
+		var atOne = Evaluate(days, Settings(hrvSdMultiplier: 1));
+
+		// Assert
+		atZero.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		atOne.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		atOne.Hrv.Threshold!.Value.ShouldBeLessThan(atZero.Hrv.Threshold!.Value);
+	}
+
+	[Theory]
+	[InlineData(2, ThrottleVerdict.Clear)]
+	[InlineData(3, ThrottleVerdict.Fired)]
+	public void HrvStatusShouldFireFromThreeLowDaysOfFive(int lowDays, ThrottleVerdict expected)
+	{
+		// Arrange: a flat HRV never fires the average rule, so only the status rule decides.
+		string?[] statuses = ["LOW", "UNBALANCED", "POOR", "BALANCED", "BALANCED"];
+		string?[] window = [.. statuses.Select((s, i) => i < lowDays ? s : "BALANCED")];
+		var days = Series(Today, hrv: Flat, status: window, sleep: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Hrv.Verdict.ShouldBe(expected);
+		day.Hrv.LowStatusDays.ShouldBe(lowDays);
+		day.Condition.ShouldBe(expected == ThrottleVerdict.Fired ? ThrottleCondition.Red : ThrottleCondition.Green);
+	}
+
+	[Fact]
+	public void HrvStatusNoneAndNullShouldNotCountAndAnAbsentStatusIsNull()
+	{
+		// Arrange
+		var withNone = Series(Today, hrv: Flat, status: ["LOW", "LOW", "NONE", null, "BALANCED"], sleep: Flat);
+		var withoutAny = Series(Today, hrv: Flat, status: ["NONE", null, null, null, "NONE"], sleep: Flat);
+
+		// Act
+		var counted = Evaluate(withNone, Settings());
+		var absent = Evaluate(withoutAny, Settings());
+
+		// Assert
+		counted.Hrv.LowStatusDays.ShouldBe(2);
+		counted.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		absent.Hrv.LowStatusDays.ShouldBeNull();
+		absent.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		absent.Sleep.LowStatusDays.ShouldBeNull();
+		absent.Readiness.LowStatusDays.ShouldBeNull();
+	}
+
+	[Fact]
+	public void HrvStatusRuleShouldFireWithoutABaseline()
+	{
+		// Arrange: only the five status days exist, so no baseline (minimum 6) and no average rule.
+		var days = Series(Today, hrv: Flat, status: ["LOW", "LOW", "LOW", "BALANCED", "BALANCED"], sleep: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(minimumBaselineDays: 6, baselineDays: 6));
+
+		// Assert
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Hrv.Baseline.ShouldBeNull();
+		day.Hrv.Threshold.ShouldBeNull();
+		day.Hrv.BaselineCount.ShouldBe(5);
+	}
+
+	[Fact]
+	public void SleepAloneShouldBeGreen()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Dip, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Readiness.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenDirective);
+	}
+
+	[Fact]
+	public void SleepAndReadinessTogetherShouldBeRed()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Dip, readiness: Dip);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Readiness.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+		day.Directive.ShouldBe(RedDirective);
+	}
+
+	[Fact]
+	public void HrvAloneShouldBeRed()
+	{
+		// Arrange
+		var days = Series(Today, hrv: [50, 50, 50, 50, 10], sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+	}
+
+	[Fact]
+	public void ReadinessBelowTheFloorButRisingShouldBeClear()
+	{
+		// Arrange: sixteen good days, then four low ones; the 2-day average 12.5 is far below the floor but above yesterday's 11.5.
+		double?[] rising = [.. Enumerable.Repeat<double?>(50, 16), 10, 11, 12, 13];
+		var days = Series(Today, hrv: [.. Enumerable.Repeat<double?>(60, 20)], readiness: rising);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, readinessAverageDays: 2));
+
+		// Assert
+		Near(day.Readiness.Value, 12.5);
+		Near(day.Readiness.PreviousValue, 11.5);
+		day.Readiness.Threshold!.Value.ShouldBeGreaterThan(day.Readiness.Value!.Value);
+		day.Readiness.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
+	[Fact]
+	public void ReadinessBelowTheFloorAndFallingShouldFire()
+	{
+		// Arrange
+		double?[] falling = [.. Enumerable.Repeat<double?>(50, 16), 13, 12, 11, 10];
+		var days = Series(Today, hrv: [.. Enumerable.Repeat<double?>(60, 20)], readiness: falling);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, readinessAverageDays: 2));
+
+		// Assert
+		Near(day.Readiness.Value, 10.5);
+		Near(day.Readiness.PreviousValue, 11.5);
+		day.Readiness.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Hrv.PreviousValue.ShouldBeNull();
+		day.Sleep.PreviousValue.ShouldBeNull();
+	}
+
+	[Fact]
+	public void FewerEvaluableSignalsThanMinimumShouldBeUnknownWithoutDirective()
+	{
+		// Arrange: only HRV has data.
+		var days = Series(Today, hrv: [50, 50, 50, 50, 10]);
+
+		// Act
+		var unknown = Evaluate(days, Settings());
+		var green = Evaluate(Series(Today, hrv: Flat), Settings(minimumSignals: 1));
+		var red = Evaluate(days, Settings(minimumSignals: 1));
+
+		// Assert
+		unknown.Condition.ShouldBe(ThrottleCondition.Unknown);
+		unknown.Directive.ShouldBeNull();
+		unknown.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		unknown.Sleep.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		green.Condition.ShouldBe(ThrottleCondition.Green);
+		red.Condition.ShouldBe(ThrottleCondition.Red);
+	}
+
+	[Theory]
+	[InlineData(5, ThrottleVerdict.Clear)]
+	[InlineData(6, ThrottleVerdict.NoData)]
+	public void ABaselineShorterThanTheMinimumShouldBeNoData(int minimumBaselineDays, ThrottleVerdict expected)
+	{
+		// Arrange: five days of every signal in a 10-day window.
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 10, minimumBaselineDays: minimumBaselineDays));
+
+		// Assert
+		day.Sleep.Verdict.ShouldBe(expected);
+		day.Sleep.BaselineCount.ShouldBe(5);
+		Near(day.Sleep.Value, 60.0);
+		if (expected == ThrottleVerdict.NoData)
+		{
+			day.Sleep.Baseline.ShouldBeNull();
+			day.Sleep.Threshold.ShouldBeNull();
+			day.Condition.ShouldBe(ThrottleCondition.Unknown);
+		}
+		else
+		{
+			Near(day.Sleep.Baseline, 60.0);
+		}
+	}
+
+	[Fact]
+	public void ARangeShouldHaveOneEntryPerCalendarDayEvenAcrossGaps()
+	{
+		// Arrange: rows on three of the six days; a day without a row has no 1-day average, so it is unknown.
+		var days = new List<ThrottleDay>
+		{
+			new(Today.AddDays(-1), 50, SleepScore: 60, ReadinessScore: 60),
+			new(Today.AddDays(-5), 50, SleepScore: 60, ReadinessScore: 60),
+			new(Today.AddDays(-4), 50, SleepScore: 60, ReadinessScore: 60),
+		};
+		var from = Today.AddDays(-5);
+
+		// Act
+		var range = new ReadinessThrottle(Settings(baselineDays: 5, minimumBaselineDays: 2)).Evaluate(days, from, Today);
+
+		// Assert
+		range.Select(d => d.Date).ShouldBe(Enumerable.Range(0, 6).Select(i => from.AddDays(i)).ToList());
+		range.Select(d => d.Condition).ShouldBe(
+		[
+			ThrottleCondition.Unknown,
+			ThrottleCondition.Green,
+			ThrottleCondition.Unknown,
+			ThrottleCondition.Unknown,
+			ThrottleCondition.Green,
+			ThrottleCondition.Unknown,
+		]);
+	}
+
+	[Fact]
+	public void EvaluateShouldRejectMissingInputsAndAReversedRange()
 	{
 		// Arrange
 		var throttle = new ReadinessThrottle(new ThrottleSettings());
 
 		// Act / Assert
-		Should.Throw<ArgumentNullException>(() => throttle.Evaluate(null!));
+		Should.Throw<ArgumentNullException>(() => throttle.Evaluate(null!, Today, Today));
+		Should.Throw<ArgumentNullException>(() => new ReadinessThrottle(null!));
+		Should.Throw<ArgumentException>(() => throttle.Evaluate([], Today, Today.AddDays(-1)));
 	}
+
+	private static void Near(double? actual, double expected)
+	{
+		actual.ShouldNotBeNull();
+		actual.Value.ShouldBe(expected, 1e-9);
+	}
+
+	private static ThrottleDayDto Evaluate(IEnumerable<ThrottleDay> days, ThrottleSettings settings) =>
+		new ReadinessThrottle(settings).Evaluate(days, Today, Today).Single();
+
+	private static ThrottleSettings Settings(
+		int baselineDays = 5,
+		int minimumBaselineDays = 5,
+		int hrvAverageDays = 1,
+		double hrvSdMultiplier = 1,
+		int sleepAverageDays = 1,
+		int readinessAverageDays = 1,
+		int minimumSignals = 2) => new()
+		{
+			MinimumSignals = minimumSignals,
+			BaselineDays = baselineDays,
+			MinimumBaselineDays = minimumBaselineDays,
+			HrvAverageDays = hrvAverageDays,
+			HrvSdMultiplier = hrvSdMultiplier,
+			SleepAverageDays = sleepAverageDays,
+			ReadinessAverageDays = readinessAverageDays,
+		};
+
+	/// <summary>Builds consecutive days ending on <paramref name="end"/>; every array is aligned to the end and may be shorter or null.</summary>
+	private static List<ThrottleDay> Series(DateOnly end, double?[]? hrv = null, string?[]? status = null, double?[]? sleep = null, double?[]? readiness = null)
+	{
+		var length = new[] { hrv?.Length ?? 0, status?.Length ?? 0, sleep?.Length ?? 0, readiness?.Length ?? 0 }.Max();
+		var days = new List<ThrottleDay>();
+		for (var i = 0; i < length; i++)
+		{
+			var fromEnd = length - 1 - i;
+			days.Add(new ThrottleDay(end.AddDays(-fromEnd), At(hrv, fromEnd), AtStatus(status, fromEnd), At(sleep, fromEnd), At(readiness, fromEnd)));
+		}
+
+		return days;
+	}
+
+	private static double? At(double?[]? values, int fromEnd) => values is not null && fromEnd < values.Length ? values[values.Length - 1 - fromEnd] : null;
+
+	private static string? AtStatus(string?[]? values, int fromEnd) => values is not null && fromEnd < values.Length ? values[values.Length - 1 - fromEnd] : null;
 }

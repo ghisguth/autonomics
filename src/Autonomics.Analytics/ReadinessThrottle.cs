@@ -1,16 +1,26 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 using Autonomics.Models;
 
 namespace Autonomics.Analytics;
 
 /// <summary>
-/// The Readiness Throttle calculator. Bootstrap stub: it applies only the data-sufficiency rule; until the
-/// baseline-relative rules exist (task "Readiness Throttle engine", M1) every day is
-/// <see cref="ThrottleCondition.Unknown"/>. The call shape is the contract the API and the tests build on.
+/// The Readiness Throttle calculator (docs/architecture/ANALYTICS.md §8): for each day, HRV, sleep and readiness are judged against
+/// their own rolling baseline, and the condition is red when HRV fired or sleep and readiness both did. Every window ends on the
+/// judged day, inclusive; a day without a row or a null cell is skipped, never read as 0.
 /// </summary>
 public sealed class ReadinessThrottle
 {
+	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
+	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
+
+	/// <summary>A standard deviation needs two values, whatever the configured minimum says.</summary>
+	private const int LeastBaselineValues = 2;
+
+	private static readonly string[] LowStatuses = ["LOW", "UNBALANCED", "POOR"];
+
 	private readonly ThrottleSettings _settings;
 
 	/// <summary>Initializes a new instance of the <see cref="ReadinessThrottle"/> class.</summary>
@@ -21,29 +31,170 @@ public sealed class ReadinessThrottle
 		_settings = settings;
 	}
 
-	/// <summary>Returns whether a day has enough signals for a verdict.</summary>
-	/// <param name="inputs">The day's signals.</param>
-	/// <returns><see langword="true"/> when at least <see cref="ThrottleSettings.MinimumSignals"/> signals are present.</returns>
-	public bool HasEnoughData(ThrottleInputs inputs)
+	/// <summary>Evaluates every calendar day of an inclusive range.</summary>
+	/// <param name="days">
+	/// The wellness days available, in any order (a repeated date keeps the last); they should reach back <see cref="ThrottleSettings.BaselineDays"/>
+	/// days before <paramref name="from"/>, or the first days have a shorter baseline.
+	/// </param>
+	/// <param name="from">The first day.</param>
+	/// <param name="to">The last day, not before <paramref name="from"/>.</param>
+	/// <returns>One entry per day, ascending; a day without data is <see cref="ThrottleCondition.Unknown"/>.</returns>
+	public IReadOnlyList<ThrottleDayDto> Evaluate(IEnumerable<ThrottleDay> days, DateOnly from, DateOnly to)
 	{
-		ArgumentNullException.ThrowIfNull(inputs);
-		var present = (inputs.HrvSevenDayAverageMs.HasValue ? 1 : 0)
-			+ (inputs.SleepScoreThreeDayAverage.HasValue ? 1 : 0)
-			+ (inputs.ReadinessThreeDayAverage.HasValue ? 1 : 0);
-		return present >= _settings.MinimumSignals;
-	}
-
-	/// <summary>Evaluates one day.</summary>
-	/// <param name="inputs">The day's signals.</param>
-	/// <returns>The directive; <see cref="ThrottleCondition.Unknown"/> until the rules exist.</returns>
-	public ThrottleCondition Evaluate(ThrottleInputs inputs)
-	{
-		if (!HasEnoughData(inputs))
+		ArgumentNullException.ThrowIfNull(days);
+		if (to < from)
 		{
-			return ThrottleCondition.Unknown;
+			throw new ArgumentException("The range must not end before it starts.", nameof(to));
 		}
 
-		// The baseline-relative rules (docs/architecture/ANALYTICS.md §8) land with the M1 engine task.
-		return ThrottleCondition.Unknown;
+		var byDate = new Dictionary<DateOnly, ThrottleDay>();
+		foreach (var day in days)
+		{
+			byDate[day.Date] = day;
+		}
+
+		var result = new List<ThrottleDayDto>(to.DayNumber - from.DayNumber + 1);
+		for (var date = from; date <= to; date = date.AddDays(1))
+		{
+			result.Add(EvaluateDay(byDate, date));
+		}
+
+		return result;
+	}
+
+	private static List<double> Window(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly end, int length, Func<ThrottleDay, double?> cell)
+	{
+		var values = new List<double>(length);
+		for (var i = 0; i < length; i++)
+		{
+			if (byDate.TryGetValue(end.AddDays(-i), out var day) && cell(day) is { } value)
+			{
+				values.Add(value);
+			}
+		}
+
+		return values;
+	}
+
+	private static double? Mean(List<double> values) => values.Count == 0 ? null : values.Average();
+
+	private static double SampleStandardDeviation(List<double> values, double mean) => Math.Sqrt(values.Sum(v => (v - mean) * (v - mean)) / (values.Count - 1));
+
+	/// <summary>The percentile by linear interpolation between closest ranks, h = (n - 1) * p / 100 (numpy's default).</summary>
+	private static double Percentile(List<double> values, double percentile)
+	{
+		var sorted = values.Order().ToList();
+		var h = (sorted.Count - 1) * percentile / 100.0;
+		var low = (int)Math.Floor(h);
+		var high = Math.Min(low + 1, sorted.Count - 1);
+		return sorted[low] + ((h - low) * (sorted[high] - sorted[low]));
+	}
+
+	private static ThrottleVerdict Judge(bool evaluable, bool fired) => fired ? ThrottleVerdict.Fired : evaluable ? ThrottleVerdict.Clear : ThrottleVerdict.NoData;
+
+	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	{
+		var hrv = Hrv(byDate, date);
+		var sleep = Floor(byDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
+		var readiness = Floor(byDate, date, d => d.ReadinessScore, _settings.ReadinessAverageDays, _settings.ReadinessFloorPercentile, falling: true);
+
+		var evaluable = new[] { hrv, sleep, readiness }.Count(s => s.Verdict != ThrottleVerdict.NoData);
+		var condition = evaluable < _settings.MinimumSignals
+			? ThrottleCondition.Unknown
+			: hrv.Verdict == ThrottleVerdict.Fired || (sleep.Verdict == ThrottleVerdict.Fired && readiness.Verdict == ThrottleVerdict.Fired)
+				? ThrottleCondition.Red
+				: ThrottleCondition.Green;
+		var directive = condition switch
+		{
+			ThrottleCondition.Green => GreenDirective,
+			ThrottleCondition.Red => RedDirective,
+			ThrottleCondition.Unknown => null,
+			_ => null,
+		};
+
+		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness };
+	}
+
+	private bool HasBaseline(int count) => count >= Math.Max(_settings.MinimumBaselineDays, LeastBaselineValues);
+
+	private ThrottleSignalDto Hrv(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	{
+		var baseline = Window(byDate, date, _settings.BaselineDays, d => d.HrvLastNightMs);
+		var value = Mean(Window(byDate, date, _settings.HrvAverageDays, d => d.HrvLastNightMs));
+		double? mean = null;
+		double? threshold = null;
+		if (HasBaseline(baseline.Count))
+		{
+			mean = baseline.Average();
+			threshold = mean - (_settings.HrvSdMultiplier * SampleStandardDeviation(baseline, mean.Value));
+		}
+
+		var averageEvaluable = value is not null && threshold is not null;
+		var lowDays = LowStatusDays(byDate, date);
+		var fired = (averageEvaluable && value < threshold) || lowDays >= _settings.HrvStatusMinimumDays;
+		return new ThrottleSignalDto
+		{
+			Verdict = Judge(averageEvaluable, fired),
+			Value = value,
+			Baseline = mean,
+			Threshold = threshold,
+			BaselineCount = baseline.Count,
+			LowStatusDays = lowDays,
+		};
+	}
+
+	/// <summary>Counts the low statuses among the days of the status window that have one; <see langword="null"/> when none has (NONE and null are no status).</summary>
+	private int? LowStatusDays(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	{
+		var withStatus = 0;
+		var low = 0;
+		for (var i = 0; i < _settings.HrvStatusDays; i++)
+		{
+			if (!byDate.TryGetValue(date.AddDays(-i), out var day) || string.IsNullOrWhiteSpace(day.HrvStatus))
+			{
+				continue;
+			}
+
+			var status = day.HrvStatus.Trim();
+			if (string.Equals(status, "NONE", StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
+
+			withStatus++;
+			if (LowStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
+			{
+				low++;
+			}
+		}
+
+		return withStatus == 0 ? null : low;
+	}
+
+	private ThrottleSignalDto Floor(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date, Func<ThrottleDay, double?> cell, int averageDays, double percentile, bool falling)
+	{
+		var baseline = Window(byDate, date, _settings.BaselineDays, cell);
+		var value = Mean(Window(byDate, date, averageDays, cell));
+		var previous = falling ? Mean(Window(byDate, date.AddDays(-1), averageDays, cell)) : null;
+		double? mean = null;
+		double? threshold = null;
+		if (HasBaseline(baseline.Count))
+		{
+			mean = baseline.Average();
+			threshold = Percentile(baseline, percentile);
+		}
+
+		var evaluable = value is not null && threshold is not null;
+		var below = evaluable && value < threshold;
+		var fired = below && (!falling || value < previous);
+		return new ThrottleSignalDto
+		{
+			Verdict = Judge(evaluable, fired),
+			Value = value,
+			Baseline = mean,
+			Threshold = threshold,
+			BaselineCount = baseline.Count,
+			PreviousValue = previous,
+		};
 	}
 }

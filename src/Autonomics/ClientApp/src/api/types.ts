@@ -26,6 +26,12 @@ export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];
 export const SYNC_TRIGGERS = ["schedule", "manual", "catchUp"] as const;
 export type SyncTrigger = (typeof SYNC_TRIGGERS)[number];
 
+export const THROTTLE_CONDITIONS = ["unknown", "green", "red"] as const;
+export type ThrottleCondition = (typeof THROTTLE_CONDITIONS)[number];
+
+export const THROTTLE_VERDICTS = ["fired", "clear", "noData"] as const;
+export type ThrottleVerdict = (typeof THROTTLE_VERDICTS)[number];
+
 export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
@@ -51,6 +57,35 @@ export interface SyncRunDto {
 
 export interface ThrottleSettings {
 	minimumSignals: number;
+	baselineDays: number;
+	minimumBaselineDays: number;
+	hrvAverageDays: number;
+	hrvSdMultiplier: number;
+	hrvStatusDays: number;
+	hrvStatusMinimumDays: number;
+	sleepAverageDays: number;
+	sleepFloorPercentile: number;
+	readinessAverageDays: number;
+	readinessFloorPercentile: number;
+}
+
+export interface ThrottleSignalDto {
+	verdict: ThrottleVerdict;
+	value: number | null;
+	baseline: number | null;
+	threshold: number | null;
+	baselineCount: number;
+	previousValue: number | null;
+	lowStatusDays: number | null;
+}
+
+export interface ThrottleDayDto {
+	date: string;
+	condition: ThrottleCondition;
+	directive: string | null;
+	hrv: ThrottleSignalDto;
+	sleep: ThrottleSignalDto;
+	readiness: ThrottleSignalDto;
 }
 
 export interface RunClassificationRule {

@@ -9,6 +9,8 @@ import {
 	RUN_COMPARISON_VERDICTS,
 	SYNC_RUN_STATUSES,
 	SYNC_TRIGGERS,
+	THROTTLE_CONDITIONS,
+	THROTTLE_VERDICTS,
 	WORKOUT_TYPES,
 	type DependencyStatus,
 	type FitIndexKind,
@@ -39,7 +41,11 @@ import {
 	type SyncRunStatus,
 	type SyncTrigger,
 	type TargetSettings,
+	type ThrottleCondition,
+	type ThrottleDayDto,
 	type ThrottleSettings,
+	type ThrottleSignalDto,
+	type ThrottleVerdict,
 	type WorkoutType,
 	type Vo2RangeDto,
 	type WeeklyBodyDto,
@@ -71,47 +77,55 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 								? "SyncRunStatus"
 								: [T] extends [SyncTrigger]
 									? "SyncTrigger"
-									: [T] extends [WorkoutType]
-										? "WorkoutType"
-										: [T] extends [string]
-											? "string"
-											: [T] extends [number]
-												? "number"
-												: [T] extends [boolean]
-													? "boolean"
-													: [T] extends [ThrottleSettings]
-														? "ThrottleSettings"
-														: [T] extends [RunClassificationSettings]
-															? "RunClassificationSettings"
-															: [T] extends [TargetSettings]
-																? "TargetSettings"
-																: [T] extends [RunClassificationRule]
-																	? "RunClassificationRule"
-																	: [T] extends [Vo2RangeDto]
-																		? "Vo2RangeDto"
-																		: [T] extends [WeeklyWellnessDto]
-																			? "WeeklyWellnessDto"
-																			: [T] extends [WeeklyTrainingDto]
-																				? "WeeklyTrainingDto"
-																				: [T] extends [WeeklyBodyDto]
-																					? "WeeklyBodyDto"
-																					: [T] extends [WeeklyRollupDto]
-																						? "WeeklyRollupDto"
-																						: [T] extends [RunComparisonSessionDto]
-																							? "RunComparisonSessionDto"
-																							: [T] extends [RunComparisonDeltaDto]
-																								? "RunComparisonDeltaDto"
-																								: [T] extends [RunWorkoutGroupDto]
-																									? "RunWorkoutGroupDto"
-																									: [T] extends [StrengthSessionDto]
-																										? "StrengthSessionDto"
-																										: [T] extends [StrengthCellDto]
-																											? "StrengthCellDto"
-																											: [T] extends [StrengthExerciseDto]
-																												? "StrengthExerciseDto"
-																												: [T] extends [StrengthRoutineDto]
-																													? "StrengthRoutineDto"
-																													: never;
+									: [T] extends [ThrottleCondition]
+										? "ThrottleCondition"
+										: [T] extends [ThrottleVerdict]
+											? "ThrottleVerdict"
+											: [T] extends [WorkoutType]
+												? "WorkoutType"
+												: [T] extends [string]
+													? "string"
+													: [T] extends [number]
+														? "number"
+														: [T] extends [boolean]
+															? "boolean"
+															: [T] extends [ThrottleSettings]
+																? "ThrottleSettings"
+																: [T] extends [RunClassificationSettings]
+																	? "RunClassificationSettings"
+																	: [T] extends [TargetSettings]
+																		? "TargetSettings"
+																		: [T] extends [RunClassificationRule]
+																			? "RunClassificationRule"
+																			: [T] extends [Vo2RangeDto]
+																				? "Vo2RangeDto"
+																				: [T] extends [WeeklyWellnessDto]
+																					? "WeeklyWellnessDto"
+																					: [T] extends [WeeklyTrainingDto]
+																						? "WeeklyTrainingDto"
+																						: [T] extends [WeeklyBodyDto]
+																							? "WeeklyBodyDto"
+																							: [T] extends [WeeklyRollupDto]
+																								? "WeeklyRollupDto"
+																								: [T] extends [RunComparisonSessionDto]
+																									? "RunComparisonSessionDto"
+																									: [T] extends [RunComparisonDeltaDto]
+																										? "RunComparisonDeltaDto"
+																										: [T] extends [RunWorkoutGroupDto]
+																											? "RunWorkoutGroupDto"
+																											: [T] extends [StrengthSessionDto]
+																												? "StrengthSessionDto"
+																												: [T] extends [StrengthCellDto]
+																													? "StrengthCellDto"
+																													: [T] extends [StrengthExerciseDto]
+																														? "StrengthExerciseDto"
+																														: [T] extends [StrengthRoutineDto]
+																															? "StrengthRoutineDto"
+																															: [T] extends [ThrottleSignalDto]
+																																? "ThrottleSignalDto"
+																																: [T] extends [ThrottleDayDto]
+																																	? "ThrottleDayDto"
+																																	: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -126,6 +140,8 @@ const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 	RunComparisonVerdict: RUN_COMPARISON_VERDICTS,
 	SyncRunStatus: SYNC_RUN_STATUSES,
 	SyncTrigger: SYNC_TRIGGERS,
+	ThrottleCondition: THROTTLE_CONDITIONS,
+	ThrottleVerdict: THROTTLE_VERDICTS,
 	WorkoutType: WORKOUT_TYPES,
 };
 
@@ -149,7 +165,38 @@ const syncRunDto: Descriptor<SyncRunDto> = {
 	error: "string | null",
 };
 
-const throttleSettings: Descriptor<ThrottleSettings> = { minimumSignals: "number" };
+const throttleSettings: Descriptor<ThrottleSettings> = {
+	minimumSignals: "number",
+	baselineDays: "number",
+	minimumBaselineDays: "number",
+	hrvAverageDays: "number",
+	hrvSdMultiplier: "number",
+	hrvStatusDays: "number",
+	hrvStatusMinimumDays: "number",
+	sleepAverageDays: "number",
+	sleepFloorPercentile: "number",
+	readinessAverageDays: "number",
+	readinessFloorPercentile: "number",
+};
+
+const throttleSignalDto: Descriptor<ThrottleSignalDto> = {
+	verdict: "ThrottleVerdict",
+	value: "number | null",
+	baseline: "number | null",
+	threshold: "number | null",
+	baselineCount: "number",
+	previousValue: "number | null",
+	lowStatusDays: "number | null",
+};
+
+const throttleDayDto: Descriptor<ThrottleDayDto> = {
+	date: "string",
+	condition: "ThrottleCondition",
+	directive: "string | null",
+	hrv: "ThrottleSignalDto",
+	sleep: "ThrottleSignalDto",
+	readiness: "ThrottleSignalDto",
+};
 
 const runClassificationRule: Descriptor<RunClassificationRule> = {
 	name: "string",
@@ -457,7 +504,9 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	SummaryResponse: summaryResponse,
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
+	ThrottleDayDto: throttleDayDto,
 	ThrottleSettings: throttleSettings,
+	ThrottleSignalDto: throttleSignalDto,
 	Vo2RangeDto: vo2RangeDto,
 	WeeklyBodyDto: weeklyBodyDto,
 	WeeklyResponse: weeklyResponse,
