@@ -1,0 +1,34 @@
+Autonomics   batch B001 (M0) · 2/6 settled · base 50e700cd
+
+[~] B001  milestone M0, opened 2026-12-08T09:00+01:00
+      done         M0.1    Schema for daily rows
+      in-progress  M0.2    Seeder: import the archive into Postgres with before
+                           and after tables, see docs/PROJECT.md and
+                           tools/arg.py (F-12)  rejected x2
+      ready        M0.3    Blob store  [after M0.2]
+      ready        M0.4    Typo in the README  [after M0.2, M0.3]
+      blocked      M0.5    Restore check on prodserver
+      ready        M1.1    Weekly rollup  [after M0.3]
+
+scorecard B001
+  tasks done            1/6
+  rounds to close       max 2  mean 2.0
+  falsifier NO-GOs      2
+  wall clock (h)        M0.1=1.5
+
+[~] M0  Foundation
+      done         M0.1    Schema for daily rows
+      in-progress  M0.2    Seeder: import the archive into Postgres with before
+                           and after tables, see docs/PROJECT.md and
+                           tools/arg.py (F-12)  rejected x2
+      ready        M0.3    Blob store  [after M0.2]
+      ready        M0.4    Typo in the README  [after M0.2, M0.3]
+      blocked      M0.5    Restore check on prodserver
+[ ] M1  Analytics
+      ready        M1.1    Weekly rollup  [after M0.3]
+[ ] POOL M4  Backlog
+      NOT scheduled: a batch review proposes a row, the user approves
+      backlog      M4.1    Sleep stages
+      backlog      M4.2    A very long idea for the pool that is cut to one lin…
+
+order: make order

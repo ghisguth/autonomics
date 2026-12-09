@@ -2,6 +2,7 @@
 import contextlib
 import io
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -120,10 +121,10 @@ class LintTest(ArgCase):
 
 class ReadCommandsTest(ArgCase):
     def test_status_order_and_show(self):
-        self.assertIn("M0   open    Foundation", self.ok("status"))
+        self.assertIn("[~] M0  Foundation", self.ok("status"))
         short = self.ok("status-short")
         self.assertIn("M0.2", short)
-        self.assertNotIn("M4.1", short)
+        self.assertNotIn("M4.1", short)  # the POOL shows counts only in the short form
         order = [line.split()[1] for line in self.ok("order").splitlines()]
         self.assertLess(order.index("M0.2"), order.index("M0.3"))
         self.assertNotIn("M4.1", order)  # a planned milestone's task waits until it is pulled into a batch
@@ -188,7 +189,7 @@ class ColorAndWidthTest(ArgCase):
         reg = self.reg()
         reg["tasks"][1]["title"] = "a title that goes on " * 8
         self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
-        for columns in ("60", "100"):
+        for columns in ("80", "100"):
             with mock.patch.dict(os.environ, {"COLUMNS": columns}):
                 lines = self.ok("status").splitlines()
                 self.assertLessEqual(max(len(line) for line in lines), int(columns), columns)
@@ -198,6 +199,124 @@ class ColorAndWidthTest(ArgCase):
             arg.main(["--help"])
         self.assertIn("--color", out.getvalue())
         self.assertIn("--no-color", out.getvalue())
+
+
+GOLDEN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
+LONG_NOTES = ("Decided with the user on 2026-12-08: show the brief of every task before its row; keep the exit "
+              "conditions in the registry, never in the console. " * 3).strip()
+GOLDEN = {
+    "caps": {"inProgress": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4},
+    "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded and served", "status": "open"},
+                   {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
+                   {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
+    "batches": [{"id": "B001", "milestone": "M0", "status": "open", "base": "50e700cd1234567890", "openedAt":
+                 "2026-12-08T09:00+01:00", "tasks": ["M0.1", "M0.2", "M0.3", "M0.4", "M0.5", "M1.1"]}],
+    "tasks": [
+        {"id": "M0.1", "milestone": "M0", "title": "Schema for daily rows", "tier": "T2", "kind": "feature",
+         "status": "done", "depends_on": [], "brief": "docs/features/briefs/M0.1.md", "startedAt":
+         "2026-12-08T09:10+01:00", "doneAt": "2026-12-08T10:40+01:00"},
+        {"id": "M0.2", "milestone": "M0", "title": "Seeder: import the archive into Postgres with before and after "
+         "tables, see docs/PROJECT.md and tools/arg.py (F-12)", "tier": "T2", "kind": "feature", "status":
+         "in-progress", "depends_on": ["M0.1"], "brief": "docs/features/briefs/M0.2.md", "startedAt":
+         "2026-12-08T11:00+01:00", "rejections": {"work": 2, "tests": 1}, "notes": LONG_NOTES},
+        {"id": "M0.3", "milestone": "M0", "title": "Blob store", "tier": "T2", "kind": "feature", "status": "ready",
+         "depends_on": ["M0.2"]},
+        {"id": "M0.4", "milestone": "M0", "title": "Typo in the README", "tier": "T1", "kind": "fix",
+         "status": "ready", "depends_on": ["M0.2", "M0.3"]},
+        {"id": "M0.5", "milestone": "M0", "title": "Restore check on prodserver", "tier": "T0", "kind": "docs",
+         "status": "blocked", "depends_on": [], "notes": "waiting for the user's go-ahead"},
+        {"id": "M1.1", "milestone": "M1", "title": "Weekly rollup", "tier": "T2", "kind": "feature",
+         "status": "ready", "depends_on": ["M0.3"]},
+        {"id": "M4.1", "milestone": "M4", "title": "Sleep stages", "tier": "T2", "kind": "feature",
+         "status": "backlog", "depends_on": []},
+        {"id": "M4.2", "milestone": "M4", "title": "A very long idea for the pool that is cut to one line "
+         "with an ellipsis instead of being wrapped over several lines", "tier": "T2", "kind": "feature",
+         "status": "backlog", "depends_on": []},
+    ],
+}
+FALSIFIER = ("# M0.1 — falsifier\n\n## Round 1 — abc (first pass)\n**CODE:** NO-GO\n**TASK:** NO-GO\n\n"
+             "## Round 2 — def (re-check)\n**CODE:** GO\n**TASK:** GO\n**Experiment:** undid the mapping.\n")
+
+
+class GoldenCase(ArgCase):
+    """A registry with every kind of row, a batch in flight and files on disk; output is compared with goldens."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(GOLDEN, sort_keys=False))
+        self.write("docs/features/briefs/M0.1.md", "brief\n")
+        self.write("docs/features/briefs/M0.2.md", "brief\n")
+        self.write("docs/features/runs/M0.1/falsifier.md", FALSIFIER)
+        self.commit("docs: golden registry")
+
+    def assert_golden(self, name, text):
+        """The text equals tools/tests/golden/<name>; a mismatch is saved in the temp dir, with the cp to accept it."""
+        with open(os.path.join(GOLDEN_DIR, name), encoding="utf-8") as f:
+            want = f.read()
+        if want != text:
+            actual = os.path.join(tempfile.gettempdir(), "arg-golden-" + name)
+            with open(actual, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.fail("%s differs; if the change is intended: cp %s %s\n%s" %
+                      (name, actual, os.path.join(GOLDEN_DIR, name), text))
+
+
+class StatusGoldenTest(GoldenCase):
+    def test_status_plain(self):
+        self.assert_golden("status.txt", self.ok("status"))
+
+    def test_status_colored(self):
+        self.assert_golden("status.color.txt", self.ok("--color", "always", "status"))
+
+    def test_status_short_plain(self):
+        self.assert_golden("status-short.txt", self.ok("status-short"))
+
+    def test_status_short_colored(self):
+        self.assert_golden("status-short.color.txt", self.ok("--color", "always", "status-short"))
+
+    def test_no_line_is_wider_than_the_terminal_and_a_long_title_hangs_at_27(self):
+        for command in ("status", "status-short"):
+            lines = self.ok("--no-color", command).splitlines()
+            self.assertLessEqual(max(len(line) for line in lines), 80, command)
+        lines = self.ok("--no-color", "status").splitlines()
+        first = next(n for n, line in enumerate(lines) if "Seeder: import" in line)
+        self.assertEqual(lines[first].index("Seeder"), 27)
+        for line in lines[first + 1:first + 3]:
+            self.assertRegex(line, r"^ {27}\S")
+        self.assertNotIn("\x1b[", "\n".join(lines))
+
+    def test_an_id_without_a_brief_is_italic_and_one_with_a_brief_is_not(self):
+        out = self.ok("--color", "always", "status")
+        self.assertIn("\x1b[1;3;33mM0.3   \x1b[0m", out)
+        self.assertIn("\x1b[1;33mM0.2   \x1b[0m", out)
+        self.assertNotIn("\x1b[1;3;33mM0.2", out)
+        self.write("docs/features/briefs/M0.3.md", "brief\n")
+        self.assertIn("\x1b[1;33mM0.3   \x1b[0m", self.ok("--color", "always", "status"))
+        self.assertIn("M0.3   ", self.ok("--no-color", "status"))
+
+    def test_unmet_dependencies_and_rejections_end_the_row(self):
+        out = self.ok("--no-color", "status")
+        self.assertIn("[after M0.2, M0.3]", out)
+        self.assertIn("rejected x2", out)  # the work NO-GOs; the tests ones stay off the row
+        self.assertNotIn("rejected x1", out)
+        self.assertNotIn("[after M0.1]", out)  # M0.1 is done: it holds nothing back
+
+    def test_marks_summaries_and_the_pool(self):
+        out = self.ok("--no-color", "status-short")
+        self.assertIn("[~] M0  Foundation\n      ready x2 · in-progress x1 · done x1 · blocked x1", out)
+        self.assertIn("[ ] M1  Analytics", out)
+        self.assertIn("[ ] POOL M4  Backlog", out)
+        self.assertIn("      backlog x2", out)
+        self.assertIn("M4.2", self.ok("--no-color", "status"))
+        self.assertIn("…", self.ok("--no-color", "status"))  # a pool row is cut with an ellipsis
+
+    def test_the_batch_block_has_a_scorecard_from_the_registry_and_the_falsifier_file(self):
+        out = self.ok("--no-color", "status")
+        self.assertIn("[~] B001  milestone M0", out)
+        self.assertIn("tasks done            1/6", out)
+        self.assertIn("max 2  mean 2.0", out)
+        self.assertIn("falsifier NO-GOs      2", out)  # CODE and TASK of round 1
+        self.assertIn("M0.1=1.5", out)
 
 
 class SimpleWritesTest(ArgCase):

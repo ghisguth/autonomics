@@ -1,0 +1,34 @@
+[1;34mAutonomics[0m   batch [1;33mB001[0m ([1;33mM0[0m) · 2/6 settled · base 50e700cd
+
+[1;33m[~][0m [1mB001[0m  milestone M0, opened 2026-12-08T09:00+01:00
+      [32mdone        [0m [1;33mM0.1   [0m Schema for daily rows
+      [1;33min-progress [0m [1;33mM0.2   [0m Seeder: import the archive into Postgres with before
+                           and after tables, see [36mdocs/PROJECT.md[0m and
+                           [36mtools/arg.py[0m ([35mF-12[0m)  [1;31mrejected x2[0m
+      [36mready       [0m [1;3;33mM0.3   [0m Blob store  [after [1;33mM0.2[0m]
+      [36mready       [0m [1;3;33mM0.4   [0m Typo in the README  [after [1;33mM0.2[0m, [1;33mM0.3[0m]
+      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on prodserver
+      [36mready       [0m [1;3;33mM1.1   [0m Weekly rollup  [after [1;33mM0.3[0m]
+
+[1;35mscorecard B001[0m
+[36m  tasks done            [0m[1m1[0m/6
+[36m  rounds to close       [0mmax [1m2[0m  mean [1m2.0[0m
+[36m  falsifier NO-GOs      [0m[1m2[0m
+[36m  wall clock (h)        [0m[1;33mM0.1[0m=1.5
+
+[1;33m[~][0m [1mM0[0m  Foundation
+      [32mdone        [0m [1;33mM0.1   [0m Schema for daily rows
+      [1;33min-progress [0m [1;33mM0.2   [0m Seeder: import the archive into Postgres with before
+                           and after tables, see [36mdocs/PROJECT.md[0m and
+                           [36mtools/arg.py[0m ([35mF-12[0m)  [1;31mrejected x2[0m
+      [36mready       [0m [1;3;33mM0.3   [0m Blob store  [after [1;33mM0.2[0m]
+      [36mready       [0m [1;3;33mM0.4   [0m Typo in the README  [after [1;33mM0.2[0m, [1;33mM0.3[0m]
+      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on prodserver
+[31m[ ][0m [1mM1[0m  Analytics
+      [36mready       [0m [1;3;33mM1.1   [0m Weekly rollup  [after [1;33mM0.3[0m]
+[31m[ ][0m [1mPOOL[0m M4  Backlog
+      [2mNOT scheduled: a batch review proposes a row, the user approves[0m
+      [2mbacklog     [0m [1;3;33mM4.1   [0m Sleep stages
+      [2mbacklog     [0m [1;3;33mM4.2   [0m A very long idea for the pool that is cut to one lin…
+
+[2morder: make order[0m

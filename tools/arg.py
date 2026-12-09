@@ -380,43 +380,193 @@ def exit_lines(milestone, indent):
                                     subsequent_indent=indent + "      "))
 
 
-def milestone_lines(reg):
-    """One line per milestone with its task counts."""
-    lines = []
-    for m in reg["milestones"]:
-        tasks = [t for t in reg["tasks"] if t.get("milestone") == m["id"]]
-        mark = {"done": paint(Clr.GRN, "done   "), "open": paint(Clr.YEL, "open   ")}.get(m.get("status"),
-                                                                                  paint(Clr.DIM, "planned"))
-        lines.append("%-4s %s %s  (%s)" % (m["id"], mark, m.get("name", ""), counts(tasks)))
-    return lines
+HIGHLIGHT = re.compile(
+    r"(?P<rule>§\s*[0-9]+(?:\.[0-9]+)*[a-z]?(?:\s+rules?\s+\d+(?:[-,]\s*\d+)*)?|rules?\s+\d+(?:[-,]\s*\d+)*)"
+    r"|(?P<path>\b(?:tools|docs|src|db|deploy|resources|\.claude|\.agents|\.omp)/[A-Za-z0-9_./-]+(?::\d+)?\b"
+    r"|\b[A-Za-z0-9_.-]+\.(?:py|md|cs|sh|json|jsonl|yaml|yml|ts|tsx|sql)(?::\d+)?\b)"
+    r"|(?P<task>\bM\d+(?:\.\d+)?\b|\bB\d{3}\b)"
+    r"|(?P<dec>\bF-\d+\b)"
+    r"|(?P<num>(?<!\w)[+-]?\d+(?:\.\d+)?(?:pp\b|%))"
+    r"|(?P<rej>\brejected x\d+\b)"
+)
+ROW_INDENT = 27  # "      " + status (12) + " " + id (7) + " ": where a wrapped title continues
 
 
-def batch_lines(reg):
-    """The open batch and its tasks, or a note that none is open."""
+def highlight(text):
+    """The text with rules, paths, ids, decisions, signed numbers and 'rejected xN' colored (plain when off)."""
+    def paint_match(m):
+        kind = m.lastgroup
+        if kind == "num":
+            value = float(m.group("num").rstrip("p%"))
+            return paint(Clr.GRN if value > 0 else Clr.RED if value < 0 else Clr.BLU, m.group(0))
+        return paint({"rule": Clr.HBLU, "path": Clr.CYN, "task": Clr.BYEL, "dec": Clr.MAG, "rej": Clr.BRED}[kind],
+                     m.group(0))
+    return HIGHLIGHT.sub(paint_match, text) if Clr.RST else text
+
+
+def status_code(status):
+    """The color of a task status (plain for anything else)."""
+    return {"done": Clr.GRN, "in-progress": Clr.BYEL, "ready": Clr.CYN, "blocked": Clr.RED, "failed": Clr.RED,
+            "backlog": Clr.DIM, "cancelled": Clr.DIM}.get(status, Clr.RST)
+
+
+def status_cell(status, pad=12):
+    """A status word padded to a column, in its color."""
+    return paint(status_code(status), "%-*s" % (pad, status))
+
+
+def status_summary(tasks):
+    """'ready x3 · done x1': colored counts in status order (unknown statuses last), joined by a dim dot."""
+    found = [t.get("status") for t in tasks]
+    order = [s for s in TASK_STATUSES if s in found] + sorted({s for s in found if s not in TASK_STATUSES}, key=str)
+    return paint(Clr.DIM, " · ").join(paint(status_code(s), "%s x%d" % (s, found.count(s))) for s in order)
+
+
+def on_disk(repo, task, field, conventional):
+    """A task's file: the registered path when it exists, else the conventional path when that exists, else None."""
+    registered = task.get(field)
+    if registered and exists(repo, registered):
+        return registered
+    return conventional if exists(repo, conventional) else None
+
+
+def brief_on_disk(repo, task):
+    """The brief's repository path (registered by start, or already written and waiting for it), or None."""
+    return on_disk(repo, task, "brief", brief_path(task["id"]))
+
+
+def id_cell(repo, task):
+    """A task id padded to 7, bold yellow; italic while no brief is on disk (the architect still owes one)."""
+    return paint(Clr.BYEL if brief_on_disk(repo, task) else Clr.BYIT, "%-7s" % task["id"])
+
+
+def row_lines(repo, reg, task):
+    """A status row: status, id, then the title with 'rejected xN' and '[after ...]', wrapped under the title."""
+    rejected = int((task.get("rejections") or {}).get("work") or 0)
+    waits = unmet(reg, task) if task.get("status") not in TERMINAL else []
+    text = "%s%s%s" % (task.get("title") or "", "  rejected x%d" % rejected if rejected else "",
+                       "  [after %s]" % ", ".join(waits) if waits else "")
+    wrapped = textwrap.wrap(text, width=max(40, terminal_width() - ROW_INDENT), break_long_words=False,
+                            break_on_hyphens=False) or [""]
+    lines = ["      %s %s %s" % (status_cell(task.get("status")), id_cell(repo, task), highlight(wrapped[0]))]
+    return lines + [" " * ROW_INDENT + highlight(line) for line in wrapped[1:]]
+
+
+def milestone_mark(milestone):
+    """[x] done, [~] the open milestone, [ ] planned."""
+    return {"done": paint(Clr.BGRN, "[x]"), "open": paint(Clr.BYEL, "[~]")}.get(milestone.get("status"),
+                                                                              paint(Clr.RED, "[ ]"))
+
+
+def batch_line(reg):
+    """The one-line batch description under the title of status and next."""
     batch = open_batch(reg)
     if batch is None:
         closed = [b for b in reg["batches"] if b.get("status") == "closed"]
-        last = (" (last: %s, %s)" % (closed[-1]["id"], closed[-1].get("verdict"))) if closed else ""
-        return ["no open batch%s" % last]
+        return "no open batch%s" % (" (last: %s, %s)" % (closed[-1]["id"], closed[-1].get("verdict")) if closed else "")
     rows = {t["id"]: t for t in reg["tasks"]}
-    lines = ["batch %s (%s) opened %s, base %s" % (batch["id"], batch.get("milestone"), batch.get("openedAt"),
-                                                   str(batch.get("base"))[:8])]
-    return lines + [task_line(rows[i]) for i in batch.get("tasks") or [] if i in rows]
+    ids = [i for i in batch.get("tasks") or [] if i in rows]
+    return "batch %s (%s) · %d/%d settled · base %s" % (batch["id"], batch.get("milestone"),
+                                                       sum(rows[i].get("status") in SETTLED for i in ids), len(ids),
+                                                       str(batch.get("base"))[:8])
+
+
+def hours_between(start, end):
+    """Hours from one ISO 8601 stamp to another, or None when either is missing or unreadable."""
+    try:
+        span = datetime.datetime.fromisoformat(str(end)) - datetime.datetime.fromisoformat(str(start))
+        return span.total_seconds() / 3600
+    except ValueError:
+        return None
+
+
+def scorecard_label(text):
+    """A scorecard row's label, cyan, padded."""
+    return paint(Clr.CYN, "  %-22s" % text)
+
+
+def scorecard_lines(repo, batch, tasks):
+    """The open batch's numbers: tasks done, falsifier rounds to close, NO-GOs, wall clock per done task."""
+    counted = [t for t in tasks if t.get("status") != "backlog"]
+    done = [t for t in counted if t.get("status") == "done"]
+    found = [falsifier_rounds(repo, t["id"]) for t in counted]
+    rounds = [r for r, _ in found if r]
+    clocks = [(t["id"], hours_between(t.get("startedAt"), t.get("doneAt"))) for t in done]
+    round_text = paint(Clr.DIM, "— (no falsifier round yet)")
+    if rounds:
+        round_text = "max %s  mean %s" % (paint(Clr.BLD, str(max(rounds))),
+                                          paint(Clr.BLD, "%.1f" % (sum(rounds) / len(rounds))))
+    clock_text = paint(Clr.DIM, "— (no done task carries startedAt/doneAt)")
+    if any(hours is not None for _, hours in clocks):
+        clock_text = "  ".join("%s=%s" % (paint(Clr.BYEL, i), "%.1f" % h if h is not None else "—") for i, h in clocks)
+    return [paint(Clr.BMAG, "scorecard %s" % batch["id"]),
+            scorecard_label("tasks done") + "%s/%d" % (paint(Clr.BLD, str(len(done))), len(counted)),
+            scorecard_label("rounds to close") + round_text,
+            scorecard_label("falsifier NO-GOs") + paint(Clr.BLD, str(sum(n for _, n in found))),
+            scorecard_label("wall clock (h)") + clock_text]
+
+
+def batch_block(repo, reg, batch, short):
+    """[~] B001 with its tasks (all of them, in run order) and the scorecard."""
+    rows = {t["id"]: t for t in reg["tasks"]}
+    tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
+    lines = ["%s %s  milestone %s, opened %s" % (paint(Clr.BYEL, "[~]"), paint(Clr.BLD, batch["id"]),
+                                                  batch.get("milestone"), batch.get("openedAt"))]
+    if short:
+        lines += ["      " + (status_summary(tasks) or paint(Clr.DIM, "no tasks")), ""]
+    for task in tasks:
+        lines += row_lines(repo, reg, task)
+    return lines + ["", *scorecard_lines(repo, batch, tasks), ""]
+
+
+def milestone_blocks(repo, reg, short):
+    """A mark line per milestone (M4 is the POOL) with its rows; short: a summary, and rows for the open one only."""
+    lines = []
+    for m in reg["milestones"]:
+        if m["id"] == BACKLOG_MILESTONE:
+            continue
+        tasks = [t for t in reg["tasks"] if t.get("milestone") == m["id"]]
+        lines.append("%s %s  %s" % (milestone_mark(m), paint(Clr.BLD, m["id"]), m.get("name", "")))
+        if short:
+            lines += ["      " + (status_summary(tasks) or paint(Clr.DIM, "no tasks")), ""]
+        if not short or m.get("status") == "open":
+            lines += [line for t in tasks for line in row_lines(repo, reg, t)]
+    return lines
+
+
+def pool_block(repo, reg, short):
+    """M4 last: candidates no batch owns, rows cut to one line each (short: only the counts)."""
+    milestone = milestone_of(reg, BACKLOG_MILESTONE)
+    tasks = [t for t in reg["tasks"] if t.get("milestone") == BACKLOG_MILESTONE]
+    if milestone is None and not tasks:
+        return []
+    note = "NOT scheduled: a batch review proposes a row, the user approves"
+    lines = ["%s %s %s  %s" % (paint(Clr.RED, "[ ]"), paint(Clr.BLD, "POOL"), BACKLOG_MILESTONE,
+                              (milestone or {}).get("name", "")), *wrapped(paint(Clr.DIM, note), "      ")]
+    if short:
+        return lines + ["      " + (status_summary(tasks) or paint(Clr.DIM, "empty"))]
+    room = max(40, terminal_width() - ROW_INDENT)
+    for task in tasks:
+        title = " ".join(str(task.get("title")).split())
+        cut = "%s…" % title[:room - 1] if len(title) > room else title
+        lines.append("      %s %s %s" % (status_cell(task.get("status")), id_cell(repo, task), highlight(cut)))
+    return lines
+
+
+def wrapped(text, indent, first=None):
+    """The text wrapped to the terminal width under an indent (the first line may start elsewhere)."""
+    return textwrap.wrap(text, terminal_width(), initial_indent=indent if first is None else first,
+                         subsequent_indent=indent, break_long_words=False, break_on_hyphens=False)
 
 
 def cmd_status(repo, args):
     """arg.py status and status-short."""
     reg = load(repo)
-    out = [paint(Clr.BLD, "Milestones")] + milestone_lines(reg) + ["", paint(Clr.BLD, "Batch")] + batch_lines(reg)
-    current = current_milestone(reg)
-    for m in reg["milestones"]:
-        if args.short and m is not current:
-            continue
-        tasks = sorted((t for t in reg["tasks"] if t.get("milestone") == m["id"]), key=lambda t: id_key(t["id"]))
-        if args.short:
-            tasks = [t for t in tasks if t.get("status") not in TERMINAL]
-        out += ["", paint(Clr.BLD, "%s %s" % (m["id"], m.get("name", ""))), exit_lines(m, "  ")]
-        out += [task_line(t) for t in tasks] or ["  (nothing open)"]
+    batch = open_batch(reg)
+    out = ["%s   %s" % (paint(Clr.BBLU, "Autonomics"), highlight(batch_line(reg))), ""]
+    out += batch_block(repo, reg, batch, args.short) if batch else []
+    out += milestone_blocks(repo, reg, args.short) + pool_block(repo, reg, args.short)
+    out += ["", paint(Clr.DIM, "order: make order")]
     sys.stdout.write("\n".join(out) + "\n")
     return 0
 
