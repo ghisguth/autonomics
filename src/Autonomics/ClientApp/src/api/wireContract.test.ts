@@ -20,6 +20,7 @@ import {
 	type RunClassificationRule,
 	type RunClassificationSettings,
 	type SettingsDto,
+	type SummaryResponse,
 	type StatusResponse,
 	type SyncRunDto,
 	type SyncRunStatus,
@@ -27,6 +28,12 @@ import {
 	type TargetSettings,
 	type ThrottleSettings,
 	type WorkoutType,
+	type Vo2RangeDto,
+	type WeeklyBodyDto,
+	type WeeklyResponse,
+	type WeeklyRollupDto,
+	type WeeklyTrainingDto,
+	type WeeklyWellnessDto,
 } from "./types";
 import wireContract from "./wireContract.json";
 
@@ -63,7 +70,17 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 														? "TargetSettings"
 														: [T] extends [RunClassificationRule]
 															? "RunClassificationRule"
-															: never;
+															: [T] extends [Vo2RangeDto]
+																? "Vo2RangeDto"
+																: [T] extends [WeeklyWellnessDto]
+																	? "WeeklyWellnessDto"
+																	: [T] extends [WeeklyTrainingDto]
+																		? "WeeklyTrainingDto"
+																		: [T] extends [WeeklyBodyDto]
+																			? "WeeklyBodyDto"
+																			: [T] extends [WeeklyRollupDto]
+																				? "WeeklyRollupDto"
+																				: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -183,6 +200,107 @@ const fitIndexUploadResponse: Descriptor<FitIndexUploadResponse> = {
 	bodyMeasurementRows: "number",
 };
 
+const vo2RangeDto: Descriptor<Vo2RangeDto> = {
+	first: "number | null",
+	firstDate: "string | null",
+	latest: "number | null",
+	latestDate: "string | null",
+	change: "number | null",
+};
+
+const summaryResponse: Descriptor<SummaryResponse> = {
+	from: "string",
+	to: "string",
+	days: "number",
+	daysWithData: "number",
+	vo2Max: "Vo2RangeDto",
+	hrvLastNightMsAvg: "number | null",
+	restingHrBpmAvg: "number | null",
+	sleepScoreAvg: "number | null",
+	readinessScoreAvg: "number | null",
+	stressAvg: "number | null",
+	runSessions: "number",
+	runDistanceKm: "number",
+	runTimeS: "number",
+	strengthSessions: "number",
+	swimSessions: "number",
+	totalLoad: "number",
+};
+
+const weeklyWellnessDto: Descriptor<WeeklyWellnessDto> = {
+	restingHrBpm: "number | null",
+	hrvLastNightMs: "number | null",
+	stressAvg: "number | null",
+	sleepScore: "number | null",
+	readinessScore: "number | null",
+	bodyBatteryCharged: "number | null",
+	bodyBatteryDrained: "number | null",
+	loadAerobicLow: "number | null",
+	loadAerobicHigh: "number | null",
+	loadAnaerobic: "number | null",
+	steps: "number | null",
+	activeKcal: "number | null",
+	vigorousMinutes: "number | null",
+	sleepS: "number | null",
+	vo2Max: "number | null",
+};
+
+const weeklyTrainingDto: Descriptor<WeeklyTrainingDto> = {
+	runSessions: "number",
+	runDistanceKm: "number",
+	runTimeS: "number",
+	strengthSessions: "number",
+	swimSessions: "number",
+	swimDistanceM: "number",
+	totalLoad: "number",
+};
+
+const weeklyBodyDto: Descriptor<WeeklyBodyDto> = {
+	weightKg: "number | null",
+	bmi: "number | null",
+	bodyFatPercent: "number | null",
+	fatFreeKg: "number | null",
+	subcutaneousFatPercent: "number | null",
+	visceralFat: "number | null",
+	bodyWaterPercent: "number | null",
+	skeletalMusclePercent: "number | null",
+	muscleMassKg: "number | null",
+	boneMassKg: "number | null",
+	proteinPercent: "number | null",
+	bmrKcal: "number | null",
+	metabolicAge: "number | null",
+	neckCm: "number | null",
+	shoulderCm: "number | null",
+	chestCm: "number | null",
+	waistCm: "number | null",
+	abdomenCm: "number | null",
+	hipCm: "number | null",
+	bicepsLeftCm: "number | null",
+	bicepsRightCm: "number | null",
+	thighLeftCm: "number | null",
+	thighRightCm: "number | null",
+	calfLeftCm: "number | null",
+	calfRightCm: "number | null",
+	waistHipRatio: "number | null",
+};
+
+const weeklyRollupDto: Descriptor<WeeklyRollupDto> = {
+	weekStart: "string",
+	from: "string",
+	to: "string",
+	days: "number",
+	daysWithData: "number",
+	wellness: "WeeklyWellnessDto",
+	training: "WeeklyTrainingDto",
+	body: "WeeklyBodyDto",
+};
+
+const weeklyResponse: Descriptor<WeeklyResponse> = {
+	from: "string",
+	to: "string",
+	weeks: "WeeklyRollupDto[]",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
 	FitIndexUploadResponse: fitIndexUploadResponse,
 	HrZoneProfileDto: hrZoneProfileDto,
@@ -193,9 +311,16 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	RunClassificationSettings: runClassificationSettings,
 	SettingsDto: settingsDto,
 	StatusResponse: statusResponse,
+	SummaryResponse: summaryResponse,
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
 	ThrottleSettings: throttleSettings,
+	Vo2RangeDto: vo2RangeDto,
+	WeeklyBodyDto: weeklyBodyDto,
+	WeeklyResponse: weeklyResponse,
+	WeeklyRollupDto: weeklyRollupDto,
+	WeeklyTrainingDto: weeklyTrainingDto,
+	WeeklyWellnessDto: weeklyWellnessDto,
 };
 
 describe("wire contract", () => {
