@@ -1,0 +1,253 @@
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+
+using Microsoft.Extensions.Time.Testing;
+
+using Npgsql;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.Seeder.ComponentTests;
+
+public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisposable
+{
+	private readonly ArchiveBuilder _archive = new();
+	private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
+	private readonly List<string> _targets = [];
+
+	[Fact]
+	public async Task SyncShouldWriteAFixedPointThatSeedsBackToTheSameFilesAsync()
+	{
+		// Arrange: archive A with the awkward content, loaded into the first pair of databases.
+		AddRoundTripContent();
+		var treeA = Tree(_archive.Root);
+		treeA.Count.ShouldBe(16);
+		var (main1, blobs1) = await NewDatabasesAsync();
+		(await SeedRun.ExecuteCommandAsync("seed", main1, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs1, _archive.Root, _time)).ExitCode.ShouldBe(0);
+
+		// Act: sync into empty B, seed B into new databases, sync into empty C.
+		var b = NewTarget();
+		var syncB = await SyncAsync("sync", main1, b);
+		var blobSyncB = await SyncAsync("blobs-sync", blobs1, b);
+		var (main2, blobs2) = await NewDatabasesAsync();
+		(await SeedRun.ExecuteCommandAsync("seed", main2, b, _time)).ExitCode.ShouldBe(0);
+		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs2, b, _time)).ExitCode.ShouldBe(0);
+		var c = NewTarget();
+		await SyncAsync("sync", main2, c);
+		await SyncAsync("blobs-sync", blobs2, c);
+		var again = await SyncAsync("sync", main2, c);
+		var blobAgain = await SyncAsync("blobs-sync", blobs2, c);
+
+		// Assert: both trees are non-empty and byte-identical; nothing is rewritten.
+		syncB.ExitCode.ShouldBe(0, syncB.Output);
+		blobSyncB.ExitCode.ShouldBe(0, blobSyncB.Output);
+		syncB.Row("garmin_daily_raw").ShouldBe([5, 5, 0]);
+		syncB.Row("garmin_activity_raw").ShouldBe([3, 3, 0]);
+		syncB.Row("garmin_profile_raw").ShouldBe([2, 2, 0]);
+		syncB.Row("fitindex_uploads").ShouldBe([4, 4, 0]);
+		blobSyncB.Row("activity_fit_blobs").ShouldBe([2, 2, 0]);
+		var treeB = Tree(b);
+		treeB.Count.ShouldBe(16);
+		var treeC = Tree(c);
+		treeC.Keys.Order(StringComparer.Ordinal).ShouldBe(treeB.Keys.Order(StringComparer.Ordinal));
+		foreach (var (path, bytes) in treeB)
+		{
+			treeC[path].ShouldBe(bytes, path);
+		}
+
+		again.Row("garmin_daily_raw").ShouldBe([5, 0, 5]);
+		again.Row("fitindex_uploads").ShouldBe([4, 0, 4]);
+		blobAgain.Row("activity_fit_blobs").ShouldBe([2, 0, 2]);
+		foreach (var zip in treeA.Where(t => t.Key.EndsWith(".zip", StringComparison.Ordinal)))
+		{
+			treeB[zip.Key].ShouldBe(zip.Value, zip.Key);
+		}
+
+		var csvA = treeA.Where(t => t.Key.StartsWith("fitindex/", StringComparison.Ordinal)).Select(t => Convert.ToHexString(t.Value)).Order(StringComparer.Ordinal);
+		var csvB = treeB.Where(t => t.Key.StartsWith("fitindex/", StringComparison.Ordinal)).Select(t => Convert.ToHexString(t.Value)).Order(StringComparer.Ordinal);
+		csvB.ShouldBe(csvA);
+	}
+
+	[Fact]
+	public async Task SyncShouldWriteTheCanonicalJsonFormatAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var target = NewTarget();
+
+		// Act
+		var run = await SyncAsync("sync", main, target);
+
+		// Assert: the exact bytes, so a changed indent, key order or newline fails here.
+		run.ExitCode.ShouldBe(0, run.Output);
+		(await File.ReadAllTextAsync(Path.Combine(target, "garmin", "metrics", "sleep", "2026-01-01.json"), TestContext.Current.CancellationToken))
+			.ShouldBe("{\n    \"score\": 80,\n    \"stages\": [\n        1,\n        2,\n        3\n    ]\n}\n");
+	}
+
+	[Fact]
+	public async Task SyncShouldNotWriteAFitIndexFileWhoseBytesTheArchiveAlreadyHoldsAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var before = Tree(_archive.Root).Keys.Order(StringComparer.Ordinal).ToList();
+		var empty = NewTarget();
+
+		// Act
+		var back = await SyncAsync("sync", main, _archive.Root);
+		var fresh = await SyncAsync("sync", main, empty);
+
+		// Assert: the originals keep their names in A; an empty directory gets the neutral names.
+		back.ExitCode.ShouldBe(0, back.Output);
+		back.Row("fitindex_uploads").ShouldBe([2, 0, 2]);
+		Tree(_archive.Root).Keys.Order(StringComparer.Ordinal).ToList().Where(k => k.StartsWith("fitindex/", StringComparison.Ordinal))
+			.ShouldBe(before.Where(k => k.StartsWith("fitindex/", StringComparison.Ordinal)));
+		Directory.GetFiles(Path.Combine(_archive.Root, "fitindex"), "scale-*.csv").ShouldBeEmpty();
+		fresh.Row("fitindex_uploads").ShouldBe([2, 2, 0]);
+		Directory.GetFiles(Path.Combine(empty, "fitindex")).Select(Path.GetFileName)
+			.ShouldAllBe(n => NeutralName().IsMatch(n!));
+		Directory.GetFiles(Path.Combine(empty, "fitindex")).Length.ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task SyncDryRunShouldReportTheCountsAndCreateNothingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var target = NewTarget();
+		Directory.Delete(target);
+
+		// Act
+		var run = await SyncAsync("sync", main, target, "--dry-run");
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe([3, 3, 0]);
+		run.Output.ShouldContain("Nothing was written.");
+		Directory.Exists(target).ShouldBeFalse();
+	}
+
+	[Fact]
+	public async Task SyncShouldRefuseARowWhoseFileWouldNotSeedBackAndWriteNothingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (-5, '{}', '2026-01-01', now(), 'sync')");
+		var target = NewTarget();
+
+		// Act
+		var run = await SyncAsync("sync", main, target);
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain("-5");
+		run.Output.ShouldContain("Nothing was written.");
+		Directory.GetFileSystemEntries(target).ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task SyncShouldCreateTheArchiveRootWhenItIsMissingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var target = NewTarget();
+		Directory.Delete(target);
+
+		// Act
+		var run = await SyncAsync("sync", main, target);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		Tree(target).Count.ShouldBe(9);
+	}
+
+	[Fact]
+	public async Task SyncShouldFailWithAConnectionErrorWhenThereIsNoDatabaseAsync()
+	{
+		// passes-at-base: the stub also exits 1; this pins the contract of the real command against an unreachable database.
+		// Act
+		var run = await SyncAsync("sync", "Host=localhost;Port=1;Timeout=2", NewTarget());
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+	}
+
+	public void Dispose()
+	{
+		_archive.Dispose();
+		foreach (var target in _targets.Where(Directory.Exists))
+		{
+			Directory.Delete(target, recursive: true);
+		}
+	}
+
+	private static Dictionary<string, byte[]> Tree(string root) =>
+		Directory.Exists(root)
+			? Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+				.ToDictionary(p => Path.GetRelativePath(root, p).Replace('\\', '/'), File.ReadAllBytes, StringComparer.Ordinal)
+			: [];
+
+	private static async Task ExecuteAsync(string connection, string sql)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand(sql, source);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	[GeneratedRegex(@"^(scale|tape)-[0-9a-f]{12}\.csv$")]
+	private static partial Regex NeutralName();
+
+	private async Task<(string Main, string Blobs)> NewDatabasesAsync() => (await postgres.CreateDatabaseAsync(), await postgres.CreateBlobDatabaseAsync());
+
+	private string NewTarget()
+	{
+		var path = Path.Combine(Path.GetTempPath(), "autonomics-tests", $"sync-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(path);
+		_targets.Add(path);
+		return path;
+	}
+
+	private Task<SeedRun> SyncAsync(string command, string connection, string target, params string[] extra) =>
+		SeedRun.ExecuteCommandAsync(command, connection, target, _time, extra);
+
+	/// <summary>Adds the content jsonb and the byte-exact tables have to round-trip, on top of the small valid archive.</summary>
+	private void AddRoundTripContent()
+	{
+		_archive.WithValidContent();
+		var steps = "{\"zeta\": 1, \"a\": 2, \"a_rather_longer_key_name\": {\"price\": 1.50, \"e\": 1e2, \"n\": -0, \"p\": 0.1, \"big\": 123456789012345678},"
+			+ " \"s\": \"é 😀 \\\" \\t <&>\", \"o\": {}, \"l\": []}";
+		_archive.Write("garmin/metrics/steps/2026-01-03.json", steps);
+		_archive.Write("garmin/metrics/stress/2026-01-03.json", "[1, [], {}, \"x\"]");
+		AddZip(41, "first");
+		_archive.WriteBytes("fitindex/invented-scale-crlf.csv", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes($"{ArchiveBuilder.ScaleHeader}\r\n01/06/2026, 07:00:00,81.5,24.0,12.5\r\n")]);
+		_archive.WriteBytes("fitindex/invented-tape-nobom.csv", Encoding.UTF8.GetBytes($"{ArchiveBuilder.TapeHeader}\r\n01/06/2026, 07:00:00,38.5,121.0,101.0\r\n"));
+	}
+
+	private void AddZip(long id, string content)
+	{
+		using var stream = new MemoryStream();
+		using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+		{
+			var entry = zip.CreateEntry($"{id}.fit");
+			using var writer = new StreamWriter(entry.Open());
+			writer.Write(content);
+		}
+
+		_archive.WriteBytes($"garmin/activities/{id}.zip", stream.ToArray());
+		_archive.Write($"garmin/activities/{id}_meta.json", $$"""{"activityId": {{id}}, "startTimeLocal": "2026-01-07 06:00:00"}""");
+	}
+}

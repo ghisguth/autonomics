@@ -44,19 +44,6 @@ public sealed class SeederHostComponentTests
 		exitCode.ShouldBe(1);
 	}
 
-	[Fact]
-	public async Task SyncShouldFailUntilItIsImplementedAsync()
-	{
-		// Arrange: the real sync command, which must not pretend to succeed.
-		var builder = SeederHostBuilderFactory.Create(["sync"]);
-
-		// Act
-		var exitCode = await RunAsync(builder);
-
-		// Assert
-		exitCode.ShouldBe(1);
-	}
-
 	private static async Task<int> RunAsync(HostApplicationBuilder builder, TextWriter? output = null)
 	{
 		builder.Services.RemoveAll<IRichConsole>();
