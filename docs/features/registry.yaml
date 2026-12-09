@@ -297,3 +297,94 @@ tasks:
   depends_on: [M1.8, M1.9, M1.10, M1.11]
   notes: F-112. Compares API numbers with the POC report's metrics; every difference listed with its explanation (POC
     bug or deliberate change). Needed for the M1 exit.
+- id: M2.1
+  milestone: M2
+  title: 'Garmin login spike: plain-HTTP C# login vs a login sidecar'
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: [M0.2]
+  notes: 'GARMIN.md: garminconnect 0.3.3 logs in through five strategies, two with browser TLS fingerprints .NET cannot
+    fake. The spike is run ONCE by the user against the real service (agents never call Garmin); the outcome decides M2.3''s
+    design. Decision for the user.'
+- id: M2.2
+  milestone: M2
+  title: 'MockGarmin: SSO, OAuth, MFA, Connect endpoints and FIT downloads'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.8, M2.1]
+  notes: F-201. Serves the scrubbed samples; scriptable failures (expired token, MFA required, 429, 5xx) for tests.
+- id: M2.3
+  milestone: M2
+  title: 'Garmin auth: SSO + MFA + OAuth1 -> OAuth2 (per the spike''s decision)'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M2.1, M2.2]
+  notes: F-202. Against MockGarmin only; status machine Connected | Expired | MfaPending | Failed.
+- id: M2.4
+  milestone: M2
+  title: Data Protection key storage and its backup coverage
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: [M0.9]
+  notes: 'Decision for the user in the brief: keys in a Secret/PV or in the database; either way covered by backups and
+    the restore drill.'
+- id: M2.5
+  milestone: M2
+  title: Encrypted garmin_auth_state and the auth status machine
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M2.3, M2.4]
+  notes: F-202. Tokens encrypted at rest with Data Protection; one row; status transitions tested.
+- id: M2.6
+  milestone: M2
+  title: 'Garmin Connect client: 20 daily endpoints, activity list, FIT download, profile'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M2.2, M2.5]
+  notes: F-203. Endpoint list from GARMIN.md (export_garmin.py); against MockGarmin.
+- id: M2.7
+  milestone: M2
+  title: 'Sync service: rolling window, incremental activities, sync_runs, short-circuit'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.3, M1.6, M2.6]
+  notes: F-204. Writes raw verbatim then re-projects; short-circuits when auth is not Connected; TimeProvider.
+- id: M2.8
+  milestone: M2
+  title: Auth API, re-auth banner, login + MFA modal and Sync now
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.12, M2.5, M2.7]
+  notes: F-205. The M1.12 status bar gets the real auth status.
+- id: M2.9
+  milestone: M2
+  title: CronJobs call the real internal sync (locally against MockGarmin)
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: [M2.7]
+  notes: Replaces the stub endpoint body; the e2e suite drives a sync against the in-cluster mock.
+- id: M2.10
+  milestone: M2
+  title: Full reprocess from raw tables and FIT blobs
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.3, M1.4, M1.6]
+  notes: F-206. POST /api/reprocess rebuilds every projection to identical rows (a test compares before/after).
+- id: M2.11
+  milestone: M2
+  title: 'Live verification on prodserver: a week of scheduled syncs, expiry and re-auth'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: [M2.8, M2.9, M2.10]
+  notes: Needs the user's go-ahead and the user's own Garmin login. Evidence for the M2 exit in the report.
