@@ -150,6 +150,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T05:11-08:00
   brief: docs/features/briefs/M0.7.md
+  rejections: {tests: 1}
 - id: M0.8
   milestone: M0
   title: Scrubbed samples under resources/samples/ and a PII check on committed data
