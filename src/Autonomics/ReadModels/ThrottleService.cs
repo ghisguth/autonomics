@@ -36,7 +36,8 @@ public sealed class ThrottleService
 	{
 		var settings = (await _settingsStore.GetAsync(cancellationToken).ConfigureAwait(false)).Throttle;
 
-		// The previous day's readiness average starts one day earlier than the baseline window of the first day.
+		// The first day's baseline window starts baselineDays - 1 days back and its previous-day readiness average ends a day earlier
+		// still inside it; reading baselineDays days back covers both.
 		var first = from.AddDays(-settings.BaselineDays);
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var days = await context.DailyWellness.AsNoTracking()

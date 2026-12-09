@@ -168,6 +168,10 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	[InlineData("history", "from=2026-03-1&to=2026-03-09", "from")]
 	[InlineData("history", "from=2000-01-01&to=2026-03-09", "to")]
 	[InlineData("", "date=tomorrow", "date")]
+	[InlineData("", "date=1899-12-31", "date")]
+	[InlineData("", "date=2201-01-01", "date")]
+	[InlineData("history", "from=1899-12-31&to=1900-01-02", "from")]
+	[InlineData("history", "from=2200-12-30&to=2201-01-02", "to")]
 	public async Task GetThrottleWithABadRangeShouldAnswer400Async(string route, string query, string field)
 	{
 		// Arrange

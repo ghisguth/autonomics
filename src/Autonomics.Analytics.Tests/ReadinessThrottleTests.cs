@@ -255,6 +255,22 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void ReadinessWithoutAPreviousAverageShouldNotCountAsFalling()
+	{
+		// Arrange: today's 10 is far below the floor, but yesterday has no value, so there is nothing to fall from.
+		double?[] readiness = [50, 50, 50, 50, 50, 50, 50, 50, null, 10];
+		var days = Series(Today, readiness: readiness);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 10, minimumBaselineDays: 5));
+
+		// Assert
+		day.Readiness.PreviousValue.ShouldBeNull();
+		day.Readiness.Threshold!.Value.ShouldBeGreaterThan(day.Readiness.Value!.Value);
+		day.Readiness.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
+	[Fact]
 	public void FewerEvaluableSignalsThanMinimumShouldBeUnknownWithoutDirective()
 	{
 		// Arrange: only HRV has data.
