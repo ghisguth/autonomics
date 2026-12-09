@@ -418,7 +418,7 @@ tasks:
   title: Readiness Throttle engine and API
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.2, M1.3]
   notes: 'F-109. Baseline-relative rules from ANALYTICS.md (calibration Aug-Nov 2026); Green/Red, directive, per-signal
     breakdown, historical strip. Decision for the user in the brief: the initial thresholds.'
@@ -426,6 +426,10 @@ tasks:
   startedAt: 2026-12-09T13:29-08:00
   brief: docs/features/briefs/M1.11.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T13:52-08:00
+  report: docs/features/reports/M1.11.md
+  commits: [5ec5a834, 520957b8, 9208d4c8, a183ca5e, 1790240f, 86a8fcd9]
+  falsifierGoSha: 0c52d852
 - id: M1.12
   milestone: M1
   title: 'SPA shell: layout, tokens, routing, date range, API client, status bar (stub sync status)'
