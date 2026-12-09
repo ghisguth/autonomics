@@ -37,6 +37,7 @@ import threading
 import time
 import tomllib
 
+import data_archive
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,6 +68,20 @@ HOME_PATH = re.compile(r"/(?:Users|home)/([A-Za-z0-9._-]+)/")
 ALLOWED_HOMES = ("Shared", "you", "dev")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 ALLOWED_EMAIL = ("example.com", "example.org", "users.noreply.github.com")
+SAMPLES_DIR = os.path.join("resources", "samples")
+SAMPLE_KINDS = ("daily", "profile", "meta")
+GPS_SUFFIXES = ("latitude", "longitude", "lat", "lon", "lng")
+NAME_KEYS = frozenset(("ownerdisplayname", "ownerfullname", "displayname", "activityname", "locationname", "fullname",
+                       "username", "description", "postalcode", "isocountrycode", "devicename"))
+IMAGE_PREFIX = "ownerprofileimageurl"
+ID_SUFFIXES = tuple(base + plural for base in ("Id", "ID", "Pk", "PK") for plural in ("", "s"))
+SAMPLE_NAME = "Sample"
+SAMPLE_BIRTH = "1990-01-01"
+NUMBER_TEXT = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
+BIG_NUMBER = re.compile(r"\d{7,}")
+SYNTHETIC_ID = re.compile(r"90+[1-9]\d{0,2}")
+SYNTHETIC_UUID = re.compile(r"00000000-0000-4000-8000-\d{12}")
+SAFE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
 LOCAL_DOMAINS = (".local", ".internal", ".localhost")  # user@host of a connection URL inside a cluster, not mail
 VERBATIM = ("docs/ideas/",)  # the user's own documents, kept word for word: no Markdown style check
 URL = re.compile(r"https?://\S+")
@@ -105,6 +120,8 @@ MEANINGS = {
     "history": ("a commit subject or the history shape is wrong", "use 'area: text' subjects, no merges"),
     "paths": ("a real user's home path is in an added line", "write a relative path, ~ or /Users/you/"),
     "email": ("an e-mail address other than the placeholders is in an added line", "write dev@example.com"),
+    "samples": ("a committed sample holds personal data or is not an archive JSON file",
+                "run make samples, or scrub the file the finding names"),
     "redact": ("an added line matches a rule of resources/redact.json", "remove or rewrite that text"),
     "agents-size": ("AGENTS.md is over the 24,000 bytes Antigravity accepts", "shorten AGENTS.md"),
     "registry": ("docs/features/registry.yaml breaks a registry rule", "fix the row; tools/arg.py check lists all"),
@@ -1008,6 +1025,145 @@ def check_content(ctx):
     return found
 
 
+def is_number(value):
+    """True for a JSON number (a bool is not one)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_big_id(value):
+    """True for an integer or a digit string of seven or more digits."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value >= 10 ** 6
+    return isinstance(value, str) and BIG_NUMBER.fullmatch(value) is not None
+
+
+def numeric_text(value):
+    """True for a string that reads as a number."""
+    return isinstance(value, str) and NUMBER_TEXT.fullmatch(value) is not None
+
+
+def is_sample_name(value):
+    """True for null or the placeholder text of a scrubbed name."""
+    return value is None or isinstance(value, str) and value.startswith(SAMPLE_NAME)
+
+
+def synthetic_digits(value):
+    """True for null or a synthetic id (digits as text or as a number)."""
+    return value is None or SYNTHETIC_ID.fullmatch(str(value)) is not None
+
+
+def key_class(key):
+    """The scrub class of a JSON key (gps, name, image, id, uuid, serial, birth) or None."""
+    low = key.lower()
+    if low.endswith(GPS_SUFFIXES):
+        return "gps"
+    if low in NAME_KEYS:
+        return "name"
+    if low.startswith(IMAGE_PREFIX):
+        return "image"
+    if low.endswith("uuid"):
+        return "uuid"
+    return other_key_class(key, low)
+
+
+def other_key_class(key, low):
+    """key_class for the id, serial and birth date keys."""
+    if low in ("id", "pk") or key.endswith(ID_SUFFIXES):
+        return "id"
+    return {"serialnumber": "serial", "birthdate": "birth"}.get(low)
+
+
+def value_ok(cls, value):
+    """True when a scalar under a key of class cls is the placeholder, null or not sensitive."""
+    if cls == "gps":
+        return not is_number(value) and not numeric_text(value)
+    if cls == "name":
+        return is_sample_name(value)
+    if cls == "image":
+        return value is None
+    if cls == "id":
+        return not is_big_id(value) or synthetic_digits(value)
+    if cls == "uuid":
+        return value is None or isinstance(value, str) and SYNTHETIC_UUID.fullmatch(value) is not None
+    if cls == "serial":
+        return synthetic_digits(value)
+    return value is None or value == SAMPLE_BIRTH
+
+
+def text_problem(text, rules):
+    """The rule (email, paths, redact) a key or string breaks, or None."""
+    if email_problem(text):
+        return "email"
+    if home_problem(text):
+        return "paths"
+    return "redact" if any(p.search(text) for p, _ in rules) else None
+
+
+def sample_segment(key):
+    """A JSON key as it may be shown in a finding: plain names only, anything else is <key>."""
+    ok = SAFE_SEGMENT.fullmatch(key) and not text_problem(key, [])
+    return key if ok else "<key>"
+
+
+def scalar_findings(path, key, value, rules):
+    """The rules one scalar breaks, as (JSON path, rule) pairs; key is the key it sits under (None for none)."""
+    found = []
+    cls = key_class(key) if key else None
+    if cls and not value_ok(cls, value):
+        found.append((path, cls))
+    if isinstance(value, str) and text_problem(value, rules):
+        found.append((path, text_problem(value, rules)))
+    return found
+
+
+def node_findings(node, path, key, rules):
+    """(JSON path, rule) pairs of a parsed JSON node; key is the nearest object key above it."""
+    if isinstance(node, list):
+        return [f for i, item in enumerate(node) for f in node_findings(item, "%s[%d]" % (path, i), key, rules)]
+    if not isinstance(node, dict):
+        return scalar_findings(path, key, node, rules)
+    found = []
+    for name, value in node.items():
+        child = path + "." + sample_segment(name)
+        if text_problem(name, rules):
+            found.append((path + ".<key>", text_problem(name, rules)))
+        if BIG_NUMBER.fullmatch(name) and not SYNTHETIC_ID.fullmatch(name):
+            found.append((path + ".<key>", "id"))
+        found += node_findings(value, child, name, rules)
+    return found
+
+
+def file_findings(root, rel, rules):
+    """(file, JSON path, rule) findings of one file under the samples folder."""
+    full = os.path.join(root, rel)
+    if os.path.islink(full) or data_archive.classify(rel.replace(os.sep, "/")) not in SAMPLE_KINDS:
+        return [(rel, "$", "file: not a daily, profile or activity meta JSON file of the archive layout")]
+    try:
+        with open(full, encoding="utf-8") as f:
+            node = json.load(f)
+    except (ValueError, OSError):
+        return [(rel, "$", "json: the file cannot be read as JSON")]
+    return [(rel, "$" + path, rule) for path, rule in node_findings(node, "", None, rules)]
+
+
+def sample_findings(root, rules):
+    """(file relative to root, JSON path, rule) of everything personal under a samples folder, sorted."""
+    found = []
+    for base, _, names in os.walk(root):
+        for name in names:
+            if name != ".DS_Store":
+                rel = os.path.relpath(os.path.join(base, name), root).replace(os.sep, "/")
+                found += file_findings(root, rel, rules)
+    return sorted(found)
+
+
+def check_samples(ctx):
+    """Every file under resources/samples/ is a scrubbed archive JSON file (all files, not only added lines)."""
+    root = os.path.join(ctx.repo, SAMPLES_DIR)
+    return [fail("samples", os.path.join(SAMPLES_DIR, rel), 0, "%s: %s" % (path, rule))
+            for rel, path, rule in sample_findings(root, redact_rules(ctx.repo))]
+
+
 def check_agents_size(ctx):
     """AGENTS.md size in bytes; Antigravity caps rule files at 24,000 bytes. INFO when it was edited."""
     path = os.path.join(ctx.repo, "AGENTS.md")
@@ -1177,6 +1333,7 @@ QUICK_CHECKS = (
     (("markdown",), check_markdown, "scanning added lines of changed .md files"),
     (("history",), check_history, "git log BASE..HEAD: subjects and merges"),
     (("paths", "email", "redact"), check_content, "scanning added lines for personal data"),
+    (("samples",), check_samples, "every file under resources/samples/ against the personal-data rules"),
     (("agents-size",), check_agents_size, "size of AGENTS.md against the rule loaders' limit"),
     (("registry",), check_registry, "tools/arg.py check"),
     (("make-targets",), check_make_targets, "make targets named in Markdown against the Makefile"),

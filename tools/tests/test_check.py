@@ -1,5 +1,6 @@
 """Tests for tools/check.py: every check has a red proof (the violation seeded, the check fails) and a clean case."""
 import io
+import json
 import os
 import subprocess
 import unittest
@@ -12,6 +13,8 @@ NOQA = "# no" + "qa"
 ALLOW = "# arg-" + "allow"
 HOME = "/" + "Users/" + "alice/"
 MAIL = "alice" + "@" + "corp.com"
+REAL_ID = "12345" + "67890"
+REAL_NAME = "Ali" + "ce Smith"
 
 
 def names(findings, level="FAIL"):
@@ -163,6 +166,103 @@ class ContentTest(CtxCase):
         found = [f for f in check.check_content(self.ctx()) if f[0] == "redact"]
         self.assertEqual(len(found), 1)
         self.assertNotIn("Secret", found[0][4])
+
+
+class SamplesTest(CtxCase):
+    DAILY = "resources/samples/garmin/metrics/summary/2026-01-02.json"
+
+    def put(self, payload, path=DAILY):
+        """Write a sample file holding a JSON payload."""
+        self.write(path, json.dumps(payload))
+
+    def findings_of(self, payload):
+        """The findings of the samples check for one daily payload."""
+        self.put(payload)
+        found = check.check_samples(self.ctx())
+        self.assertEqual({f[0] for f in found}, {"samples"} if found else set())
+        return found
+
+    def assert_flagged(self, payload, rule, secret):
+        """The payload fails with the rule named in a message that never holds the secret."""
+        found = self.findings_of(payload)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(rule, found[0][4])
+        self.assertNotIn(secret, found[0][4] + found[0][2])
+
+    def test_clean_sample_passes(self):
+        self.put({"totalSteps": 5, "userProfileId": "90000001", "ownerDisplayName": "Sample name",
+                  "startLatitude": None, "activityUUID": "00000000-0000-4000-8000-000000000001",
+                  "serialNumber": "9000000001", "birthDate": "1990-01-01", "ownerProfileImageUrlLarge": None,
+                  "deviceTypePk": 12, "ids": {"9000000002": {"deviceId": 9000000002}}})
+        self.assertEqual(check.check_samples(self.ctx()), [])
+
+    def test_absent_directory_passes(self):
+        self.assertEqual(check.check_samples(self.ctx()), [])
+
+    def test_gps_number_fails(self):
+        for key in ("startLatitude", "endLongitude", "lat", "LON", "lng"):
+            self.assert_flagged({key: 52.5}, "gps", "52.5")
+
+    def test_name_key_fails(self):
+        for key in ("ownerFullName", "displayName", "locationName", "postalCode", "deviceName", "description"):
+            self.assert_flagged({"a": {key: REAL_NAME}}, "name", REAL_NAME)
+
+    def test_image_url_fails(self):
+        self.assert_flagged({"ownerProfileImageUrlSmall": "https://x.example.org/" + REAL_ID}, "image", REAL_ID)
+
+    def test_id_keys_fail(self):
+        for key in ("id", "pk", "userProfilePK", "deviceId", "ownerID", "userProfilePk", "activityIds", "unitId"):
+            self.assert_flagged({key: int(REAL_ID)}, "id", REAL_ID)
+        self.assert_flagged({"deviceId": REAL_ID}, "id", REAL_ID)
+
+    def test_short_ids_pass(self):
+        self.put({"typeId": 12, "deviceTypePk": 123456, "feedbackLong": "x" * 9})
+        self.assertEqual(check.check_samples(self.ctx()), [])
+
+    def test_digit_only_object_key_fails(self):
+        self.assert_flagged({"map": {REAL_ID: {"x": 1}}}, "id", REAL_ID)
+
+    def test_uuid_fails(self):
+        self.assert_flagged({"activityUUID": "12345678-1234-4234-8234-123456789012"}, "uuid", "12345678")
+
+    def test_serial_fails(self):
+        self.assert_flagged({"serialNumber": REAL_ID}, "serial", REAL_ID)
+
+    def test_birth_date_fails(self):
+        self.assert_flagged({"userData": {"birthDate": "1985-05-05"}}, "birth", "1985")
+
+    def test_mail_and_home_path_fail_in_values_and_keys(self):
+        for payload in ({"a": MAIL}, {MAIL: 1}, {"a": "see " + HOME + "x"}, {HOME + "x": 1}):
+            found = self.findings_of(payload)
+            self.assertEqual(len(found), 1, payload)
+            self.assertNotIn("alice", found[0][4] + found[0][2])
+
+    def test_redact_rule_fails_in_value_and_key(self):
+        self.write("resources/redact.json", json.dumps([["Secret[ ]Place", "a town"]]))
+        for payload in ({"a": "we met in Secret Place"}, {"Secret Place": 1}):
+            found = self.findings_of(payload)
+            self.assertEqual(len(found), 1, payload)
+            self.assertIn("redact", found[0][4])
+            self.assertNotIn("Secret", found[0][4] + found[0][2])
+
+    def test_invalid_json_fails(self):
+        self.write(self.DAILY, "{not json")
+        found = check.check_samples(self.ctx())
+        self.assertEqual(len(found), 1)
+        self.assertIn("JSON", found[0][4])
+
+    def test_non_archive_files_fail(self):
+        root = os.path.join(self.repo, "resources", "samples")
+        for name in ("garmin/activities/9000000001.zip", "x.fit", "x.gpx", "fitindex/a.csv", "notes.txt",
+                     "garmin/metrics/summary/latest.json"):
+            self.write("resources/samples/" + name, "{}")
+            found = check.sample_findings(root, [])
+            self.assertTrue(any(f[0] == name for f in found), name)
+            os.remove(os.path.join(root, name))
+
+    def test_findings_name_the_json_path_not_the_value(self):
+        found = self.findings_of({"a": [{"b": {"deviceId": int(REAL_ID)}}]})
+        self.assertIn("a[0].b.deviceId", found[0][4])
 
 
 class AgentsSizeTest(CtxCase):
