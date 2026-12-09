@@ -7,6 +7,9 @@ namespace Autonomics.Controllers;
 /// <summary>The inclusive local-day range (<c>from</c>, <c>to</c> query parameters) of the read routes.</summary>
 internal static class DateRange
 {
+	/// <summary>The most days a range may span (about ten years); it bounds the work and the size of one response.</summary>
+	public const int MaxDays = 3660;
+
 	/// <summary>Parses and checks a range; both ends are required ISO dates (<c>yyyy-MM-dd</c>) and <c>to</c> is not before <c>from</c>.</summary>
 	/// <param name="from">The raw <c>from</c> value.</param>
 	/// <param name="to">The raw <c>to</c> value.</param>
@@ -21,6 +24,10 @@ internal static class DateRange
 		if (fromOk && toOk && toDay < fromDay)
 		{
 			errors["to"] = ["Must not be before from."];
+		}
+		else if (fromOk && toOk && toDay.DayNumber - fromDay.DayNumber >= MaxDays)
+		{
+			errors["to"] = [$"Must be less than {MaxDays} days after from."];
 		}
 
 		return errors;

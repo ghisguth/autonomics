@@ -102,7 +102,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ### Summary and weekly contract (exists)
 - Both routes take `from` and `to`, required ISO dates (`yyyy-MM-dd`), inclusive local days. A missing or unparseable
   value, or `to` before `from`, is `400` (`application/problem+json`, field errors on `from` / `to`); `503` without a
-  database. There is no default range: the SPA owns the 60 to 90 day presets.
+  database. There is no default range: the SPA owns the 60 to 90 day presets. A range of 3660 days or more is `400`.
 - `GET /api/summary` returns `from`, `to`, `days` (calendar days), `daysWithData` (`daily_wellness` rows),
   `vo2Max { first, firstDate, latest, latestDate, change }`, the averages `hrvLastNightMsAvg`, `restingHrBpmAvg`,
   `sleepScoreAvg`, `readinessScoreAvg`, `stressAvg` (1 decimal, null days skipped, null when none), and the activity

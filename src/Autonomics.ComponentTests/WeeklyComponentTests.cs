@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -136,6 +137,80 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	[Fact]
+	public async Task GetWeeklyShouldReadEveryColumnIntoItsOwnMemberAsync()
+	{
+		// Arrange: a distinct whole value per column, set by property name, so a swapped store mapping shows
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var wellness = RollupSeed.Day(Monday);
+		var wellnessNames = typeof(WeeklyWellnessDto).GetProperties().Select(p => p.Name).ToList();
+		SetDistinct(wellness, wellnessNames);
+		var body = RollupSeed.Body(Monday, 8, 0);
+		var bodyNames = typeof(WeeklyBodyDto).GetProperties().Select(p => p.Name).ToList();
+		SetDistinct(body, bodyNames);
+		await RollupSeed.AddWellnessAsync(factory, wellness);
+		await RollupSeed.AddBodyAsync(factory, body);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-07", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		var week = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["weeks"]![0]!;
+		for (var i = 0; i < wellnessNames.Count; i++)
+		{
+			week["wellness"]![char.ToLowerInvariant(wellnessNames[i][0]) + wellnessNames[i][1..]]!.GetValue<decimal>().ShouldBe((i + 1) * 3m, wellnessNames[i]);
+		}
+
+		for (var i = 0; i < bodyNames.Count; i++)
+		{
+			week["body"]![char.ToLowerInvariant(bodyNames[i][0]) + bodyNames[i][1..]]!.GetValue<decimal>().ShouldBe((i + 1) * 3m, bodyNames[i]);
+		}
+	}
+
+	[Fact]
+	public async Task GetWeeklyShouldAnswerARangeAtTheEndOfTheCalendarAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=9999-12-27&to=9999-12-31", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+	}
+
+	[Theory]
+	[InlineData("2016-11-29", "2026-12-07", HttpStatusCode.BadRequest)]
+	[InlineData("2016-11-30", "2026-12-07", HttpStatusCode.OK)]
+	public async Task GetWeeklyShouldRefuseARangeOfMoreThan3660DaysAsync(string from, string to, HttpStatusCode expected)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from={from}&to={to}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(expected);
+	}
+
+	private static void SetDistinct(object entity, List<string> names)
+	{
+		for (var i = 0; i < names.Count; i++)
+		{
+			var property = entity.GetType().GetProperty(names[i])!;
+			var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+			property.SetValue(entity, Convert.ChangeType((i + 1) * 3, type, System.Globalization.CultureInfo.InvariantCulture));
+		}
 	}
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>

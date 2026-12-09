@@ -33,8 +33,7 @@ public static class WeeklyRollups
 		for (var monday = WeekStart(from); monday <= to; monday = monday.AddDays(7))
 		{
 			var first = monday < from ? from : monday;
-			var sunday = monday.AddDays(6);
-			var last = sunday > to ? to : sunday;
+			var last = to.DayNumber - monday.DayNumber < 6 ? to : monday.AddDays(6);
 			var days = wellnessRows.Where(d => d.Date >= first && d.Date <= last).ToList();
 			weeks.Add(new WeeklyRollupDto
 			{
@@ -47,6 +46,11 @@ public static class WeeklyRollups
 				Training = TrainingRollup.Of([.. activityRows.Where(a => a.Date >= first && a.Date <= last)]),
 				Body = Body([.. bodyRows.Where(b => b.Date >= first && b.Date <= last)]),
 			});
+
+			if (DateOnly.MaxValue.DayNumber - monday.DayNumber < 7)
+			{
+				break;
+			}
 		}
 
 		return new WeeklyResponse { From = from, To = to, Weeks = weeks };

@@ -99,6 +99,109 @@ public sealed class RollupsTests
 	}
 
 	[Fact]
+	public void WeeklyShouldMapEveryWellnessColumnToItsOwnMember()
+	{
+		// Arrange: one distinct value per column, so a swapped mapping shows
+		var day = new WellnessDay
+		{
+			Date = Monday,
+			RestingHrBpm = 41,
+			HrvLastNightMs = 52,
+			StressAvg = 23,
+			SleepScore = 64,
+			ReadinessScore = 35,
+			BodyBatteryCharged = 76,
+			BodyBatteryDrained = 87,
+			LoadAerobicLow = 18.5m,
+			LoadAerobicHigh = 29.5m,
+			LoadAnaerobic = 10.5m,
+			Steps = 1201,
+			ActiveKcal = 302,
+			VigorousMinutes = 43,
+			SleepS = 25204,
+			Vo2Max = 50.5m,
+		};
+
+		// Act
+		var wellness = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [day], [], []).Weeks.Single().Wellness;
+
+		// Assert
+		wellness.ShouldBeEquivalentTo(new WeeklyWellnessDto
+		{
+			RestingHrBpm = 41,
+			HrvLastNightMs = 52,
+			StressAvg = 23,
+			SleepScore = 64,
+			ReadinessScore = 35,
+			BodyBatteryCharged = 76,
+			BodyBatteryDrained = 87,
+			LoadAerobicLow = 18.5m,
+			LoadAerobicHigh = 29.5m,
+			LoadAnaerobic = 10.5m,
+			Steps = 1201,
+			ActiveKcal = 302,
+			VigorousMinutes = 43,
+			SleepS = 25204,
+			Vo2Max = 50.5m,
+		});
+	}
+
+	[Fact]
+	public void WeeklyShouldMapEveryBodyColumnToItsOwnMember()
+	{
+		// Arrange: each property of the DTO gets its own value
+		var values = new WeeklyBodyDto
+		{
+			WeightKg = 1.5m,
+			Bmi = 3m,
+			BodyFatPercent = 4.5m,
+			FatFreeKg = 6m,
+			SubcutaneousFatPercent = 7.5m,
+			VisceralFat = 9m,
+			BodyWaterPercent = 10.5m,
+			SkeletalMusclePercent = 12m,
+			MuscleMassKg = 13.5m,
+			BoneMassKg = 15m,
+			ProteinPercent = 16.5m,
+			BmrKcal = 18m,
+			MetabolicAge = 19.5m,
+			NeckCm = 21m,
+			ShoulderCm = 22.5m,
+			ChestCm = 24m,
+			WaistCm = 25.5m,
+			AbdomenCm = 27m,
+			HipCm = 28.5m,
+			BicepsLeftCm = 30m,
+			BicepsRightCm = 31.5m,
+			ThighLeftCm = 33m,
+			ThighRightCm = 34.5m,
+			CalfLeftCm = 36m,
+			CalfRightCm = 37.5m,
+			WaistHipRatio = 39m,
+		};
+
+		// Act
+		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], [Reading(Monday, 8, 0, values)]).Weeks.Single().Body;
+
+		// Assert
+		typeof(WeeklyBodyDto).GetProperties().Select(p => p.GetValue(values)).Distinct().Count().ShouldBe(26);
+		body.ShouldBeEquivalentTo(values);
+	}
+
+	[Fact]
+	public void WeeklyShouldHandleARangeThatEndsOnTheLastDayTheTypeCanHold()
+	{
+		// Arrange
+		var from = new DateOnly(9999, 12, 27);
+
+		// Act
+		var result = WeeklyRollups.Calculate(from, DateOnly.MaxValue, [], [], []);
+
+		// Assert
+		result.Weeks.Select(w => (w.WeekStart, w.From, w.To)).ShouldBe([(new DateOnly(9999, 12, 27), from, DateOnly.MaxValue)]);
+	}
+
+	[Fact]
 	public void WeeklyShouldListAnEmptyWeekInTheMiddleWithNullsAndZeros()
 	{
 		// Arrange
