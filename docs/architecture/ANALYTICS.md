@@ -81,6 +81,18 @@ trends use all of them.
   `extract_activities.py:17-90`); aerobic decoupling (pace:HR drift between halves, `extract_activities.py:92`);
   `hr_source` from device info (`device_type == 120` → strap, `extract_high_intensity_runs.py:13`).
 - `w_per_bpm` = average power / average HR.
+- The FIT rules (`Autonomics.Garmin.Fit`, rule version 1; inputs are the file's records in order and the profile in
+  force, a gap over 300 s between records is skipped):
+  - Zone seconds: each record's HR holds until the next record (sample-and-hold, a named deviation from the POC's
+    gap-before: it is closer to Garmin's `time_in_zone`); zone n is the highest n with HR at or above its floor, below
+    the zone 1 floor counts in none. No profile or no HR: zones and profile id null.
+  - `hr_source`: strap when any `device_info` has `device_type` 120, else optical when a record has HR, else unknown.
+  - Fastest 1 km / 5 km: records with a distance never below the running maximum; for each start the first record
+    that is a length further, end time interpolated linearly; the minimum, one decimal; null when never reached. This
+    also fills the fastest splits when the meta has none.
+  - Decoupling: ratio of power (else speed) to HR per record with HR above 0, at least 100 records, halves by record
+    count, `(first - second) / first * 100`, two decimals, for every sport.
+  - Session: exactly one session gives average HR, average power and `w_per_bpm` (two decimals); otherwise null.
 - Strength sets: one row per `summarizedExerciseSets` entry with `exercise` = subcategory, else category, title-cased
   (`export_progress.py:245-282`); weights arrive in **grams** (`maxWeight / 1000`), tonnage = Σ `volume` / 1000 kg.
   `UNKNOWN` categories are kept but excluded from progression.

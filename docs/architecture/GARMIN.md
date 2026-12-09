@@ -90,10 +90,14 @@ holding the `.fit`) → `activity_fit_blobs`. Profile payloads → `garmin_profi
 - **Afterwards**: re-project the touched days and activities, then record counts in `sync_runs`.
 
 ## 5. FIT extraction
-The official Garmin FIT SDK for .NET (verify the current NuGet package id in the M1 FIT task) decodes the zip's `.fit`
-in memory. Extracted per activity: records (time, HR, speed, distance, power, cadence, altitude), device info (a
-`device_type` of 120 is a heart-rate strap → `hr_source = strap`), laps/splits. Scalars go to `activities`; no time
-series is stored.
+`Autonomics.Garmin.Fit.FitScalarExtractor.Extract(zipBytes, zoneProfile)` decodes the original zip's `.fit` in memory
+with the official Garmin FIT SDK (NuGet `Garmin.FIT.Sdk`, namespace `Dynastream.Fit`) and returns a
+`FitActivityScalars` (`Version = 1`, raised on any rule change): `HrSource`, the zone profile id and zone seconds
+`Z1S`..`Z5S`, `DecouplingPercent`, `Fastest1kS`, `Fastest5kS`, `AvgHrBpm`, `AvgPowerW`, `WPerBpm`. It is pure: no I/O,
+no clock, no time series stored. A zip without a `.fit` returns null (the GPX-only activities); several `.fit` members,
+a bad zip or a failed integrity check throw `FitDecodeException`. The rules are in
+[ANALYTICS.md](ANALYTICS.md) section 3. A `device_info` with `device_type` 120 is a heart-rate strap
+(`hr_source = strap`); a BLE strap is not detected by that rule.
 
 ## 6. Mock server (`tools/Autonomics.MockGarmin`)
 A small ASP.NET app that plays Garmin for development, component tests and the in-cluster end-to-end run: SSO login
