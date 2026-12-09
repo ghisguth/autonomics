@@ -163,6 +163,11 @@ public static class FitIndexCsvParser
 		while (i < text.Length)
 		{
 			var c = text[i];
+			if (c == '\0')
+			{
+				throw new FitIndexCsvException(line, fields.Count + 1, "A NUL character is not allowed");
+			}
+
 			if (quoted)
 			{
 				if (c == '"' && i + 1 < text.Length && text[i + 1] == '"')

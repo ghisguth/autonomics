@@ -147,6 +147,7 @@ public sealed class FitIndexCsvParserTests
 	[InlineData("\"03/01/2026, 07:10:00\",80,1e3,--,--,--,--,--,--,--,--,--,--,--,--", 2, 3, "Line 2, column 3: The value is not a number.")]
 	[InlineData("\"13/01/2026, 07:10:00\",80,--,--,--,--,--,--,--,--,--,--,--,--,--", 2, 1, "Line 2, column 1: The time of measurement is not MM/DD/YYYY, HH:MM:SS.")]
 	[InlineData("\"03/01/2026, 07:10:00\",\"80,--,--,--,--,--,--,--,--,--,--,--,--,--", 2, 2, "Line 2, column 2: A quoted cell is not closed.")]
+	[InlineData("\"03/01/2026, 07:10:00\",80,--,--,--,--,--,--,--,--,--,--,--,--,a\0b", 2, 15, "Line 2, column 15: A NUL character is not allowed.")]
 	[InlineData("\"03/01/2026, 07:10:00\"x,80,--,--,--,--,--,--,--,--,--,--,--,--,--", 2, 1, "Line 2, column 1: A quote is misplaced.")]
 	public void ParseShouldRejectABadRowWithItsLineAndColumnButNotItsText(string row, int line, int? column, string message)
 	{

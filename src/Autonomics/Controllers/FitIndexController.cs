@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,11 +33,11 @@ public sealed class FitIndexController : ControllerBase
 	}
 
 	/// <summary>Stores a FitIndex scale or tape CSV verbatim and rebuilds <c>body_measurements</c> from every stored file.</summary>
-	/// <param name="file">The CSV, as the multipart field <c>file</c>; at most 5 MiB.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns><c>201</c> for a new file or <c>200</c> for bytes stored before, both with the upload and the rows written; <c>400</c> for a missing or invalid file; <c>413</c> over 5 MiB; <c>503</c> without a database.</returns>
 	[HttpPost("uploads")]
 	[Consumes("multipart/form-data")]
+	[DisableFormValueProvider]
 	[RequestSizeLimit(MaxFileBytes + MultipartOverheadBytes)]
 	[RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes + MultipartOverheadBytes)]
 	[ProducesResponseType<FitIndexUploadResponse>(StatusCodes.Status201Created)]
@@ -44,13 +45,38 @@ public sealed class FitIndexController : ControllerBase
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
 	[ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-	public async Task<IActionResult> UploadAsync(IFormFile? file, CancellationToken cancellationToken)
+	public async Task<IActionResult> UploadAsync(CancellationToken cancellationToken)
 	{
 		if (_service is null)
 		{
 			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
 		}
 
+		if (!Request.HasFormContentType)
+		{
+			return InvalidFile("The request is not multipart/form-data.");
+		}
+
+		// Read the form here (not through model binding) so that a body over the limits is answered with 413 on the real server too.
+		IFormCollection form;
+		try
+		{
+			form = await Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+		}
+		catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+		{
+			return TooLarge();
+		}
+		catch (InvalidDataException ex) when (ex.Message.Contains("length limit", StringComparison.Ordinal))
+		{
+			return TooLarge();
+		}
+		catch (InvalidDataException)
+		{
+			return InvalidFile("The multipart body is malformed.");
+		}
+
+		var file = form.Files.GetFile("file");
 		if (file is null || file.Length == 0)
 		{
 			return InvalidFile("The multipart field 'file' is missing or empty.");
@@ -58,7 +84,7 @@ public sealed class FitIndexController : ControllerBase
 
 		if (file.Length > MaxFileBytes)
 		{
-			return Problem(title: "The file is larger than 5 MiB.", statusCode: StatusCodes.Status413PayloadTooLarge);
+			return TooLarge();
 		}
 
 		byte[] bytes;
@@ -81,6 +107,8 @@ public sealed class FitIndexController : ControllerBase
 
 		return response.AlreadyStored ? Ok(response) : StatusCode(StatusCodes.Status201Created, response);
 	}
+
+	private ObjectResult TooLarge() => Problem(title: "The file is larger than 5 MiB.", statusCode: StatusCodes.Status413PayloadTooLarge);
 
 	private ObjectResult InvalidFile(string detail) =>
 		Problem(type: InvalidFileProblemType, title: "The file is not a valid FitIndex CSV.", detail: detail, statusCode: StatusCodes.Status400BadRequest);

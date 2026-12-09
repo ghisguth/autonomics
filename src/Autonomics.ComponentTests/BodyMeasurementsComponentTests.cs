@@ -264,6 +264,7 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	[InlineData("iso-timestamp")]
 	[InlineData("wrong-cell-count")]
 	[InlineData("abc")]
+	[InlineData("nul-in-remarks")]
 	public async Task UploadShouldRejectAnInvalidFileAsync(string name)
 	{
 		// Arrange
@@ -321,6 +322,29 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+		(await ReadUploadsAsync(connection)).ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task UploadOverFiveMebibytesShouldBeRefusedWithA413OnARealServerAsync()
+	{
+		// Arrange: Kestrel enforces the request limits that the in-process test server ignores.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		factory.UseKestrel(0);
+		factory.StartServer();
+		using var client = factory.CreateClient();
+
+		// Waiting for 100-continue lets the client read Kestrel's early refusal instead of failing to write the rest of the body.
+		client.DefaultRequestHeaders.ExpectContinue = true;
+		var bytes = new byte[6 * 1024 * 1024];
+		Array.Fill(bytes, (byte)'a');
+
+		// Act
+		using var response = await UploadAsync(client, bytes);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 		(await ReadUploadsAsync(connection)).ShouldBeEmpty();
 	}
 
@@ -476,6 +500,7 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		"unknown-column" => Utf8WithBom(ScaleHeader + ",Mood\n"),
 		"iso-timestamp" => Utf8WithBom(Csv(ScaleHeader, Scale("2026-03-02 07:10", "82"))),
 		"wrong-cell-count" => Utf8WithBom(Csv(ScaleHeader, "\"03/01/2026, 07:10:00\",82,24.5")),
+		"nul-in-remarks" => Utf8WithBom(ScaleHeader + "\n\"03/01/2026, 07:10:00\",82,24.5,21.0,60.0,--,8,55.0,40.0,30.0,3.0,17.0,1700,35,a\0b\n"),
 		"abc" => Utf8WithBom(Csv(ScaleHeader, Scale(R1, "abc"))),
 		_ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
 	};
