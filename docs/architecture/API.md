@@ -41,14 +41,14 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | Method | Route | Milestone | Purpose |
 | :-- | :-- | :-- | :-- |
 | POST | `/api/fitindex/uploads` | exists | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
-| POST | `/api/reprocess` | daily and body exist / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+| POST | `/api/reprocess` | daily, body and activities exist | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
 
-### Reprocess contract (daily and body exist)
+### Reprocess contract (daily, body and activities exist)
 - `POST /api/reprocess` takes the JSON body `ReprocessRequest` `{ from?, to?, scope? }`; an empty body or `{}` means
-  every projection over every day. `scope` is `daily` or `body` today (`activities` arrives with M1.6); absent
-  runs every registered projection in scope order. `from` and `to` are local days, inclusive, either may be absent.
-- `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows, bodyMeasurementRows }`: the request's range echoed
-  (`null` when absent) and the rows written per projection (`null` when it did not run). A run replaces the projected
+  every projection over every day. `scope` is `daily`, `body` or `activities`; absent runs every registered
+  projection in scope order. `from` and `to` are local days, inclusive, either may be absent.
+- `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows, bodyMeasurementRows, activityRows }`: the request's
+  range echoed (`null` when absent) and the rows written per projection (`null` when it did not run). A run replaces the projected
   rows of its range with ones rebuilt from the raw rows, so a day whose raw rows are gone loses its row and a repeat run
   gives identical rows (`projected_at` aside). Scope `body` rebuilds `body_measurements` from every stored FitIndex
   upload and replaces only the rows dated in the range (the merge across uploads always sees every file). `400`

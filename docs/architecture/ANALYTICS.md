@@ -80,7 +80,14 @@ trends use all of them.
   Garmin's `hrTimeInZone_*` in the report and a hard-coded `MAX_HR = 185` with 50/60/70/80/90% bands in
   `extract_activities.py:17-90`); aerobic decoupling (pace:HR drift between halves, `extract_activities.py:92`);
   `hr_source` from device info (`device_type == 120` → strap, `extract_high_intensity_runs.py:13`).
-- `w_per_bpm` = average power / average HR.
+- **Precedence** (`ActivityProjector`, `Version = 1`; the table is in DATA-MODEL.md §4). The FIT wins for values
+  derived from its records: `fastest_1k_s` and `fastest_5k_s` (the meta's `fastestSplit_*` rounded to one decimal,
+  away from zero, only when the FIT has none). The meta wins for session summaries: `avg_hr_bpm` and `avg_power_w`
+  (the FIT session fills a missing one) and `w_per_bpm` = meta `avgPower / averageHR`, unrounded inputs, both above 0,
+  two decimals (else the FIT's). FIT only: zone seconds, `zone_profile_id` (set exactly when the zones were computed,
+  so `.gpx`-only, no-FIT and no-HR activities have both null even with a profile in force), `decoupling_percent` (every
+  sport) and `hr_source` (no FIT: `unknown`). `max_hr_bpm`, distance, durations, load and effects are meta only; a
+  missing value is `null`, never 0 (the POC's `or 0` is not ported).
 - The FIT rules (`Autonomics.Garmin.Fit`, rule version 1; inputs are the file's records in order and the profile in
   force):
   - Zone seconds: each record's HR holds until the next record (sample-and-hold, a named deviation from the POC's
@@ -93,9 +100,13 @@ trends use all of them.
   - Decoupling: ratio of power (else speed) to HR per record with HR above 0, at least 100 records, halves by record
     count, `(first - second) / first * 100`, two decimals, for every sport.
   - Session: exactly one session gives average HR, average power and `w_per_bpm` (two decimals); otherwise null.
-- Strength sets: one row per `summarizedExerciseSets` entry with `exercise` = subcategory, else category, title-cased
-  (`export_progress.py:245-282`); weights arrive in **grams** (`maxWeight / 1000`), tonnage = Σ `volume` / 1000 kg.
-  `UNKNOWN` categories are kept but excluded from progression.
+- Strength sets: one row per `summarizedExerciseSets` entry of any activity, with `exercise` = non-empty
+  subcategory, else category, else `UNKNOWN`, split on `_` and title-cased (`export_progress.py:245-282`). One unit:
+  Garmin stores **grams** whatever the display unit, so kg = grams / 1000 as a `decimal`, never rounded and never
+  rescaled by a guessed unit (a guess would turn a real lift into a fake one and hide it from the outlier rule, M1.10).
+  `maxWeight` or `volume` that is missing, 0, negative or not a number is `null`, so a no-load entry never becomes a
+  0 kg baseline. `volume_kg` is the entry's tonnage; a session's tonnage is the sum of its rows. `UNKNOWN` entries are
+  kept but excluded from progression.
 
 ## 4. Run classification (replaces name substrings)
 The POC classified by activity name (`export_progress.py:181-235`: "threshold", "interval", "long" ...), which dumped

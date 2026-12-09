@@ -109,16 +109,46 @@ Uploads overlap (an export holds the whole history), so rows are merged across f
 inside one transaction under `LOCK TABLE body_measurements IN SHARE ROW EXCLUSIVE MODE`, taken before the uploads are
 read. A stored file that no longer parses fails the run (500 naming the upload id); it is never skipped.
 
-### `activities` — planned (M1)
-`activity_id` (PK, → raw), `start_time_local`, `date`, `type_key`, `name`, `workout_type` (from the run-classification
-rules), `distance_m`, `duration_s`, `moving_s`, `elevation_gain_m`, `avg_hr_bpm`, `max_hr_bpm`, `avg_speed_mps`,
-`avg_power_w`, `w_per_bpm`, `training_load`, `aerobic_te`, `anaerobic_te`, `hr_source` (`strap` | `optical` |
-`unknown`, from FIT device info: `device_type == 120` is a strap), `zone_profile_id`, `z1_s` … `z5_s`,
-`fastest_1k_s`, `fastest_5k_s`, `decoupling_percent`, `projector_version`.
+### `activities` — exists
+One row per `garmin_activity_raw` row (M1.6): the meta summary plus the FIT scalars of the stored zip, projected by
+`ActivityProjector` (version 1). Values are as Garmin delivers them (no unit is guessed); a column is `null` when the
+sources do not support it.
 
-### `strength_sets` — planned (M1)
-`activity_id` (→ `activities`), `ordinal`, `exercise` (normalised from Garmin category/subcategory), `sets`, `reps`,
-`max_weight_kg`, `volume_kg` (tonnage), `outlier` (bool, set by the outlier rule), `projector_version`.
+| Column | Type | Meaning |
+| :-- | :-- | :-- |
+| `activity_id` | `bigint` PK | `garmin_activity_raw.activity_id` (foreign key) |
+| `start_time_local`, `date` | `timestamp`, `date` | the raw row's local start and its date part; `date` is indexed |
+| `type_key`, `name` | `text` null | meta `activityType.typeKey`, `activityName` |
+| `distance_m`, `duration_s`, `moving_s`, `elevation_gain_m`, `avg_speed_mps`, `training_load`, `aerobic_te`, `anaerobic_te`, `avg_respiration` | `numeric` null | meta `distance`, `duration` (timer), `movingDuration`, `elevationGain`, `averageSpeed`, `activityTrainingLoad`, `aerobicTrainingEffect`, `anaerobicTrainingEffect`, `avgRespirationRate`; a 0 stays 0 |
+| `avg_hr_bpm`, `max_hr_bpm`, `avg_power_w` | `integer` null | meta `averageHR`, `maxHR`, `avgPower` rounded away from zero; `avg_hr_bpm` and `avg_power_w` fall back to the FIT session |
+| `w_per_bpm`, `decoupling_percent`, `fastest_1k_s`, `fastest_5k_s` | `numeric` null | see ANALYTICS.md §3 for the source of each |
+| `hr_source` | `text` | `strap`, `optical` or `unknown` (no FIT file counts as `unknown`) |
+| `zone_profile_id` | `bigint` null | `hr_zone_profiles.id` the zone seconds were computed against; null exactly when `z1_s` is null |
+| `z1_s` … `z5_s` | `integer` null | seconds in each zone, from the FIT |
+| `fit_sha256`, `fit_version` | `text`, `integer` null | the zip the FIT values came from and the extractor rule version; null without a stored file |
+| `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (1); the only column two runs may differ in |
+
+`workout_type` (run classification) and `outlier` (strength) are not columns yet: M1.7 and M1.10 add them.
+
+### `strength_sets` — exists
+One row per `summarizedExerciseSets` entry of any activity (M1.6). Primary key (`activity_id`, `ordinal`);
+`activity_id` references `activities` with `ON DELETE CASCADE`.
+
+| Column | Type | Meaning |
+| :-- | :-- | :-- |
+| `ordinal` | `integer` | 0-based index in the array (stable: `jsonb` keeps array order); a skipped non-object entry leaves a gap |
+| `category`, `sub_category` | `text` null | verbatim |
+| `exercise` | `text` | sub category, else category, else `UNKNOWN`, title-cased (`LEG_PRESS` becomes `Leg Press`) |
+| `sets`, `reps` | `integer` null | negative or non-numeric is `null`, 0 stays 0 |
+| `max_weight_kg`, `volume_kg` | `numeric` null | grams / 1000 exactly; missing, 0, negative or non-numeric is `null` |
+| `projector_version`, `projected_at` | `integer`, `timestamptz` | as above |
+
+`POST /api/reprocess` (scope `activities`) selects the raw rows with `start_time_local` from the first day at 00:00 up
+to the day after the last at 00:00, reads each stored zip one at a time, and replaces inside one transaction under
+`LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE` the rows dated in the range and the rows of every
+re-projected activity (so a start that moved across the range's edge does not collide). A missing blob, a zip whose
+stored hash differs from the raw row's `fit_sha256`, or a zip that cannot be decoded fails the run (500 naming the
+activity id); it is never skipped. Sync must therefore store the blob before the raw row that carries `fit_sha256`.
 
 ## 5. Settings and state (`autonomics`)
 
@@ -189,6 +219,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 ## 7. Migration path
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
-`body_measurements` (M1.4); M1 tasks add derived and settings tables; M2 adds
-`garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went
+`body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6); M1 tasks add
+derived and settings tables; M2 adds `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went
 stale in LetUsCook).
