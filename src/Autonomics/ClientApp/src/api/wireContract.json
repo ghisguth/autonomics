@@ -1,0 +1,27 @@
+{
+  "enums": {
+    "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
+    "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
+    "SyncTrigger": ["schedule", "manual", "catchUp"]
+  },
+  "types": {
+    "StatusResponse": {
+      "application": "string",
+      "version": "string",
+      "environment": "string",
+      "serverTimeUtc": "string",
+      "database": "DependencyStatus",
+      "blobDatabase": "DependencyStatus"
+    },
+    "SyncRunDto": {
+      "id": "number",
+      "trigger": "SyncTrigger",
+      "status": "SyncRunStatus",
+      "startedAt": "string",
+      "finishedAt": "string | null",
+      "dailyUpserts": "number",
+      "activitiesAdded": "number",
+      "error": "string | null"
+    }
+  }
+}
