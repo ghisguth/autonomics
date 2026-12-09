@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+using Autonomics.Models;
+
+namespace Autonomics.Storage;
+
+/// <summary>
+/// The text stored in <c>sync_runs.trigger</c> and <c>sync_runs.status</c> for each enum value. The database keeps
+/// snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
+/// </summary>
+public static class WireValues
+{
+	private static readonly Dictionary<SyncTrigger, string> Triggers = new()
+	{
+		[SyncTrigger.Schedule] = "schedule",
+		[SyncTrigger.Manual] = "manual",
+		[SyncTrigger.CatchUp] = "catch_up",
+	};
+
+	private static readonly Dictionary<SyncRunStatus, string> Statuses = new()
+	{
+		[SyncRunStatus.Running] = "running",
+		[SyncRunStatus.Succeeded] = "succeeded",
+		[SyncRunStatus.Failed] = "failed",
+		[SyncRunStatus.Skipped] = "skipped",
+		[SyncRunStatus.Stub] = "stub",
+	};
+
+	/// <summary>Returns the stored text of a trigger.</summary>
+	/// <param name="trigger">The trigger.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(SyncTrigger trigger) => Triggers[trigger];
+
+	/// <summary>Returns the stored text of a status.</summary>
+	/// <param name="status">The status.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(SyncRunStatus status) => Statuses[status];
+
+	/// <summary>Parses a stored trigger.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The trigger.</returns>
+	public static SyncTrigger ParseTrigger(string text) => Parse(Triggers, text, "sync_runs.trigger");
+
+	/// <summary>Parses a stored status.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The status.</returns>
+	public static SyncRunStatus ParseStatus(string text) => Parse(Statuses, text, "sync_runs.status");
+
+	private static TEnum Parse<TEnum>(Dictionary<TEnum, string> map, string text, string column)
+		where TEnum : struct, Enum
+	{
+		foreach (var pair in map.Where(pair => string.Equals(pair.Value, text, StringComparison.Ordinal)))
+		{
+			return pair.Key;
+		}
+
+		throw new InvalidOperationException($"Unknown {column} value '{text}'.");
+	}
+}

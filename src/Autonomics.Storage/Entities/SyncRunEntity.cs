@@ -1,0 +1,40 @@
+using System;
+
+namespace Autonomics.Storage.Entities;
+
+/// <summary>A row of <c>sync_runs</c> (db/migrations, docs/architecture/DATA-MODEL.md §5).</summary>
+public sealed class SyncRunEntity
+{
+	/// <summary>Gets or sets the run id (<c>bigserial</c>).</summary>
+	public long Id { get; set; }
+
+	/// <summary>Gets or sets what started the run, as its wire value (<c>schedule</c>, <c>manual</c>, <c>catch_up</c>).</summary>
+	public required string Trigger { get; set; }
+
+	/// <summary>Gets or sets the outcome, as its wire value (<c>running</c>, <c>succeeded</c>, <c>failed</c>, <c>skipped</c>, <c>stub</c>).</summary>
+	public required string Status { get; set; }
+
+	/// <summary>Gets or sets when the run started.</summary>
+	public DateTimeOffset StartedAt { get; set; }
+
+	/// <summary>Gets or sets when the run finished.</summary>
+	public DateTimeOffset? FinishedAt { get; set; }
+
+	/// <summary>Gets or sets the Garmin authentication status when the run started.</summary>
+	public string? AuthStatus { get; set; }
+
+	/// <summary>Gets or sets the first day of the daily re-fetch window.</summary>
+	public DateOnly? WindowFrom { get; set; }
+
+	/// <summary>Gets or sets the last day of the daily re-fetch window.</summary>
+	public DateOnly? WindowTo { get; set; }
+
+	/// <summary>Gets or sets the number of daily payloads inserted or replaced.</summary>
+	public int DailyUpserts { get; set; }
+
+	/// <summary>Gets or sets the number of new activities stored.</summary>
+	public int ActivitiesAdded { get; set; }
+
+	/// <summary>Gets or sets the error that stopped the run.</summary>
+	public string? Error { get; set; }
+}
