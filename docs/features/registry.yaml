@@ -5,7 +5,8 @@
 #
 # caps:       inProgress (work units at once; a fix group counts once), batchTasks, groupMax (fix group size),
 #             workNoGo (falsifier `work` NO-GOs before a task stops), testsNoGo (`tests` NO-GOs before asking the user)
-# milestones: id M<n>, name, exit (the condition arg-review checks for MILESTONE-DONE), status open|done, closedAt,
+# milestones: id M<n>, name, exit (the condition arg-review checks for MILESTONE-DONE), status done|open|planned (one
+#             at a time, in list order; MILESTONE-DONE opens the next), closedAt,
 #             evidence (the review that closed it). M0-M3 are v1; M4 is the post-v1 backlog.
 # batches:    id B<nnn>, milestone, status open|closed, base, tasks (in run order), openedAt, closedAt, review,
 #             verdict CONTINUE|MILESTONE-DONE|ASK, proposal (the next batch, read by make start-batch)
@@ -15,7 +16,7 @@
 #             falsifierGoSha, rejections {work, tests}, notes (feature ids from docs/PROJECT.md, decisions, pointers).
 #             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
 
-caps: {inProgress: 1, batchTasks: 8, groupMax: 4, workNoGo: 3, testsNoGo: 4}
+caps: {inProgress: 1, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}
 milestones:
 - {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
     import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point
@@ -23,14 +24,14 @@ milestones:
     https://autonomics.example/autonomics/.', status: open}
 - {id: M1, name: Analytics & report UX, exit: 'The dashboard on both clusters shows every M1 view from seeded data; the
     POC parity check passes for the 2026-08-14 to 2026-11-18 report on the listed metrics, every difference explained
-    (a POC bug or a deliberate change).', status: open}
+    (a POC bug or a deliberate change).', status: planned}
 - {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without manual
     help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores Connected
-    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: open}
+    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: planned}
 - {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green;
-    the sync-health alert fires in a drill., status: open}
+    the sync-health alert fires in a drill., status: planned}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
-    reason and the user approves.', status: open}
+    reason and the user approves.', status: planned}
 batches:
 - id: B001
   milestone: M0
