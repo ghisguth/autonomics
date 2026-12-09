@@ -101,6 +101,20 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(sorted(SOURCES), sorted(manifest))
         self.assertEqual(hashlib.sha256(b"zipbytes").hexdigest(), manifest["garmin/activities/123.zip"])
 
+    def test_force_keeps_manifest_entries_of_files_not_in_source(self):
+        """A forced import adds to the manifest; entries of earlier imports stay."""
+        self.do_import()
+        os.remove(os.path.join(self.archive, "garmin/activities/123.zip"))
+        self.assertEqual(0, self.do_import("--force")[0])
+        manifest = json.loads(get(self.data, data_archive.MANIFEST))
+        self.assertIn("garmin/activities/123.zip", manifest)
+
+    def test_symlinks_are_not_followed(self):
+        """A symlink with a source file name is skipped, not copied."""
+        os.symlink(os.path.join(self.archive, "summary.csv"), os.path.join(self.archive, "garmin/activities/9.zip"))
+        self.do_import()
+        self.assertFalse(os.path.lexists(os.path.join(self.data, "garmin/activities/9.zip")))
+
     def test_refuses_non_empty_data(self):
         """A non-empty data/ is refused (exit 2, one error line) and left unchanged."""
         put(self.data, {"garmin/metrics/devices.json": "mine"})
@@ -276,6 +290,13 @@ class ExportTest(RepoCase):
         self.assertEqual(0, code)
         self.assertEqual('{"a": 1}', get(self.dest, "garmin/metrics/sleep/2026-01-02.json"))
         self.assertEqual("", sh(self.repo, "status", "--porcelain"))
+
+    def test_manifest_follows_the_destination_for_unchanged_files(self):
+        """A file skipped as equal JSON gets the destination's sha256 in the manifest."""
+        put(self.data, {"garmin/metrics/sleep/2026-01-02.json": '{\n  "a": 1\n}\n'})
+        self.assertEqual(0, self.do_export()[0])
+        manifest = json.loads(get(self.data, data_archive.MANIFEST))
+        self.assertEqual(hashlib.sha256(b'{"a": 1}').hexdigest(), manifest["garmin/metrics/sleep/2026-01-02.json"])
 
     def test_json_with_different_content_is_exported(self):
         """A JSON whose parsed content differs is copied."""
