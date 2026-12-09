@@ -116,6 +116,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T04:36-08:00
   brief: docs/features/briefs/M0.5.md
+  rejections: {work: 1}
 - id: M0.6
   milestone: M0
   title: 'Seeder: blob-seed loads FIT zips with sha256 into the blob database'
