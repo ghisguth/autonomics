@@ -183,6 +183,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-08T22:53-08:00
   brief: docs/features/briefs/M1.1.md
+  rejections: {work: 1}
 - id: M1.2
   milestone: M1
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
