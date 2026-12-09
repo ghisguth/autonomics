@@ -14,6 +14,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   block|fail|cancel ID --why TEXT
   unblock ID --why TEXT       blocked -> ready (the question was answered)
   note ID TEXT                append a dated note to a task
+  save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
@@ -813,6 +814,21 @@ def cmd_note(repo, args):
     return 0
 
 
+def cmd_save_brief(repo, args):
+    """arg.py save-brief ID: commit a task's brief as soon as it is written, so it cannot be lost or overwritten
+    unnoticed (a brief stays a workflow file: committing it never disturbs a running gate)."""
+    task_of(load(repo), args.id)
+    path = brief_path(args.id)
+    if not exists(repo, path):
+        raise RefusedError("%s does not exist" % path)
+    if not check.git(repo, "status", "--porcelain", "--", path).stdout.strip():
+        sys.stdout.write("%s is already committed\n" % path)
+        return 0
+    refuse_findings("the brief breaks a rule", lint_workflow_files(repo, [path]))
+    commit_paths(repo, [path], "task(%s): brief" % args.id)
+    return 0
+
+
 def cmd_depends(repo, args):
     """arg.py depends ID [--add IDS] [--remove IDS]: change a task's dependencies (no unknown ids, no cycles)."""
     add, remove = split_list(args.add), split_list(args.remove)
@@ -1055,6 +1071,7 @@ def build_parser():
     unblock = sub.add_parser("unblock")
     unblock.add_argument("id")
     unblock.add_argument("--why", required=True)
+    sub.add_parser("save-brief", help="commit a task's brief as soon as it is written").add_argument("id")
     note = sub.add_parser("note")
     note.add_argument("id")
     note.add_argument("text")
@@ -1071,7 +1088,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle, "cancel": cmd_settle,
             "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start, "batch-end": cmd_batch_end,
             "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove, "unblock": cmd_unblock, "note": cmd_note,
-            "depends": cmd_depends}
+            "save-brief": cmd_save_brief, "depends": cmd_depends}
 
 
 def main(argv=None):

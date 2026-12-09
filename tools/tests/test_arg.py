@@ -438,3 +438,21 @@ class MilestoneSequenceTest(ArgCase):
         order = [line.split()[1] for line in self.ok("order").splitlines()]
         self.assertIn("M4.1", order)
         self.assertEqual(self.reg()["batches"][0]["milestone"], "M0")
+
+
+class SaveBriefTest(ArgCase):
+    def test_save_brief_commits_only_the_brief_and_is_idempotent(self):
+        self.assertIn("does not exist", self.refused("save-brief", "M0.2"))
+        self.open_batch("M0.2")  # writes the brief, untracked
+        self.write("src/x.cs", "class X {}\n")  # someone else's work in the tree stays out of the commit
+        self.ok("save-brief", "M0.2")
+        self.assertEqual(self.subject(), "task(M0.2): brief")
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(),
+                         ["docs/features/briefs/M0.2.md"])
+        self.assertIn("already committed", self.ok("save-brief", "M0.2"))
+        os.remove(os.path.join(self.repo, "src/x.cs"))
+        self.ok("start", "M0.2")  # a committed brief still starts
+
+    def test_save_brief_refuses_personal_data(self):
+        self.write("docs/features/briefs/M0.2.md", "# M0.2\nask alice" + "@" + "corp.com\n")
+        self.assertIn("e-mail address", self.refused("save-brief", "M0.2"))
