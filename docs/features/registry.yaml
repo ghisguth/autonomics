@@ -357,6 +357,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T11:00-08:00
   brief: docs/features/briefs/M1.7.md
+  rejections: {work: 1}
 - id: M1.8
   milestone: M1
   title: Summary and weekly rollups API
