@@ -984,7 +984,7 @@ tasks:
   title: 'Flaky component test under make check-task: Seeder failed, Connection refused (BodyMeasurements)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'From M0.17: two make check-task runs RED on a Seeder/BodyMeasurements component test with Seeder failed and
     Connection refused, while three plain make test runs passed 280/280; second session in a row (report: docs/features/reports/M0.17.md:26-28).
@@ -994,6 +994,9 @@ tasks:
     step. Done when the cause is named with a reproduction (e.g. a loop of N check-task-equivalent runs) and the fix makes
     N runs green; no retry wrapper that hides a real race.'
   batch: B001
+  startedAt: 2026-12-09T15:14-08:00
+  brief: docs/features/briefs/M0.19.md
+  group: M0.19,M0.20,M0.21
 - id: M4.7
   milestone: M4
   title: 'make order and make next ignore the batch run order: open milestone first, then most unblocking'
@@ -1012,17 +1015,23 @@ tasks:
   title: 'Flaky BodyMeasurements upload test: ShouldNotContain("abc") matches the random trace id'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Found in M1.9 (report docs/features/reports/M1.9.md): failed 3 of ~10 component-suite runs. Test from 884e9c5.'
   batch: B001
+  startedAt: 2026-12-09T15:14-08:00
+  brief: docs/features/briefs/M0.20.md
+  group: M0.19,M0.20,M0.21
 - id: M0.21
   milestone: M0
   title: 'Summary VO2 change colours the raw value: +0.04 prints 0.0 in green'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: Found in M1.14/M1.15 (docs/features/reports/M1.15.md). SummaryCardsView.tsx changeTone(vo2.change) uses the unrounded
     change; code from 2c25572.
   batch: B001
+  startedAt: 2026-12-09T15:14-08:00
+  brief: docs/features/briefs/M0.21.md
+  group: M0.19,M0.20,M0.21
