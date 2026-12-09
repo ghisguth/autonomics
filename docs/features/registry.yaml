@@ -276,7 +276,7 @@ tasks:
   title: body_measurements projection and FitIndex CSV upload
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.5, M1.1]
   notes: 'F-102. Every timestamped scale and tape reading (several per day; the POC kept the first row per day); MM/DD/YYYY
     local dates, BOM, ''--'' as missing; upload endpoint stores the CSV verbatim then re-projects. [2026-12-08 user] FitIndex
@@ -294,6 +294,10 @@ tasks:
   startedAt: 2026-12-09T07:39-08:00
   brief: docs/features/briefs/M1.4.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T08:18-08:00
+  report: docs/features/reports/M1.4.md
+  commits: [884e9c54, 2e38d438, 9d4b6963, cc5f7eee, 3248ab65, '19944179', a265d620, 4853d860, 28defeb7, 8b008219, be0e0b82]
+  falsifierGoSha: be0e0b82
 - id: M1.5
   milestone: M1
   title: FIT scalar extractor (Autonomics.Garmin)
