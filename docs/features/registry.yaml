@@ -459,10 +459,12 @@ tasks:
   title: 'MockGarmin: SSO, OAuth, MFA, Connect endpoints and FIT downloads'
   tier: T2
   kind: feature
-  status: ready
+  status: cancelled
   depends_on: [M0.8, M2.1, M0.17]
-  notes: F-201. Serves the scrubbed samples; scriptable failures (expired token, MFA required, 429, 5xx) for tests. [2026-12-09
-    depends] added M0.17; removed -
+  notes: 'F-201. Serves the scrubbed samples; scriptable failures (expired token, MFA required, 429, 5xx) for tests. [2026-12-09
+    depends] added M0.17; removed - [2026-12-09 cancelled] Split (user, 2026-12-09): arg.py has no retitle, so the row
+    is replaced by a Connect + FIT + failure-scenario mock row that does not wait on the login spike, and an SSO/MFA mock
+    row after M2.1.'
   batch: B001
 - id: M2.3
   milestone: M2
