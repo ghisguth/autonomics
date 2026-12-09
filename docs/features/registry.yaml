@@ -430,3 +430,43 @@ tasks:
   depends_on: [M2.7]
   notes: 'F-303. Alerts: auth expired, no successful sync in N hours, backup missing; a drill fires one. Decision for
     the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today).'
+- id: M4.1
+  milestone: M4
+  title: Context annotations on charts (illness, travel, fasts, overrides)
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: F-401.
+- id: M4.2
+  milestone: M4
+  title: FIT telemetry inspector
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: F-402.
+- id: M4.3
+  milestone: M4
+  title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: F-403.
+- id: M4.4
+  milestone: M4
+  title: Goal and cut tracker
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: F-404.
+- id: M4.5
+  milestone: M4
+  title: Export to files or Google Drive
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: F-405.
