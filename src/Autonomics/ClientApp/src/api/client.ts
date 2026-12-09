@@ -1,16 +1,84 @@
-import type { StatusResponse } from "./types";
+import type { FitIndexUploadResponse, StatusResponse, SyncRunDto } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
 	return `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, "")}`;
 }
 
-/** Fetches `GET /api/status`. */
-export async function fetchStatus(signal?: AbortSignal): Promise<StatusResponse> {
-	const response = await fetch(apiUrl("status"), { signal });
-	if (!response.ok) {
-		throw new Error(`GET /api/status failed with ${response.status}`);
+/** Query values; `undefined` entries are left out. */
+export type ApiQuery = Record<string, string | number | undefined>;
+
+/** An API answer that was not 2xx. Carries the RFC 7807 problem fields the server sent, when it sent any. */
+export class ApiError extends Error {
+	readonly status: number;
+	readonly title: string | null;
+	readonly detail: string | null;
+	readonly errors: Record<string, string[]> | null;
+
+	constructor(status: number, title: string | null, detail: string | null, errors: Record<string, string[]> | null) {
+		super(detail ?? title ?? `HTTP ${status}`);
+		this.name = "ApiError";
+		this.status = status;
+		this.title = title;
+		this.detail = detail;
+		this.errors = errors;
+	}
+}
+
+function withQuery(path: string, query?: ApiQuery): string {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(query ?? {})) {
+		if (value !== undefined) {
+			params.set(key, String(value));
+		}
 	}
 
-	return (await response.json()) as StatusResponse;
+	const text = params.toString();
+	return text === "" ? apiUrl(path) : `${apiUrl(path)}?${text}`;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+	let problem: { title?: unknown; detail?: unknown; errors?: unknown } = {};
+	try {
+		const body: unknown = await response.json();
+		if (typeof body === "object" && body !== null) {
+			problem = body;
+		}
+	} catch {
+		// Not a JSON problem document: the status alone describes it.
+	}
+
+	const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
+	const errors = typeof problem.errors === "object" && problem.errors !== null ? (problem.errors as Record<string, string[]>) : null;
+	return new ApiError(response.status, text(problem.title), text(problem.detail), errors);
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+	if (!response.ok) {
+		throw await toApiError(response);
+	}
+
+	return (await response.json()) as T;
+}
+
+/** `GET /api/<path>` with an optional query, as typed JSON. Non-2xx answers throw an {@link ApiError}. */
+export async function getJson<T>(path: string, query?: ApiQuery, signal?: AbortSignal): Promise<T> {
+	return readJson<T>(await fetch(withQuery(path, query), { signal }));
+}
+
+/** Fetches `GET /api/status`. */
+export function fetchStatus(signal?: AbortSignal): Promise<StatusResponse> {
+	return getJson<StatusResponse>("status", undefined, signal);
+}
+
+/** Fetches `GET /api/sync/runs?limit=`, newest first. */
+export function fetchSyncRuns(limit: number, signal?: AbortSignal): Promise<SyncRunDto[]> {
+	return getJson<SyncRunDto[]>("sync/runs", { limit }, signal);
+}
+
+/** Uploads a FitIndex CSV as multipart field `file` to `POST /api/fitindex/uploads`. */
+export async function uploadFitIndexCsv(file: File): Promise<FitIndexUploadResponse> {
+	const body = new FormData();
+	body.append("file", file);
+	return readJson<FitIndexUploadResponse>(await fetch(apiUrl("fitindex/uploads"), { method: "POST", body }));
 }
