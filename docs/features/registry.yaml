@@ -233,10 +233,13 @@ tasks:
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M0.3, M1.1]
   notes: 'F-104. Decision for the user in the brief: HR zones from Garmin hrTimeInZone or recomputed from FIT against
-    the profile in force on the date (ANALYTICS.md). Thresholds and run rules live here too.'
+    the profile in force on the date (ANALYTICS.md). Thresholds and run rules live here too. [2026-12-09 blocked] Two
+    decisions in docs/features/briefs/M1.2.md: (1) HR-zone seconds from Garmin (A: meta hrTimeInZone / FIT time_in_zone)
+    or recomputed from FIT records against hr_zone_profiles (B, recommended); (2) first HR profile entered via POST /api/settings/hr-zones
+    (A, recommended) or seeded from a k8s Secret at startup (B, new row).'
   batch: B001
 - id: M1.3
   milestone: M1
