@@ -34,6 +34,18 @@ describe("SummaryCardsView", () => {
 		expect(within(card("VO2 Max")).getByText("0.0")).toHaveClass("text-muted");
 	});
 
+	it.each([
+		[0.04, "0.0", "text-muted"],
+		[-0.04, "0.0", "text-muted"],
+		[0.05, "+0.1", "text-good"],
+		[-0.05, "-0.1", "text-bad"],
+	])("colours a VO2 Max change of %s by the value as shown", (change, shown, tone) => {
+		render(<SummaryCardsView summary={{ ...summary, vo2Max: { ...summary.vo2Max, change } }} />);
+
+		const classes = within(card("VO2 Max")).getByText(shown).className.split(" ");
+		expect(classes.filter((name) => ["text-good", "text-bad", "text-muted"].includes(name))).toEqual([tone]);
+	});
+
 	it("shows a dash with a reason for missing wellness and a real zero for no activity", () => {
 		render(<SummaryCardsView summary={emptySummary} />);
 

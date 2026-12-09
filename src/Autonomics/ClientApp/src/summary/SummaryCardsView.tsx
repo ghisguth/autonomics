@@ -21,8 +21,10 @@ function Sub({ children }: { children: ReactNode }) {
 	return <p className="text-muted mt-1 text-xs tabular-nums">{children}</p>;
 }
 
+/** The colour of a change from the value as shown: one that rounds to zero is neutral. */
 function changeTone(change: number): string {
-	return change > 0 ? "text-good" : change < 0 ? "text-bad" : "text-muted";
+	const shown = Number(formatDecimal(change));
+	return shown > 0 ? "text-good" : shown < 0 ? "text-bad" : "text-muted";
 }
 
 function Vo2Card({ vo2 }: { vo2: Vo2RangeDto }) {
