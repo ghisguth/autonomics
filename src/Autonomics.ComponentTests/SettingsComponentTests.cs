@@ -175,7 +175,9 @@ public sealed class SettingsComponentTests
 	[InlineData("elevationRange")]
 	[InlineData("workoutTypeNumber")]
 	[InlineData("nullRule")]
-	[InlineData("throttle:baselineDays=6")]
+
+	// The other windows are shrunk with it so that only the bound itself is broken.
+	[InlineData("throttle:baselineDays=6,minimumBaselineDays=6,hrvAverageDays=6")]
 	[InlineData("throttle:baselineDays=366")]
 	[InlineData("throttle:minimumBaselineDays=1")]
 	[InlineData("throttle:minimumBaselineDays=61")]
@@ -415,8 +417,12 @@ public sealed class SettingsComponentTests
 		var body = ValidSettings();
 		if (defect.StartsWith("throttle:", StringComparison.Ordinal))
 		{
-			var (key, value) = defect["throttle:".Length..].Split('=') is [var k, var v] ? (k, double.Parse(v, CultureInfo.InvariantCulture)) : throw new ArgumentException("Bad defect.", nameof(defect));
-			body["throttle"]![key] = value;
+			foreach (var assignment in defect["throttle:".Length..].Split(','))
+			{
+				var (key, value) = assignment.Split('=') is [var k, var v] ? (k, double.Parse(v, CultureInfo.InvariantCulture)) : throw new ArgumentException("Bad defect.", nameof(defect));
+				body["throttle"]![key] = value;
+			}
+
 			return body;
 		}
 
