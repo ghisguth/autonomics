@@ -20,5 +20,8 @@ profiles:
         - manifests/storage/namespace.yaml
         - manifests/storage/postgres-service-prod.yaml
         - manifests/storage/postgres-deployment-prod.yaml
+        # Prod only: the nightly dump writes to the production host's disk, which does not exist in the Rancher
+        # Desktop VM (whose Postgres is ephemeral anyway).
+        - manifests/storage/postgres-backup-cronjob.yaml
     deploy:
       kubeContext: production

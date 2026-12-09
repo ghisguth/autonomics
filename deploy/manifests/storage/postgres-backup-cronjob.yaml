@@ -1,0 +1,140 @@
+apiVersion: v1
+# Connection surface for the nightly dump. Mirrors the credentials in deploy/manifests/autonomics/config-map.yaml and
+# the Postgres Deployment; there is no Secret for the Postgres password yet.
+# TODO(M0.9): once the password moves into a Secret, drop PGPASSWORD here and use `valueFrom.secretKeyRef`.
+kind: ConfigMap
+metadata:
+  name: postgres-backup-config
+  namespace: autonomics-storage
+  labels:
+    app: postgres-backup
+data:
+  PGHOST: postgres.autonomics-storage.svc.cluster.local
+  PGPORT: "5432"
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  # Space-separated list. BOTH databases are dumped every run: raw payloads and projections live in `autonomics`, the
+  # FIT archives in `autonomics-blobs`, and after M2 neither is regenerable from files.
+  BACKUP_DATABASES: autonomics autonomics-blobs
+  BACKUP_RETENTION_DAYS: "14"
+  # Warn (do not fail — a noisy backup beats no backup) when the disk drops below ~10 GiB free.
+  BACKUP_MIN_FREE_KB: "10485760"
+---
+apiVersion: batch/v1
+# Nightly `pg_dump -Fc` of both Autonomics databases onto the production host's disk (`/data/k3s-pv/...`, the disk
+# that backs the Postgres PV). Runbook: docs/infra/BACKUP-RESTORE.md. On-demand run: `make db-backup`.
+# Adapted from LetUsCook.
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: autonomics-storage
+  labels:
+    app: postgres-backup
+spec:
+  # 03:00 host-local. The node is America/Los_Angeles; pinning the zone here keeps the dump in
+  # the quiet hours year-round instead of drifting an hour twice a year against UTC.
+  schedule: "0 3 * * *"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          volumes:
+            - name: backups
+              hostPath:
+                path: "/data/k3s-pv/autonomics-backups"
+                type: DirectoryOrCreate
+          containers:
+            - name: pg-dump
+              # Same image as the Postgres Deployment, so `pg_dump` always matches the server major version.
+              image: postgres:17
+              envFrom:
+                - configMapRef:
+                    name: postgres-backup-config
+              # TODO(M0.9): replace the PGPASSWORD key above with
+              #   env:
+              #     - name: PGPASSWORD
+              #       valueFrom:
+              #         secretKeyRef: { name: postgres-credentials, key: password }
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  set -euo pipefail
+                  umask 077
+
+                  BACKUP_DIR=/backups
+                  STAMP="$(date +%Y%m%d-%H%M%S)"
+
+                  echo "==> Autonomics Postgres backup ${STAMP}"
+                  echo "    host=${PGHOST} databases='${BACKUP_DATABASES}' retention=${BACKUP_RETENTION_DAYS}d"
+                  df -h "${BACKUP_DIR}" || true
+                  free_kb="$(df -Pk "${BACKUP_DIR}" | awk 'NR == 2 { print $4 }')"
+                  if [ "${free_kb:-0}" -lt "${BACKUP_MIN_FREE_KB}" ]; then
+                    echo "WARNING: only $((free_kb / 1024)) MiB free on the backup volume." >&2
+                    echo "         See docs/infra/BACKUP-RESTORE.md." >&2
+                  fi
+
+                  # Sweep leftovers from a run that died mid-dump. Only ever *.partial: a file
+                  # under its final name is, by construction, a verified and complete run.
+                  find "${BACKUP_DIR}" -maxdepth 1 -name '*.dump.partial' -type f -print -delete || true
+
+                  # Dump every database to a *.partial name first. A run is published all-or-nothing
+                  # (the loop below), so a failure on the second database can never leave a lone
+                  # dump that looks like a good backup of everything.
+                  for db in ${BACKUP_DATABASES}; do
+                    partial="${BACKUP_DIR}/${db}-${STAMP}.dump.partial"
+                    echo "==> dumping ${db}"
+                    pg_dump --format=custom --compress=6 --no-owner --no-acl \
+                      --dbname="${db}" --file="${partial}"
+                    # Read the archive back before trusting it — a truncated dump that still looks
+                    # like a backup is worse than no backup at all.
+                    pg_restore --list "${partial}" > /dev/null
+                    if [ ! -s "${partial}" ]; then
+                      echo "FATAL: empty dump produced for ${db}" >&2
+                      exit 1
+                    fi
+                    ls -lh "${partial}"
+                  done
+
+                  # Every database dumped and verified — publish the whole run.
+                  echo "==> publishing ${STAMP}"
+                  for db in ${BACKUP_DATABASES}; do
+                    mv "${BACKUP_DIR}/${db}-${STAMP}.dump.partial" "${BACKUP_DIR}/${db}-${STAMP}.dump"
+                    ls -lh "${BACKUP_DIR}/${db}-${STAMP}.dump"
+                  done
+
+                  echo "==> pruning dumps older than ${BACKUP_RETENTION_DAYS} days"
+                  for db in ${BACKUP_DATABASES}; do
+                    # `${db}-[0-9]*` and not `${db}-*`: the plain glob would make the
+                    # `autonomics` pass also match `autonomics-blobs-*.dump`.
+                    # `tail -n +2` drops the newest from the candidate list, so the most recent
+                    # dump of each database survives even if clock skew makes it look ancient.
+                    ls -1t "${BACKUP_DIR}/${db}"-[0-9]*.dump 2>/dev/null | tail -n +2 | while read -r old; do
+                      if [ -n "$(find "${old}" -maxdepth 0 -mtime "+${BACKUP_RETENTION_DAYS}" 2>/dev/null)" ]; then
+                        echo "    pruning ${old}"
+                        rm -f "${old}"
+                      fi
+                    done
+                  done
+
+                  echo "==> backup complete"
+                  ls -lh "${BACKUP_DIR}"
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 1Gi
