@@ -90,8 +90,10 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
 
 ## Agent workflow
 The registry `docs/features/registry.yaml` is the single source of sequence: milestones (`M0`–`M3` v1, `M4` backlog),
-tasks (`M1.4`), batches (`B001`). Briefs, reports, falsifier verdicts and batch reviews are committed under
-`docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/` (Antigravity mechanics only there), `.omp/agents/`.
+tasks (`M1.4`), batches (`B001`). Milestones run one at a time (`done`, one `open`, then `planned`); a batch belongs to
+the open milestone and may pull tasks from any later one. Briefs, reports, falsifier verdicts and batch reviews are
+committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/` (Antigravity mechanics only there),
+`.omp/agents/`.
 
 - **Loop**: `arg-review` proposes a batch → the user approves → `make start-batch` → `/arg-orchestrate` runs each task:
   brief (`arg-brief`), `make start-task ID=…`, implement, falsifier until GO, `make check-task`, report,
@@ -104,8 +106,10 @@ tasks (`M1.4`), batches (`B001`). Briefs, reports, falsifier verdicts and batch 
   new round. Re-checks resume the same falsifier (its verdict file `docs/features/runs/<ID>/falsifier.md` keeps every
   round), never a cold one. The stamp reads only the newest `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a
   fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line.
-- **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `fail`, `cancel`, and
-  the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. Never hand-edit a status.
+- **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
+  `cancel`, `note`, `depends`, `batch-add`, `batch-remove`, and the make targets); each commits only its own files as
+  `task(<ID>): …` or `batch(<B>): …`. The user's word on scope is the approval: carry it out with these commands. A
+  dependency that is done or cancelled no longer holds a task back.
 - **Stamps** live in `$(git rev-parse --git-path arg)`: `base`, `falsifier-go`, `check-task.pass`, `batch-base`,
   `check-batch.pass`. Workflow files (`docs/features/{briefs,reports,runs,batches}/`, `registry.yaml`) are inert: they
   never make the tree dirty for a gate.

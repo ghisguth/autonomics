@@ -51,3 +51,15 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     subagent with every tool spawned `arg-falsify`, then resumed it with `SendMessage`; the resumed falsifier still
     held a word from its first round, so the context survives. `Agent` takes no `name`, and `SendMessage` may be a
     deferred tool that is loaded with `ToolSearch` first. The orchestrator fallback is not needed.
+24. **Milestones run one at a time** (user, 2026-12-08). The bootstrap opened M0-M4 together, which is not what a
+    milestone means. Now: `done`, exactly one `open`, then `planned`; MILESTONE-DONE opens the next. A batch belongs to
+    the open milestone and may pull tasks from any later one (`batch-add`), so a working slice is never held back by
+    the milestone boundary.
+25. **The user's word on scope is the approval; the tools carry it out** (user, 2026-12-08). An orchestrator refused to
+    bring tasks into the batch, to unblock an answered task and to fix a dependency because no command existed and hand
+    edits were forbidden. `arg.py` gained `batch-add`, `batch-remove`, `unblock`, `note` and `depends`; the batch cap
+    counts only tasks not yet settled and is 40 (LetUsCook's); a cancelled dependency counts as met (LetUsCook's rule).
+26. **Ported, not re-imagined** (user, 2026-12-08). Where LetUsCook or agent-replay-benchmark already tuned something
+    (console output, harness agents, skills), Autonomics ports it and lists every deviation with a reason. A
+    rule-by-rule audit of the harness port restored dropped rules (targeted tests per commit, stop every process,
+    measured byte-identical claims, the Antigravity timeout rule, the falsifier worktree cleanup, two brief traps).

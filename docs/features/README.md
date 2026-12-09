@@ -59,7 +59,9 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 | `make check` / `make check-task` / `make check-batch` | the three gates |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
-| `.venv/bin/python tools/arg.py reject|block|fail|cancel|retier|promote …` | the other registry transitions |
+| `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
+| `.venv/bin/python tools/arg.py unblock|note|depends …` | answer a blocked task, append a note, change dependencies |
+| `.venv/bin/python tools/arg.py reject|block|fail|cancel|retier|promote|batch-remove …` | the other transitions |
 
 ## 5. How to start working (for the user)
 1. `make status-short` and `make next`.
