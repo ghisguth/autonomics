@@ -8,5 +8,7 @@
     <Project Path="src/Autonomics.Storage/Autonomics.Storage.csproj" />
     <Project Path="src/Autonomics.Garmin/Autonomics.Garmin.csproj" />
     <Project Path="src/Autonomics.Garmin.Tests/Autonomics.Garmin.Tests.csproj" />
+    <Project Path="src/Autonomics.Analytics/Autonomics.Analytics.csproj" />
+    <Project Path="src/Autonomics.Analytics.Tests/Autonomics.Analytics.Tests.csproj" />
   </Folder>
 </Solution>
