@@ -69,11 +69,11 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
   `file`, invalid UTF-8, or a file that is not a FitIndex CSV (the `detail` names a line and column, never cell text);
   nothing is stored. `413` over 5 MiB; `503` without a database. A SPA route: no token.
 
-## 6. Read models — planned M1
+## 6. Read models
 | Method | Route | Purpose |
 | :-- | :-- | :-- |
-| GET | `/api/throttle?date=` | today's (or a date's) Condition Green/Red, directive, per-signal breakdown |
-| GET | `/api/throttle/history?from=&to=` | the daily Green/Red strip with the signals behind each day |
+| GET | `/api/throttle?date=` | exists: a date's (default today) Condition, directive, per-signal breakdown (`ThrottleDayDto`) |
+| GET | `/api/throttle/history?from=&to=` | exists: the daily strip with the signals behind each day (`ThrottleDayDto[]`) |
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
@@ -83,12 +83,28 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) appends one, never rewrites |
 
+### Throttle contract (exists)
+- `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in America/Los_Angeles from the server
+  clock. `GET /api/throttle/history?from=&to=` takes the required inclusive range of the other read routes (a missing,
+  bad, reversed or over-3660-day range is `400`). A year before 1900 or after 2200 is `400` too. Both answer `503`
+  without a database, are SPA routes (no token), and read `daily_wellness` once and the settings once; the rules and
+  their defaults are ANALYTICS.md §8.
+- `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`) and the signals
+  `hrv`, `sleep`, `readiness`. A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`, `baseline`,
+  `threshold` (`null` when not available), `baselineCount` (the values the baseline window held), `previousValue`
+  (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. The history has one entry per calendar day,
+  ascending; a day with nothing to judge is `unknown`, never absent.
+
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
-  (`throttle.minimumSignals` 2, the 8 default run-classification rules of ANALYTICS.md §4, targets `null`), and
+  (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, targets `null`), and
   `updatedAt` is `null` until the first `PUT`.
 - `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings.
-  `400` (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `weightMinKg` above
+  `400` (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3;
+  `baselineDays` outside 7 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
+  `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
+  outside 1 to `hrvStatusDays`;
+  `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100; `weightMinKg` above
   `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
   maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together,
   an unknown `workoutType` or a null rule.

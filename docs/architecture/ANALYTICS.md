@@ -203,7 +203,8 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   (4) a VO2 max of 0 is a value, not missing (the POC's `if r["vo2_max"]`). Defect (1), `W-MON` weeks, is above.
 
 ## 8. Readiness Throttle
-Three signals, each judged **against the user's own baseline**, configurable in `app_settings.throttle`:
+Three signals, each judged **against the user's own baseline**, computed on read from `daily_wellness` for any day
+(`GET /api/throttle`, API.md §6). Every number below is a key of `app_settings.throttle`, so tuning is a settings `PUT`:
 
 | Signal | Default rule (starting point, tuned by backtest) |
 | :-- | :-- |
@@ -211,10 +212,30 @@ Three signals, each judged **against the user's own baseline**, configurable in 
 | Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the last 60 days) |
 | Readiness | 3-day average readiness below the personal floor (20th percentile of 60 days) **and** falling |
 
-**Condition Red** when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives:
-Green — Z4/Z5 work cleared, 100% strength volume; Red — Z1/Z2 cardio only, ~30% fewer working sets (3 → 2) at the
-same working weights. The API returns each signal's value, baseline, threshold and verdict, so the card shows exactly
-which signal triggered.
+- **Windows** end on the judged day D, inclusive. A day without a `daily_wellness` row, and a null cell, is skipped,
+  never read as 0 (a day without a row still gets a verdict while its windows hold data).
+- **Baseline**: the values of the signal's daily column over `baselineDays` (60) days D-59..D, the short windows
+  included (leaving the recent days out is a later design choice, see the November note below). Fewer than
+  `minimumBaselineDays` (21) values, or fewer than 2, and there is no baseline: no threshold, verdict `noData`.
+  `baseline` is the mean of those values. HRV uses `hrv_last_night_ms` (Garmin's own `hrv_7d_avg_ms` stays unused);
+  sleep `sleep_score`; readiness `readiness_score`.
+- **HRV**: `value` is the mean of `hrv_last_night_ms` over `hrvAverageDays` (7); `threshold` is the baseline minus
+  `hrvSdMultiplier` (1.0) × the sample standard deviation (n - 1) of the baseline values; the average rule fires on
+  `value < threshold`. The status rule fires when at least `hrvStatusMinimumDays` (3) of the `hrvStatusDays` (5) days
+  have a status of `LOW`, `UNBALANCED` or `POOR`; `NONE` and null are no status. `lowStatusDays` is the count of low
+  days among the window's days with a status (`null` when none has one). The verdict is `fired` if either rule fires,
+  else `clear` if the average rule could be evaluated, else `noData`. The status rule needs no baseline.
+- **Sleep**: `value` is the mean `sleep_score` over `sleepAverageDays` (3); `threshold` is the
+  `sleepFloorPercentile` (20) of the baseline values; fires on `value < threshold`.
+- **Readiness**: `value` is the mean `readiness_score` over `readinessAverageDays` (3); `previousValue` is the same mean
+  ending on D-1; `threshold` is the `readinessFloorPercentile` (20) of the baseline values; fires when the
+  value is below the threshold **and** below `previousValue` ("falling"; no `previousValue` is not falling).
+- **Percentile**: linear between closest ranks, h = (n - 1) × p / 100 (numpy's default). Every comparison is strict.
+- **Condition**: `unknown` (no directive) when fewer than `minimumSignals` (2) signals are not `noData`; else **Red**
+  when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives: Green — "Z4/Z5
+  work cleared, 100% strength volume."; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same
+  working weights." The API returns each signal's value, baseline, threshold and verdict, so the card shows exactly
+  which signal triggered.
 
 **Calibration evidence** (from the POC's 2026-08-14 → 2026-11-18 report): average sleep score 57/100 and average
 readiness 25/100 (often 1–30 after normal sessions, because Garmin assigns 40–84 h recovery), while the 7-day HRV

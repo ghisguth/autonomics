@@ -159,7 +159,7 @@ Single row (`id = 1`, a CHECK keeps it so; the migration seeds it with empty sec
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `integer` | PK, always 1 |
-| `throttle` | `jsonb` | Readiness Throttle options (`minimumSignals`; the baseline rules arrive with M1.11) |
+| `throttle` | `jsonb` | Readiness Throttle options: `minimumSignals` and the baseline, window, threshold keys of ANALYTICS.md §8 (a missing key takes its code default, no migration) |
 | `run_classification` | `jsonb` | `{ "rules": [...] }`, the ordered rules of ANALYTICS.md §4 |
 | `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg`; null until set |
 | `updated_at` | `timestamptz` | null until the first `PUT /api/settings` |
