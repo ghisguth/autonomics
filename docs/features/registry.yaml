@@ -108,7 +108,7 @@ tasks:
   title: 'Seeder: db-seed loads the raw archive into the main database'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.3, M0.4]
   notes: 'F-005. tools/Autonomics.Seeder seed: counted progress, before/after table per raw table, idempotent (re-run
     inserts nothing), --dry-run. Component tests against a seeded test database (Testcontainers or the local Postgres,
@@ -117,6 +117,10 @@ tasks:
   startedAt: 2026-12-09T04:36-08:00
   brief: docs/features/briefs/M0.5.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T04:58-08:00
+  report: docs/features/reports/M0.5.md
+  commits: [0a585ba4, 07bddc2d, 762df7cd, c6bfa72d, 209a4feb, f9b80a34, 78bc1a1a]
+  falsifierGoSha: 78bc1a1a
 - id: M0.6
   milestone: M0
   title: 'Seeder: blob-seed loads FIT zips with sha256 into the blob database'
