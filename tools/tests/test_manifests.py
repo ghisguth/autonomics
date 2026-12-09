@@ -104,6 +104,7 @@ class ManifestResourcesTest(unittest.TestCase):
         self.assertEqual("manifests/autonomics/deployment-local.yaml", listed[2])
         self.assertEqual("manifests/autonomics/ingressroute-local.yaml", listed[4])
 
+    # passes-at-base: regression guard, the house convention (no CPU limits) already held at BASE
     def test_no_container_sets_a_cpu_limit(self):
         for path, doc in load_documents():
             for container in (pod_spec(doc) or {}).get("containers", []):
@@ -114,6 +115,7 @@ class ManifestResourcesTest(unittest.TestCase):
 class OverridesTest(unittest.TestCase):
     """The verify Job and the restore pod get their containers from JSON overrides; those carry resources too."""
 
+    # passes-at-base: regression guard, BASE had no containers override; a containers list drops image and env
     def test_skaffold_verify_override_keeps_the_generated_container(self):
         with open(os.path.join(ROOT, "deploy", "skaffold-verify.yaml"), encoding="utf-8") as handle:
             config = yaml.safe_load(handle)
