@@ -127,6 +127,37 @@ public sealed class DailyWellnessProjectorTests
 	}
 
 	[Fact]
+	public void ProjectShouldRoundIntegerColumnsHalfAwayFromZeroNotToEven()
+	{
+		// Arrange
+		var day = Raw(("stats_and_body", """{"totalSteps":2.5,"maxHeartRate":171.5,"vigorousIntensityMinutes":3.5}"""));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.Steps.ShouldBe(3);
+		row.MaxHrBpm.ShouldBe(172);
+		row.VigorousMinutes.ShouldBe(4);
+	}
+
+	[Fact]
+	public void ProjectShouldTakeTheFirstElementOfAList()
+	{
+		// Arrange
+		var day = Raw(("body_battery", """[{"charged":55,"drained":47},{"charged":1,"drained":2}]"""), ("blood_pressure", """{"measurementSummaries":[{"systolic":120,"diastolic":80},{"systolic":1,"diastolic":2}]}"""));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.BodyBatteryCharged.ShouldBe(55);
+		row.BodyBatteryDrained.ShouldBe(47);
+		row.BpSystolic.ShouldBe(120);
+		row.BpDiastolic.ShouldBe(80);
+	}
+
+	[Fact]
 	public void ProjectShouldKeepAZeroAndLeaveAMissingValueNull()
 	{
 		// Arrange
@@ -276,6 +307,7 @@ public sealed class DailyWellnessProjectorTests
 
 		// Assert
 		row.SourceEndpoints.ShouldBe(["body_battery", "hrv", "stress"]);
+		DailyWellnessProjector.Endpoints.ShouldBeUnique();
 		row.StressAvg.ShouldBe(30);
 	}
 

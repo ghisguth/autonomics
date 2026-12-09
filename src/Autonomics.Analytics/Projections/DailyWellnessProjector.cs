@@ -20,11 +20,11 @@ public static class DailyWellnessProjector
 	private static readonly string[] SleepScores = ["dailySleepDTO", "sleepScores"];
 
 	/// <summary>Gets the raw endpoints the projector reads; a day has a row when any of them has one.</summary>
-	public static IReadOnlyList<string> Endpoints { get; } = [.. new[]
-	{
-		"blood_pressure", "body_battery", "fitnessage", "hrv", "hydration", "max_metrics", "respiration", "rhr_day", "sleep", "spo2", "stats_and_body",
-		"stress", "training_readiness", "training_status",
-	}.Order(StringComparer.Ordinal)];
+	public static IReadOnlyList<string> Endpoints { get; } =
+	[
+		"rhr_day", "stats_and_body", "spo2", "respiration", "training_readiness", "hrv", "sleep", "stress", "body_battery", "max_metrics", "fitnessage",
+		"training_status", "blood_pressure", "hydration",
+	];
 
 	/// <summary>Projects a raw day.</summary>
 	/// <param name="day">The day's raw payloads.</param>
