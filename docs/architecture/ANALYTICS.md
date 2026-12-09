@@ -134,13 +134,31 @@ the rest on steady state.
   settings does not reproject.
 
 ## 5. Like-for-like run comparisons
-Per workout type, a table over the range (date, distance, average pace, fastest 1 km, fastest 5 km, average HR, max HR,
-Z4 minutes, respiration, average power, W/bpm, load) and a first → latest verdict:
-- **Hard types**: judged on the peak portion — faster fastest-split at equal or lower max HR with a similar Z4 dose is
-  improvement, whatever the session average says (average pace mostly reflects how much easy running padded the
-  session) — `export_progress.py:1040-1110`.
-- **Easy/long types**: steady-state pace at equal HR, HR at equal pace, W/bpm.
-Deltas use the median of the first and last thirds when a type has ≥ 6 sessions, not single sessions.
+Per workout type (`workout_type` of a run, M1.7), a table over the range (date, distance, average pace, fastest 1 km,
+fastest 5 km, average HR, max HR, Z4 minutes, respiration, average power, W/bpm, decoupling, load) and a first → latest
+verdict (`GET /api/runs/comparisons`, API.md §6):
+- **Hard types** (`threshold`, `intervals`, `vo2max`, `sprint`, basis `peak`): judged on the peak portion, the fastest
+  1 km at the max heart rate — a faster fastest split at equal or lower max HR is improvement, whatever the session
+  average says (average pace mostly reflects how much easy running padded the session) —
+  `export_progress.py:1040-1110`. Session-average pace and HR are reported in the deltas as context only.
+- **Easy/long types** (`longZ2`, `baseRecovery`, `trail`, `other`, basis `steadyState`): steady-state pace at equal HR,
+  HR at equal pace, and slower pace at a clearly lower HR or respiration.
+- **Windows**: with fewer than 6 sessions the deltas compare the first and the last session; from 6 on, the median of
+  the first third and of the last third (`k = N / 3` sessions, rounded down). A delta is `median(last) - median(first)`
+  over the non-null values of each window, `null` when a window has none, rounded on output only. A type with one
+  session is listed with no deltas and the verdict `insufficientData`.
+- **Verdict** from the unrounded deltas `d` (a null delta compares false). Peak: `insufficientData` when `fastest1kS`
+  is null; `improving` when `fastest1kS <= -2` and `maxHrBpm` did not rise by more than 2, or `|fastest1kS| < 2` and
+  `maxHrBpm <= -3`; `regressing` when `fastest1kS >= 2` and `maxHrBpm` did not fall by more than 2, or
+  `|fastest1kS| < 2` and `maxHrBpm >= 3`; else `mixed`. Steady state: `insufficientData` when `avgPaceSPerKm` is null;
+  `improving` when pace `< -2` and `avgHrBpm` did not rise by more than 2, or `|pace| <= 2` and `avgHrBpm <= -2`;
+  `easierAtSlowerPace` when pace `> 2`, `avgHrBpm < 2` and (`avgHrBpm <= -1` or `avgRespiration <= -1`); `regressing`
+  when pace `> 2` and `avgHrBpm >= 2`, or `|pace| <= 2` and `avgHrBpm >= 3`; else `mixed`.
+- **POC defects not carried**: (1) a run without FIT zone seconds has `z4Min: null`, not 0 (the POC's
+  `get("Z4", 0) or 0`); (2) first/last single sessions on 6 or more sessions (thirds medians now); (3) a hard type with
+  null peak data stays `peak` with `insufficientData`, it is never judged on session averages; (4) a type with a
+  single run is listed (the POC hid types with fewer than 2); (5) "HR at equal pace" is `improving` (the POC called it
+  `mixed`).
 
 ## 6. Strength progression
 Per routine (Full Body A / B, recognised from the activity name or an annotation): session tonnage and a matrix of

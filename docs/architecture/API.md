@@ -76,7 +76,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET | `/api/throttle/history?from=&to=` | the daily Green/Red strip with the signals behind each day |
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
-| GET | `/api/runs/comparisons?from=&to=` | like-for-like tables per workout type |
+| GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | sessions with tonnage, per-routine exercise max-weight matrix with deltas |
 | GET | `/api/wellness?from=&to=&metrics=` | daily series for charts and tables |
 | GET | `/api/body?from=&to=` | scale and tape readings |
@@ -116,6 +116,29 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 - Numbers are `decimal` and rounded on output only (midpoints away from zero); a "last" value keeps its column's scale.
 - Zero versus null (rule 5): an absent activity is a fact, so counts and activity sums are 0 in a week without
   activities; a daily mean, sum or last value that no day of the week has is `null`, never 0.
+
+### Run comparisons contract (exists)
+- `GET /api/runs/comparisons` takes the same required `from` / `to` range as the summary route (`400` for a missing,
+  bad, reversed or over-3660-day range, `503` without a database) and groups the runs of the range, the activities with
+  a stored `workout_type`, by that type. It returns `from`, `to`, `totalRuns` and `groups`: one entry per workout type
+  that has at least one run, in the order `threshold`, `intervals`, `vo2max`, `sprint`, `longZ2`, `baseRecovery`,
+  `trail`, `other`. A range without runs is `200` with `groups: []`.
+- A group has `workoutType`, `basis` (`peak` for the hard types, `steadyState` for the rest), `sessions` (oldest first,
+  by start time then activity id), `deltas`, `verdict` (`insufficientData`, `improving`, `regressing`,
+  `easierAtSlowerPace`, `mixed`) and `verdictSummary`. With one session `deltas` and `verdictSummary` are `null` and the
+  verdict is `insufficientData`.
+- A session has `activityId`, `date`, `typeKey`, `workoutRule`, `hrSource` (`strap`, `optical`, `unknown`),
+  `distanceKm` (2 decimals), `durationS` (moving time, else elapsed, whole seconds), `avgPaceSPerKm`, `fastest1kS`,
+  `fastest5kS`, `avgRespiration`, `trainingLoad` (1 decimal), `avgHrBpm`, `maxHrBpm`, `avgPowerW`, `z4Min` (1 decimal,
+  `z4_s / 60`), `wPerBpm`, `decouplingPercent` (2 decimals). The activity name is never returned. Missing data is
+  `null`, never 0: a run without zone seconds has `z4Min: null`.
+- `deltas` holds `windowSize`, the window day bounds (`firstFrom`, `firstTo`, `lastFrom`, `lastTo`) and, per metric
+  (`avgPaceSPerKm`, `fastest1kS`, `fastest5kS`, `avgHrBpm`, `maxHrBpm`, `z4Min`, `avgRespiration`, `avgPowerW`,
+  `wPerBpm`, `trainingLoad`), the median of the last window minus the median of the first window; a metric with no
+  value in a window is `null`. The verdict rules and the window sizes are in ANALYTICS.md §5.
+- `verdictSummary` is built from the deltas only, in basis order (peak: fastest 1 km `s`, max HR `bpm`; steady state:
+  pace `s/km`, avg HR `bpm`, respiration `brpm`), a null delta skipped, for example
+  `fastest 1 km -5.0 s, max HR -2.0 bpm (first 1 vs last 1 of 2)`; `null` when the verdict is `insufficientData`.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
