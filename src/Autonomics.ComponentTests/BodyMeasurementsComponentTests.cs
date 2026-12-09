@@ -436,10 +436,11 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 
 	private static string Tape(string time, string neck) => $"\"{time}\",{neck},--,100.0,85,--,95.5,31,31.5,55,55.5,36,36.5,0.85";
 
+	// invalid-utf8: the bad bytes sit in the Remarks cell of an otherwise valid row, so only strict decoding can refuse the file.
 	private static byte[] InvalidFile(string name) => name switch
 	{
 		"empty" => [],
-		"invalid-utf8" => [.. Utf8WithBom(ScaleHeader + "\n"), 0xC3, 0x28],
+		"invalid-utf8" => [.. Utf8WithBom(ScaleHeader + "\n\"03/01/2026, 07:10:00\",82,24.5,21.0,60.0,--,8,55.0,40.0,30.0,3.0,17.0,1700,35,"), 0xC3, 0x28, (byte)'\n'],
 		"both-kinds" => Utf8WithBom(ScaleHeader + ",Neck(cm)\n"),
 		"neither-kind" => Utf8WithBom("Time of Measurement,Height(cm)\n"),
 		"missing-column" => Utf8WithBom(ScaleHeader.Replace(",BMI", string.Empty, StringComparison.Ordinal) + "\n"),
