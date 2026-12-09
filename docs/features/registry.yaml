@@ -519,7 +519,7 @@ tasks:
   title: 'Quiet C# test output: no host logs or Seeder progress bars on stdout during dotnet test'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Seen in make deploy-prod (deploy.sh step 2): Autonomics.ComponentTests, MockGarmin.Tests and Seeder tests print
     Microsoft.Hosting.Lifetime / AspNetCore request logs, StaticFileMiddleware ''WebRootPath was not found'' warnings
@@ -530,12 +530,16 @@ tasks:
   startedAt: 2026-12-08T23:01-08:00
   brief: docs/features/briefs/M0.12.md
   group: M0.12,M0.13
+  doneAt: 2026-12-08T23:08-08:00
+  report: docs/features/reports/M0.12.md
+  commits: [62d3ae47, 7a606acf]
+  falsifierGoSha: 7a606acf
 - id: M0.13
   milestone: M0
   title: Unknown /api routes return 404, not the SPA's index.html
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Seen 2026-12-08: GET https://localhost/autonomics/api/nope -> 200 text/html (src/Autonomics/Program.cs:86 MapFallbackToFile
     catches /api/**; a LetUsCook AUDIT-V2 defect copied over). Map /api/{**slug} (and /api/internal/**) to 404 ProblemDetails
@@ -546,6 +550,10 @@ tasks:
   startedAt: 2026-12-08T23:01-08:00
   brief: docs/features/briefs/M0.13.md
   group: M0.12,M0.13
+  doneAt: 2026-12-08T23:08-08:00
+  report: docs/features/reports/M0.13.md
+  commits: [62d3ae47, 7a606acf]
+  falsifierGoSha: 7a606acf
 - id: M0.14
   milestone: M0
   title: Resource requests and limits on every pod; activeDeadlineSeconds on the sync Jobs
