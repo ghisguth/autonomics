@@ -559,7 +559,7 @@ tasks:
   title: Resource requests and limits on every pod; activeDeadlineSeconds on the sync Jobs
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Only postgres-backup-cronjob.yaml sets resources; the app Deployments (local/prod), Postgres (local/prod), both
     sync CronJobs, both migration Jobs and the e2e Job run as BestEffort (a LetUsCook AUDIT-V2 defect). Add requests and
@@ -568,6 +568,8 @@ tasks:
     BestEffort pod in autonomics/autonomics-storage after make deploy, and make check-batch is green. k8s-declarative
     skill.'
   batch: B001
+  startedAt: 2026-12-08T23:10-08:00
+  brief: docs/features/briefs/M0.14.md
 - id: M0.15
   milestone: M0
   title: Docs agree on Garmin auth (DI-OAuth2), expired-auth sync result, no body logging, raw-only round-trip
