@@ -616,7 +616,8 @@ tasks:
   kind: feature
   status: backlog
   depends_on: []
-  notes: F-402.
+  notes: 'F-402. [2026-12-09 note] Owns 1 Hz FIT stream downsampling (user, 2026-12-09): no M1 task decodes or downsamples
+    FIT streams for charts; DATA-MODEL.md keeps 1 Hz series out of Postgres.'
 - id: M4.3
   milestone: M4
   title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
