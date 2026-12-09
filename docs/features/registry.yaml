@@ -559,3 +559,14 @@ tasks:
     under docs/ideas/ stays verbatim. M2.3''s registry title still says OAuth1 -> OAuth2: note it in the report for the
     review to retitle.'
   batch: B001
+- id: M4.6
+  milestone: M4
+  title: 'arg.py has no unblock: a blocked task cannot return to ready without a hand edit'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'B001, 2026-12-08: M0.4 was blocked on user decisions; once answered, start accepts only ready and promote only
+    backlog, so the status was flipped by a hand-written registry commit (task(M0.4): unblocked). Add arg.py unblock ID
+    --why (blocked -> ready, note appended) with a red-proof test; mention it in arg-orchestrate step 1 and docs/features/README.md.
+    Also missing: a notes command (M0.9 and M1.4 notes were appended the same way). For /arg-process.'
