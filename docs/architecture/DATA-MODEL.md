@@ -1,0 +1,139 @@
+# Autonomics — Data Model
+
+Two Postgres 17 databases on one server: **`autonomics`** (raw landing layer, derived layer, settings, auth, sync
+history) and **`autonomics-blobs`** (FIT archives). **dbmate owns all DDL** (`db/migrations/`,
+`db/blobs/migrations/`); EF Core maps the existing tables and never migrates. A migration is
+`YYYYMMDDHHMMSS_<name>.sql` with `-- migrate:up` / `-- migrate:down`.
+
+Status of each table: **exists** (migrated today) or **planned** (the milestone task that adds it).
+
+## 1. Layers and rules
+1. **Raw layer — immutable source.** Payloads are stored verbatim as Garmin or FitIndex delivered them. Rows are
+   upserted (a re-fetch of a still-changing day replaces the payload and bumps `fetched_at`), never edited by hand.
+2. **Derived layer — recomputable projections.** Built only from the raw layer by versioned projectors in
+   `Autonomics.Analytics`; each row carries `projector_version` and its source key. Dropping and rebuilding a derived
+   table (`POST /api/reprocess`) must give identical rows.
+3. **Settings and state** — single-row configuration, versioned HR zone profiles, Garmin auth state, sync history.
+4. **Dates** are the user's local calendar dates as Garmin reports them (`date`); instants are `timestamptz` in UTC.
+5. **Units** are SI and named in the column (`_kg`, `_m`, `_s`, `_ms`, `_bpm`, `_w`, `_kcal`, `_percent`).
+
+## 2. Raw layer (`autonomics`)
+
+### `garmin_daily_raw` — planned (M0.3)
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `date` | `date` | local calendar day; PK part |
+| `endpoint` | `text` | one of the 20 daily endpoints in [GARMIN.md](GARMIN.md) (`sleep`, `hrv`, `stats_and_body`, ...); PK part |
+| `payload` | `jsonb` | the response body, verbatim |
+| `fetched_at` | `timestamptz` | last fetch (upsert updates it) |
+| `source` | `text` | `archive` (seeded from files) or `sync` |
+
+### `garmin_activity_raw` — planned (M0.3)
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `activity_id` | `bigint` | Garmin activity id; PK |
+| `meta` | `jsonb` | the activity summary JSON (`<id>_meta.json` in the archive) |
+| `fit_sha256` | `text` null | sha256 of the original zip in `activity_fit_blobs`; null when Garmin had no file |
+| `start_time_local` | `timestamp` | copied from `meta` for indexing |
+| `fetched_at`, `source` | | as above |
+
+### `garmin_profile_raw` — planned (M0.3)
+Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, `personal_records`.
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `kind` | `text` | PK |
+| `payload` | `jsonb` | verbatim |
+| `fetched_at`, `source` | | as above |
+
+### `fitindex_uploads` — planned (M0.3)
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `id` | `bigserial` | PK |
+| `kind` | `text` | `scale` or `tape`, detected from the header |
+| `filename` | `text` | as uploaded (no path) |
+| `raw_csv` | `text` | verbatim, including the UTF-8 BOM if present |
+| `sha256` | `text` | unique: re-uploading the same file is a no-op |
+| `uploaded_at` | `timestamptz` | |
+
+## 3. Blob database (`autonomics-blobs`)
+
+### `activity_fit_blobs` — exists (empty until M0.6)
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `activity_id` | `bigint` | PK |
+| `sha256` | `text` | of `zip_bytes`; matches `garmin_activity_raw.fit_sha256` |
+| `zip_bytes` | `bytea` | the ORIGINAL download (a zip holding the `.fit`) |
+| `created_at` | `timestamptz` | |
+
+No 1 Hz time series is stored in Postgres: FIT files are decoded in memory when projecting.
+
+## 4. Derived layer (`autonomics`)
+
+### `daily_wellness` — planned (M1)
+One row per `date`, columns grouped as in the POC's `export_metrics.py` (field paths and unit fixes in
+[ANALYTICS.md](ANALYTICS.md)): cardiovascular (`resting_hr_bpm`, `max_hr_bpm`, `spo2_avg_percent`, ...,
+`bp_systolic`, `bp_diastolic`), recovery (`readiness_score`, `recovery_time_h` — Garmin reports minutes,
+`hrv_last_night_ms`, `hrv_7d_avg_ms`, `hrv_status`, `sleep_score`, `sleep_s`, `sleep_deep_percent`,
+`sleep_rem_percent`, `sleep_stress_avg`, `stress_avg`, `body_battery_charged`, `body_battery_drained`), training
+(`vo2_max`, `fitness_age`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `load_aerobic_low`,
+`load_aerobic_high`, `load_anaerobic`, `acwr`, `training_status`, `fitness_trend`), activity and energy (`steps`,
+`vigorous_minutes`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml`), plus `projector_version`,
+`projected_at`.
+
+### `body_measurements` — planned (M1)
+One row per reading (several per day are kept): `id`, `measured_at` (`timestamptz`), `date`, `kind` (`scale` |
+`tape`), `upload_id` → `fitindex_uploads`, scale columns (`weight_kg`, `bmi`, `body_fat_percent`, `fat_free_kg`,
+`subcutaneous_fat_percent`, `visceral_fat`, `body_water_percent`, `skeletal_muscle_percent`, `muscle_mass_kg`,
+`bone_mass_kg`, `protein_percent`, `bmr_kcal`, `metabolic_age`), tape columns (`neck_cm`, `shoulder_cm`, `chest_cm`,
+`waist_cm`, `abdomen_cm`, `hip_cm`, `biceps_left_cm`, `biceps_right_cm`, `thigh_left_cm`, `thigh_right_cm`,
+`calf_left_cm`, `calf_right_cm`, `waist_hip_ratio`), `projector_version`.
+
+### `activities` — planned (M1)
+`activity_id` (PK, → raw), `start_time_local`, `date`, `type_key`, `name`, `workout_type` (from the run-classification
+rules), `distance_m`, `duration_s`, `moving_s`, `elevation_gain_m`, `avg_hr_bpm`, `max_hr_bpm`, `avg_speed_mps`,
+`avg_power_w`, `w_per_bpm`, `training_load`, `aerobic_te`, `anaerobic_te`, `hr_source` (`strap` | `optical` |
+`unknown`, from FIT device info: `device_type == 120` is a strap), `zone_profile_id`, `z1_s` … `z5_s`,
+`fastest_1k_s`, `fastest_5k_s`, `decoupling_percent`, `projector_version`.
+
+### `strength_sets` — planned (M1)
+`activity_id` (→ `activities`), `ordinal`, `exercise` (normalised from Garmin category/subcategory), `sets`, `reps`,
+`max_weight_kg`, `volume_kg` (tonnage), `outlier` (bool, set by the outlier rule), `projector_version`.
+
+## 5. Settings and state (`autonomics`)
+
+### `app_settings` — planned (M1)
+Single row (`id = 1`): `throttle` (jsonb: rules and thresholds), `run_classification` (jsonb: ordered rules),
+`targets` (jsonb: weight band, lean-mass floor), `updated_at`. Validated by typed options on read.
+
+### `hr_zone_profiles` — planned (M1)
+Versioned: `id`, `valid_from` (date), `max_hr_bpm`, `resting_hr_bpm`, `method` (`percent_max` | `hrr` | `garmin`),
+`z1_floor` … `z5_floor` (bpm), `note`. An activity uses the profile valid on its date; history is never rewritten.
+
+### `garmin_auth_state` — planned (M2)
+Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), `oauth1_token`, `oauth1_secret`,
+`oauth2_access`, `oauth2_refresh` (all encrypted with ASP.NET Core Data Protection), `oauth2_expires_at`,
+`refresh_expires_at`, `last_error`, `updated_at`.
+
+### `sync_runs` — exists (final shape; written by the stub today)
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `id` | `bigserial` | PK |
+| `trigger` | `text` | `schedule`, `manual`, `catch_up` |
+| `status` | `text` | `running`, `succeeded`, `failed`, `skipped`, `stub` (bootstrap stub endpoint) |
+| `started_at`, `finished_at` | `timestamptz` | |
+| `auth_status` | `text` null | Garmin auth status when the run started |
+| `window_from`, `window_to` | `date` null | daily re-fetch window |
+| `daily_upserts`, `activities_added` | `integer` | counts |
+| `error` | `text` null | last error, never containing tokens or the password |
+
+## 6. Archive round-trip (fixed point)
+`make db-seed` reads the archive layout ([../infra/DATA.md](../infra/DATA.md)); `make db-sync` writes it back.
+`jsonb` normalises key order and whitespace, so the original bytes of a POC file are not reproducible. The contract is
+a **fixed point**: files written by `db-sync` are canonical (the jsonb key order, 4-space indent, LF, one trailing
+newline); seeding them and syncing again yields byte-identical files. FIT zips and FitIndex CSVs are stored as bytes
+and round-trip exactly.
+
+## 7. Migration path
+`20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`. M0.3 adds
+the raw tables; M1 tasks add derived and settings tables; M2 adds `garmin_auth_state`. Every migration has a working
+`down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).
