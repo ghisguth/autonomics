@@ -1,0 +1,143 @@
+using System.Net;
+using System.Text.Json.Nodes;
+
+using Autonomics.Testing;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.ComponentTests;
+
+public sealed class WeeklyComponentTests(PostgresFixture postgres)
+{
+	private const string Path = "/autonomics/api/weekly";
+
+	private static readonly DateOnly Monday = new(2026, 12, 7);
+
+	[Fact]
+	public async Task GetWeeklyShouldClipWeeksToTheRangeAndIncludeBothEndsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var sunday = RollupSeed.Day(Monday.AddDays(-1));
+		sunday.Steps = 111;
+		var wednesday = RollupSeed.Day(Monday.AddDays(2));
+		wednesday.Steps = 1000;
+		wednesday.Vo2Max = 50.6m;
+		wednesday.RestingHrBpm = 45;
+		var friday = RollupSeed.Day(Monday.AddDays(4));
+		friday.Steps = 2000;
+		friday.RestingHrBpm = 46;
+		var nextMonday = RollupSeed.Day(Monday.AddDays(7));
+		nextMonday.Steps = 5;
+		await RollupSeed.AddWellnessAsync(factory, sunday, wednesday, friday, nextMonday);
+		var run = RollupSeed.Activity(Monday.AddDays(2), "trail_running", "trail");
+		run.DistanceM = 12340;
+		run.DurationS = 4000;
+		run.TrainingLoad = 90.5m;
+		var outside = RollupSeed.Activity(Monday.AddDays(5), "running", "other");
+		await RollupSeed.AddActivitiesAsync(factory, run, outside);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-09&to=2026-12-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["from"]!.GetValue<string>().ShouldBe("2026-12-09");
+		var week = json["weeks"]!.AsArray().ShouldHaveSingleItem()!;
+		week["weekStart"]!.GetValue<string>().ShouldBe("2026-12-07");
+		week["from"]!.GetValue<string>().ShouldBe("2026-12-09");
+		week["to"]!.GetValue<string>().ShouldBe("2026-12-11");
+		(week["days"]!.GetValue<int>(), week["daysWithData"]!.GetValue<int>()).ShouldBe((3, 2));
+		week["wellness"]!["steps"]!.GetValue<decimal>().ShouldBe(3000m);
+		week["wellness"]!["restingHrBpm"]!.GetValue<decimal>().ShouldBe(45.5m);
+		week["wellness"]!["vo2Max"]!.GetValue<decimal>().ShouldBe(50.6m);
+		week["wellness"]!["sleepS"].ShouldBeNull();
+		week["training"]!["runSessions"]!.GetValue<int>().ShouldBe(1);
+		week["training"]!["runDistanceKm"]!.GetValue<decimal>().ShouldBe(12.34m);
+		week["training"]!["runTimeS"]!.GetValue<decimal>().ShouldBe(4000m);
+		week["training"]!["totalLoad"]!.GetValue<decimal>().ShouldBe(90.5m);
+		week["training"]!["swimDistanceM"]!.GetValue<decimal>().ShouldBe(0m);
+	}
+
+	[Fact]
+	public async Task GetWeeklyShouldListEveryMondayAndTakeTheBodyLastByReadingTimeThenSeqAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var first = RollupSeed.Body(Monday, 8, 0);
+		first.WeightKg = 80.0m;
+		first.BodyFatPercent = 20.0m;
+		var second = RollupSeed.Body(Monday, 8, 1);
+		second.WeightKg = 79.0m;
+		var tape = RollupSeed.Body(Monday.AddDays(1), 7, 0, "tape");
+		tape.WaistCm = 90.5m;
+		var nextWeek = RollupSeed.Body(Monday.AddDays(8), 8, 0);
+		nextWeek.WeightKg = 70.0m;
+		await RollupSeed.AddBodyAsync(factory, nextWeek, tape, second, first);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-27", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var weeks = json["weeks"]!.AsArray();
+		weeks.Select(w => w!["weekStart"]!.GetValue<string>()).ShouldBe(["2026-12-07", "2026-12-14", "2026-12-21"]);
+		var body = weeks[0]!["body"]!;
+		body["weightKg"]!.GetValue<decimal>().ShouldBe(79.0m);
+		body["bodyFatPercent"]!.GetValue<decimal>().ShouldBe(20.0m);
+		body["waistCm"]!.GetValue<decimal>().ShouldBe(90.5m);
+		body["bmi"].ShouldBeNull();
+		weeks[1]!["body"]!["weightKg"]!.GetValue<decimal>().ShouldBe(70.0m);
+		weeks[2]!["body"]!["weightKg"].ShouldBeNull();
+		weeks[2]!["daysWithData"]!.GetValue<int>().ShouldBe(0);
+	}
+
+	[Theory]
+	[InlineData("", "from")]
+	[InlineData("?from=2026-12-07", "to")]
+	[InlineData("?from=07.12.2026&to=2026-12-09", "from")]
+	[InlineData("?from=2026-12-09&to=2026-12-07", "to")]
+	public async Task GetWeeklyShouldRefuseAMissingBadOrReversedRangeAsync(string query, string field)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(Path + query, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["errors"]!.AsObject().ContainsKey(field).ShouldBeTrue();
+	}
+
+	[Fact]
+	public async Task GetWeeklyWithoutADatabaseShouldAnswer503Async()
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-09", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
+		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+}

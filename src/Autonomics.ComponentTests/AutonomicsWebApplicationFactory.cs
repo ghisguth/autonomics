@@ -93,6 +93,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 			{
 				// What AddAutonomicsStorage and AddAutonomicsProjections leave out when no connection string is configured.
 				services.RemoveAll<IDbContextFactory<AutonomicsDbContext>>();
+				services.RemoveAll<IRollupStore>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
 				services.RemoveAll<IProjection>();

@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Autonomics.Analytics\Autonomics.Analytics.csproj" />
     <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
   </ItemGroup>
 
