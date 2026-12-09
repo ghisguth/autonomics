@@ -135,14 +135,14 @@ tasks:
   title: Postgres password into a Secret on both clusters
   tier: T2
   kind: infra
-  status: ready
+  status: cancelled
   depends_on: [M0.2]
   notes: 'The stub uses postgres/postgres. A generated password in a Secret (make target, never printed), read by the
     app, migrations, backup CronJob and restore pod; local data targets read it via kubectl. docs/infra/SECRETS.md. [2026-12-08
     user] Low priority: local keeps the image default (LetUsCook never sets one); prod is optional. Trap if it is done
     on prod: POSTGRES_PASSWORD only applies when initdb creates the data directory, and prodserver''s already exists, so the
     change needs ALTER ROLE postgres on the running database (in the same deploy as the Secret), or the app and migrations
-    are locked out.'
+    are locked out. [2026-12-08 cancelled] not needed; LetUsCook never sets one'
   batch: B001
 - id: M0.10
   milestone: M0
