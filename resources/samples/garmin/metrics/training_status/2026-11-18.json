@@ -1,0 +1,107 @@
+{
+    "userId": 90000001,
+    "mostRecentVO2Max": {
+        "userId": 90000001,
+        "generic": {
+            "calendarDate": "2026-11-18",
+            "vo2MaxPreciseValue": 50.8,
+            "vo2MaxValue": 51.0,
+            "fitnessAge": null,
+            "fitnessAgeDescription": null,
+            "maxMetCategory": 0,
+            "sport": "RUNNING",
+            "subSport": "GENERIC"
+        },
+        "cycling": null,
+        "heatAltitudeAcclimation": {
+            "calendarDate": "2026-11-18",
+            "altitudeAcclimationDate": "2026-11-18",
+            "previousAltitudeAcclimationDate": "2026-11-18",
+            "heatAcclimationDate": "2026-11-18",
+            "previousHeatAcclimationDate": "2026-11-18",
+            "altitudeAcclimation": 0,
+            "previousAltitudeAcclimation": 0,
+            "heatAcclimationPercentage": 0,
+            "previousHeatAcclimationPercentage": 0,
+            "heatTrend": null,
+            "altitudeTrend": null,
+            "currentAltitude": 0,
+            "previousAltitude": 0,
+            "acclimationPercentage": 0,
+            "previousAcclimationPercentage": 0,
+            "altitudeAcclimationLocalTimestamp": "2026-11-18T12:58:00.0"
+        }
+    },
+    "mostRecentTrainingLoadBalance": {
+        "userId": 90000001,
+        "metricsTrainingLoadBalanceDTOMap": {
+            "9000000026": {
+                "calendarDate": "2026-11-18",
+                "deviceId": 9000000026,
+                "monthlyLoadAerobicLow": 902.34546,
+                "monthlyLoadAerobicHigh": 149.8427,
+                "monthlyLoadAnaerobic": 26.31189,
+                "monthlyLoadAerobicLowTargetMin": 191,
+                "monthlyLoadAerobicLowTargetMax": 454,
+                "monthlyLoadAerobicHighTargetMin": 289,
+                "monthlyLoadAerobicHighTargetMax": 552,
+                "monthlyLoadAnaerobicTargetMin": 0,
+                "monthlyLoadAnaerobicTargetMax": 262,
+                "trainingBalanceFeedbackPhrase": "AEROBIC_HIGH_SHORTAGE",
+                "primaryTrainingDevice": true
+            }
+        },
+        "recordedDevices": [
+            {
+                "deviceId": 9000000026,
+                "imageURL": "https://res.garmin.com/en/products/010-02778-10/v/c1_01_md.png",
+                "deviceName": "Sample deviceName",
+                "category": 0
+            }
+        ]
+    },
+    "mostRecentTrainingStatus": {
+        "userId": 90000001,
+        "latestTrainingStatusData": {
+            "9000000026": {
+                "calendarDate": "2026-11-18",
+                "sinceDate": "2026-11-16",
+                "weeklyTrainingLoad": null,
+                "trainingStatus": 7,
+                "timestamp": 1795035480000,
+                "deviceId": 9000000026,
+                "loadTunnelMin": null,
+                "loadTunnelMax": null,
+                "loadLevelTrend": null,
+                "sport": "RUNNING",
+                "subSport": "GENERIC",
+                "fitnessTrendSport": "RUNNING",
+                "fitnessTrend": 3,
+                "trainingStatusFeedbackPhrase": "PRODUCTIVE_10",
+                "trainingPaused": false,
+                "acuteTrainingLoadDTO": {
+                    "acwrPercent": 73,
+                    "acwrStatus": "HIGH",
+                    "acwrStatusFeedback": "FEEDBACK_4",
+                    "dailyTrainingLoadAcute": 477,
+                    "maxTrainingLoadChronic": 423.0,
+                    "minTrainingLoadChronic": 225.60000000000002,
+                    "dailyTrainingLoadChronic": 282,
+                    "dailyAcuteChronicWorkloadRatio": 1.6
+                },
+                "primaryTrainingDevice": true
+            }
+        },
+        "recordedDevices": [
+            {
+                "deviceId": 9000000026,
+                "imageURL": "https://res.garmin.com/en/products/010-02778-10/v/c1_01_md.png",
+                "deviceName": "Sample deviceName",
+                "category": 0
+            }
+        ],
+        "showSelector": false,
+        "lastPrimarySyncDate": "2026-11-18"
+    },
+    "heatAltitudeAcclimationDTO": null
+}

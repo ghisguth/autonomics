@@ -1,0 +1,34 @@
+[
+    {
+        "userId": 90000001,
+        "generic": {
+            "calendarDate": "2026-11-18",
+            "vo2MaxPreciseValue": 50.8,
+            "vo2MaxValue": 51.0,
+            "fitnessAge": null,
+            "fitnessAgeDescription": null,
+            "maxMetCategory": 0,
+            "sport": "RUNNING",
+            "subSport": "GENERIC"
+        },
+        "cycling": null,
+        "heatAltitudeAcclimation": {
+            "calendarDate": "2026-11-18",
+            "altitudeAcclimationDate": "2026-11-18",
+            "previousAltitudeAcclimationDate": "2026-11-18",
+            "heatAcclimationDate": "2026-11-18",
+            "previousHeatAcclimationDate": "2026-11-18",
+            "altitudeAcclimation": 0,
+            "previousAltitudeAcclimation": 0,
+            "heatAcclimationPercentage": 0,
+            "previousHeatAcclimationPercentage": 0,
+            "heatTrend": null,
+            "altitudeTrend": null,
+            "currentAltitude": 0,
+            "previousAltitude": 0,
+            "acclimationPercentage": 0,
+            "previousAcclimationPercentage": 0,
+            "altitudeAcclimationLocalTimestamp": "2026-11-18T12:58:00.0"
+        }
+    }
+]

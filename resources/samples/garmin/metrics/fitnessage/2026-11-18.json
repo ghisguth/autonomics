@@ -1,0 +1,28 @@
+{
+    "chronologicalAge": 42,
+    "fitnessAge": 36.25793333789891,
+    "achievableFitnessAge": 36.267153123465285,
+    "previousFitnessAge": 36.25793333789891,
+    "components": {
+        "vigorousDaysAvg": {
+            "value": 2.1,
+            "stale": false,
+            "numOfWeeksForIm": 6
+        },
+        "rhr": {
+            "value": 44,
+            "stale": false
+        },
+        "vigorousMinutesAvg": {
+            "value": 162.8,
+            "stale": false,
+            "numOfWeeksForIm": 6
+        },
+        "bmi": {
+            "value": 24.9,
+            "stale": false,
+            "lastMeasurementDate": "2026-10-29"
+        }
+    },
+    "lastUpdated": "2026-11-18T00:00:00.0"
+}

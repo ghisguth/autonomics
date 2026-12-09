@@ -1,0 +1,4227 @@
+[
+    {
+        "appSupport": true,
+        "applicationKey": "vivoactiveHR",
+        "deviceTypePk": 33456,
+        "bestInClassVideoLink": null,
+        "bluetoothClassicDevice": false,
+        "bluetoothLowEnergyDevice": true,
+        "deviceCategories": [
+            "FITNESS",
+            "WELLNESS",
+            "GOLF"
+        ],
+        "deviceEmbedVideoLink": null,
+        "deviceSettingsFile": null,
+        "gcmSettingsFile": null,
+        "deviceVideoPageLink": null,
+        "displayOrder": 0,
+        "golfDisplayOrder": 0,
+        "hasOpticalHeartRate": true,
+        "highlighted": true,
+        "hybrid": true,
+        "imageUrl": "https://static.garmincdn.com/com.garmin.connect/content/images/device-images/vivoactivehr.png",
+        "minGCMAndroidVersion": 1550,
+        "minGCMWindowsVersion": 0,
+        "minGCMiOSVersion": 340,
+        "minGCMHarmonyVersion": 99999,
+        "minGolfAppiOSVersion": 0,
+        "minGolfAppAndroidVersion": 0,
+        "partNumber": "006-B2337-00",
+        "primary": true,
+        "productDisplayName": "vívoactive HR",
+        "deviceTags": null,
+        "productSku": "010-01605-03",
+        "wasp": false,
+        "weightScale": false,
+        "wellness": false,
+        "wifi": false,
+        "hasPowerButton": true,
+        "supportsSecondaryUsers": false,
+        "primaryApplication": "GCM",
+        "incompatibleApplications": [
+            "GOLF",
+            "DIVE",
+            "JUNIOR",
+            "EXPLORE",
+            "FAMILY"
+        ],
+        "deviceTypeSimpleName": "Garmin vivoactive HR",
+        "abnormalHeartRateAlertCapable": false,
+        "activitySummFitFileCapable": false,
+        "aerobicTrainingEffectCapable": false,
+        "alarmDaysCapable": false,
+        "allDayStressCapable": false,
+        "anaerobicTrainingEffectCapable": false,
+        "atpWorkoutCapable": false,
+        "bodyBatteryCapable": false,
+        "brickWorkoutCapable": false,
+        "cardioCapable": false,
+        "cardioOptionCapable": false,
+        "cardioSportsCapable": false,
+        "cardioWorkoutCapable": false,
+        "cellularCapable": false,
+        "changeLogCapable": false,
+        "contactManagementCapable": false,
+        "courseCapable": false,
+        "courseFileType": null,
+        "coursePromptCapable": false,
+        "customIntensityMinutesCapable": false,
+        "customWorkoutCapable": false,
+        "cyclingSegmentCapable": false,
+        "cyclingSportsCapable": false,
+        "cyclingWorkoutCapable": false,
+        "defaultSettingCapable": true,
+        "deviceSettingCapable": true,
+        "deviceSettingFileType": null,
+        "displayFieldsExtCapable": false,
+        "divingCapable": false,
+        "ellipticalOptionCapable": false,
+        "floorsClimbedGoalCapable": true,
+        "ftpCapable": false,
+        "gcj02CourseCapable": false,
+        "glonassCapable": false,
+        "goalCapable": false,
+        "goalFileType": "FIT",
+        "golfAppSyncCapable": false,
+        "gpsRouteCapable": false,
+        "handednessCapable": false,
+        "hrZoneCapable": true,
+        "hrvStressCapable": false,
+        "intensityMinutesGoalCapable": true,
+        "lactateThresholdCapable": false,
+        "languageSettingCapable": true,
+        "languageSettingFileType": null,
+        "lowHrAlertCapable": false,
+        "maxHRCapable": false,
+        "maxWorkoutCount": 0,
+        "metricsFitFileReceiveCapable": false,
+        "metricsUploadCapable": false,
+        "militaryTimeCapable": false,
+        "moderateIntensityMinutesGoalCapable": true,
+        "nfcCapable": false,
+        "otherOptionCapable": false,
+        "otherSportsCapable": false,
+        "personalRecordCapable": true,
+        "personalRecordFileType": "FIT",
+        "poolSwimOptionCapable": false,
+        "powerCurveCapable": false,
+        "powerZonesCapable": false,
+        "pulseOxAllDayCapable": false,
+        "pulseOxOnDemandCapable": false,
+        "pulseOxSleepCapable": false,
+        "remCapable": false,
+        "reminderAlarmCapable": false,
+        "reorderablePagesCapable": false,
+        "restingHRCapable": false,
+        "rideOptionsCapable": false,
+        "runOptionIndoorCapable": false,
+        "runOptionsCapable": false,
+        "runningSegmentCapable": false,
+        "runningSportsCapable": false,
+        "runningWorkoutCapable": false,
+        "scheduleCapable": true,
+        "scheduleFileType": null,
+        "segmentCapable": false,
+        "segmentPointCapable": false,
+        "settingCapable": true,
+        "settingFileType": "FIT",
+        "sleepTimeCapable": true,
+        "smallFitFileOnlyCapable": false,
+        "sportCapable": true,
+        "sportFileType": "FIT",
+        "stairStepperOptionCapable": false,
+        "strengthOptionsCapable": false,
+        "strengthWorkoutCapable": false,
+        "supportedHrZones": [
+            "RUNNING",
+            "CYCLING",
+            "ALL"
+        ],
+        "swimWorkoutCapable": false,
+        "trainingPlanCapable": false,
+        "trainingStatusCapable": false,
+        "trainingStatusPauseCapable": false,
+        "userProfileCapable": false,
+        "userProfileFileType": null,
+        "userTcxExportCapable": false,
+        "vo2MaxBikeCapable": false,
+        "vo2MaxRunCapable": false,
+        "walkOptionCapable": false,
+        "walkingSportsCapable": false,
+        "weatherAlertsCapable": false,
+        "weatherSettingsCapable": false,
+        "workoutCapable": false,
+        "workoutFileType": null,
+        "yogaCapable": false,
+        "yogaOptionCapable": false,
+        "heatAndAltitudeAcclimationCapable": false,
+        "trainingLoadBalanceCapable": false,
+        "indoorTrackOptionsCapable": false,
+        "indoorBikeOptionsCapable": false,
+        "indoorWalkOptionsCapable": false,
+        "trainingEffectLabelCapable": false,
+        "pacebandCapable": false,
+        "respirationCapable": false,
+        "openWaterSwimOptionCapable": false,
+        "phoneVerificationCheckRequired": false,
+        "weightGoalCapable": false,
+        "yogaWorkoutCapable": false,
+        "pilatesWorkoutCapable": false,
+        "connectedGPSCapable": false,
+        "diveAppSyncCapable": false,
+        "golfLiveScoringCapable": false,
+        "solarPanelUtilizationCapable": false,
+        "sweatLossCapable": false,
+        "diveAlertCapable": false,
+        "requiresInitialDeviceNickname": false,
+        "defaultSettingsHbaseMigrated": false,
+        "sleepScoreCapable": false,
+        "fitnessAgeV2Capable": false,
+        "intensityMinutesV2Capable": false,
+        "collapsibleControlMenuCapable": false,
+        "measurementUnitSettingCapable": false,
+        "onDeviceSleepCalculationCapable": false,
+        "hiitWorkoutCapable": false,
+        "runningHeartRateZoneCapable": true,
+        "cyclingHeartRateZoneCapable": true,
+        "swimmingHeartRateZoneCapable": false,
+        "defaultHeartRateZoneCapable": true,
+        "cyclingPowerZonesCapable": false,
+        "xcSkiPowerZonesCapable": false,
+        "swimAlgorithmCapable": true,
+        "benchmarkExerciseCapable": false,
+        "spectatorMessagingCapable": false,
+        "ecgCapable": false,
+        "lteLiveEventSharingCapable": false,
+        "sleepFitFileReceiveCapable": false,
+        "secondaryWorkoutStepTargetCapable": false,
+        "assistancePlusCapable": false,
+        "powerGuidanceCapable": false,
+        "airIntegrationCapable": false,
+        "healthSnapshotCapable": false,
+        "racePredictionsRunCapable": false,
+        "vivohubCompatible": false,
+        "stepsTrueUpChartCapable": false,
+        "sportingEventCapable": false,
+        "solarChargeCapable": false,
+        "realTimeSettingsCapable": false,
+        "emergencyCallingCapable": false,
+        "personalRepRecordCapable": false,
+        "hrvStatusCapable": false,
+        "trainingReadinessCapable": false,
+        "publicBetaSoftwareCapable": false,
+        "workoutAudioPromptsCapable": false,
+        "actualStepRecordingCapable": false,
+        "groupTrack2Capable": false,
+        "golfAppPairingCapable": false,
+        "localWindConditionsCapable": false,
+        "multipleGolfCourseCapable": false,
+        "beaconTrackingCapable": false,
+        "batteryStatusCapable": false,
+        "runningPowerZonesCapable": false,
+        "acuteTrainingLoadCapable": false,
+        "criticalSwimSpeedCapable": false,
+        "primaryTrainingCapable": false,
+        "dayOfWeekSleepWindowCapable": false,
+        "golfCourseDownloadCapable": false,
+        "launchMonitorEventSharingCapable": false,
+        "lhaBackupCapable": false,
+        "jetlagCapable": false,
+        "bloodPressureCapable": false,
+        "bbiRecordingCapable": false,
+        "wheelchairCapable": false,
+        "primaryActivityTrackerSettingCapable": true,
+        "setBodyCompositionCapable": false,
+        "acuteChronicWorkloadRatioCapable": false,
+        "sleepNeedCapable": false,
+        "wearableBackupRestoreCapable": false,
+        "cyclingComputerBackupRestoreCapable": false,
+        "descriptiveTrainingEffectCapable": false,
+        "sleepSkinTemperatureCapable": false,
+        "runningLactateThresholdCapable": false,
+        "altitudeAcclimationPercentageCapable": false,
+        "hillScoreAndEnduranceScoreCapable": false,
+        "swimWorkout2Capable": false,
+        "enhancedWorkoutStepCapable": false,
+        "primaryTrainingBackupCapable": false,
+        "hideSoftwareUpdateVersionCapable": false,
+        "adaptiveCoachingScheduleCapable": false,
+        "openWaterSwimWorkoutCapable": false,
+        "multisportWorkoutCapable": false,
+        "fullNameSettingsCapable": false,
+        "bodyBatteryTrueUpCapable": false,
+        "skipLastWorkoutStepInRepeatBlockCapable": false,
+        "adaptiveCoachingStrengthCapable": false,
+        "mobilityWorkoutCapable": false,
+        "coursePlannerCapable": false,
+        "trainableTriathlonEventCapable": false,
+        "passcodeLockCapable": false,
+        "strengthTrainingPlanCapable": false,
+        "breathingDisruptionsCapable": false,
+        "standaloneFirstbeatActivityProcessingCapable": false,
+        "rts20Capable": false,
+        "accessorySensorCanGenerateActivityCapable": false,
+        "adaptiveCoachingWorkoutSettingsCapable": false,
+        "lifestyleLoggingCapable": false,
+        "topoactiveMapsRealTimeSettingCapable": false,
+        "runningToleranceCapable": false,
+        "rechargeableSensorCapable": false,
+        "lapByCoursePointsCapable": false,
+        "sleepAlignmentCapable": false,
+        "runningEconomyCapable": false,
+        "projectedRaceTimePredictionCapable": false,
+        "cyclingAbilityCapable": false,
+        "archeryXCapable": false,
+        "registrationMetricsBackfillUnsupported": false,
+        "healthStatusCapable": false,
+        "adaptiveCoachingFitnessCapable": false,
+        "vbtCapable": false,
+        "healthStatusTrueUpCapable": false,
+        "walkWorkoutCapable": false,
+        "adaptiveCoachingNoviceCapable": false,
+        "adaptiveCoachingWalkCapable": false,
+        "rowingCapable": false,
+        "gearTrackingCapable": false,
+        "liveTrackCapable": true,
+        "adaptiveCoachingStrengthReceiveCapable": false,
+        "incidentDetectionCapable": false,
+        "garminEpicsCapable": false,
+        "syncActivityEditsCapable": false,
+        "startActivityCapable": false,
+        "pendingActivityCapable": false,
+        "fixedLocationCapable": false,
+        "inReachServicesCapable": false,
+        "startStopWorkoutCapable": false,
+        "fallDetectionCapable": false,
+        "activityAutoDetectionCapable": false,
+        "serverOnlyDSWRecalculationCapable": false,
+        "screenlessDeviceCapable": false,
+        "staminaCurveCapable": false,
+        "ruckingWorkoutsCapable": false,
+        "inReachServicesDirectActivationCapable": false,
+        "dogTaggingCapable": false,
+        "hybridTrainingRaceActivityCapable": false,
+        "adaptiveCoachingNoviceCyclingCapable": false,
+        "rfmCapable": false,
+        "bctuCapable": false,
+        "wcCapable": false,
+        "cpCapable": false,
+        "wtrCapable": false,
+        "lfeCapable": false,
+        "weightAsyncCapable": false,
+        "ac3Capable": false,
+        "rinCapable": false,
+        "datasource": "C",
+        "deviceStatus": "active",
+        "registeredDate": 1524188670000,
+        "actualProductSku": "010-01605-03",
+        "vivohubConfigurable": null,
+        "capabilities": [
+            {
+                "capabilityId": "DTC_234",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_232",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_263",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_63",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_142",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_121",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_24",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_74",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_109",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_205",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_107",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_81",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_220",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_13",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_79",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_111",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_180",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_60",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_46",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_134",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_230",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_10",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_70",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_249",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_64",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_194",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_228",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_143",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_25",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_87",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_126",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_103",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_238",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_145",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_141",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_12",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_38",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_173",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_183",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_179",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_54",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_122",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_224",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_258",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_35",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_48",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_114",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_241",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_175",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_19",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_138",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_243",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_84",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_266",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_151",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_195",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_36",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_248",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_22",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_262",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_86",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_219",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_91",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_192",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_127",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_214",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_150",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_7",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_270",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_221",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_217",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_251",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_9",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_178",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_43",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_76",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_153",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_65",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_139",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_189",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_112",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_272",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_88",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_137",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_104",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_254",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_101",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_247",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_161",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_250",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_119",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_172",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_174",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_245",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_31",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_115",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_244",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_124",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_204",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_152",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_32",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_118",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_162",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_72",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_29",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_159",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_208",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_89",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_259",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_14",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_186",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_16",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_94",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_71",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_227",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_261",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_116",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_123",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_99",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_154",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_166",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_92",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_67",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_233",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_242",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_271",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_68",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_18",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_133",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_196",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_85",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_15",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_155",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_206",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_62",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_20",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_44",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_52",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_11",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_235",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_229",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_96",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_177",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_201",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_269",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_267",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_102",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_93",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_21",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_55",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_160",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_105",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_236",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_83",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_156",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_8",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_30",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_265",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_37",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_182",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_275",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_167",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_42",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_168",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_203",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_39",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_239",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_171",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_90",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_73",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_273",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_185",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_218",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_117",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_2",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_200",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_187",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_108",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_147",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_78",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_53",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_59",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_146",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_202",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_113",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_215",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_56",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_213",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_165",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_198",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_41",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_23",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_4",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_45",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_246",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_197",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_256",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_164",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_100",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_207",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_216",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_40",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_163",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_223",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_231",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_51",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_184",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_260",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_26",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_191",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_274",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_240",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_253",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_80",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_149",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_193",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_77",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_181",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_125",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_58",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_188",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_237",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_144",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_209",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_5",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_226",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_255",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_49",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_120",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_34",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_75",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_140",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_6",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_148",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_257",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_50",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_135",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_268",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_158",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_1",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_97",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_27",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_264",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_28",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_110",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_211",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_157",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_169",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_210",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_57",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_33",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_47",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_82",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_212",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_170",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_69",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_95",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_106",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_61",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_190",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_98",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_66",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_3",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_199",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_17",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_222",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_252",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_176",
+                "capable": false
+            }
+        ],
+        "serialNumber": "900000001",
+        "shortName": null,
+        "displayName": "Sample displayName",
+        "isPrimaryUser": false,
+        "currentFirmwareVersion": "4.40",
+        "primaryActivityTrackerIndicator": false,
+        "activeInd": 1,
+        "currentFirmwareVersionMajor": 4,
+        "currentFirmwareVersionMinor": 40,
+        "deviceId": 9000000027,
+        "wifiSetup": false,
+        "unitId": 9000000027,
+        "unRetirable": false,
+        "corporateDevice": false,
+        "prePairedWithHRM": false,
+        "otherAssociation": false
+    },
+    {
+        "appSupport": true,
+        "applicationKey": "fenix5sWifiAPAC",
+        "deviceTypePk": 34297,
+        "bestInClassVideoLink": null,
+        "bluetoothClassicDevice": false,
+        "bluetoothLowEnergyDevice": true,
+        "deviceCategories": [
+            "FITNESS",
+            "WELLNESS",
+            "GOLF",
+            "OUTDOOR"
+        ],
+        "deviceEmbedVideoLink": null,
+        "deviceSettingsFile": "Fenix5.json",
+        "gcmSettingsFile": null,
+        "deviceVideoPageLink": null,
+        "displayOrder": 0,
+        "golfDisplayOrder": 0,
+        "hasOpticalHeartRate": true,
+        "highlighted": false,
+        "hybrid": true,
+        "imageUrl": "https://static.garmincdn.com/com.garmin.connect/content/images/device-images/fenix-5s-turquoise.png",
+        "minGCMAndroidVersion": 1400,
+        "minGCMWindowsVersion": 0,
+        "minGCMiOSVersion": 200,
+        "minGCMHarmonyVersion": 99999,
+        "minGolfAppiOSVersion": 0,
+        "minGolfAppAndroidVersion": 0,
+        "partNumber": "006-B2797-00",
+        "primary": false,
+        "productDisplayName": "fēnix 5S – Sapphire Edition",
+        "deviceTags": null,
+        "productSku": "010-01685-20",
+        "wasp": false,
+        "weightScale": false,
+        "wellness": false,
+        "wifi": true,
+        "hasPowerButton": true,
+        "supportsSecondaryUsers": false,
+        "primaryApplication": "UNSPECIFIED",
+        "incompatibleApplications": [
+            "FAMILY"
+        ],
+        "deviceTypeSimpleName": "Garmin fenix 5",
+        "abnormalHeartRateAlertCapable": true,
+        "activitySummFitFileCapable": true,
+        "aerobicTrainingEffectCapable": true,
+        "alarmDaysCapable": true,
+        "allDayStressCapable": true,
+        "anaerobicTrainingEffectCapable": true,
+        "atpWorkoutCapable": true,
+        "bodyBatteryCapable": false,
+        "brickWorkoutCapable": true,
+        "cardioCapable": true,
+        "cardioOptionCapable": false,
+        "cardioSportsCapable": false,
+        "cardioWorkoutCapable": true,
+        "cellularCapable": false,
+        "changeLogCapable": true,
+        "contactManagementCapable": false,
+        "courseCapable": true,
+        "courseFileType": "FIT",
+        "coursePromptCapable": false,
+        "customIntensityMinutesCapable": false,
+        "customWorkoutCapable": true,
+        "cyclingSegmentCapable": true,
+        "cyclingSportsCapable": false,
+        "cyclingWorkoutCapable": true,
+        "defaultSettingCapable": true,
+        "deviceSettingCapable": true,
+        "deviceSettingFileType": null,
+        "displayFieldsExtCapable": false,
+        "divingCapable": false,
+        "ellipticalOptionCapable": false,
+        "floorsClimbedGoalCapable": true,
+        "ftpCapable": true,
+        "gcj02CourseCapable": true,
+        "glonassCapable": false,
+        "goalCapable": false,
+        "goalFileType": "FIT",
+        "golfAppSyncCapable": false,
+        "gpsRouteCapable": true,
+        "handednessCapable": true,
+        "hrZoneCapable": true,
+        "hrvStressCapable": true,
+        "intensityMinutesGoalCapable": true,
+        "lactateThresholdCapable": true,
+        "languageSettingCapable": false,
+        "languageSettingFileType": null,
+        "lowHrAlertCapable": false,
+        "maxHRCapable": true,
+        "maxWorkoutCount": 200,
+        "metricsFitFileReceiveCapable": true,
+        "metricsUploadCapable": true,
+        "militaryTimeCapable": true,
+        "moderateIntensityMinutesGoalCapable": true,
+        "nfcCapable": false,
+        "otherOptionCapable": false,
+        "otherSportsCapable": false,
+        "personalRecordCapable": true,
+        "personalRecordFileType": "FIT",
+        "poolSwimOptionCapable": false,
+        "powerCurveCapable": false,
+        "powerZonesCapable": true,
+        "pulseOxAllDayCapable": false,
+        "pulseOxOnDemandCapable": false,
+        "pulseOxSleepCapable": false,
+        "remCapable": true,
+        "reminderAlarmCapable": false,
+        "reorderablePagesCapable": false,
+        "restingHRCapable": true,
+        "rideOptionsCapable": false,
+        "runOptionIndoorCapable": false,
+        "runOptionsCapable": false,
+        "runningSegmentCapable": true,
+        "runningSportsCapable": false,
+        "runningWorkoutCapable": true,
+        "scheduleCapable": true,
+        "scheduleFileType": "FIT",
+        "segmentCapable": true,
+        "segmentPointCapable": true,
+        "settingCapable": true,
+        "settingFileType": "FIT",
+        "sleepTimeCapable": true,
+        "smallFitFileOnlyCapable": false,
+        "sportCapable": true,
+        "sportFileType": "FIT",
+        "stairStepperOptionCapable": false,
+        "strengthOptionsCapable": false,
+        "strengthWorkoutCapable": true,
+        "supportedHrZones": [
+            "RUNNING",
+            "CYCLING",
+            "SWIMMING",
+            "ALL"
+        ],
+        "swimWorkoutCapable": true,
+        "trainingPlanCapable": true,
+        "trainingStatusCapable": true,
+        "trainingStatusPauseCapable": false,
+        "userProfileCapable": false,
+        "userProfileFileType": null,
+        "userTcxExportCapable": false,
+        "vo2MaxBikeCapable": true,
+        "vo2MaxRunCapable": true,
+        "walkOptionCapable": false,
+        "walkingSportsCapable": false,
+        "weatherAlertsCapable": false,
+        "weatherSettingsCapable": false,
+        "workoutCapable": true,
+        "workoutFileType": "FIT",
+        "yogaCapable": false,
+        "yogaOptionCapable": false,
+        "heatAndAltitudeAcclimationCapable": false,
+        "trainingLoadBalanceCapable": false,
+        "indoorTrackOptionsCapable": false,
+        "indoorBikeOptionsCapable": false,
+        "indoorWalkOptionsCapable": false,
+        "trainingEffectLabelCapable": false,
+        "pacebandCapable": false,
+        "respirationCapable": false,
+        "openWaterSwimOptionCapable": false,
+        "phoneVerificationCheckRequired": false,
+        "weightGoalCapable": false,
+        "yogaWorkoutCapable": false,
+        "pilatesWorkoutCapable": false,
+        "connectedGPSCapable": false,
+        "diveAppSyncCapable": false,
+        "golfLiveScoringCapable": false,
+        "solarPanelUtilizationCapable": false,
+        "sweatLossCapable": false,
+        "diveAlertCapable": false,
+        "requiresInitialDeviceNickname": false,
+        "defaultSettingsHbaseMigrated": false,
+        "sleepScoreCapable": false,
+        "fitnessAgeV2Capable": false,
+        "intensityMinutesV2Capable": false,
+        "collapsibleControlMenuCapable": false,
+        "measurementUnitSettingCapable": false,
+        "onDeviceSleepCalculationCapable": false,
+        "hiitWorkoutCapable": false,
+        "runningHeartRateZoneCapable": true,
+        "cyclingHeartRateZoneCapable": true,
+        "swimmingHeartRateZoneCapable": true,
+        "defaultHeartRateZoneCapable": true,
+        "cyclingPowerZonesCapable": true,
+        "xcSkiPowerZonesCapable": false,
+        "swimAlgorithmCapable": true,
+        "benchmarkExerciseCapable": false,
+        "spectatorMessagingCapable": false,
+        "ecgCapable": false,
+        "lteLiveEventSharingCapable": false,
+        "sleepFitFileReceiveCapable": false,
+        "secondaryWorkoutStepTargetCapable": false,
+        "assistancePlusCapable": false,
+        "powerGuidanceCapable": false,
+        "airIntegrationCapable": false,
+        "healthSnapshotCapable": false,
+        "racePredictionsRunCapable": false,
+        "vivohubCompatible": false,
+        "stepsTrueUpChartCapable": false,
+        "sportingEventCapable": false,
+        "solarChargeCapable": false,
+        "realTimeSettingsCapable": false,
+        "emergencyCallingCapable": false,
+        "personalRepRecordCapable": false,
+        "hrvStatusCapable": false,
+        "trainingReadinessCapable": false,
+        "publicBetaSoftwareCapable": false,
+        "workoutAudioPromptsCapable": false,
+        "actualStepRecordingCapable": false,
+        "groupTrack2Capable": false,
+        "golfAppPairingCapable": false,
+        "localWindConditionsCapable": false,
+        "multipleGolfCourseCapable": false,
+        "beaconTrackingCapable": false,
+        "batteryStatusCapable": false,
+        "runningPowerZonesCapable": false,
+        "acuteTrainingLoadCapable": false,
+        "criticalSwimSpeedCapable": false,
+        "primaryTrainingCapable": false,
+        "dayOfWeekSleepWindowCapable": false,
+        "golfCourseDownloadCapable": false,
+        "launchMonitorEventSharingCapable": false,
+        "lhaBackupCapable": false,
+        "jetlagCapable": false,
+        "bloodPressureCapable": false,
+        "bbiRecordingCapable": false,
+        "wheelchairCapable": false,
+        "primaryActivityTrackerSettingCapable": true,
+        "setBodyCompositionCapable": false,
+        "acuteChronicWorkloadRatioCapable": false,
+        "sleepNeedCapable": false,
+        "wearableBackupRestoreCapable": false,
+        "cyclingComputerBackupRestoreCapable": false,
+        "descriptiveTrainingEffectCapable": false,
+        "sleepSkinTemperatureCapable": false,
+        "runningLactateThresholdCapable": false,
+        "altitudeAcclimationPercentageCapable": false,
+        "hillScoreAndEnduranceScoreCapable": false,
+        "swimWorkout2Capable": false,
+        "enhancedWorkoutStepCapable": false,
+        "primaryTrainingBackupCapable": false,
+        "hideSoftwareUpdateVersionCapable": false,
+        "adaptiveCoachingScheduleCapable": false,
+        "openWaterSwimWorkoutCapable": false,
+        "multisportWorkoutCapable": false,
+        "fullNameSettingsCapable": false,
+        "bodyBatteryTrueUpCapable": false,
+        "skipLastWorkoutStepInRepeatBlockCapable": false,
+        "adaptiveCoachingStrengthCapable": false,
+        "mobilityWorkoutCapable": false,
+        "coursePlannerCapable": false,
+        "trainableTriathlonEventCapable": false,
+        "passcodeLockCapable": false,
+        "strengthTrainingPlanCapable": false,
+        "breathingDisruptionsCapable": false,
+        "standaloneFirstbeatActivityProcessingCapable": false,
+        "rts20Capable": false,
+        "accessorySensorCanGenerateActivityCapable": false,
+        "adaptiveCoachingWorkoutSettingsCapable": false,
+        "lifestyleLoggingCapable": false,
+        "topoactiveMapsRealTimeSettingCapable": false,
+        "runningToleranceCapable": false,
+        "rechargeableSensorCapable": false,
+        "lapByCoursePointsCapable": false,
+        "sleepAlignmentCapable": false,
+        "runningEconomyCapable": false,
+        "projectedRaceTimePredictionCapable": false,
+        "cyclingAbilityCapable": false,
+        "archeryXCapable": false,
+        "registrationMetricsBackfillUnsupported": false,
+        "healthStatusCapable": false,
+        "adaptiveCoachingFitnessCapable": false,
+        "vbtCapable": false,
+        "healthStatusTrueUpCapable": false,
+        "walkWorkoutCapable": false,
+        "adaptiveCoachingNoviceCapable": false,
+        "adaptiveCoachingWalkCapable": false,
+        "rowingCapable": false,
+        "gearTrackingCapable": false,
+        "liveTrackCapable": true,
+        "adaptiveCoachingStrengthReceiveCapable": false,
+        "incidentDetectionCapable": false,
+        "garminEpicsCapable": false,
+        "syncActivityEditsCapable": false,
+        "startActivityCapable": false,
+        "pendingActivityCapable": false,
+        "fixedLocationCapable": false,
+        "inReachServicesCapable": false,
+        "startStopWorkoutCapable": false,
+        "fallDetectionCapable": false,
+        "activityAutoDetectionCapable": false,
+        "serverOnlyDSWRecalculationCapable": false,
+        "screenlessDeviceCapable": false,
+        "staminaCurveCapable": false,
+        "ruckingWorkoutsCapable": false,
+        "inReachServicesDirectActivationCapable": false,
+        "dogTaggingCapable": false,
+        "hybridTrainingRaceActivityCapable": false,
+        "adaptiveCoachingNoviceCyclingCapable": false,
+        "rfmCapable": false,
+        "bctuCapable": false,
+        "wcCapable": false,
+        "cpCapable": false,
+        "wtrCapable": false,
+        "lfeCapable": false,
+        "weightAsyncCapable": false,
+        "ac3Capable": false,
+        "rinCapable": false,
+        "datasource": "C",
+        "deviceStatus": "active",
+        "registeredDate": 1544214105000,
+        "actualProductSku": "010-01685-20",
+        "vivohubConfigurable": null,
+        "capabilities": [
+            {
+                "capabilityId": "DTC_234",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_232",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_263",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_142",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_121",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_1",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_24",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_109",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_205",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_81",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_220",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_13",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_111",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_9",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_180",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_60",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_67",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_134",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_230",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_10",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_70",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_249",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_194",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_65",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_228",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_143",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_47",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_25",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_87",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_126",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_103",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_238",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_12",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_145",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_141",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_38",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_173",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_183",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_179",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_54",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_122",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_224",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_258",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_48",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_114",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_241",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_175",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_19",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_138",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_243",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_84",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_266",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_35",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_151",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_195",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_36",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_248",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_22",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_262",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_86",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_219",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_192",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_127",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_214",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_7",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_107",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_270",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_221",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_217",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_63",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_251",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_178",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_43",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_153",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_139",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_189",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_112",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_272",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_137",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_104",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_254",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_101",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_247",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_161",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_250",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_119",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_172",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_174",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_245",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_31",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_115",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_244",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_124",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_204",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_152",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_118",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_162",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_29",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_159",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_208",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_259",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_186",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_16",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_94",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_71",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_227",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_261",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_116",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_123",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_3",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_99",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_154",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_50",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_166",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_69",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_233",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_242",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_271",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_68",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_21",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_133",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_49",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_196",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_82",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_66",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_85",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_15",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_155",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_206",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_62",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_20",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_44",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_33",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_235",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_229",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_96",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_91",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_177",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_201",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_269",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_150",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_267",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_102",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_93",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_160",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_105",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_236",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_83",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_61",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_156",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_8",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_30",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_265",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_182",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_275",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_167",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_34",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_42",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_168",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_203",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_39",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_45",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_76",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_239",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_171",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_90",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_73",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_273",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_185",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_218",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_117",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_2",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_200",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_187",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_147",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_78",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_53",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_32",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_59",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_146",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_202",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_113",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_215",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_26",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_56",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_213",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_165",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_198",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_41",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_23",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_4",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_246",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_51",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_197",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_256",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_164",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_100",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_207",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_216",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_40",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_163",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_223",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_231",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_184",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_260",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_191",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_274",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_74",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_240",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_79",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_253",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_108",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_80",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_149",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_193",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_77",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_181",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_125",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_58",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_188",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_237",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_144",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_209",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_5",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_226",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_255",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_120",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_37",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_75",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_140",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_6",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_148",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_257",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_46",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_135",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_268",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_158",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_55",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_64",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_97",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_92",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_27",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_89",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_264",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_14",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_72",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_28",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_110",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_211",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_11",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_157",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_169",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_210",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_57",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_212",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_170",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_95",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_52",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_106",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_88",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_190",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_98",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_199",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_17",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_18",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_222",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_252",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_176",
+                "capable": false
+            }
+        ],
+        "serialNumber": "900000002",
+        "shortName": null,
+        "displayName": "Sample displayName",
+        "isPrimaryUser": false,
+        "currentFirmwareVersion": "25.10",
+        "primaryActivityTrackerIndicator": false,
+        "activeInd": 1,
+        "currentFirmwareVersionMajor": 25,
+        "currentFirmwareVersionMinor": 10,
+        "deviceId": 9000000028,
+        "wifiSetup": false,
+        "unitId": 9000000028,
+        "unRetirable": false,
+        "corporateDevice": false,
+        "prePairedWithHRM": false,
+        "otherAssociation": false
+    },
+    {
+        "appSupport": true,
+        "applicationKey": "fenix7xProSapphireSolar",
+        "deviceTypePk": 37077,
+        "bestInClassVideoLink": null,
+        "bluetoothClassicDevice": false,
+        "bluetoothLowEnergyDevice": true,
+        "deviceCategories": [
+            "FITNESS",
+            "WELLNESS",
+            "GOLF",
+            "OUTDOOR"
+        ],
+        "deviceEmbedVideoLink": null,
+        "deviceSettingsFile": "RealTimeDeviceSettingsSolar_d9917145-090f-4924-8721-d5d1e3eeb633.json",
+        "gcmSettingsFile": null,
+        "deviceVideoPageLink": null,
+        "displayOrder": 0,
+        "golfDisplayOrder": 0,
+        "hasOpticalHeartRate": true,
+        "highlighted": false,
+        "hybrid": true,
+        "imageUrl": "https://res.garmin.com/en/products/010-02778-10/v/c1_01_md.png",
+        "minGCMAndroidVersion": 7791,
+        "minGCMWindowsVersion": 99999,
+        "minGCMiOSVersion": 105591,
+        "minGCMHarmonyVersion": 0,
+        "minGolfAppiOSVersion": 0,
+        "minGolfAppAndroidVersion": 0,
+        "partNumber": "006-B4376-00",
+        "primary": true,
+        "productDisplayName": "fenix 7X Pro Sapphire Solar",
+        "deviceTags": null,
+        "productSku": "010-02778-10",
+        "wasp": false,
+        "weightScale": false,
+        "wellness": false,
+        "wifi": true,
+        "hasPowerButton": true,
+        "supportsSecondaryUsers": false,
+        "primaryApplication": "GCM",
+        "incompatibleApplications": [
+            "DIVE",
+            "JUNIOR",
+            "FAMILY"
+        ],
+        "deviceTypeSimpleName": "Garmin fenix 7 Pro",
+        "abnormalHeartRateAlertCapable": true,
+        "activitySummFitFileCapable": true,
+        "aerobicTrainingEffectCapable": true,
+        "alarmDaysCapable": true,
+        "allDayStressCapable": true,
+        "anaerobicTrainingEffectCapable": true,
+        "atpWorkoutCapable": true,
+        "bodyBatteryCapable": true,
+        "brickWorkoutCapable": true,
+        "cardioCapable": true,
+        "cardioOptionCapable": false,
+        "cardioSportsCapable": false,
+        "cardioWorkoutCapable": true,
+        "cellularCapable": false,
+        "changeLogCapable": true,
+        "contactManagementCapable": true,
+        "courseCapable": true,
+        "courseFileType": "FIT",
+        "coursePromptCapable": false,
+        "customIntensityMinutesCapable": true,
+        "customWorkoutCapable": true,
+        "cyclingSegmentCapable": true,
+        "cyclingSportsCapable": false,
+        "cyclingWorkoutCapable": true,
+        "defaultSettingCapable": true,
+        "deviceSettingCapable": true,
+        "deviceSettingFileType": null,
+        "displayFieldsExtCapable": false,
+        "divingCapable": false,
+        "ellipticalOptionCapable": false,
+        "floorsClimbedGoalCapable": true,
+        "ftpCapable": true,
+        "gcj02CourseCapable": true,
+        "glonassCapable": true,
+        "goalCapable": true,
+        "goalFileType": "FIT",
+        "golfAppSyncCapable": false,
+        "gpsRouteCapable": true,
+        "handednessCapable": true,
+        "hrZoneCapable": true,
+        "hrvStressCapable": true,
+        "intensityMinutesGoalCapable": true,
+        "lactateThresholdCapable": true,
+        "languageSettingCapable": true,
+        "languageSettingFileType": null,
+        "lowHrAlertCapable": true,
+        "maxHRCapable": true,
+        "maxWorkoutCount": 200,
+        "metricsFitFileReceiveCapable": true,
+        "metricsUploadCapable": true,
+        "militaryTimeCapable": true,
+        "moderateIntensityMinutesGoalCapable": true,
+        "nfcCapable": true,
+        "otherOptionCapable": false,
+        "otherSportsCapable": false,
+        "personalRecordCapable": true,
+        "personalRecordFileType": "FIT",
+        "poolSwimOptionCapable": false,
+        "powerCurveCapable": true,
+        "powerZonesCapable": true,
+        "pulseOxAllDayCapable": true,
+        "pulseOxOnDemandCapable": true,
+        "pulseOxSleepCapable": true,
+        "remCapable": true,
+        "reminderAlarmCapable": false,
+        "reorderablePagesCapable": false,
+        "restingHRCapable": true,
+        "rideOptionsCapable": false,
+        "runOptionIndoorCapable": false,
+        "runOptionsCapable": false,
+        "runningSegmentCapable": true,
+        "runningSportsCapable": false,
+        "runningWorkoutCapable": true,
+        "scheduleCapable": true,
+        "scheduleFileType": "FIT",
+        "segmentCapable": true,
+        "segmentPointCapable": true,
+        "settingCapable": true,
+        "settingFileType": "FIT",
+        "sleepTimeCapable": true,
+        "smallFitFileOnlyCapable": false,
+        "sportCapable": true,
+        "sportFileType": "FIT",
+        "stairStepperOptionCapable": false,
+        "strengthOptionsCapable": false,
+        "strengthWorkoutCapable": true,
+        "supportedHrZones": [
+            "RUNNING",
+            "CYCLING",
+            "SWIMMING",
+            "ALL"
+        ],
+        "swimWorkoutCapable": true,
+        "trainingPlanCapable": true,
+        "trainingStatusCapable": true,
+        "trainingStatusPauseCapable": true,
+        "userProfileCapable": false,
+        "userProfileFileType": null,
+        "userTcxExportCapable": false,
+        "vo2MaxBikeCapable": true,
+        "vo2MaxRunCapable": true,
+        "walkOptionCapable": false,
+        "walkingSportsCapable": false,
+        "weatherAlertsCapable": false,
+        "weatherSettingsCapable": false,
+        "workoutCapable": true,
+        "workoutFileType": "FIT",
+        "yogaCapable": true,
+        "yogaOptionCapable": false,
+        "heatAndAltitudeAcclimationCapable": true,
+        "trainingLoadBalanceCapable": true,
+        "indoorTrackOptionsCapable": false,
+        "indoorBikeOptionsCapable": false,
+        "indoorWalkOptionsCapable": false,
+        "trainingEffectLabelCapable": true,
+        "pacebandCapable": true,
+        "respirationCapable": true,
+        "openWaterSwimOptionCapable": false,
+        "phoneVerificationCheckRequired": true,
+        "weightGoalCapable": false,
+        "yogaWorkoutCapable": true,
+        "pilatesWorkoutCapable": true,
+        "connectedGPSCapable": false,
+        "diveAppSyncCapable": false,
+        "golfLiveScoringCapable": true,
+        "solarPanelUtilizationCapable": true,
+        "sweatLossCapable": true,
+        "diveAlertCapable": false,
+        "requiresInitialDeviceNickname": false,
+        "defaultSettingsHbaseMigrated": true,
+        "sleepScoreCapable": true,
+        "fitnessAgeV2Capable": true,
+        "intensityMinutesV2Capable": true,
+        "collapsibleControlMenuCapable": false,
+        "measurementUnitSettingCapable": false,
+        "onDeviceSleepCalculationCapable": true,
+        "hiitWorkoutCapable": true,
+        "runningHeartRateZoneCapable": true,
+        "cyclingHeartRateZoneCapable": true,
+        "swimmingHeartRateZoneCapable": true,
+        "defaultHeartRateZoneCapable": true,
+        "cyclingPowerZonesCapable": true,
+        "xcSkiPowerZonesCapable": true,
+        "swimAlgorithmCapable": true,
+        "benchmarkExerciseCapable": true,
+        "spectatorMessagingCapable": false,
+        "ecgCapable": true,
+        "lteLiveEventSharingCapable": false,
+        "sleepFitFileReceiveCapable": true,
+        "secondaryWorkoutStepTargetCapable": false,
+        "assistancePlusCapable": false,
+        "powerGuidanceCapable": true,
+        "airIntegrationCapable": false,
+        "healthSnapshotCapable": true,
+        "racePredictionsRunCapable": true,
+        "vivohubCompatible": false,
+        "stepsTrueUpChartCapable": true,
+        "sportingEventCapable": true,
+        "solarChargeCapable": false,
+        "realTimeSettingsCapable": true,
+        "emergencyCallingCapable": false,
+        "personalRepRecordCapable": false,
+        "hrvStatusCapable": true,
+        "trainingReadinessCapable": true,
+        "publicBetaSoftwareCapable": true,
+        "workoutAudioPromptsCapable": true,
+        "actualStepRecordingCapable": true,
+        "groupTrack2Capable": false,
+        "golfAppPairingCapable": false,
+        "localWindConditionsCapable": false,
+        "multipleGolfCourseCapable": false,
+        "beaconTrackingCapable": false,
+        "batteryStatusCapable": false,
+        "runningPowerZonesCapable": true,
+        "acuteTrainingLoadCapable": true,
+        "criticalSwimSpeedCapable": true,
+        "primaryTrainingCapable": true,
+        "dayOfWeekSleepWindowCapable": true,
+        "golfCourseDownloadCapable": false,
+        "launchMonitorEventSharingCapable": false,
+        "lhaBackupCapable": true,
+        "jetlagCapable": true,
+        "bloodPressureCapable": false,
+        "bbiRecordingCapable": true,
+        "wheelchairCapable": false,
+        "primaryActivityTrackerSettingCapable": true,
+        "setBodyCompositionCapable": false,
+        "acuteChronicWorkloadRatioCapable": true,
+        "sleepNeedCapable": true,
+        "wearableBackupRestoreCapable": true,
+        "cyclingComputerBackupRestoreCapable": false,
+        "descriptiveTrainingEffectCapable": false,
+        "sleepSkinTemperatureCapable": true,
+        "runningLactateThresholdCapable": true,
+        "altitudeAcclimationPercentageCapable": true,
+        "hillScoreAndEnduranceScoreCapable": true,
+        "swimWorkout2Capable": false,
+        "enhancedWorkoutStepCapable": true,
+        "primaryTrainingBackupCapable": true,
+        "hideSoftwareUpdateVersionCapable": false,
+        "adaptiveCoachingScheduleCapable": true,
+        "openWaterSwimWorkoutCapable": false,
+        "multisportWorkoutCapable": false,
+        "fullNameSettingsCapable": true,
+        "bodyBatteryTrueUpCapable": true,
+        "skipLastWorkoutStepInRepeatBlockCapable": true,
+        "adaptiveCoachingStrengthCapable": false,
+        "mobilityWorkoutCapable": false,
+        "coursePlannerCapable": false,
+        "trainableTriathlonEventCapable": false,
+        "passcodeLockCapable": false,
+        "strengthTrainingPlanCapable": false,
+        "breathingDisruptionsCapable": true,
+        "standaloneFirstbeatActivityProcessingCapable": false,
+        "rts20Capable": false,
+        "accessorySensorCanGenerateActivityCapable": false,
+        "adaptiveCoachingWorkoutSettingsCapable": false,
+        "lifestyleLoggingCapable": false,
+        "topoactiveMapsRealTimeSettingCapable": false,
+        "runningToleranceCapable": false,
+        "rechargeableSensorCapable": false,
+        "lapByCoursePointsCapable": false,
+        "sleepAlignmentCapable": false,
+        "runningEconomyCapable": false,
+        "projectedRaceTimePredictionCapable": false,
+        "cyclingAbilityCapable": true,
+        "archeryXCapable": false,
+        "registrationMetricsBackfillUnsupported": false,
+        "healthStatusCapable": true,
+        "adaptiveCoachingFitnessCapable": false,
+        "vbtCapable": false,
+        "healthStatusTrueUpCapable": false,
+        "walkWorkoutCapable": false,
+        "adaptiveCoachingNoviceCapable": false,
+        "adaptiveCoachingWalkCapable": false,
+        "rowingCapable": false,
+        "gearTrackingCapable": false,
+        "liveTrackCapable": true,
+        "adaptiveCoachingStrengthReceiveCapable": false,
+        "incidentDetectionCapable": true,
+        "garminEpicsCapable": false,
+        "syncActivityEditsCapable": false,
+        "startActivityCapable": false,
+        "pendingActivityCapable": false,
+        "fixedLocationCapable": false,
+        "inReachServicesCapable": false,
+        "startStopWorkoutCapable": false,
+        "fallDetectionCapable": false,
+        "activityAutoDetectionCapable": false,
+        "serverOnlyDSWRecalculationCapable": false,
+        "screenlessDeviceCapable": false,
+        "staminaCurveCapable": false,
+        "ruckingWorkoutsCapable": false,
+        "inReachServicesDirectActivationCapable": false,
+        "dogTaggingCapable": false,
+        "hybridTrainingRaceActivityCapable": false,
+        "adaptiveCoachingNoviceCyclingCapable": false,
+        "rfmCapable": false,
+        "bctuCapable": false,
+        "wcCapable": false,
+        "cpCapable": false,
+        "wtrCapable": false,
+        "lfeCapable": false,
+        "weightAsyncCapable": false,
+        "ac3Capable": false,
+        "rinCapable": false,
+        "datasource": "C",
+        "deviceStatus": "active",
+        "registeredDate": 1710267756000,
+        "actualProductSku": "010-02778-10",
+        "vivohubConfigurable": null,
+        "capabilities": [
+            {
+                "capabilityId": "DTC_234",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_232",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_263",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_1",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_24",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_214",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_189",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_109",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_205",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_153",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_31",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_81",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_62",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_220",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_13",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_111",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_174",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_9",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_133",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_180",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_197",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_60",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_67",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_112",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_230",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_118",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_173",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_209",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_10",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_70",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_213",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_194",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_124",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_65",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_228",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_47",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_101",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_25",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_87",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_126",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_238",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_12",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_145",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_38",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_113",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_138",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_198",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_179",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_54",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_168",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_122",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_224",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_258",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_184",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_48",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_140",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_114",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_165",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_241",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_236",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_243",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_84",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_266",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_35",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_164",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_142",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_151",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_195",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_36",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_103",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_248",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_146",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_175",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_22",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_262",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_86",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_219",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_201",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_7",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_107",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_270",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_217",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_63",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_251",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_178",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_43",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_171",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_272",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_137",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_239",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_254",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_247",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_250",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_147",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_245",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_183",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_115",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_244",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_249",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_39",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_203",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_93",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_162",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_29",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_159",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_208",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_157",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_259",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_141",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_16",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_94",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_71",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_90",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_227",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_261",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_116",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_3",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_98",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_99",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_154",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_50",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_134",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_69",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_106",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_212",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_233",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_242",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_271",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_68",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_18",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_21",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_49",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_82",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_66",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_85",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_15",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_190",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_17",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_20",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_44",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_33",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_235",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_229",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_96",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_127",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_91",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_177",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_269",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_150",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_267",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_102",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_104",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_160",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_192",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_83",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_61",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_156",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_8",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_30",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_265",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_275",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_167",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_119",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_161",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_34",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_75",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_42",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_45",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_76",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_273",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_218",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_2",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_200",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_187",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_78",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_53",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_32",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_152",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_204",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_59",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_19",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_215",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_26",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_56",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_202",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_207",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_41",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_23",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_4",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_246",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_51",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_256",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_100",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_216",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_40",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_163",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_223",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_231",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_260",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_191",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_274",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_74",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_240",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_79",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_253",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_108",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_80",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_149",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_193",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_77",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_181",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_125",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_58",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_188",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_237",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_144",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_5",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_117",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_226",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_255",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_120",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_206",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_196",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_37",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_182",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_6",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_148",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_257",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_46",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_135",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_268",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_158",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_55",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_64",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_121",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_97",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_73",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_185",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_92",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_27",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_89",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_264",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_14",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_72",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_28",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_110",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_211",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_11",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_166",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_169",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_210",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_57",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_155",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_143",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_186",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_172",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_170",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_95",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_123",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_52",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_88",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_199",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_139",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_105",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_222",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_221",
+                "capable": true
+            },
+            {
+                "capabilityId": "DTC_252",
+                "capable": false
+            },
+            {
+                "capabilityId": "DTC_176",
+                "capable": false
+            }
+        ],
+        "serialNumber": "900000003",
+        "shortName": null,
+        "displayName": "Sample displayName",
+        "isPrimaryUser": false,
+        "currentFirmwareVersion": "27.18",
+        "primaryActivityTrackerIndicator": true,
+        "activeInd": 1,
+        "currentFirmwareVersionMajor": 27,
+        "currentFirmwareVersionMinor": 18,
+        "deviceId": 9000000026,
+        "wifiSetup": true,
+        "unitId": 9000000026,
+        "unRetirable": false,
+        "corporateDevice": false,
+        "prePairedWithHRM": false,
+        "otherAssociation": false
+    }
+]
