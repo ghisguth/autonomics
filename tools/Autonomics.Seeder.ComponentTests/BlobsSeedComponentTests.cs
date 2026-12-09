@@ -31,6 +31,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 2]);
+		run.Output.ShouldNotContain("have no <id>_meta.json");
 		var rows = await QueryAsync(connection, "select activity_id, sha256, zip_bytes, created_at from activity_fit_blobs order by activity_id");
 		rows.Select(r => (long)r[0]!).ShouldBe([41, 42]);
 		foreach (var row in rows)
@@ -131,8 +132,9 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 	[Fact]
 	public async Task SeedAndBlobsSeedShouldAgreeOnFitSha256Async()
 	{
-		// Arrange: 42 has meta and zip, 43 meta only, 44 zip only.
+		// Arrange: 41 and 42 have meta and zip, 43 meta only, 44 zip only.
 		_archive.WithValidContent();
+		AddZip(41, "first");
 		AddZip(44, "orphan", writeMeta: false);
 		var main = await postgres.CreateDatabaseAsync();
 		var blobs = await postgres.CreateBlobDatabaseAsync();
@@ -145,10 +147,10 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		seed.ExitCode.ShouldBe(0, seed.Output);
 		blobRun.ExitCode.ShouldBe(0, blobRun.Output);
 		blobRun.Output.ShouldContain("1 zips have no <id>_meta.json");
-		(await PairsAsync(main, "select activity_id, fit_sha256 from garmin_activity_raw where fit_sha256 is not null order by 1")).Count.ShouldBe(1);
+		(await PairsAsync(main, "select activity_id, fit_sha256 from garmin_activity_raw where fit_sha256 is not null order by 1")).Count.ShouldBe(2);
 		(await PairsAsync(blobs, "select activity_id, sha256 from activity_fit_blobs where activity_id <> 44 order by 1"))
 			.ShouldBe(await PairsAsync(main, "select activity_id, fit_sha256 from garmin_activity_raw where fit_sha256 is not null order by 1"));
-		(await QueryAsync(blobs, "select count(*) from activity_fit_blobs"))[0][0].ShouldBe(2L);
+		(await QueryAsync(blobs, "select count(*) from activity_fit_blobs"))[0][0].ShouldBe(3L);
 		(await QueryAsync(main, "select count(*) from garmin_activity_raw where activity_id = 44"))[0][0].ShouldBe(0L);
 
 		// Act: one zip rewritten under an unchanged meta, both commands re-run.
@@ -158,8 +160,8 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		var blobAgain = await RunAsync(blobs);
 
 		// Assert
-		seedAgain.Row("garmin_activity_raw").ShouldBe([2, 0, 1, 1, 2]);
-		blobAgain.Row("activity_fit_blobs").ShouldBe([2, 0, 1, 1, 2]);
+		seedAgain.Row("garmin_activity_raw").ShouldBe([3, 0, 1, 2, 3]);
+		blobAgain.Row("activity_fit_blobs").ShouldBe([3, 0, 1, 2, 3]);
 		(await PairsAsync(blobs, "select activity_id, sha256 from activity_fit_blobs where activity_id = 42"))
 			.ShouldBe(await PairsAsync(main, "select activity_id, fit_sha256 from garmin_activity_raw where activity_id = 42"));
 	}
