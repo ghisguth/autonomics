@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fetchStatus, fetchSyncRuns, getJson, uploadFitIndexCsv } from "./client";
-import type { FitIndexUploadResponse } from "./types";
+import { ApiError, fetchSettings, fetchStatus, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, getJson, putJson, saveSettings, uploadFitIndexCsv } from "./client";
+import type { FitIndexUploadResponse, SettingsDto } from "./types";
 
 function problem(status: number, body: Record<string, unknown>): Response {
 	return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/problem+json" } });
@@ -81,5 +81,38 @@ describe("api client", () => {
 		expect(init?.method).toBe("POST");
 		expect((init?.body as FormData).get("file")).toBe(file);
 		expect(result).toEqual(answer);
+	});
+
+	it("puts JSON to the settings route", async () => {
+		const settings = { throttle: { minimumSignals: 2 } } as SettingsDto;
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(settings)));
+
+		const result = await saveSettings(settings);
+
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe("/autonomics/api/settings");
+		expect(init?.method).toBe("PUT");
+		expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+		expect(JSON.parse(init?.body as string)).toEqual(settings);
+		expect(result).toEqual(settings);
+	});
+
+	it("turns a 400 on a PUT into an ApiError with its field errors", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(400, { title: "One or more validation errors occurred.", errors: { "$.throttle.baselineDays": ["not an integer"] } }));
+
+		const error = (await putJson("settings", {}).catch((e: unknown) => e)) as ApiError;
+
+		expect(error).toBeInstanceOf(ApiError);
+		expect(error).toMatchObject({ status: 400, errors: { "$.throttle.baselineDays": ["not an integer"] } });
+	});
+
+	it("reads the throttle without a query and its history with the range", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+
+		await fetchThrottle();
+		await fetchThrottleHistory("2026-11-10", "2026-12-09");
+		await fetchSettings();
+
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/throttle", "/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings"]);
 	});
 });

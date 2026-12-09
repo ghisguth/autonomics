@@ -1,4 +1,4 @@
-import type { FitIndexUploadResponse, StatusResponse, SyncRunDto } from "./types";
+import type { FitIndexUploadResponse, SettingsDto, StatusResponse, SyncRunDto, ThrottleDayDto } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
@@ -66,6 +66,11 @@ export async function getJson<T>(path: string, query?: ApiQuery, signal?: AbortS
 	return readJson<T>(await fetch(withQuery(path, query), { signal }));
 }
 
+/** `PUT /api/<path>` with a JSON body, as typed JSON. Non-2xx answers throw an {@link ApiError}. */
+export async function putJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+	return readJson<T>(await fetch(apiUrl(path), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }));
+}
+
 /** Fetches `GET /api/status`. */
 export function fetchStatus(signal?: AbortSignal): Promise<StatusResponse> {
 	return getJson<StatusResponse>("status", undefined, signal);
@@ -81,4 +86,24 @@ export async function uploadFitIndexCsv(file: File): Promise<FitIndexUploadRespo
 	const body = new FormData();
 	body.append("file", file);
 	return readJson<FitIndexUploadResponse>(await fetch(apiUrl("fitindex/uploads"), { method: "POST", body }));
+}
+
+/** Fetches `GET /api/throttle`: today's Readiness Throttle (the server's Pacific today). */
+export function fetchThrottle(signal?: AbortSignal): Promise<ThrottleDayDto> {
+	return getJson<ThrottleDayDto>("throttle", undefined, signal);
+}
+
+/** Fetches `GET /api/throttle/history?from=&to=`: one day per date, ascending. */
+export function fetchThrottleHistory(from: string, to: string, signal?: AbortSignal): Promise<ThrottleDayDto[]> {
+	return getJson<ThrottleDayDto[]>("throttle/history", { from, to }, signal);
+}
+
+/** Fetches `GET /api/settings`: the effective settings. */
+export function fetchSettings(signal?: AbortSignal): Promise<SettingsDto> {
+	return getJson<SettingsDto>("settings", undefined, signal);
+}
+
+/** `PUT /api/settings`: replaces all three sections; answers with the stored settings. */
+export function saveSettings(settings: SettingsDto, signal?: AbortSignal): Promise<SettingsDto> {
+	return putJson<SettingsDto>("settings", settings, signal);
 }
