@@ -69,16 +69,25 @@ No 1 Hz time series is stored in Postgres: FIT files are decoded in memory when 
 
 ## 4. Derived layer (`autonomics`)
 
-### `daily_wellness` — planned (M1)
-One row per `date`, columns grouped as in the POC's `export_metrics.py` (field paths and unit fixes in
-[ANALYTICS.md](ANALYTICS.md)): cardiovascular (`resting_hr_bpm`, `max_hr_bpm`, `spo2_avg_percent`, ...,
-`bp_systolic`, `bp_diastolic`), recovery (`readiness_score`, `recovery_time_h` — Garmin reports minutes,
-`hrv_last_night_ms`, `hrv_7d_avg_ms`, `hrv_status`, `sleep_score`, `sleep_s`, `sleep_deep_percent`,
-`sleep_rem_percent`, `sleep_stress_avg`, `stress_avg`, `body_battery_charged`, `body_battery_drained`), training
-(`vo2_max`, `fitness_age`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `load_aerobic_low`,
-`load_aerobic_high`, `load_anaerobic`, `acwr`, `training_status`, `fitness_trend`), activity and energy (`steps`,
-`vigorous_minutes`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml`), plus `projector_version`,
-`projected_at`.
+### `daily_wellness` — exists
+One row per local `date` (primary key), projected from `garmin_daily_raw` by `DailyWellnessProjector` (field paths and
+unit fixes in [ANALYTICS.md](ANALYTICS.md) §1). A date has a row when any of the 14 endpoints the projector reads has a
+raw row (`blood_pressure`, `body_battery`, `fitnessage`, `hrv`, `hydration`, `max_metrics`, `respiration`, `rhr_day`,
+`sleep`, `spo2`, `stats_and_body`, `stress`, `training_readiness`, `training_status`); every value column is null when
+the raw day does not carry it, and a stored 0 stays 0.
+| Columns | Type |
+| :-- | :-- |
+| `bp_systolic`, `bp_diastolic`, `resting_hr_bpm`, `max_hr_bpm`, `spo2_lowest_percent`, `readiness_score`, `hrv_last_night_ms`, `hrv_7d_avg_ms`, `sleep_score`, `sleep_s`, `sleep_deep_percent`, `sleep_rem_percent`, `stress_avg`, `body_battery_charged`, `body_battery_drained`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `training_status`, `fitness_trend`, `steps`, `vigorous_minutes` | `integer` (a fractionless JSON number such as `52.0` is accepted; midpoints round away from zero) |
+| `recovery_time_h`, `vo2_max`, `fitness_age` | `numeric(4,1)` (`recovery_time_h` = Garmin's minutes / 60, one decimal) |
+| `spo2_avg_percent`, `spo2_sleep_avg_percent`, `respiration_waking_avg`, `respiration_sleep_avg`, `sleep_stress_avg`, `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic`, `acwr`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml` | `numeric`, as delivered |
+| `hrv_status` | `text` |
+| `training_device_id` | `bigint` null: the device the load, `acwr`, status and trend values were read from |
+| `source_endpoints` | `text[]` not null: the endpoints that had a raw row for the day, sorted; lets read models tell `notSynced` from `noData` |
+| `projector_version` | `integer` not null (1) |
+| `projected_at` | `timestamptz` not null: when the run projected the row; the only column two runs over the same raw data may differ in |
+
+`POST /api/reprocess` replaces the rows of its range inside one transaction under a table lock; see
+[API.md](API.md) §5.
 
 ### `body_measurements` — planned (M1)
 One row per reading (several per day are kept): `id`, `measured_at` (`timestamptz`), `date`, `kind` (`scale` |

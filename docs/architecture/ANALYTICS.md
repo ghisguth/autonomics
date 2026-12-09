@@ -16,8 +16,8 @@ list", and the POC tries both shapes where Garmin returns either.
 | `max_hr_bpm` | `stats_and_body` | `maxHeartRate` | |
 | `spo2_avg_percent`, `spo2_lowest_percent`, `spo2_sleep_avg_percent` | `spo2` | `averageSpO2`, `lowestSpO2`, `avgSleepSpO2` | |
 | `respiration_waking_avg`, `respiration_sleep_avg` | `respiration` | `avgWakingRespirationValue`, `avgSleepRespirationValue` | |
-| `readiness_score` | `training_readiness` | `[0].score` | |
-| `recovery_time_h` | `training_readiness` | `[0].recoveryTime` | **minutes in the payload** (5040 = 84 h); the POC stored it as hours |
+| `readiness_score` | `training_readiness` | `[0].score` | `[0]` is the entry with the greatest `timestamp`, not the first in the list |
+| `recovery_time_h` | `training_readiness` | `[0].recoveryTime` | **minutes in the payload** (5040 = 84 h, 1234 = 20.6 h); the POC stored it as hours |
 | `hrv_last_night_ms`, `hrv_7d_avg_ms`, `hrv_status` | `hrv` | `hrvSummary.lastNightAvg`, `.weeklyAvg`, `.status` | |
 | `sleep_score` | `sleep` | `dailySleepDTO.sleepScores.overall.value` | |
 | `sleep_s` | `sleep` | `dailySleepDTO.sleepTimeSeconds` | |
@@ -34,8 +34,11 @@ list", and the POC tries both shapes where Garmin returns either.
 | `hydration_ml`, `sweat_loss_ml` | `hydration` | `valueInML`, `sweatLossInML` | |
 
 - **Device rule**: the POC takes the *first* device id in the maps (`export_metrics.py:203,210`); with two devices the
-  answer depends on JSON order. Autonomics picks the primary device (from `garmin_profile_raw.devices`) when present,
-  else the device with the most recent data, and records which.
+  answer depends on JSON order (and `jsonb` sorts keys). Autonomics picks one device per day for both maps: the entry
+  flagged `primaryTrainingDevice`, else the one with the latest `calendarDate`, else the smallest id (among several
+  flagged entries the same two tie-breaks apply), and records it in `training_device_id`.
+- **Numbers**: integer columns round half away from zero (Garmin sends `52.0` for whole values); a value of the wrong
+  JSON kind or out of range is `null`, and a real 0 stays 0 (the POC turned a 0 into missing).
 - **Missing values stay `null`**; a day exists when any endpoint has data for it (the POC keyed days on
   `stats_and_body` files only).
 

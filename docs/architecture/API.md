@@ -41,7 +41,18 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | Method | Route | Milestone | Purpose |
 | :-- | :-- | :-- | :-- |
 | POST | `/api/fitindex/uploads` | M1 | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
-| POST | `/api/reprocess` | M1 (daily, body) / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+| POST | `/api/reprocess` | daily exists / M1 (body) / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+
+### Reprocess contract (daily exists)
+- `POST /api/reprocess` takes the JSON body `ReprocessRequest` `{ from?, to?, scope? }`; an empty body or `{}` means
+  every projection over every day. `scope` is `daily` today (`body` and `activities` arrive with M1.4 and M1.6); absent
+  runs every registered projection in scope order. `from` and `to` are local days, inclusive, either may be absent.
+- `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows }`: the request's range echoed (`null` when absent) and
+  the rows written per projection (`null` when it did not run). A run replaces the projected rows of its range with ones
+  rebuilt from the raw rows, so a day whose raw rows are gone loses its row and a repeat run gives identical rows
+  (`projected_at` aside). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for
+  `from` after `to`; `503` without a database. Two runs at the same time are serialised by a table lock.
+- A SPA route: no token (`/api/internal/**` stays token-guarded).
 
 ## 6. Read models — planned M1
 | Method | Route | Purpose |
