@@ -35,6 +35,12 @@ spec:
       containers:
         - name: autonomics
           image: autonomics.example/autonomics
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
           ports:
             - containerPort: 8080
           env:

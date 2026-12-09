@@ -23,6 +23,12 @@ spec:
           # One Postgres image everywhere: this server, the backup CronJob and the restore pod (pg_dump/pg_restore
           # must match the server's major version).
           image: postgres:17
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
           ports:
             - containerPort: 5432
           env:

@@ -15,6 +15,9 @@ spec:
     spec:
       # Never retry: a failed tick waits for the next one, so an outage never turns into a burst of calls.
       backoffLimit: 0
+      # Above the curl --max-time 900 below plus scheduling and image pull, so curl times out first and the Job
+      # never outlives its tick: a hung trigger is killed instead of holding the Forbid slot and skipping later ticks.
+      activeDeadlineSeconds: 1200
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -22,6 +25,12 @@ spec:
           containers:
             - name: trigger
               image: curlimages/curl:8.11.1
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
               env:
                 # Not optional: without the token the internal route rejects the call, so fail visibly here.
                 - name: API_TOKEN

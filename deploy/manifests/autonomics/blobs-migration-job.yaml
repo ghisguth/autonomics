@@ -9,6 +9,12 @@ spec:
       containers:
         - name: dbmate
           image: autonomics.example/autonomics-migration
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
           args: ["--migrations-dir", "/db/blobs/migrations", "up"]
           env:
             # dbmate creates the autonomics-blobs database if it does not exist.

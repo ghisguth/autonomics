@@ -9,6 +9,12 @@ spec:
       containers:
         - name: dbmate
           image: autonomics.example/autonomics-migration
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
           args: ["up"]
           env:
             - name: DATABASE_URL
