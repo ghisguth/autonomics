@@ -645,7 +645,7 @@ tasks:
   title: Port LetUsCook's f428.py console UX into arg.py (status, status-short, next, order, show)
   tier: T2
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'User, 2026-12-08: the console output is for the user (agents read the registry), and f428.py''s rendering was
     tuned by hand over months; arg.py re-implemented it from scratch and lost it. Port, do not redesign: colors per status,
@@ -655,3 +655,5 @@ tasks:
     its Makefile targets and docs/features/f428-workflow.md. The brief inventories every f428.py feature as ported / adapted
     / dropped with a reason.'
   batch: B001
+  startedAt: 2026-12-08T23:38-08:00
+  brief: docs/features/briefs/M0.16.md
