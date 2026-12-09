@@ -557,7 +557,7 @@ tasks:
 - id: M0.14
   milestone: M0
   title: Resource requests and limits on every pod; activeDeadlineSeconds on the sync Jobs
-  tier: T1
+  tier: T2
   kind: infra
   status: ready
   depends_on: []
