@@ -1,0 +1,19 @@
+apiVersion: v1
+# PersistentVolumes are cluster-scoped and the prod cluster is shared (LetUsCook, concierge), so the name and hostPath
+# are Autonomics-specific.
+kind: PersistentVolume
+metadata:
+  name: autonomics-postgres-pv-hostpath
+  labels:
+    type: local
+    app: autonomics-postgres
+spec:
+  storageClassName: local-path
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: "/data/k3s-pv/autonomics-postgres"
+    type: DirectoryOrCreate

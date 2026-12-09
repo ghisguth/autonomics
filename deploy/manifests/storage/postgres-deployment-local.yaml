@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: autonomics-storage
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      volumes:
+        - name: postgres-storage
+          emptyDir: {}
+      containers:
+        - name: postgres
+          # One Postgres image everywhere: this server, the backup CronJob and the restore pod (pg_dump/pg_restore
+          # must match the server's major version).
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+          env:
+            # In-cluster credentials as in LetUsCook; task M0.9 moves the password into a Secret.
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: POSTGRES_DB
+              value: autonomics
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data

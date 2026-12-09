@@ -1,0 +1,24 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-storage
+manifests:
+  rawYaml:
+    - manifests/storage/namespace.yaml
+    - manifests/storage/postgres-service-local.yaml
+    - manifests/storage/postgres-deployment-local.yaml
+
+deploy:
+  kubectl: {}
+
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    manifests:
+      rawYaml:
+        - manifests/storage/namespace.yaml
+        - manifests/storage/postgres-service-prod.yaml
+        - manifests/storage/postgres-deployment-prod.yaml
+    deploy:
+      kubeContext: production

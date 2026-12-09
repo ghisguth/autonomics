@@ -1,0 +1,26 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-storage-volume
+# The persistent PV/PVC live in this separate config, outside the default deploy and the `storage` profile, so that a
+# `skaffold delete` of the app or the storage tier never deletes the volume: production data survives teardowns.
+# Apply it once per cluster through the `storage-volume` profile. Local (Rancher Desktop) uses an emptyDir, so the
+# default only ensures the namespace exists.
+manifests:
+  rawYaml:
+    - manifests/storage/namespace.yaml
+
+deploy:
+  kubectl: {}
+
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    manifests:
+      rawYaml:
+        - manifests/storage/namespace.yaml
+        - manifests/storage/postgres-pv.yaml
+        - manifests/storage/postgres-pvc.yaml
+    deploy:
+      kubeContext: production
