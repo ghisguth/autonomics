@@ -32,6 +32,7 @@ describe("RangePicker and useDateRange", () => {
 		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 30 days");
 		expect(screen.getByLabelText("From")).toHaveValue("2026-11-10");
 		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+		expect(screen.getByLabelText("From")).toHaveAttribute("max", "2026-12-09");
 		expect(screen.getByLabelText("To")).toHaveAttribute("max", "2026-12-09");
 	});
 
