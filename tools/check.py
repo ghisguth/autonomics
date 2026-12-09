@@ -36,8 +36,11 @@ import tempfile
 import threading
 import time
 import tomllib
+import zipfile
+import zlib
 
 import data_archive
+import fit
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,7 +72,7 @@ ALLOWED_HOMES = ("Shared", "you", "dev")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 ALLOWED_EMAIL = ("example.com", "example.org", "users.noreply.github.com")
 SAMPLES_DIR = os.path.join("resources", "samples")
-SAMPLE_KINDS = ("daily", "profile", "meta")
+SAMPLE_KINDS = ("daily", "profile", "meta", "zip")
 GPS_SUFFIXES = ("latitude", "longitude", "lat", "lon", "lng")
 NAME_KEYS = frozenset(("ownerdisplayname", "ownerfullname", "displayname", "activityname", "locationname", "fullname",
                        "username", "description", "postalcode", "isocountrycode", "devicename"))
@@ -1133,11 +1136,54 @@ def node_findings(node, path, key, rules):
     return found
 
 
+def fit_findings(data):
+    """(path, rule) pairs of a FIT file: a walker error, a developer field or a value outside the keep-list."""
+    try:
+        bad = fit.unclean(data)
+    except fit.FitError as exc:
+        return [("$", "fit: %s" % exc)]
+    return [("$.m%d.dev" % message, "fit-developer: a developer field") if number is None else
+            ("$.m%d.f%d" % (message, number), "fit-field: a field outside the keep-list holds a value")
+            for message, number in bad]
+
+
+def zip_name_findings(zip_id, names):
+    """(path, rule) pairs for the member names of a sample zip: count, name, GPX and ids."""
+    found = [("$", "zip: expected one member, found %d" % len(names))] if len(names) != 1 else []
+    if any(name.endswith(".gpx") for name in names):
+        found.append(("$", "gpx: the zip holds a GPX file"))
+    if any(name != "%s_ACTIVITY.fit" % zip_id for name in names):
+        found.append(("$", "name: a member is not <zip id>_ACTIVITY.fit"))
+    digits = re.findall(r"\d+", " ".join(names)) + [zip_id]
+    if not all(SYNTHETIC_ID.fullmatch(run) for run in digits):
+        found.append(("$", "id: the zip or a member name holds an id that is not synthetic"))
+    return found
+
+
+def zip_findings(full):
+    """(path, rule) pairs of a sample zip: one scrubbed FIT member named for the zip, with its meta file beside it."""
+    zip_id = os.path.basename(full)[:-len(".zip")]
+    try:
+        with zipfile.ZipFile(full) as archive:
+            names = archive.namelist()
+            found = zip_name_findings(zip_id, names)
+            if len(names) == 1 and names[0].endswith(".fit"):
+                found += fit_findings(archive.read(names[0]))
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError):
+        return [("$", "zip: the file cannot be read as a zip")]
+    if not os.path.isfile(os.path.join(os.path.dirname(full), zip_id + "_meta.json")):
+        found.append(("$", "meta: no <id>_meta.json beside the zip"))
+    return found
+
+
 def file_findings(root, rel, rules):
     """(file, JSON path, rule) findings of one file under the samples folder."""
     full = os.path.join(root, rel)
-    if os.path.islink(full) or data_archive.classify(rel.replace(os.sep, "/")) not in SAMPLE_KINDS:
-        return [(rel, "$", "file: not a daily, profile or activity meta JSON file of the archive layout")]
+    kind = data_archive.classify(rel.replace(os.sep, "/"))
+    if os.path.islink(full) or kind not in SAMPLE_KINDS:
+        return [(rel, "$", "file: not a daily, profile, activity meta or activity zip file of the archive layout")]
+    if kind == "zip":
+        return [(rel, path, rule) for path, rule in zip_findings(full)]
     try:
         with open(full, encoding="utf-8") as f:
             node = json.load(f)
@@ -1158,7 +1204,7 @@ def sample_findings(root, rules):
 
 
 def check_samples(ctx):
-    """Every file under resources/samples/ is a scrubbed archive JSON file (all files, not only added lines)."""
+    """Every file under resources/samples/ is a scrubbed archive JSON file or FIT zip (all files, every line)."""
     root = os.path.join(ctx.repo, SAMPLES_DIR)
     return [fail("samples", os.path.join(SAMPLES_DIR, rel), 0, "%s: %s" % (path, rule))
             for rel, path, rule in sample_findings(root, redact_rules(ctx.repo))]

@@ -4,8 +4,11 @@ import json
 import os
 import subprocess
 import unittest
+import zipfile
 
-from helpers import ROOT, RepoCase, check
+from fitdata import SERIAL, invented
+
+from helpers import ROOT, RepoCase, check, fit
 
 PYTHON = os.path.join(ROOT, ".venv", "bin", "python")
 RUFF = os.path.join(ROOT, ".venv", "bin", "ruff")
@@ -293,6 +296,99 @@ class SamplesTest(CtxCase):
     def test_findings_name_the_json_path_not_the_value(self):
         found = self.findings_of({"a": [{"b": {"deviceId": int(REAL_ID)}}]})
         self.assertIn("a[0].b.deviceId", found[0][4])
+
+
+class SamplesZipTest(CtxCase):
+    ZIP_ID = "9000000010"
+    DIR = "resources/samples/garmin/activities/"
+
+    def setUp(self):
+        """The repository and one scrubbed invented FIT."""
+        super().setUp()
+        self.clean = fit.scrub(invented()[0])
+
+    def put_zip(self, members=None, meta=True, zip_id=ZIP_ID):
+        """Write a zip under the samples folder (default: one clean member) and its meta file."""
+        members = {zip_id + "_ACTIVITY.fit": self.clean} if members is None else members
+        path = os.path.join(self.repo, self.DIR, zip_id + ".zip")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+        if meta:
+            self.write("%s%s_meta.json" % (self.DIR, zip_id), "{}")
+
+    def rules(self):
+        """The (path, rule name) pairs of the samples check; the rule name is the text before the colon."""
+        found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+        self.assertEqual({f[0] for f in found}, {self.DIR[len("resources/samples/"):] + self.ZIP_ID + ".zip"}
+                         if found else set())
+        return [(path, rule.split(":")[0]) for _, path, rule in found]
+
+    def test_a_clean_fit_zip_passes_the_check_and_make_check(self):
+        self.put_zip()
+        self.assertEqual(self.rules(), [])
+        self.assertEqual(check.check_samples(self.ctx()), [])
+
+    def test_a_zip_that_is_not_a_zip_fails(self):
+        self.write(self.DIR + self.ZIP_ID + ".zip", "x")
+        self.assertEqual(self.rules(), [("$", "zip")])
+
+    def test_a_member_count_other_than_one_fails(self):
+        self.put_zip({})
+        self.assertEqual(self.rules(), [("$", "zip")])
+        self.put_zip({self.ZIP_ID + "_ACTIVITY.fit": self.clean, "b.txt": b"x"})
+        self.assertIn(("$", "zip"), self.rules())
+
+    def test_a_member_not_named_for_the_zip_fails(self):
+        self.put_zip({"9000000011_ACTIVITY.fit": self.clean})
+        self.assertEqual(self.rules(), [("$", "name")])
+        self.put_zip({"x.fit": self.clean})
+        self.assertEqual(self.rules(), [("$", "name")])
+
+    def test_a_gpx_member_fails_by_rule_gpx(self):
+        self.put_zip({self.ZIP_ID + "_UNKNOWN.gpx": b"<gpx/>"})
+        self.assertIn(("$", "gpx"), self.rules())
+
+    def test_a_real_id_in_the_member_name_fails(self):
+        self.put_zip({"1234567890_ACTIVITY.fit": self.clean})
+        self.assertIn(("$", "id"), self.rules())
+
+    def test_a_zip_without_its_meta_file_fails(self):
+        self.put_zip(meta=False)
+        self.assertEqual(self.rules(), [("$", "meta")])
+
+    def test_a_zip_with_a_real_id_fails(self):
+        self.put_zip(zip_id="1234567890")
+        found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+        self.assertEqual([f[2].split(":")[0] for f in found], ["id"])
+
+    def test_a_fit_the_walker_rejects_fails(self):
+        data = self.clean
+        for broken in (data[:-1] + bytes([data[-1] ^ 1]), data[:-9], b"not a fit file at all"):
+            self.put_zip({self.ZIP_ID + "_ACTIVITY.fit": broken})
+            self.assertEqual(self.rules(), [("$", "fit")])
+
+    def test_a_fit_with_a_developer_field_fails(self):
+        self.put_zip({self.ZIP_ID + "_ACTIVITY.fit": fit.scrub(invented(dev=True)[0])})
+        self.assertEqual(self.rules(), [("$.m20.dev", "fit-developer")])
+
+    def test_a_valid_value_outside_the_keep_list_fails_naming_message_and_field_only(self):
+        self.put_zip({self.ZIP_ID + "_ACTIVITY.fit": invented()[0]})
+        found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+        self.assertIn(("$.m23.f3", "fit-field"), [(path, rule.split(":")[0]) for _, path, rule in found])
+        self.assertIn(("$.m20.f0", "fit-field"), [(path, rule.split(":")[0]) for _, path, rule in found])
+        self.assertNotIn(str(SERIAL), repr(found))
+
+    def test_one_value_outside_the_keep_list_in_an_otherwise_clean_file_fails(self):
+        data, b = invented()
+        clean = bytearray(fit.scrub(data))
+        _, _, offset, size, _ = next(spot for spot in b.found if spot[:2] == (20, 9))
+        clean[offset:offset + size] = b"\x01\x00"
+        end = len(clean) - 2
+        clean[end:] = fit.crc16(clean[:end]).to_bytes(2, "little")
+        self.put_zip({self.ZIP_ID + "_ACTIVITY.fit": bytes(clean)})
+        self.assertEqual(self.rules(), [("$.m20.f9", "fit-field")])
 
 
 class AgentsSizeTest(CtxCase):
