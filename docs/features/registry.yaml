@@ -489,12 +489,16 @@ tasks:
   title: 'SPA: like-for-like runs'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.9, M1.12]
   notes: F-107 UI.
   batch: B001
   startedAt: 2026-12-09T14:48-08:00
   brief: docs/features/briefs/M1.15.md
+  doneAt: 2026-12-09T15:04-08:00
+  report: docs/features/reports/M1.15.md
+  commits: [f1e7d864, 4e6116a6, b40f7e17, 8b6402b5, 6d055e46]
+  falsifierGoSha: 6d055e46
 - id: M1.16
   milestone: M1
   title: 'SPA: strength progression'
