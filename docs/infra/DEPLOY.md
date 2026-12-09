@@ -1,0 +1,69 @@
+# Deploying Autonomics
+
+Two clusters: **`rancher-desktop`** (local, `https://localhost/autonomics/`) and **`production`** (prodserver.Home,
+`https://autonomics.example/autonomics/`). Everything is declarative under `deploy/` (see the `k8s-declarative` skill) and runs
+through make targets, which take the queue lock (`local-cluster` or `prod`).
+
+## 1. What gets deployed
+
+| Namespace | Resource | Notes |
+| :-- | :-- | :-- |
+| `autonomics` | Deployment + Service `autonomics` | 1 replica, `Recreate`; port 8080; probes `/autonomics/livez`, `/autonomics/readyz` |
+| `autonomics` | IngressRoute | local `Host(localhost) && PathPrefix(/autonomics)`, prod `(Host(autonomics.example) \|\| Host(autonomics.example)) && PathPrefix(/autonomics)`; TLS secret `tls` |
+| `autonomics` | ConfigMap `autonomics-config` | the in-cluster `appsettings.json`, mounted at `/etc/autonomics/` |
+| `autonomics` | CronJobs `garmin-sync-morning`, `garmin-sync-day` | Pacific schedule, `curl` POST to `/api/internal/sync/garmin` with the token |
+| `autonomics` | Jobs `schema-migration`, `blobs-migration` | dbmate `up` for both databases, run before each deploy |
+| `autonomics-storage` | Deployment + Service `postgres` | `postgres:17`; local: emptyDir, LoadBalancer on **5440**; prod: PV/PVC at `/data/k3s-pv/autonomics-postgres` |
+| `autonomics-storage` | CronJob `postgres-backup` | prod only, 03:00 Pacific, see [BACKUP-RESTORE.md](BACKUP-RESTORE.md) |
+
+Images: `autonomics.example/autonomics` (API + SPA), `autonomics.example/autonomics-migration` (dbmate + SQL),
+`autonomics.example/autonomics-e2e` (end-to-end tests). Locally they load into Rancher Desktop's docker; for prod they are
+built for `linux/amd64` and pushed to the shared registry `autonomics.example`.
+
+**Shared infrastructure** (installed by LetUsCook, not by Autonomics): Traefik with its timeouts config, the registry,
+and observability (aspire-dashboard locally, otel-collector + Grafana in prod). `make infra-check` verifies they exist
+and prints the LetUsCook target to run when one is missing.
+
+## 2. Skaffold layout
+`skaffold.yaml` (root) only routes profiles to `deploy/skaffold-*.yaml`: `autonomics` (default: app, CronJobs),
+`config` (ConfigMap), `storage`, `storage-volume` (prod PV/PVC, kept separate so teardowns never delete data),
+`migration`, `verify` (end-to-end Job). Every sub-config has a `prod` profile activated by the kube-context
+`production` that swaps in the `-prod` manifests and turns on push.
+
+`deploy/scripts/deploy.sh <context> [prod]` is the pipeline behind `make deploy` / `make deploy-prod`:
+1. `skaffold build` (app, migration, e2e images);
+2. unit + component tests (`dotnet test`), blocking;
+3. migration Jobs (deleted and re-created), waited for;
+4. `skaffold deploy` with the built tags, rollout waited for;
+5. `skaffold verify`: the end-to-end Job runs in-cluster against `http://autonomics.autonomics.svc.cluster.local`.
+
+## 3. First time on a cluster
+```bash
+make initialize-rancher      # local: infra check, dev cert, storage, API token, migrations, app
+```
+```bash
+make garmin-secret-upload-prod   # prompts for the Garmin account e-mail (never stored in git)
+make initialize-prod             # infra check, storage volume + storage, TLS copy, API token, migrations
+make deploy-prod                 # needs make check-batch at HEAD; WHY='…' to override (printed)
+```
+`make prod-tls-copy` copies the shared `tls` secret from the `default` namespace into `autonomics` (TLS secrets are
+namespaced; LetUsCook created its copy by hand). Locally `make deploy-dev-cert` exports the .NET dev certificate into
+the `autonomics` namespace.
+
+## 4. Routine
+- `make deploy` — build, test, migrate, deploy, verify on Rancher Desktop.
+- `make check-batch` — the gate before production: `check-task` from the batch base, `make deploy`, then smoke requests
+  through Traefik (`/autonomics/`, `/autonomics/api/status`, `/autonomics/swagger`); writes the marker
+  `make deploy-prod` requires.
+- `make deploy-prod` — the same pipeline on prodserver, only with the user's go-ahead.
+- `make migrate` / `make migrate-prod` — migrations alone.
+- `make sync-run` / `make sync-run-prod` — trigger the day CronJob once (`kubectl create job --from=cronjob/...`).
+- `make e2e` / `make e2e-prod` — the end-to-end suite alone.
+
+## 5. Checking a deployment
+```bash
+curl -sk https://localhost/autonomics/api/status
+curl -sk https://localhost/autonomics/readyz
+kubectl --context=rancher-desktop -n autonomics get pods,cronjobs,jobs
+kubectl --context=rancher-desktop -n autonomics logs deploy/autonomics --tail=50
+```
