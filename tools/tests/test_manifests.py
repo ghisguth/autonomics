@@ -95,12 +95,20 @@ class ManifestResourcesTest(unittest.TestCase):
         self.assertEqual("autonomics", ranges[0]["metadata"]["namespace"])
         item = ranges[0]["spec"]["limits"][0]
         self.assertEqual("Container", item["type"])
-        for key in ("cpu", "memory"):
-            self.assertIn(key, item["defaultRequest"])
-            self.assertIn(key, item["default"])
+        self.assertEqual({"cpu", "memory"}, set(item["defaultRequest"]))
+        self.assertEqual({"memory"}, set(item["default"]), "no default CPU limit: it would throttle the app")
         with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
             listed = yaml.safe_load(handle)["manifests"]["rawYaml"]
         self.assertIn("manifests/autonomics/limit-range.yaml", listed)
+        # The prod profile replaces entries 2 and 4 by index: the LimitRange must not shift them.
+        self.assertEqual("manifests/autonomics/deployment-local.yaml", listed[2])
+        self.assertEqual("manifests/autonomics/ingressroute-local.yaml", listed[4])
+
+    def test_no_container_sets_a_cpu_limit(self):
+        for path, doc in load_documents():
+            for container in (pod_spec(doc) or {}).get("containers", []):
+                limits = (container.get("resources") or {}).get("limits") or {}
+                self.assertNotIn("cpu", limits, f"{os.path.relpath(path, ROOT)} {container['name']}")
 
 
 class OverridesTest(unittest.TestCase):

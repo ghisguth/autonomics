@@ -5,13 +5,13 @@ metadata:
   namespace: autonomics
 spec:
   # Safety net for pods that declare no resources of their own (the skaffold verify Job, whose container cannot carry
-  # them): without it they run BestEffort. Pods that set their own resources keep them. The limits are generous
-  # because the e2e Job runs `dotnet test`.
+  # them): without it they run BestEffort. Pods that set their own resources keep them. No CPU default: a default
+  # limit would also throttle every container that sets only memory (the app would see one processor), and the house
+  # convention is no CPU limits. The memory limit is generous because the e2e Job runs `dotnet test`.
   limits:
     - type: Container
       defaultRequest:
         cpu: 50m
         memory: 128Mi
       default:
-        cpu: "1"
         memory: 1Gi
