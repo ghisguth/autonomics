@@ -39,7 +39,7 @@ batches:
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M1.2, M1.3, M1.4, M1.5, M1.6,
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M2.3, M2.4, M2.5, M2.6,
-    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21]
+    M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M0.10, M1.20, M1.21, M2.12]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -813,4 +813,16 @@ tasks:
     absorbed into neighbours, each annotated with load, stress and HRV (port ../FitnessHealth/analyze_vo2.py:28-105 in
     Autonomics.Analytics with golden tests). DTOs in Autonomics.Models with wireContract.json and TS types locked (M1.1);
     component tests per endpoint. Split out so M1.17 is UI only.'
+  batch: B001
+- id: M2.12
+  milestone: M2
+  title: 'MockGarmin: Connect daily endpoints, activity list, FIT downloads and scriptable failures'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M0.8, M0.17]
+  notes: 'F-201, split from M2.2 (Connect half): serves the scrubbed samples under resources/samples/ for the 20 daily
+    endpoints, the activity list, profile payloads and FIT zip downloads; scriptable failures for tests (expired or revoked
+    access token -> 401, 429 with Retry-After, 5xx). Bearer-token check against a token the test seeds, so it works before
+    the SSO mock exists. Does not wait on the M2.1 spike: the Connect API shape is independent of how login is done.'
   batch: B001
