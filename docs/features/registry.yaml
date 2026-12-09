@@ -766,7 +766,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T08:18-08:00
   brief: docs/features/briefs/M0.17.md
-  rejections: {work: 1}
+  rejections: {work: 2}
 - id: M1.19
   milestone: M1
   title: 'Seeder: db-sync and seed carry app_settings and hr_zone_profiles'
