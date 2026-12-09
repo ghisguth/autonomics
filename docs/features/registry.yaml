@@ -133,6 +133,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T04:59-08:00
   brief: docs/features/briefs/M0.6.md
+  rejections: {tests: 1}
 - id: M0.7
   milestone: M0
   title: 'Seeder: db-sync and blob-sync write the databases back to data/ as a fixed point'
