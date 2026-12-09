@@ -1,0 +1,118 @@
+# Autonomics — Analytics
+
+What `Autonomics.Analytics` computes and from which fields. Calculators are pure: rows in, rows out, no I/O, time from
+`TimeProvider`. Every rule that a person might tune is data in `app_settings` or `hr_zone_profiles`, not code. The POC
+behaviour each piece replaces is cited (`script.py:line` in `../FitnessHealth`); see also
+[POC-PORTING.md](POC-PORTING.md).
+
+## 1. Daily wellness projection (`garmin_daily_raw` → `daily_wellness`)
+Field paths as the POC reads them (`export_metrics.py:138-235`); `[0]` means "first element when the payload is a
+list", and the POC tries both shapes where Garmin returns either.
+
+| Column | Endpoint | Path | Note |
+| :-- | :-- | :-- | :-- |
+| `bp_systolic`, `bp_diastolic` | `blood_pressure` | `measurementSummaries[0].systolic / diastolic` | |
+| `resting_hr_bpm` | `rhr_day` | `allMetrics.metricsMap.WELLNESS_RESTING_HEART_RATE[0].value` | |
+| `max_hr_bpm` | `stats_and_body` | `maxHeartRate` | |
+| `spo2_avg_percent`, `spo2_lowest_percent`, `spo2_sleep_avg_percent` | `spo2` | `averageSpO2`, `lowestSpO2`, `avgSleepSpO2` | |
+| `respiration_waking_avg`, `respiration_sleep_avg` | `respiration` | `avgWakingRespirationValue`, `avgSleepRespirationValue` | |
+| `readiness_score` | `training_readiness` | `[0].score` | |
+| `recovery_time_h` | `training_readiness` | `[0].recoveryTime` | **minutes in the payload** (5040 = 84 h); the POC stored it as hours |
+| `hrv_last_night_ms`, `hrv_7d_avg_ms`, `hrv_status` | `hrv` | `hrvSummary.lastNightAvg`, `.weeklyAvg`, `.status` | |
+| `sleep_score` | `sleep` | `dailySleepDTO.sleepScores.overall.value` | |
+| `sleep_s` | `sleep` | `dailySleepDTO.sleepTimeSeconds` | |
+| `sleep_deep_percent`, `sleep_rem_percent` | `sleep` | `dailySleepDTO.sleepScores.deepPercentage.value`, `.remPercentage.value` | |
+| `sleep_stress_avg` | `sleep` | `dailySleepDTO.avgSleepStress` | |
+| `stress_avg` | `stress` | `avgStressLevel` | |
+| `body_battery_charged`, `body_battery_drained` | `body_battery` | `[0].charged`, `[0].drained` | |
+| `vo2_max` | `max_metrics` | `[0].generic.vo2MaxPreciseValue` or `generic.vo2MaxPreciseValue` | 1 decimal |
+| `fitness_age` | `fitnessage` | `fitnessAge` | 1 decimal |
+| `heat_acclimation_percent`, `altitude_acclimation_percent` | `max_metrics` | `[0].heatAltitudeAcclimation.heatAcclimationPercentage`, `.acclimationPercentage` | |
+| `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic` | `training_status` | `mostRecentTrainingLoadBalance.metricsTrainingLoadBalanceDTOMap.<device>.monthlyLoad…` | see device rule |
+| `acwr`, `training_status`, `fitness_trend` | `training_status` | `mostRecentTrainingStatus.latestTrainingStatusData.<device>.acuteTrainingLoadDTO.dailyAcuteChronicWorkloadRatio`, `.trainingStatus`, `.fitnessTrend` | status codes 0–9, trend 1–3 (labels in `export_progress.py:24-43`) |
+| `steps`, `vigorous_minutes`, `active_kcal`, `bmr_kcal` | `stats_and_body` | `totalSteps`, `vigorousIntensityMinutes`, `activeKilocalories`, `bmrKilocalories` | |
+| `hydration_ml`, `sweat_loss_ml` | `hydration` | `valueInML`, `sweatLossInML` | |
+
+- **Device rule**: the POC takes the *first* device id in the maps (`export_metrics.py:203,210`); with two devices the
+  answer depends on JSON order. Autonomics picks the primary device (from `garmin_profile_raw.devices`) when present,
+  else the device with the most recent data, and records which.
+- **Missing values stay `null`**; a day exists when any endpoint has data for it (the POC keyed days on
+  `stats_and_body` files only).
+
+## 2. Body measurements (`fitindex_uploads` → `body_measurements`)
+Scale CSV header: `Time of Measurement, Weight(kg), BMI, Body Fat(%), Fat-free Body Weight(kg), Subcutaneous Fat(%),
+Visceral Fat, Body Water(%), Skeletal Muscle(%), Muscle Mass(kg), Bone Mass(kg), Protein(%), BMR(kcal), Metabolic Age,
+Remarks`; tape CSV has `Neck(cm)`, `Shoulder(cm)`, `Chest(cm)`, `Waist(cm)`, `Abdomen(cm)`, `Hip(cm)`, `L-/R-Biceps`,
+`L-/R-Thigh`, `L-/R-Calf` and a waist-hip ratio column. Dates are `MM/DD/YYYY, HH:MM:SS` (local), files start with a
+UTF-8 BOM, `--` means missing. **Every reading is kept** with its timestamp (the POC kept the first row per day,
+`export_metrics.py:57`); daily views take the last reading of the day, trends use all of them.
+
+## 3. Activities and strength (`garmin_activity_raw` + FIT → `activities`, `strength_sets`)
+- From the meta JSON (`export_progress.py:582-660`): distance, moving duration, elevation gain, average/max HR,
+  average speed, power (`avgPower`, `normPower`), cadence, training load, aerobic/anaerobic training effect, VO2 max,
+  respiration, fastest splits (`fastestSplit_1000`, `fastestSplit_5000`), swim fields, `summarizedExerciseSets`.
+- From the FIT file: HR zone seconds **against the `hr_zone_profiles` row valid on the activity date** (the POC used
+  Garmin's `hrTimeInZone_*` in the report and a hard-coded `MAX_HR = 185` with 50/60/70/80/90% bands in
+  `extract_activities.py:17-90`); aerobic decoupling (pace:HR drift between halves, `extract_activities.py:92`);
+  `hr_source` from device info (`device_type == 120` → strap, `extract_high_intensity_runs.py:13`).
+- `w_per_bpm` = average power / average HR.
+- Strength sets: one row per `summarizedExerciseSets` entry with `exercise` = subcategory, else category, title-cased
+  (`export_progress.py:245-282`); weights arrive in **grams** (`maxWeight / 1000`), tonnage = Σ `volume` / 1000 kg.
+  `UNKNOWN` categories are kept but excluded from progression.
+
+## 4. Run classification (replaces name substrings)
+The POC classified by activity name (`export_progress.py:181-235`: "threshold", "interval", "long" ...), which dumped
+21–25 km trail long runs into "Other Runs". Autonomics evaluates an ordered rule list from
+`app_settings.run_classification`; the first match wins. A rule may test: `type_key` (running, trail_running,
+treadmill_running), distance and duration ranges, elevation gain per km, time in zones (e.g. ≥ 15 min in Z4),
+structured-workout flags in the meta, and a name pattern as the last resort. Types: `threshold`, `intervals`,
+`vo2max`, `sprint`, `long_z2`, `base_recovery`, `trail`, `other`. Hard types (threshold, intervals, vo2max, sprint)
+are compared on the effort-matched peak; the rest on steady state. Every activity records which rule matched.
+
+## 5. Like-for-like run comparisons
+Per workout type, a table over the range (date, distance, average pace, fastest 1 km, fastest 5 km, average HR, max HR,
+Z4 minutes, respiration, average power, W/bpm, load) and a first → latest verdict:
+- **Hard types**: judged on the peak portion — faster fastest-split at equal or lower max HR with a similar Z4 dose is
+  improvement, whatever the session average says (average pace mostly reflects how much easy running padded the
+  session) — `export_progress.py:1040-1110`.
+- **Easy/long types**: steady-state pace at equal HR, HR at equal pace, W/bpm.
+Deltas use the median of the first and last thirds when a type has ≥ 6 sessions, not single sessions.
+
+## 6. Strength progression
+Per routine (Full Body A / B, recognised from the activity name or an annotation): session tonnage and a matrix of
+exercise × session max weight. **Outlier-safe deltas**: a value more than 3 MADs from the exercise's median (e.g. a
+77.0 kg split squat logged on 09-01 among ~20 kg sessions, a unit slip) is flagged `outlier` and excluded from deltas,
+which compare the median of the first and last thirds.
+
+## 7. Executive summary and weekly rollups
+- **Weeks are Monday–Sunday** (the POC's report used Monday weeks, `export_progress.py:1301`, while
+  `aggregate_metrics.py` used pandas `W-MON`, which *ends* weeks on Monday — that inconsistency is not carried).
+- Aggregation per metric (`aggregate_metrics.py:22-41`): **mean** for RHR, HRV, stress, sleep score, readiness, body
+  battery, loads; **sum** for steps, active kcal, vigorous minutes, sleep seconds; **last** for body composition, tape
+  measures and VO2 max. Plus per week: run km, run sessions, strength sessions, total training load.
+- Summary cards: VO2 max start → latest, average HRV, RHR, sleep score, readiness, stress, run sessions/km/time,
+  strength sessions, swim sessions, total load (`export_progress.py:1349`).
+
+## 8. Readiness Throttle
+Three signals, each judged **against the user's own baseline**, configurable in `app_settings.throttle`:
+
+| Signal | Default rule (starting point, tuned by backtest) |
+| :-- | :-- |
+| HRV | 7-day average below the 60-day baseline by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`) for ≥ 3 of the last 5 days |
+| Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the last 60 days) |
+| Readiness | 3-day average readiness below the personal floor (20th percentile of 60 days) **and** falling |
+
+**Condition Red** when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives:
+Green — Z4/Z5 work cleared, 100% strength volume; Red — Z1/Z2 cardio only, ~30% fewer working sets (3 → 2) at the
+same working weights. The API returns each signal's value, baseline, threshold and verdict, so the card shows exactly
+which signal triggered.
+
+**Calibration evidence** (from the POC's 2026-08-14 → 2026-11-18 report): average sleep score 57/100 and average
+readiness 25/100 (often 1–30 after normal sessions, because Garmin assigns 40–84 h recovery), while the 7-day HRV
+average moved from 65–75 ms (`BALANCED`) in September to 50–54 ms (`LOW`/`UNBALANCED`) in October–November. Textbook
+cutoffs (sleep < 70, readiness < 50) would read red every day. The backtest target: September stays mostly Green,
+the October autonomic trough turns Red. The historical strip (`/api/throttle/history`) exists to check exactly that.
+
+## 9. VO2 max trend (wellness charts)
+28-day rolling mean, first derivative, phases of improvement / decline / plateau with short phases absorbed into their
+neighbours (`analyze_vo2.py:28-105`), annotated with load, stress and HRV for the phase.
