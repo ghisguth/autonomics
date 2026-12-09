@@ -246,10 +246,13 @@ tasks:
   title: daily_wellness projection and reprocess (daily)
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M0.5]
-  notes: F-101. One row per day from garmin_daily_raw per ANALYTICS.md field map; recoveryTime is minutes; projector version
-    and source keys on every row; POST /api/reprocess?scope=daily.
+  notes: 'F-101. One row per day from garmin_daily_raw per ANALYTICS.md field map; recoveryTime is minutes; projector
+    version and source keys on every row; POST /api/reprocess?scope=daily. [2026-12-09 blocked] Two decisions in docs/features/briefs/M1.3.md:
+    (1) training device per day = primaryTrainingDevice flag, else latest calendarDate, else smallest id (A, recommended)
+    or the devices payload as written (B); (2) reprocess request as a JSON body per API.md (A, recommended) or query parameters
+    (B).'
   batch: B001
 - id: M1.4
   milestone: M1
