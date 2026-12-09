@@ -1160,13 +1160,23 @@ def zip_name_findings(zip_id, names):
     return found
 
 
+def zip_extra_findings(archive, size):
+    """(path, rule) pairs for zip bytes a scrub would not write: comments, extra fields, bytes outside the entries."""
+    infos = archive.infolist()
+    central = sum(46 + len(i.filename.encode()) + len(i.extra) + len(i.comment) for i in infos)
+    expected = archive.start_dir + central + 22 + len(archive.comment)
+    if archive.comment or any(i.comment or i.extra or i.header_offset for i in infos) or size != expected:
+        return [("$", "zip: a comment, an extra field or bytes outside the entries")]
+    return []
+
+
 def zip_findings(full):
     """(path, rule) pairs of a sample zip: one scrubbed FIT member named for the zip, with its meta file beside it."""
     zip_id = os.path.basename(full)[:-len(".zip")]
     try:
         with zipfile.ZipFile(full) as archive:
             names = archive.namelist()
-            found = zip_name_findings(zip_id, names)
+            found = zip_name_findings(zip_id, names) + zip_extra_findings(archive, os.path.getsize(full))
             if len(names) == 1 and names[0].endswith(".fit"):
                 found += fit_findings(archive.read(names[0]))
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError):

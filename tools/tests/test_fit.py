@@ -85,6 +85,14 @@ class WalkTest(unittest.TestCase):
         with self.assertRaises(fit.FitError):
             list(fit.walk(b.build()))
 
+    def test_an_odd_field_size_and_an_unknown_architecture_are_errors(self):
+        for size, arch in ((3, 0), (2, 2)):
+            b = FitBuilder()
+            b.define(0, 20, [(3, size, 4)])
+            b.body[2] = arch
+            with self.assertRaises(fit.FitError, msg=(size, arch)):
+                list(fit.walk(b.build()))
+
     def test_a_bad_header_crc_is_an_error_and_a_zero_one_is_not(self):
         data, _ = invented()
         bad = data[:12] + b"\x01\x02" + data[14:-2]
@@ -173,6 +181,16 @@ class ScrubTest(unittest.TestCase):
         data = b.build()
         self.assertEqual(fit.secrets(data), [SERIAL.to_bytes(4, "little")])
         self.assertEqual(fit.unclean(fit.scrub(data)), [])
+
+    def test_a_string_or_byte_field_on_a_kept_number_is_not_kept(self):
+        b = FitBuilder()
+        b.define(0, 20, [(3, 5, 7), (5, 8, 13), (6, 2, 4)])
+        b.data(0, [b"abcd\x00", b"12345678", 77])
+        clean = fit.scrub(b.build())
+        self.assertNotIn(b"abcd", clean)
+        self.assertNotIn(b"12345678", clean)
+        self.assertEqual(clean[b.found[2][2]:b.found[2][2] + 2], (77).to_bytes(2, "little"))
+        self.assertEqual(fit.unclean(b.build()), [(20, 3), (20, 5)])
 
     def test_unclean_names_message_and_field_never_a_value(self):
         data, _ = invented(dev=True)

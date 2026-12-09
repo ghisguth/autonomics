@@ -22,6 +22,7 @@ BASE_TYPES = {0: (1, 0xFF), 1: (1, 0x7F), 2: (1, 0xFF), 3: (2, 0x7FFF), 4: (2, 0
               6: (4, 0xFFFFFFFF), 7: (1, 0), 8: (4, 0xFFFFFFFF), 9: (8, 0xFFFFFFFFFFFFFFFF), 10: (1, 0), 11: (2, 0),
               12: (4, 0), 13: (1, 0xFF), 14: (8, 0x7FFFFFFFFFFFFFFF), 15: (8, 0xFFFFFFFFFFFFFFFF), 16: (8, 0)}
 DEVELOPER_FILL = 0xFF
+TEXT_TYPES = (7, 13)  # string and byte: free text or ids, never kept even on a kept number
 SERIAL_TYPES = (12, 16)  # uint32z and uint64z: the base types of serial numbers
 MIN_SECRET = 1 << 24  # a smaller value is a count or a flag: it occurs by chance, the scrub removes it anyway
 # global message number: the field numbers whose bytes survive (names are asserted by tests/test_fit.py)
@@ -184,9 +185,9 @@ def blank(field, big):
 
 
 def dropped(message):
-    """The fields of a message that are not on the keep-list."""
+    """The fields of a message that are not on the keep-list; a string or byte field is never kept."""
     keep = KEEP.get(message.number, ())
-    return [field for field in message.fields if field.number not in keep]
+    return [field for field in message.fields if field.number not in keep or field.base in TEXT_TYPES]
 
 
 def scrub(data):

@@ -358,6 +358,26 @@ class SamplesZipTest(CtxCase):
         self.put_zip(meta=False)
         self.assertEqual(self.rules(), [("$", "meta")])
 
+    def test_a_comment_an_extra_field_or_stray_bytes_fail_without_showing_them(self):
+        path = os.path.join(self.repo, self.DIR, self.ZIP_ID + ".zip")
+        secret = b"who" + b"@corp.com"
+        os.makedirs(os.path.dirname(path))
+        for case in ("archive comment", "member comment", "extra field", "prefix", "suffix"):
+            info = zipfile.ZipInfo(self.ZIP_ID + "_ACTIVITY.fit")
+            info.comment = secret if case == "member comment" else b""
+            info.extra = b"\x99\x99\x04\x00abcd" if case == "extra field" else b""
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.comment = secret if case == "archive comment" else b""
+                archive.writestr(info, self.clean)
+            with open(path, "rb") as f:
+                raw = f.read()
+            with open(path, "wb") as f:
+                f.write(secret + raw if case == "prefix" else raw + secret if case == "suffix" else raw)
+            self.write("%s%s_meta.json" % (self.DIR, self.ZIP_ID), "{}")
+            found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+            self.assertEqual([(p, r.split(":")[0]) for _, p, r in found], [("$", "zip")], case)
+            self.assertNotIn("corp", repr(found))
+
     def test_a_zip_with_a_real_id_fails(self):
         self.put_zip(zip_id="1234567890")
         found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
