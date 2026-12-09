@@ -12,8 +12,8 @@ HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\
 REGISTRY = {
     "caps": {"inProgress": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded", "status": "open"},
-                   {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "open"},
-                   {"id": "M4", "name": "Backlog", "exit": "-", "status": "open"}],
+                   {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
+                   {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
     "batches": [],
     "tasks": [
         {"id": "M0.1", "milestone": "M0", "title": "bootstrap", "tier": "T2", "kind": "bootstrap", "status": "done",
@@ -115,13 +115,13 @@ class LintTest(ArgCase):
 
 class ReadCommandsTest(ArgCase):
     def test_status_order_and_show(self):
-        self.assertIn("M0   open Foundation", self.ok("status"))
+        self.assertIn("M0   open    Foundation", self.ok("status"))
         short = self.ok("status-short")
         self.assertIn("M0.2", short)
         self.assertNotIn("M4.1", short)
         order = [line.split()[1] for line in self.ok("order").splitlines()]
         self.assertLess(order.index("M0.2"), order.index("M0.3"))
-        self.assertEqual(order[-1], "M4.1")
+        self.assertNotIn("M4.1", order)  # a planned milestone's task waits until it is pulled into a batch
         self.assertIn("brief file: docs/features/briefs/M0.2.md (missing)", self.ok("show", "M0.2"))
         self.assertIn("no task M9.1", self.refused("show", "M9.1"))
 
@@ -314,7 +314,7 @@ class BatchTest(ArgCase):
         reg = self.reg()
         self.assertEqual((reg["batches"][0]["verdict"], reg["batches"][0]["proposal"]),
                          ("MILESTONE-DONE", ["M0.3", "M0.5"]))
-        self.assertEqual(reg["milestones"][0]["status"], "done")
+        self.assertEqual([m["status"] for m in reg["milestones"]], ["done", "open", "planned"])
         self.assertEqual(self.subject(), "batch(B001): closed (MILESTONE-DONE)")
         self.assertIn("make start-batch", self.ok("next"))
         self.ok("batch-start")
@@ -347,3 +347,94 @@ class NextBatchEndTest(ArgCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkflowCommandsTest(ArgCase):
+    def test_a_cancelled_dependency_no_longer_holds_a_task_back(self):
+        self.ok("batch-start", "--ids", "M0.3")
+        self.write("docs/features/briefs/M0.3.md", "brief\n")
+        self.assertIn("depends on M0.2", self.refused("start", "M0.3"))
+        self.ok("cancel", "M0.2", "--why", "superseded")
+        self.ok("start", "M0.3")
+
+    def test_next_skips_a_task_whose_dependency_is_open(self):
+        self.open_batch("M0.3,M0.2")
+        self.assertIn("NEXT  M0.2", self.ok("next"))
+
+    def test_batch_add_orders_by_dependency_and_promotes_backlog(self):
+        self.ok("batch-start", "--ids", "M0.4")
+        out = self.ok("batch-add", "M0.3,M4.1,M0.2")
+        self.assertIn("promoted M4.1", out)
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.4", "M0.2", "M0.3", "M4.1"])
+        self.assertEqual({self.row(i)["batch"] for i in ("M0.2", "M0.3", "M4.1")}, {"B001"})
+        self.assertEqual(self.subject(), "batch(B001): added M0.2, M0.3, M4.1")
+        self.assertIn("## Added", self.read("docs/features/batches/B001.md"))
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_batch_add_next_goes_before_the_first_task_not_started(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.5")
+        self.ok("cancel", "M0.4", "--why", "x")
+        self.ok("batch-add", "M0.2", "--next")
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.4", "M0.2", "M0.5"])
+
+    def test_batch_add_refusals_and_a_cap_that_counts_open_work_only(self):
+        self.assertIn("no batch is open", self.refused("batch-add", "M0.2"))
+        self.ok("batch-start", "--ids", "M0.2,M0.3,M0.4,M0.5")
+        self.assertIn("already in B001", self.refused("batch-add", "M0.2"))
+        self.assertIn("only ready or backlog", self.refused("batch-add", "M0.1"))
+        self.assertIn("over the batch cap 4", self.refused("batch-add", "M4.1"))
+        self.ok("cancel", "M0.5", "--why", "x")
+        self.ok("batch-add", "M4.1")
+
+    def test_batch_remove(self):
+        self.open_batch("M0.4,M0.5")
+        self.ok("start", "M0.4")
+        self.assertIn("only a task that has not started", self.refused("batch-remove", "M0.4"))
+        self.ok("batch-remove", "M0.5")
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.4"])
+        self.assertNotIn("batch", self.row("M0.5"))
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_unblock_note_and_depends(self):
+        self.assertIn("not blocked", self.refused("unblock", "M0.3", "--why", "x"))
+        self.ok("block", "M0.3", "--why", "a question")
+        self.ok("unblock", "M0.3", "--why", "answered in the brief")
+        self.assertEqual(self.row("M0.3")["status"], "ready")
+        self.ok("note", "M0.3", "FitIndex exports overlap")
+        self.assertIn("FitIndex exports overlap", self.row("M0.3")["notes"])
+        self.ok("depends", "M0.3", "--add", "M0.4", "--remove", "M0.2")
+        self.assertEqual(self.row("M0.3")["depends_on"], ["M0.4"])
+        self.assertIn("dependency cycle", self.refused("depends", "M0.4", "--add", "M0.3"))
+        self.assertIn("no task M9.9", self.refused("depends", "M0.3", "--add", "M9.9"))
+        self.assertEqual(self.subject(), "task(M0.3): dependencies changed")
+
+    def test_infra_tasks_can_join_a_fix_group(self):
+        reg = self.reg()
+        reg["tasks"][4]["kind"] = "infra"  # M0.5, T1
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: kinds")
+        self.open_batch("M0.4,M0.5")
+        self.ok("start", "M0.4,M0.5")
+
+
+class MilestoneSequenceTest(ArgCase):
+    def test_only_one_milestone_runs_at_a_time(self):
+        reg = self.reg()
+        reg["milestones"][1]["status"] = "open"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual(code, 1)
+        self.assertIn("2 milestones are open", out)
+
+    def test_planned_before_done_is_out_of_order(self):
+        reg = self.reg()
+        reg["milestones"][0]["status"], reg["milestones"][1]["status"] = "planned", "done"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.assertIn("in the order done", self.run_arg("check")[1])
+
+    def test_a_batch_pulls_from_a_planned_milestone_and_order_shows_it(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.ok("batch-add", "M4.1")
+        order = [line.split()[1] for line in self.ok("order").splitlines()]
+        self.assertIn("M4.1", order)
+        self.assertEqual(self.reg()["batches"][0]["milestone"], "M0")
