@@ -22,8 +22,6 @@ namespace Autonomics.Seeder.Commands;
 /// </summary>
 internal sealed class SeedCommand : ISeederCommand
 {
-	private const int NameWidth = 21;
-	private const int NumberWidth = 10;
 	private const int CommandTimeoutSeconds = 600; // the blob table's COPY and merge move over 100 MB, over a port-forward in production
 
 	private readonly IReadOnlyList<ISeedTable> _tables;
@@ -123,15 +121,6 @@ internal sealed class SeedCommand : ISeederCommand
 		await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 	}
 
-	private static string Rule(string left, string middle, string right)
-	{
-		var number = $"{middle}{new string('─', NumberWidth + 2)}";
-		return $"{left}{new string('─', NameWidth + 2)}{number}{number}{number}{number}{number}{right}";
-	}
-
-	private static string Bold(string text, int width, bool right) =>
-		$"{AnsiColor.Bold}{(right ? text.PadLeft(width) : text.PadRight(width))}{AnsiColor.Reset}";
-
 	private async Task<IReadOnlyList<SeedTableResult>> SeedAsync(SeederOptions options, ArchiveLayout layout, ArchiveListing listing, CancellationToken cancellationToken)
 	{
 		var now = _time.GetUtcNow();
@@ -198,19 +187,9 @@ internal sealed class SeedCommand : ISeederCommand
 		}
 	}
 
-	private void Print(IReadOnlyList<SeedTableResult> results)
-	{
-		_console.WriteLine(Rule("┌", "┬", "┐"));
-		_console.WriteLine($"│ {Bold("Table", NameWidth, right: false)} │ {Bold("Before", NumberWidth, right: true)} │ {Bold("Inserted", NumberWidth, right: true)} │ {Bold("Updated", NumberWidth, right: true)} │ {Bold("Unchanged", NumberWidth, right: true)} │ {Bold("After", NumberWidth, right: true)} │");
-		_console.WriteLine(Rule("├", "┼", "┤"));
-		foreach (var r in results)
-		{
-			var before = Format.Count(r.Before).PadLeft(NumberWidth);
-			var unchanged = Format.Count(r.Unchanged).PadLeft(NumberWidth);
-			var after = Format.Count(r.After).PadLeft(NumberWidth);
-			_console.WriteLine($"│ {r.Table,-NameWidth} │ {before} │ {Format.Delta(r.Inserted, NumberWidth)} │ {Format.Delta(r.Updated, NumberWidth)} │ {unchanged} │ {after} │");
-		}
-
-		_console.WriteLine(Rule("└", "┴", "┘"));
-	}
+	private void Print(IReadOnlyList<SeedTableResult> results) =>
+		ResultTable.Print(
+			_console,
+			["Before", "Inserted", "Updated", "Unchanged", "After"],
+			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Before), ResultTable.Delta(r.Inserted), ResultTable.Delta(r.Updated), ResultTable.Count(r.Unchanged), ResultTable.Count(r.After)])));
 }

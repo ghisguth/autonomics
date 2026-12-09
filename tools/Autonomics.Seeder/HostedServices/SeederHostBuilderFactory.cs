@@ -47,8 +47,16 @@ public static class SeederHostBuilderFactory
 			sp.GetRequiredService<IRichConsole>(),
 			sp.GetRequiredService<IOptions<SeederOptions>>(),
 			sp.GetRequiredService<TimeProvider>()));
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("sync", "M0.7", sp.GetRequiredService<IRichConsole>()));
-		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand("blobs-sync", "M0.7", sp.GetRequiredService<IRichConsole>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand(
+			"sync",
+			[new DailySyncTable(), new ActivitySyncTable(), new ProfileSyncTable(), new FitIndexSyncTable()],
+			sp.GetRequiredService<IRichConsole>(),
+			sp.GetRequiredService<IOptions<SeederOptions>>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand(
+			"blobs-sync",
+			[new ActivityFitBlobSyncTable()],
+			sp.GetRequiredService<IRichConsole>(),
+			sp.GetRequiredService<IOptions<SeederOptions>>()));
 
 		builder.Services.AddSingleton<SeederHostedService>();
 		builder.Services.AddHostedService(sp => sp.GetRequiredService<SeederHostedService>());
