@@ -390,6 +390,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T12:50-08:00
   brief: docs/features/briefs/M1.9.md
+  rejections: {tests: 1}
 - id: M1.10
   milestone: M1
   title: Strength progression API
