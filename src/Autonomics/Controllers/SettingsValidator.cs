@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+using Autonomics.Analytics;
+using Autonomics.Models;
+
+namespace Autonomics.Controllers;
+
+/// <summary>The rules behind the 400 answers of the Settings API (docs/architecture/API.md §6); each returns field to messages.</summary>
+internal static class SettingsValidator
+{
+	/// <summary>The most data signals the Readiness Throttle has.</summary>
+	internal const int SignalCount = 3;
+
+	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
+	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
+
+	internal static Dictionary<string, string[]> Validate(SettingsDto settings)
+	{
+		var errors = new Errors();
+		if (settings.Throttle.MinimumSignals is < 1 or > SignalCount)
+		{
+			errors.Add("throttle.minimumSignals", $"Must be between 1 and {SignalCount}.");
+		}
+
+		var targets = settings.Targets;
+		if (targets.WeightMinKg > targets.WeightMaxKg)
+		{
+			errors.Add("targets.weightMinKg", "Must not be above weightMaxKg.");
+		}
+
+		var rules = settings.RunClassification.Rules;
+		var seen = new HashSet<string>(StringComparer.Ordinal);
+		for (var i = 0; i < rules.Count; i++)
+		{
+			ValidateRule(rules[i], $"runClassification.rules[{i}]", seen, errors);
+		}
+
+		return errors.ToDictionary();
+	}
+
+	/// <summary>Checks a new profile and resolves its floors.</summary>
+	/// <param name="request">The request body.</param>
+	/// <param name="floors">The five floors when the request is valid.</param>
+	/// <returns>The errors; empty when valid.</returns>
+	internal static Dictionary<string, string[]> Validate(NewHrZoneProfile request, out int[] floors)
+	{
+		var errors = new Errors();
+		floors = [];
+		if (request.MaxHrBpm <= 0)
+		{
+			errors.Add("maxHrBpm", "Must be positive.");
+		}
+
+		if (request.RestingHrBpm <= 0 || request.RestingHrBpm >= request.MaxHrBpm)
+		{
+			errors.Add("restingHrBpm", "Must be positive and below maxHrBpm.");
+		}
+
+		int?[] given = [request.Z1Floor, request.Z2Floor, request.Z3Floor, request.Z4Floor, request.Z5Floor];
+		var givenCount = given.Count(f => f is not null);
+		if (givenCount is not (0 or HrZones.ZoneCount))
+		{
+			errors.Add("z1Floor", "Give all five floors or none.");
+		}
+		else if (givenCount == 0 && request.Method == HrZoneMethod.Garmin)
+		{
+			errors.Add("z1Floor", "Method garmin needs all five floors.");
+		}
+
+		if (errors.Any)
+		{
+			return errors.ToDictionary();
+		}
+
+		floors = givenCount == HrZones.ZoneCount ? [.. given.Select(f => f!.Value)] : [.. HrZones.Floors(request.Method, request.MaxHrBpm, request.RestingHrBpm)];
+		var ascending = floors[0] > 0 && floors.Zip(floors.Skip(1), (low, high) => low < high).All(ok => ok);
+		if (!ascending || floors[^1] > request.MaxHrBpm)
+		{
+			errors.Add("z1Floor", "Floors must be positive, strictly ascending and not above maxHrBpm.");
+		}
+
+		return errors.ToDictionary();
+	}
+
+	private static void ValidateRule(RunClassificationRule rule, string path, HashSet<string> seen, Errors errors)
+	{
+		if (string.IsNullOrWhiteSpace(rule.Name))
+		{
+			errors.Add($"{path}.name", "Must not be empty.");
+		}
+		else if (!seen.Add(rule.Name))
+		{
+			errors.Add($"{path}.name", $"'{rule.Name}' is used by more than one rule.");
+		}
+
+		CheckRange(rule.MinDistanceM, rule.MaxDistanceM, $"{path}.minDistanceM", errors);
+		CheckRange(rule.MinDurationS, rule.MaxDurationS, $"{path}.minDurationS", errors);
+		CheckRange(rule.MinElevationGainMPerKm, rule.MaxElevationGainMPerKm, $"{path}.minElevationGainMPerKm", errors);
+
+		if (rule.Zone is < 1 or > HrZones.ZoneCount)
+		{
+			errors.Add($"{path}.zone", "Must be between 1 and 5.");
+		}
+
+		if ((rule.Zone is null) != (rule.MinZoneS is null))
+		{
+			errors.Add($"{path}.minZoneS", "zone and minZoneS go together.");
+		}
+
+		if (rule.NamePattern is not null && !Compiles(rule.NamePattern))
+		{
+			errors.Add($"{path}.namePattern", "Is not a valid regular expression.");
+		}
+	}
+
+	private static void CheckRange(double? min, double? max, string field, Errors errors)
+	{
+		if (min > max)
+		{
+			errors.Add(field, "Must not be above its maximum.");
+		}
+	}
+
+	private static bool Compiles(string pattern)
+	{
+		try
+		{
+			// Reason: the pattern is only compiled to prove it is valid, never matched here, and the single signed-in user is its author.
+#pragma warning disable CA3012
+			_ = new Regex(pattern, RegexOptions.None, PatternTimeout);
+#pragma warning restore CA3012
+			return true;
+		}
+		catch (ArgumentException)
+		{
+			return false;
+		}
+	}
+
+	private sealed class Errors
+	{
+		private readonly Dictionary<string, List<string>> _byField = [];
+
+		internal bool Any => _byField.Count > 0;
+
+		internal void Add(string field, string message)
+		{
+			if (!_byField.TryGetValue(field, out var list))
+			{
+				list = [];
+				_byField[field] = list;
+			}
+
+			list.Add(message);
+		}
+
+		internal Dictionary<string, string[]> ToDictionary() => _byField.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal);
+	}
+}

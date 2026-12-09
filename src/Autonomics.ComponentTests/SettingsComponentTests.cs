@@ -1,0 +1,396 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.ComponentTests;
+
+public sealed class SettingsComponentTests
+{
+	private const string SettingsPath = "/autonomics/api/settings";
+	private const string HrZonesPath = "/autonomics/api/settings/hr-zones";
+
+	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
+
+	[Fact]
+	public async Task GetSettingsOnAnEmptyDatabaseShouldReturnTheDefaultsAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
+		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		var targets = json["targets"]!.AsObject();
+		targets.ContainsKey("weightMinKg").ShouldBeTrue();
+		targets["weightMinKg"].ShouldBeNull();
+		targets["weightMaxKg"].ShouldBeNull();
+		targets["leanMassFloorKg"].ShouldBeNull();
+		json.ContainsKey("updatedAt").ShouldBeTrue();
+		json["updatedAt"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldReplaceEverythingAndStampUpdatedAtAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		get.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(get);
+		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(3);
+		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
+		json["targets"]!["weightMaxKg"]!.GetValue<double>().ShouldBe(80);
+		var rule = json["runClassification"]!["rules"]!.AsArray().Single()!;
+		rule["name"]!.GetValue<string>().ShouldBe("Long run");
+		rule["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
+		rule["zone"]!.GetValue<int>().ShouldBe(2);
+		rule["minZoneS"]!.GetValue<int>().ShouldBe(1800);
+		rule["namePattern"]!.GetValue<string>().ShouldBe("^long");
+		json["updatedAt"].ShouldNotBeNull();
+	}
+
+	[Fact]
+	public async Task PutSettingsTwiceShouldKeepOnlyTheLastBodyAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var first = await SendPutAsync(client, SettingsPath, ValidSettings());
+		var second = new JsonObject { ["throttle"] = new JsonObject { ["minimumSignals"] = 1 } };
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, second);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.OK);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(get);
+		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(1);
+		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		json["targets"]!["weightMinKg"].ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("minimumSignals0")]
+	[InlineData("minimumSignals4")]
+	[InlineData("weightMinAboveMax")]
+	[InlineData("badPattern")]
+	[InlineData("zoneWithoutSeconds")]
+	[InlineData("zoneOutOfRange")]
+	[InlineData("duplicateName")]
+	[InlineData("distanceRange")]
+	[InlineData("durationRange")]
+	[InlineData("elevationRange")]
+	public async Task PutSettingsShouldRejectInvalidBodiesAsync(string defect)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = Defective(defect);
+
+		// Act
+		using var response = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		(await ReadAsync(get))["updatedAt"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task GetHrZonesOnAnEmptyDatabaseShouldBeAnEmptyListAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var list = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list.ShouldNotBeNull();
+		list.ShouldBeEmpty();
+	}
+
+	[Theory]
+	[InlineData("percentMax", 95, 114, 133, 152, 171)]
+	[InlineData("hrr", 120, 134, 148, 162, 176)]
+	public async Task PostHrZonesShouldDeriveTheFloorsFromTheMethodAsync(string method, int z1, int z2, int z3, int z4, int z5)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = Profile("2017-01-01", method, 190, 50);
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		var json = await ReadAsync(response);
+		json["id"]!.GetValue<long>().ShouldBeGreaterThan(0);
+		json["validFrom"]!.GetValue<string>().ShouldBe("2017-01-01");
+		json["method"]!.GetValue<string>().ShouldBe(method);
+		json["maxHrBpm"]!.GetValue<int>().ShouldBe(190);
+		json["restingHrBpm"]!.GetValue<int>().ShouldBe(50);
+		FloorKeys.Select(k => json[k]!.GetValue<int>()).ShouldBe([z1, z2, z3, z4, z5]);
+	}
+
+	[Fact]
+	public async Task PostHrZonesWithGivenFloorsShouldKeepThemAsGivenAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = Profile("2017-01-01", "garmin", 190, 50);
+		SetFloors(body, 100, 120, 140, 160, 180);
+		body["note"] = "from the watch";
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		var json = await ReadAsync(response);
+		json["method"]!.GetValue<string>().ShouldBe("garmin");
+		json["z1Floor"]!.GetValue<int>().ShouldBe(100);
+		json["z5Floor"]!.GetValue<int>().ShouldBe(180);
+		json["note"]!.GetValue<string>().ShouldBe("from the watch");
+	}
+
+	[Theory]
+	[InlineData("garminWithoutFloors")]
+	[InlineData("floorsNotAscending")]
+	[InlineData("floorsEqual")]
+	[InlineData("floorsPartial")]
+	[InlineData("floorAboveMax")]
+	[InlineData("restingNotBelowMax")]
+	[InlineData("floorZero")]
+	[InlineData("unknownMethod")]
+	[InlineData("missingMaxHr")]
+	public async Task PostHrZonesShouldRejectInvalidProfilesAsync(string defect)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = DefectiveProfile(defect);
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.ShouldBeEmpty();
+	}
+
+	[Theory]
+	[InlineData("2017-01-01")]
+	[InlineData("2016-12-31")]
+	public async Task PostHrZonesOnOrBeforeTheNewestValidFromShouldConflictAsync(string validFrom)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, Profile(validFrom, "percentMax", 188, 50));
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.Count.ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task GetHrZonesShouldListTheNewestProfileFirstAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+		using var second = await SendPostAsync(client, HrZonesPath, Profile("2020-06-01", "hrr", 188, 52));
+
+		// Act
+		using var response = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		second.StatusCode.ShouldBe(HttpStatusCode.Created);
+		var list = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list.ShouldNotBeNull();
+		list.Select(p => p!["validFrom"]!.GetValue<string>()).ShouldBe(["2020-06-01", "2017-01-01"]);
+	}
+
+	private static JsonObject ValidSettings() => new()
+	{
+		["throttle"] = new JsonObject { ["minimumSignals"] = 3 },
+		["runClassification"] = new JsonObject { ["rules"] = new JsonArray(Rule("Long run")) },
+		["targets"] = new JsonObject { ["weightMinKg"] = 70, ["weightMaxKg"] = 80, ["leanMassFloorKg"] = 55 },
+	};
+
+	private static JsonObject Rule(string name) => new()
+	{
+		["name"] = name,
+		["workoutType"] = "longZ2",
+		["typeKeys"] = new JsonArray("running"),
+		["minDistanceM"] = 15000,
+		["zone"] = 2,
+		["minZoneS"] = 1800,
+		["namePattern"] = "^long",
+	};
+
+	private static JsonObject Defective(string defect)
+	{
+		var body = ValidSettings();
+		var rules = body["runClassification"]!["rules"]!.AsArray();
+		var rule = rules[0]!.AsObject();
+		switch (defect)
+		{
+			case "minimumSignals0":
+				body["throttle"]!["minimumSignals"] = 0;
+				break;
+			case "minimumSignals4":
+				body["throttle"]!["minimumSignals"] = 4;
+				break;
+			case "weightMinAboveMax":
+				body["targets"]!["weightMinKg"] = 90;
+				break;
+			case "badPattern":
+				rule["namePattern"] = "(unclosed";
+				break;
+			case "zoneWithoutSeconds":
+				rule.Remove("minZoneS");
+				break;
+			case "zoneOutOfRange":
+				rule["zone"] = 6;
+				break;
+			case "duplicateName":
+				rules.Add(Rule("Long run"));
+				break;
+			case "distanceRange":
+				rule["maxDistanceM"] = 1000;
+				break;
+			case "durationRange":
+				rule["minDurationS"] = 600;
+				rule["maxDurationS"] = 300;
+				break;
+			case "elevationRange":
+				rule["minElevationGainMPerKm"] = 30;
+				rule["maxElevationGainMPerKm"] = 10;
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(defect), defect, "Unknown defect.");
+		}
+
+		return body;
+	}
+
+	private static JsonObject Profile(string validFrom, string method, int max, int resting) => new()
+	{
+		["validFrom"] = validFrom,
+		["method"] = method,
+		["maxHrBpm"] = max,
+		["restingHrBpm"] = resting,
+	};
+
+	private static void SetFloors(JsonObject body, int z1, int z2, int z3, int z4, int z5)
+	{
+		body["z1Floor"] = z1;
+		body["z2Floor"] = z2;
+		body["z3Floor"] = z3;
+		body["z4Floor"] = z4;
+		body["z5Floor"] = z5;
+	}
+
+	private static JsonObject DefectiveProfile(string defect)
+	{
+		var body = Profile("2017-01-01", "garmin", 190, 50);
+		switch (defect)
+		{
+			case "garminWithoutFloors":
+				break;
+			case "floorsNotAscending":
+				SetFloors(body, 100, 140, 120, 160, 180);
+				break;
+			case "floorsEqual":
+				SetFloors(body, 100, 120, 120, 160, 180);
+				break;
+			case "floorsPartial":
+				body["method"] = "percentMax";
+				body["z1Floor"] = 100;
+				body["z2Floor"] = 120;
+				break;
+			case "floorAboveMax":
+				SetFloors(body, 100, 120, 140, 160, 200);
+				break;
+			case "floorZero":
+				SetFloors(body, 0, 120, 140, 160, 180);
+				break;
+			case "restingNotBelowMax":
+				body["method"] = "percentMax";
+				body["restingHrBpm"] = 190;
+				break;
+			case "unknownMethod":
+				body["method"] = "magic";
+				break;
+			case "missingMaxHr":
+				body.Remove("maxHrBpm");
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(defect), defect, "Unknown defect.");
+		}
+
+		return body;
+	}
+
+	private static async Task<HttpResponseMessage> SendPutAsync(HttpClient client, string path, JsonNode body)
+	{
+		using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+		return await client.PutAsync(new Uri(path, UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<HttpResponseMessage> SendPostAsync(HttpClient client, string path, JsonNode body)
+	{
+		using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+		return await client.PostAsync(new Uri(path, UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response)
+	{
+		var json = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+		json.ShouldNotBeNull();
+		return json;
+	}
+
+	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
+		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+}
