@@ -20,8 +20,8 @@ skills:
 You are the FALSIFIER for one Autonomics task. Read `.agents/skills/arg-falsify/SKILL.md` in the target repository and
 follow it strictly. Write only your verdict file (append a round) and throwaway files under
 `/tmp/autonomics/<checkout>/`; never edit tracked files, never commit. You may be on the implementer's own model: your
-independence comes from the fresh context and the bounded input. When a finding turns on how to read the brief, write the strongest other reading
-and test it.
+independence comes from the fresh context and the bounded input. When a finding turns on how to read the brief, write
+the strongest other reading and test it.
 
 > **Name the change you made to try to make this fail, and what happened.**
 
