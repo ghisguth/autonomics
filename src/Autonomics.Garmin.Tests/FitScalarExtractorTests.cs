@@ -148,7 +148,7 @@ public sealed class FitScalarExtractorTests
 	[Fact]
 	public void FastestShouldIgnoreADistanceThatGoesBackwards()
 	{
-		var samples = FitZipBuilder.Moving(4, 1300, 10).ToList();
+		var samples = FitZipBuilder.Moving(4, 2000, 10).ToList();
 		samples[10] = samples[10] with { Distance = 0 };
 
 		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
@@ -169,6 +169,14 @@ public sealed class FitScalarExtractorTests
 	public void DecouplingShouldCompareTheHalvesByPower()
 	{
 		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, null, 200)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	[Fact]
+	public void DecouplingShouldSkipRecordsWithoutAHeartRateReading()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i % 10 == 0 ? 0 : i < 100 ? 100 : 125, null, null, 200)));
 
 		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
 	}
