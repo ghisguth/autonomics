@@ -48,10 +48,29 @@ Scale CSV header:
 Time of Measurement, Weight(kg), BMI, Body Fat(%), Fat-free Body Weight(kg), Subcutaneous Fat(%), Visceral Fat,
 Body Water(%), Skeletal Muscle(%), Muscle Mass(kg), Bone Mass(kg), Protein(%), BMR(kcal), Metabolic Age, Remarks
 ```
-The tape CSV has `Neck(cm)`, `Shoulder(cm)`, `Chest(cm)`, `Waist(cm)`, `Abdomen(cm)`, `Hip(cm)`, `L-/R-Biceps`,
-`L-/R-Thigh`, `L-/R-Calf` and a waist-hip ratio column. Dates are `MM/DD/YYYY, HH:MM:SS` (local), files start with a
-UTF-8 BOM, `--` means missing. **Every reading is kept** with its timestamp (the POC kept the first row per day,
-`export_metrics.py:57`); daily views take the last reading of the day, trends use all of them.
+The tape CSV has `Neck(cm)`, `Shoulder(cm)`, `Chest(cm)`, `Waist(cm)`, `Abdomen(cm)`, `Hip(cm)`, `L-`/`R-Biceps(cm)`,
+`L-`/`R-Thigh(cm)`, `L-`/`R-Calf(cm)` and `Waist–Hip Ratio` (the dash is U+2013, an en dash). Dates are
+`MM/DD/YYYY, HH:MM:SS` (local), files start with a UTF-8 BOM, `--` means missing. **Every reading is kept** with its
+timestamp (the POC kept the first row per day, `export_metrics.py:57`); daily views take the last reading of the day,
+trends use all of them.
+
+- **Parser** (`FitIndexCsvParser`, pure, no time zone): strips one leading BOM, reads RFC 4180 fields (quotes, `""`, a
+  quoted comma such as the timestamp's) with LF or CRLF, ignores trailing blank lines. The header must be exactly one
+  kind's column set (`Weight(kg)` marks a scale, `Neck(cm)` a tape; both or neither is an error), the timestamp must
+  parse as `MM/dd/yyyy, HH:mm:ss` (no date-only fallback, Kind Unspecified), a cell is `--`, empty or a decimal
+  (invariant culture). An error names the line and the column, never the cell text or a file name. The POC's per-row
+  swallowed exceptions and substring header detection are not ported.
+- **Key**: `(kind, measured_local, seq)` with `measured_local` the timestamp *as written* (no conversion).
+  Within one file, rows equal in every cell collapse into one; different readings that share a second are all kept,
+  numbered `seq` 0, 1, ... in file order.
+- **Overlapping uploads** (`BodyMeasurementProjector`, `Version = 1`): exports usually hold the whole history, so files
+  overlap. Per kind, each file has a *span* (its first to its last reading). The newest file (by `uploaded_at`, then
+  `id`) whose span covers a reading decides it: present there, the reading is projected with that file's values and
+  `upload_id` (the whole row, no cell merge, so a newer `--` is a `null`); absent there, it is dropped (a reading
+  deleted in FitIndex disappears). A reading outside the span of every newer file comes from the newest older file that
+  covers it, so a partial export cannot delete older data. The raw CSVs always stay stored.
+- Output is sorted by (kind, `measured_local`, `seq`); `date` is the date part; the result is a pure function of the
+  stored uploads.
 
 ## 3. Activities and strength (`garmin_activity_raw` + FIT → `activities`, `strength_sets`)
 - From the meta JSON (`export_progress.py:582-660`): distance, moving duration, elevation gain, average/max HR,

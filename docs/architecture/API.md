@@ -40,19 +40,34 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 5. Data input — planned
 | Method | Route | Milestone | Purpose |
 | :-- | :-- | :-- | :-- |
-| POST | `/api/fitindex/uploads` | M1 | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
-| POST | `/api/reprocess` | daily exists / M1 (body) / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+| POST | `/api/fitindex/uploads` | exists | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
+| POST | `/api/reprocess` | daily and body exist / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
 
-### Reprocess contract (daily exists)
+### Reprocess contract (daily and body exist)
 - `POST /api/reprocess` takes the JSON body `ReprocessRequest` `{ from?, to?, scope? }`; an empty body or `{}` means
-  every projection over every day. `scope` is `daily` today (`body` and `activities` arrive with M1.4 and M1.6); absent
+  every projection over every day. `scope` is `daily` or `body` today (`activities` arrives with M1.6); absent
   runs every registered projection in scope order. `from` and `to` are local days, inclusive, either may be absent.
-- `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows }`: the request's range echoed (`null` when absent) and
-  the rows written per projection (`null` when it did not run). A run replaces the projected rows of its range with ones
-  rebuilt from the raw rows, so a day whose raw rows are gone loses its row and a repeat run gives identical rows
-  (`projected_at` aside). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for
-  `from` after `to`; `503` without a database. Two runs at the same time are serialised by a table lock.
+- `200` with `ReprocessResponse` `{ from, to, dailyWellnessRows, bodyMeasurementRows }`: the request's range echoed
+  (`null` when absent) and the rows written per projection (`null` when it did not run). A run replaces the projected
+  rows of its range with ones rebuilt from the raw rows, so a day whose raw rows are gone loses its row and a repeat run
+  gives identical rows (`projected_at` aside). Scope `body` rebuilds `body_measurements` from every stored FitIndex
+  upload and replaces only the rows dated in the range (the merge across uploads always sees every file). `400`
+  (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for `from` after `to`; `503` without a
+  database. Two runs at the same time are serialised by a table lock.
 - A SPA route: no token (`/api/internal/**` stays token-guarded).
+
+### FitIndex upload contract (exists)
+- `POST /api/fitindex/uploads` takes `multipart/form-data` with one file in the field `file`, at most 5 MiB. The bytes
+  are checked first (strict UTF-8, a scale or tape header, every row valid) and then stored verbatim in
+  `fitindex_uploads`, unique on sha256, under the neutral name `<kind>-<first 12 hex of sha256>.csv`; the uploaded file
+  name is never read, stored, logged or returned. The body projection then re-runs over every stored file.
+- `201` for a new file, `200` for bytes stored before (`alreadyStored: true`, nothing added, the projection still runs),
+  both with `FitIndexUploadResponse`
+  `{ uploadId, kind, filename, sha256, alreadyStored, readings, bodyMeasurementRows }` (`readings` = the file's rows
+  after identical rows collapse; `bodyMeasurementRows` = rows the re-projection wrote).
+- `400` `application/problem+json` with `type` `urn:autonomics:problem:fitindex-csv-invalid` for a missing or empty
+  `file`, invalid UTF-8, or a file that is not a FitIndex CSV (the `detail` names a line and column, never cell text);
+  nothing is stored. `413` over 5 MiB; `503` without a database. A SPA route: no token.
 
 ## 6. Read models — planned M1
 | Method | Route | Purpose |

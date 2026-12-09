@@ -89,13 +89,25 @@ the raw day does not carry it, and a stored 0 stays 0.
 `POST /api/reprocess` replaces the rows of its range inside one transaction under a table lock; see
 [API.md](API.md) §5.
 
-### `body_measurements` — planned (M1)
-One row per reading (several per day are kept): `id`, `measured_at` (`timestamptz`), `date`, `kind` (`scale` |
-`tape`), `upload_id` → `fitindex_uploads`, scale columns (`weight_kg`, `bmi`, `body_fat_percent`, `fat_free_kg`,
-`subcutaneous_fat_percent`, `visceral_fat`, `body_water_percent`, `skeletal_muscle_percent`, `muscle_mass_kg`,
-`bone_mass_kg`, `protein_percent`, `bmr_kcal`, `metabolic_age`), tape columns (`neck_cm`, `shoulder_cm`, `chest_cm`,
-`waist_cm`, `abdomen_cm`, `hip_cm`, `biceps_left_cm`, `biceps_right_cm`, `thigh_left_cm`, `thigh_right_cm`,
-`calf_left_cm`, `calf_right_cm`, `waist_hip_ratio`), `projector_version`.
+### `body_measurements` — exists
+One row per timestamped FitIndex reading (several per day are kept). The **key** is `(kind, measured_local, seq)`
+(`PRIMARY KEY`); there is no `id`, since a serial would change on every rebuild (rule 2).
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `kind` | `text` | `scale` or `tape`; key part 1 |
+| `measured_local` | `timestamp` | the time exactly as written in the CSV (`MM/DD/YYYY, HH:MM:SS`): local, **no zone and no conversion**, so DST can neither split nor merge readings (the gap `02:30` and the repeated `01:30` are plain values); key part 2. A timestamptz is deliberately absent, as for `start_time_local` |
+| `seq` | `integer` | 0 unless two *different* readings of one kind share a second; then 0, 1, ... in file order; key part 3 |
+| `date` | `date` | the date part of `measured_local`; indexed |
+| `upload_id` | `bigint` | `fitindex_uploads.id` of the upload whose values the row carries |
+| `weight_kg`, `bmi`, `body_fat_percent`, `fat_free_kg`, `subcutaneous_fat_percent`, `visceral_fat`, `body_water_percent`, `skeletal_muscle_percent`, `muscle_mass_kg`, `bone_mass_kg`, `protein_percent`, `bmr_kcal`, `metabolic_age` | `numeric` null | scale columns, as written (`--` or empty is `null`); `Remarks` is free text and not projected |
+| `neck_cm`, `shoulder_cm`, `chest_cm`, `waist_cm`, `abdomen_cm`, `hip_cm`, `biceps_left_cm`, `biceps_right_cm`, `thigh_left_cm`, `thigh_right_cm`, `calf_left_cm`, `calf_right_cm`, `waist_hip_ratio` | `numeric` null | tape columns; a scale row has them `null` and the other way round |
+| `projector_version` | `integer` | `BodyMeasurementProjector.Version` (1) |
+| `projected_at` | `timestamptz` | when the run projected the row; the only column two runs over the same uploads may differ in |
+
+Uploads overlap (an export holds the whole history), so rows are merged across files by the rule in
+[ANALYTICS.md](ANALYTICS.md) §2. `POST /api/reprocess` (scope `body`) and every upload replace the rows of their range
+inside one transaction under `LOCK TABLE body_measurements IN SHARE ROW EXCLUSIVE MODE`, taken before the uploads are
+read. A stored file that no longer parses fails the run (500 naming the upload id); it is never skipped.
 
 ### `activities` — planned (M1)
 `activity_id` (PK, → raw), `start_time_local`, `date`, `type_key`, `name`, `workout_type` (from the run-classification
@@ -176,6 +188,7 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 
 ## 7. Migration path
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
-`20261208000100_raw_landing.sql` adds the four raw tables (M0.3); M1 tasks add derived and settings tables; M2 adds
+`20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
+`body_measurements` (M1.4); M1 tasks add derived and settings tables; M2 adds
 `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went
 stale in LetUsCook).
