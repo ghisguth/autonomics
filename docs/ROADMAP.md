@@ -37,9 +37,8 @@ the raw layer of Postgres, locally and on prodserver, and can be written back to
 **Scope.** Raw landing schema (daily payloads, activity metadata, profile payloads, FitIndex uploads, FIT blobs);
 `make data-import` / `make data-export`; the C# seeder (`db-seed`, `blob-seed`, `db-sync`, `blob-sync`) with counted
 progress and before/after tables; scrubbed samples under `resources/samples/` and a PII check; a restore drill on prodserver;
-the first production deploy (after the batch's M1 and M2 work, followed by a full
-reprocess). The Postgres password in a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in
-LetUsCook.
+the first production deploy (after the batch's M1 and M2 work, followed by a full reprocess). The Postgres password in
+a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in LetUsCook.
 
 **Exit.** Both schemas migrated on both clusters; `make db-seed` and `make blob-seed` import the full archive with
 before/after tables; `make db-sync` + `make blob-sync` reproduce the archive as a fixed point (a second round-trip is
