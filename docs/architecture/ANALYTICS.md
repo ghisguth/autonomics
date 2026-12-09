@@ -135,7 +135,7 @@ Three signals, each judged **against the user's own baseline**, configurable in 
 
 | Signal | Default rule (starting point, tuned by backtest) |
 | :-- | :-- |
-| HRV | 7-day average below the 60-day baseline by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`) for ≥ 3 of the last 5 days |
+| HRV | 7-day average below the 60-day baseline by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`, `POOR`) for ≥ 3 of the last 5 days |
 | Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the last 60 days) |
 | Readiness | 3-day average readiness below the personal floor (20th percentile of 60 days) **and** falling |
 
