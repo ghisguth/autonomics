@@ -18,7 +18,7 @@ namespace Autonomics.Seeder.Commands;
 
 /// <summary>
 /// <c>seed</c> (and, from task M0.6, <c>blobs-seed</c>): loads the archive into the raw tables it is given, in one
-/// transaction, with counted progress and one before/after table. A dry run stages and counts the same way and rolls back.
+/// transaction, with counted progress and one before/after table. A dry run stages and counts the same way and never merges.
 /// </summary>
 internal sealed class SeedCommand : ISeederCommand
 {
@@ -139,14 +139,8 @@ internal sealed class SeedCommand : ISeederCommand
 			results.Add(await SeedTableAsync(connection, table, layout, listing, now, options.DryRun, cancellationToken).ConfigureAwait(false));
 		}
 
-		if (options.DryRun)
-		{
-			await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-		}
-		else
-		{
-			await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-		}
+		// A dry run staged and counted into temp tables only; its merge never ran, so this commit writes nothing.
+		await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
 		return results;
 	}

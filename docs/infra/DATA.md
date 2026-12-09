@@ -41,5 +41,5 @@ Unchanged / After table; a run that finds nothing new prints Inserted 0 and Upda
 A row is updated only when its payload differs as jsonb, so reformatted files change nothing. FitIndex CSVs are stored
 once per sha256 under the neutral name `<kind>-<12 hex>.csv`; the file name is never read into the database or printed.
 An unknown endpoint directory, file name, activity id or CSV header refuses the whole archive (exit 1, nothing
-written, the paths listed). `DRY_RUN=1` prints the same table and rolls back. Until M0.6 and M0.7 land, `blob-seed`,
+written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing. Until M0.6 and M0.7 land, `blob-seed`,
 `db-sync` and `blob-sync` exit 1 with "not implemented yet".
