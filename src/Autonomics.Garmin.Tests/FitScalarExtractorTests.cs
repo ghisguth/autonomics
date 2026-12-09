@@ -190,6 +190,22 @@ public sealed class FitScalarExtractorTests
 	}
 
 	[Fact]
+	public void DecouplingShouldPreferEnhancedSpeedOverPlainSpeed()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, null, i < 100 ? 3 : 6)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	[Fact]
+	public void DecouplingShouldUsePlainSpeedWhenThereIsNoEnhancedSpeed()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, PlainSpeed: 3)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	[Fact]
 	public void DecouplingShouldBeNullBelowOneHundredSamples()
 	{
 		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 99).Select(i => new FitSample((uint)i, i < 50 ? 100 : 125, null, null, 200)));
@@ -240,6 +256,25 @@ public sealed class FitScalarExtractorTests
 	public void ExtractShouldRejectBytesThatAreNotAZip()
 	{
 		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract([1, 2, 3, 4], Profile));
+	}
+
+	[Fact]
+	public void ExtractShouldWrapADecoderErrorAfterAValidCrc()
+	{
+		// A data message for a local message type that was never defined passes the integrity check and fails in the decoder.
+		byte[] body = [0x00, 0x01, 0x02, 0x03, 0x04];
+		var fit = new List<byte> { 12, 0x20, 0x00, 0x00, (byte)body.Length, 0, 0, 0, (byte)'.', (byte)'F', (byte)'I', (byte)'T' };
+		fit.AddRange(body);
+		ushort crc = 0;
+		foreach (var value in fit)
+		{
+			crc = Dynastream.Fit.CRC.Get16(crc, value);
+		}
+
+		fit.Add((byte)(crc & 0xFF));
+		fit.Add((byte)(crc >> 8));
+
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit([.. fit]), Profile));
 	}
 
 	[Fact]

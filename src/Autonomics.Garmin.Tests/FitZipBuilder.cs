@@ -64,6 +64,11 @@ internal static class FitZipBuilder
 				record.SetEnhancedSpeed(speed);
 			}
 
+			if (sample.PlainSpeed is { } plainSpeed)
+			{
+				record.SetSpeed(plainSpeed);
+			}
+
 			if (sample.Power is { } power)
 			{
 				record.SetPower((ushort)power);
