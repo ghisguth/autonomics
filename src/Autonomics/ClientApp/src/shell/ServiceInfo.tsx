@@ -1,0 +1,50 @@
+import { useQuery } from "@tanstack/react-query";
+import { statusQuery } from "../api/queries";
+import type { DependencyStatus } from "../api/types";
+
+const dependencyLabel: Record<DependencyStatus, string> = {
+	notConfigured: "not configured",
+	reachable: "reachable",
+	unreachable: "unreachable",
+};
+
+function DependencyValue({ status }: { status: DependencyStatus }) {
+	const tone = status === "reachable" ? "text-good" : status === "unreachable" ? "text-bad" : "text-muted";
+	return <span className={tone}>{dependencyLabel[status]}</span>;
+}
+
+/** Footer service info: the version, environment and dependency state from `GET /api/status`. */
+export function ServiceInfo() {
+	const { data: status, error } = useQuery(statusQuery());
+
+	return (
+		<section aria-label="Service status" className="text-muted text-xs">
+			{error && <p className="text-bad">API unreachable: {error.message}</p>}
+			{!error && !status && <p>Loading…</p>}
+			{status && (
+				<dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+					<div className="flex gap-1.5">
+						<dt>Version</dt>
+						<dd className="text-secondary">{status.version}</dd>
+					</div>
+					<div className="flex gap-1.5">
+						<dt>Environment</dt>
+						<dd className="text-secondary">{status.environment}</dd>
+					</div>
+					<div className="flex gap-1.5">
+						<dt>Database</dt>
+						<dd>
+							<DependencyValue status={status.database} />
+						</dd>
+					</div>
+					<div className="flex gap-1.5">
+						<dt>Blob database</dt>
+						<dd>
+							<DependencyValue status={status.blobDatabase} />
+						</dd>
+					</div>
+				</dl>
+			)}
+		</section>
+	);
+}

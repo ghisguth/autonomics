@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
 
 const status: StatusResponse = {
@@ -12,25 +14,73 @@ const status: StatusResponse = {
 	blobDatabase: "notConfigured",
 };
 
+function renderAt(url: string) {
+	history.pushState(null, "", url);
+	return render(<App client={createQueryClient(false)} />);
+}
+
 describe("App", () => {
+	beforeEach(() => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(status)));
+	});
 	afterEach(() => vi.restoreAllMocks());
 
-	it("shows the API status fetched from the base path", async () => {
-		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(status)));
+	it("shows the service info fetched from the base path in the footer", async () => {
+		renderAt("/autonomics/");
 
-		render(<App />);
-
-		expect(await screen.findByText("1.0.0+test")).toBeInTheDocument();
-		expect(screen.getByText("reachable")).toBeInTheDocument();
-		expect(screen.getByText("not configured")).toBeInTheDocument();
-		expect(fetchMock).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
+		const footer = screen.getByRole("contentinfo");
+		expect(await within(footer).findByText("1.0.0+test")).toBeInTheDocument();
+		expect(within(footer).getByText("reachable")).toBeInTheDocument();
+		expect(within(footer).getByText("not configured")).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
 	});
 
 	it("says when the API is unreachable", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 503 }));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 503 }));
 
-		render(<App />);
+		renderAt("/autonomics/");
 
 		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
+	});
+
+	it.each([
+		["/autonomics/", "Dashboard"],
+		["/autonomics/summary", "Summary"],
+		["/autonomics/runs", "Runs"],
+		["/autonomics/strength", "Strength"],
+		["/autonomics/wellness", "Wellness"],
+		["/autonomics/body", "Body"],
+		["/autonomics/settings", "Settings"],
+	])("renders %s as a placeholder page inside the shell", (url, heading) => {
+		renderAt(url);
+
+		expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+		expect(screen.getByText("Not built yet")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
+	});
+
+	it("marks only the current nav link", () => {
+		renderAt("/autonomics/runs");
+
+		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+	});
+
+	it("renders Page not found with a link back to the dashboard", async () => {
+		renderAt("/autonomics/nowhere");
+
+		expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("link", { name: "Go to Dashboard" }));
+		expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+		expect(window.location.pathname).toBe("/autonomics");
+	});
+
+	it("keeps the query string on nav links", async () => {
+		renderAt("/autonomics/runs?range=30d");
+
+		await userEvent.click(screen.getByRole("link", { name: "Summary" }));
+
+		expect(window.location.pathname).toBe("/autonomics/summary");
+		expect(window.location.search).toBe("?range=30d");
 	});
 });
