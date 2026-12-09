@@ -55,12 +55,13 @@ public static class StorageServiceCollectionExtensions
 
 		if (main is not null)
 		{
-			var dataSource = new NpgsqlDataSourceBuilder(main).Build();
-			services.AddSingleton(dataSource);
-			services.AddDbContextFactory<AutonomicsDbContext>(options => options.UseNpgsql(dataSource));
+			// Built by a factory so the container owns it and disposes its pool with the host.
+			services.AddSingleton(_ => new NpgsqlDataSourceBuilder(main).Build());
+			services.AddDbContextFactory<AutonomicsDbContext>((sp, options) => options.UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>()));
 			services.AddSingleton<ISyncRunStore, SyncRunStore>();
 			services.AddSingleton<ISettingsStore, SettingsStore>();
 			services.AddSingleton<IRollupStore, RollupStore>();
+			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
 		}
 
 		if (blobs is not null)
