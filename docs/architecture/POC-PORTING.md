@@ -52,5 +52,5 @@ ports behaviour; cite `script.py:line`.
 ## 4. The archive
 `../FitnessHealth/data/garmin/`: `metrics/<endpoint>/<YYYY-MM-DD>.json` (20 endpoints × 3,438 days, 2017-06-21 →
 2026-11-18, ~453 MB), `metrics/{user_profile,devices,personal_records,gear}.json`,
-`activities/<id>.zip` + `<id>_meta.json` (~1,470 activities, ~114 MB) and derived `<id>.csv` (not imported);
+`activities/<id>.zip` + `<id>_meta.json` (~1,490 activities, ~114 MB) and derived `<id>.csv` (not imported);
 `data/fitindex/*.csv` (scale and tape). Import and export rules: [../infra/DATA.md](../infra/DATA.md).
