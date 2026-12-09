@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+using Autonomics.Models;
+
+namespace Autonomics.Analytics.Rollups;
+
+/// <summary>Monday-Sunday weekly rollups of a range, clipped to the range (docs/architecture/ANALYTICS.md §7).</summary>
+public static class WeeklyRollups
+{
+	/// <summary>Gets the Monday of the week a day belongs to.</summary>
+	/// <param name="day">The day.</param>
+	/// <returns>The Monday on or before <paramref name="day"/>.</returns>
+	public static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
+	/// <summary>Computes every week that overlaps an inclusive range, oldest first, including weeks without any row.</summary>
+	/// <param name="from">The first day.</param>
+	/// <param name="to">The last day.</param>
+	/// <param name="wellness">The <c>daily_wellness</c> rows.</param>
+	/// <param name="activities">The activities.</param>
+	/// <param name="body">The body readings.</param>
+	/// <returns>The weekly rollups.</returns>
+	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body)
+	{
+		ArgumentNullException.ThrowIfNull(wellness);
+		ArgumentNullException.ThrowIfNull(activities);
+		ArgumentNullException.ThrowIfNull(body);
+		var wellnessRows = wellness.ToList();
+		var activityRows = activities.ToList();
+		var bodyRows = body.OrderBy(b => b.MeasuredLocal).ThenBy(b => b.Seq).ToList();
+		var weeks = new List<WeeklyRollupDto>();
+		for (var monday = WeekStart(from); monday <= to; monday = monday.AddDays(7))
+		{
+			var first = monday < from ? from : monday;
+			var sunday = monday.AddDays(6);
+			var last = sunday > to ? to : sunday;
+			var days = wellnessRows.Where(d => d.Date >= first && d.Date <= last).ToList();
+			weeks.Add(new WeeklyRollupDto
+			{
+				WeekStart = monday,
+				From = first,
+				To = last,
+				Days = last.DayNumber - first.DayNumber + 1,
+				DaysWithData = days.Count,
+				Wellness = Wellness(days),
+				Training = TrainingRollup.Of([.. activityRows.Where(a => a.Date >= first && a.Date <= last)]),
+				Body = Body([.. bodyRows.Where(b => b.Date >= first && b.Date <= last)]),
+			});
+		}
+
+		return new WeeklyResponse { From = from, To = to, Weeks = weeks };
+	}
+
+	private static WeeklyWellnessDto Wellness(List<WellnessDay> days) => new()
+	{
+		RestingHrBpm = Rounding.Mean(days, d => d.RestingHrBpm),
+		HrvLastNightMs = Rounding.Mean(days, d => d.HrvLastNightMs),
+		StressAvg = Rounding.Mean(days, d => d.StressAvg),
+		SleepScore = Rounding.Mean(days, d => d.SleepScore),
+		ReadinessScore = Rounding.Mean(days, d => d.ReadinessScore),
+		BodyBatteryCharged = Rounding.Mean(days, d => d.BodyBatteryCharged),
+		BodyBatteryDrained = Rounding.Mean(days, d => d.BodyBatteryDrained),
+		LoadAerobicLow = Rounding.Mean(days, d => d.LoadAerobicLow),
+		LoadAerobicHigh = Rounding.Mean(days, d => d.LoadAerobicHigh),
+		LoadAnaerobic = Rounding.Mean(days, d => d.LoadAnaerobic),
+		Steps = Rounding.Sum(days, d => d.Steps),
+		ActiveKcal = Rounding.Sum(days, d => d.ActiveKcal),
+		VigorousMinutes = Rounding.Sum(days, d => d.VigorousMinutes),
+		SleepS = Rounding.Sum(days, d => d.SleepS),
+		Vo2Max = days.OrderBy(d => d.Date).Select(d => d.Vo2Max).OfType<decimal>().Cast<decimal?>().LastOrDefault(),
+	};
+
+	// The readings arrive ordered by time then seq; each column takes its own last value.
+	private static WeeklyBodyDto Body(List<BodyReading> readings) => new()
+	{
+		WeightKg = Last(readings, v => v.WeightKg),
+		Bmi = Last(readings, v => v.Bmi),
+		BodyFatPercent = Last(readings, v => v.BodyFatPercent),
+		FatFreeKg = Last(readings, v => v.FatFreeKg),
+		SubcutaneousFatPercent = Last(readings, v => v.SubcutaneousFatPercent),
+		VisceralFat = Last(readings, v => v.VisceralFat),
+		BodyWaterPercent = Last(readings, v => v.BodyWaterPercent),
+		SkeletalMusclePercent = Last(readings, v => v.SkeletalMusclePercent),
+		MuscleMassKg = Last(readings, v => v.MuscleMassKg),
+		BoneMassKg = Last(readings, v => v.BoneMassKg),
+		ProteinPercent = Last(readings, v => v.ProteinPercent),
+		BmrKcal = Last(readings, v => v.BmrKcal),
+		MetabolicAge = Last(readings, v => v.MetabolicAge),
+		NeckCm = Last(readings, v => v.NeckCm),
+		ShoulderCm = Last(readings, v => v.ShoulderCm),
+		ChestCm = Last(readings, v => v.ChestCm),
+		WaistCm = Last(readings, v => v.WaistCm),
+		AbdomenCm = Last(readings, v => v.AbdomenCm),
+		HipCm = Last(readings, v => v.HipCm),
+		BicepsLeftCm = Last(readings, v => v.BicepsLeftCm),
+		BicepsRightCm = Last(readings, v => v.BicepsRightCm),
+		ThighLeftCm = Last(readings, v => v.ThighLeftCm),
+		ThighRightCm = Last(readings, v => v.ThighRightCm),
+		CalfLeftCm = Last(readings, v => v.CalfLeftCm),
+		CalfRightCm = Last(readings, v => v.CalfRightCm),
+		WaistHipRatio = Last(readings, v => v.WaistHipRatio),
+	};
+
+	private static decimal? Last(List<BodyReading> readings, Func<WeeklyBodyDto, decimal?> select) =>
+		readings.Select(r => select(r.Values)).OfType<decimal>().Cast<decimal?>().LastOrDefault();
+}
