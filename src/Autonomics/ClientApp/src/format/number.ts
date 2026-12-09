@@ -13,10 +13,15 @@ export function formatKm(value: number): string {
 	return `${formatDecimal(value)} km`;
 }
 
-/** A change with an explicit sign (`+0.4`, `-1.3`); zero carries none. */
+/** A change with an explicit sign (`+0.4`, `-1.3`); a change that rounds to zero is a plain `0.0`, never `-0.0`. */
 export function formatSigned(value: number, digits = 1): string {
+	const shown = Number(formatDecimal(value, digits));
+	if (shown === 0) {
+		return formatDecimal(0, digits);
+	}
+
 	const text = formatDecimal(value, digits);
-	return value > 0 ? `+${text}` : text;
+	return shown > 0 ? `+${text}` : text;
 }
 
 /** A count or score as a whole number. */

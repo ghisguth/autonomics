@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatAge, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatShortDay } from "./time";
+import { formatAge, formatClock, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatPace, formatShortDay } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -60,5 +60,26 @@ describe("duration and day labels", () => {
 		expect(formatDayRange("2026-08-14", "2026-08-14")).toBe("Aug 14");
 		expect(formatDayRange("2026-08-30", "2026-09-05")).toBe("Aug 30 – Sep 5");
 		expect(formatDayRange("2026-12-28", "2027-01-03")).toBe("Dec 28, 2026 – Jan 3, 2027");
+	});
+});
+
+describe("formatClock", () => {
+	it.each([
+		[271.6, "4:32"],
+		[59.6, "1:00"],
+		[59.4, "0:59"],
+		[0, "0:00"],
+		[605, "10:05"],
+		[3599.6, "1:00:00"],
+		[3725, "1:02:05"],
+	])("%s s is %s", (seconds, expected) => {
+		expect(formatClock(seconds)).toBe(expected);
+	});
+});
+
+describe("formatPace", () => {
+	it("prints minutes and seconds per kilometre", () => {
+		expect(formatPace(331)).toBe("5:31/km");
+		expect(formatPace(299.6)).toBe("5:00/km");
 	});
 });

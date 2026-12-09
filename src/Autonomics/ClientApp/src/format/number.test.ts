@@ -43,4 +43,12 @@ describe("summary formatters", () => {
 		expect(plural(0, "run", "runs")).toBe("0 runs");
 		expect(plural(3, "session", "sessions")).toBe("3 sessions");
 	});
+
+	it("signs a change after rounding, so a near-zero change carries no sign", () => {
+		expect(formatSigned(-0.04)).toBe("0.0");
+		expect(formatSigned(0.04)).toBe("0.0");
+		expect(formatSigned(-0.04, 2)).toBe("-0.04");
+		expect(formatSigned(-6.94)).toBe("-6.9");
+		expect(formatSigned(2)).toBe("+2.0");
+	});
 });

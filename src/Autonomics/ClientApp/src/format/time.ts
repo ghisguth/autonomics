@@ -77,3 +77,17 @@ export function formatDayRange(from: string, to: string): string {
 
 	return a.month === b.month ? `${a.month} ${a.date}–${b.date}` : `${a.month} ${a.date} – ${b.month} ${b.date}`;
 }
+
+/** Seconds as a clock, `4:32` or `1:02:05` from one hour; rounded to whole seconds first, so `59.6` is `1:00`, never `0:60`. */
+export function formatClock(seconds: number): string {
+	const total = Math.round(seconds);
+	const hours = Math.floor(total / HOUR_S);
+	const minutes = Math.floor((total % HOUR_S) / MINUTE_S);
+	const rest = String(total % MINUTE_S).padStart(2, "0");
+	return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+/** A pace in seconds per kilometre as `5:31/km`. */
+export function formatPace(secondsPerKm: number): string {
+	return `${formatClock(secondsPerKm)}/km`;
+}
