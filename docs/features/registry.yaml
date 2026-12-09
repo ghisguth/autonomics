@@ -340,8 +340,12 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M1.2, M1.6]
-  notes: F-105. Rule-based workout types (threshold, intervals, VO2 max, sprint, long run Z2, base/recovery, trail, other)
-    from settings; tested on the POC's labelled runs.
+  notes: 'F-105. Rule-based workout types (threshold, intervals, VO2 max, sprint, long run Z2, base/recovery, trail, other)
+    from settings; tested on the POC''s labelled runs. [2026-12-09 note] ANALYTICS.md §4 lists "structured-workout flags
+    in the meta" as a rule predicate, but the run_classification schema from M1.2 (API.md, SettingsDto) has no such predicate
+    and M1.6 projects no column for it. The brief decides, with evidence from the archive metas (which keys exist, how
+    often): drop it from §4, or add the predicate and its column (a projector version bump in activities, from the raw
+    meta).'
   batch: B001
 - id: M1.8
   milestone: M1
