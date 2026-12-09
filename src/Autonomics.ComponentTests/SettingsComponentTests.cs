@@ -2,7 +2,12 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using Autonomics.Storage;
+using Autonomics.Storage.Entities;
+
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -67,6 +72,53 @@ public sealed class SettingsComponentTests
 		rule["minZoneS"]!.GetValue<int>().ShouldBe(1800);
 		rule["namePattern"]!.GetValue<string>().ShouldBe("^long");
 		json["updatedAt"].ShouldNotBeNull();
+	}
+
+	[Fact]
+	public async Task GetSettingsShouldTakeTheCodeDefaultForEveryMissingKeyAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
+		{
+			context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"weightMinKg":70}""" });
+			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+		}
+
+		// Act
+		using var response = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		var json = await ReadAsync(response);
+		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
+		json["runClassification"]!["rules"]!.AsArray().ShouldBeEmpty();
+		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
+		json["targets"]!["weightMaxKg"].ShouldBeNull();
+		json["updatedAt"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldStoreTheSectionsUnderTheWireKeysAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, ValidSettings());
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken);
+		var row = await context.AppSettings.SingleAsync(TestContext.Current.CancellationToken);
+		row.Id.ShouldBe(1);
+		row.Throttle.ShouldBe("""{"minimumSignals":3}""");
+		JsonNode.Parse(row.Targets)!["leanMassFloorKg"]!.GetValue<double>().ShouldBe(55);
+		JsonNode.Parse(row.RunClassification)!["rules"]![0]!["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
+		row.UpdatedAt.ShouldNotBeNull();
 	}
 
 	[Fact]
