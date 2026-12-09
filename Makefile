@@ -5,8 +5,29 @@ PYTHON ?= $(shell if [ -x $(VENV)/bin/python ]; then echo $(VENV)/bin/python; el
 CLIENT := src/Autonomics/ClientApp
 SLN    := Autonomics.slnx
 
+LOCK      := bash tools/resource-lock.sh
+CTX_LOCAL := rancher-desktop
+CTX_PROD  := production
+
+# Data targets: TARGET=local (default, Rancher Desktop Postgres on localhost:5440) or TARGET=prod (through the
+# port-forward on localhost:5441, see `make prod-pf-check`).
+TARGET   ?= local
+PG_PORT  := $(if $(filter prod,$(TARGET)),5441,5440)
+PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres;Password=postgres
+PG_BLOBS ?= Host=localhost;Port=$(PG_PORT);Database=autonomics-blobs;Username=postgres;Password=postgres
+DATA_LOCK = $(LOCK) $(if $(filter prod,$(TARGET)),prod,local-cluster) run $@
+SEEDER    = dotnet run --project tools/Autonomics.Seeder --
+PF_CMD    = kubectl --context=$(CTX_PROD) -n autonomics-storage port-forward svc/postgres 5441:5432
+PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to production Postgres on localhost:5441. In another terminal:"; echo "   $(PF_CMD)"; exit 1; }; }
+
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap clean
+.PHONY: help bootstrap clean build test test-client format dev-server locks
+.PHONY: data-import data-export db-seed blob-seed db-sync blob-sync prod-pf-check
+.PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
+.PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
+.PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
+.PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
+.PHONY: garmin-secret-update-prod
 
 help: ## Show this help
 	@awk '\
@@ -58,3 +79,192 @@ clean: ## Remove bin/obj, __pycache__ and SPA build output
 	find . -name __pycache__ -type d -not -path './$(VENV)/*' -prune -exec rm -rf {} +
 	find src tools -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} + 2>/dev/null || true
 	rm -rf $(CLIENT)/dist src/Autonomics/wwwroot
+
+##@ 🧪 Build and test
+build: ## dotnet build of the whole solution (warnings are errors)
+	dotnet build $(SLN)
+
+test: ## C# unit and component tests (end-to-end tests opt out; see make e2e)
+	dotnet test $(SLN)
+
+test-client: ## SPA tests (vitest)
+	cd $(CLIENT) && npm test
+
+format: ## Format C# (dotnet format) and the SPA (prettier, eslint --fix)
+	dotnet format $(SLN)
+	cd $(CLIENT) && npm run prettify && npm run lint:fix
+
+dev-server: ## Run the API on https://localhost:5201 with the Vite dev server (holds the dev-server lock)
+	@$(LOCK) dev-server run $@ dotnet run --project src/Autonomics/Autonomics.csproj
+
+locks: ## Show the resource-lock holders, ages and queues
+	@$(LOCK) status
+
+##@ 💾 Data (docs/infra/DATA.md)
+data-import: ## Copy the POC archive's source files into data/ (task M0.4)
+##  FROM=../FitnessHealth/data  FORCE=1 (overwrite a non-empty data/)
+	@echo "❌ data-import is not implemented yet (task M0.4)."; exit 1
+
+data-export: ## Copy data/ back into the POC folder (task M0.4)
+##  TO=../FitnessHealth/data
+	@echo "❌ data-export is not implemented yet (task M0.4)."; exit 1
+
+db-seed: ## Load data/ into the main database (stub: scans and reports until task M0.5)
+##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
+	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+
+blob-seed: ## Load the FIT zips in data/ into the blob database (stub until task M0.6)
+##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
+	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+
+db-sync: ## Write the main database back into data/ (task M0.7)
+##  TARGET=local|prod  DRY_RUN=1
+	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+
+blob-sync: ## Write the blob database back into data/ (task M0.7)
+##  TARGET=local|prod  DRY_RUN=1
+	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+
+prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441
+	@$(PF_CHECK)
+
+##@ ☸️ Cluster (docs/infra/DEPLOY.md; production needs the user's go-ahead)
+infra-check: ## Check the shared infrastructure LetUsCook installs on Rancher Desktop (Traefik, observability)
+	@kubectl --context=$(CTX_LOCAL) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_LOCAL) is not reachable: start Rancher Desktop."; exit 1; }
+	@kubectl --context=$(CTX_LOCAL) -n kube-system get deploy traefik >/dev/null 2>&1 || { echo "❌ Traefik missing: run make initialize-traefik in ../LetUsCook."; exit 1; }
+	@kubectl --context=$(CTX_LOCAL) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing (telemetry export will fail quietly): make initialize-observability in ../LetUsCook."; }
+	@echo "✅ $(CTX_LOCAL) shared infrastructure present."
+
+infra-check-prod: ## Check the shared infrastructure on prodserver.Home (Traefik, registry, observability)
+	@kubectl --context=$(CTX_PROD) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_PROD) is not reachable."; exit 1; }
+	@kubectl --context=$(CTX_PROD) get namespace registry >/dev/null 2>&1 || { echo "❌ registry namespace missing: make initialize-registry in ../LetUsCook."; exit 1; }
+	@kubectl --context=$(CTX_PROD) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing: make initialize-observability-prod in ../LetUsCook."; }
+	@echo "✅ $(CTX_PROD) shared infrastructure present."
+
+deploy-dev-cert: ## Export the .NET dev certificate into the local autonomics namespace as the TLS secret
+	@kubectl --context=$(CTX_LOCAL) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(CTX_LOCAL) apply -f - >/dev/null
+	@_TMP=$$(mktemp -d); trap 'rm -rf "$$_TMP"' EXIT; \
+	dotnet dev-certs https --export-path="$$_TMP/tls.crt" --format=pem --no-password >/dev/null || { echo "❌ dotnet dev-certs export failed."; exit 1; }; \
+	kubectl --context=$(CTX_LOCAL) -n autonomics create secret tls tls --cert="$$_TMP/tls.crt" --key="$$_TMP/tls.key" --dry-run=client -o yaml | kubectl --context=$(CTX_LOCAL) apply -f - >/dev/null; \
+	echo "✅ TLS secret 'tls' deployed to autonomics on $(CTX_LOCAL)."
+
+prod-tls-copy: ## Copy the shared TLS secret from default into autonomics on prodserver.Home
+	@kubectl --context=$(CTX_PROD) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(CTX_PROD) apply -f - >/dev/null
+	@kubectl --context=$(CTX_PROD) -n default get secret tls -o json \
+		| jq 'del(.metadata.namespace, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations)' \
+		| kubectl --context=$(CTX_PROD) -n autonomics apply -f - >/dev/null
+	@echo "✅ TLS secret copied into autonomics on $(CTX_PROD)."
+
+initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage, LoadBalancer on localhost:5440)
+	@$(LOCK) local-cluster run $@ skaffold run --profile storage --kube-context=$(CTX_LOCAL)
+
+initialize-storage-prod: ## Deploy the production volume, Postgres and the nightly backup CronJob
+	@$(LOCK) prod run $@ bash -c 'skaffold run --profile storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
+
+initialize-rancher: infra-check deploy-dev-cert initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
+	@echo "✅ Autonomics is up: https://localhost/autonomics/"
+
+initialize-prod: infra-check-prod initialize-storage-prod prod-tls-copy api-token-secret-upload-prod migrate-prod ## First production setup (then make deploy-prod)
+	@echo "✅ Production prepared. Next: make garmin-secret-upload-prod (if not done) and make deploy-prod."
+
+migrate: ## Run the dbmate migration Jobs on Rancher Desktop
+	@bash deploy/scripts/migrate.sh $(CTX_LOCAL)
+
+migrate-prod: ## Run the dbmate migration Jobs on prodserver.Home
+	@bash deploy/scripts/migrate.sh $(CTX_PROD)
+
+deploy: ## Build, test, migrate, deploy and verify (e2e) on Rancher Desktop
+	@bash deploy/scripts/deploy.sh $(CTX_LOCAL)
+
+deploy-prod: ## The same pipeline on prodserver.Home
+	@bash deploy/scripts/deploy.sh $(CTX_PROD) prod
+
+e2e: ## Run the in-cluster end-to-end tests against the local deployment
+	@bash deploy/scripts/e2e.sh $(CTX_LOCAL)
+
+e2e-prod: ## Run the in-cluster end-to-end tests against production
+	@bash deploy/scripts/e2e.sh $(CTX_PROD) prod
+
+sync-run: ## Trigger the day sync CronJob once on Rancher Desktop and show its log
+	@kubectl --context=$(CTX_LOCAL) -n autonomics delete job sync-run-manual --ignore-not-found >/dev/null
+	@kubectl --context=$(CTX_LOCAL) -n autonomics create job sync-run-manual --from=cronjob/garmin-sync-day
+	@kubectl --context=$(CTX_LOCAL) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
+	@kubectl --context=$(CTX_LOCAL) -n autonomics logs job/sync-run-manual
+
+sync-run-prod: ## Trigger the day sync CronJob once on prodserver.Home and show its log
+	@kubectl --context=$(CTX_PROD) -n autonomics delete job sync-run-manual --ignore-not-found >/dev/null
+	@kubectl --context=$(CTX_PROD) -n autonomics create job sync-run-manual --from=cronjob/garmin-sync-day
+	@kubectl --context=$(CTX_PROD) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
+	@kubectl --context=$(CTX_PROD) -n autonomics logs job/sync-run-manual
+
+db-backup: ## Run the production backup CronJob now and print its log
+	@$(LOCK) prod run $@ bash -c '\
+		kubectl --context=$(CTX_PROD) -n autonomics-storage delete job postgres-backup-manual --ignore-not-found && \
+		kubectl --context=$(CTX_PROD) -n autonomics-storage create job postgres-backup-manual --from=cronjob/postgres-backup && \
+		kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=complete --timeout=900s job/postgres-backup-manual && \
+		kubectl --context=$(CTX_PROD) -n autonomics-storage logs "$$(kubectl --context=$(CTX_PROD) -n autonomics-storage get pods -l job-name=postgres-backup-manual --field-selector=status.phase=Succeeded -o name | tail -n 1)"'
+
+RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"Directory"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}]}]}}
+TARGET_DB ?= autonomics-restore-check
+db-restore: ## List production dumps, or restore DUMP into TARGET_DB (a scratch database by default)
+##  DUMP=autonomics-20261209-030000.dump  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
+	@_POD=aut-pg-restore-$$$$; \
+	trap 'kubectl --context=$(CTX_PROD) -n autonomics-storage delete pod "$$_POD" --ignore-not-found --wait=false >/dev/null 2>&1' EXIT; \
+	kubectl --context=$(CTX_PROD) -n autonomics-storage run "$$_POD" --image=postgres:17 --restart=Never --overrides='$(RESTORE_OVERRIDES)' >/dev/null; \
+	kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=ready pod/"$$_POD" --timeout=180s >/dev/null; \
+	if [ -z "$(DUMP)" ]; then \
+		kubectl --context=$(CTX_PROD) -n autonomics-storage exec "$$_POD" -- ls -lht /backups; \
+	else \
+		kubectl --context=$(CTX_PROD) -n autonomics-storage exec -i "$$_POD" -- bash -s -- "$(DUMP)" "$(TARGET_DB)" "$(or $(ALLOW_LIVE_RESTORE),0)" < deploy/scripts/pg-restore.sh; \
+	fi
+
+##@ 🔐 Secrets (docs/infra/SECRETS.md; nothing secret or personal is ever committed)
+api-token-secret-upload: ## Create the local API token secret with a random value (skips if it exists)
+	@$(call upload_token,$(CTX_LOCAL),skip)
+
+api-token-secret-upload-prod: ## Create the production API token secret with a random value (skips if it exists)
+	@$(call upload_token,$(CTX_PROD),skip)
+
+api-token-secret-update: ## Replace the local API token with a new random value
+	@$(call upload_token,$(CTX_LOCAL),replace)
+
+api-token-secret-update-prod: ## Replace the production API token with a new random value
+	@$(call upload_token,$(CTX_PROD),replace)
+
+garmin-secret-upload: ## Store the Garmin account e-mail in the local garmin-identity secret (prompts; skips if it exists)
+	@$(call upload_garmin,$(CTX_LOCAL),skip)
+
+garmin-secret-upload-prod: ## Store the Garmin account e-mail in the production garmin-identity secret (prompts)
+	@$(call upload_garmin,$(CTX_PROD),skip)
+
+garmin-secret-update: ## Replace the Garmin account e-mail locally (prompts)
+	@$(call upload_garmin,$(CTX_LOCAL),replace)
+
+garmin-secret-update-prod: ## Replace the Garmin account e-mail in production (prompts)
+	@$(call upload_garmin,$(CTX_PROD),replace)
+
+# $(call upload_token,<context>,skip|replace): a 32-byte random hex token in api-token-secret (key ApiToken__Token).
+define upload_token
+kubectl --context=$(1) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(1) apply -f - >/dev/null; \
+if [ "$(2)" = skip ] && kubectl --context=$(1) -n autonomics get secret api-token-secret >/dev/null 2>&1; then \
+	echo "✅ api-token-secret already exists on $(1); skipping (make api-token-secret-update$(if $(filter $(CTX_PROD),$(1)),-prod) replaces it)."; \
+else \
+	_TOKEN=$$(openssl rand -hex 32); \
+	kubectl --context=$(1) -n autonomics create secret generic api-token-secret --from-literal=ApiToken__Token="$$_TOKEN" --dry-run=client -o yaml | kubectl --context=$(1) apply -f - >/dev/null; \
+	echo "✅ api-token-secret written on $(1) (the value is never printed)."; \
+fi
+endef
+
+# $(call upload_garmin,<context>,skip|replace): the account e-mail in garmin-identity (key Garmin__Email). The password
+# is never stored: it is typed into the app's re-auth dialog when tokens expire.
+define upload_garmin
+kubectl --context=$(1) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(1) apply -f - >/dev/null; \
+if [ "$(2)" = skip ] && kubectl --context=$(1) -n autonomics get secret garmin-identity >/dev/null 2>&1; then \
+	echo "✅ garmin-identity already exists on $(1); skipping (make garmin-secret-update$(if $(filter $(CTX_PROD),$(1)),-prod) replaces it)."; \
+else \
+	read -r -p "Garmin account e-mail: " _EMAIL; \
+	if [ -z "$$_EMAIL" ]; then echo "❌ No e-mail entered; aborting."; exit 1; fi; \
+	kubectl --context=$(1) -n autonomics create secret generic garmin-identity --from-literal=Garmin__Email="$$_EMAIL" --dry-run=client -o yaml | kubectl --context=$(1) apply -f - >/dev/null; \
+	echo "✅ garmin-identity written on $(1)."; \
+fi
+endef
