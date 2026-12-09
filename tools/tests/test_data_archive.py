@@ -292,11 +292,13 @@ class ExportTest(RepoCase):
         self.assertEqual("", sh(self.repo, "status", "--porcelain"))
 
     def test_manifest_follows_the_destination_for_unchanged_files(self):
-        """A file skipped as equal JSON gets the destination's sha256 in the manifest."""
-        put(self.data, {"garmin/metrics/sleep/2026-01-02.json": '{\n  "a": 1\n}\n'})
+        """A file skipped as equal JSON gets the destination's current sha256 in the manifest."""
+        pretty = '{\n  "a": 1\n}\n'
+        put(self.dest, {"garmin/metrics/sleep/2026-01-02.json": pretty})
+        self.commit("poc: reformat")
         self.assertEqual(0, self.do_export()[0])
         manifest = json.loads(get(self.data, data_archive.MANIFEST))
-        self.assertEqual(hashlib.sha256(b'{"a": 1}').hexdigest(), manifest["garmin/metrics/sleep/2026-01-02.json"])
+        self.assertEqual(hashlib.sha256(pretty.encode()).hexdigest(), manifest["garmin/metrics/sleep/2026-01-02.json"])
 
     def test_json_with_different_content_is_exported(self):
         """A JSON whose parsed content differs is copied."""
