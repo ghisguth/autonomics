@@ -57,6 +57,7 @@ public sealed class ArchiveLayoutTests : IDisposable
 		id.ShouldBe(42);
 		layout.ActivityZipPath(42).ShouldBe(Path.Combine(_root, "garmin", "activities", "42.zip"));
 		layout.ProfilePath("devices").ShouldBe(Path.Combine(_root, "garmin", "metrics", "devices.json"));
+		layout.FitIndexPath("scale-0123456789ab.csv").ShouldBe(Path.Combine(_root, "fitindex", "scale-0123456789ab.csv"));
 	}
 
 	[Theory]

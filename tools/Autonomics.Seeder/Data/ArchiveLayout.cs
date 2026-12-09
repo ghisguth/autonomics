@@ -132,6 +132,11 @@ public sealed class ArchiveLayout
 	/// <returns>The path.</returns>
 	public string ActivityZipPath(long activityId) => Path.Combine(ActivitiesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}{ZipSuffix}");
 
+	/// <summary>Builds the path of a FitIndex CSV.</summary>
+	/// <param name="neutralName">The stored name (<c>&lt;kind&gt;-&lt;12 hex&gt;.csv</c>).</param>
+	/// <returns>The path.</returns>
+	public string FitIndexPath(string neutralName) => Path.Combine(FitIndexDirectory, neutralName);
+
 	/// <summary>Gets the daily payload directories, in ordinal order.</summary>
 	/// <returns>The directories; none when the metrics directory is missing.</returns>
 	public string[] DailyDirectories() =>
