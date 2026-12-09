@@ -1,4 +1,5 @@
 using Autonomics.Analytics.Projections;
+using Autonomics.Models;
 
 using Shouldly;
 
@@ -288,6 +289,106 @@ public sealed class ActivityProjectorTests
 		row.Sets.ShouldHaveSingleItem().Exercise.ShouldBe("Unknown");
 	}
 
+	[Fact]
+	public void ProjectShouldClassifyARunWithTheGivenRules()
+	{
+		// Arrange
+		var rules = new[] { new RunClassificationRule { Name = "Long", WorkoutType = WorkoutType.LongZ2, MinDistanceM = 10000 } };
+
+		// Act
+		var row = ActivityProjector.Project(Input(FullMeta, rules: rules));
+
+		// Assert
+		row.WorkoutType.ShouldBe("longZ2");
+		row.WorkoutRule.ShouldBe("Long");
+	}
+
+	[Fact]
+	public void ProjectShouldCallARunNoRuleMatchesOtherWithoutARule()
+	{
+		// Arrange / Act
+		var row = ActivityProjector.Project(Input(FullMeta));
+
+		// Assert
+		row.WorkoutType.ShouldBe("other");
+		row.WorkoutRule.ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("""{"activityType":{"typeKey":"trail_running","parentTypeId":1}}""")]
+	[InlineData("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}""")]
+	[InlineData("""{"activityType":{"typeKey":"running","parentTypeId":17}}""")]
+	[InlineData("""{"activityType":{"typeKey":"virtual_run","parentTypeId":1}}""")]
+	public void ProjectShouldTreatEveryRunTypeAsARun(string meta)
+	{
+		// Arrange / Act
+		var row = ActivityProjector.Project(Input(meta));
+
+		// Assert
+		row.WorkoutType.ShouldBe("other");
+	}
+
+	[Theory]
+	[InlineData("""{"activityType":{"typeKey":"strength_training","parentTypeId":6},"distance":30000}""")]
+	[InlineData("""{"activityType":{"typeKey":"cycling","parentTypeId":2}}""")]
+	[InlineData("""{"activityType":"running"}""")]
+	[InlineData("{}")]
+	public void ProjectShouldGiveNoWorkoutTypeToAnythingButARun(string meta)
+	{
+		// Arrange
+		var rules = new[] { new RunClassificationRule { Name = "Any", WorkoutType = WorkoutType.Sprint } };
+
+		// Act
+		var row = ActivityProjector.Project(Input(meta, rules: rules));
+
+		// Assert
+		row.WorkoutType.ShouldBeNull();
+		row.WorkoutRule.ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("""{"activityType":{"typeKey":"running"},"workoutId":9000000009}""", "Structured")]
+	[InlineData("""{"activityType":{"typeKey":"running"},"workoutId":null}""", "Free")]
+	[InlineData("""{"activityType":{"typeKey":"running"},"hasIntensityIntervals":true,"splitSummaries":[{"splitType":"INTERVAL_ACTIVE"}]}""", "Free")]
+	[InlineData("""{"activityType":{"typeKey":"running"}}""", "Free")]
+	public void ProjectShouldTakeAStructuredWorkoutFromTheWorkoutIdOnly(string meta, string expected)
+	{
+		// Arrange
+		var rules = new[]
+		{
+			new RunClassificationRule { Name = "Structured", WorkoutType = WorkoutType.Intervals, StructuredWorkout = true },
+			new RunClassificationRule { Name = "Free", WorkoutType = WorkoutType.BaseRecovery, StructuredWorkout = false },
+		};
+
+		// Act
+		var row = ActivityProjector.Project(Input(meta, rules: rules));
+
+		// Assert
+		row.WorkoutRule.ShouldBe(expected);
+	}
+
+	[Fact]
+	public void ProjectShouldClassifyWithTheFitZones()
+	{
+		// Arrange
+		var rules = new[] { new RunClassificationRule { Name = "Z5", WorkoutType = WorkoutType.Vo2Max, Zone = 5, MinZoneS = 5 } };
+
+		// Act
+		var withFit = ActivityProjector.Project(Input(FullMeta, Fit(), rules));
+		var withoutFit = ActivityProjector.Project(Input(FullMeta, rules: rules));
+
+		// Assert
+		withFit.WorkoutRule.ShouldBe("Z5");
+		withoutFit.WorkoutRule.ShouldBeNull();
+	}
+
+	[Fact]
+	public void VersionShouldBeTwoForTheClassification()
+	{
+		// Arrange / Act / Assert
+		ActivityProjector.Version.ShouldBe(2);
+	}
+
 	private static FitValues Fit() => new()
 	{
 		HrSource = "strap",
@@ -302,5 +403,6 @@ public sealed class ActivityProjectorTests
 		Fastest5kS = 1490.2m,
 	};
 
-	private static ActivityInput Input(string meta, FitValues? fit = null) => new(42, Start, meta, fit is null ? null : "abc", fit is null ? null : 1, fit);
+	private static ActivityInput Input(string meta, FitValues? fit = null, IReadOnlyList<RunClassificationRule>? rules = null) =>
+		new(42, Start, meta, fit is null ? null : "abc", fit is null ? null : 1, fit, rules ?? []);
 }

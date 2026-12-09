@@ -13,7 +13,7 @@ namespace Autonomics.Analytics.Projections;
 public static class ActivityProjector
 {
 	/// <summary>The projector version stored in <c>activities.projector_version</c> and <c>strength_sets.projector_version</c>.</summary>
-	public const int Version = 1;
+	public const int Version = 2;
 
 	private const decimal GramsPerKilogram = 1000m;
 	private const string UnknownExercise = "UNKNOWN";
@@ -29,17 +29,35 @@ public static class ActivityProjector
 		var fit = input.Fit;
 		var avgHrMeta = JsonPath.Number(JsonPath.Find(meta, "averageHR"));
 		var avgPowerMeta = JsonPath.Number(JsonPath.Find(meta, "avgPower"));
+		var typeKey = JsonPath.Text(JsonPath.Find(meta, "activityType", "typeKey"));
+		var name = JsonPath.Text(JsonPath.Find(meta, "activityName"));
+		var distance = Number(meta, "distance");
+		var duration = Number(meta, "duration");
+		var elevationGain = Number(meta, "elevationGain");
+		var classification = RunClassifier.Classify(
+			new RunFacts
+			{
+				IsRun = IsRun(meta, typeKey),
+				TypeKey = typeKey,
+				Name = name,
+				DistanceM = distance,
+				DurationS = duration,
+				ElevationGainM = elevationGain,
+				Zones = fit is null ? null : [fit.Z1S, fit.Z2S, fit.Z3S, fit.Z4S, fit.Z5S],
+				StructuredWorkout = JsonPath.Find(meta, "workoutId") is { ValueKind: not JsonValueKind.Null },
+			},
+			input.Rules);
 		return new ActivityRow
 		{
 			ActivityId = input.ActivityId,
 			StartTimeLocal = input.StartTimeLocal,
 			Date = DateOnly.FromDateTime(input.StartTimeLocal),
-			TypeKey = JsonPath.Text(JsonPath.Find(meta, "activityType", "typeKey")),
-			Name = JsonPath.Text(JsonPath.Find(meta, "activityName")),
-			DistanceM = Number(meta, "distance"),
-			DurationS = Number(meta, "duration"),
+			TypeKey = typeKey,
+			Name = name,
+			DistanceM = distance,
+			DurationS = duration,
 			MovingS = Number(meta, "movingDuration"),
-			ElevationGainM = Number(meta, "elevationGain"),
+			ElevationGainM = elevationGain,
 			AvgSpeedMps = Number(meta, "averageSpeed"),
 			TrainingLoad = Number(meta, "activityTrainingLoad"),
 			AerobicTe = Number(meta, "aerobicTrainingEffect"),
@@ -59,12 +77,17 @@ public static class ActivityProjector
 			Z3S = fit?.Z3S,
 			Z4S = fit?.Z4S,
 			Z5S = fit?.Z5S,
+			WorkoutType = classification.Type is { } type ? RunClassifier.WireName(type) : null,
+			WorkoutRule = classification.Rule,
 			FitSha256 = input.FitSha256,
 			FitVersion = input.FitVersion,
 			ProjectorVersion = Version,
 			Sets = Sets(meta),
 		};
 	}
+
+	// Garmin's parent type 1 is "running" (trail_running, treadmill_running, ...).
+	private static bool IsRun(JsonElement meta, string? typeKey) => typeKey == "running" || JsonPath.Integer(JsonPath.Find(meta, "activityType", "parentTypeId")) == 1;
 
 	private static decimal? Number(JsonElement meta, string name) => JsonPath.Number(JsonPath.Find(meta, name));
 

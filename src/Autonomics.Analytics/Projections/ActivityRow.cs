@@ -90,6 +90,12 @@ public sealed record ActivityRow
 	/// <summary>Gets the seconds in zone 5.</summary>
 	public int? Z5S { get; init; }
 
+	/// <summary>Gets the workout type (wire name, e.g. <c>longZ2</c>), or <see langword="null"/> when the activity is not a run.</summary>
+	public string? WorkoutType { get; init; }
+
+	/// <summary>Gets the name of the rule that gave <see cref="WorkoutType"/>, or <see langword="null"/> when none matched.</summary>
+	public string? WorkoutRule { get; init; }
+
 	/// <summary>Gets the sha256 of the zip the FIT values came from.</summary>
 	public string? FitSha256 { get; init; }
 

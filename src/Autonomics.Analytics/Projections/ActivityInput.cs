@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+
+using Autonomics.Models;
 
 namespace Autonomics.Analytics.Projections;
 
@@ -9,4 +12,5 @@ namespace Autonomics.Analytics.Projections;
 /// <param name="FitSha256">The sha256 of the zip the FIT values come from, or <see langword="null"/> without a stored file.</param>
 /// <param name="FitVersion">The version of the extraction rules that produced <paramref name="Fit"/>, or <see langword="null"/> without a stored file.</param>
 /// <param name="Fit">The FIT values, or <see langword="null"/> when there is no FIT file.</param>
-public sealed record ActivityInput(long ActivityId, DateTime StartTimeLocal, string Meta, string? FitSha256, int? FitVersion, FitValues? Fit);
+/// <param name="Rules">The ordered run-classification rules in force.</param>
+public sealed record ActivityInput(long ActivityId, DateTime StartTimeLocal, string Meta, string? FitSha256, int? FitVersion, FitValues? Fit, IReadOnlyList<RunClassificationRule> Rules);
