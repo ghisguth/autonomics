@@ -1,0 +1,2 @@
+90000000010 hr_source=Strap profile=7 z=26,1470,680,1046,0 decoupling=12.83 fastest1k=262.7 fastest5k=1541.2 avg_hr=137 avg_power=336 w_per_bpm=2.45
+90000000011 hr_source=Strap profile=7 z=594,0,0,0,0 decoupling= fastest1k= fastest5k= avg_hr=93 avg_power= w_per_bpm=
