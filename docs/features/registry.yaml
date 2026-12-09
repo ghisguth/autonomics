@@ -198,8 +198,14 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M0.5, M1.1]
-  notes: F-102. Every timestamped scale and tape reading (several per day; the POC kept the first row per day); MM/DD/YYYY
-    local dates, BOM, '--' as missing; upload endpoint stores the CSV verbatim then re-projects.
+  notes: 'F-102. Every timestamped scale and tape reading (several per day; the POC kept the first row per day); MM/DD/YYYY
+    local dates, BOM, ''--'' as missing; upload endpoint stores the CSV verbatim then re-projects. [2026-12-08 user] FitIndex
+    exports usually contain the WHOLE history, so uploads overlap: fitindex_uploads keeps every distinct file verbatim
+    (sha256 unique), and body_measurements dedupes on (kind, local measurement timestamp as written in the CSV; no time-zone
+    conversion in the key, so DST cannot split or merge readings) with a unique index; when several uploads hold the same
+    reading, the newest upload''s values win and upload_id points at it. Update DATA-MODEL.md and ANALYTICS.md with the
+    key. Decision for the user in the brief: a reading missing from the newest full export (deleted in FitIndex) - keep
+    it (union, recommended: a partial export cannot delete data) or drop it (newest export is the truth).'
 - id: M1.5
   milestone: M1
   title: FIT scalar extractor (Autonomics.Garmin)
