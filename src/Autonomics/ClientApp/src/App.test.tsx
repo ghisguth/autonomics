@@ -21,7 +21,7 @@ function renderAt(url: string) {
 
 describe("App", () => {
 	beforeEach(() => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(status)));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(String(input).endsWith("/api/status") ? JSON.stringify(status) : "[]"));
 	});
 	afterEach(() => vi.restoreAllMocks());
 
@@ -33,6 +33,15 @@ describe("App", () => {
 		expect(within(footer).getByText("reachable")).toBeInTheDocument();
 		expect(within(footer).getByText("not configured")).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
+	});
+
+	it("shows the sync status and the shell controls in the header", async () => {
+		renderAt("/autonomics/");
+
+		expect(await screen.findByText("No sync yet")).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith("/autonomics/api/sync/runs?limit=1", expect.anything());
+		expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
 	});
 
 	it("says when the API is unreachable", async () => {
