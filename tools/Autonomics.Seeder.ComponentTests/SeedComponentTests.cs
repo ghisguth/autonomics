@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
+using Autonomics.Testing;
+
 using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;

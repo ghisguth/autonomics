@@ -14,7 +14,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Npgsql" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
@@ -22,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Autonomics\Autonomics.csproj" />
     <ProjectReference Include="..\Autonomics.Storage\Autonomics.Storage.csproj" />
+    <ProjectReference Include="..\Autonomics.Testing\Autonomics.Testing.csproj" />
   </ItemGroup>
 
 </Project>

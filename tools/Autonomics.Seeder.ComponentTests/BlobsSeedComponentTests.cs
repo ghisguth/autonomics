@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 
+using Autonomics.Testing;
+
 using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;

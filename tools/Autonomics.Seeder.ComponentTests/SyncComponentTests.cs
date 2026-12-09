@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Autonomics.Testing;
+
 using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;

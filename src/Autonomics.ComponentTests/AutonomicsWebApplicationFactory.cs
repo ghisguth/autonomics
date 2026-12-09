@@ -13,8 +13,9 @@ using Microsoft.Extensions.Hosting;
 namespace Autonomics.ComponentTests;
 
 /// <summary>
-/// Boots the real app in-process. Connection strings get dummy values so the real storage registration runs; only the
-/// EF provider is swapped for EF in-memory, the Npgsql health checks are dropped, and hosted services are removed.
+/// Boots the real app in-process. Connection strings get dummy values so the real storage registration runs; the EF
+/// provider is swapped for EF in-memory (unless a real main connection string is given), the Npgsql health checks are
+/// dropped, and hosted services are removed.
 /// </summary>
 public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 {
@@ -26,6 +27,32 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 
 	private readonly string _webRoot = Path.Combine(Path.GetTempPath(), "autonomics-tests", $"wwwroot-{Guid.NewGuid():N}");
 	private readonly string _databaseName = $"autonomics-{Guid.NewGuid():N}";
+	private readonly string? _connectionString;
+	private readonly TimeProvider? _timeProvider;
+	private readonly bool _withoutDatabase;
+
+	/// <summary>Initializes a new instance of the <see cref="AutonomicsWebApplicationFactory"/> class over EF in-memory.</summary>
+	public AutonomicsWebApplicationFactory()
+	{
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="AutonomicsWebApplicationFactory"/> class over a real Postgres database.</summary>
+	/// <param name="connectionString">The connection string of the main database (migrated, from the shared fixture).</param>
+	/// <param name="timeProvider">The clock the app uses, or <see langword="null"/> for the system clock.</param>
+	public AutonomicsWebApplicationFactory(string connectionString, TimeProvider? timeProvider = null)
+	{
+		_connectionString = connectionString;
+		_timeProvider = timeProvider;
+	}
+
+	private AutonomicsWebApplicationFactory(bool withoutDatabase)
+	{
+		_withoutDatabase = withoutDatabase;
+	}
+
+	/// <summary>Creates a factory whose app has no main database registered, as when no connection string is configured.</summary>
+	/// <returns>The factory.</returns>
+	public static AutonomicsWebApplicationFactory WithoutDatabase() => new(withoutDatabase: true);
 
 	/// <inheritdoc />
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -40,7 +67,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		builder.UseWebRoot(_webRoot);
 
 		// UseSetting (not ConfigureAppConfiguration) so Program.cs sees the values while it registers services.
-		builder.UseSetting("ConnectionStrings:Postgres", "Host=unused.invalid;Database=autonomics");
+		builder.UseSetting("ConnectionStrings:Postgres", _connectionString ?? "Host=unused.invalid;Database=autonomics");
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
@@ -49,8 +76,24 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 
 		builder.ConfigureTestServices(services =>
 		{
-			ReplaceWithInMemory<AutonomicsDbContext>(services, _databaseName);
+			if (_connectionString is null)
+			{
+				ReplaceWithInMemory<AutonomicsDbContext>(services, _databaseName);
+			}
+
 			ReplaceWithInMemory<BlobDbContext>(services, _databaseName + "-blobs");
+			if (_timeProvider is not null)
+			{
+				services.RemoveAll<TimeProvider>();
+				services.AddSingleton(_timeProvider);
+			}
+
+			if (_withoutDatabase)
+			{
+				// What AddAutonomicsStorage leaves out when no connection string is configured.
+				services.RemoveAll<IDbContextFactory<AutonomicsDbContext>>();
+			}
+
 			services.RemoveAll<IHostedService>();
 			services.Configure<HealthCheckServiceOptions>(options =>
 			{

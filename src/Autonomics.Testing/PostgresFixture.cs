@@ -4,12 +4,10 @@ using Testcontainers.PostgreSql;
 
 using Xunit;
 
-[assembly: AssemblyFixture(typeof(Autonomics.Seeder.ComponentTests.PostgresFixture))]
-
-namespace Autonomics.Seeder.ComponentTests;
+namespace Autonomics.Testing;
 
 /// <summary>
-/// One real Postgres per test assembly. The <c>-- migrate:up</c> sections of <c>db/migrations</c> and
+/// One real Postgres per test assembly (the test assembly registers it with <c>[assembly: AssemblyFixture(typeof(PostgresFixture))]</c>). The <c>-- migrate:up</c> sections of <c>db/migrations</c> and
 /// <c>db/blobs/migrations</c> are applied once to two template databases; every test gets its own copies, so tests
 /// never share rows and never touch the local cluster.
 /// </summary>

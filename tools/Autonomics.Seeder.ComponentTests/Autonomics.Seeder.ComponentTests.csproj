@@ -17,13 +17,13 @@
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="NSubstitute" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Autonomics.Seeder\Autonomics.Seeder.csproj" />
     <ProjectReference Include="..\..\src\Autonomics.Console\Autonomics.Console.csproj" />
+    <ProjectReference Include="..\..\src\Autonomics.Testing\Autonomics.Testing.csproj" />
   </ItemGroup>
 
 </Project>
