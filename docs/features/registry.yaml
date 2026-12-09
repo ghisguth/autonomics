@@ -505,8 +505,9 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M2.5, M2.12]
-  notes: F-203. Endpoint list from GARMIN.md (export_garmin.py); against MockGarmin. [2026-12-09 depends] added M2.12;
-    removed M2.2
+  notes: 'F-203. Endpoint list from GARMIN.md (export_garmin.py); against MockGarmin. [2026-12-09 depends] added M2.12;
+    removed M2.2 [2026-12-09 note] MockGarmin split: Connect endpoints and FIT downloads from M2.12; tokens via M2.5 (which
+    reaches the SSO mock M2.13 through M2.3).'
   batch: B001
 - id: M2.7
   milestone: M2
