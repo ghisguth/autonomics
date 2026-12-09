@@ -37,3 +37,9 @@ export function formatInstant(instant: string | Date): string {
 	const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
 	return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} ${part("timeZoneName")}`;
 }
+
+/** A `YYYY-MM-DD` calendar day as `Thu, Oct 15`, read from its parts so the browser's zone never shifts it. */
+export function formatLocalDay(day: string): string {
+	const [year, month, date] = day.split("-").map(Number);
+	return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(Date.UTC(year, month - 1, date)));
+}
