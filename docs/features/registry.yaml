@@ -755,7 +755,9 @@ tasks:
     blocked] Two decisions in docs/features/briefs/M0.17.md: (1) keep altitude/ascent/descent in the committed sample
     run (A, recommended) or invalidate them (B); (2) scrub FIT by a keep-list of training fields (A, recommended) or the
     row denylist (B). [2026-12-09 ready] user answered on 2026-12-09: D1 A keep altitude/ascent/descent, D2 A keep-list
-    scrub; answers in the brief Decisions section'
+    scrub; answers in the brief Decisions section [2026-12-09 note] [2026-12-09 user] D1 A: keep altitude, ascent, descent
+    (no position survives; revisit only if the repo may go public). D2 A: keep-list scrub of training fields, not the
+    denylist.'
   batch: B001
 - id: M1.19
   milestone: M1
