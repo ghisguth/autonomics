@@ -203,6 +203,15 @@ class SamplesTest(CtxCase):
         for key in ("startLatitude", "endLongitude", "lat", "LON", "lng"):
             self.assert_flagged({key: 52.5}, "gps", "52.5")
 
+    def test_gps_text_fails(self):
+        self.assert_flagged({"startLatitude": "52.5"}, "gps", "52.5")
+
+    def test_a_key_that_is_a_name_is_not_shown_in_the_path(self):
+        found = self.findings_of({REAL_NAME: {"deviceId": int(REAL_ID)}})
+        self.assertEqual(len(found), 1)
+        self.assertNotIn(REAL_NAME, found[0][4] + found[0][2])
+        self.assertIn("<key>.deviceId", found[0][4])
+
     def test_name_key_fails(self):
         for key in ("ownerFullName", "displayName", "locationName", "postalCode", "deviceName", "description"):
             self.assert_flagged({"a": {key: REAL_NAME}}, "name", REAL_NAME)

@@ -16,6 +16,7 @@ RUN = "71234" + "56783"
 STRENGTH = "71234" + "56784"
 OLD_RUN = "71234" + "56785"
 GPX_RUN = "71234" + "56786"
+MIXED_RUN = "71234" + "56787"
 SERIAL = "55501" + "23456"
 STAMP = 1767225600000
 SLEEP_ID = str(STAMP)
@@ -70,6 +71,8 @@ def build(root):
     write(root, "garmin/metrics/personal_records.json", [{"activityId": int(RUN), "id": 1234567, "typeId": 3}])
     run = {"avgPower": 250.0, "distance": 6000.0}
     activities = (
+        (MIXED_RUN, "running", "2026-01-02 09:30:00", {"avgPower": 250.0, "distance": 7777.0},
+         ("g_ACTIVITY.fit", "g_UNKNOWN.gpx")),
         (RUN, "running", "2026-01-02 08:00:00", run, ("a_ACTIVITY.fit",)),
         (STRENGTH, "strength_training", "2026-01-01 08:00:00", {"summarizedExerciseSets": [{"sets": 3}]},
          ("b_ACTIVITY.fit",)),
@@ -155,6 +158,7 @@ class SelectionTest(SamplesCase):
         run = next(f for f in metas if "running" in self.outputs()[f].decode())
         self.assertIn("avgPower", self.outputs()[run].decode())
         self.assertIn("6000", self.outputs()[run].decode())
+        self.assertNotIn("7777", self.text())
 
     def test_stdout_lists_day_counts_and_synthetic_activity_ids(self):
         lines = "\n".join(self.run_samples())
@@ -224,6 +228,17 @@ class ScrubTest(SamplesCase):
         self.assertEqual(sleep["sleepLevels"], [[STAMP, 3], [STAMP + 60000, 2]])
         self.assertNotEqual(sleep["dailySleepDTO"]["id"], STAMP)
         self.assertEqual(len(str(sleep["dailySleepDTO"]["id"])), len(SLEEP_ID))
+
+    def test_files_are_written_with_four_space_indent_and_a_trailing_newline(self):
+        self.run_samples()
+        text = self.outputs()["garmin/metrics/user_profile.json"].decode("utf-8")
+        self.assertTrue(text.startswith('{\n    "id": 90'), text[:20])
+        self.assertTrue(text.endswith('\n    }\n}\n'), text[-12:])
+
+    def test_a_serial_too_short_for_a_synthetic_id_is_refused(self):
+        write(self.source, "garmin/metrics/devices.json", [{"serialNumber": "1234"}])
+        with self.assertRaises(data_archive.RefusedError):
+            self.run_samples()
 
     def test_output_passes_the_check_and_two_runs_are_byte_identical(self):
         self.run_samples()
