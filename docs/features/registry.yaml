@@ -751,7 +751,7 @@ tasks:
   title: Scrubbed FIT samples and a FIT scan in the samples check
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.8]
   notes: 'F-006, split from M0.8 (see docs/features/briefs/M0.8.md "Proposed split"): samples.py adds scrubbed <synthetic
     id>.zip FIT files for the M0.8 activities via a stdlib FIT walker (positions, serials, ANT ids, strings set to invalid
@@ -764,6 +764,8 @@ tasks:
     (no position survives; revisit only if the repo may go public). D2 A: keep-list scrub of training fields, not the
     denylist.'
   batch: B001
+  startedAt: 2026-12-09T08:18-08:00
+  brief: docs/features/briefs/M0.17.md
 - id: M1.19
   milestone: M1
   title: 'Seeder: db-sync and seed carry app_settings and hr_zone_profiles'
