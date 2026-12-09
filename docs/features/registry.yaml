@@ -308,7 +308,7 @@ tasks:
   title: FIT scalar extractor (Autonomics.Garmin)
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.6, M1.2, M0.17]
   notes: 'F-103. From the FIT blob: HR zones against the zone profile, aerobic decoupling, strap vs optical HR, fastest
     1 km / 5 km, power, W/bpm, strength sets. Golden tests on resources/samples FIT files. [2026-12-09 depends] added
@@ -317,6 +317,10 @@ tasks:
   startedAt: 2026-12-09T10:09-08:00
   brief: docs/features/briefs/M1.5.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T10:25-08:00
+  report: docs/features/reports/M1.5.md
+  commits: [321f0a1d, 279c856e, f70d46a8, 7a221834, 44c3e9f0, 2526b507, ac4c38b6, efd653b2, 1513e9cd]
+  falsifierGoSha: ad8e30c7
 - id: M1.6
   milestone: M1
   title: activities and strength_sets projections
