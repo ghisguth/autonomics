@@ -641,6 +641,11 @@ dotnet_diagnostic.VSTHRD002.severity = error
 # Not working with xUnit dependency injection.
 dotnet_diagnostic.xUnit1041.severity = none
 
+[src/Autonomics.Storage/Entities/**.cs]
+
+# CA1819: an entity maps a Postgres text[] column to string[]; Npgsql maps no read-only collection interface.
+dotnet_diagnostic.CA1819.severity = none
+
 [{tools/Autonomics.Seeder*/**.cs,src/Autonomics.Testing/PostgresFixture.cs}]
 
 # CA2100: SQL built from strings. The seeder's SQL is assembled from compile-time table definitions (fixed table and

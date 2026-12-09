@@ -38,6 +38,9 @@ public sealed class AutonomicsDbContext : DbContext
 	/// <summary>Gets the versioned HR zone profiles.</summary>
 	public DbSet<HrZoneProfileEntity> HrZoneProfiles => Set<HrZoneProfileEntity>();
 
+	/// <summary>Gets the projected daily wellness rows.</summary>
+	public DbSet<DailyWellnessEntity> DailyWellness => Set<DailyWellnessEntity>();
+
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -118,5 +121,52 @@ public sealed class AutonomicsDbContext : DbContext
 		zones.Property(e => e.Z5Floor).HasColumnName("z5_floor");
 		zones.Property(e => e.Method).HasColumnName("method");
 		zones.Property(e => e.Note).HasColumnName("note");
+
+		var wellness = modelBuilder.Entity<DailyWellnessEntity>();
+		wellness.ToTable("daily_wellness");
+		wellness.HasKey(e => e.Date);
+		wellness.Property(e => e.Date).HasColumnName("date").ValueGeneratedNever();
+		wellness.Property(e => e.BpSystolic).HasColumnName("bp_systolic");
+		wellness.Property(e => e.BpDiastolic).HasColumnName("bp_diastolic");
+		wellness.Property(e => e.RestingHrBpm).HasColumnName("resting_hr_bpm");
+		wellness.Property(e => e.MaxHrBpm).HasColumnName("max_hr_bpm");
+		wellness.Property(e => e.Spo2AvgPercent).HasColumnName("spo2_avg_percent").HasColumnType("numeric");
+		wellness.Property(e => e.Spo2LowestPercent).HasColumnName("spo2_lowest_percent");
+		wellness.Property(e => e.Spo2SleepAvgPercent).HasColumnName("spo2_sleep_avg_percent").HasColumnType("numeric");
+		wellness.Property(e => e.RespirationWakingAvg).HasColumnName("respiration_waking_avg").HasColumnType("numeric");
+		wellness.Property(e => e.RespirationSleepAvg).HasColumnName("respiration_sleep_avg").HasColumnType("numeric");
+		wellness.Property(e => e.ReadinessScore).HasColumnName("readiness_score");
+		wellness.Property(e => e.RecoveryTimeH).HasColumnName("recovery_time_h").HasColumnType("numeric(4,1)");
+		wellness.Property(e => e.HrvLastNightMs).HasColumnName("hrv_last_night_ms");
+		wellness.Property(e => e.Hrv7dAvgMs).HasColumnName("hrv_7d_avg_ms");
+		wellness.Property(e => e.HrvStatus).HasColumnName("hrv_status");
+		wellness.Property(e => e.SleepScore).HasColumnName("sleep_score");
+		wellness.Property(e => e.SleepS).HasColumnName("sleep_s");
+		wellness.Property(e => e.SleepDeepPercent).HasColumnName("sleep_deep_percent");
+		wellness.Property(e => e.SleepRemPercent).HasColumnName("sleep_rem_percent");
+		wellness.Property(e => e.SleepStressAvg).HasColumnName("sleep_stress_avg").HasColumnType("numeric");
+		wellness.Property(e => e.StressAvg).HasColumnName("stress_avg");
+		wellness.Property(e => e.BodyBatteryCharged).HasColumnName("body_battery_charged");
+		wellness.Property(e => e.BodyBatteryDrained).HasColumnName("body_battery_drained");
+		wellness.Property(e => e.Vo2Max).HasColumnName("vo2_max").HasColumnType("numeric(4,1)");
+		wellness.Property(e => e.FitnessAge).HasColumnName("fitness_age").HasColumnType("numeric(4,1)");
+		wellness.Property(e => e.HeatAcclimationPercent).HasColumnName("heat_acclimation_percent");
+		wellness.Property(e => e.AltitudeAcclimationPercent).HasColumnName("altitude_acclimation_percent");
+		wellness.Property(e => e.LoadAerobicLow).HasColumnName("load_aerobic_low").HasColumnType("numeric");
+		wellness.Property(e => e.LoadAerobicHigh).HasColumnName("load_aerobic_high").HasColumnType("numeric");
+		wellness.Property(e => e.LoadAnaerobic).HasColumnName("load_anaerobic").HasColumnType("numeric");
+		wellness.Property(e => e.Acwr).HasColumnName("acwr").HasColumnType("numeric");
+		wellness.Property(e => e.TrainingStatus).HasColumnName("training_status");
+		wellness.Property(e => e.FitnessTrend).HasColumnName("fitness_trend");
+		wellness.Property(e => e.TrainingDeviceId).HasColumnName("training_device_id");
+		wellness.Property(e => e.Steps).HasColumnName("steps");
+		wellness.Property(e => e.VigorousMinutes).HasColumnName("vigorous_minutes");
+		wellness.Property(e => e.ActiveKcal).HasColumnName("active_kcal").HasColumnType("numeric");
+		wellness.Property(e => e.BmrKcal).HasColumnName("bmr_kcal").HasColumnType("numeric");
+		wellness.Property(e => e.HydrationMl).HasColumnName("hydration_ml").HasColumnType("numeric");
+		wellness.Property(e => e.SweatLossMl).HasColumnName("sweat_loss_ml").HasColumnType("numeric");
+		wellness.Property(e => e.SourceEndpoints).HasColumnName("source_endpoints");
+		wellness.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
+		wellness.Property(e => e.ProjectedAt).HasColumnName("projected_at");
 	}
 }
