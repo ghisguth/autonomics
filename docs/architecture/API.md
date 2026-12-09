@@ -1,0 +1,68 @@
+# Autonomics — REST API Contract
+
+All routes live under the path base **`/autonomics`** (the app strips it itself; Traefik forwards the full path). JSON
+uses camelCase, enums as strings, dates as `YYYY-MM-DD` (local calendar days), instants as ISO 8601 UTC. The live
+OpenAPI document is at `/autonomics/openapi/v1.json`, browsable with Scalar at `/autonomics/swagger`.
+
+Status of each route: **exists** (bootstrap stub or real) or **planned** (milestone).
+
+## 1. Access rules
+- **SPA routes** (everything under `/api/` except `/api/internal/`) are open on the LAN: the SPA cannot hold a secret,
+  and the deployment is LAN-only. They include the mutating user actions (Sync now, login/MFA, uploads, settings).
+- **Internal routes** (`/api/internal/**`) require the header `X-Autonomics-Token` equal to `ApiToken:Token`
+  (`ApiTokenMiddleware`, ordinal comparison, `401` on mismatch). When the token is unset the middleware lets requests
+  through in Development and **rejects them in Production**. Only the CronJobs call these routes.
+- Errors are RFC 7807 `application/problem+json` with a stable `type` per error kind.
+
+## 2. Operations — exists
+| Method | Route | Purpose |
+| :-- | :-- | :-- |
+| GET | `/livez` | process alive (no dependencies) |
+| GET | `/readyz` | both databases reachable |
+| GET | `/health` | JSON detail of every check |
+| GET | `/openapi/v1.json`, `/swagger` | API description, Scalar UI |
+
+## 3. Status and sync
+| Method | Route | Status | Purpose |
+| :-- | :-- | :-- | :-- |
+| GET | `/api/status` | exists | app name, version, environment, UTC time, database reachability (`StatusResponse`) |
+| POST | `/api/internal/sync/garmin` | exists (stub) | CronJob entry: today logs and records a `sync_runs` row with status `stub`; M2: runs the sync, `202` with the run id |
+| GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`) |
+| GET | `/api/sync/status` | planned M1 (stub) / M2 | auth status, last successful sync, next scheduled run — drives the banner |
+| POST | `/api/sync/garmin` | planned M2 | "Sync now" from the SPA (`trigger = manual`); `409` while a sync runs, `423` when auth is not `Connected` |
+
+## 4. Garmin authentication — planned M2
+| Method | Route | Purpose |
+| :-- | :-- | :-- |
+| POST | `/api/auth/garmin/login` | body `{ password }` (the e-mail comes from the `garmin-identity` Secret); returns `{ status: "Connected" }` or `{ mfaRequired: true, challengeId }`. The password is used once and never stored or logged |
+| POST | `/api/auth/garmin/mfa` | body `{ challengeId, code }`; completes OAuth1 → OAuth2, stores encrypted tokens, sets `Connected`, starts a catch-up sync |
+
+## 5. Data input — planned
+| Method | Route | Milestone | Purpose |
+| :-- | :-- | :-- | :-- |
+| POST | `/api/fitindex/uploads` | M1 | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
+| POST | `/api/reprocess` | M1 (daily, body) / M2 (activities from blobs) | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+
+## 6. Read models — planned M1
+| Method | Route | Purpose |
+| :-- | :-- | :-- |
+| GET | `/api/throttle?date=` | today's (or a date's) Condition Green/Red, directive, per-signal breakdown |
+| GET | `/api/throttle/history?from=&to=` | the daily Green/Red strip with the signals behind each day |
+| GET | `/api/summary?from=&to=` | executive key numbers for a range |
+| GET | `/api/weekly?from=&to=` | weekly rollups (Monday weeks) |
+| GET | `/api/runs/comparisons?from=&to=` | like-for-like tables per workout type |
+| GET | `/api/strength?from=&to=` | sessions with tonnage, per-routine exercise max-weight matrix with deltas |
+| GET | `/api/wellness?from=&to=&metrics=` | daily series for charts and tables |
+| GET | `/api/body?from=&to=` | scale and tape readings |
+| GET, PUT | `/api/settings` | throttle rules, run classification rules, targets |
+| GET, POST | `/api/settings/hr-zones` | zone profile history; POST appends a new profile (history is never rewritten) |
+
+## 7. Contract rules
+1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
+   type or meaning) is a contract change named in the task's brief.
+2. **`wireContract.json`** (in the SPA source) lists every wire enum and its values; a C# unit test reflects the enums
+   and a vitest test checks the TypeScript side against the same file (task M1 "wire contract lock").
+3. Golden payload snapshots for the read models arrive in M3 (`BaselineFile.Verify`).
+4. Read endpoints never call Garmin; mutating SPA routes are idempotent where they can be (uploads by sha256, settings
+   by full replacement).
+5. Missing data is `null` with the reason available (`"noData"`, `"notSynced"`), never `0`.
