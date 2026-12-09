@@ -131,12 +131,75 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		(await RowCountsAsync(connection)).ShouldBe([0, 0, 0, 0]);
 	}
 
+	[Fact]
+	public async Task DryRunOnASeededDatabaseShouldReportTheUpdatesAndChangeNothingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		var before = await FetchedAtAsync(connection);
+		_time.Advance(TimeSpan.FromHours(3));
+		_archive.Write("garmin/metrics/sleep/2026-01-01.json", """{"score": 81, "stages": [1, 2, 3]}""");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, "--dry-run");
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 2, 3]);
+		(await FetchedAtAsync(connection)).ShouldBe(before);
+		(await QueryAsync(connection, "select payload::text from garmin_daily_raw where endpoint = 'sleep' and date = '2026-01-01'"))[0][0].ShouldBe("""{"score": 80, "stages": [1, 2, 3]}""");
+	}
+
+	[Fact]
+	public async Task SeedShouldUpdateAnActivityWhoseZipChangedUnderAnUnchangedSummaryAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		_time.Advance(TimeSpan.FromHours(3));
+		_archive.WriteBytes("garmin/activities/42.zip", [0x50, 0x4B, 0x03, 0x04, 9, 9, 9]);
+		_archive.WriteBytes("garmin/activities/43.zip", [0x50, 0x4B, 0x03, 0x04, 7]);
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_activity_raw").ShouldBe([2, 0, 2, 0, 2]);
+		var rows = await QueryAsync(connection, "select fit_sha256 from garmin_activity_raw order by activity_id");
+		rows[0][0].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/42.zip"))));
+		rows[1][0].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/43.zip"))));
+	}
+
+	[Fact]
+	public async Task SeedShouldStoreTwoCsvFilesWithIdenticalBytesOnceAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		_archive.WriteBytes("fitindex/invented-copy-of-scale.csv", _archive.ReadBytes("fitindex/invented-scale-export.csv"));
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 2]);
+		(await RowCountsAsync(connection)).ShouldBe([3, 2, 2, 2]);
+	}
+
 	[Theory]
-	[InlineData("garmin/metrics/bogus/2026-01-01.json", "{}")]
-	[InlineData("garmin/metrics/sleep/not-a-date.json", "{}")]
-	[InlineData("garmin/activities/44_meta.json", """{"activityId": 45, "startTimeLocal": "2026-01-06 18:00:00"}""")]
-	[InlineData("fitindex/invented-unknown.csv", "Nope,Header\n1,2\n")]
-	public async Task SeedShouldRefuseAnInvalidArchiveWithNothingWrittenAsync(string badFile, string content)
+	[InlineData("garmin/metrics/bogus/2026-01-01.json", "{}", "garmin/metrics/bogus")]
+	[InlineData("garmin/metrics/sleep/not-a-date.json", "{}", "garmin/metrics/sleep/not-a-date.json")]
+	[InlineData("garmin/activities/44_meta.json", """{"activityId": 45, "startTimeLocal": "2026-01-06 18:00:00"}""", "garmin/activities/44_meta.json")]
+	[InlineData("garmin/activities/44_meta.json", """{"activityId": 44, "startTimeLocal": "06/01/2026"}""", "garmin/activities/44_meta.json")]
+	[InlineData("fitindex/invented-unknown.csv", "Nope,Header\n1,2\n", "fitindex/(name withheld)")]
+	[InlineData("garmin/metrics/hrv/2026-01-09.json", """{"truncated": """, "garmin/metrics/hrv/2026-01-09.json is not valid UTF-8 JSON")]
+	[InlineData("garmin/metrics/hrv/2026-01-09.json", """{"text": "a\u0000b"}""", "garmin/metrics/hrv/2026-01-09.json holds a \\u0000 escape")]
+	public async Task SeedShouldRefuseAnInvalidArchiveWithNothingWrittenAsync(string badFile, string content, string expectedMessage)
 	{
 		// Arrange
 		_archive.WithValidContent();
@@ -148,7 +211,28 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain(expectedMessage);
+		run.Output.ShouldContain("Nothing was written.");
 		run.Output.ShouldNotContain("invented-unknown");
+		(await RowCountsAsync(connection)).ShouldBe([0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public async Task SeedShouldRefuseACsvThatIsNotUtf8WithoutNamingItAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		_archive.WriteBytes("fitindex/invented-latin1.csv", [.. "Time of Measurement,Weight(kg)\n"u8, 0xE9, 0xFF]);
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain("fitindex/(name withheld) is not valid UTF-8");
+		run.Output.ShouldContain("Nothing was written.");
+		run.Output.ShouldNotContain("invented-latin1");
 		(await RowCountsAsync(connection)).ShouldBe([0, 0, 0, 0]);
 	}
 
