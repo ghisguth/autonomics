@@ -388,3 +388,45 @@ tasks:
   status: ready
   depends_on: [M2.8, M2.9, M2.10]
   notes: Needs the user's go-ahead and the user's own Garmin login. Evidence for the M2 exit in the report.
+- id: M3.1
+  milestone: M3
+  title: Strictness profile full and C# new-tests-fail-at-base
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: [M2.11]
+  notes: F-301. tools/check.toml profile = full; check.py runs new C# tests at BASE (xunit MTP method filter); arg-process
+    rules apply (red proof, DECISIONS.md entry).
+- id: M3.2
+  milestone: M3
+  title: Component tests for every endpoint
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M2.8, M2.10]
+  notes: F-302.
+- id: M3.3
+  milestone: M3
+  title: API golden snapshots
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M3.2]
+  notes: F-302. Autonomics.Testing BaselineFile.
+- id: M3.4
+  milestone: M3
+  title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M3.2]
+  notes: F-302. capture -> mutate -> verify -> restore contract (csharp-testing skill).
+- id: M3.5
+  milestone: M3
+  title: OTEL sync metrics, Grafana dashboard and alerts
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: [M2.7]
+  notes: 'F-303. Alerts: auth expired, no successful sync in N hours, backup missing; a drill fires one. Decision for
+    the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today).'
