@@ -147,12 +147,15 @@ class Clr:
     """ANSI codes; empty strings while colors are off."""
 
     RED = GRN = YEL = CYN = DIM = BLD = RST = ""
+    MAG = BLU = BRED = BGRN = BYEL = BBLU = BMAG = BCYN = BYIT = HBLU = ""
 
 
 def configure_colors(on):
     """Turn the color codes on or off."""
     codes = {"RED": "\033[31m", "GRN": "\033[32m", "YEL": "\033[33m", "CYN": "\033[36m", "DIM": "\033[2m",
-             "BLD": "\033[1m", "RST": "\033[0m"}
+             "BLD": "\033[1m", "RST": "\033[0m", "MAG": "\033[35m", "BLU": "\033[34m", "BRED": "\033[1;31m",
+             "BGRN": "\033[1;32m", "BYEL": "\033[1;33m", "BBLU": "\033[1;34m", "BMAG": "\033[1;35m",
+             "BCYN": "\033[1;36m", "BYIT": "\033[1;3;33m", "HBLU": "\033[94m"}
     for name, code in codes.items():
         setattr(Clr, name, code if on else "")
 

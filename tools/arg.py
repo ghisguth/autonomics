@@ -27,12 +27,14 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
 A dependency that is done or cancelled no longer holds a task back.
 
 Write commands commit only the files they own (`git commit --only`), with `task(<ID>): ...` or `batch(<B>): ...`.
-The registry's leading comment block is kept on every save. Colors only on a terminal with NO_COLOR unset.
+The registry's leading comment block is kept on every save. Colors only on a terminal with NO_COLOR unset;
+--color[=always|never|auto] and --no-color decide otherwise, anywhere on the command line.
 """
 import argparse
 import datetime
 import os
 import re
+import shutil
 import sys
 import textwrap
 
@@ -58,6 +60,10 @@ BATCHES = "docs/features/batches"
 MILESTONE_ID = re.compile(r"^M\d+$")
 BATCH_ID = re.compile(r"^B\d{3}$")
 VERDICT_LINE = re.compile(r"^#.*—\s*(%s)\s*$" % "|".join(VERDICTS), re.MULTILINE)
+COLOR_ON = ("always", "force", "yes", "1")
+COLOR_OFF = ("never", "no", "0")
+COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), --no-color; auto is a terminal with "
+              "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 
 
@@ -294,6 +300,56 @@ def cmd_check(repo, _args):
     return 0
 
 
+# ---------------------------------------------------------------- terminal
+
+
+def terminal_width(default=120):
+    """Columns of the terminal: COLUMNS, then /dev/tty, then the standard library's guess, else the default."""
+    columns = os.environ.get("COLUMNS")
+    if columns:
+        try:
+            return int(columns)
+        except ValueError:
+            pass
+    try:
+        with open("/dev/tty", encoding="utf-8") as tty:
+            return os.get_terminal_size(tty.fileno()).columns
+    except OSError:
+        pass
+    try:
+        return shutil.get_terminal_size((default, 24)).columns
+    except (ValueError, OSError):
+        return default
+
+
+def parse_color_choice(argv):
+    """(choice, the rest of argv): --color[=X], --color X, --no-color are taken out wherever they stand."""
+    choice, rest, i = "auto", [], 0
+    while i < len(argv):
+        word = argv[i]
+        if word == "--color":
+            nxt = argv[i + 1] if i + 1 < len(argv) else ""
+            takes = nxt in ("always", "never", "auto")
+            choice = nxt if takes else "always"
+            i += takes
+        elif word.startswith("--color="):
+            choice = word.split("=", 1)[1].lower()
+        elif word == "--no-color":
+            choice = "never"
+        else:
+            rest.append(word)
+        i += 1
+    return choice, rest
+
+
+def apply_color(choice):
+    """Set the shared color codes: always and never are absolute; anything else asks the terminal and NO_COLOR."""
+    if choice in COLOR_ON or choice in COLOR_OFF:
+        check.configure_colors(choice in COLOR_ON)
+    else:
+        check.setup_colors(sys.stdout, os.environ)
+
+
 # ---------------------------------------------------------------- read commands
 
 
@@ -304,8 +360,9 @@ def status_word(status):
     return paint(color, "%-11s" % status)
 
 
-def task_line(task, width=check.WIDTH):
-    """One line per task: id, status, tier, kind, title (clipped to the width)."""
+def task_line(task):
+    """One line per task: id, status, tier, kind, title (clipped to the terminal width)."""
+    width = terminal_width()
     fields = (task["id"], task.get("status"), task.get("tier"), task.get("kind"))
     title = check.clip(str(task.get("title") or ""), max(20, width - len("  %-6s %-11s %-2s %-9s " % fields)))
     return "  %-6s %s %-2s %-9s " % (fields[0], status_word(fields[1]), fields[2], fields[3]) + title
@@ -319,7 +376,7 @@ def counts(tasks):
 
 def exit_lines(milestone, indent):
     """A milestone's exit condition, wrapped to the output width."""
-    return "\n".join(textwrap.wrap("exit: %s" % milestone.get("exit", ""), check.WIDTH, initial_indent=indent,
+    return "\n".join(textwrap.wrap("exit: %s" % milestone.get("exit", ""), terminal_width(), initial_indent=indent,
                                     subsequent_indent=indent + "      "))
 
 
@@ -506,7 +563,7 @@ def task_runbook(repo, tasks):
               ("END", False, "make end-task ID=%s" % ids, "report first: %s" % report_path(first["id"]))]
     head = ["NEXT  %s  [%s %s]  %s" % (paint(Clr.YEL, ids), tier, first.get("kind"), first.get("title"))]
     if first.get("notes"):
-        head += textwrap.wrap("notes " + " ".join(str(first["notes"]).split()), check.WIDTH - 6,
+        head += textwrap.wrap("notes " + " ".join(str(first["notes"]).split()), terminal_width() - 6,
                               subsequent_indent="      ")[:4]
     return head + [""] + runbook(stages)
 
@@ -1036,7 +1093,7 @@ def cmd_batch_end(repo, args):
 
 def build_parser():
     """The command line."""
-    parser = argparse.ArgumentParser(prog="arg.py", description="The Autonomics registry tool.")
+    parser = argparse.ArgumentParser(prog="arg.py", description="The Autonomics registry tool.", epilog=COLOR_HELP)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("next", "order", "check"):
         sub.add_parser(name)
@@ -1093,8 +1150,9 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
 
 def main(argv=None):
     """Entry point: dispatch the command and map errors to exit codes."""
-    args = build_parser().parse_args(argv)
-    check.setup_colors(sys.stdout, os.environ)
+    choice, rest = parse_color_choice(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(rest)
+    apply_color(choice)
     try:
         repo = check.git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip()
         return COMMANDS[args.command](repo, args)

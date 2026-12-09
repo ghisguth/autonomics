@@ -3,6 +3,7 @@ import contextlib
 import io
 import os
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -40,6 +41,10 @@ class ArgCase(RepoCase):
 
     def setUp(self):
         super().setUp()
+        env = mock.patch.dict(os.environ, {"COLUMNS": "80"})  # tests never read the real terminal
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(check.configure_colors, False)  # --color always turns the shared codes on
         self.write(check.REGISTRY, HEADER + yaml.safe_dump(REGISTRY, sort_keys=False))
         self.write("Makefile", "check:\n\t@true\n")
         self.commit("docs: registry")
@@ -143,6 +148,56 @@ class ReadCommandsTest(ArgCase):
         self.assertIn("1. BRIEF        [x]", out)
         self.assertIn("make start-task ID=M0.2", out)
         self.assertIn("<- YOU ARE HERE", out.split("2. START")[1].splitlines()[0])
+
+
+class ColorAndWidthTest(ArgCase):
+    def test_parse_color_choice_strips_the_flags_wherever_they_are(self):
+        cases = [(["status"], "auto", ["status"]), (["--color", "status"], "always", ["status"]),
+                 (["status", "--color", "never"], "never", ["status"]),
+                 (["--color=NEVER", "status"], "never", ["status"]),
+                 (["--no-color", "show", "M0.2"], "never", ["show", "M0.2"]),
+                 (["--color", "always", "--no-color", "order"], "never", ["order"])]
+        for argv, choice, rest in cases:
+            self.assertEqual(arg.parse_color_choice(argv), (choice, rest), argv)
+
+    def test_color_choice_decides_whatever_the_environment_says(self):
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            self.assertIn("\x1b[", self.ok("--color", "always", "status"))
+            self.assertIn("\x1b[", self.ok("status", "--color=always"))
+            self.assertNotIn("\x1b[", self.ok("status"))  # auto: NO_COLOR, and not a terminal either
+        self.assertNotIn("\x1b[", self.ok("--no-color", "status"))
+        self.assertNotIn("\x1b[", self.ok("--color=never", "status"))
+        self.assertNotIn("\x1b[", self.ok("status"))  # auto, and the output is not a terminal
+
+    def test_the_palette_has_the_f428_codes(self):
+        check.configure_colors(True)
+        self.assertEqual((check.Clr.BYIT, check.Clr.BYEL, check.Clr.HBLU), ("\033[1;3;33m", "\033[1;33m", "\033[94m"))
+        check.configure_colors(False)
+        self.assertEqual((check.Clr.BYIT, check.Clr.BYEL, check.Clr.HBLU), ("", "", ""))
+
+    def test_terminal_width_asks_columns_then_the_terminal_then_the_default(self):
+        self.assertEqual(arg.terminal_width(), 80)
+        with mock.patch.dict(os.environ, {"COLUMNS": "nope"}), mock.patch("builtins.open", side_effect=OSError), \
+                mock.patch.object(arg.shutil, "get_terminal_size", return_value=os.terminal_size((91, 24))):
+            self.assertEqual(arg.terminal_width(), 91)
+        with mock.patch.dict(os.environ, {"COLUMNS": ""}), mock.patch("builtins.open", side_effect=OSError), \
+                mock.patch.object(arg.shutil, "get_terminal_size", side_effect=ValueError):
+            self.assertEqual(arg.terminal_width(), 120)
+
+    def test_status_rows_follow_the_terminal_width(self):
+        reg = self.reg()
+        reg["tasks"][1]["title"] = "a title that goes on " * 8
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        for columns in ("60", "100"):
+            with mock.patch.dict(os.environ, {"COLUMNS": columns}):
+                lines = self.ok("status").splitlines()
+                self.assertLessEqual(max(len(line) for line in lines), int(columns), columns)
+
+    def test_help_names_the_color_options(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()) as out:
+            arg.main(["--help"])
+        self.assertIn("--color", out.getvalue())
+        self.assertIn("--no-color", out.getvalue())
 
 
 class SimpleWritesTest(ArgCase):
