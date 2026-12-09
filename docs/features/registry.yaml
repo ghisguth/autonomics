@@ -36,7 +36,7 @@ batches:
   milestone: M0
   status: open
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
-  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12]
+  tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -501,4 +501,17 @@ tasks:
     and the Seeder''s counted progress bars, burying the summary in gate logs. Done when: make test prints only the runner''s
     per-assembly lines and summary (logging providers cleared or set to Warning in the test factories/hosts; the Seeder
     console writes to a test console); no assertion weakened; the Seeder''s own stdout contract unchanged outside tests.'
+  batch: B001
+- id: M0.13
+  milestone: M0
+  title: Unknown /api routes return 404, not the SPA's index.html
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Seen 2026-12-08: GET https://localhost/autonomics/api/nope -> 200 text/html (src/Autonomics/Program.cs:86 MapFallbackToFile
+    catches /api/**; a LetUsCook AUDIT-V2 defect copied over). Map /api/{**slug} (and /api/internal/**) to 404 ProblemDetails
+    before the SPA fallback. Done when: a component test asserts 404 + JSON for GET /autonomics/api/nope and /api/nope,
+    the SPA routes (/autonomics/, /autonomics/some/client/route) still return index.html, and the internal token guard
+    still answers 401 first.'
   batch: B001
