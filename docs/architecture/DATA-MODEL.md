@@ -50,7 +50,7 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | :-- | :-- | :-- |
 | `id` | `bigserial` | PK |
 | `kind` | `text` | `scale` or `tape`, detected from the header |
-| `filename` | `text` | as uploaded (no path) |
+| `filename` | `text` | neutral name `<kind>-<first 12 hex of sha256>.csv`, never the uploaded name (it carries a real name) |
 | `raw_csv` | `text` | verbatim, including the UTF-8 BOM if present |
 | `sha256` | `text` | unique: re-uploading the same file is a no-op |
 | `uploaded_at` | `timestamptz` | |

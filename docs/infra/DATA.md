@@ -17,13 +17,21 @@
 ../FitnessHealth/data ──make data-import FROM=…──▶ data/ ──make db-seed / blob-seed──▶ Postgres (local or prod)
 ../FitnessHealth/data ◀─make data-export TO=…──── data/ ◀─make db-sync / blob-sync─── Postgres
 ```
-- `make data-import FROM=../FitnessHealth/data` — copy the source files into `data/` (once; refuses to overwrite a
-  non-empty `data/` without `FORCE=1`), printing counts per kind.
+- `make data-import FROM=../FitnessHealth/data` — copy the source files into `data/` (once), printing counts per kind
+  (`tools/data_archive.py`). A non-empty `data/` (ignoring `.DS_Store`) is refused (exit 2) without `FORCE=1`; `FORCE=1`
+  overlays, deletes nothing and prints how many files in `data/` no longer exist in the source. Import writes
+  `data/.import-manifest.json`, the sha256 of every file it copied.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads
   and FitIndex CSVs / FIT zips, with counted progress and a before/after table per table. Idempotent (upserts).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
   (a fixed point: seeding the written files and syncing again changes nothing).
 - `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
+  The same source-file filter applies; nothing is deleted. A JSON file whose parsed content equals the destination's is
+  skipped, other files compare by bytes (mtimes play no part). Export refuses (writes nothing, exit 1) when a
+  destination file differs from `data/` and its sha256 is not the manifest's (changed in the POC since import, or
+  unknown to the manifest; the list hides FitIndex file names); `FORCE=1` overrides that. It also refuses when
+  `git status` of the destination repository shows changes under that directory, so every export is reviewable and
+  revertible with git; `FORCE=1` does not override this. A new export updates the manifest.
 - Every data target accepts `DRY_RUN=1`. Against production: open the forward
   (`kubectl --context=production -n autonomics-storage port-forward svc/postgres 5441:5432`, checked by
   `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
