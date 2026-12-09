@@ -29,9 +29,9 @@ verify:
     executionMode:
       kubernetesCluster:
         # Run the Job in the app namespace so cluster DNS resolves the Service.
-        # The container entry carries only resources: the override merges into the generated container by name, so
-        # the image and env above stay (proven by `make e2e` and `kubectl get job autonomics-e2e -o yaml`).
-        overrides: '{ "metadata": { "namespace": "autonomics" }, "spec": { "template": { "spec": { "containers": [ { "name": "autonomics-e2e", "resources": { "requests": { "cpu": "100m", "memory": "256Mi" }, "limits": { "memory": "1Gi" } } } ] } } } }'
+        # No containers here: an override replaces the generated container (dropping image and env), so the e2e pod
+        # gets its resources from the LimitRange `default-resources` (manifests/autonomics/limit-range.yaml).
+        overrides: '{ "metadata": { "namespace": "autonomics" } }'
 profiles:
   - name: prod
     activation:

@@ -89,17 +89,28 @@ class ManifestResourcesTest(unittest.TestCase):
             self.assertGreater(deadline, int(match.group(1)), name)
         self.assertGreaterEqual(seen, 2)
 
+    def test_limit_range_defaults_the_app_namespace_and_is_deployed(self):
+        ranges = [doc for _, doc in load_documents() if doc.get("kind") == "LimitRange"]
+        self.assertEqual(["default-resources"], [r["metadata"]["name"] for r in ranges])
+        self.assertEqual("autonomics", ranges[0]["metadata"]["namespace"])
+        item = ranges[0]["spec"]["limits"][0]
+        self.assertEqual("Container", item["type"])
+        for key in ("cpu", "memory"):
+            self.assertIn(key, item["defaultRequest"])
+            self.assertIn(key, item["default"])
+        with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
+            listed = yaml.safe_load(handle)["manifests"]["rawYaml"]
+        self.assertIn("manifests/autonomics/limit-range.yaml", listed)
+
 
 class OverridesTest(unittest.TestCase):
     """The verify Job and the restore pod get their containers from JSON overrides; those carry resources too."""
 
-    def test_skaffold_verify_override_has_resources(self):
+    def test_skaffold_verify_override_keeps_the_generated_container(self):
         with open(os.path.join(ROOT, "deploy", "skaffold-verify.yaml"), encoding="utf-8") as handle:
             config = yaml.safe_load(handle)
         overrides = json.loads(config["verify"][0]["executionMode"]["kubernetesCluster"]["overrides"])
-        containers = overrides["spec"]["template"]["spec"]["containers"]
-        self.assertEqual(["autonomics-e2e"], [c["name"] for c in containers])
-        self.assertEqual([], resource_problems(containers[0]))
+        self.assertNotIn("containers", overrides.get("spec", {}), "an override containers list drops image and env")
 
     def test_restore_overrides_have_resources(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:

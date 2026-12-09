@@ -22,6 +22,8 @@ manifests:
     - manifests/autonomics/ingressroute-local.yaml
     - manifests/autonomics/garmin-sync-morning-cronjob.yaml
     - manifests/autonomics/garmin-sync-day-cronjob.yaml
+    # Last, so the prod profile's index patches above stay valid.
+    - manifests/autonomics/limit-range.yaml
 deploy:
   kubectl:
     defaultNamespace: autonomics

@@ -12,6 +12,7 @@ through make targets, which take the queue lock (`local-cluster` or `prod`).
 | `autonomics` | IngressRoute | local `Host(localhost) && PathPrefix(/autonomics)`, prod `(Host(autonomics.example) \|\| Host(autonomics.example)) && PathPrefix(/autonomics)`; TLS secret `tls` |
 | `autonomics` | ConfigMap `autonomics-config` | the in-cluster `appsettings.json`, mounted at `/etc/autonomics/` |
 | `autonomics` | CronJobs `garmin-sync-morning`, `garmin-sync-day` | Pacific schedule, `curl` POST to `/api/internal/sync/garmin` with the token |
+| `autonomics` | LimitRange `default-resources` | default request 50m / 128Mi and limit 1 CPU / 1Gi for a container that sets none (the e2e verify Job); pods with their own `resources` keep them |
 | `autonomics` | Jobs `schema-migration`, `blobs-migration` | dbmate `up` for both databases, run before each deploy |
 | `autonomics-storage` | Deployment + Service `postgres` (ClusterIP 5432) | `postgres:17`; local: emptyDir and Service `postgres-host` (LoadBalancer on **5440**); prod: PV/PVC at `/data/k3s-pv/autonomics-postgres` |
 | `autonomics-storage` | CronJob `postgres-backup` | prod only, 03:00 Pacific, see [BACKUP-RESTORE.md](BACKUP-RESTORE.md) |
