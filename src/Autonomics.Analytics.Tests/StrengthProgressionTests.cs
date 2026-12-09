@@ -1,0 +1,385 @@
+using Autonomics.Analytics.Strength;
+using Autonomics.Models;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.Analytics.Tests;
+
+public sealed class StrengthProgressionTests
+{
+	private const string Squat = "Dumbbell Bulgarian Split Squat";
+
+	private static readonly DateOnly Start = new(2026, 11, 1);
+	private static readonly DateOnly End = new(2026, 11, 30);
+
+	[Fact]
+	public void CalculateShouldFlagAUnitSlipAndLeaveItOutOfTheDelta()
+	{
+		// Arrange
+		var sessions = Weighted(Squat, 27m, 30m, 77m, 30m, 32m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, true, false, false]);
+		exercise.Cells[2].MaxWeightKg.ShouldBe(77m);
+		exercise.FirstThirdKg.ShouldBe(27m);
+		exercise.LastThirdKg.ShouldBe(32m);
+		exercise.DeltaKg.ShouldBe(5m);
+	}
+
+	[Fact]
+	public void CalculateShouldNotFlagAStepProgressionWhoseMadIsZero()
+	{
+		// Arrange: MAD = 0 (four of five equal), the last one is +10 kg, 12.5% of the median.
+		var sessions = Weighted("Leg Press", 80m, 80m, 80m, 80m, 90m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.ShouldAllBe(c => !c.Outlier);
+	}
+
+	[Theory]
+	[InlineData(0.45)]
+	[InlineData(2.2)]
+	[InlineData(0.5)]
+	[InlineData(2.0)]
+	public void CalculateShouldFlagTheCommonUnitSlipFactors(double factor)
+	{
+		// Arrange
+		var slipped = Math.Round(40m * (decimal)factor, 1);
+		var sessions = Weighted("Curls", 40m, 40m, slipped, 40m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, true, false]);
+	}
+
+	[Fact]
+	public void CalculateShouldUseTheThreeMadRuleWhenItIsWiderThanTheFloor()
+	{
+		// Arrange: median 50, MAD 20, so the bound is max(60, 17.5) = 60. 115 is 65 away, 105 is 55 away.
+		var flagged = Weighted("Row", 30m, 50m, 70m, 50m, 115m);
+		var kept = Weighted("Row", 30m, 50m, 70m, 50m, 105m);
+
+		// Act
+		var a = Single(Calculate(flagged));
+		var b = Single(Calculate(kept));
+
+		// Assert
+		a.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, true]);
+		b.Cells.ShouldAllBe(c => !c.Outlier);
+	}
+
+	[Fact]
+	public void CalculateShouldNeverFlagFewerThanThreeWeightedSessions()
+	{
+		// Arrange
+		var sessions = Weighted("Curls", 10m, 100m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.ShouldAllBe(c => !c.Outlier);
+		exercise.DeltaKg.ShouldBe(90m);
+	}
+
+	[Theory]
+	[InlineData(new[] { 10 }, null, null, null)]
+	[InlineData(new[] { 10, 14 }, 10.0, 14.0, 4.0)]
+	[InlineData(new[] { 10, 11, 12, 13, 15 }, 10.0, 15.0, 5.0)]
+	[InlineData(new[] { 10, 11, 12, 13, 14, 16 }, 10.5, 15.0, 4.5)]
+	[InlineData(new[] { 10, 11, 12, 13, 14, 15, 16, 17, 20 }, 11.0, 17.0, 6.0)]
+	public void CalculateShouldCompareTheMediansOfTheFirstAndLastThird(int[] weights, double? first, double? last, double? delta)
+	{
+		// Arrange
+		var sessions = Weighted("Press", [.. weights.Select(w => (decimal)w)]);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.FirstThirdKg.ShouldBe((decimal?)first);
+		exercise.LastThirdKg.ShouldBe((decimal?)last);
+		exercise.DeltaKg.ShouldBe((decimal?)delta);
+	}
+
+	[Fact]
+	public void CalculateShouldTakeTheMeanOfTheMiddleTwoForAnEvenCountAndRoundTheDeltaFromTheUnroundedDifference()
+	{
+		// Arrange: one session per window; 38.5 - 37.25 = 1.25 -> 1.3, and the first third rounds 37.25 -> 37.3.
+		var sessions = Weighted("Weighted Leg Curl", 37.25m, 38.5m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.FirstThirdKg.ShouldBe(37.3m);
+		exercise.LastThirdKg.ShouldBe(38.5m);
+		exercise.DeltaKg.ShouldBe(1.3m);
+	}
+
+	[Fact]
+	public void CalculateShouldTakeTheMedianOfAWindowOfEvenSize()
+	{
+		// Arrange: 6 cells, windows of 2: median(10, 11) = 10.5, median(15, 16) = 15.5.
+		var sessions = Weighted("Press", 10m, 11m, 12m, 13m, 15m, 16m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.FirstThirdKg.ShouldBe(10.5m);
+		exercise.LastThirdKg.ShouldBe(15.5m);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepADuplicateExerciseOfOneSessionAsItsMaxWeightAndSummedVolume()
+	{
+		// Arrange
+		var session = Session(1, 1, "Full Body A", Entry("Squat", 20m, 400m), Entry("Squat", 25m, 500m));
+
+		// Act
+		var exercise = Single(Calculate(session));
+
+		// Assert
+		exercise.Cells.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+			c => c.Performed.ShouldBeTrue(),
+			c => c.MaxWeightKg.ShouldBe(25m),
+			c => c.VolumeKg.ShouldBe(900m));
+	}
+
+	[Fact]
+	public void CalculateShouldKeepTwoSessionsOfOneDaySeparate()
+	{
+		// Arrange
+		var morning = Session(2, 1, "Full Body A", Entry("Squat", 20m, 100m));
+		var evening = Session(1, 1, "Full Body A", Entry("Squat", 30m, 200m));
+		evening = Rebase(evening, hour: 18);
+
+		// Act
+		var routine = Calculate(evening, morning).Routines.ShouldHaveSingleItem();
+
+		// Assert
+		routine.Sessions.Select(s => s.ActivityId).ShouldBe([2, 1]);
+		var cells = routine.Exercises.ShouldHaveSingleItem().Cells;
+		cells.Select(c => (c.ActivityId, c.MaxWeightKg)).ShouldBe([(2, 20m), (1, 30m)]);
+	}
+
+	[Theory]
+	[InlineData("UNKNOWN")]
+	[InlineData("CARDIO")]
+	[InlineData("REST")]
+	[InlineData("cardio")]
+	public void CalculateShouldExcludeNoiseCategoriesFromTheMatrixButCountThemInTheSession(string category)
+	{
+		// Arrange
+		var session = Session(1, 1, "Full Body A", Entry("Squat", 20m, 400m, sets: 3, reps: 30), Entry("Whatever", 0m, 50m, sets: 2, reps: 20, category: category));
+
+		// Act
+		var routine = Calculate(session).Routines.ShouldHaveSingleItem();
+
+		// Assert
+		routine.Exercises.Select(e => e.Exercise).ShouldBe(["Squat"]);
+		var dto = routine.Sessions.ShouldHaveSingleItem();
+		(dto.Sets, dto.Reps, dto.TonnageKg).ShouldBe((5, 50, 450m));
+	}
+
+	[Fact]
+	public void CalculateShouldExcludeTheExerciseNamedUnknownAndAnExerciseWithoutACategoryIsKept()
+	{
+		// Arrange
+		var session = Session(1, 1, "Full Body A", Entry("Unknown", 20m, 100m, category: "CURL"), Entry("Curl", 20m, 100m, category: null));
+
+		// Act
+		var routine = Calculate(session).Routines.ShouldHaveSingleItem();
+
+		// Assert
+		routine.Exercises.Select(e => e.Exercise).ShouldBe(["Curl"]);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepBodyweightDistinctFromAbsent()
+	{
+		// Arrange
+		var first = Session(1, 1, "Full Body A", Entry("Pull Up", null, null), Entry("Squat", 20m, 100m));
+		var second = Session(2, 2, "Full Body A", Entry("Squat", 22m, 100m));
+
+		// Act
+		var routine = Calculate(first, second).Routines.ShouldHaveSingleItem();
+
+		// Assert
+		var pullUp = routine.Exercises.Single(e => e.Exercise == "Pull Up");
+		pullUp.Cells.Select(c => (c.Performed, c.MaxWeightKg, c.VolumeKg, c.Outlier)).ShouldBe([(true, null, null, false), (false, null, null, false)]);
+		(pullUp.FirstThirdKg, pullUp.LastThirdKg, pullUp.DeltaKg).ShouldBe((null, null, null));
+	}
+
+	[Fact]
+	public void CalculateShouldTakeTheWeightedMaxWhenASessionHoldsTheExerciseWeightedAndBodyweight()
+	{
+		// Arrange
+		var session = Session(1, 1, "Full Body A", Entry("Dip", null, null), Entry("Dip", 10m, 100m));
+
+		// Act
+		var cell = Single(Calculate(session)).Cells.ShouldHaveSingleItem();
+
+		// Assert
+		(cell.Performed, cell.MaxWeightKg, cell.VolumeKg).ShouldBe((true, 10m, 100m));
+	}
+
+	[Fact]
+	public void CalculateShouldGroupByTrimmedNameWithStrengthAsTheDefaultAndSortOrdinally()
+	{
+		// Arrange
+		var sessions = new[]
+		{
+			Session(1, 1, " Full Body B ", Entry("Squat", 20m, 100m)),
+			Session(2, 2, "Full Body A", Entry("Squat", 20m, 100m)),
+			Session(3, 3, null, Entry("Squat", 20m, 100m)),
+			Session(4, 4, "  ", Entry("Squat", 20m, 100m)),
+			Session(5, 5, "Full Body B", Entry("Squat", 20m, 100m)),
+		};
+
+		// Act
+		var response = Calculate(sessions);
+
+		// Assert
+		response.Routines.Select(r => (r.Routine, r.Sessions.Count)).ShouldBe([("Full Body A", 1), ("Full Body B", 2), ("Strength", 2)]);
+	}
+
+	[Fact]
+	public void CalculateShouldSumTheSessionsTheCadenceAndTheTonnageUnrounded()
+	{
+		// Arrange: 3 sessions over 8 days; tonnages 100.04 + 100.04 + 100.04 = 300.12 -> 300.1, each shows 100.0.
+		var sessions = new[]
+		{
+			Session(1, 1, "A", Entry("Squat", 20m, 100.04m)),
+			Session(2, 4, "A", Entry("Squat", 20m, 100.04m)),
+			Session(3, 8, "B", Entry("Squat", 20m, 100.04m)),
+		};
+
+		// Act
+		var response = Calculate(sessions);
+
+		// Assert
+		(response.Sessions, response.SpanDays, response.SessionsPerWeek, response.TotalTonnageKg).ShouldBe((3, 8, 2.6m, 300.1m));
+		response.Routines[0].Sessions[0].TonnageKg.ShouldBe(100m);
+	}
+
+	[Fact]
+	public void CalculateShouldAnswerNullsForARangeWithoutSessions()
+	{
+		// Arrange / Act
+		var response = Calculate();
+
+		// Assert
+		(response.Sessions, response.SpanDays, response.SessionsPerWeek, response.TotalTonnageKg).ShouldBe((0, 0, null, null));
+		response.Routines.ShouldBeEmpty();
+		(response.From, response.To).ShouldBe((Start, End));
+	}
+
+	[Fact]
+	public void CalculateShouldLeaveTonnageAndSetsNullWithoutValues()
+	{
+		// Arrange
+		var session = Session(1, 1, "A", Entry("Pull Up", null, null));
+
+		// Act
+		var response = Calculate(session);
+
+		// Assert
+		response.TotalTonnageKg.ShouldBeNull();
+		var dto = response.Routines.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+		(dto.Sets, dto.Reps, dto.TonnageKg).ShouldBe((null, null, null));
+	}
+
+	[Fact]
+	public void CalculateShouldIgnoreOtherKindsAndSessionsOutsideTheRange()
+	{
+		// Arrange
+		var run = Session(1, 1, "Run", Entry("Squat", 20m, 100m));
+		var sessions = new[]
+		{
+			Rebase(run, typeKey: "running", workoutType: "threshold"),
+			Rebase(Session(2, 1, "Walk", Entry("Squat", 20m, 100m)), typeKey: "walking"),
+			Session(3, -1, "Before", Entry("Squat", 20m, 100m)),
+			Session(4, 31, "After", Entry("Squat", 20m, 100m)),
+			Session(5, 2, "In", Entry("Squat", 20m, 100m)),
+		};
+
+		// Act
+		var response = Calculate(sessions);
+
+		// Assert
+		response.Sessions.ShouldBe(1);
+		response.Routines.Select(r => r.Routine).ShouldBe(["In"]);
+	}
+
+	[Fact]
+	public void CalculateShouldRoundSessionValuesAndNeverExposeTheName()
+	{
+		// Arrange
+		var session = Rebase(Session(1, 1, "Full Body A", Entry("Squat", 20m, 100m)), durationS: 3600.5m, movingS: 3000.4m, anaerobicTe: 2.25m, trainingLoad: 80.04m, avgHr: 110, maxHr: 150);
+
+		// Act
+		var dto = Calculate(session).Routines.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		(dto.DurationS, dto.MovingS, dto.AnaerobicTe, dto.TrainingLoad, dto.AvgHrBpm, dto.MaxHrBpm).ShouldBe((3601m, 3000m, 2.3m, 80m, 110, 150));
+	}
+
+	private static StrengthResponse Calculate(params StrengthSessionFacts[] sessions) => StrengthProgression.Calculate(Start, End, sessions);
+
+	private static StrengthExerciseDto Single(StrengthResponse response) => response.Routines.ShouldHaveSingleItem().Exercises.ShouldHaveSingleItem();
+
+	private static StrengthSessionFacts[] Weighted(string exercise, params decimal[] weights) =>
+		[.. weights.Select((w, i) => Session(i + 1, i + 1, "Full Body A", Entry(exercise, w, w * 10m)))];
+
+	private static StrengthSetFacts Entry(string exercise, decimal? weight, decimal? volume, int? sets = null, int? reps = null, string? category = "SQUAT") =>
+		new() { Exercise = exercise, MaxWeightKg = weight, VolumeKg = volume, Sets = sets, Reps = reps, Category = category };
+
+	private static StrengthSessionFacts Session(long id, int day, string? name, params StrengthSetFacts[] sets) => new()
+	{
+		ActivityId = id,
+		Date = Start.AddDays(day - 1),
+		StartTimeLocal = Start.AddDays(day - 1).ToDateTime(new TimeOnly(7, 0)),
+		TypeKey = "strength_training",
+		Name = name,
+		Sets = sets,
+	};
+
+	private static StrengthSessionFacts Rebase(
+		StrengthSessionFacts s,
+		int? hour = null,
+		string? typeKey = null,
+		string? workoutType = null,
+		decimal? durationS = null,
+		decimal? movingS = null,
+		decimal? anaerobicTe = null,
+		decimal? trainingLoad = null,
+		int? avgHr = null,
+		int? maxHr = null) => new()
+		{
+			ActivityId = s.ActivityId,
+			Date = s.Date,
+			StartTimeLocal = hour is { } h ? s.Date.ToDateTime(new TimeOnly(h, 0)) : s.StartTimeLocal,
+			TypeKey = typeKey ?? s.TypeKey,
+			WorkoutType = workoutType ?? s.WorkoutType,
+			Name = s.Name,
+			DurationS = durationS ?? s.DurationS,
+			MovingS = movingS ?? s.MovingS,
+			AnaerobicTe = anaerobicTe ?? s.AnaerobicTe,
+			TrainingLoad = trainingLoad ?? s.TrainingLoad,
+			AvgHrBpm = avgHr ?? s.AvgHrBpm,
+			MaxHrBpm = maxHr ?? s.MaxHrBpm,
+			Sets = s.Sets,
+		};
+}
