@@ -85,6 +85,20 @@ public sealed class RollupsTests
 	}
 
 	[Fact]
+	public void WeeklyShouldListTheLastWeekOfARangeThatEndsOnAMonday()
+	{
+		// Arrange
+		var wellness = new[] { new WellnessDay { Date = Monday.AddDays(7), Steps = 7 } };
+
+		// Act
+		var result = WeeklyRollups.Calculate(Monday, Monday.AddDays(7), wellness, [], []);
+
+		// Assert
+		result.Weeks.Select(w => (w.WeekStart, w.From, w.To, w.Days, w.DaysWithData)).ShouldBe([(Monday, Monday, Monday.AddDays(6), 7, 0), (Monday.AddDays(7), Monday.AddDays(7), Monday.AddDays(7), 1, 1)]);
+		result.Weeks[1].Wellness.Steps.ShouldBe(7m);
+	}
+
+	[Fact]
 	public void WeeklyShouldListAnEmptyWeekInTheMiddleWithNullsAndZeros()
 	{
 		// Arrange
@@ -258,6 +272,23 @@ public sealed class RollupsTests
 		body.BodyFatPercent.ShouldBe(20.0m);
 		body.WaistCm.ShouldBe(90m);
 		body.Bmi.ShouldBeNull();
+	}
+
+	[Fact]
+	public void BodyShouldPreferALaterReadingTimeOverAHigherSeq()
+	{
+		// Arrange
+		var readings = new[]
+		{
+			Reading(Monday, 8, 3, new WeeklyBodyDto { WeightKg = 79.0m }),
+			Reading(Monday.AddDays(1), 7, 0, new WeeklyBodyDto { WeightKg = 78.5m }),
+		};
+
+		// Act
+		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], readings).Weeks.Single().Body;
+
+		// Assert
+		body.WeightKg.ShouldBe(78.5m);
 	}
 
 	[Fact]
