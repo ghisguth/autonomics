@@ -15,6 +15,6 @@ spec:
               value: "postgres://postgres:postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics?sslmode=disable"
       restartPolicy: Never
   backoffLimit: 4
-  # Auto-delete the finished Job so the next  creates a fresh one that re-runs dbmate (a Job's pod
+  # Auto-delete the finished Job so the next `make migrate` creates a fresh one that re-runs dbmate (a Job's pod
   # template is immutable, so re-applying a Complete Job is a no-op).
   ttlSecondsAfterFinished: 120
