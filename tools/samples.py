@@ -13,7 +13,6 @@ holds a replaced value (the real activity id, a serial in the FIT), is refused a
 the day, the counts and the synthetic activity ids only, never a real value.
 """
 import argparse
-import io
 import json
 import re
 import shutil
@@ -275,24 +274,6 @@ def output_path(rel, scrubber):
     return check.BIG_NUMBER.sub(scrubber.run, rel)
 
 
-FIT_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-FIT_ZIP_LEVEL = 9
-FIT_ZIP_ATTRIBUTES = 0o644 << 16
-UNIX = 3
-
-
-def fit_zip(name, data):
-    """The bytes of a zip holding one member, with fixed time, attributes, level and no comment."""
-    info = zipfile.ZipInfo(name, FIT_ZIP_TIME)
-    info.compress_type = zipfile.ZIP_DEFLATED
-    info.external_attr = FIT_ZIP_ATTRIBUTES
-    info.create_system = UNIX
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr(info, data, compresslevel=FIT_ZIP_LEVEL)
-    return buffer.getvalue()
-
-
 def fit_leaks(activity_id, data, clean, packed):
     """The classes (id, serial, field, unreadable) of real values still present in a scrubbed FIT and its zip."""
     found = set()
@@ -312,7 +293,7 @@ def stage_fit(staged, activity_id, data, scrubber):
     """Write the scrubbed zip of an activity under the staged folder; RefusedError when a real value is still in it."""
     clean = fit.scrub(data)
     synthetic = scrubber.ids[activity_id]
-    packed = fit_zip("%s_ACTIVITY.fit" % synthetic, clean)
+    packed = fit.fit_zip("%s_ACTIVITY.fit" % synthetic, clean)
     found = fit_leaks(activity_id, data, clean, packed)
     target = Path(staged, "garmin", "activities", "%s.zip" % synthetic)
     if found:

@@ -1161,21 +1161,25 @@ def zip_name_findings(zip_id, names):
     return found
 
 
-def local_extra(archive, info):
-    """The length of the extra field in the local header of a zip entry."""
-    archive.fp.seek(info.header_offset + 28)
-    return struct.unpack("<H", archive.fp.read(2))[0]
+def zip_split(raw):
+    """(header, deflate bytes, directory) of a one-member zip, with the size and offset fields blanked."""
+    name, size = struct.unpack_from("<H", raw, 26)[0], struct.unpack_from("<I", raw, 18)[0]
+    header, tail = bytearray(raw[:30 + name]), bytearray(raw[30 + name + size:])
+    header[18:22] = tail[20:24] = tail[-6:-2] = bytes(4)
+    return bytes(header), raw[30 + name:30 + name + size], bytes(tail)
 
 
-def zip_extra_findings(archive, size):
-    """(path, rule) pairs for zip bytes a scrub would not write: comments, extra fields, bytes outside the entries."""
-    infos = archive.infolist()
-    central = sum(46 + len(i.filename.encode()) + len(i.extra) + len(i.comment) for i in infos)
-    entries = sum(30 + len(i.filename.encode()) + i.compress_size for i in infos)
-    clean = not archive.comment and size == archive.start_dir + central + 22 and archive.start_dir == entries
-    clean = clean and all(not (i.comment or i.extra or i.header_offset or i.flag_bits & 8 or local_extra(archive, i))
-                          for i in infos)
-    return [] if clean else [("$", "zip: a comment, an extra field or bytes outside the entries")]
+def zip_extra_findings(raw, name, data):
+    """(path, rule) pairs for zip bytes `fit.fit_zip` would not write: header fields, comments, gaps, stream tails."""
+    try:
+        header, stream, tail = zip_split(raw)
+        expected = zip_split(fit.fit_zip(name, data))
+        inflater = zlib.decompressobj(-15)
+        clean = (header, tail) == (expected[0], expected[2]) and inflater.decompress(stream) == data and inflater.eof
+        clean = clean and not inflater.unused_data
+    except (struct.error, zlib.error):
+        clean = False
+    return [] if clean else [("$", "zip: a header field, comment, extra field or stray bytes a scrub would not write")]
 
 
 def zip_findings(full):
@@ -1184,7 +1188,10 @@ def zip_findings(full):
     try:
         with zipfile.ZipFile(full) as archive:
             names = archive.namelist()
-            found = zip_name_findings(zip_id, names) + zip_extra_findings(archive, os.path.getsize(full))
+            found = zip_name_findings(zip_id, names)
+            if len(names) == 1:
+                with open(full, "rb") as stream:
+                    found += zip_extra_findings(stream.read(), names[0], archive.read(names[0]))
             if len(names) == 1 and names[0].endswith(".fit"):
                 found += fit_findings(archive.read(names[0]))
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError):

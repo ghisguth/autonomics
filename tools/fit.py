@@ -5,7 +5,9 @@ value) on anything the protocol does not allow. `scrub` keeps the bytes of the t
 every other field, every developer field and every undocumented message with the invalid value of its base type;
 sizes never change and the CRC of every file is written again. Imported by check.py and samples.py; imports neither.
 """
+import io
 import struct
+import zipfile
 from typing import NamedTuple
 
 HEADER_SIZES = (12, 14)
@@ -239,3 +241,21 @@ def secrets(data):
                 found += [raw[i:i + step] for i in range(0, field.size, step)
                           if int.from_bytes(raw[i:i + step], "big" if message.big else "little") >= MIN_SECRET]
     return list(dict.fromkeys(found))
+
+
+FIT_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+FIT_ZIP_LEVEL = 9
+FIT_ZIP_ATTRIBUTES = 0o644 << 16
+UNIX = 3
+
+
+def fit_zip(name, data):
+    """The bytes of a zip holding one member, with fixed time, attributes, level and no comment."""
+    info = zipfile.ZipInfo(name, FIT_ZIP_TIME)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = FIT_ZIP_ATTRIBUTES
+    info.create_system = UNIX
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(info, data, compresslevel=FIT_ZIP_LEVEL)
+    return buffer.getvalue()

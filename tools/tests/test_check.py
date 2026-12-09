@@ -313,9 +313,13 @@ class SamplesZipTest(CtxCase):
         members = {zip_id + "_ACTIVITY.fit": self.clean} if members is None else members
         path = os.path.join(self.repo, self.DIR, zip_id + ".zip")
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with zipfile.ZipFile(path, "w") as archive:
-            for name, data in members.items():
-                archive.writestr(name, data)
+        if len(members) == 1:
+            with open(path, "wb") as f:
+                f.write(fit.fit_zip(*next(iter(members.items()))))
+        else:
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data in members.items():
+                    archive.writestr(name, data)
         if meta:
             self.write("%s%s_meta.json" % (self.DIR, zip_id), "{}")
 
@@ -395,6 +399,31 @@ class SamplesZipTest(CtxCase):
         for case, original in cases.items():
             raw = bytearray(original)
             struct.pack_into("<I", raw, raw.rfind(b"PK\x05\x06") + 16, start + len(secret if case == "gap" else extra))
+            with open(path, "wb") as f:
+                f.write(raw)
+            found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
+            self.assertEqual([(p, r.split(":")[0]) for _, p, r in found], [("$", "zip")], case)
+            self.assertNotIn("corp", repr(found))
+
+    def test_bytes_after_the_deflate_stream_or_in_a_fixed_header_field_fail(self):
+        path = os.path.join(self.repo, self.DIR, self.ZIP_ID + ".zip")
+        secret = b"who" + b"@corp.com"
+        self.put_zip()
+        with open(path, "rb") as f:
+            base = f.read()
+        info = zipfile.ZipFile(path).infolist()[0]
+        start = zipfile.ZipFile(path).start_dir
+        end = 30 + len(info.filename) + info.compress_size
+        grown = bytearray(base[:end] + secret + base[end:])
+        struct.pack_into("<I", grown, 18, info.compress_size + len(secret))
+        struct.pack_into("<I", grown, start + len(secret) + 20, info.compress_size + len(secret))
+        struct.pack_into("<I", grown, grown.rfind(b"PK\x05\x06") + 16, start + len(secret))
+        attributes = bytearray(base)
+        struct.pack_into("<I", attributes, start + 38, int.from_bytes(secret[:4], "little"))
+        local_time = bytearray(base)
+        local_time[10:14] = secret[:4]
+        cases = {"after the stream": grown, "external attributes": attributes, "local time": local_time}
+        for case, raw in cases.items():
             with open(path, "wb") as f:
                 f.write(raw)
             found = check.sample_findings(os.path.join(self.repo, "resources", "samples"), [])
