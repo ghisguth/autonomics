@@ -235,7 +235,7 @@ tasks:
   title: 'Settings: app_settings, versioned hr_zone_profiles (seeded) and the Settings API'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.3, M1.1]
   notes: 'F-104. Decision for the user in the brief: HR zones from Garmin hrTimeInZone or recomputed from FIT against
     the profile in force on the date (ANALYTICS.md). Thresholds and run rules live here too. [2026-12-09 blocked] Two
@@ -247,6 +247,10 @@ tasks:
   startedAt: 2026-12-09T06:56-08:00
   brief: docs/features/briefs/M1.2.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T07:13-08:00
+  report: docs/features/reports/M1.2.md
+  commits: [7c20e0b7, fca36d76, ce5785aa, 8a2a6ac2, d6376951, b531f12e, abc55ee3, 4536fb5f, 219301e8]
+  falsifierGoSha: 219301e8
 - id: M1.3
   milestone: M1
   title: daily_wellness projection and reprocess (daily)
