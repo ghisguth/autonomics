@@ -579,3 +579,17 @@ tasks:
     backlog, so the status was flipped by a hand-written registry commit (task(M0.4): unblocked). Add arg.py unblock ID
     --why (blocked -> ready, note appended) with a red-proof test; mention it in arg-orchestrate step 1 and docs/features/README.md.
     Also missing: a notes command (M0.9 and M1.4 notes were appended the same way). For /arg-process.'
+- id: M0.16
+  milestone: M0
+  title: Port LetUsCook's f428.py console UX into arg.py (status, status-short, next, order, show)
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'User, 2026-12-08: the console output is for the user (agents read the registry), and f428.py''s rendering was
+    tuned by hand over months; arg.py re-implemented it from scratch and lost it. Port, do not redesign: colors per status,
+    italic ids while no brief exists, hanging-indent wrapping to the terminal width, [after deps] on rows, rejection/attempt
+    counts, falsifier rounds, milestone marks and colored status summaries, per-harness launch lines in next (Claude Code,
+    Antigravity, OMP /skill:arg-implement), order lanes, brief/report viewing. Reference: ../LetUsCook/tools/f428.py,
+    its Makefile targets and docs/features/f428-workflow.md. The brief inventories every f428.py feature as ported / adapted
+    / dropped with a reason.'
