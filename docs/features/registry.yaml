@@ -406,8 +406,9 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M0.8, M2.1]
-  notes: F-201. Serves the scrubbed samples; scriptable failures (expired token, MFA required, 429, 5xx) for tests.
+  depends_on: [M0.8, M2.1, M0.17]
+  notes: F-201. Serves the scrubbed samples; scriptable failures (expired token, MFA required, 429, 5xx) for tests. [2026-12-09
+    depends] added M0.17; removed -
   batch: B001
 - id: M2.3
   milestone: M2
