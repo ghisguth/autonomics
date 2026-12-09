@@ -363,9 +363,9 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M1.1, M1.3, M1.4, M1.6]
+  depends_on: [M1.1, M1.3, M1.4, M1.6, M1.7]
   notes: F-106. Date range (default 60-90 days), key cards, weekly table (VO2 max, HRV, RHR, sleep, readiness, run km,
-    strength sessions, total load).
+    strength sessions, total load). [2026-12-09 depends] added M1.7; removed -
   batch: B001
 - id: M1.9
   milestone: M1
