@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset } from "./range";
+
+const now = new Date("2026-12-09T20:00:00Z");
+const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
+
+function resolve(search: string, at: Date = now) {
+	return resolveRange(new URLSearchParams(search), at);
+}
+
+describe("todayIn", () => {
+	it("is the Pacific day, not the UTC day", () => {
+		expect(todayIn(new Date("2026-12-09T03:00:00Z"))).toBe("2026-12-08");
+		expect(todayIn(new Date("2026-12-09T08:30:00Z"))).toBe("2026-12-09");
+	});
+
+	it("follows daylight-saving time", () => {
+		expect(todayIn(new Date("2026-07-01T06:59:00Z"))).toBe("2026-06-30");
+		expect(todayIn(new Date("2026-07-01T07:00:00Z"))).toBe("2026-07-01");
+	});
+});
+
+describe("addDays", () => {
+	it("steps calendar days across a daylight-saving change and a month end", () => {
+		expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
+		expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+		expect(addDays("2024-03-01", -1)).toBe("2024-02-29");
+	});
+
+	it("rejects text that is not a date", () => {
+		expect(() => addDays("2026-02-30", 1)).toThrow(RangeError);
+	});
+});
+
+describe("resolveRange", () => {
+	it("resolves 30d on 2026-03-10 across the daylight-saving change", () => {
+		const range = resolve("range=30d", new Date("2026-03-10T20:00:00Z"));
+
+		expect(range).toEqual({ from: "2026-02-09", to: "2026-03-10", preset: 30 });
+	});
+
+	it("defaults to the last 90 days in Pacific days", () => {
+		expect(resolve("")).toEqual(defaultRange);
+	});
+
+	it("falls back to the default for an unknown preset", () => {
+		expect(resolve("range=7d")).toEqual(defaultRange);
+		expect(resolve("range=banana")).toEqual(defaultRange);
+	});
+
+	it("round-trips an explicit range", () => {
+		expect(resolve("from=2026-08-14&to=2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18", preset: null });
+	});
+
+	it.each(["from=2026-13-01&to=2026-11-18", "from=2026-02-30&to=2026-03-10", "from=yesterday&to=2026-11-18", "from=2026-08-14", "to=2026-11-18", "from=2026-11-19&to=2026-11-18"])("falls back to the default for %s", (search) => {
+		expect(resolve(search)).toEqual(defaultRange);
+	});
+
+	it("refuses a range the API would refuse", () => {
+		expect(resolve("from=2010-01-01&to=2026-11-18")).toEqual(defaultRange);
+		expect(resolve("from=2016-11-18&to=2026-11-18").preset).toBeNull();
+	});
+
+	it("lets a valid preset win over dates", () => {
+		expect(resolve("range=30d&from=2026-08-14&to=2026-11-18").preset).toBe(30);
+	});
+});
+
+describe("range URL helpers", () => {
+	it("builds a preset range inclusive of today", () => {
+		expect(presetRange(30, "2026-03-10")).toEqual({ from: "2026-02-09", to: "2026-03-10", preset: 30 });
+	});
+
+	it("switches between preset and custom without touching other parameters", () => {
+		const custom = withCustomRange(new URLSearchParams("range=30d&tab=a"), "2026-01-01", "2026-02-01");
+		expect(custom.toString()).toBe("tab=a&from=2026-01-01&to=2026-02-01");
+		expect(withPreset(custom, 60).toString()).toBe("tab=a&range=60d");
+	});
+
+	it("carries only the range parameters to the next page", () => {
+		expect(rangeSearch("?tab=a&range=30d")).toBe("?range=30d");
+		expect(rangeSearch("?from=2026-01-01&to=2026-02-01&tab=a")).toBe("?from=2026-01-01&to=2026-02-01");
+		expect(rangeSearch("?tab=a")).toBe("");
+		expect(rangeSearch("")).toBe("");
+	});
+});

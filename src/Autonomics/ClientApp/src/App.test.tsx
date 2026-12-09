@@ -75,12 +75,28 @@ describe("App", () => {
 		expect(window.location.pathname).toBe("/autonomics");
 	});
 
-	it("keeps the query string on nav links", async () => {
-		renderAt("/autonomics/runs?range=30d");
+	it("shows the range from the URL and keeps it on nav links", async () => {
+		renderAt("/autonomics/runs?range=30d&tab=a");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 30 days");
 
 		await userEvent.click(screen.getByRole("link", { name: "Summary" }));
 
 		expect(window.location.pathname).toBe("/autonomics/summary");
 		expect(window.location.search).toBe("?range=30d");
+	});
+
+	it("hides the range control on Settings", () => {
+		renderAt("/autonomics/settings");
+
+		expect(screen.queryByRole("combobox", { name: "Date range" })).not.toBeInTheDocument();
+	});
+
+	it("shows the range control on the dashboard", () => {
+		renderAt("/autonomics/");
+
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 90 days");
 	});
 });

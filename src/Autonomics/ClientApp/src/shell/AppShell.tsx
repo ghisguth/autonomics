@@ -1,10 +1,14 @@
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet, matchPath, useLocation } from "react-router";
+import { RangePicker } from "../dateRange/RangePicker";
+import { rangeSearch } from "../dateRange/range";
 import { routes } from "./routes";
 import { ServiceInfo } from "./ServiceInfo";
 
 /** The frame around every page: a sticky header (name and nav tabs), the page, and the service footer. */
 export function AppShell() {
-	const { search } = useLocation();
+	const { pathname, search } = useLocation();
+	const carried = rangeSearch(search);
+	const showRange = routes.some((route) => route.usesRange && matchPath({ path: route.path, end: true }, pathname) !== null);
 
 	return (
 		<div className="flex min-h-screen flex-col">
@@ -17,7 +21,7 @@ export function AppShell() {
 						{routes.map((route) => (
 							<NavLink
 								key={route.path}
-								to={{ pathname: route.path, search }}
+								to={{ pathname: route.path, search: carried }}
 								end={route.path === "/"}
 								className={({ isActive }) =>
 									`inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
@@ -27,6 +31,7 @@ export function AppShell() {
 							</NavLink>
 						))}
 					</nav>
+					{showRange && <RangePicker />}
 				</div>
 			</header>
 			<main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">

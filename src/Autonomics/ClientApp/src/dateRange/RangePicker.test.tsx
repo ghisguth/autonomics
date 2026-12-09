@@ -1,0 +1,71 @@
+import { fireEvent, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { RangePicker } from "./RangePicker";
+import { useDateRange } from "./useDateRange";
+
+function Location() {
+	const { pathname, search } = useLocation();
+	return <output aria-label="location">{`${pathname}${search}`}</output>;
+}
+
+function renderPicker(url: string) {
+	return renderWithProviders(
+		<>
+			<RangePicker />
+			<Location />
+		</>,
+		url,
+	);
+}
+
+describe("RangePicker and useDateRange", () => {
+	beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T20:00:00Z") }));
+	afterEach(() => vi.useRealTimers());
+
+	it("shows the preset from the URL", () => {
+		renderPicker("/runs?range=30d");
+
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 30 days");
+		expect(screen.getByLabelText("From")).toHaveValue("2026-11-10");
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+		expect(screen.getByLabelText("To")).toHaveAttribute("max", "2026-12-09");
+	});
+
+	it("pushes a preset into the URL", async () => {
+		renderPicker("/runs?range=30d&tab=a");
+
+		await userEvent.selectOptions(screen.getByRole("combobox", { name: "Date range" }), "Last 180 days");
+
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?range=180d&tab=a");
+	});
+
+	it("pushes custom dates into the URL and shows Custom range", () => {
+		renderPicker("/runs");
+
+		// user-event cannot type into a controlled date input in jsdom; the change event is what the browser fires.
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-08-14" } });
+
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?from=2026-08-14&to=2026-12-09");
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Custom range");
+	});
+
+	it("keeps from on or before to", () => {
+		renderPicker("/runs?from=2026-08-14&to=2026-11-18");
+
+		fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-07-01" } });
+
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?from=2026-07-01&to=2026-07-01");
+	});
+
+	it("returns from, to and preset for the API", () => {
+		const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/runs?range=30d"]}>{children}</MemoryRouter>;
+
+		const { result } = renderHook(() => useDateRange(), { wrapper });
+
+		expect(result.current).toEqual({ from: "2026-11-10", to: "2026-12-09", preset: 30 });
+	});
+});

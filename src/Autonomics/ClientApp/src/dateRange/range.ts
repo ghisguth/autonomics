@@ -1,0 +1,124 @@
+/** The user's calendar: day boundaries are Pacific days (docs/PROJECT.md §5), whatever the browser's zone. */
+export const TIME_ZONE = "America/Los_Angeles";
+
+export const RANGE_PRESETS = [30, 60, 90, 180, 365] as const;
+export type RangePreset = (typeof RANGE_PRESETS)[number];
+export const DEFAULT_PRESET: RangePreset = 90;
+
+/** The API refuses ranges longer than this many days (DateRange, M1.8). */
+export const MAX_RANGE_DAYS = 3660;
+
+/** The URL parameters that make up the range; nav links carry these and nothing else. */
+export const RANGE_PARAMS = ["range", "from", "to"] as const;
+
+/** An inclusive range of `YYYY-MM-DD` days; `preset` is the rolling length in days, `null` for a custom range. */
+export interface DateRange {
+	readonly from: string;
+	readonly to: string;
+	readonly preset: RangePreset | null;
+}
+
+const DAY_MS = 86_400_000;
+const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The calendar day at `now` in `timeZone`, as `YYYY-MM-DD`. */
+export function todayIn(now: Date, timeZone: string = TIME_ZONE): string {
+	const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+	const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+	return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function toUtcMs(date: string): number | null {
+	const match = datePattern.exec(date);
+	if (!match) {
+		return null;
+	}
+
+	const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+	const ms = Date.UTC(year, month - 1, day);
+	const check = new Date(ms);
+	return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? ms : null;
+}
+
+function fromUtcMs(ms: number): string {
+	return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Calendar-day arithmetic on `Date.UTC` parts, so daylight-saving changes never move a day. */
+export function addDays(date: string, days: number): string {
+	const ms = toUtcMs(date);
+	if (ms === null) {
+		throw new RangeError(`Not a YYYY-MM-DD date: ${date}`);
+	}
+
+	return fromUtcMs(ms + days * DAY_MS);
+}
+
+/** The rolling range of `days` days ending on `today` (inclusive). */
+export function presetRange(preset: RangePreset, today: string): DateRange {
+	return { from: addDays(today, 1 - preset), to: today, preset };
+}
+
+function isPreset(days: number): days is RangePreset {
+	return (RANGE_PRESETS as readonly number[]).includes(days);
+}
+
+function parsePreset(value: string | null): RangePreset | null {
+	const match = value === null ? null : /^(\d+)d$/.exec(value);
+	const days = match ? Number(match[1]) : NaN;
+	return isPreset(days) ? days : null;
+}
+
+function parseCustom(from: string | null, to: string | null): DateRange | null {
+	const fromMs = from === null ? null : toUtcMs(from);
+	const toMs = to === null ? null : toUtcMs(to);
+	if (from === null || to === null || fromMs === null || toMs === null || fromMs > toMs || (toMs - fromMs) / DAY_MS + 1 > MAX_RANGE_DAYS) {
+		return null;
+	}
+
+	return { from, to, preset: null };
+}
+
+/** The range in the URL (`?range=90d` or `?from=&to=`), or the default (the last 90 days) when it is missing or invalid. */
+export function resolveRange(params: URLSearchParams, now: Date): DateRange {
+	const today = todayIn(now);
+	const preset = parsePreset(params.get("range"));
+	if (preset !== null) {
+		return presetRange(preset, today);
+	}
+
+	return parseCustom(params.get("from"), params.get("to")) ?? presetRange(DEFAULT_PRESET, today);
+}
+
+/** `params` with the range replaced by a rolling preset. */
+export function withPreset(params: URLSearchParams, preset: RangePreset): URLSearchParams {
+	const next = new URLSearchParams(params);
+	next.delete("from");
+	next.delete("to");
+	next.set("range", `${preset}d`);
+	return next;
+}
+
+/** `params` with the range replaced by explicit days. */
+export function withCustomRange(params: URLSearchParams, from: string, to: string): URLSearchParams {
+	const next = new URLSearchParams(params);
+	next.delete("range");
+	next.set("from", from);
+	next.set("to", to);
+	return next;
+}
+
+/** The range part of a query string (`?range=30d`), or `""`; what a nav link carries to the next page. */
+export function rangeSearch(search: string): string {
+	const source = new URLSearchParams(search);
+	const kept = new URLSearchParams();
+	for (const key of RANGE_PARAMS) {
+		const value = source.get(key);
+		if (value !== null) {
+			kept.set(key, value);
+		}
+	}
+
+	const text = kept.toString();
+	return text === "" ? "" : `?${text}`;
+}
