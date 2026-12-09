@@ -272,6 +272,9 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
 		using var client = CreateClient(factory);
 
+		// A trace id that contains "abc" on purpose: the problem body carries it, and the assertions must not depend on it.
+		client.DefaultRequestHeaders.Add("traceparent", "00-0abc1abc2abc3abc4abc5abc6abc7abc-abcabcabcabcabca-00");
+
 		// Act
 		using var response = await UploadAsync(client, InvalidFile(name));
 
@@ -279,9 +282,13 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 		var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-		JsonNode.Parse(text)!["type"]!.GetValue<string>().ShouldBe(ProblemType);
-		text.ShouldNotContain("Test Person");
-		text.ShouldNotContain("abc");
+		var problem = JsonNode.Parse(text)!.AsObject();
+		problem["type"]!.GetValue<string>().ShouldBe(ProblemType);
+		problem["traceId"].ShouldNotBeNull();
+		problem.Remove("traceId");
+		var described = problem.ToJsonString();
+		described.ShouldNotContain("Test Person");
+		described.ShouldNotContain("abc");
 		(await ReadUploadsAsync(connection)).ShouldBeEmpty();
 		(await ReadRowsAsync(connection)).ShouldBeEmpty();
 	}
