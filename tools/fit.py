@@ -22,6 +22,7 @@ BASE_TYPES = {0: (1, 0xFF), 1: (1, 0x7F), 2: (1, 0xFF), 3: (2, 0x7FFF), 4: (2, 0
               6: (4, 0xFFFFFFFF), 7: (1, 0), 8: (4, 0xFFFFFFFF), 9: (8, 0xFFFFFFFFFFFFFFFF), 10: (1, 0), 11: (2, 0),
               12: (4, 0), 13: (1, 0xFF), 14: (8, 0x7FFFFFFFFFFFFFFF), 15: (8, 0xFFFFFFFFFFFFFFFF), 16: (8, 0)}
 DEVELOPER_FILL = 0xFF
+SERIAL_TYPES = (12, 16)  # uint32z and uint64z: the base types of serial numbers
 # global message number: the field numbers whose bytes survive (names are asserted by tests/test_fit.py)
 KEEP = {
     0: frozenset((0, 1, 2, 4)),
@@ -200,6 +201,11 @@ def scrub(data):
     return bytes(out)
 
 
+def has_developer(data):
+    """True when any message of the file carries a developer field."""
+    return any(message.dev for message in walk(data))
+
+
 def unclean(data):
     """[(message, field)] of the fields outside KEEP that hold a value, (message, None) for a developer field."""
     found = []
@@ -209,4 +215,16 @@ def unclean(data):
                 found.append((message.number, field.number))
         if message.dev:
             found.append((message.number, None))
+    return list(dict.fromkeys(found))
+
+
+def secrets(data):
+    """The raw bytes of every valid 4- and 8-byte z field (serial numbers) outside KEEP, in the file's byte order."""
+    found = []
+    for message in walk(data):
+        for field in dropped(message):
+            raw = data[field.offset:field.offset + field.size]
+            if field.base in SERIAL_TYPES and raw != blank(field, message.big):
+                step = BASE_TYPES[field.base][0]
+                found += [raw[i:i + step] for i in range(0, field.size, step) if any(raw[i:i + step])]
     return list(dict.fromkeys(found))

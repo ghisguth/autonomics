@@ -23,9 +23,18 @@
   `data/.import-manifest.json`, the sha256 of every file it copied.
 - `make samples [FROM=data DATE=YYYY-MM-DD]` — `tools/samples.py` turns one day of the archive (default `data/`; the
   newest day every endpoint folder holds, or `DATE`) into `resources/samples/garmin/`, laid out like `data/`: one
-  payload per daily endpoint (20), the profile payloads (3) and two activity metas (the newest `running` one with power
-  and 5 km or more, the newest `strength_training` one with exercise sets, each only when its zip holds a `.fit`).
-  It prints the day, a count per kind and the synthetic activity ids; a second run is byte-identical. Scrub rules
+  payload per daily endpoint (20), the profile payloads (3), two activity metas (the newest `running` one with power
+  and 5 km or more, the newest `strength_training` one with exercise sets, each only when its zip holds one `.fit`
+  and no `.gpx`, which `tools/fit.py` reads and which has no developer field) and their two FIT zips
+  `<synthetic id>.zip` (27 files). It prints the day, a count per kind (`activity zips` included) and the synthetic
+  activity ids; a second run is byte-identical on one machine (the zips use fixed metadata and deflate level 9).
+  The FIT is scrubbed by a keep-list, not a denylist (`tools/fit.py` `KEEP`): the bytes of the training fields
+  (record timestamp, heart rate, speed and enhanced speed, distance, power, cadence and fractional cadence, altitude
+  and enhanced altitude; the values of lap, session, set, split, event, activity, sport and time-in-zone) stay, and
+  every other field is set to the invalid value of its base type (positions, serials, ANT ids, MAC-sized fields,
+  strings, every developer field and every undocumented message), sizes unchanged and the CRC written again. Altitude,
+  ascent and descent stay on purpose; no position remains. A new field a golden test needs is one line in `KEEP` and
+  `make samples`. Scrub rules
   (`tools/check.py`, one list for the generator and the check): GPS numbers become null; name and place keys
   (`ownerDisplayName`, `ownerFullName`, `displayName`, `deviceName`, `activityName`, `locationName`, `description`,
   `postalCode`, ...) become `Sample <key>`; `ownerProfileImageUrl*` null; `birthDate` `1990-01-01`; every uuid
@@ -36,8 +45,10 @@
   key and string. Output that breaks a rule or still holds a replaced id exits 1 and writes nothing; stdout never
   shows a real value. `make check` (check `samples`) scans every file under `resources/samples/`: only archive JSON
   files (daily, profile, meta), only placeholders in those fields, no e-mail address, home path or redact match;
-  findings name the file and JSON path, never the value. FIT zips are a follow-up (M0.17); FitIndex CSVs are not
-  sampled.
+  findings name the file and JSON path, never the value. It also opens every zip: one member `<zip id>_ACTIVITY.fit`,
+  no `.gpx`, synthetic ids only, a `<id>_meta.json` beside it, a FIT the walker reads with a valid CRC, no developer
+  field and no value outside the keep-list (a finding is `$.m<message>.f<field>`). Output that still holds the real
+  activity id or a serial exits 1 and writes nothing. FitIndex CSVs are not sampled.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads
   and FitIndex CSVs / FIT zips, with counted progress and a before/after table per table. Idempotent (upserts).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format

@@ -1,7 +1,7 @@
 """Tests for tools/fit.py on invented FIT files built piece by piece: walker, keep-list scrub, CRC."""
 import unittest
 
-from fitdata import ELEMENT, INVALID, SERIAL, crc_bitwise, invented
+from fitdata import ANT, ELEMENT, INVALID, MAC, NAME, SERIAL, SERIAL_TWO, crc_bitwise, invented
 
 from helpers import fit
 
@@ -58,6 +58,13 @@ class WalkTest(unittest.TestCase):
             data, b = invented(big)
             walked = [(m.number, f.number, f.offset, f.size, f.base) for m in fit.walk(data) for f in m.fields]
             self.assertEqual(walked, [spot for spot in b.found if spot[1] != "dev"])
+
+    def test_developer_fields_are_listed_and_flagged(self):
+        data, b = invented(dev=True)
+        self.assertTrue(fit.has_developer(data))
+        self.assertFalse(fit.has_developer(invented()[0]))
+        dev = [m for m in fit.walk(data) if m.dev]
+        self.assertEqual([(o, s) for o, s in dev[0].dev], [(o, s) for _, f, o, s, _ in b.found if f == "dev"])
 
     def test_two_chained_files_are_both_walked_and_both_get_a_valid_crc(self):
         first, one = invented()
@@ -142,6 +149,22 @@ class ScrubTest(unittest.TestCase):
         clean = fit.scrub(data)
         self.assertEqual(crc_bitwise(clean), 0)
         self.assertEqual(fit.scrub(clean), clean)
+
+    def test_the_secrets_are_in_the_input_and_gone_from_the_output(self):
+        for big in (False, True):
+            data, _ = invented(big)
+            clean = fit.scrub(data)
+            order = "big" if big else "little"
+            for value in (SERIAL, SERIAL_TWO):
+                raw = value.to_bytes(4, order)
+                self.assertIn(raw, data)
+                self.assertNotIn(raw, clean)
+                self.assertIn(raw, fit.secrets(data))
+            for raw in (MAC, NAME[:5], ANT.to_bytes(2, order)):
+                self.assertIn(raw, data)
+            self.assertNotIn(MAC, clean)
+            self.assertNotIn(b"Waldo", clean)
+            self.assertEqual(fit.secrets(clean), [])
 
     def test_unclean_names_message_and_field_never_a_value(self):
         data, _ = invented(dev=True)

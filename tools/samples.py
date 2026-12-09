@@ -5,20 +5,27 @@ Usage: samples.py [--from DIR] [--date YYYY-MM-DD] [--repo DIR]    (exit 0 writt
 Reads data/ (or --from) read-only and writes resources/samples/garmin/ in the archive layout: one payload per daily
 endpoint of one day, every profile payload and two activity meta files, with names, places, GPS, birth date, ids,
 serials and uuids replaced by placeholders (the rules live in check.py, which also fails make check on a sample that
-still holds one). Output that fails the check, or that still holds a replaced value, is refused and nothing is
-written. Stdout carries the day, the counts and the synthetic activity ids only, never a real value.
+still holds one). Each of the two activities also gets `<synthetic id>.zip` holding `<synthetic id>_ACTIVITY.fit`: the
+FIT file scrubbed by the keep-list of fit.py (training fields byte for byte, every other field, every developer field
+and every undocumented message set to its invalid value, the CRC written again), in a zip with fixed metadata. An
+activity whose FIT cannot be read or has developer fields is not selected. Output that fails the check, or that still
+holds a replaced value (the real activity id, a serial in the FIT), is refused and nothing is written. Stdout carries
+the day, the counts and the synthetic activity ids only, never a real value.
 """
 import argparse
+import io
 import json
 import re
 import shutil
 import sys
 import tempfile
 import zipfile
+import zlib
 from collections import defaultdict
 from pathlib import Path
 
 import data_archive
+import fit
 from data_archive import RefusedError, UsageError
 
 import check
@@ -71,15 +78,18 @@ def pick_day(files, date):
     return date or complete[-1]
 
 
-def fit_only(source, activity_id):
-    """True when the activity zip lists a .fit and no .gpx."""
+def sample_fit(source, activity_id):
+    """The FIT bytes of an activity zip that holds one .fit and no .gpx, which fit.py reads without developer fields."""
     path = Path(source, "garmin", "activities", "%s.zip" % activity_id)
     try:
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
-    except (OSError, zipfile.BadZipFile):
-        return False
-    return any(n.endswith(".fit") for n in names) and not any(n.endswith(".gpx") for n in names)
+            if len(names) != 1 or not names[0].endswith(".fit"):
+                return None
+            data = archive.read(names[0])
+        return None if fit.has_developer(data) else data
+    except (OSError, zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, fit.FitError):
+        return None
 
 
 def qualifies(meta, type_key):
@@ -102,15 +112,15 @@ def pick_activities(source, files, day):
     chosen = []
     for type_key in ("running", "strength_training"):
         hits = [(s, i, m) for s, i, m in sorted(found, key=lambda x: x[:2], reverse=True)
-                if qualifies(m, type_key) and fit_only(source, i)]
+                if qualifies(m, type_key) and sample_fit(source, i)]
         if not hits:
-            raise UsageError("no %s activity with a .fit zip on or before %s" % (type_key, day))
+            raise UsageError("no %s activity with a readable .fit zip on or before %s" % (type_key, day))
         chosen.append((str(hits[0][1]), hits[0][2]))
     return chosen
 
 
 def select(source, date):
-    """(day, {relative path: parsed payload}, [(activity id, type)]) of the files to sample."""
+    """(day, {relative path: parsed payload}, [(activity id, type)], {activity id: FIT bytes}) of what to sample."""
     files, _ = data_archive.scan(source)
     day = pick_day(files, date)
     chosen = {}
@@ -121,7 +131,8 @@ def select(source, date):
     activities = pick_activities(source, files, day)
     for activity_id, meta in activities:
         chosen["garmin/activities/%s_meta.json" % activity_id] = meta
-    return day, chosen, [(i, m["activityType"]["typeKey"]) for i, m in activities]
+    fits = {activity_id: sample_fit(source, activity_id) for activity_id, _ in activities}
+    return day, chosen, [(i, m["activityType"]["typeKey"]) for i, m in activities], fits
 
 
 # ---------------------------------------------------------------- real values
@@ -264,6 +275,53 @@ def output_path(rel, scrubber):
     return check.BIG_NUMBER.sub(scrubber.run, rel)
 
 
+FIT_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+FIT_ZIP_LEVEL = 9
+FIT_ZIP_ATTRIBUTES = 0o644 << 16
+UNIX = 3
+
+
+def fit_zip(name, data):
+    """The bytes of a zip holding one member, with fixed time, attributes, level and no comment."""
+    info = zipfile.ZipInfo(name, FIT_ZIP_TIME)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = FIT_ZIP_ATTRIBUTES
+    info.create_system = UNIX
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(info, data, compresslevel=FIT_ZIP_LEVEL)
+    return buffer.getvalue()
+
+
+def fit_leaks(activity_id, data, clean, packed):
+    """The classes (id, serial, field, unreadable) of real values still present in a scrubbed FIT and its zip."""
+    found = set()
+    if activity_id.encode() in clean or activity_id.encode() in packed:
+        found.add("id")
+    if any(secret in clean for secret in fit.secrets(data)):
+        found.add("serial")
+    try:
+        if fit.unclean(clean):
+            found.add("field")
+    except fit.FitError:
+        found.add("unreadable")
+    return found
+
+
+def stage_fit(staged, activity_id, data, scrubber):
+    """Write the scrubbed zip of an activity under the staged folder; RefusedError when a real value is still in it."""
+    clean = fit.scrub(data)
+    synthetic = scrubber.ids[activity_id]
+    packed = fit_zip("%s_ACTIVITY.fit" % synthetic, clean)
+    found = fit_leaks(activity_id, data, clean, packed)
+    target = Path(staged, "garmin", "activities", "%s.zip" % synthetic)
+    if found:
+        raise RefusedError("a replaced real value is still in %s (%s); nothing written" %
+                           (target.name, ", ".join(sorted(found))))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(packed)
+
+
 def refuse_unclean(staged, rules):
     """RefusedError naming file, JSON path and rule (never a value) when the staged files break a rule."""
     problems = check.sample_findings(staged, rules)
@@ -275,7 +333,7 @@ def refuse_unclean(staged, rules):
 
 def generate(source, out, date, rules):
     """Write the scrubbed mini-archive to out/garmin/ and return the stdout lines."""
-    day, chosen, activities = select(source, date)
+    day, chosen, activities, fits = select(source, date)
     real = {"id": set(), "uuid": set()}
     for rel, payload in chosen.items():
         collect(payload, None, real)
@@ -292,6 +350,8 @@ def generate(source, out, date, rules):
             target = Path(staged, output_path(rel, scrubber))
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(canonical(clean), encoding="utf-8", newline="\n")
+        for activity_id, data in fits.items():
+            stage_fit(staged, activity_id, data, scrubber)
         refuse_unclean(staged, rules)
         destination = Path(out, "garmin")
         if destination.exists():
@@ -304,7 +364,9 @@ def report(day, chosen, activities, scrubber):
     """The stdout lines: the day, a count per kind and the synthetic activity ids with their type."""
     kinds = [data_archive.classify(rel) for rel in chosen]
     lines = ["sample day %s" % day]
-    for kind, label in (("daily", "daily payloads"), ("profile", "profiles"), ("meta", "activity meta")):
+    kinds += ["zip"] * len(activities)
+    for kind, label in (("daily", "daily payloads"), ("profile", "profiles"), ("meta", "activity meta"),
+                        ("zip", "activity zips")):
         lines.append("  %-28s %7d" % (label, kinds.count(kind)))
     return lines + ["activity %s %s" % (scrubber.ids[activity_id], type_key) for activity_id, type_key in activities]
 

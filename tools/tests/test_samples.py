@@ -7,8 +7,11 @@ import re
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
-from helpers import check, data_archive, samples
+from fitdata import ANT, SERIAL_TWO, invented
+
+from helpers import check, data_archive, fit, samples
 
 USER = "71234" + "56781"
 DEVICE = "71234" + "56782"
@@ -28,6 +31,7 @@ SECRET = "Secret" + " Place"
 RULES = [(re.compile("Secret[ ]Place"), "a town")]
 DAY = "2026-01-02"
 ENDPOINTS = ("summary", "sleep", "training_status")
+SCRUB = fit.scrub  # kept before a test replaces fit.scrub
 
 
 def write(root, rel, payload):
@@ -38,13 +42,13 @@ def write(root, rel, payload):
         json.dump(payload, f)
 
 
-def write_zip(root, rel, names):
-    """Write a zip holding empty files with the given names."""
+def write_zip(root, rel, names, content=None):
+    """Write a zip holding the given names: an invented FIT (or content) for a .fit, a stub for the rest."""
     path = os.path.join(root, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with zipfile.ZipFile(path, "w") as z:
         for name in names:
-            z.writestr(name, b"x")
+            z.writestr(name, (content or invented()[0]) if name.endswith(".fit") else b"x")
 
 
 def meta(activity_id, type_key, start, **extra):
@@ -132,8 +136,8 @@ class SamplesCase(unittest.TestCase):
         return read_tree(self.out)
 
     def text(self):
-        """All output bytes as one text."""
-        return b"\n".join(self.outputs().values()).decode("utf-8")
+        """All JSON output bytes as one text."""
+        return b"\n".join(data for rel, data in self.outputs().items() if rel.endswith(".json")).decode("utf-8")
 
 
 class SelectionTest(SamplesCase):
@@ -146,8 +150,9 @@ class SelectionTest(SamplesCase):
         profiles = [f for f in files if re.fullmatch(r"garmin/metrics/[^/]+\.json", f)]
         self.assertEqual(profiles, ["garmin/metrics/devices.json", "garmin/metrics/personal_records.json",
                                     "garmin/metrics/user_profile.json"])
-        self.assertEqual(len(files), len(ENDPOINTS) + 3 + 2)
-        self.assertFalse([f for f in files if "tokens" in f or f.endswith(".zip")])
+        self.assertEqual(len(files), len(ENDPOINTS) + 3 + 2 + 2)
+        self.assertEqual(len([f for f in files if f.endswith(".zip")]), 2)
+        self.assertFalse([f for f in files if "tokens" in f])
         self.assertIn(DAY, lines[0])
 
     def test_activities_are_the_newest_qualifying_run_and_strength_with_a_fit(self):
@@ -162,8 +167,9 @@ class SelectionTest(SamplesCase):
 
     def test_stdout_lists_day_counts_and_synthetic_activity_ids(self):
         lines = "\n".join(self.run_samples())
-        counts = re.findall(r"^\s+(daily payloads|profiles|activity meta)\s+(\d+)$", lines, re.MULTILINE)
-        self.assertEqual(counts, [("daily payloads", "3"), ("profiles", "3"), ("activity meta", "2")])
+        counts = re.findall(r"^\s+(daily payloads|profiles|activity meta|activity zips)\s+(\d+)$", lines, re.MULTILINE)
+        self.assertEqual(counts, [("daily payloads", "3"), ("profiles", "3"), ("activity meta", "2"),
+                                  ("activity zips", "2")])
         self.assertEqual(len(re.findall(r"activity (\d+) (\w+)", lines)), 2)
         for real in (USER, DEVICE, RUN, STRENGTH, SERIAL, NAME, PLACE):
             self.assertNotIn(real, lines)
@@ -177,6 +183,67 @@ class SelectionTest(SamplesCase):
         os.remove(os.path.join(self.source, "garmin", "activities", STRENGTH + "_meta.json"))
         with self.assertRaises(data_archive.UsageError):
             self.run_samples()
+
+
+class FitZipTest(SamplesCase):
+    def zips(self):
+        """{relative path: bytes} of the output zips."""
+        return {rel: data for rel, data in self.outputs().items() if rel.endswith(".zip")}
+
+    def test_each_activity_gets_a_zip_with_a_synthetic_name_and_one_scrubbed_fit(self):
+        self.run_samples()
+        metas = sorted(rel[:-len("_meta.json")] for rel in self.outputs() if rel.endswith("_meta.json"))
+        self.assertEqual(sorted(self.zips()), [rel + ".zip" for rel in metas])
+        for rel in self.zips():
+            synthetic = os.path.basename(rel)[:-4]
+            self.assertTrue(check.SYNTHETIC_ID.fullmatch(synthetic))
+            with zipfile.ZipFile(os.path.join(self.out, rel)) as z:
+                self.assertEqual(z.namelist(), [synthetic + "_ACTIVITY.fit"])
+                self.assertEqual(z.read(z.namelist()[0]), fit.scrub(invented()[0]))
+
+    def test_the_zip_metadata_is_fixed(self):
+        self.run_samples()
+        for rel in self.zips():
+            with zipfile.ZipFile(os.path.join(self.out, rel)) as z:
+                info = z.infolist()[0]
+                self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(info.compress_type, zipfile.ZIP_DEFLATED)
+                self.assertEqual((info.external_attr, info.create_system, z.comment), (0o644 << 16, 3, b""))
+
+    def test_the_real_id_serials_and_ant_ids_are_in_the_input_and_in_no_output_byte(self):
+        source = zipfile.ZipFile(os.path.join(self.source, "garmin", "activities", RUN + ".zip"))
+        original = source.read(source.namelist()[0])
+        for raw in (SERIAL_TWO.to_bytes(4, "little"), ANT.to_bytes(2, "little")):
+            self.assertIn(raw, original)
+        self.assertIn(RUN, " ".join(read_tree(self.source)))
+        lines = self.run_samples()
+        everything = b"".join(self.outputs().values())
+        for rel in self.zips():
+            with zipfile.ZipFile(os.path.join(self.out, rel)) as archive:
+                everything += archive.read(archive.namelist()[0])
+        for raw in (SERIAL_TWO.to_bytes(4, "little"), RUN.encode(), STRENGTH.encode()):
+            self.assertNotIn(raw, everything)
+        self.assertNotIn(RUN, "\n".join(lines))
+
+    def test_a_fit_with_developer_fields_is_not_selected(self):
+        newest = invented(dev=True)[0]
+        write_zip(self.source, "garmin/activities/%s.zip" % RUN, ("a_ACTIVITY.fit",), newest)
+        self.run_samples()
+        text = self.text()
+        self.assertIn("2025-12-01 08:00:00", text)
+        self.assertNotIn("2026-01-02 08:00:00", text)
+
+    def test_a_fit_the_walker_rejects_is_not_selected(self):
+        write_zip(self.source, "garmin/activities/%s.zip" % RUN, ("a_ACTIVITY.fit",), b"not a fit file")
+        write_zip(self.source, "garmin/activities/%s.zip" % OLD_RUN, ("c_ACTIVITY.fit",), b"not a fit file")
+        with self.assertRaises(data_archive.UsageError):
+            self.run_samples()
+
+    def test_the_two_runs_are_byte_identical_including_the_zips(self):
+        self.run_samples()
+        first = self.zips()
+        self.run_samples()
+        self.assertEqual(self.zips(), first)
 
 
 class ScrubTest(SamplesCase):
@@ -252,7 +319,7 @@ class ScrubTest(SamplesCase):
         self.run_samples()
         self.assertEqual(check.sample_findings(self.out, RULES), [])
         first = self.outputs()
-        self.assertTrue(all(b.endswith((b"}\n", b"]\n")) for b in first.values()))
+        self.assertTrue(all(b.endswith((b"}\n", b"]\n")) for rel, b in first.items() if rel.endswith(".json")))
         self.assertIn(b'\n    "', first["garmin/metrics/user_profile.json"])
         self.run_samples()
         self.assertEqual(self.outputs(), first)
@@ -286,6 +353,32 @@ class RefusalTest(SamplesCase):
         self.assertEqual(self.outputs(), before)
 
 
+class FitRefusalTest(SamplesCase):
+    def refused(self, scrub):
+        """The RefusedError of a run whose FIT scrub is replaced by scrub (the output folder must stay untouched)."""
+        write(self.out, "garmin/marker.json", {"a": 1})
+        before = read_tree(self.out)
+        with mock.patch.object(samples.fit, "scrub", scrub), self.assertRaises(data_archive.RefusedError) as caught:
+            self.run_samples()
+        self.assertEqual(read_tree(self.out), before)
+        for secret in (RUN, STRENGTH, str(SERIAL_TWO)):
+            self.assertNotIn(secret, str(caught.exception))
+        return str(caught.exception)
+
+    def test_a_fit_left_unclean_is_refused_and_nothing_is_written(self):
+        self.assertIn("field", self.refused(lambda data: data))
+
+    def test_a_serial_left_in_a_kept_place_is_refused(self):
+        def leaky(data):
+            clean = bytearray(SCRUB(data))
+            clean[-3:-2] = b"x"
+            return bytes(clean) + SERIAL_TWO.to_bytes(4, "little")
+        self.assertIn("serial", self.refused(leaky))
+
+    def test_the_real_activity_id_left_in_the_fit_is_refused(self):
+        self.assertIn("id", self.refused(lambda data: SCRUB(data) + RUN.encode() + STRENGTH.encode()))
+
+
 class MainTest(SamplesCase):
     def run_main(self, *args):
         """(exit code, stdout, stderr) of samples.main."""
@@ -302,6 +395,15 @@ class MainTest(SamplesCase):
         self.assertIn(DAY, text)
         self.assertTrue(os.path.isfile(os.path.join(repo, "resources", "samples", "garmin", "metrics",
                                                     "devices.json")))
+
+    def test_a_fit_left_unclean_exits_1_and_writes_nothing(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(repo)
+        with mock.patch.object(samples.fit, "scrub", lambda data: data):
+            code, text, err = self.run_main("--from", self.source, "--repo", repo)
+        self.assertEqual((code, text), (1, ""))
+        self.assertTrue(err.startswith("refused: "))
+        self.assertEqual(os.listdir(repo), [])
 
     def test_usage_errors_exit_2_with_one_error_line(self):
         code, text, err = self.run_main("--repo", self.tmp.name)
