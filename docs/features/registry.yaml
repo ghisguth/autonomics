@@ -143,11 +143,13 @@ tasks:
   title: 'Seeder: db-sync and blob-sync write the databases back to data/ as a fixed point'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.5, M0.6]
   notes: 'F-005. Round-trip rule in DATA-MODEL.md (jsonb key order and number formatting): import -> sync -> import ->
     sync leaves data/ byte-identical; a test proves the fixed point on samples. Replaces the Makefile stubs.'
   batch: B001
+  startedAt: 2026-12-09T05:11-08:00
+  brief: docs/features/briefs/M0.7.md
 - id: M0.8
   milestone: M0
   title: Scrubbed samples under resources/samples/ and a PII check on committed data
