@@ -2,6 +2,7 @@
   "enums": {
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
+    "ReprocessScope": ["daily"],
     "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
@@ -31,6 +32,16 @@
       "z4Floor": "number | null",
       "z5Floor": "number | null",
       "note": "string | null"
+    },
+    "ReprocessRequest": {
+      "from": "string | null",
+      "to": "string | null",
+      "scope": "ReprocessScope | null"
+    },
+    "ReprocessResponse": {
+      "from": "string | null",
+      "to": "string | null",
+      "dailyWellnessRows": "number | null"
     },
     "RunClassificationRule": {
       "name": "string",

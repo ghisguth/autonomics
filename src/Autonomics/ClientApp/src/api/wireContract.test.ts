@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	DEPENDENCY_STATUSES,
 	HR_ZONE_METHODS,
+	REPROCESS_SCOPES,
 	SYNC_RUN_STATUSES,
 	SYNC_TRIGGERS,
 	WORKOUT_TYPES,
@@ -10,6 +11,9 @@ import {
 	type HrZoneMethod,
 	type HrZoneProfileDto,
 	type NewHrZoneProfile,
+	type ReprocessRequest,
+	type ReprocessResponse,
+	type ReprocessScope,
 	type RunClassificationRule,
 	type RunClassificationSettings,
 	type SettingsDto,
@@ -32,27 +36,29 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 		? "DependencyStatus"
 		: [T] extends [HrZoneMethod]
 			? "HrZoneMethod"
-			: [T] extends [SyncRunStatus]
-				? "SyncRunStatus"
-				: [T] extends [SyncTrigger]
-					? "SyncTrigger"
-					: [T] extends [WorkoutType]
-						? "WorkoutType"
-						: [T] extends [string]
-							? "string"
-							: [T] extends [number]
-								? "number"
-								: [T] extends [boolean]
-									? "boolean"
-									: [T] extends [ThrottleSettings]
-										? "ThrottleSettings"
-										: [T] extends [RunClassificationSettings]
-											? "RunClassificationSettings"
-											: [T] extends [TargetSettings]
-												? "TargetSettings"
-												: [T] extends [RunClassificationRule]
-													? "RunClassificationRule"
-													: never;
+			: [T] extends [ReprocessScope]
+				? "ReprocessScope"
+				: [T] extends [SyncRunStatus]
+					? "SyncRunStatus"
+					: [T] extends [SyncTrigger]
+						? "SyncTrigger"
+						: [T] extends [WorkoutType]
+							? "WorkoutType"
+							: [T] extends [string]
+								? "string"
+								: [T] extends [number]
+									? "number"
+									: [T] extends [boolean]
+										? "boolean"
+										: [T] extends [ThrottleSettings]
+											? "ThrottleSettings"
+											: [T] extends [RunClassificationSettings]
+												? "RunClassificationSettings"
+												: [T] extends [TargetSettings]
+													? "TargetSettings"
+													: [T] extends [RunClassificationRule]
+														? "RunClassificationRule"
+														: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -61,6 +67,7 @@ type Descriptor<T> = { [K in keyof T]-?: WireType<T[K]> };
 const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 	DependencyStatus: DEPENDENCY_STATUSES,
 	HrZoneMethod: HR_ZONE_METHODS,
+	ReprocessScope: REPROCESS_SCOPES,
 	SyncRunStatus: SYNC_RUN_STATUSES,
 	SyncTrigger: SYNC_TRIGGERS,
 	WorkoutType: WORKOUT_TYPES,
@@ -146,9 +153,23 @@ const newHrZoneProfile: Descriptor<NewHrZoneProfile> = {
 	note: "string | null",
 };
 
+const reprocessRequest: Descriptor<ReprocessRequest> = {
+	from: "string | null",
+	to: "string | null",
+	scope: "ReprocessScope | null",
+};
+
+const reprocessResponse: Descriptor<ReprocessResponse> = {
+	from: "string | null",
+	to: "string | null",
+	dailyWellnessRows: "number | null",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
 	HrZoneProfileDto: hrZoneProfileDto,
 	NewHrZoneProfile: newHrZoneProfile,
+	ReprocessRequest: reprocessRequest,
+	ReprocessResponse: reprocessResponse,
 	RunClassificationRule: runClassificationRule,
 	RunClassificationSettings: runClassificationSettings,
 	SettingsDto: settingsDto,
