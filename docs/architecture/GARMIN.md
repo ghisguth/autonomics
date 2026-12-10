@@ -20,7 +20,8 @@ result decides between pure C# (blueprint), a login sidecar and a manual token i
 
 ### 1.1 Login spike (M2.1)
 `tools/Autonomics.GarminProbe` is a kept diagnostic: re-run it whenever Garmin's login changes. It is run by the user
-in their own terminal, never by an agent or a test (tests use an in-process stub; MockGarmin has no SSO yet). It runs
+in their own terminal, never by an agent or a test (tests use an in-process stub; MockGarmin speaks the same protocol,
+proven by a parity test that runs the probe's protocol classes against it in-process). It runs
 in `mcr.microsoft.com/dotnet/aspnet:11.0`, the app's base image, because .NET's TLS ClientHello depends on the OS and
 only a Linux run is evidence for production. A run directly on a Mac is not evidence.
 
@@ -163,13 +164,12 @@ a bad zip or a failed integrity check throw `FitDecodeException`. The rules are 
 (`hr_source = strap`); a BLE strap is not detected by that rule.
 
 ## 6. Mock server (`tools/Autonomics.MockGarmin`)
-A small ASP.NET app that plays Garmin for development, component tests and the in-cluster end-to-end run: SSO login
-(success, wrong password, MFA required, MFA wrong) and the DI token endpoint (issue, refresh, refresh failure) arrive
-with M2.13. It already serves every Connect path of §3 from the scrubbed samples under `resources/samples/garmin/`
-(linked into its build output; `MockGarmin:SamplesPath` overrides). A daily route answers the sample for any valid date
-(a top-level `calendarDate` is set to the requested date, a range route uses its start date); a missing or malformed
-date, or a range that ends before it starts, is `400`. The activity list is built from the `*_meta.json` samples, newest
-`startTimeGMT` first.
+A small ASP.NET app that plays Garmin for development, component tests and the in-cluster end-to-end run: the mobile SSO
+login with MFA and the DI-OAuth2 token exchange and refresh (below), and every Connect path of §3, served from the
+scrubbed samples under `resources/samples/garmin/` (linked into its build output; `MockGarmin:SamplesPath` overrides). A
+daily route answers the sample for any valid date (a top-level `calendarDate` is set to the requested date, a range
+route uses its start date); a missing or malformed date, or a range that ends before it starts, is `400`. The activity
+list is built from the `*_meta.json` samples, newest `startTimeGMT` first.
 
 Every Connect route needs `Authorization: Bearer <token>`; anything else is `401`. `/health` and `/mock/**` need no
 token and are never intercepted by a scenario. Failure modes are switched through admin routes (the deployed
@@ -180,7 +180,44 @@ app cannot add a header to its own Garmin calls):
 | `MockGarmin:AccessToken` (config) | a token accepted from startup |
 | `POST /mock/tokens` `{"accessToken", "expiresAt"?}` | accept a token, optionally until `expiresAt` (`TimeProvider`) |
 | `DELETE /mock/tokens/{token}` | revoke a token |
-| `POST /mock/scenarios` `{"pathPrefix", "status", "retryAfterSeconds"?, "times"?}` | the next `times` (default 1) requests under `pathPrefix` answer `status` (with `Retry-After`), before the token check |
+| `POST /mock/scenarios` `{"pathPrefix", "status"?, "retryAfterSeconds"?, "times"?, "body"?}` | the next `times` (default 1) requests under `pathPrefix` answer `status` (with `Retry-After`), before the token check; `status` is required unless `body` is given; `body` `cloudflare` is an HTML challenge (default `403`, `text/html`, `server: cloudflare`, `cf-mitigated: challenge`, `<title>Just a moment...</title>`), `error-429` is `{"error":{"status-code":"429"}}` (default `200`); another `body` is `400` |
 | `DELETE /mock/scenarios` | clear every scenario |
+| `PUT /mock/auth` | partial update of the account and token policy below (same names, `400` on a non-positive lifetime or an empty `diClientIds`) |
+| `DELETE /mock/auth/sessions` | revoke every refresh token and every access token the DI exchange issued (seeded tokens stay) |
+
+### Login and DI-OAuth2 contract
+One origin serves the three Garmin hosts (SSO, DI auth, Connect API; the paths do not collide), so the client's three
+base URLs (`Garmin:BaseUrls`) are all the mock's origin locally. Login, MFA verify and token requests need no Bearer
+token. Scenarios apply to them too: a `429` on login is a scenario on `/mobile/api/login`. The requests are the ones
+the M2.1 probe sends (`tools/Autonomics.GarminProbe`, section 1.1); the `/portal/api/mfa/verifyCode` fallback of
+garminconnect is not served. Defaults (config `MockGarmin:Auth:*`, changed at runtime by `PUT /mock/auth`; seconds on
+the wire and in config, every time from `TimeProvider`):
+
+| Setting | Default |
+| :-- | :-- |
+| `username`, `password` | `dev@example.com`, `mock-password` |
+| `mfaRequired`, `mfaCode`, `mfaMethod` | `false`, `123456`, `email` |
+| `diClientIds` | `["GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2"]` |
+| `accessTokenLifetimeSeconds`, `refreshTokenLifetimeSeconds` | `86400` (24 h), `2592000` (30 days); an MFA challenge lasts 300 s |
+
+| Request | Answer |
+| :-- | :-- |
+| `POST /mobile/api/login?clientId=GCM_IOS_DARK&locale=en-US&service=<url>`, `clientId` other or no `service` | `400 {"error":"invalid_request"}` |
+| login, wrong username or password | `401 {"responseStatus":{"type":"INVALID_USERNAME_PASSWORD"}}` |
+| login ok, `mfaRequired` | `200 {"responseStatus":{"type":"MFA_REQUIRED"},"customerMfaInfo":{"mfaLastMethodUsed":"<mfaMethod>"}}` and `Set-Cookie: MOCK_SSO_SESSION=<random>; Path=/; HttpOnly` (no `Secure`: the mock is plain HTTP) |
+| login ok without MFA, or `POST /mobile/api/mfa/verifyCode` (same query) with the cookie and the right code | `200 {"responseStatus":{"type":"SUCCESSFUL"},"serviceTicketId":"ST-mock-<hex>"}`; the verify consumes the challenge |
+| verify: wrong code, no or unknown cookie, challenge expired or used | `401 {"responseStatus":{"type":"INVALID_MFA_CODE"}}` (an invented type; a wrong code keeps the challenge for a retry) |
+| `POST /di-oauth2-service/oauth/token` (form), `grant_type` neither of the two | `400 {"error":"unsupported_grant_type"}` |
+| token: `Authorization: Basic base64("<client_id>:")` missing, its id differs from the form `client_id`, or the id is not in `diClientIds` | `401 {"error":"invalid_client"}` |
+| exchange (`grant_type=https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket`, `client_id`, `service_ticket`, `service_url`): ticket unknown or used, or `service_url` differs from the login's `service` | `400 {"error":"invalid_grant"}` (a failed try does not consume the ticket) |
+| exchange ok | `200 {"access_token","token_type":"bearer","refresh_token","expires_in"}`; a ticket from an MFA verify adds `mfa_token` (opaque), `mfa_expiration_timestamp` (ISO 8601 UTC string, an invented format) and `mfa_expiration_timestamp_millis` (a number), 30 days ahead, inert |
+| refresh (`grant_type=refresh_token`, `client_id`, `refresh_token`): token unknown, used (rotated), revoked, expired, or issued to another client id | `400 {"error":"invalid_grant"}` |
+| refresh ok | `200` with the same four keys, a new access and a new refresh token; the old refresh token is dead, the old access token lives to its own `exp` |
+
+The access token is an unsigned JWT, `base64url(header).base64url(payload).base64url(16 random bytes)`, header
+`{"alg":"none","typ":"JWT"}`, payload exactly `client_id`, `iat`, `exp` (`iat` plus the lifetime, which is
+`expires_in`) and `jti`; it is registered as a Bearer token that expires at `exp`. The refresh token is opaque,
+`mock-refresh-<32 hex>`. The C# auth client (M2.3) should read only `access_token` and `refresh_token`, take the expiry
+from the JWT `exp` and classify SSO replies by `responseStatus.type` whatever the HTTP status.
 
 The local deployment points `Garmin:BaseUrls` at the mock; production points at Garmin.
