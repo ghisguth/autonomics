@@ -2006,7 +2006,7 @@ tasks:
     sr-only tables'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect, UX review 2026-12-10 (WebKit iPhone 13 and Chromium 375x812 against autonomics.example, the user''s phone
     screenshots). (1) Header takes ~240 px of 812: name+status+3 icon buttons wrap to two rows, then tabs, then a full-width
@@ -2027,6 +2027,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T10:28-08:00
   brief: docs/features/briefs/M1.37.md
+  doneAt: 2026-12-10T10:45-08:00
+  report: docs/features/reports/M1.37.md
+  commits: [74cbb35a, 6653813a, c3f6996e, 9c4153ca, f7c4e97a]
+  falsifierGoSha: f7c4e97a
 - id: M1.38
   milestone: M1
   title: 'Training load readable: load balance drawn as three lines, Wellness and Body charts one per row at full width'
