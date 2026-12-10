@@ -19,6 +19,8 @@
     <Project Path="tools/Autonomics.Seeder/Autonomics.Seeder.csproj" />
     <Project Path="tools/Autonomics.Seeder.Tests/Autonomics.Seeder.Tests.csproj" />
     <Project Path="tools/Autonomics.Seeder.ComponentTests/Autonomics.Seeder.ComponentTests.csproj" />
+    <Project Path="tools/Autonomics.GarminProbe/Autonomics.GarminProbe.csproj" />
+    <Project Path="tools/Autonomics.GarminProbe.Tests/Autonomics.GarminProbe.Tests.csproj" />
     <Project Path="tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj" />
     <Project Path="tools/Autonomics.MockGarmin.Tests/Autonomics.MockGarmin.Tests.csproj" />
   </Folder>

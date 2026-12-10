@@ -1,0 +1,51 @@
+using System.Net;
+using System.Text;
+
+namespace Autonomics.GarminProbe.Tests;
+
+/// <summary>An in-process stand-in for Garmin: serves queued synthetic responses per URL (without the query) and throws on anything else, so no test can reach the network.</summary>
+internal sealed class StubHandler : HttpMessageHandler
+{
+	private readonly Dictionary<string, Queue<Func<HttpResponseMessage>>> _routes = [];
+
+	public List<RecordedRequest> Requests { get; } = [];
+
+	public StubHandler Enqueue(string url, int status, string body, string contentType = "application/json", params (string Name, string Value)[] headers)
+	{
+		if (!_routes.TryGetValue(url, out var queue))
+		{
+			queue = new Queue<Func<HttpResponseMessage>>();
+			_routes[url] = queue;
+		}
+
+		queue.Enqueue(() =>
+		{
+			var response = new HttpResponseMessage((HttpStatusCode)status)
+			{
+				Content = new StringContent(body, Encoding.UTF8, contentType),
+			};
+			foreach (var (name, value) in headers)
+			{
+				response.Headers.TryAddWithoutValidation(name, value);
+			}
+
+			return response;
+		});
+		return this;
+	}
+
+	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+	{
+		var uri = request.RequestUri!;
+		var key = uri.GetLeftPart(UriPartial.Path);
+		var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+		Requests.Add(new RecordedRequest(request.Method.Method, uri, key, body, request.Content?.Headers.ContentType?.ToString(), request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
+
+		if (!_routes.TryGetValue(key, out var queue) || queue.Count == 0)
+		{
+			throw new InvalidOperationException($"The stub has no response for {request.Method} {key}.");
+		}
+
+		return queue.Dequeue()();
+	}
+}
