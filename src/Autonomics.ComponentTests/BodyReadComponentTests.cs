@@ -21,14 +21,14 @@ public sealed class BodyReadComponentTests(PostgresFixture postgres)
 	[Fact]
 	public async Task GetBodyShouldReturnEveryReadingOfTheRangeInTimeKindAndSeqOrderAsync()
 	{
-		// Arrange: a scale and a tape reading in the same second, two scale readings in another, one outside the range on each side
+		// Arrange: a scale (seq 1) and a tape reading (seq 0) in the same second, so kind must order before seq; two scale readings in another, one outside the range on each side
 		var connection = await postgres.CreateDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var before = RollupSeed.Body(Monday.AddDays(-1), 23, 0);
 		var tape = RollupSeed.Body(Monday, 8, 0, "tape");
 		tape.WaistCm = 81.5m;
-		var scale = RollupSeed.Body(Monday, 8, 0);
+		var scale = RollupSeed.Body(Monday, 8, 1);
 		scale.WeightKg = 80.2m;
 		var evening1 = RollupSeed.Body(Monday.AddDays(2), 19, 1);
 		evening1.WeightKg = 79.9m;
@@ -46,7 +46,7 @@ public sealed class BodyReadComponentTests(PostgresFixture postgres)
 		var rows = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsArray();
 		rows.Select(r => $"{r!["measuredLocal"]!.GetValue<string>()} {r["kind"]!.GetValue<string>()} {r["seq"]!.GetValue<int>()}").ToList().ShouldBe(
 		[
-			"2026-12-07T08:00:00 scale 0",
+			"2026-12-07T08:00:00 scale 1",
 			"2026-12-07T08:00:00 tape 0",
 			"2026-12-09T19:00:00 scale 0",
 			"2026-12-09T19:00:00 scale 1",
