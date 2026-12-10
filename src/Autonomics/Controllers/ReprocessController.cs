@@ -56,7 +56,7 @@ public sealed class ReprocessController : ControllerBase
 		}
 		catch (ProjectionIntegrityException ex)
 		{
-			// The message names the upload or activity id only; the inner cause (file content, driver text) stays in the log of the unhandled path.
+			// The message names the upload or activity id only; the inner cause (file content, driver text) is deliberately not returned.
 			return Problem(type: IntegrityProblemType, title: "Reprocess failed.", detail: ex.Message, statusCode: StatusCodes.Status500InternalServerError);
 		}
 	}
