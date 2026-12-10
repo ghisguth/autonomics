@@ -69,7 +69,7 @@ public sealed class ProbeRunnerTests
 	{
 		// Arrange
 		using var stub = new StubHandler();
-		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"email\"}}");
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"sms\"}}");
 		stub.Enqueue(MfaUrl, 200, $"{{\"responseStatus\":{{\"type\":\"SUCCESSFUL\"}},\"serviceTicketId\":\"{Ticket}\"}}");
 		AddDiAndApi(stub);
 		var terminal = new FakeTerminal(true, "yes", Email, Password, MfaCode);
@@ -82,6 +82,7 @@ public sealed class ProbeRunnerTests
 		output.ShouldContain("step=sso-login status=200 body=json result=MFA_REQUIRED");
 		output.ShouldContain("step=mfa-verify status=200 body=json result=SUCCESSFUL");
 		stub.Requests[1].Body.ShouldContain(MfaCode);
+		stub.Requests[1].Body.ShouldContain("\"mfaMethod\":\"sms\"");
 		AssertNoSentinel(output, terminal);
 	}
 

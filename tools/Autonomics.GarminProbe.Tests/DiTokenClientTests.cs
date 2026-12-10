@@ -131,6 +131,46 @@ public sealed class DiTokenClientTests
 	}
 
 	[Fact]
+	public async Task ExchangeShouldBeBlockedByACloudflareHeaderOnAJsonBodyAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 4; i++)
+		{
+			stub.Enqueue(TokenUrl, 403, "{}", "application/json", ("cf-mitigated", "challenge"));
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+	}
+
+	[Fact]
+	public async Task ExchangeShouldReportUnexpectedWhenEveryAttemptFailsInTransportAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 4; i++)
+		{
+			stub.EnqueueTransportFailure(TokenUrl);
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Unexpected);
+		reply.Step.Status.ShouldBe(0);
+		reply.Tried.ShouldBe(4);
+	}
+
+	[Fact]
 	public async Task RefreshShouldKeepTheOldRefreshTokenWhenNoneComesBackAsync()
 	{
 		// Arrange
@@ -213,6 +253,7 @@ public sealed class DiTokenClientTests
 	[InlineData(429, "{}", "application/json", StepOutcome.RateLimited)]
 	[InlineData(403, "<html></html>", "text/html", StepOutcome.Blocked)]
 	[InlineData(200, "[1]", "application/json", StepOutcome.Unexpected)]
+	[InlineData(500, "{}", "application/json", StepOutcome.Unexpected)]
 	public async Task ConnectCheckShouldMapFailuresAsync(int status, string body, string contentType, StepOutcome expected)
 	{
 		// Arrange

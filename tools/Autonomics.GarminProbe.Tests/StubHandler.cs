@@ -34,6 +34,21 @@ internal sealed class StubHandler : HttpMessageHandler
 		return this;
 	}
 
+	/// <summary>Queues a transport failure (as a dropped connection or a timeout would raise).</summary>
+	/// <param name="url">The URL without its query.</param>
+	/// <returns>This stub.</returns>
+	public StubHandler EnqueueTransportFailure(string url)
+	{
+		if (!_routes.TryGetValue(url, out var queue))
+		{
+			queue = new Queue<Func<HttpResponseMessage>>();
+			_routes[url] = queue;
+		}
+
+		queue.Enqueue(() => throw new HttpRequestException("connection dropped"));
+		return this;
+	}
+
 	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
 		var uri = request.RequestUri!;

@@ -136,6 +136,34 @@ public sealed class MobileSsoLoginTests
 	}
 
 	[Fact]
+	public async Task LoginShouldReportACloudflareMitigatedJsonResponseAsBlockedAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler().Enqueue(LoginUrl, 403, "{}", "application/json", ("cf-mitigated", "challenge"));
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+	}
+
+	[Fact]
+	public async Task LoginShouldReplaceAnOddServerHeaderWithOtherAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler().Enqueue(LoginUrl, 429, "{}", "application/json", ("server", new string('x', 41)));
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Server.ShouldBe("other");
+	}
+
+	[Fact]
 	public async Task LoginShouldReportAnUnknownJsonTypeAsUnexpectedAndPrintOnlyASafeResultAsync()
 	{
 		// Arrange
