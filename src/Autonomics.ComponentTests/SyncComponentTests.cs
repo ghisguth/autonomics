@@ -417,6 +417,106 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ConsecutiveServerErrorsShouldStopTheRunAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (_, _) => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[4]} 2026-12-09");
+		var requests = harness.Garmin.Session.Requests;
+		requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(5);
+		requests[^1].ShouldBe($"daily {GarminDailyEndpoints.All[4]} 2026-12-09");
+		requests.ShouldNotContain(r => r.StartsWith("profile ", StringComparison.Ordinal));
+		(await harness.ReadAsync($"SELECT failures FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(5);
+	}
+
+	[Fact]
+	public async Task ConsecutiveTransportFailuresShouldStopTheRunOnTheProfilesAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Profile = _ => new GarminFetchFailed<string>(GarminFetchFailure.Transport, null);
+		harness.Garmin.Session.Daily = (key, _) => key == GarminDailyEndpoints.All[^1] ? new GarminFetchFailed<string>(GarminFetchFailure.Transport, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert: the count runs across the phases, the last daily call of 2026-12-03 is the first of the five.
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe($"Transport at profile {GarminProfileKinds.All[3]}");
+		harness.Garmin.Session.Requests[^1].ShouldBe($"profile {GarminProfileKinds.All[3]}");
+	}
+
+	[Fact]
+	public async Task RejectedBetweenOutagesShouldResetTheCountAsync()
+	{
+		// passes-at-base: guards the new stop against counting outages that are not consecutive
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var calls = 0;
+		harness.Garmin.Session.Daily = (_, _) =>
+		{
+			calls++;
+			return calls switch
+			{
+				5 => new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null),
+				<= 9 => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null),
+				_ => null,
+			};
+		};
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe($"9 failures; first: ServerError at {GarminDailyEndpoints.All[0]} 2026-12-09");
+		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(7 * GarminDailyEndpoints.All.Count);
+	}
+
+	[Fact]
+	public async Task FetchedAnswerBetweenOutagesShouldResetTheCountAsync()
+	{
+		// passes-at-base: guards the new stop against counting outages that are not consecutive
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var calls = 0;
+		harness.Garmin.Session.Daily = (_, _) =>
+		{
+			calls++;
+			return calls is 5 or 6 ? null : calls <= 10 ? new GarminFetchFailed<string>(GarminFetchFailure.Transport, null) : null;
+		};
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe($"8 failures; first: Transport at {GarminDailyEndpoints.All[0]} 2026-12-09");
+	}
+
+	[Fact]
+	public async Task OutageStopShouldFollowTheConfiguredLimitAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: services => services.Configure<SyncOptions>(o => o.MaxConsecutiveOutages = 2));
+		harness.Garmin.Session.Daily = (_, _) => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[1]} 2026-12-09");
+		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(2);
+	}
+
+	[Fact]
 	public async Task SecondStartShouldReturnTheRunningRunAsync()
 	{
 		// Arrange

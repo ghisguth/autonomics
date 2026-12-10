@@ -10,4 +10,7 @@ internal sealed class SyncOptions
 
 	/// <summary>Gets or sets the wait between two Garmin requests; zero or less waits not at all.</summary>
 	public TimeSpan RequestDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+	/// <summary>Gets or sets how many calls in a row may fail with a 5xx or a transport error before the run stops; at least 1.</summary>
+	public int MaxConsecutiveOutages { get; set; } = 5;
 }

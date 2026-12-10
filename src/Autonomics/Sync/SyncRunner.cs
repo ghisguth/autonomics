@@ -31,15 +31,20 @@ internal sealed class SyncRunner
 	private readonly TimeSpan _delay;
 	private readonly TimeProvider _time;
 	private readonly SyncRunState _state;
+	private readonly int _maxOutages;
 	private readonly ILogger _logger;
 
-	public SyncRunner(IGarminConnectSession session, IGarminRawStore raw, IActivityFitBlobStore blobs, SyncWindow window, TimeSpan delay, TimeProvider time, SyncRunState state, ILogger logger)
+	// The calls in a row that failed with a 5xx or a transport error, across all three phases; any other answer resets it.
+	private int _outages;
+
+	public SyncRunner(IGarminConnectSession session, IGarminRawStore raw, IActivityFitBlobStore blobs, SyncWindow window, TimeSpan delay, int maxOutages, TimeProvider time, SyncRunState state, ILogger logger)
 	{
 		_session = session;
 		_raw = raw;
 		_blobs = blobs;
 		_window = window;
 		_delay = delay;
+		_maxOutages = maxOutages;
 		_time = time;
 		_state = state;
 		_logger = logger;
@@ -127,11 +132,14 @@ internal sealed class SyncRunner
 	private void FailCall(GarminFetchFailure failure, string step, StepResult? detail)
 	{
 		Fail(failure.ToString(), step, detail);
-		if (_session.Stopped is not null)
+		_outages = failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport ? _outages + 1 : 0;
+		if (_session.Stopped is not null || _outages >= _maxOutages)
 		{
 			_state.Stop = _state.Failures[^1];
 		}
 	}
+
+	private void Responded() => _outages = 0;
 
 	private async Task RunActivitiesAsync(CancellationToken cancellationToken)
 	{
@@ -151,6 +159,7 @@ internal sealed class SyncRunner
 				return;
 			}
 
+			Responded();
 			if (result is not GarminFetched<IReadOnlyList<GarminActivityMeta>> fetched)
 			{
 				break;
@@ -231,9 +240,11 @@ internal sealed class SyncRunner
 					switch (await _session.DownloadOriginalAsync(id, cancellationToken).ConfigureAwait(false))
 					{
 						case GarminFetched<byte[]> file:
+							Responded();
 							sha = await _blobs.AddAsync(id, file.Value, cancellationToken).ConfigureAwait(false);
 							break;
 						case GarminNoData<byte[]>:
+							Responded();
 							_state.NoFile++;
 							break;
 						case GarminFetchFailed<byte[]> failed:
@@ -272,6 +283,7 @@ internal sealed class SyncRunner
 				switch (await _session.GetDailyAsync(key, day, cancellationToken).ConfigureAwait(false))
 				{
 					case GarminFetched<string> fetched:
+						Responded();
 						switch (Classify(fetched.Value))
 						{
 							case PayloadShape.Empty:
@@ -295,6 +307,7 @@ internal sealed class SyncRunner
 
 						break;
 					case GarminNoData<string>:
+						Responded();
 						counts.NoData++;
 						break;
 					case GarminFetchFailed<string> failed:
@@ -324,6 +337,7 @@ internal sealed class SyncRunner
 			switch (await _session.GetProfileAsync(kind, cancellationToken).ConfigureAwait(false))
 			{
 				case GarminFetched<string> fetched when Classify(fetched.Value) != PayloadShape.Invalid:
+					Responded();
 					if (await _raw.UpsertProfileAsync(kind, fetched.Value, cancellationToken).ConfigureAwait(false))
 					{
 						counts.Stored++;
@@ -331,10 +345,12 @@ internal sealed class SyncRunner
 
 					break;
 				case GarminFetched<string>:
+					Responded();
 					counts.Failed++;
 					Fail("Unparseable", step);
 					break;
 				case GarminNoData<string>:
+					Responded();
 					counts.NoData++;
 					break;
 				case GarminFetchFailed<string> failed:

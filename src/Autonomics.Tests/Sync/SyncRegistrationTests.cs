@@ -58,6 +58,36 @@ public sealed class SyncRegistrationTests
 		options.RequestDelay.ShouldBe(TimeSpan.FromSeconds(1));
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(-1)]
+	public void SyncOptionsShouldRefuseFewerThanOneOutage(int outages)
+	{
+		// Arrange
+		var validator = new SyncOptionsValidator();
+
+		// Act
+		var result = validator.Validate(null, new SyncOptions { MaxConsecutiveOutages = outages });
+
+		// Assert
+		result.Failed.ShouldBeTrue();
+		result.FailureMessage.ShouldContain("Sync:MaxConsecutiveOutages");
+	}
+
+	[Fact]
+	public void SyncOptionsShouldAllowFiveOutagesByDefault()
+	{
+		// Arrange
+		var options = new SyncOptions();
+
+		// Act
+		var result = new SyncOptionsValidator().Validate(null, options);
+
+		// Assert
+		options.MaxConsecutiveOutages.ShouldBe(5);
+		result.Succeeded.ShouldBeTrue();
+	}
+
 	[Fact]
 	public void AddAutonomicsSyncShouldRegisterNoServiceWithoutBothDatabases()
 	{

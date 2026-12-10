@@ -228,7 +228,13 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 - **Stop and status**: a `429`, a Cloudflare block or an unrecoverable `401` (the session reports it stopped) ends the
   run at once with no further request: `failed`, `error = "<Failure> at <step>"`. A Connect `401` gets one forced
   refresh per run (`IGarminSession.RefreshRejectedAsync`, the social profile call included); a second `401` stops the
-  run with the status unchanged. Any other failed call is counted and the run goes on: it ends `partial`
+  run with the status unchanged. An **outage stop**: after `Sync:MaxConsecutiveOutages` (default 5, at least 1; a lower
+  value stops the app at start) calls in a row that fail with `ServerError` or `Transport`, the run ends at once with no
+  further request: `failed`, `error = "<ServerError|Transport> at <step of the last failure>"`. The count runs across
+  the activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), and any other answer
+  (fetched, no data, empty, `Rejected`, `Unexpected`, `Unparseable`, `PrivacyProtected`) resets it. It is not cooled
+  down: the next tick tries again and spends at most that many calls. Any other failed call is counted and the run goes
+  on: it ends `partial`
   (`error = "<n> failures; first: <Failure> at <step>"`), and `succeeded` only with none. `failed` also covers a session
   that cannot open (`Unavailable`, `Failed`), an exception (the type name only, never its message, which can quote a
   payload) and the application stopping (`Cancelled`); `skipped` is a session that is not connected, with its status in
