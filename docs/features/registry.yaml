@@ -1837,3 +1837,12 @@ tasks:
   notes: 'Split from M1.35 by the user on 2026-12-10. The SPA side of zone profile corrections: the edit form, then POST
     /api/reprocess with scope activities over the affected range and the count shown; a failed reprocess leaves the profile
     saved and offers a retry. See docs/features/briefs/M1.35.md.'
+- id: M4.13
+  milestone: M4
+  title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M1.35]
+  notes: 'Follow-up of M1.35, decided by the user on 2026-12-10: delete was left out of M1.35. Needs the FK from activities
+    to hr_zone_profiles handled and a reprocess of the affected range.'
