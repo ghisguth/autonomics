@@ -57,7 +57,8 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | `filename` | `text` | neutral name `<kind>-<first 12 hex of sha256>.csv`, never the uploaded name (it carries a real name) |
 | `raw_csv` | `text` | verbatim, including the UTF-8 BOM if present |
 | `sha256` | `text` | unique: re-uploading the same file is a no-op |
-| `uploaded_at` | `timestamptz` | |
+| `uploaded_at` | `timestamptz` | when the row was inserted; never ranks a file (ANALYTICS.md §2) |
+| `first_reading_local`, `last_reading_local` | `timestamp` (no zone), nullable | the first and last reading of `raw_csv` as written: a cache derived from it, filled by the upload and backfilled by any body projection; `NULL` until parsed or for a file with no readings (M1.33) |
 
 ## 3. Blob database (`autonomics-blobs`)
 
@@ -106,7 +107,7 @@ One row per timestamped FitIndex reading (several per day are kept). The **key**
 | `upload_id` | `bigint` | `fitindex_uploads.id` of the upload whose values the row carries |
 | `weight_kg`, `bmi`, `body_fat_percent`, `fat_free_kg`, `subcutaneous_fat_percent`, `visceral_fat`, `body_water_percent`, `skeletal_muscle_percent`, `muscle_mass_kg`, `bone_mass_kg`, `protein_percent`, `bmr_kcal`, `metabolic_age` | `numeric` null | scale columns, as written (`--` or empty is `null`); `Remarks` is free text and not projected |
 | `neck_cm`, `shoulder_cm`, `chest_cm`, `waist_cm`, `abdomen_cm`, `hip_cm`, `biceps_left_cm`, `biceps_right_cm`, `thigh_left_cm`, `thigh_right_cm`, `calf_left_cm`, `calf_right_cm`, `waist_hip_ratio` | `numeric` null | tape columns; a scale row has them `null` and the other way round |
-| `projector_version` | `integer` | `BodyMeasurementProjector.Version` (1) |
+| `projector_version` | `integer` | `BodyMeasurementProjector.Version` (2) |
 | `projected_at` | `timestamptz` | when the run projected the row; the only column two runs over the same uploads may differ in |
 
 Uploads overlap (an export holds the whole history), so rows are merged across files by the rule in
@@ -263,5 +264,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4);
 `20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5);
 `20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7);
-`20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20).
+`20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20);
+`20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).
