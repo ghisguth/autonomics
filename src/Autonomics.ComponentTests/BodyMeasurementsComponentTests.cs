@@ -463,10 +463,14 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		await InsertUploadAsync(connection, "scale", "not a csv", "broken");
 
 		// Act
-		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, """{"scope":"body"}"""));
+		using var response = await PostAsync(client, """{"scope":"body"}""");
 
 		// Assert
-		failure.Message.ShouldContain("upload 2");
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var problem = await ReadAsync(response);
+		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
+		problem["detail"]!.GetValue<string>().ShouldContain("upload 2");
 		(await ReadRowsAsync(connection)).Select(r => r.WeightKg).ShouldBe([82m]);
 	}
 

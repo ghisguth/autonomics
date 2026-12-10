@@ -33,6 +33,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 	private readonly string _webRoot = Path.Combine(Path.GetTempPath(), "autonomics-tests", $"wwwroot-{Guid.NewGuid():N}");
 	private readonly string _databaseName = $"autonomics-{Guid.NewGuid():N}";
 	private readonly string? _connectionString;
+	private readonly string? _blobConnectionString;
 	private readonly TimeProvider? _timeProvider;
 	private readonly bool _withoutDatabase;
 
@@ -44,10 +45,12 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 	/// <summary>Initializes a new instance of the <see cref="AutonomicsWebApplicationFactory"/> class over a real Postgres database.</summary>
 	/// <param name="connectionString">The connection string of the main database (migrated, from the shared fixture).</param>
 	/// <param name="timeProvider">The clock the app uses, or <see langword="null"/> for the system clock.</param>
-	public AutonomicsWebApplicationFactory(string connectionString, TimeProvider? timeProvider = null)
+	/// <param name="blobConnectionString">The connection string of a migrated blob database, or <see langword="null"/> for EF in-memory blobs.</param>
+	public AutonomicsWebApplicationFactory(string connectionString, TimeProvider? timeProvider = null, string? blobConnectionString = null)
 	{
 		_connectionString = connectionString;
 		_timeProvider = timeProvider;
+		_blobConnectionString = blobConnectionString;
 	}
 
 	private AutonomicsWebApplicationFactory(bool withoutDatabase)
@@ -73,7 +76,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 
 		// UseSetting (not ConfigureAppConfiguration) so Program.cs sees the values while it registers services.
 		builder.UseSetting("ConnectionStrings:Postgres", _connectionString ?? "Host=unused.invalid;Database=autonomics");
-		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
+		builder.UseSetting("ConnectionStrings:PostgresBlobs", _blobConnectionString ?? "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
 		// There are no default Garmin hosts, and the app refuses garmin.com outside Production: no test may reach Garmin, whatever it does with the auth client.
@@ -94,7 +97,11 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				ReplaceWithInMemory<AutonomicsDbContext>(services, _databaseName);
 			}
 
-			ReplaceWithInMemory<BlobDbContext>(services, _databaseName + "-blobs");
+			if (_blobConnectionString is null)
+			{
+				ReplaceWithInMemory<BlobDbContext>(services, _databaseName + "-blobs");
+			}
+
 			if (_timeProvider is not null)
 			{
 				services.RemoveAll<TimeProvider>();

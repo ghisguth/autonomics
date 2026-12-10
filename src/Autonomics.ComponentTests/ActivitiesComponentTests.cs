@@ -382,10 +382,14 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		_time.Advance(TimeSpan.FromHours(1));
 
 		// Act
-		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, """{"scope":"activities"}"""));
+		using var response = await PostAsync(client, """{"scope":"activities"}""");
 
 		// Assert
-		failure.Message.ShouldContain(StrengthId.ToString(CultureInfo.InvariantCulture));
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var problem = await ReadAsync(response);
+		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
+		problem["detail"]!.GetValue<string>().ShouldContain(StrengthId.ToString(CultureInfo.InvariantCulture));
 		(await HashRowsAsync(connection)).ShouldBe(before);
 	}
 
