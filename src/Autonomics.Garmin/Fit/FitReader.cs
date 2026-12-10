@@ -13,8 +13,8 @@ internal static class FitReader
 {
 	private const byte StrapDeviceType = 120;
 
-	// Garmin.FIT.Sdk builds each message template lazily into one static Dictionary with no lock, so two threads that touch
-	// message types for the first time corrupt it and a decode returns wrong values. Touching every number once here makes the
+	// Garmin.FIT.Sdk builds each message template lazily into one static Dictionary whose reads take no lock, so a thread that
+	// reads while another adds a message type first used can get wrong values. Touching every number once here makes the
 	// dictionary read-only before any decode starts.
 	static FitReader()
 	{
