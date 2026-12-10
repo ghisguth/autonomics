@@ -1686,7 +1686,7 @@ tasks:
     sticky table headers really stick'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, each checked in code. (1) StatusBar.tsx:62,84 renders now={new Date()} but re-renders
     only when the query data changes; an unchanged 60 s refetch keeps the same object, so ''Synced 5 min ago'' freezes
@@ -1702,6 +1702,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T09:34-08:00
   brief: docs/features/briefs/M1.30.md
+  doneAt: 2026-12-10T09:41-08:00
+  report: docs/features/reports/M1.30.md
+  commits: [8e661e31, eb758459, 4156f5ad, 86d2dd3d]
+  falsifierGoSha: 86d2dd3d
 - id: M3.6
   milestone: M3
   title: 'Visual baselines V1: Playwright harness in a pinned container, frozen clock, fixture API, make visual / visual-accept,
