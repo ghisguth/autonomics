@@ -1171,7 +1171,11 @@ tasks:
     M0.11 (production deploy, which the user put last but one in B001) was step 2 right after M1.5, held back only by
     adding dependencies on every batch sink. Decide in /arg-process: honour batches.tasks order among ready tasks, or
     drop "in run order" from the registry header and docs/features/README.md and keep dependencies as the only sequencing
-    tool.'
+    tool. [2026-12-09 note] Decided in /arg-process 2026-12-09 (DECISIONS 27): honour batches.tasks order among ready
+    tasks. plan_order sort key: position in the open batch (tasks outside it after), then milestone rank, then unblocking
+    weight, then registry order. Tests: batch order beats weight; out-of-batch tasks come after; make order agrees with
+    make next. Keep ''in run order'' in the registry header. Whether to drop M0.11''s artificial dependencies is for the
+    B001 review.'
   batch: B001
 - id: M0.20
   milestone: M0
