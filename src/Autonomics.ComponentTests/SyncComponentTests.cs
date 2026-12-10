@@ -555,10 +555,93 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		harness.Logs.Lines.ShouldContain(line => line.Contains("sleep 2026-12-09", StringComparison.Ordinal) && line.Contains("502", StringComparison.Ordinal));
 	}
 
+	[Fact]
+	public async Task ProjectionFailureShouldFailTheRunAndKeepTheRawRowsAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: services =>
+		{
+			services.RemoveAll<ReprocessService>();
+			services.AddSingleton(new ReprocessService([new ThrowingProjection()]));
+		});
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("ProjectionFailed");
+		(await harness.CountAsync("SELECT count(*) FROM garmin_daily_raw WHERE source = 'sync'")).ShouldBe(7 * GarminDailyEndpoints.All.Count);
+		harness.Logs.Lines.ShouldContain(line => line.StartsWith("Warning Autonomics.Sync", StringComparison.Ordinal) && line.Contains("InvalidOperationException", StringComparison.Ordinal));
+		harness.Logs.Lines.ShouldNotContain(line => line.Contains("projection-secret", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task ExceptionShouldRecordOnlyItsTypeNameAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.BeforeRequest = (request, _) => request == HrvToday ? throw new InvalidOperationException("exception-secret") : Task.CompletedTask;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("InvalidOperationException");
+		harness.Logs.Lines.ShouldNotContain(line => line.Contains("exception-secret", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task ExistingBlobShouldBeReusedWithoutADownloadAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		var sha = await harness.Services.GetRequiredService<IActivityFitBlobStore>().AddAsync(90000000012, await File.ReadAllBytesAsync(GarminSamples.Path($"{RunId}.zip"), TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+		var known = new GarminActivityMeta(StrengthId, await File.ReadAllTextAsync(GarminSamples.Path($"{StrengthId}_meta.json"), TestContext.Current.CancellationToken));
+		harness.Garmin.Session.Activities.AddRange([SyncHarness.Meta(90000000012, "2026-12-05 08:00:00"), known]);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(1);
+		harness.Garmin.Session.Requests.ShouldNotContain(r => r.StartsWith("download ", StringComparison.Ordinal));
+		(await harness.ReadAsync("SELECT fit_sha256 FROM garmin_activity_raw WHERE activity_id = 90000000012"))[0].ShouldBe(sha);
+	}
+
+	[Fact]
+	public async Task FailedActivitiesPageShouldStoreNothingAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Activities.AddRange(Enumerable.Range(0, 100).Select(i => SyncHarness.Meta(91000000100 - i, "2026-12-07 08:00:00")));
+		harness.Garmin.Session.Page = start => start == 100 ? new GarminFetchFailed<IReadOnlyList<GarminActivityMeta>>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe("1 failures; first: ServerError at activities page 100");
+		run.ActivitiesAdded.ShouldBe(0);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_activity_raw")).ShouldBe(0);
+		harness.Garmin.Session.Requests.ShouldNotContain(r => r.StartsWith("download ", StringComparison.Ordinal));
+	}
+
 	private sealed class ThrowingBlobStore(string message = "blob store is down") : IActivityFitBlobStore
 	{
 		public Task<string?> GetSha256Async(long activityId, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
 		public Task<string> AddAsync(long activityId, byte[] zipBytes, CancellationToken cancellationToken) => throw new InvalidOperationException(message);
+	}
+
+	private sealed class ThrowingProjection : IProjection
+	{
+		public ReprocessScope Scope => ReprocessScope.Daily;
+
+		public Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken) => throw new InvalidOperationException("projection-secret");
 	}
 }

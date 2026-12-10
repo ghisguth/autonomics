@@ -23,6 +23,9 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 	/// <summary>Gets or sets the answer of a daily call, or null for the sample payload.</summary>
 	public Func<string, DateOnly, GarminFetch<string>?> Daily { get; set; } = (_, _) => null;
 
+	/// <summary>Gets or sets the answer of an activity page call by its start offset, or null for the slice of <see cref="Activities"/>.</summary>
+	public Func<int, GarminFetch<IReadOnlyList<GarminActivityMeta>>?> Page { get; set; } = _ => null;
+
 	/// <summary>Gets or sets the answer of a profile call, or null for the sample payload.</summary>
 	public Func<string, GarminFetch<string>?> Profile { get; set; } = _ => null;
 
@@ -75,6 +78,11 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 	public async Task<GarminFetch<IReadOnlyList<GarminActivityMeta>>> GetActivitiesAsync(int start, int limit, CancellationToken cancellationToken)
 	{
 		await ArriveAsync($"activities {start.ToString(CultureInfo.InvariantCulture)}", cancellationToken);
+		if (Page(start) is { } scripted)
+		{
+			return scripted;
+		}
+
 		IReadOnlyList<GarminActivityMeta> page = [.. Activities.Skip(start).Take(limit)];
 		return new GarminFetched<IReadOnlyList<GarminActivityMeta>>(page);
 	}
