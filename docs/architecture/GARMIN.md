@@ -137,7 +137,7 @@ paths `garminconnect` 0.3.3 requests. `{u}` is the display name (from `socialPro
 | `training_status` | `get_training_status` | `/metrics-service/metrics/trainingstatus/aggregated/{d}` |
 | `stress` | `get_all_day_stress` | `/wellness-service/wellness/dailyStress/{d}` |
 | `body_battery` | `get_body_battery` | `/wellness-service/wellness/bodyBattery/reports/daily?startDate={d}&endDate={d}` |
-| `blood_pressure` | `get_blood_pressure` | `/bloodpressure-service/bloodpressure/range/{d}/{d}?includeAll=true` |
+| `blood_pressure` | `get_blood_pressure` | `/bloodpressure-service/bloodpressure/range/{d}/{d}?includeAll=True` |
 | `hydration` | `get_hydration_data` | `/usersummary-service/usersummary/hydration/daily/{d}` |
 | `respiration` | `get_respiration_data` | `/wellness-service/wellness/daily/respiration/{d}` |
 | `spo2` | `get_spo2_data` | `/wellness-service/wellness/daily/spo2/{d}` |
@@ -145,14 +145,27 @@ paths `garminconnect` 0.3.3 requests. `{u}` is the display name (from `socialPro
 | `training_readiness` | `get_training_readiness` | `/metrics-service/metrics/trainingreadiness/{d}` |
 | `max_metrics` | `get_max_metrics` | `/metrics-service/metrics/maxmet/daily/{d}/{d}` |
 | `floors` | `get_floors` | `/wellness-service/wellness/floorsChartData/daily/{d}` |
-| `weigh_ins` | `get_daily_weigh_ins` | `/weight-service/weight/dayview/{d}?includeAll=true` |
+| `weigh_ins` | `get_daily_weigh_ins` | `/weight-service/weight/dayview/{d}?includeAll=True` |
 | `intensity_minutes` | `get_intensity_minutes_data` | `/wellness-service/wellness/daily/im/{d}` |
 | `stats_and_body` | `get_stats_and_body` | the `summary` request plus `/weight-service/weight/dateRange?startDate={d}&endDate={d}` |
 | `rhr_day` | `get_rhr_day` | `/userstats-service/wellness/daily/{u}?fromDate={d}&untilDate={d}&metricId=60` |
 | `fitnessage` | `get_fitnessage_data` | `/fitnessage-service/fitnessage/{d}` |
 
-`stats_and_body` is not a Connect path of its own: the client merges the summary with `totalAverage` of the weight
-`dateRange` answer.
+The query value is `True`, as `garminconnect` sends it (a Python bool through `requests`).
+
+`stats_and_body` is not a Connect path of its own: the client builds the `summary` result first, then merges
+`totalAverage` of the weight `dateRange` answer into the summary object (the answer wins on a collision), exactly as
+`{**summary, **dateRange.totalAverage or {}}`. It is the one payload the client re-serializes. When the summary is not
+a JSON object (`NoData`, `PrivacyProtected`, a failure, `[]`) that result is returned as it is and no `dateRange`
+request is sent.
+
+What the client returns for a call: `Fetched` (the body bytes decoded as UTF-8, a leading BOM dropped, never
+re-serialized; `{}` and `[]` included), `NoData` (a 204, a blank body or `null`; a 404 on the FIT download) or
+`Failed` with a kind (`RateLimited`, `Blocked`, `Unauthorized`, `Rejected`, `ServerError`, `Transport`, `Unexpected`,
+`PrivacyProtected`). A `summary` or `stats_and_body` answer with `"privacyProtected": true` is `PrivacyProtected`, so a
+masked day never overwrites a good one. The activity list must be an array of objects with an integer `activityId`, and
+a download must start with the zip signature, otherwise `Unexpected`; `gear` without a `profileId` is `Unexpected`
+without a request.
 
 Activities: the activity list (`/activitylist-service/activities/search/activities?start={n}&limit={n}`, paged by 100,
 newest first, at most 1000 per call) → `garmin_activity_raw.meta`; the ORIGINAL download
@@ -173,8 +186,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   today and yesterday. Upserts replace the payload and bump `fetched_at`.
 - **Activities**: incremental — list until an already-known `activity_id`; download the FIT for each new one.
 - **One at a time**: a process-wide lock; a second trigger while running returns `409` (manual) or records `skipped`.
-- **Pacing**: requests are sequential with a small delay; a `429` stops the run (`failed`, retry next tick), never a
-  tight retry loop.
+- **Pacing**: requests are sequential with a small delay; a `429` or a Cloudflare block stops the run (`failed`, retry
+  next tick), never a tight retry loop. A Connect `401` gets one forced refresh per run
+  (`IGarminSession.RefreshRejectedAsync`, the social profile call included; the retry goes out once); a second `401`
+  stops the run with the status unchanged, and the next tick may refresh once more.
 - **Afterwards**: re-project the touched days and activities, then record counts in `sync_runs`.
 
 ## 5. FIT extraction
