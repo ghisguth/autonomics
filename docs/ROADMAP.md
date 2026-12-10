@@ -27,7 +27,7 @@ with red-first tests, the falsifier (TASK pass for T1, CODE + TASK for T2) **bef
 | **M0** Foundation & seeder | Raw archive in Postgres on both clusters | full import, fixed-point round-trip, restore drill |
 | **M1** Analytics & report UX | The interactive replacement of `export_progress.py` | every view live, numbers agree with the POC |
 | **M2** Garmin sync & reprocess | Data stays current on its own | scheduled live sync, re-auth with MFA, reprocess |
-| **M3** Quality & ops | Full strictness and observability | profile `full`, all suites in check-batch, alerts |
+| **M3** Quality & ops | Full strictness and observability | profile `full`, all suites in check-batch |
 | **M4** Backlog | Post-v1 ideas | promoted into a milestone by a batch review |
 
 ## M0 — Foundation & seeder
@@ -88,11 +88,9 @@ restores `Connected` and catches up; `POST /api/reprocess` rebuilds every projec
 
 **Scope.** Strictness profile `full` (tests-changed and C# new-tests-fail-at-base become failures), component coverage
 of every endpoint, API golden snapshots, the end-to-end suite (read-only and mutating with cleanup), OTEL sync
-metrics, a Grafana dashboard and alerts (auth expired, no successful sync in N hours, backup missing). Decide where
-Autonomics' Grafana dashboards are provisioned (today LetUsCook provisions the shared Grafana).
+metrics. The Grafana dashboard and the alerts moved to M4.8 (backlog).
 
-**Exit.** `tools/check.toml` says `profile = "full"`; `make check-batch` runs every suite green; the alert fires in a
-drill.
+**Exit.** `tools/check.toml` says `profile = "full"`; `make check-batch` runs every suite green.
 
 ## M4 — Backlog (post-v1)
 Context annotations, the FIT telemetry inspector, the hypothesis engine port, the goal/cut tracker, export. A task
