@@ -75,7 +75,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
-		// The defaults are the real Garmin hosts: no test may reach them, whatever a test does with the auth client.
+		// There are no default Garmin hosts, and the app refuses garmin.com outside Production: no test may reach Garmin, whatever it does with the auth client.
 		builder.UseSetting("Garmin:BaseUrls:Sso", "https://unused.invalid");
 		builder.UseSetting("Garmin:BaseUrls:DiAuth", "https://unused.invalid");
 		builder.UseSetting("Garmin:BaseUrls:ConnectApi", "https://unused.invalid");
