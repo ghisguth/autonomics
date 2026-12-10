@@ -215,6 +215,21 @@ describe("TimeSeriesChart", () => {
 		expect(within(screen.getByRole("table", { name: "Training" })).getByText("Mon, Aug 10 (clipped Aug 14–16 · 3d)")).toBeInTheDocument();
 	});
 
+	it("draws a dot for each of two readings on one day of a line, after a gap and mid-line", () => {
+		const line: ChartSeries[] = [{ key: "kg", label: "Weight", color: 1, kind: "line" }];
+		const dots = (days: string[]) => {
+			const { container } = render(<TimeSeriesChart title="Weight" unit="kg" series={line} data={days.map((date, i) => ({ date, values: { kg: 80 + i } }))} />);
+			return [...container.querySelectorAll(".recharts-line-dot")].map((dot) => Number(dot.getAttribute("cx")));
+		};
+
+		const afterGap = dots(["2026-08-10", "2026-09-15", "2026-09-15"]);
+		expect(afterGap).toHaveLength(3);
+		expect(afterGap[2]).toBe(afterGap[1]);
+		const midLine = dots(["2026-08-10", "2026-08-11", "2026-08-11", "2026-08-12"]);
+		expect(midLine).toHaveLength(2);
+		expect(midLine[1]).toBe(midLine[0]);
+	});
+
 	it("rejects a series key the rows own", () => {
 		const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		expect(() => render(<TimeSeriesChart title="X" unit="u" series={[{ key: "day", label: "X", color: 1, kind: "line" }]} data={data} />)).toThrow("may not be one of");
