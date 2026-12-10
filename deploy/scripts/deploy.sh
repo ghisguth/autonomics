@@ -53,4 +53,9 @@ kubectl --context="${KUBE_CONTEXT}" -n autonomics delete job autonomics-e2e --ig
 kubectl config view --minify --flatten --context="${KUBE_CONTEXT}" > "$_KUBECONFIG"
 KUBECONFIG="$_KUBECONFIG" skaffold verify -p "${PROFILE_PREFIX}verify" -a "$_BUILD_JSON"
 
+if [ -z "$PROFILE_PREFIX" ]; then
+	echo "🔁 Proving the CronJob-triggered sync against MockGarmin..."
+	bash deploy/scripts/sync-e2e.sh "${KUBE_CONTEXT}"
+fi
+
 echo "✅ Deployed and verified on [${KUBE_CONTEXT}]."

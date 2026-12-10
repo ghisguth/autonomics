@@ -3,6 +3,8 @@ import glob
 import json
 import os
 import re
+import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -244,6 +246,83 @@ class LocalMockGarminTests(unittest.TestCase):
         self.assertGreaterEqual(len(lines), 2)
         for line in lines:
             self.assertIn(' -a "$_BUILD_JSON"', line)
+
+
+class SyncE2EScriptTests(unittest.TestCase):
+    """deploy/scripts/sync-e2e.sh: refuses every context but the local one, and judges the run it triggered."""
+
+    SCRIPT = os.path.join(ROOT, "deploy", "scripts", "sync-e2e.sh")
+    LOG = '{"id":7,"trigger":"schedule","status":"running"}\nsync triggered\n'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        for name in ("kubectl", "curl", "skaffold"):
+            self._stub(name, f'echo "{name} $*" >> "{self.calls}"\n' + self._body(name))
+
+    def _body(self, name):
+        if name == "kubectl":
+            return ('case "$*" in *" logs "*) printf %s "$FIXTURE_LOG";; *" wait "*) exit "${WAIT_RC:-0}";; esac\n')
+        if name == "curl":
+            return ('case "$*" in *auth/garmin/login*) echo \'{"status":"connected"}\';; '
+                    '*sync/runs*) printf %s "$FIXTURE_RUNS";; esac\n')
+        return ""
+
+    def _stub(self, name, body):
+        path = os.path.join(self.bin, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(path, 0o755)
+
+    def _run(self, *args, runs="[]", log=LOG, wait_rc="0"):
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_local_cluster="1",
+                   SYNC_E2E_STEP="0", SYNC_E2E_DEADLINE="0", FIXTURE_RUNS=runs, FIXTURE_LOG=log, WAIT_RC=wait_rc)
+        return subprocess.run(["bash", self.SCRIPT, *args], env=env, capture_output=True, text=True, check=False)
+
+    def _calls(self):
+        if not os.path.exists(self.calls):
+            return []
+        with open(self.calls, encoding="utf-8") as handle:
+            return handle.read().splitlines()
+
+    def test_deploy_and_e2e_call_it_in_the_local_branch_only(self):
+        for name in ("deploy.sh", "e2e.sh"):
+            with open(os.path.join(ROOT, "deploy", "scripts", name), encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertRegex(text, r'if \[ -z "\$PROFILE_PREFIX" \]; then\n[^\n]*\n\s*bash deploy/scripts/sync-e2e\.sh '
+                                   r'"\$\{KUBE_CONTEXT\}"\nfi\n', name)
+
+    def test_refuses_production_and_a_missing_context_before_any_call(self):
+        for args in (("production",), ()):
+            result = self._run(*args)
+            self.assertEqual(2, result.returncode, args)
+            self.assertEqual([], self._calls(), args)
+
+    def test_passes_when_the_triggered_run_succeeded(self):
+        runs = '[{"id":8,"status":"failed"},{"id":7,"status":"succeeded","dailyUpserts":3,"activitiesAdded":1}]'
+        result = self._run("rancher-desktop", runs=runs)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("ok    sync run 7 succeeded (3 daily, 1 activities)", result.stdout)
+        self.assertTrue(any("create job garmin-sync-e2e --from=cronjob/garmin-sync-day" in c for c in self._calls()))
+
+    def test_fails_when_the_run_did_not_succeed(self):
+        result = self._run("rancher-desktop", runs='[{"id":7,"status":"failed","dailyUpserts":0,"activitiesAdded":0}]')
+        self.assertEqual(1, result.returncode)
+        self.assertIn("FAIL", result.stderr)
+        self.assertNotIn("ok    sync run", result.stdout)
+
+    def test_fails_when_the_trigger_did_not_start_a_scheduled_run(self):
+        result = self._run("rancher-desktop", log='{"id":7,"trigger":"schedule","status":"skipped"}\n')
+        self.assertEqual(1, result.returncode)
+        self.assertIn("FAIL", result.stderr)
+
+    def test_fails_when_the_job_does_not_complete(self):
+        result = self._run("rancher-desktop", wait_rc="1")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("did not complete", result.stderr)
 
 
 if __name__ == "__main__":
