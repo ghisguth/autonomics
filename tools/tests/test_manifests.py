@@ -280,6 +280,7 @@ class BackupSafetyTests(unittest.TestCase):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
             text = handle.read()
         target = text.split("\ndb-backup:")[1].split("\n\n")[0]
+        self.assertIn("bash deploy/scripts/backup-guard.sh $(CTX_PROD) && \\", target)
         self.assertLess(target.index("backup-guard.sh"), target.index("create job"))
 
 
