@@ -66,4 +66,32 @@ describe("WellnessPage", () => {
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("Wellness unavailable: One or more validation errors occurred.");
 	});
+
+	it("keeps the family tabs mounted and focused while the next family loads", async () => {
+		page(`/wellness?${range}`);
+		const user = userEvent.setup();
+		await screen.findByRole("heading", { level: 3, name: "VO2 max" });
+		let release: (response: Response) => void = () => undefined;
+		vi.mocked(fetch).mockImplementation(() => new Promise<Response>((resolve) => (release = resolve)));
+
+		const sleep = screen.getByRole("button", { name: "Sleep" });
+		await user.click(sleep);
+
+		expect(await screen.findByText("Loading the wellness data…")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Sleep" })).toBe(sleep);
+		expect(sleep).toHaveFocus();
+		expect(sleep).toHaveAttribute("aria-pressed", "true");
+
+		release(new Response(JSON.stringify(wellnessResponse([]))));
+		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Sleep" })).toBe(sleep);
+	});
+
+	it("keeps the family tabs when a family fails, so another can be chosen", async () => {
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "Boom.", status: 500 }), { status: 500 }));
+		page(`/wellness?${range}`);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Wellness unavailable: Boom.");
+		expect(screen.getByRole("button", { name: "Sleep" })).toBeInTheDocument();
+	});
 });

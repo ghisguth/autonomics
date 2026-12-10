@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { describeError } from "../api/client";
 import type { DailyWellnessDto, Vo2PhaseDto, Vo2TrendDto, WellnessResponse } from "../api/types";
 import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
 import { FamilyTabs } from "../components/FamilyTabs";
@@ -81,18 +82,47 @@ interface WellnessViewProps {
 	/** The family id from the URL; an unknown one shows the first family. */
 	family: string;
 	onFamilyChange: (id: string) => void;
-	data: WellnessResponse;
+	/** The response, or `undefined` while the family loads or failed (see `error`). */
+	data: WellnessResponse | undefined;
+	/** Why the family could not be read, or `null`. */
+	error?: unknown;
 }
 
-/** The family tabs, the charts of the chosen family and its daily table, as the API returned them. */
-export function WellnessView({ family: familyId, onFamilyChange, data }: WellnessViewProps) {
+/** The family tabs (always mounted, so focus survives a family change), then the charts of the chosen family and its daily table, or the loading or error state. */
+export function WellnessView({ family: familyId, onFamilyChange, data, error = null }: WellnessViewProps) {
 	const [onlyWithData, setOnlyWithData] = useState(true);
 	const family = familyFor(familyId);
-	const rows = onlyWithData ? data.days.filter((day) => family.columns.some((column) => day[column.key] !== null)) : data.days;
+	const rows = data === undefined ? [] : onlyWithData ? data.days.filter((day) => family.columns.some((column) => day[column.key] !== null)) : data.days;
 
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Wellness family" tabs={tabs} value={family.id} onChange={onFamilyChange} />
+			{data === undefined ? (
+				error ? (
+					<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
+						Wellness unavailable: {describeError(error)}
+					</p>
+				) : (
+					<p className="text-muted text-sm">Loading the wellness data…</p>
+				)
+			) : (
+				<WellnessBody family={family} data={data} rows={rows} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
+			)}
+		</div>
+	);
+}
+
+interface WellnessBodyProps {
+	family: WellnessFamily;
+	data: WellnessResponse;
+	rows: readonly DailyWellnessDto[];
+	onlyWithData: boolean;
+	onOnlyWithDataChange: (value: boolean) => void;
+}
+
+function WellnessBody({ family, data, rows, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
+	return (
+		<>
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
 			<div className="grid gap-4 lg:grid-cols-2">
 				{family.charts.map((chart) => (
@@ -100,10 +130,10 @@ export function WellnessView({ family: familyId, onFamilyChange, data }: Wellnes
 				))}
 			</div>
 			<label className="flex h-11 items-center gap-2 text-sm">
-				<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => setOnlyWithData(event.target.checked)} />
+				<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => onOnlyWithDataChange(event.target.checked)} />
 				Only days with data
 			</label>
 			<DailyTable label="Daily wellness" columns={dayColumns(family)} rows={rows} rowKey={(day) => day.date} />
-		</div>
+		</>
 	);
 }
