@@ -205,6 +205,21 @@ public sealed class FitScalarExtractorTests
 		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
 	}
 
+	// Probabilistic: before the reader warmed the SDK's lazy static message dictionary this failed about 1 in 100 runs under 24 concurrent test processes.
+	[Fact]
+	public async Task ExtractionsShouldNotInfluenceEachOtherWhileRealFilesDecode()
+	{
+		var sample = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Samples", "90000000010.zip"), TestContext.Current.CancellationToken);
+		using var stop = new CancellationTokenSource();
+		var noise = Enumerable.Range(0, 4).Select(_ => Task.Run(() => ExtractUntilCancelled(sample, stop.Token), TestContext.Current.CancellationToken)).ToArray();
+
+		var results = Enumerable.Range(0, 300).Select(n => Extract(FitZipBuilder.ZipOfSamples(n % 2 == 0 ? PlainSamples() : EnhancedSamples())).DecouplingPercent).ToList();
+
+		await stop.CancelAsync();
+		await Task.WhenAll(noise);
+		results.ShouldAllBe(r => r == 20.00m);
+	}
+
 	[Fact]
 	public void DecouplingShouldBeNullBelowOneHundredSamples()
 	{
@@ -290,6 +305,18 @@ public sealed class FitScalarExtractorTests
 		FitScalarExtractor.Extract(zip, withProfile ? Profile : null).ShouldNotBeNull();
 
 	private static int?[] Zones(FitActivityScalars s) => [s.Z1S, s.Z2S, s.Z3S, s.Z4S, s.Z5S];
+
+	private static void ExtractUntilCancelled(byte[] zip, CancellationToken token)
+	{
+		while (!token.IsCancellationRequested)
+		{
+			FitScalarExtractor.Extract(zip, Profile);
+		}
+	}
+
+	private static IEnumerable<FitSample> PlainSamples() => TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, PlainSpeed: 3));
+
+	private static IEnumerable<FitSample> EnhancedSamples() => TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, null, i < 100 ? 3 : 6));
 
 	private static IEnumerable<FitSample> TwoHalves(Func<int, FitSample> sample) => Enumerable.Range(0, 200).Select(sample);
 }

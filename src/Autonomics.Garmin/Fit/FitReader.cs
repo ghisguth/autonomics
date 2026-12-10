@@ -13,6 +13,17 @@ internal static class FitReader
 {
 	private const byte StrapDeviceType = 120;
 
+	// Garmin.FIT.Sdk builds each message template lazily into one static Dictionary with no lock, so two threads that touch
+	// message types for the first time corrupt it and a decode returns wrong values. Touching every number once here makes the
+	// dictionary read-only before any decode starts.
+	static FitReader()
+	{
+		for (var number = 0; number <= ushort.MaxValue; number++)
+		{
+			Profile.GetMesg((ushort)number);
+		}
+	}
+
 	/// <summary>Reads the zip; null when it holds no FIT file.</summary>
 	/// <param name="zipBytes">The original activity zip.</param>
 	/// <returns>The decoded content, or null.</returns>

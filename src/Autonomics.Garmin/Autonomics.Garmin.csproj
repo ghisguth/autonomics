@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Autonomics.Garmin.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
   </ItemGroup>
 
