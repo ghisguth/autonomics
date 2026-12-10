@@ -219,27 +219,29 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 							))}
 						</ul>
 					)}
-					<table aria-label={title} className="sr-only">
-						<thead>
-							<tr>
-								<th>Date</th>
-								{series.map((s) => (
-									<th key={s.key}>{`${s.label} (${unit})`}</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{data.map((point, index) => (
-								// Rows are positional: a body day can have several readings, so the date is not unique.
-								<tr key={index}>
-									<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
+					<div className="sr-only">
+						<table aria-label={title}>
+							<thead>
+								<tr>
+									<th>Date</th>
 									{series.map((s) => (
-										<td key={s.key}>{point.values[s.key] == null ? "—" : formatDecimal(point.values[s.key] as number)}</td>
+										<th key={s.key}>{`${s.label} (${unit})`}</th>
 									))}
 								</tr>
-							))}
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{data.map((point, index) => (
+									// Rows are positional: a body day can have several readings, so the date is not unique.
+									<tr key={index}>
+										<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
+										{series.map((s) => (
+											<td key={s.key}>{point.values[s.key] == null ? "—" : formatDecimal(point.values[s.key] as number)}</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 				</>
 			)}
 		</figure>

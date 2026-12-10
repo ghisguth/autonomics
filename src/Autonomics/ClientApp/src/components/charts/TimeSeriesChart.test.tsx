@@ -33,7 +33,8 @@ describe("TimeSeriesChart", () => {
 		render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
 
 		const table = screen.getByRole("table", { name: "Training" });
-		expect(table.closest(".sr-only")).not.toBeNull();
+		expect(table).not.toHaveClass("sr-only");
+		expect(table.parentElement).toHaveClass("sr-only");
 		expect(
 			within(table)
 				.getAllByRole("columnheader")

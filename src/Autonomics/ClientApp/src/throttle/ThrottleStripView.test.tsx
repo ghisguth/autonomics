@@ -30,6 +30,8 @@ describe("ThrottleStripView", () => {
 		render(<ThrottleStripView days={days} />);
 
 		const table = screen.getByRole("table", { name: "Readiness Throttle by day" });
+		expect(table).not.toHaveClass("sr-only");
+		expect(table.parentElement).toHaveClass("sr-only");
 		const rows = within(table).getAllByRole("row");
 		expect(rows).toHaveLength(days.length + 1);
 		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear"]);

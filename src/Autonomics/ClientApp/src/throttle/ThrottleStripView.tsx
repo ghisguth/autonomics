@@ -77,29 +77,31 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 						<Legend fill="bg-bad border border-transparent" label="Red or fired" />
 						<Legend fill="border border-hairline-strong" label="Unknown or no data" />
 					</div>
-					<table className="sr-only">
-						<caption>Readiness Throttle by day</caption>
-						<thead>
-							<tr>
-								<th scope="col">Date</th>
-								<th scope="col">Condition</th>
-								<th scope="col">HRV</th>
-								<th scope="col">Sleep</th>
-								<th scope="col">Readiness</th>
-							</tr>
-						</thead>
-						<tbody>
-							{days.map((day) => (
-								<tr key={day.date}>
-									<th scope="row">{formatLocalDay(day.date)}</th>
-									<td>{conditionLabel[day.condition]}</td>
-									<td>{verdictLabel[day.hrv.verdict]}</td>
-									<td>{verdictLabel[day.sleep.verdict]}</td>
-									<td>{verdictLabel[day.readiness.verdict]}</td>
+					<div className="sr-only">
+						<table>
+							<caption>Readiness Throttle by day</caption>
+							<thead>
+								<tr>
+									<th scope="col">Date</th>
+									<th scope="col">Condition</th>
+									<th scope="col">HRV</th>
+									<th scope="col">Sleep</th>
+									<th scope="col">Readiness</th>
 								</tr>
-							))}
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{days.map((day) => (
+									<tr key={day.date}>
+										<th scope="row">{formatLocalDay(day.date)}</th>
+										<td>{conditionLabel[day.condition]}</td>
+										<td>{verdictLabel[day.hrv.verdict]}</td>
+										<td>{verdictLabel[day.sleep.verdict]}</td>
+										<td>{verdictLabel[day.readiness.verdict]}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 				</>
 			)}
 		</section>
