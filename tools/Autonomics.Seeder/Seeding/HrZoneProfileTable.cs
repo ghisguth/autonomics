@@ -41,8 +41,10 @@ internal sealed class HrZoneProfileTable : ISeedTable
 	/// <inheritdoc />
 	public string ClassifySql => SeedSql.Classify(Name, Stage, ["valid_from"], Columns);
 
+	// The profiles are staged in date order and a temporary table scans in insertion order, so ids follow the dates.
+
 	/// <inheritdoc />
-	public string MergeSql => $"INSERT INTO {Name} (valid_from, {string.Join(", ", Columns)}) SELECT valid_from, {string.Join(", ", Columns)} FROM {Stage} ORDER BY valid_from ON CONFLICT (valid_from) DO NOTHING";
+	public string MergeSql => $"INSERT INTO {Name} (valid_from, {string.Join(", ", Columns)}) SELECT valid_from, {string.Join(", ", Columns)} FROM {Stage} ON CONFLICT (valid_from) DO NOTHING";
 
 	/// <inheritdoc />
 	public int Total(ArchiveListing listing) => listing.HrZoneProfiles.Count;
