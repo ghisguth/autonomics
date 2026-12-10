@@ -1,0 +1,5 @@
+$ kill -INT -<pgid of the recipe> (Ctrl-C equivalent); then:
+$ lsof -i :5299
+lsof exit: 1
+$ pgrep -fl "MockGarmin|Autonomics.csproj"
+pgrep exit: 1

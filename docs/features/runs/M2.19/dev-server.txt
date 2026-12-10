@@ -1,0 +1,91 @@
+11:33:26 dev-server: Autonomics:dev-server holds the lock (waited 0 min)
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.12
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5299
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: ~/Code/Autonomics
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/1.1 GET http://localhost:5299/health - - -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+      Setting HTTP status code 200.
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+      Writing value of type '<>f__AnonymousType1`2' as Json.
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/1.1 GET http://localhost:5299/health - 200 - application/json;+charset=utf-8 52.3627ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/1.1 GET http://localhost:5299/health - - -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+      Setting HTTP status code 200.
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+      Writing value of type '<>f__AnonymousType1`2' as Json.
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/1.1 GET http://localhost:5299/health - 200 - application/json;+charset=utf-8 1.8593ms
+Using launch settings from src/Autonomics/Properties/launchSettings.json...
+Building...
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/1.1 GET http://localhost:5299/health - - -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+      Setting HTTP status code 200.
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+      Writing value of type '<>f__AnonymousType1`2' as Json.
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/1.1 GET http://localhost:5299/health - 200 - application/json;+charset=utf-8 0.1780ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/1.1 GET http://localhost:5299/health - - -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+      Setting HTTP status code 200.
+info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+      Writing value of type '<>f__AnonymousType1`2' as Json.
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'HTTP: GET /health'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/1.1 GET http://localhost:5299/health - 200 - application/json;+charset=utf-8 0.1438ms
+2026-12-10T19:33:32.5551900+00:00 info: Microsoft.EntityFrameworkCore.Database.Command[20101] Executed DbCommand (7ms) [Parameters=[], CommandType='Text', CommandTimeout='30'] SELECT d.id, d.friendly_name, d.xml FROM data_protection_keys AS d
+  PID   TT  STAT      TIME COMMAND
+ 5556   ??  RN     0:00.54 ~/Code/Autonomics/src/Autonomics/bin/Debug/net11.0/Autonomics
+
+> autonomics@0.0.0 dev
+> vite
+
+2026-12-10T19:33:32.8399020+00:00 info: Microsoft.Hosting.Lifetime[14] Now listening on: https://localhost:5201
+2026-12-10T19:33:32.8404550+00:00 info: Microsoft.Hosting.Lifetime[14] Now listening on: http://localhost:5200
+2026-12-10T19:33:32.8407410+00:00 info: Microsoft.Hosting.Lifetime[0] Application started. Press Ctrl+C to shut down.
+2026-12-10T19:33:32.8411520+00:00 info: Microsoft.Hosting.Lifetime[0] Hosting environment: Development
+2026-12-10T19:33:32.8411600+00:00 info: Microsoft.Hosting.Lifetime[0] Content root path: ~/Code/Autonomics/src/Autonomics
+11:33:32 AM [vite] (client) Re-optimizing dependencies because lockfile has changed
+
+  VITE v7.3.8  ready in 157 ms
+
+  ➜  Local:   https://localhost:5273/autonomics/
+  ➜  Local:   https://vite.dev.localhost:5273/autonomics/
+  ➜  Local:   https://vite.dev.internal:5273/autonomics/
+  ➜  Local:   https://host.docker.internal:5273/autonomics/
+  ➜  Local:   https://host.containers.internal:5273/autonomics/
+  ➜  Network: use --host to expose
+2026-12-10T19:33:46.4748180+00:00 info: Microsoft.Hosting.Lifetime[0] Application is shutting down...
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+11:33:46 dev-server: Autonomics:dev-server: command exited 0

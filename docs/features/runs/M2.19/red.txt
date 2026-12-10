@@ -1,0 +1,47 @@
+
+ RUN  v4.1.12 ~/Code/Autonomics/src/Autonomics/ClientApp
+
+ ❯ src/shell/syncPolling.test.ts (7 tests | 1 failed) 5ms
+     × invalidates when the first run appears finished after an empty list was read 3ms
+ ❯ src/shell/StatusBar.test.tsx (19 tests | 1 failed) 1149ms
+     × refreshes once when the first run appears already finished after an empty list 1016ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/shell/StatusBar.test.tsx > StatusBar refreshing > refreshes once when the first run appears already finished after an empty list
+AssertionError: expected "invalidateQueries" to be called 8 times, but got 0 times
+ ❯ src/shell/StatusBar.test.tsx:213:45
+    211|
+    212|   expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+    213|   await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(8));
+       |                                             ^
+    214|  });
+    215|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/shell/syncPolling.test.ts > shouldInvalidateSyncResources > invalidates when the first run appears finished after an empty list was read
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/shell/syncPolling.test.ts:15:63
+     13|
+     14|  it("invalidates when the first run appears finished after an empty li…
+     15|   expect(shouldInvalidateSyncResources(null, run({ id: 1 }))).toBe(tru…
+       |                                                               ^
+     16|  });
+     17|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 24 passed (26)
+   Start at  11:32:49
+   Duration  1.57s (transform 79ms, setup 65ms, import 163ms, tests 1.15s, environment 322ms)
+

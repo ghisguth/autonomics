@@ -1,0 +1,2 @@
+$ make mock-garmin; curl http://localhost:5299/health
+{"status":"ok","service":"mock-garmin"}

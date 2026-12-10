@@ -1,0 +1,8 @@
+$ dotnet clean MockGarmin; make dev-server (output in dev-server.txt)
+$ curl -sS -w " [%{http_code}]
+" http://localhost:5299/health
+{"status":"ok","service":"mock-garmin"} [200]
+$ lsof -i :5299 (while running)
+COMMAND  PID             USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+dotnet  5512 alexander.fedora  176u  IPv4 0x13778b2bc599109d      0t0  TCP localhost:5299 (LISTEN)
+dotnet  5512 alexander.fedora  177u  IPv6 0x340413d27a14b238      0t0  TCP localhost:5299 (LISTEN)

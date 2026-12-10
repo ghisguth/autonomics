@@ -102,8 +102,10 @@ format: ## Format C# (dotnet format) and the SPA (prettier, eslint --fix)
 dev-server: ## Run the API on https://localhost:5201 with the Vite dev server and MockGarmin on :5299 (holds the dev-server lock)
 	@$(LOCK) dev-server run $@ bash -c '\
 		if ! nc -z localhost 5299 2>/dev/null; then \
-			dotnet run --project tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj --urls http://localhost:5299 & \
-			trap "kill $$(jobs -p) 2>/dev/null" EXIT; \
+			dotnet build tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj --nologo -v q || exit 1; \
+			dotnet tools/Autonomics.MockGarmin/bin/Debug/net11.0/Autonomics.MockGarmin.dll --urls http://localhost:5299 & \
+			mock=$$!; \
+			trap "kill $$mock 2>/dev/null" EXIT; \
 			for _ in $$(seq 1 30); do curl -fsS http://localhost:5299/health >/dev/null 2>&1 && break; sleep 0.5; done; \
 			curl -fsS http://localhost:5299/health >/dev/null || { echo "MockGarmin did not answer on http://localhost:5299 within 15 s" >&2; exit 1; }; \
 		fi; \
