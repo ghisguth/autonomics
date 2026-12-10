@@ -51,6 +51,13 @@ batches:
   verdict: MILESTONE-DONE
   proposal: [M2.11, M2.22, M2.23, M3.10, M3.11, M3.12, M1.51, M1.35, M1.36, M1.43, M1.44, M1.45, M3.2, M3.3, M3.4, M3.6,
     M3.7, M3.8, M3.9, M3.1]
+- id: B002
+  milestone: M1
+  status: open
+  base: 09a0c0f3517bea6eff7b3516848a29b8b44853cd
+  tasks: [M2.11, M2.22, M2.23, M3.10, M3.11, M3.12, M1.51, M1.35, M1.36, M1.43, M1.44, M1.45, M3.2, M3.3, M3.4, M3.6,
+    M3.7, M3.8, M3.9, M3.1]
+  openedAt: 2026-12-10T14:33-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -842,6 +849,7 @@ tasks:
     removed - [2026-12-10 note] User 2026-12-10: M1.49 (short-sleep throttle signal) is the first task of the next batch;
     M2.11 follows it. [2026-12-10 note] Update 2026-12-10: the user moved M1.49 into B001, so it no longer opens the next
     batch; M2.11 is first there again.'
+  batch: B002
 - id: M3.1
   milestone: M3
   title: Strictness profile full and C# new-tests-fail-at-base
@@ -854,6 +862,7 @@ tasks:
     no waiver for comment-only/refactor edits (recommended keep); (2) a test project that does not compile at BASE counts
     all its new tests as failing there (recommended yes) [2026-12-10 ready] user answered 2026-12-10: (a) B comment-only
     edits do not count as code, (b) A'
+  batch: B002
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
@@ -864,6 +873,7 @@ tasks:
   notes: 'F-302. [2026-12-10 blocked] Brief decision: /healthz is mapped (HostingExtensions.cs:128) but not in API.md
     §2: keep and document (A, recommended) or remove the mapping (B) [2026-12-10 ready] user answered 2026-12-10: A, keep
     /healthz'
+  batch: B002
 - id: M3.3
   milestone: M3
   title: API golden snapshots
@@ -874,6 +884,7 @@ tasks:
   notes: 'F-302. Autonomics.Testing BaselineFile. [2026-12-10 blocked] Brief decision: snapshot dataset from raw input
     through reprocess (A, recommended) or projection rows inserted directly (B) [2026-12-10 ready] user answered 2026-12-10:
     A, raw input through reprocess'
+  batch: B002
 - id: M3.4
   milestone: M3
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
@@ -885,6 +896,7 @@ tasks:
     D1 skip settings round-trip when never saved (rec) vs restore saves defaults; D2 reprocess one fixed past week and
     check read models unchanged (rec yes); D3 no local-only mutations HTTP cannot undo (rec); D4 check.py enforces the
     e2e summary (rec) [2026-12-10 ready] user answered 2026-12-10: D1 yes, D2 local-only twice-equal, D3 no, D4 yes'
+  batch: B002
 - id: M3.5
   milestone: M3
   title: OTEL sync metrics, Grafana dashboard and alerts
@@ -1763,6 +1775,7 @@ tasks:
   notes: 'Design 2026-12-10 from a study of LetUsCook''s visual testing (tools/visual/capture.py, docs/features/visual-testing.md)
     and the user''s model: mocked data, the SPA hooked to the mocks, time frozen, no real API or database, desktop and
     mobile screenshots compared with committed baselines, one command to accept. Brief docs/features/briefs/<this ID>.md.'
+  batch: B002
 - id: M3.7
   milestone: M3
   title: 'Visual baselines V2: typed fixtures for every page and scenario, all 7 routes x desktop/mobile x light/dark'
@@ -1771,6 +1784,7 @@ tasks:
   status: ready
   depends_on: [M3.6]
   notes: Builds on M3.6's harness. Brief docs/features/briefs/M3.7.md.
+  batch: B002
 - id: M3.8
   milestone: M3
   title: 'Visual baselines V3: gates and workflow (check-task when the SPA changed, check-batch always, changed baselines
@@ -1780,6 +1794,7 @@ tasks:
   status: ready
   depends_on: [M3.7]
   notes: 'Workflow change: run through /arg-process (Opus, plan mode) from this brief. Brief docs/features/briefs/M3.8.md.'
+  batch: B002
 - id: M2.20
   milestone: M2
   title: 'Sync safety before the real account: stop on repeated 5xx/transport failures, a partial run never skips days,
@@ -1901,6 +1916,7 @@ tasks:
     Brief uses kubectl (temporary pod) as transport, not ssh as the user decided (f3f17fb): reads root-owned 600 dumps
     without sudo, no host/user/key anywhere. Confirm kubectl or require ssh [2026-12-10 ready] user answered 2026-12-10:
     keep kubectl [2026-12-10 depends] added M3.10; removed -'
+  batch: B002
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
@@ -1988,6 +2004,7 @@ tasks:
     Brief has 5 decisions: POST at any free date; SPA or server runs the reprocess; db-seed keeps refusing a stale profile
     file; delete out of scope (replace = UPDATE keeping id); split the SPA edit form into its own T2 row [2026-12-10 ready]
     user answered all 5 decisions on 2026-12-10 (all as recommended)'
+  batch: B002
 - id: M1.36
   milestone: M1
   title: 'HR zone profiles: SPA edit form (add at any free date, replace) with its vitest, split from M1.35'
@@ -2004,6 +2021,7 @@ tasks:
     leaves the profile saved and offers a retry); client.ts gains the PUT; reuse toNewProfile and splitHrZoneProblem (settings/hrZones.ts)
     and ReprocessSection''s activityResources invalidation. Vitest: HrZonesSectionView.test.tsx (edit, read-only date),
     client.test.ts (PUT and the ranged reprocess).'
+  batch: B002
 - id: M4.13
   milestone: M4
   title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
@@ -2196,6 +2214,7 @@ tasks:
     expose them on /api/wellness under the existing families (load, hrv) with the wire contract and types.ts updated,
     DATA-MODEL.md and ANALYTICS.md. Pick the primary training device''s entry as the existing load columns do. Next batch;
     the SPA charts row depends on it.'
+  batch: B002
 - id: M1.44
   milestone: M1
   title: 'Garmin-style charts: target bands on load balance, acute vs chronic band, HRV dots coloured by status on the
@@ -2213,6 +2232,7 @@ tasks:
     line. (4) Training status as a coloured strip like the Throttle strip. TimeSeriesChart grows a per-day band (Area
     between two series) and a per-point colour accessor; still no direct Recharts outside components/charts. Legends name
     every band. Vitest per chart; visual baselines (M3.6/M3.7) cover the look once they land. Next batch.'
+  batch: B002
 - id: M4.14
   milestone: M4
   title: 'Activities read model and export section: every activity (run, strength, swim, other) with its detail, added
@@ -2251,6 +2271,7 @@ tasks:
     shape, unit tests for the trend, component test for the new field, screenshots at 1280 and 375 in the report (local
     only). Next batch, after M1.38''s one-chart-per-row layout. [2026-12-10 note] User 2026-12-10: next batch, with M1.43
     and M1.44 (chart work) and M3.6-M3.8 (visual baselines). [2026-12-10 depends] added M1.44; removed -'
+  batch: B002
 - id: M1.46
   milestone: M1
   title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
@@ -2416,6 +2437,7 @@ tasks:
   notes: 'B001 review finding from docs/features/reports/M1.33.md (Found, not fixed): src/Autonomics/Controllers/FitIndexController.cs:98-107
     catches FitIndexCsvException but lets ProjectionIntegrityException escape unhandled when a stored historical file
     with no span fails to parse during upload. Map it to a ProblemDetails response consistent with ReprocessController.'
+  batch: B002
 - id: M2.22
   milestone: M2
   title: 'GarminConnectSession.OpenAsync: preserve refresh 429/block stop so open-time forced refresh starts cool-down'
@@ -2426,6 +2448,7 @@ tasks:
   notes: 'B001 review finding from docs/features/reports/M2.20.md (Found, not fixed): src/Autonomics.Garmin/Connect/GarminConnectSession.cs:51-57
     drops Stopped.Refresh when a 401 on the opening social-profile call triggers a forced refresh that gets 429 or a Cloudflare
     block, recording Unauthorized at open with no 30-minute cool-down (documented as a known gap in GARMIN.md s4).'
+  batch: B002
 - id: M3.10
   milestone: M3
   title: 'Restore safety: pg-restore.sh refuses a dump it cannot list before any DROP; make db-restore is locked, guarded
@@ -2445,6 +2468,7 @@ tasks:
     including on failure via the trap. Red tests in tools/tests (test_manifests.py or a new script test) for each. M3.9
     edits the same db-restore target (FROM=), so it depends on this row. BACKUP-RESTORE.md gains one line per behaviour.
     Never run against production in tests; the user runs any drill.
+  batch: B002
 - id: M3.11
   milestone: M3
   title: deploy.sh and e2e.sh take production mode from the kube context, and refuse when the context and the prod argument
@@ -2458,6 +2482,7 @@ tasks:
     local manifests) against production. Derive prod mode from KUBE_CONTEXT == production as migrate.sh does;
     exit 2 when $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged.
     Red tests in tools/tests/test_manifests.py.'
+  batch: B002
 - id: M3.12
   milestone: M3
   title: Production unhandled API errors return application/problem+json, not an empty 500
@@ -2471,6 +2496,7 @@ tasks:
     stack trace, no exception message in the body; the trace id is fine). Component test: a route that throws returns
     500 application/problem+json in Production. Check existing explicit ProblemDetails mappings (404 unknown route, reprocess-integrity)
     keep their type and status.'
+  batch: B002
 - id: M2.23
   milestone: M2
   title: GarminBaseUrlsValidator treats a trailing-dot host (sso.garmin.com.) as garmin.com outside Production
@@ -2482,6 +2508,7 @@ tasks:
     uri.Host as written, so ''https://sso.garmin.com.'' passes the non-Production isolation check. Compare uri.Host.TrimEnd(''.'').
     Red cases in src/Autonomics.Tests/GarminAuth/GarminBaseUrlsValidatorTests.cs for garmin.com. and sso.garmin.com. in
     Development. Pairs with M2.22 as a fix group.'
+  batch: B002
 - id: M4.16
   milestone: M4
   title: FIT blob insert is atomic on activity_id, and sha256 is a plain index, not unique across activities
