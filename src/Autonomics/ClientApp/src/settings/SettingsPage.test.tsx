@@ -326,6 +326,8 @@ describe("SettingsPage", () => {
 		const { client, user } = await open();
 		client.setQueryData(["summary", "a", "b"], {});
 		client.setQueryData(["runs", "comparisons", "a", "b"], {});
+		client.setQueryData(["weekly", "a", "b"], {});
+		client.setQueryData(["strength", "a", "b"], {});
 
 		await user.click(screen.getByRole("button", { name: "Reprocess activities" }));
 
@@ -335,6 +337,8 @@ describe("SettingsPage", () => {
 		expect(call?.[1]?.body).toBe('{"from":null,"to":null,"scope":"activities"}');
 		expect(client.getQueryState(["summary", "a", "b"])?.isInvalidated).toBe(true);
 		expect(client.getQueryState(["runs", "comparisons", "a", "b"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(["weekly", "a", "b"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(["strength", "a", "b"])?.isInvalidated).toBe(true);
 	});
 
 	it("says why a reprocess failed and disables the button while it runs", async () => {
@@ -416,12 +420,24 @@ describe("SettingsPage", () => {
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		});
 
-		it("sends nothing for a rule number that is not a number", async () => {
+		it("sends nothing for a fractional rule zone and says why", async () => {
 			const { user } = await open();
 
-			await user.type(screen.getByLabelText("HR zone (1-5) (rule 1)"), "x");
+			await user.type(screen.getByLabelText("HR zone (1-5) (rule 1)"), "2.5");
+			await user.click(screen.getByRole("button", { name: "Save" }));
 
+			expect(screen.getByLabelText("HR zone (1-5) (rule 1)")).toHaveAccessibleDescription("Enter a whole number");
 			expect(puts()).toHaveLength(0);
+		});
+
+		it("moves a rule down in the PUT", async () => {
+			const { user } = await open();
+
+			await user.click(screen.getByRole("button", { name: "Move rule 1 down" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			await screen.findByText("Settings saved");
+			expect((putBody() as SettingsDto).runClassification.rules.map((r) => r.name)).toEqual(["Hill run", "Easy run"]);
 		});
 	});
 });
