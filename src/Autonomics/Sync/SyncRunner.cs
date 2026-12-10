@@ -288,8 +288,10 @@ internal sealed class SyncRunner
 						{
 							case PayloadShape.Empty:
 								counts.Empty++;
+								_state.CoveredDays.Add(day);
 								break;
 							case PayloadShape.Content:
+								_state.CoveredDays.Add(day);
 								if (await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false))
 								{
 									counts.Stored++;
@@ -309,6 +311,7 @@ internal sealed class SyncRunner
 					case GarminNoData<string>:
 						Responded();
 						counts.NoData++;
+						_state.CoveredDays.Add(day);
 						break;
 					case GarminFetchFailed<string> failed:
 						counts.Failed++;

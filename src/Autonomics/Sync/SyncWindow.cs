@@ -21,15 +21,19 @@ public readonly record struct SyncWindow(DateOnly From, DateOnly To, bool Full)
 	/// <param name="today">The local day.</param>
 	/// <param name="lastSuccess">The newest run that ended <c>succeeded</c> or <c>partial</c>, or <see langword="null"/>.</param>
 	/// <param name="newestRawDay">The newest <c>garmin_daily_raw.date</c>, or <see langword="null"/> when the table is empty.</param>
-	/// <returns>Yesterday and today when a run already succeeded today (local calendar), else from the last window's end (at least a week back, at most 60 days) to today.</returns>
+	/// <returns>
+	/// Yesterday and today when a run already succeeded today (local calendar) and covered every day of its window; else from the oldest day the last run had no successful
+	/// call for (<see cref="SyncSuccess.ResumeFrom"/>), or from its window's end when it covered them all, at least a week back and at most 60 days, to today.
+	/// </returns>
 	public static SyncWindow Plan(DateOnly today, SyncSuccess? lastSuccess, DateOnly? newestRawDay)
 	{
-		if (lastSuccess is not null && LocalCalendar.DayOf(lastSuccess.StartedAt) == today)
+		var resume = lastSuccess?.ResumeFrom;
+		if (resume is null && lastSuccess is not null && LocalCalendar.DayOf(lastSuccess.StartedAt) == today)
 		{
 			return new SyncWindow(today.AddDays(-1), today, Full: false);
 		}
 
-		var cursor = lastSuccess?.WindowTo ?? newestRawDay ?? today.AddDays(1 - MaxDays);
+		var cursor = resume ?? lastSuccess?.WindowTo ?? newestRawDay ?? today.AddDays(1 - MaxDays);
 		var latestStart = today.AddDays(1 - MinDays);
 		var earliestStart = today.AddDays(1 - MaxDays);
 		var from = cursor < latestStart ? cursor : latestStart;

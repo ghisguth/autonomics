@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -29,6 +30,9 @@ internal sealed class SyncRunState
 	public SyncFailure? Stop { get; set; }
 
 	public DayRange DailyDays { get; } = new();
+
+	/// <summary>Gets the days with at least one successful daily call (fetched, stored or empty, or no data); <c>sync_runs.resume_from</c> is the oldest planned day not in it.</summary>
+	public HashSet<DateOnly> CoveredDays { get; } = [];
 
 	public DayRange ActivityDays { get; } = new();
 

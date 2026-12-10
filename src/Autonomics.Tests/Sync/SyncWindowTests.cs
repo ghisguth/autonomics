@@ -103,6 +103,71 @@ public sealed class SyncWindowTests
 	}
 
 	[Fact]
+	public void PlanShouldResumeAtTheOldestMissedDayOlderThanAWeek()
+	{
+		// Arrange
+		var success = SuccessOn(Today.AddDays(-1), Today.AddDays(-1)) with { ResumeFrom = Today.AddDays(-20) };
+
+		// Act
+		var window = SyncWindow.Plan(Today, success, null);
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-20), Today, Full: true));
+	}
+
+	[Fact]
+	public void PlanShouldKeepAWeekWhenTheMissedDayIsInsideIt()
+	{
+		// Arrange
+		var success = SuccessOn(Today.AddDays(-1), Today.AddDays(-1)) with { ResumeFrom = Today.AddDays(-2) };
+
+		// Act
+		var window = SyncWindow.Plan(Today, success, null);
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true));
+	}
+
+	[Fact]
+	public void PlanShouldClampTheMissedDayToSixtyDays()
+	{
+		// Arrange
+		var success = SuccessOn(Today.AddDays(-1), Today.AddDays(-1)) with { ResumeFrom = Today.AddDays(-100) };
+
+		// Act
+		var window = SyncWindow.Plan(Today, success, null);
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true));
+	}
+
+	[Fact]
+	public void PlanShouldBeFullForARunThatStartedTodayWhenADayWasMissed()
+	{
+		// Arrange
+		var success = SuccessOn(Today, Today) with { ResumeFrom = Today.AddDays(-3) };
+
+		// Act
+		var window = SyncWindow.Plan(Today, success, null);
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true));
+	}
+
+	[Fact]
+	public void PlanShouldBeShortForARunThatStartedTodayWithNoMissedDay()
+	{
+		// Arrange
+		var success = SuccessOn(Today, Today) with { ResumeFrom = null };
+
+		// Act
+		var window = SyncWindow.Plan(Today, success, null);
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-1), Today, Full: false));
+	}
+
+	[Fact]
 	public void DayOfShouldReadTheLocalCalendarDay()
 	{
 		// Arrange / Act / Assert

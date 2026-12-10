@@ -119,7 +119,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome)
+	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window)
 	{
 		var counts = state.ToCountsJson();
 		var failures = state.Failures.Count;
@@ -137,10 +137,24 @@ internal sealed class SyncService : ISyncService, IDisposable
 		{
 			var first = state.Failures[0];
 			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
-			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error);
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window));
 		}
 
-		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null);
+		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, ResumeFrom(state, window));
+	}
+
+	// The oldest planned day without one successful daily call: the next full window starts there (docs/architecture/GARMIN.md section 4).
+	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window)
+	{
+		for (var day = window.From; day <= window.To; day = day.AddDays(1))
+		{
+			if (!state.CoveredDays.Contains(day))
+			{
+				return day;
+			}
+		}
+
+		return null;
 	}
 
 	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, CancellationToken cancellationToken)
@@ -201,7 +215,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			outcome.Fail("ProjectionFailed");
 		}
 
-		var finish = Finish(state, outcome);
+		var finish = Finish(state, outcome, window);
 		SyncRunDto finished;
 		try
 		{

@@ -517,6 +517,102 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task PartialRunWithFailedDaysShouldResumeFromTheOldestAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await SeedSuccessAsync(harness, "2026-11-20T18:00:00Z", new DateOnly(2026, 11, 20));
+		harness.Garmin.Session.Daily = (_, day) => day <= new DateOnly(2026, 12, 3) ? new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var sameDay = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromDays(1));
+		harness.Garmin.Session.Daily = (_, _) => null;
+		var healed = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var short4 = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, window_to, resume_from FROM sync_runs WHERE id = {first.Id}")).ShouldBe([new DateOnly(2026, 11, 20), new DateOnly(2026, 12, 9), new DateOnly(2026, 11, 20)]);
+		sameDay.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {sameDay.Id}")).ShouldBe([new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 20)]);
+		healed.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync($"SELECT window_from, window_to, resume_from FROM sync_runs WHERE id = {healed.Id}")).ShouldBe([new DateOnly(2026, 11, 20), new DateOnly(2026, 12, 10), DBNull.Value]);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {short4.Id}")).ShouldBe([new DateOnly(2026, 12, 9), DBNull.Value]);
+	}
+
+	[Fact]
+	public async Task PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, _) => key == "steps" ? new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromDays(1));
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT resume_from IS NULL FROM sync_runs WHERE id = {first.Id}"))[0].ShouldBe(true);
+		(await harness.ReadAsync($"SELECT window_from FROM sync_runs WHERE id = {second.Id}"))[0].ShouldBe(new DateOnly(2026, 12, 4));
+	}
+
+	[Fact]
+	public async Task DayWithOnlyNoDataAnswersShouldCountAsCoveredAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminNoData<string>() : new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT resume_from IS NULL FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(true);
+	}
+
+	[Fact]
+	public async Task DayWithOnlyUnparseableAnswersShouldNotCountAsCoveredAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (_, day) => day == new DateOnly(2026, 12, 7) ? new GarminFetched<string>("<not json") : day == new DateOnly(2026, 12, 6) ? new GarminFetchFailed<string>(GarminFetchFailure.Unexpected, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT resume_from FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(new DateOnly(2026, 12, 6));
+	}
+
+	[Fact]
+	public async Task FailedAndSkippedRunsShouldLeaveResumeFromEmptyAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (_, _) => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null);
+		var failed = await harness.RunAsync();
+		harness.Garmin.OpenResult = new GarminConnectDenied(GarminAuthStatus.Expired);
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var skipped = await harness.RunAsync();
+
+		// Act
+		var rows = await harness.ReadAllAsync("SELECT status, resume_from IS NULL FROM sync_runs ORDER BY id");
+
+		// Assert
+		failed.Status.ShouldBe(SyncRunStatus.Failed);
+		skipped.Status.ShouldBe(SyncRunStatus.Skipped);
+		rows.ShouldBe([["failed", true], ["skipped", true]]);
+	}
+
+	[Fact]
 	public async Task SecondStartShouldReturnTheRunningRunAsync()
 	{
 		// Arrange
@@ -731,6 +827,9 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		(await harness.CountAsync("SELECT count(*) FROM garmin_activity_raw")).ShouldBe(0);
 		harness.Garmin.Session.Requests.ShouldNotContain(r => r.StartsWith("download ", StringComparison.Ordinal));
 	}
+
+	private static Task SeedSuccessAsync(SyncHarness harness, string startedAt, DateOnly windowTo) =>
+		harness.ExecuteAsync($"INSERT INTO sync_runs (trigger, status, started_at, finished_at, auth_status, window_from, window_to) VALUES ('schedule', 'succeeded', '{startedAt}', '{startedAt}', 'Connected', '{windowTo.AddDays(-6):yyyy-MM-dd}', '{windowTo:yyyy-MM-dd}')");
 
 	private sealed class ThrowingBlobStore(string message = "blob store is down") : IActivityFitBlobStore
 	{
