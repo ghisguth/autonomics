@@ -52,7 +52,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 	{
 		// Arrange
 		var blobs = await postgres.CreateBlobDatabaseAsync();
-		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (7, 'aa', '\\x504b01'::bytea, 'archive'), (8, 'bb', '\\x504b02'::bytea, 'mock'), (-8, 'cc', '\\x504b03'::bytea, 'mock')");
+		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (7, 'aa', '\\x504b01'::bytea, 'archive'), (8, 'bb', '\\x504b02'::bytea, 'mock'), (-8, 'cc', '\\x504b03'::bytea, 'mock'), (9, 'dd', '\\x504b04'::bytea, 'sync')");
 		var target = NewTarget();
 		string[] extra = dryRun ? ["--dry-run"] : [];
 
@@ -61,9 +61,10 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_fit_blobs").ShouldBe([1, 1, 0]);
+		run.Row("activity_fit_blobs").ShouldBe([2, 2, 0]);
 		File.Exists(Path.Combine(target, "garmin", "activities", "8.zip")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "activities", "7.zip")).ShouldBe(!dryRun);
+		File.Exists(Path.Combine(target, "garmin", "activities", "9.zip")).ShouldBe(!dryRun);
 	}
 
 	[Fact]

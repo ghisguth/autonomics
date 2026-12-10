@@ -124,6 +124,31 @@ public sealed class MockSyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task MockSyncShouldNotTouchRealSyncRowsAsync()
+	{
+		// Arrange: what a restored production backup holds, next to what the mock would write over it.
+		await using var harness = await SyncHarness.CreateAsync(postgres, mock: true);
+		await harness.ExecuteAsync("INSERT INTO garmin_daily_raw VALUES ('2026-12-08', 'steps', '[{\"real\": 1}]', '2026-12-08T20:00:00Z', 'sync')");
+		await harness.ExecuteAsync("INSERT INTO garmin_profile_raw VALUES ('gear', '[{\"real\": 1}]', '2026-12-08T20:00:00Z', 'sync')");
+		await harness.SeedKnownActivityAsync(RunId);
+		await harness.ExecuteAsync($"UPDATE garmin_activity_raw SET source = 'sync' WHERE activity_id = {RunId}");
+		var before = (await harness.ReadAsync($"SELECT meta::text FROM garmin_activity_raw WHERE activity_id = {RunId}"))[0];
+		var edited = JsonNode.Parse(GarminSamples.Text($"{RunId}_meta.json"))!.AsObject();
+		edited["activityName"] = "edited by the mock";
+		harness.Garmin.Session.Activities.Add(new GarminActivityMeta(RunId, edited.ToJsonString()));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync("SELECT payload::text, source FROM garmin_daily_raw WHERE date = '2026-12-08' AND endpoint = 'steps'")).ShouldBe(["[{\"real\": 1}]", "sync"]);
+		(await harness.ReadAsync("SELECT payload::text, source FROM garmin_profile_raw WHERE kind = 'gear'")).ShouldBe(["[{\"real\": 1}]", "sync"]);
+		(await harness.ReadAsync($"SELECT meta::text, source FROM garmin_activity_raw WHERE activity_id = {RunId}")).ShouldBe([before, "sync"]);
+		(await harness.CountsOfAsync(run.Id))["activities"]!["updated"]!.GetValue<int>().ShouldBe(0);
+	}
+
+	[Fact]
 	public async Task MockRunsShouldNotMoveTheSyncCursorAsync()
 	{
 		// Arrange
