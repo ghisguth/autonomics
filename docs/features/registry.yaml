@@ -1864,7 +1864,7 @@ tasks:
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. tools/poc_parity.py find_rule (:222-226) treats a rule without
     a key as covering every key, and poc_parity.yaml:4-9 has key-less deliberate rules for runs group, sessions, verdict,
@@ -1875,6 +1875,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T09:41-08:00
   brief: docs/features/briefs/M1.32.md
+  doneAt: 2026-12-10T09:51-08:00
+  report: docs/features/reports/M1.32.md
+  commits: [ffaeac9c]
+  falsifierGoSha: ffaeac9c
 - id: M1.33
   milestone: M1
   title: 'Body projection: the newest FitIndex file is decided by its content, not insertion time; uploads stop re-parsing
