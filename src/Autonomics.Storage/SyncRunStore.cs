@@ -14,6 +14,15 @@ namespace Autonomics.Storage;
 /// <summary>EF Core implementation of <see cref="ISyncRunStore"/>.</summary>
 public sealed class SyncRunStore : ISyncRunStore
 {
+	/// <summary>The error of a <c>running</c> row whose process is gone.</summary>
+	public const string AbandonedError = "Abandoned";
+
+	/// <summary>The error prefix of a run that stopped on Garmin's 429 (followed by <c> at &lt;step&gt;</c>).</summary>
+	public const string RateLimitedError = "RateLimited";
+
+	/// <summary>The error prefix of a run that stopped on a Cloudflare block (followed by <c> at &lt;step&gt;</c>).</summary>
+	public const string BlockedError = "Blocked";
+
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly TimeProvider _timeProvider;
 
@@ -56,6 +65,112 @@ public sealed class SyncRunStore : ISyncRunStore
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 		return [.. rows.Select(ToDto)];
+	}
+
+	/// <inheritdoc />
+	public async Task<SyncRunDto> StartRunAsync(SyncTrigger trigger, DateOnly windowFrom, DateOnly windowTo, string authStatus, CancellationToken cancellationToken)
+	{
+		var entity = new SyncRunEntity
+		{
+			Trigger = WireValues.ToText(trigger),
+			Status = WireValues.ToText(SyncRunStatus.Running),
+			StartedAt = _timeProvider.GetUtcNow(),
+			AuthStatus = authStatus,
+			WindowFrom = windowFrom,
+			WindowTo = windowTo,
+		};
+
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		context.SyncRuns.Add(entity);
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return ToDto(entity);
+	}
+
+	/// <inheritdoc />
+	public async Task<SyncRunDto> FinishRunAsync(long id, SyncRunFinish finish, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(finish);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var entity = await context.SyncRuns.SingleAsync(e => e.Id == id, cancellationToken).ConfigureAwait(false);
+		entity.Status = WireValues.ToText(finish.Status);
+		entity.FinishedAt = _timeProvider.GetUtcNow();
+		entity.AuthStatus = finish.AuthStatus ?? entity.AuthStatus;
+		entity.DailyUpserts = finish.DailyUpserts;
+		entity.ActivitiesAdded = finish.ActivitiesAdded;
+		entity.Failures = finish.Failures;
+		entity.Counts = finish.CountsJson;
+		entity.Error = finish.Error;
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return ToDto(entity);
+	}
+
+	/// <inheritdoc />
+	public async Task<SyncRunDto> AddSkippedRunAsync(SyncTrigger trigger, string? authStatus, string? reason, CancellationToken cancellationToken)
+	{
+		var now = _timeProvider.GetUtcNow();
+		var entity = new SyncRunEntity
+		{
+			Trigger = WireValues.ToText(trigger),
+			Status = WireValues.ToText(SyncRunStatus.Skipped),
+			StartedAt = now,
+			FinishedAt = now,
+			AuthStatus = authStatus,
+			Error = reason,
+		};
+
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		context.SyncRuns.Add(entity);
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return ToDto(entity);
+	}
+
+	/// <inheritdoc />
+	public async Task<SyncSuccess?> GetLastSuccessAsync(CancellationToken cancellationToken)
+	{
+		var succeeded = WireValues.ToText(SyncRunStatus.Succeeded);
+		var partial = WireValues.ToText(SyncRunStatus.Partial);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var row = await context.SyncRuns
+			.AsNoTracking()
+			.Where(e => (e.Status == succeeded || e.Status == partial) && e.WindowTo != null)
+			.OrderByDescending(e => e.Id)
+			.Select(e => new { e.StartedAt, e.WindowTo })
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		return row is { WindowTo: { } windowTo } ? new SyncSuccess(row.StartedAt, windowTo) : null;
+	}
+
+	/// <inheritdoc />
+	public async Task<int> AbandonRunningAsync(CancellationToken cancellationToken)
+	{
+		var running = WireValues.ToText(SyncRunStatus.Running);
+		var failed = WireValues.ToText(SyncRunStatus.Failed);
+		var now = _timeProvider.GetUtcNow();
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var rows = await context.SyncRuns.Where(e => e.Status == running).ToListAsync(cancellationToken).ConfigureAwait(false);
+		foreach (var row in rows)
+		{
+			row.Status = failed;
+			row.Error = AbandonedError;
+			row.FinishedAt = now;
+		}
+
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		return rows.Count;
+	}
+
+	/// <inheritdoc />
+	public async Task<DateTimeOffset?> GetLastStopAsync(CancellationToken cancellationToken)
+	{
+		var failed = WireValues.ToText(SyncRunStatus.Failed);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		return await context.SyncRuns
+			.AsNoTracking()
+			.Where(e => e.Status == failed && e.FinishedAt != null && e.Error != null && (e.Error.StartsWith(RateLimitedError) || e.Error.StartsWith(BlockedError)))
+			.OrderByDescending(e => e.FinishedAt)
+			.Select(e => e.FinishedAt)
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
 	}
 
 	private static SyncRunDto ToDto(SyncRunEntity entity) => new()

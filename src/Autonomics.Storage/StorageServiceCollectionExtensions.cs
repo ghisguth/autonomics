@@ -63,6 +63,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton(_ => new NpgsqlDataSourceBuilder(main).Build());
 			services.AddDbContextFactory<AutonomicsDbContext>((sp, options) => options.UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>()));
 			services.AddSingleton<ISyncRunStore, SyncRunStore>();
+			services.AddSingleton<IGarminRawStore, GarminRawStore>();
 			services.AddSingleton<ISettingsStore, SettingsStore>();
 			services.AddSingleton<IGarminAuthStore, GarminAuthStore>();
 			services.AddSingleton<IRollupStore, RollupStore>();
@@ -84,6 +85,7 @@ public static class StorageServiceCollectionExtensions
 			}
 
 			services.AddDbContextFactory<BlobDbContext>(options => options.UseNpgsql(blobBuilder.ConnectionString));
+			services.AddSingleton<IActivityFitBlobStore, ActivityFitBlobStore>();
 		}
 
 		services.AddSingleton<IDatabaseProbe>(sp => new DatabaseProbe(
