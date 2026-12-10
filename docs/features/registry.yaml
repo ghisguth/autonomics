@@ -2188,3 +2188,28 @@ tasks:
     activity (export_progress.py:844-1034: run, strength, swim, other blocks); today only like-for-like runs and strength
     progression have read models. Add GET /api/activities?from=&to= over the activities table, then an Activities section
     in the Markdown export.'
+- id: M1.45
+  milestone: M1
+  title: 'Body charts that show change: readings joined by a line, weight trend, fat and lean mass stacked, each composition
+    metric on its own axis'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.38]
+  notes: 'Architect, UX review 2026-12-10 (user: ''why dots? lines with dots may be better? stacked charts?''). Why dots
+    today: bodyFamilies.ts:49-50 are line series, but scale readings are about weekly and the calendar x axis (M1.29)
+    breaks a line at every day without a reading (connectNulls false, TimeSeriesChart.tsx:196/207), so every reading is
+    an isolated dot. Second problem: Weight puts weight (~80 kg) with fat-free and muscle mass (~60-64 kg) on one 58-82
+    axis, and Composition puts body fat (~21%), muscle (~51%) and water (~57%) on one 20-60 axis, so each series looks
+    flat and real changes (78.9 -> 81.2 kg) vanish. Design: (1) a per-series ''connect'' option in TimeSeriesChart for
+    measured series: readings joined by a thin line with a dot on each real reading (Body only; wellness keeps its gaps).
+    (2) Weight chart: weight alone on its adaptive axis (yDomain), plus a trend line: an exponentially weighted moving
+    average of weight per reading, computed server-side in Autonomics.Analytics (raw readings in, never derived from derived
+    data) and returned as a new nullable weightTrendKg on BodyMeasurementDto (additive wire change: Models, wireContract.json,
+    types.ts, ANALYTICS.md names the smoothing constant). (3) ''Mass'' chart: stacked bars per reading, fat mass (weightKg
+    - fatFreeKg) under fat-free mass, so each bar''s height is the weight and the split is visible. (4) Composition: small
+    multiples, one compact chart per percentage (body fat, skeletal muscle, body water), each on its own adaptive axis;
+    same for the tape torso/limb charts if it reads better (implementer decides with a screenshot). (5) A change strip
+    above the charts: latest value and change over the range for weight, body fat %, fat-free kg. Proof: vitest per chart
+    shape, unit tests for the trend, component test for the new field, screenshots at 1280 and 375 in the report (local
+    only). Next batch, after M1.38''s one-chart-per-row layout.'
