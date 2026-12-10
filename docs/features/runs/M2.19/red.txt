@@ -1,5 +1,5 @@
 
- RUN  v4.1.12 ~/Code/Autonomics/src/Autonomics/ClientApp
+ RUN  v4.1.12 <repo>/src/Autonomics/ClientApp
 
  ❯ src/shell/syncPolling.test.ts (7 tests | 1 failed) 5ms
      × invalidates when the first run appears finished after an empty list was read 3ms

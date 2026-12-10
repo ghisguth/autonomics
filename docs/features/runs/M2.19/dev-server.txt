@@ -12,7 +12,7 @@ info: Microsoft.Hosting.Lifetime[0]
 info: Microsoft.Hosting.Lifetime[0]
       Hosting environment: Production
 info: Microsoft.Hosting.Lifetime[0]
-      Content root path: ~/Code/Autonomics
+      Content root path: <repo>
 info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
       Request starting HTTP/1.1 GET http://localhost:5299/health - - -
 info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
@@ -65,7 +65,7 @@ info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
       Request finished HTTP/1.1 GET http://localhost:5299/health - 200 - application/json;+charset=utf-8 0.1438ms
 2026-12-10T19:33:32.5551900+00:00 info: Microsoft.EntityFrameworkCore.Database.Command[20101] Executed DbCommand (7ms) [Parameters=[], CommandType='Text', CommandTimeout='30'] SELECT d.id, d.friendly_name, d.xml FROM data_protection_keys AS d
   PID   TT  STAT      TIME COMMAND
- 5556   ??  RN     0:00.54 ~/Code/Autonomics/src/Autonomics/bin/Debug/net11.0/Autonomics
+ 5556   ??  RN     0:00.54 <repo>/src/Autonomics/bin/Debug/net11.0/Autonomics
 
 > autonomics@0.0.0 dev
 > vite
@@ -74,7 +74,7 @@ info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
 2026-12-10T19:33:32.8404550+00:00 info: Microsoft.Hosting.Lifetime[14] Now listening on: http://localhost:5200
 2026-12-10T19:33:32.8407410+00:00 info: Microsoft.Hosting.Lifetime[0] Application started. Press Ctrl+C to shut down.
 2026-12-10T19:33:32.8411520+00:00 info: Microsoft.Hosting.Lifetime[0] Hosting environment: Development
-2026-12-10T19:33:32.8411600+00:00 info: Microsoft.Hosting.Lifetime[0] Content root path: ~/Code/Autonomics/src/Autonomics
+2026-12-10T19:33:32.8411600+00:00 info: Microsoft.Hosting.Lifetime[0] Content root path: <repo>/src/Autonomics
 11:33:32 AM [vite] (client) Re-optimizing dependencies because lockfile has changed
 
   VITE v7.3.8  ready in 157 ms
