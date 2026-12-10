@@ -167,7 +167,7 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 | 2026-12-09 | 0:50 | 6 | 42 | 600 | 112 | 142 | 1.5 | 42 |
 | 2026-12-11 | 0:45 | 5 | 38 | 1800 | 114 | 144 | 1.5 | 44 |
 
-| Exercise | 12-07 | 12-09 | 12-11 | First third | Last third | Δ kg |
+| Exercise | 2026-12-07 | 2026-12-09 | 2026-12-11 | First third | Last third | Δ kg |
 | :-- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Pull Up | BW | BW | BW | — | — | — |
 | Row \| Cable | 35 | — | — | — | — | — |

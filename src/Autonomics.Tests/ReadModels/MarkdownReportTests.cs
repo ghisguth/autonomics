@@ -81,7 +81,41 @@ public sealed class MarkdownReportTests
 		// Assert
 		text.ShouldContain("| Pull Up | BW | — | — | — | — |");
 		text.ShouldContain("| Squat | 0 | 82.5* | — | — | 82.5 |");
-		text.ShouldContain("| Exercise | 12-07 | 12-09 | First third | Last third | Δ kg |");
+		text.ShouldContain("| Exercise | 2026-12-07 | 2026-12-09 | First third | Last third | Δ kg |");
+	}
+
+	[Fact]
+	public void RenderShouldTellStrengthColumnsApartAcrossYearsAndForSessionsOnTheSameDay()
+	{
+		// Arrange
+		var strength = new StrengthResponse
+		{
+			From = new DateOnly(2025, 12, 7),
+			To = To,
+			Sessions = 4,
+			SpanDays = 368,
+			Routines =
+			[
+				new StrengthRoutineDto
+				{
+					Routine = "A",
+					Sessions =
+					[
+						new StrengthSessionDto { ActivityId = 1, Date = new DateOnly(2025, 12, 7) },
+						new StrengthSessionDto { ActivityId = 2, Date = From },
+						new StrengthSessionDto { ActivityId = 3, Date = From },
+						new StrengthSessionDto { ActivityId = 4, Date = From },
+					],
+					Exercises = [new StrengthExerciseDto { Exercise = "Squat", Cells = [.. Enumerable.Range(1, 4).Select(i => new StrengthCellDto { ActivityId = i, Performed = true, MaxWeightKg = 20m, Outlier = false })] }],
+				},
+			],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>");
+
+		// Assert
+		text.ShouldContain("| Exercise | 2025-12-07 | 2026-12-07 | 2026-12-07 #2 | 2026-12-07 #3 | First third | Last third | Δ kg |");
 	}
 
 	[Theory]

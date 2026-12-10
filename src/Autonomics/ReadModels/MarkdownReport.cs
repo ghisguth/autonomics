@@ -339,7 +339,7 @@ public static class MarkdownReport
 				["Date", "Duration", "Sets", "Reps", "Tonnage kg", "Avg HR", "Max HR", "Anaer TE", "Load"],
 				routine.Sessions.Select(s => new[] { Day(s.Date), Duration(s.DurationS), Number(s.Sets), Number(s.Reps), Number(s.TonnageKg), Number(s.AvgHrBpm), Number(s.MaxHrBpm), Number(s.AnaerobicTe), Number(s.TrainingLoad) }));
 			var header = new List<string> { "Exercise" };
-			header.AddRange(routine.Sessions.Select(s => s.Date.ToString("MM-dd", Invariant)));
+			header.AddRange(SessionColumns(routine.Sessions));
 			header.AddRange(["First third", "Last third", "Δ kg"]);
 			Table(
 				output,
@@ -351,6 +351,18 @@ public static class MarkdownReport
 					row.AddRange([Number(e.FirstThirdKg), Number(e.LastThirdKg), Number(e.DeltaKg)]);
 					return row;
 				}));
+		}
+	}
+
+	/// <summary>The matrix column of each session: its date, with <c>#2</c>, <c>#3</c> for further sessions on the same date.</summary>
+	private static IEnumerable<string> SessionColumns(IReadOnlyList<StrengthSessionDto> sessions)
+	{
+		var seen = new Dictionary<DateOnly, int>();
+		foreach (var session in sessions)
+		{
+			var count = seen.GetValueOrDefault(session.Date) + 1;
+			seen[session.Date] = count;
+			yield return count == 1 ? Day(session.Date) : $"{Day(session.Date)} #{count.ToString(Invariant)}";
 		}
 	}
 
