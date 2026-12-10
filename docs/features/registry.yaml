@@ -2466,3 +2466,14 @@ tasks:
     stack trace, no exception message in the body; the trace id is fine). Component test: a route that throws returns
     500 application/problem+json in Production. Check existing explicit ProblemDetails mappings (404 unknown route, reprocess-integrity)
     keep their type and status.'
+- id: M2.23
+  milestone: M2
+  title: GarminBaseUrlsValidator treats a trailing-dot host (sso.garmin.com.) as garmin.com outside Production
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External code review 2026-12-10, verified: src/Autonomics/GarminAuth/GarminBaseUrlsValidator.cs:42-46 compares
+    uri.Host as written, so ''https://sso.garmin.com.'' passes the non-Production isolation check. Compare uri.Host.TrimEnd(''.'').
+    Red cases in src/Autonomics.Tests/GarminAuth/GarminBaseUrlsValidatorTests.cs for garmin.com. and sso.garmin.com. in
+    Development. Pairs with M2.22 as a fix group.'
