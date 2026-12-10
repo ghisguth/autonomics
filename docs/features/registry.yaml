@@ -828,9 +828,10 @@ tasks:
   title: Component tests for every endpoint
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M2.8, M2.10]
-  notes: F-302.
+  notes: 'F-302. [2026-12-10 blocked] Brief decision: /healthz is mapped (HostingExtensions.cs:128) but not in API.md
+    §2: keep and document (A, recommended) or remove the mapping (B)'
 - id: M3.3
   milestone: M3
   title: API golden snapshots
