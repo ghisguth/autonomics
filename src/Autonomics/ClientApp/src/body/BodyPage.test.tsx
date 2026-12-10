@@ -38,6 +38,13 @@ describe("BodyPage", () => {
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${range}`]);
 	});
 
+	// passes-at-base: pins the existing fallback to the first family
+	it("shows the scale family for an unknown family", async () => {
+		page(`/body?${range}&family=nope`);
+
+		expect(await screen.findByRole("button", { name: "Scale" })).toHaveAttribute("aria-pressed", "true");
+	});
+
 	it("shows the problem title when the API answers 400", async () => {
 		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "Range too long.", status: 400 }), { status: 400 }));
 

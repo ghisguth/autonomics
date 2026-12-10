@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { yDomain } from "./yDomain";
+import type { ChartSeries } from "./types";
+
+const line = (key: string): ChartSeries => ({ key, label: key, color: 1, kind: "line" });
+const bar = (key: string): ChartSeries => ({ key, label: key, color: 2, kind: "bar" });
+const point = (key: string): ChartSeries => ({ key, label: key, color: 3, kind: "point" });
+
+describe("yDomain", () => {
+	it("fits points and a line to the data, rounded outward to whole numbers", () => {
+		const rows = [
+			{ date: "2026-08-10", vo2: 49.6, mean: 50.1 },
+			{ date: "2026-08-11", vo2: 52.8, mean: 51.0 },
+			{ date: "2026-08-12", vo2: null, mean: 51.5 },
+		];
+
+		expect(yDomain([point("vo2"), line("mean")], rows)).toEqual([49, 53]);
+	});
+
+	it("pads a resting heart rate span to whole numbers", () => {
+		const rows = [{ hr: 44 }, { hr: 52 }];
+
+		expect(yDomain([line("hr")], rows)).toEqual([43, 53]);
+	});
+
+	it("gives a constant series a one-unit margin", () => {
+		expect(yDomain([line("a")], [{ a: 50 }, { a: 50 }])).toEqual([49, 51]);
+	});
+
+	it("uses one decimal for a span under 2", () => {
+		expect(yDomain([line("acwr")], [{ acwr: 0.82 }, { acwr: 1.31 }])).toEqual([0.7, 1.4]);
+	});
+
+	it("keeps zero for any bar series", () => {
+		expect(yDomain([bar("steps")], [{ steps: 9000 }, { steps: 12000 }])).toEqual([0, "auto"]);
+		expect(yDomain([bar("steps"), line("mean")], [{ steps: 9000, mean: 9500 }])).toEqual([0, "auto"]);
+	});
+
+	it("never goes below zero for non-negative data", () => {
+		expect(yDomain([line("a")], [{ a: 0.2 }, { a: 5 }])).toEqual([0, 6]);
+	});
+
+	it("may go below zero when the data does", () => {
+		expect(yDomain([line("a")], [{ a: -10 }, { a: 10 }])).toEqual([-11, 11]);
+	});
+
+	it("falls back to zero and auto without finite values", () => {
+		expect(yDomain([line("a")], [{ a: null }, {}])).toEqual([0, "auto"]);
+		expect(yDomain([line("a")], [])).toEqual([0, "auto"]);
+	});
+
+	it("ignores keys that are not series", () => {
+		expect(
+			yDomain(
+				[line("a")],
+				[
+					{ a: 10, b: 1000 },
+					{ a: 20, b: 2000 },
+				],
+			),
+		).toEqual([9, 21]);
+	});
+});

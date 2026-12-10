@@ -3,7 +3,8 @@ export interface ChartSeries {
 	readonly key: string;
 	readonly label: string;
 	readonly color: 1 | 2 | 3 | 4 | 5 | 6;
-	readonly kind: "line" | "bar";
+	/** `point` draws the measured days as dots only, for a sparse series. */
+	readonly kind: "line" | "bar" | "point";
 }
 
 /** One local day (`YYYY-MM-DD`) with a value per series key; `null` is a day without data. */

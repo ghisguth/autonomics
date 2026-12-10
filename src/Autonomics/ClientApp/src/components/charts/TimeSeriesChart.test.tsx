@@ -131,4 +131,75 @@ describe("TimeSeriesChart", () => {
 		expect(error).not.toHaveBeenCalled();
 		error.mockRestore();
 	});
+
+	it("puts the unit once on the y axis and none on the ticks", () => {
+		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
+
+		const ticks = [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => tick.textContent ?? "");
+		expect(ticks.length).toBeGreaterThan(0);
+		expect(ticks.every((tick) => !tick.includes("km"))).toBe(true);
+		const label = container.querySelectorAll(".recharts-label");
+		expect(label).toHaveLength(1);
+		expect(label[0].textContent).toBe("km");
+		expect([...container.querySelectorAll("svg text")].filter((node) => node.textContent?.includes("km"))).toHaveLength(1);
+	});
+
+	it("fits the y axis of a line-only chart to its data and keeps zero for bars", () => {
+		const lines: ChartSeries[] = [{ key: "hr", label: "HR", color: 1, kind: "line" }];
+		const rows = [
+			{ date: "2026-08-10", values: { hr: 44 } },
+			{ date: "2026-08-11", values: { hr: 52 } },
+		];
+		const fitted = render(<TimeSeriesChart title="HR" unit="bpm" series={lines} data={rows} />);
+		const lineTicks = [...fitted.container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => Number(tick.textContent));
+		fitted.unmount();
+		const barred = render(<TimeSeriesChart title="HR" unit="bpm" series={[{ ...lines[0], kind: "bar" }]} data={rows} />);
+		const barTicks = [...barred.container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => Number(tick.textContent));
+
+		expect(Math.min(...lineTicks)).toBeGreaterThanOrEqual(43);
+		expect(Math.min(...barTicks)).toBe(0);
+	});
+
+	it("draws a point series as dots with an invisible line", () => {
+		const points: ChartSeries[] = [{ key: "v", label: "Measured", color: 2, kind: "point" }];
+		const { container } = render(
+			<TimeSeriesChart
+				title="VO2"
+				unit="ml/kg/min"
+				series={points}
+				data={[
+					{ date: "2026-08-10", values: { v: 50 } },
+					{ date: "2026-08-11", values: { v: null } },
+					{ date: "2026-08-12", values: { v: 51 } },
+				]}
+			/>,
+		);
+
+		const dots = container.querySelectorAll(".recharts-line-dots circle");
+		expect(dots).toHaveLength(2);
+		expect(dots[0].getAttribute("fill")).toBe("var(--chart-2)");
+		expect(dots[0].getAttribute("r")).toBe("3");
+		const path = container.querySelector(".recharts-line-curve");
+		expect(Number(path?.getAttribute("stroke-width") ?? 0)).toBe(0);
+		expect(Number(path?.getAttribute("stroke-opacity") ?? 0)).toBe(0);
+	});
+
+	it("draws a dot only for a line value without a neighbour on either side", () => {
+		const lines: ChartSeries[] = [{ key: "bp", label: "BP", color: 4, kind: "line" }];
+		const { container } = render(
+			<TimeSeriesChart
+				title="BP"
+				unit="mmHg"
+				series={lines}
+				data={[
+					{ date: "2026-08-10", values: { bp: 120 } },
+					{ date: "2026-08-11", values: { bp: null } },
+					{ date: "2026-08-12", values: { bp: 118 } },
+					{ date: "2026-08-13", values: { bp: 119 } },
+				]}
+			/>,
+		);
+
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
+	});
 });
