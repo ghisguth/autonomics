@@ -2453,3 +2453,16 @@ tasks:
     local manifests) against production. Derive prod mode from KUBE_CONTEXT == production as migrate.sh does;
     exit 2 when $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged.
     Red tests in tools/tests/test_manifests.py.'
+- id: M3.12
+  milestone: M3
+  title: Production unhandled API errors return application/problem+json, not an empty 500
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External code review 2026-12-10, verified: src/Autonomics/Program.cs:49-52 only adds UseDeveloperExceptionPage
+    in Development; nothing registers AddProblemDetails/UseExceptionHandler, so an unhandled exception in Production returns
+    an empty-body 500. Add builder.Services.AddProblemDetails() and app.UseExceptionHandler() outside Development (no
+    stack trace, no exception message in the body; the trace id is fine). Component test: a route that throws returns
+    500 application/problem+json in Production. Check existing explicit ProblemDetails mappings (404 unknown route, reprocess-integrity)
+    keep their type and status.'
