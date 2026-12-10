@@ -28,7 +28,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
-.PHONY: garmin-secret-update-prod
+.PHONY: garmin-secret-update-prod garmin-probe
 
 help: ## Show this help
 	@awk '\
@@ -315,6 +315,20 @@ garmin-secret-update: ## Replace the Garmin account e-mail locally (prompts)
 
 garmin-secret-update-prod: ## Replace the Garmin account e-mail in production (prompts)
 	@$(call upload_garmin,$(CTX_PROD),replace)
+
+# The Garmin login probe: a bind source must lie under $HOME on Rancher Desktop (a /tmp source mounts as an empty directory).
+PROBE_OUT   = $(HOME)/.cache/autonomics/garmin-probe
+PROBE_IMAGE = mcr.microsoft.com/dotnet/aspnet:11.0
+PROBE_TOKENS = $(abspath $(TOKENS))
+
+garmin-probe: ## CONTACTS REAL GARMIN, the user's to run (never an agent): the login probe, once, in the app's Linux image
+##  MODE=login  or  MODE=refresh TOKENS=<garminconnect token JSON under your home directory>  (docs/architecture/GARMIN.md 1.1)
+	$(if $(filter login refresh,$(MODE)),,$(error MODE=login or MODE=refresh is required))
+	$(if $(filter refresh,$(MODE)),$(if $(TOKENS),,$(error MODE=refresh needs TOKENS=<token json>)))
+	$(if $(and $(TOKENS),$(if $(filter $(HOME)/%,$(PROBE_TOKENS)),,x)),$(error TOKENS must lie under $(HOME) (Rancher Desktop mounts nothing else)))
+	@mkdir -p "$(PROBE_OUT)"
+	dotnet publish tools/Autonomics.GarminProbe/Autonomics.GarminProbe.csproj -c Release -o "$(PROBE_OUT)" /p:UseAppHost=false --nologo -v q
+	docker run --rm -it -v "$(PROBE_OUT):/probe:ro" $(if $(filter refresh,$(MODE)),-v "$(PROBE_TOKENS):/tokens/tokens.json:ro") $(PROBE_IMAGE) dotnet /probe/Autonomics.GarminProbe.dll $(MODE) $(if $(filter refresh,$(MODE)),/tokens/tokens.json)
 
 # $(call upload_token,<context>,skip|replace): a 32-byte random hex token in api-token-secret (key ApiToken__Token).
 define upload_token
