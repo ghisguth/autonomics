@@ -1,4 +1,5 @@
 import type { WeeklyRollupDto } from "../api/types";
+import { formatDayRange } from "../format/time";
 import type { ChartPoint, ChartSeries } from "../components/charts/types";
 
 export interface WeeklyChartSpec {
@@ -7,6 +8,17 @@ export interface WeeklyChartSpec {
 	readonly unit: string;
 	readonly series: readonly ChartSeries[];
 	readonly data: readonly ChartPoint[];
+	/** Days between consecutive points: one week. */
+	readonly stepDays: number;
+}
+
+/** The label of a week that covers fewer than seven days, `clipped Aug 14–16 · 3d`; shared by the table and the charts. */
+export function clippedLabel(week: WeeklyRollupDto): string {
+	return `clipped ${formatDayRange(week.from, week.to)} · ${week.days}d`;
+}
+
+function point(w: WeeklyRollupDto, values: ChartPoint["values"]): ChartPoint {
+	return w.days < 7 ? { date: w.weekStart, values, partial: clippedLabel(w) } : { date: w.weekStart, values };
 }
 
 /** The weekly trend charts, one unit each (no dual axes): running distance in km, overnight HRV in ms. */
@@ -16,13 +28,15 @@ export function weeklyCharts(weeks: readonly WeeklyRollupDto[]): WeeklyChartSpec
 			title: "Training",
 			unit: "km",
 			series: [{ key: "runDistanceKm", label: "Run distance", color: 1, kind: "bar" }],
-			data: weeks.map((w) => ({ date: w.weekStart, values: { runDistanceKm: w.training.runDistanceKm } })),
+			data: weeks.map((w) => point(w, { runDistanceKm: w.training.runDistanceKm })),
+			stepDays: 7,
 		},
 		{
 			title: "Recovery",
 			unit: "ms",
 			series: [{ key: "hrvLastNightMs", label: "Overnight HRV", color: 2, kind: "line" }],
-			data: weeks.map((w) => ({ date: w.weekStart, values: { hrvLastNightMs: w.wellness.hrvLastNightMs } })),
+			data: weeks.map((w) => point(w, { hrvLastNightMs: w.wellness.hrvLastNightMs })),
+			stepDays: 7,
 		},
 	];
 }

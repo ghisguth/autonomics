@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import type { WeeklyRollupDto } from "../api/types";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
-import { formatDayRange, formatDurationHm } from "../format/time";
+import { formatDurationHm } from "../format/time";
 import { Value } from "../components/Value";
-import { weeklyCharts } from "./weeklyCharts";
+import { clippedLabel, weeklyCharts } from "./weeklyCharts";
 
 const ZEBRA_ABOVE_WEEKS = 10;
 const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", "Swim", "Total Load", "Weight (kg)"];
@@ -29,7 +29,7 @@ function Row({ week, zebra }: { week: WeeklyRollupDto; zebra: boolean }) {
 		<tr className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 			<td className="px-3 py-2 text-left whitespace-nowrap">
 				{week.weekStart}
-				{week.days < 7 && <Sub>{`clipped ${formatDayRange(week.from, week.to)} · ${week.days}d`}</Sub>}
+				{week.days < 7 && <Sub>{clippedLabel(week)}</Sub>}
 			</td>
 			<Cell>
 				<Value value={w.vo2Max} format={formatDecimal} />
