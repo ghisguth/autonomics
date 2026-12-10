@@ -28,7 +28,7 @@ describe("StrengthOverviewView", () => {
 	});
 
 	it("keeps a single session singular", () => {
-		render(<StrengthOverviewView data={{ ...strength, sessions: 1, spanDays: 1, sessionsPerWeek: 7, routines: [strength.routines[1]] }} />);
+		render(<StrengthOverviewView data={{ ...strength, sessions: 1, spanDays: 1, sessionsPerWeek: 0.1, routines: [strength.routines[1]] }} />);
 
 		expect(screen.getByText("over 1 day")).toBeInTheDocument();
 	});

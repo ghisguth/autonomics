@@ -286,7 +286,7 @@ public sealed class StrengthProgressionTests
 	[Fact]
 	public void CalculateShouldSumTheSessionsTheCadenceAndTheTonnageUnrounded()
 	{
-		// Arrange: 3 sessions over 8 days; tonnages 100.04 + 100.04 + 100.04 = 300.12 -> 300.1, each shows 100.0.
+		// Arrange: 3 sessions over 8 days in a 30-day range; tonnages 100.04 + 100.04 + 100.04 = 300.12 -> 300.1, each shows 100.0.
 		var sessions = new[]
 		{
 			Session(1, 1, "A", Entry("Squat", 20m, 100.04m)),
@@ -298,8 +298,21 @@ public sealed class StrengthProgressionTests
 		var response = Calculate(sessions);
 
 		// Assert
-		(response.Sessions, response.SpanDays, response.SessionsPerWeek, response.TotalTonnageKg).ShouldBe((3, 8, 2.6m, 300.1m));
+		(response.Sessions, response.SpanDays, response.SessionsPerWeek, response.TotalTonnageKg).ShouldBe((3, 8, 0.7m, 300.1m));
 		response.Routines[0].Sessions[0].TonnageKg.ShouldBe(100m);
+	}
+
+	[Fact]
+	public void CalculateShouldDivideTheCadenceByTheRequestedRangeNotTheSessionSpan()
+	{
+		// Arrange: one session in a 90-day range is 1 / (90 / 7) = 0.078 per week, never 7.0.
+		var session = Session(1, 1, "A", Entry("Squat", 20m, 100m));
+
+		// Act
+		var response = StrengthProgression.Calculate(Start, Start.AddDays(89), [session]);
+
+		// Assert
+		(response.Sessions, response.SpanDays, response.SessionsPerWeek).ShouldBe((1, 1, 0.1m));
 	}
 
 	[Fact]

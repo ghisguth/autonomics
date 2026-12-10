@@ -48,7 +48,7 @@ public static class StrengthProgression
 			To = to,
 			Sessions = strength.Count,
 			SpanDays = spanDays,
-			SessionsPerWeek = strength.Count == 0 ? null : Rounding.Round(strength.Count / (spanDays / 7m), 1),
+			SessionsPerWeek = strength.Count == 0 ? null : Rounding.Round(strength.Count / ((to.DayNumber - from.DayNumber + 1) / 7m), 1),
 			TotalTonnageKg = tonnages.Count == 0 ? null : Rounding.Round(tonnages.Sum(), 1),
 			Routines = routines,
 		};
