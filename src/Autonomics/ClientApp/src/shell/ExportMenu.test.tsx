@@ -22,8 +22,8 @@ function readBlob(blob: Blob): Promise<string> {
 	});
 }
 
-async function openMenu() {
-	const user = userEvent.setup();
+async function openMenu(options?: Parameters<typeof userEvent.setup>[0]) {
+	const user = userEvent.setup(options);
 	await user.click(screen.getByRole("button", { name: "Export as Markdown" }));
 	return user;
 }
@@ -89,7 +89,55 @@ describe("ExportMenu", () => {
 		expect(await screen.findByText("Downloaded autonomics-2026-09-12-2026-12-10.md")).toBeInTheDocument();
 		expect(fetchMock.mock.calls[0][0]).toBe(downloadUrl);
 		expect(click).toHaveBeenCalledTimes(1);
+	});
+
+	it("revokes the object URL after the click, not in the same tick", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		answerReport();
+		const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu({ advanceTimers: vi.advanceTimersByTime });
+		await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }));
+
+		expect(await screen.findByText("Downloaded autonomics-2026-09-12-2026-12-10.md")).toBeInTheDocument();
+		expect(click).toHaveBeenCalledTimes(1);
+		expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1000);
 		expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:report");
+		expect(vi.mocked(URL.revokeObjectURL).mock.invocationCallOrder[0]).toBeGreaterThan(click.mock.invocationCallOrder[0]);
+		vi.useRealTimers();
+	});
+
+	it("disables the trigger while an export is in flight, so a second tap starts no second fetch", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => undefined));
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }));
+		const trigger = screen.getByRole("button", { name: "Export as Markdown" });
+		await user.click(trigger);
+		for (const item of screen.queryAllByRole("menuitem")) {
+			expect(item).toHaveAttribute("aria-disabled", "true");
+			await user.click(item);
+		}
+
+		expect(trigger).toBeDisabled();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows a failure below sm on its own full-width line instead of hiding it", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }));
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }));
+
+		const status = await screen.findByText("Export failed: No database is configured.");
+		expect(status).toHaveAttribute("role", "status");
+		expect(status).toHaveClass("max-sm:order-last", "max-sm:basis-full", "text-bad");
+		expect(status).not.toHaveClass("max-sm:sr-only");
+		expect(status.parentElement).toHaveClass("max-sm:contents");
 	});
 
 	it("copies the body with writeText when there is no ClipboardItem", async () => {
