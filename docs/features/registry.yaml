@@ -1748,7 +1748,15 @@ tasks:
     a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
     holds data the archive cannot rebuild. Decision for the user before the brief: the target (the Mac over rsync/ssh,
     a NAS, or cloud storage via rclone) and how often; the brief then adds a copy step after a successful dump, its retention
-    and a restore-from-copy line in the M0.10 drill.'
+    and a restore-from-copy line in the M0.10 drill. [2026-12-10 note] User decision 2026-12-10: the off-host copy goes
+    to the user''s Mac over ssh, and it is never automatic: no CronJob, launchd job or hook copies anything; the user
+    runs one make target by hand (for example make backup-pull). Design for the brief: the target pulls the newest published
+    dump pair (never *.partial) from prodserver to a folder outside the repo (default under ~, overridable, never committed),
+    verifies each file (size and sha256 against the source, pg_restore --list), keeps the last N pairs locally and prints
+    what it copied and pruned. Trap: the dumps are root-owned with mode 600 (see the db-backup output), so a plain scp
+    as the ssh user cannot read them; the brief picks sudo over ssh or a kubectl cp from a temporary pod that mounts the
+    backup hostPath (the db-restore pattern). The M0.10 drill and BACKUP-RESTORE.md gain a restore-from-the-Mac-copy line.
+    No personal paths or host names beyond autonomics.example in git.'
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
