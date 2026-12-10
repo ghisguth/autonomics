@@ -1399,3 +1399,19 @@ tasks:
     else exit 3 NEW ROUND; ff-only main; copy falsifier-go and base. end-task, block, fail, cancel clear landing; end-task
     removes the worktree and merged branch. arg.py cap / make set-cap. tests resource in resource-lock.sh, check-task
     under it. next and order show lane rows.'
+- id: M4.12
+  milestone: M4
+  title: 'Lanes L3: arg-orchestrate runs two lanes; implement and falsify skills and agents in lane mode'
+  tier: T2
+  kind: process
+  status: backlog
+  depends_on: [M4.11]
+  notes: 'Plan: DECISIONS 27. Orchestrator spawns up to caps.lanes implementers in the background, lands them in READY
+    order, runs check-task and end-task one at a time in main. Implementers work only in the LANE= path start-task printed,
+    never in a harness worktree (.claude/worktrees dirties the tree; hooks block git into main); stop at the stamp with
+    READY-TO-LAND; falsifier scratch worktree worktrees/falsify-<ID>. Mirror across .claude/agents, .agents/agents/*/agent.md,
+    .omp/agents; .omp/config.yml comment. README §3 lane runbook; AGENTS.md: the only rebase is inside make land (retires
+    the bare never-rebase sentence) and the one-at-a-time orchestrator wording. Pilot after this row (B002): lanes 2;
+    pair chosen by rule (ready, briefed, disjoint Scope, no shared implicit file, one T1 and one T2, no process kind),
+    recorded in the batch file; Claude Code only; metrics: wall clock vs single-lane sum, landing-mutex wait, re-stamps
+    vs new rounds, land refusals, check-batch.'
