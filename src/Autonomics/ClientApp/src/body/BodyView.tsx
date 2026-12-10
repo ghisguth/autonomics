@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BodyMeasurementDto } from "../api/types";
 import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
 import { FamilyTabs } from "../components/FamilyTabs";
@@ -46,10 +46,12 @@ interface BodyViewProps {
 	family: string;
 	onFamilyChange: (id: string) => void;
 	readings: readonly BodyMeasurementDto[];
+	/** Shown above the charts when the range holds no reading of the selected kind. */
+	emptyNotice?: ReactNode;
 }
 
 /** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
-export function BodyView({ family: familyId, onFamilyChange, readings }: BodyViewProps) {
+export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice }: BodyViewProps) {
 	const [lastOnly, setLastOnly] = useState(true);
 	const family = bodyFamilyFor(familyId);
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
@@ -58,6 +60,7 @@ export function BodyView({ family: familyId, onFamilyChange, readings }: BodyVie
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
+			{ofKind.length === 0 && emptyNotice}
 			<div className="grid gap-4">
 				{family.charts.map((chart) => (
 					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, ofKind)} />

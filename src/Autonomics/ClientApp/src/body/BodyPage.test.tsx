@@ -52,4 +52,46 @@ describe("BodyPage", () => {
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("Body measurements unavailable: Range too long.");
 	});
+
+	describe("an empty range", () => {
+		const empty = "from=2026-11-11&to=2026-12-10";
+		const before = "from=2016-11-03&to=2026-11-10";
+		const older = [readings[0]];
+
+		function answer(prior: unknown) {
+			vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes(before) ? prior : [])));
+		}
+
+		it("names the last reading, links to its range and offers the upload", async () => {
+			answer(older);
+
+			page(`/body?${empty}`);
+
+			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
+			const link = screen.getByRole("link", { name: "Show it" });
+			const target = new URLSearchParams(link.getAttribute("href")?.split("?")[1]);
+			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
+			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+			expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${empty}`, `/autonomics/api/body?${before}`]);
+		});
+
+		it("says No readings yet when there is no reading at all", async () => {
+			answer([]);
+
+			page(`/body?${empty}`);
+
+			expect(await screen.findByText("No readings yet")).toBeInTheDocument();
+			expect(screen.queryByRole("link", { name: "Show it" })).not.toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+		});
+
+		// passes-at-base: pins that the fix adds no request for a range with readings
+		it("makes no extra request when the range has readings", async () => {
+			page(`/body?${range}`);
+			await screen.findByRole("heading", { level: 3, name: "Weight" });
+
+			expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+			expect(screen.queryByRole("button", { name: "Upload FitIndex CSV" })).not.toBeInTheDocument();
+		});
+	});
 });

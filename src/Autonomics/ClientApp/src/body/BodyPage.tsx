@@ -1,10 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
 import { bodyQuery } from "../api/queries";
+import { addDays, MAX_RANGE_DAYS, withCustomRange } from "../dateRange/range";
 import { useDateRange } from "../dateRange/useDateRange";
+import { formatLocalDay } from "../format/time";
+import { FitIndexUpload } from "../shell/FitIndexUpload";
 import { BodyView } from "./BodyView";
 import { bodyFamilyFor } from "./bodyFamilies";
+
+const DAY_MS = 86_400_000;
+
+function daySpan(from: string, to: string): number {
+	return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+}
 
 /** The scale and tape readings for the date range and `family` in the URL; one fetch serves both tabs. */
 export function BodyPage() {
@@ -12,6 +21,10 @@ export function BodyPage() {
 	const [params, setParams] = useSearchParams();
 	const family = bodyFamilyFor(params.get("family"));
 	const body = useQuery(bodyQuery(from, to));
+	const rangeEmpty = body.data !== undefined && !body.data.some((reading) => reading.kind === family.kind);
+	const dayBefore = addDays(from, -1);
+	const earlier = useQuery({ ...bodyQuery(addDays(dayBefore, 1 - MAX_RANGE_DAYS), dayBefore), enabled: rangeEmpty });
+	const last = earlier.data?.filter((reading) => reading.kind === family.kind).at(-1)?.date;
 
 	return (
 		<section className="flex flex-col gap-6">
@@ -33,8 +46,38 @@ export function BodyPage() {
 						})
 					}
 					readings={body.data}
+					emptyNotice={earlier.data === undefined ? undefined : <EmptyNotice last={last} from={from} to={to} params={params} />}
 				/>
 			)}
 		</section>
+	);
+}
+
+interface EmptyNoticeProps {
+	last: string | undefined;
+	from: string;
+	to: string;
+	params: URLSearchParams;
+}
+
+/** What an empty range says: the last reading before it with a link to the same-length range ending then, and the upload. */
+function EmptyNotice({ last, from, to, params }: EmptyNoticeProps) {
+	const search = last === undefined ? "" : withCustomRange(params, addDays(last, 1 - daySpan(from, to)), last).toString();
+
+	return (
+		<div className="border-hairline bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
+			<p>
+				{last === undefined ? "No readings yet" : `No readings in this range. Last reading ${formatLocalDay(last)}.`}
+				{last !== undefined && (
+					<>
+						{" "}
+						<Link to={{ search }} className="text-brand underline">
+							Show it
+						</Link>
+					</>
+				)}
+			</p>
+			<FitIndexUpload />
+		</div>
 	);
 }
