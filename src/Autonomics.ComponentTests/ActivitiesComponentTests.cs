@@ -389,7 +389,12 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 		var problem = await ReadAsync(response);
 		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
-		problem["detail"]!.GetValue<string>().ShouldContain(StrengthId.ToString(CultureInfo.InvariantCulture));
+		problem["detail"]!.GetValue<string>().ShouldBe(fault switch
+		{
+			"missing-blob" => "Activity 90000000011 has no stored FIT file.",
+			"sha-mismatch" => "The stored FIT file of activity 90000000011 does not match the hash of its raw row.",
+			_ => "The stored FIT file of activity 90000000011 cannot be decoded.",
+		});
 		(await HashRowsAsync(connection)).ShouldBe(before);
 	}
 

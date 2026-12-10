@@ -5,13 +5,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
+using Autonomics.Projections;
 using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;
@@ -221,6 +225,27 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 	}
 
+	[Fact]
+	public async Task ReprocessShouldLeaveAnyOtherFailureUnhandledAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var inner = new AutonomicsWebApplicationFactory(connection, _time);
+		await using var factory = inner.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+		{
+			services.RemoveAll<ReprocessService>();
+			services.AddSingleton(sp => new ReprocessService(sp.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>(), sp.GetRequiredService<TimeProvider>(), [new PlainFailureProjection()]));
+		}));
+		using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+		// Act
+		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, "{}"));
+
+		// Assert
+		failure.ShouldNotBeOfType<ProjectionIntegrityException>();
+		failure.Message.ShouldBe("plain failure");
+	}
+
 	// passes-at-base: the single-scope projections already rebuild identical rows; this pins it across real blob storage, and the rollback test below is the red one.
 	[Fact]
 	public async Task FullReprocessShouldRebuildIdenticalRowsAfterWipingEveryDerivedTableAsync()
@@ -230,7 +255,7 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
 		var harness = new FullHarness(main, blobs, factory);
-		using var client = CreateClient(factory);
+		using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 		await SeedEverythingAsync(client, harness);
 		using var first = await PostAsync(client, "{}");
 		var snapshot = await SnapshotDerivedAsync(harness.Main);
@@ -479,6 +504,13 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		string[] SourceEndpoints,
 		int ProjectorVersion,
 		DateTimeOffset ProjectedAt);
+
+	private sealed class PlainFailureProjection : IProjection
+	{
+		public ReprocessScope Scope => ReprocessScope.Daily;
+
+		public Task<int> ReprocessAsync(AutonomicsDbContext context, DateOnly? fromDate, DateOnly? toDate, DateTimeOffset projectedAt, CancellationToken cancellationToken) => throw new InvalidOperationException("plain failure");
+	}
 
 	private sealed record FullHarness(string Main, string Blobs, AutonomicsWebApplicationFactory Factory);
 }

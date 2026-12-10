@@ -470,7 +470,7 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 		var problem = await ReadAsync(response);
 		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
-		problem["detail"]!.GetValue<string>().ShouldContain("upload 2");
+		problem["detail"]!.GetValue<string>().ShouldBe("Stored FitIndex upload 2 cannot be parsed.");
 		(await ReadRowsAsync(connection)).Select(r => r.WeightKg).ShouldBe([82m]);
 	}
 
