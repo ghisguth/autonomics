@@ -757,7 +757,7 @@ tasks:
   title: CronJobs call the real internal sync (locally against MockGarmin)
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M2.7, M2.8, M2.16]
   notes: 'Replaces the stub endpoint body; the e2e suite drives a sync against the in-cluster mock. [2026-12-09 note]
     From the M2.5 brief: local CronJobs must hit an app whose Garmin:BaseUrls point at MockGarmin (defaults are real Garmin);
@@ -769,6 +769,8 @@ tasks:
     but no manifest under deploy/ defines a mock-garmin Service/Deployment yet; M2.9 (local CronJobs against MockGarmin)
     must add it or confirm where it lives.'
   batch: B001
+  startedAt: 2026-12-10T07:28-08:00
+  brief: docs/features/briefs/M2.9.md
 - id: M2.10
   milestone: M2
   title: Full reprocess from raw tables and FIT blobs
