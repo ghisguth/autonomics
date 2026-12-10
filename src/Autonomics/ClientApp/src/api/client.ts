@@ -1,4 +1,19 @@
-import type { BodyMeasurementDto, FitIndexUploadResponse, RunComparisonsResponse, SettingsDto, StatusResponse, StrengthResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse, WellnessResponse } from "./types";
+import type {
+	BodyMeasurementDto,
+	FitIndexUploadResponse,
+	HrZoneProfileDto,
+	NewHrZoneProfile,
+	ReprocessResponse,
+	RunComparisonsResponse,
+	SettingsDto,
+	StatusResponse,
+	StrengthResponse,
+	SummaryResponse,
+	SyncRunDto,
+	ThrottleDayDto,
+	WeeklyResponse,
+	WellnessResponse,
+} from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
@@ -80,6 +95,11 @@ export async function putJson<T>(path: string, body: unknown, signal?: AbortSign
 	return readJson<T>(await fetch(apiUrl(path), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }));
 }
 
+/** `POST /api/<path>` with a JSON body, as typed JSON (a `201` body included). Non-2xx answers throw an {@link ApiError}. */
+export async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+	return readJson<T>(await fetch(apiUrl(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }));
+}
+
 /** Fetches `GET /api/status`. */
 export function fetchStatus(signal?: AbortSignal): Promise<StatusResponse> {
 	return getJson<StatusResponse>("status", undefined, signal);
@@ -115,6 +135,21 @@ export function fetchSettings(signal?: AbortSignal): Promise<SettingsDto> {
 /** `PUT /api/settings`: replaces all three sections; answers with the stored settings. */
 export function saveSettings(settings: SettingsDto, signal?: AbortSignal): Promise<SettingsDto> {
 	return putJson<SettingsDto>("settings", settings, signal);
+}
+
+/** Fetches `GET /api/settings/hr-zones`: the append-only zone profile history, newest first. */
+export function fetchHrZoneProfiles(signal?: AbortSignal): Promise<HrZoneProfileDto[]> {
+	return getJson<HrZoneProfileDto[]>("settings/hr-zones", undefined, signal);
+}
+
+/** `POST /api/settings/hr-zones`: appends a profile (`201` with the stored one; `400` field errors; `409` when `validFrom` is not after the newest). */
+export function appendHrZoneProfile(profile: NewHrZoneProfile, signal?: AbortSignal): Promise<HrZoneProfileDto> {
+	return postJson<HrZoneProfileDto>("settings/hr-zones", profile, signal);
+}
+
+/** `POST /api/reprocess` for the activities scope over all dates: rebuilds the activity projections from the raw payloads. */
+export function reprocessActivities(signal?: AbortSignal): Promise<ReprocessResponse> {
+	return postJson<ReprocessResponse>("reprocess", { from: null, to: null, scope: "activities" }, signal);
 }
 
 /** Fetches `GET /api/summary?from=&to=`: the executive key numbers of the range. */

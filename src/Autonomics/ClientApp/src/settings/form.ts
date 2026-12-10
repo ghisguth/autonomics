@@ -1,6 +1,7 @@
 import type { ApiError } from "../api/client";
 import type { SettingsDto, TargetSettings, ThrottleSettings } from "../api/types";
 import { targetFields, targetPath, throttleGroups, throttlePath } from "./fields";
+import { matchRulePath } from "./rules";
 
 /** Field id to the text in its input. */
 export type FormValues = Record<string, string>;
@@ -69,13 +70,14 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 	return Object.keys(errors).length > 0 ? { errors } : { settings: { ...loaded, throttle, targets } };
 }
 
-/** Splits a 400's `errors` into messages for known fields (a leading `$.` stripped) and lines for everything else. */
-export function splitProblem(error: ApiError): { fields: FieldErrors; others: string[] } {
+/** Splits a 400's `errors` into messages for known fields and rule fields (a leading `$.` stripped) and lines for everything else. */
+export function splitProblem(error: ApiError, ruleCount = 0): { fields: FieldErrors; others: string[] } {
 	const known = new Map(fieldIds.map((id) => [id.toLowerCase(), id]));
 	const fields: FieldErrors = {};
 	const others: string[] = [];
 	for (const [key, messages] of Object.entries(error.errors ?? {})) {
-		const id = known.get(key.replace(/^\$\./, "").toLowerCase());
+		const bare = key.replace(/^\$\./, "");
+		const id = known.get(bare.toLowerCase()) ?? matchRulePath(bare, ruleCount) ?? undefined;
 		if (id === undefined) {
 			others.push(`${key}: ${messages.join(" ")}`);
 		} else {

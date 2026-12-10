@@ -1,0 +1,177 @@
+import { Check, Plus } from "lucide-react";
+import type { FormEvent } from "react";
+import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto } from "../api/types";
+import type { FieldErrors } from "./form";
+import { floorIds, methodLabels, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
+
+export interface HrZonesSectionViewProps {
+	profiles: readonly HrZoneProfileDto[];
+	values: HrZoneValues;
+	errors: FieldErrors;
+	formError: string | null;
+	saving: boolean;
+	added: boolean;
+	onChange: (id: HrZoneFieldId, value: string) => void;
+	onSubmit: () => void;
+}
+
+const control = "bg-surface h-11 rounded-md border px-3 text-sm";
+const th = "px-3 py-2 text-right font-medium";
+
+interface InputProps {
+	id: HrZoneFieldId;
+	label: string;
+	type: "date" | "number" | "text";
+	values: HrZoneValues;
+	errors: FieldErrors;
+	required?: boolean;
+	onChange: (id: HrZoneFieldId, value: string) => void;
+}
+
+function Input({ id, label, type, values, errors, required, onChange }: InputProps) {
+	const error = errors[id];
+	return (
+		<div className="flex flex-col gap-1">
+			<label htmlFor={`hr-${id}`} className="text-secondary text-sm">
+				{label}
+			</label>
+			<input
+				id={`hr-${id}`}
+				type={type}
+				step={type === "number" ? "1" : undefined}
+				required={required}
+				value={values[id]}
+				aria-invalid={error !== undefined}
+				aria-describedby={error === undefined ? undefined : `hr-${id}-error`}
+				onChange={(event) => onChange(id, event.target.value)}
+				className={`${control} ${type === "number" ? "tabular-nums" : ""} ${error === undefined ? "border-hairline-strong" : "border-bad"}`}
+			/>
+			{error !== undefined && (
+				<p id={`hr-${id}-error`} role="alert" className="text-bad text-xs">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
+const bpm = (value: number) => `${value} bpm`;
+
+/** The HR zone profile history (append-only, newest first) and the form that adds a profile. */
+export function HrZonesSectionView({ profiles, values, errors, formError, saving, added, onChange, onSubmit }: HrZonesSectionViewProps) {
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		onSubmit();
+	};
+	const input = (id: HrZoneFieldId, label: string, type: InputProps["type"], required?: boolean) => <Input id={id} label={label} type={type} values={values} errors={errors} required={required} onChange={onChange} />;
+	const methodError = errors.method;
+
+	return (
+		<section aria-labelledby="hr-zones-heading" className="border-hairline bg-surface flex flex-col gap-4 rounded-lg border p-4">
+			<h2 id="hr-zones-heading" className="text-lg font-semibold">
+				Heart rate zones
+			</h2>
+			{profiles.length === 0 ? (
+				<p className="text-muted text-sm">No profile yet: activities have no HR zones until a profile is added and activities are reprocessed.</p>
+			) : (
+				<div className="overflow-x-auto">
+					<table className="w-full text-sm tabular-nums">
+						<caption className="sr-only">HR zone profile history, newest first</caption>
+						<thead className="text-muted">
+							<tr>
+								<th scope="col" className={`${th} text-left`}>
+									Valid from
+								</th>
+								<th scope="col" className={`${th} text-left`}>
+									Method
+								</th>
+								<th scope="col" className={th}>
+									Max HR
+								</th>
+								<th scope="col" className={th}>
+									Resting HR
+								</th>
+								{[1, 2, 3, 4, 5].map((zone) => (
+									<th key={zone} scope="col" className={th}>
+										Z{zone}
+									</th>
+								))}
+								<th scope="col" className={`${th} text-left`}>
+									Note
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{profiles.map((profile) => (
+								<tr key={profile.id} className="border-hairline border-t">
+									<td className="px-3 py-2">{profile.validFrom}</td>
+									<td className="px-3 py-2">{methodLabels[profile.method]}</td>
+									<td className="px-3 py-2 text-right">{bpm(profile.maxHrBpm)}</td>
+									<td className="px-3 py-2 text-right">{bpm(profile.restingHrBpm)}</td>
+									{[profile.z1Floor, profile.z2Floor, profile.z3Floor, profile.z4Floor, profile.z5Floor].map((floor, zone) => (
+										<td key={zone} className="px-3 py-2 text-right">
+											{bpm(floor)}
+										</td>
+									))}
+									<td className="px-3 py-2">{profile.note ?? "—"}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			<form noValidate onSubmit={submit} className="flex flex-col gap-4">
+				<h3 className="text-muted text-sm font-medium">Add a profile (history is never edited)</h3>
+				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+					{input("validFrom", "Valid from", "date", true)}
+					<div className="flex flex-col gap-1">
+						<label htmlFor="hr-method" className="text-secondary text-sm">
+							Method
+						</label>
+						<select
+							id="hr-method"
+							value={values.method}
+							aria-invalid={methodError !== undefined}
+							aria-describedby={methodError === undefined ? undefined : "hr-method-error"}
+							onChange={(event) => onChange("method", event.target.value)}
+							className={`${control} ${methodError === undefined ? "border-hairline-strong" : "border-bad"}`}
+						>
+							{HR_ZONE_METHODS.map((method: HrZoneMethod) => (
+								<option key={method} value={method}>
+									{methodLabels[method]}
+								</option>
+							))}
+						</select>
+						{methodError !== undefined && (
+							<p id="hr-method-error" role="alert" className="text-bad text-xs">
+								{methodError}
+							</p>
+						)}
+					</div>
+					{input("maxHrBpm", "Max HR (bpm)", "number", true)}
+					{input("restingHrBpm", "Resting HR (bpm)", "number", true)}
+				</div>
+				<div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">{floorIds.map((id, zone) => input(id, `Z${zone + 1} floor (bpm)`, "number", values.method === "garmin"))}</div>
+				<p className="text-muted text-xs">Floors are required for Garmin zones; otherwise leave all five blank to derive them, or give all five to override.</p>
+				{input("note", "Note", "text")}
+				<div className="flex flex-wrap items-center gap-4">
+					<button type="submit" disabled={saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
+						<Plus aria-hidden className="size-4" />
+						{saving ? "Adding…" : "Add profile"}
+					</button>
+					{added && (
+						<p role="status" className="text-good inline-flex items-center gap-1 text-sm">
+							<Check aria-hidden className="size-4" />
+							HR zone profile added
+						</p>
+					)}
+					{formError !== null && (
+						<p role="alert" className="text-bad text-sm">
+							{formError}
+						</p>
+					)}
+				</div>
+			</form>
+		</section>
+	);
+}

@@ -5,6 +5,9 @@ import { ApiError, describeError, saveSettings } from "../api/client";
 import { queryKeys, settingsQuery } from "../api/queries";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
+import { HrZonesSection } from "./HrZonesSection";
+import { ReprocessSection } from "./ReprocessSection";
+import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { SettingsFormView } from "./SettingsFormView";
 
 /** `/settings`: loads the settings, keeps the draft, and saves throttle and targets with one PUT. */
@@ -12,6 +15,7 @@ export function SettingsPage() {
 	const queryClient = useQueryClient();
 	const settings = useQuery(settingsQuery());
 	const [draft, setDraft] = useState<FormValues | null>(null);
+	const [rulesDraft, setRulesDraft] = useState<RuleDraft[] | null>(null);
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -21,12 +25,13 @@ export function SettingsPage() {
 		onSuccess: async (stored) => {
 			queryClient.setQueryData(queryKeys.settings(), stored);
 			setDraft(null);
+			setRulesDraft(null);
 			setSaved(true);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
 		},
 		onError: (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
-				const { fields, others } = splitProblem(error);
+				const { fields, others } = splitProblem(error, rules.length);
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else {
@@ -58,9 +63,15 @@ export function SettingsPage() {
 
 	const loaded = settings.data;
 	const values = draft ?? toValues(loaded);
+	const rules = rulesDraft ?? toRuleDrafts(loaded.runClassification.rules);
 
 	const change = (id: string, value: string) => {
 		setDraft({ ...values, [id]: value });
+		setSaved(false);
+	};
+
+	const changeRules = (next: RuleDraft[]) => {
+		setRulesDraft(next);
 		setSaved(false);
 	};
 
@@ -68,19 +79,33 @@ export function SettingsPage() {
 		setSaved(false);
 		setFormError(null);
 		const request = toRequest(loaded, values);
-		if ("errors" in request) {
-			setErrors(request.errors);
+		const parsedRules = toRules(rules);
+		if ("errors" in request || "errors" in parsedRules) {
+			setErrors({ ...("errors" in request ? request.errors : {}), ...("errors" in parsedRules ? parsedRules.errors : {}) });
 			return;
 		}
 
 		setErrors({});
-		save.mutate(request.settings);
+		save.mutate({ ...request.settings, runClassification: { rules: parsedRules.rules } });
 	};
 
 	return (
 		<section className="flex flex-col gap-6">
 			{heading}
-			<SettingsFormView values={values} errors={errors} formError={formError} saving={save.isPending} saved={saved} pristine={isPristine(values, loaded)} onChange={change} onSubmit={submit} />
+			<SettingsFormView
+				values={values}
+				rules={rules}
+				errors={errors}
+				formError={formError}
+				saving={save.isPending}
+				saved={saved}
+				pristine={isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules)}
+				onChange={change}
+				onRulesChange={changeRules}
+				onSubmit={submit}
+			/>
+			<HrZonesSection />
+			<ReprocessSection />
 		</section>
 	);
 }

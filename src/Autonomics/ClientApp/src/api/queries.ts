@@ -1,11 +1,12 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { fetchBody, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
+import { fetchBody, fetchHrZoneProfiles, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
 
 /** Query keys are `[resource, ...params]`, so a resource is invalidated by its first element. */
 export const queryKeys = {
 	status: () => ["status"] as const,
 	syncRuns: (limit: number) => ["sync-runs", limit] as const,
 	settings: () => ["settings"] as const,
+	hrZones: () => ["settings", "hr-zones"] as const,
 	throttle: () => ["throttle"] as const,
 	throttleHistory: (from: string, to: string) => ["throttle", "history", from, to] as const,
 	summary: (from: string, to: string) => ["summary", from, to] as const,
@@ -24,6 +25,8 @@ export const statusQuery = () => queryOptions({ queryKey: queryKeys.status(), qu
 export const syncRunsQuery = (limit: number) => queryOptions({ queryKey: queryKeys.syncRuns(limit), queryFn: ({ signal }) => fetchSyncRuns(limit, signal) });
 
 export const settingsQuery = () => queryOptions({ queryKey: queryKeys.settings(), queryFn: ({ signal }) => fetchSettings(signal) });
+
+export const hrZonesQuery = () => queryOptions({ queryKey: queryKeys.hrZones(), queryFn: ({ signal }) => fetchHrZoneProfiles(signal) });
 
 export const throttleQuery = () => queryOptions({ queryKey: queryKeys.throttle(), queryFn: ({ signal }) => fetchThrottle(signal) });
 

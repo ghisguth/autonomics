@@ -14,7 +14,11 @@ import {
 	fetchThrottleHistory,
 	fetchWeekly,
 	getJson,
+	postJson,
 	putJson,
+	appendHrZoneProfile,
+	fetchHrZoneProfiles,
+	reprocessActivities,
 	saveSettings,
 	uploadFitIndexCsv,
 } from "./client";
@@ -177,5 +181,38 @@ describe("api client", () => {
 			"/autonomics/api/wellness?from=2026-08-14&to=2026-11-18",
 			"/autonomics/api/body?from=2026-08-14&to=2026-11-18",
 		]);
+	});
+
+	it("posts JSON and reads a 201 body", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: 3 }), { status: 201 }));
+
+		const stored = await postJson<{ id: number }>("settings/hr-zones", { a: 1 });
+
+		expect(stored).toEqual({ id: 3 });
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/settings/hr-zones");
+		expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" }, body: '{"a":1}' });
+	});
+
+	it("turns a 409 on a POST into an ApiError with the title", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(409, { title: "validFrom must be after the newest profile's validFrom." }));
+
+		const error = (await postJson("settings/hr-zones", {}).catch((e: unknown) => e)) as ApiError;
+
+		expect(error).toMatchObject({ status: 409, title: "validFrom must be after the newest profile's validFrom." });
+	});
+
+	it("reads the zone profiles, appends one and reprocesses the activities of all dates", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+
+		await fetchHrZoneProfiles();
+		await appendHrZoneProfile({ validFrom: "2026-01-01", method: "garmin", maxHrBpm: 190, restingHrBpm: 50, z1Floor: 100, z2Floor: 120, z3Floor: 140, z4Floor: 160, z5Floor: 180, note: null });
+		await reprocessActivities();
+
+		expect(fetchMock.mock.calls.map((call) => [call[0], call[1]?.method])).toEqual([
+			["/autonomics/api/settings/hr-zones", undefined],
+			["/autonomics/api/settings/hr-zones", "POST"],
+			["/autonomics/api/reprocess", "POST"],
+		]);
+		expect(fetchMock.mock.calls[2][1]?.body).toBe('{"from":null,"to":null,"scope":"activities"}');
 	});
 });

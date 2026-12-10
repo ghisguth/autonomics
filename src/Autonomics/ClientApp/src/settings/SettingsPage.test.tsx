@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
-import type { RunClassificationRule, SettingsDto } from "../api/types";
+import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { greenDay, throttleSettings } from "../throttle/testFixtures";
 import { SettingsPage } from "./SettingsPage";
@@ -30,6 +30,22 @@ const loaded: SettingsDto = {
 	updatedAt: "2026-12-01T10:00:00Z",
 };
 
+const profile: HrZoneProfileDto = { id: 1, validFrom: "2026-01-01", method: "percentMax", maxHrBpm: 190, restingHrBpm: 50, z1Floor: 95, z2Floor: 114, z3Floor: 133, z4Floor: 152, z5Floor: 171, note: null };
+
+const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: "trail", typeKeys: [] };
+const twoRules: SettingsDto = { ...loaded, runClassification: { rules: [rule, second] } };
+
+function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
+	return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : body));
+}
+
+function posts(path: string): RequestInit[] {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter((call) => call[1]?.method === "POST" && String(call[0]).endsWith(path))
+		.map((call) => call[1] ?? {});
+}
+
 function puts(): RequestInit[] {
 	return vi
 		.mocked(fetch)
@@ -43,12 +59,16 @@ function putBody(): unknown {
 
 describe("SettingsPage", () => {
 	beforeEach(() => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			if (init?.method === "PUT") {
 				return new Response(init.body as string);
 			}
 
-			return new Response(JSON.stringify(loaded));
+			if (init?.method === "POST") {
+				return String(input).endsWith("/reprocess") ? new Response(JSON.stringify({ from: null, to: null, dailyWellnessRows: 0, bodyMeasurementRows: 0, activityRows: 42 })) : new Response(init.body as string, { status: 201 });
+			}
+
+			return read(input);
 		});
 	});
 	afterEach(() => vi.restoreAllMocks());
@@ -73,7 +93,8 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("HRV threshold (SD below baseline)")).toHaveAttribute("step", "any");
 		expect(screen.getByLabelText("Weight band low (kg)")).toHaveValue(70.5);
 		expect(screen.getByLabelText("Lean mass floor (kg)")).toHaveValue(null);
-		expect(screen.getAllByRole("spinbutton")).toHaveLength(14);
+		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(11);
+		expect(within(screen.getByRole("group", { name: "Personal targets" })).getAllByRole("spinbutton")).toHaveLength(3);
 		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 	});
 
@@ -105,8 +126,8 @@ describe("SettingsPage", () => {
 	});
 
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
-		vi.mocked(fetch).mockImplementation(async (_input, init) =>
-			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "$.throttle.baselineDays": ["Must be 7 to 365."] } }), { status: 400 }) : new Response(JSON.stringify(loaded)),
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "$.throttle.baselineDays": ["Must be 7 to 365."] } }), { status: 400 }) : read(input),
 		);
 		const { user } = await open();
 
@@ -124,22 +145,20 @@ describe("SettingsPage", () => {
 	});
 
 	it("lists errors for unknown keys in an alert", async () => {
-		vi.mocked(fetch).mockImplementation(async (_input, init) =>
-			init?.method === "PUT"
-				? new Response(JSON.stringify({ title: "Invalid", errors: { "throttle.minimumSignals": ["Too many."], "runClassification.rules[0].name": ["Required."] } }), { status: 400 })
-				: new Response(JSON.stringify(loaded)),
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			init?.method === "PUT" ? new Response(JSON.stringify({ title: "Invalid", errors: { "throttle.minimumSignals": ["Too many."], "runClassification.rules[3].name": ["Required."] } }), { status: 400 }) : read(input),
 		);
 		const { user } = await open();
 
 		await user.type(screen.getByLabelText("Signals needed for a verdict"), "0");
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
-		expect(await screen.findByRole("alert")).toHaveTextContent("Save failed: runClassification.rules[0].name: Required.");
+		expect(await screen.findByRole("alert")).toHaveTextContent("Save failed: runClassification.rules[3].name: Required.");
 		expect(screen.getByLabelText("Signals needed for a verdict")).toHaveAccessibleDescription("Too many.");
 	});
 
 	it("names the title of any other failure", async () => {
-		vi.mocked(fetch).mockImplementation(async (_input, init) => (init?.method === "PUT" ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : new Response(JSON.stringify(loaded))));
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : read(input)));
 		const { user } = await open();
 
 		await user.type(screen.getByLabelText("Weight band high (kg)"), "1");
@@ -149,7 +168,7 @@ describe("SettingsPage", () => {
 	});
 
 	it("names the HTTP status when the failure has no title", async () => {
-		vi.mocked(fetch).mockImplementation(async (_input, init) => (init?.method === "PUT" ? new Response("", { status: 502 }) : new Response(JSON.stringify(loaded))));
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? new Response("", { status: 502 }) : read(input)));
 		const { user } = await open();
 
 		await user.type(screen.getByLabelText("Weight band high (kg)"), "1");
@@ -207,5 +226,202 @@ describe("SettingsPage", () => {
 		renderWithProviders(<SettingsPage />, "/settings");
 
 		expect(await screen.findByText("Settings unavailable: No database is configured.")).toBeInTheDocument();
+	});
+
+	it("lists the zone profile history on the page", async () => {
+		await open();
+
+		const row = (await screen.findAllByRole("row"))[1];
+		expect(within(row).getByText("2026-01-01")).toBeInTheDocument();
+		expect(within(row).getByText("Percent of max HR")).toBeInTheDocument();
+	});
+
+	it("appends a percentMax profile with null floors, then refreshes and resets the form", async () => {
+		const { client, user } = await open();
+		await screen.findByRole("table");
+
+		await user.type(screen.getByLabelText("Valid from"), "2026-12-01");
+		await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
+		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
+		await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("HR zone profile added");
+		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toEqual({
+			validFrom: "2026-12-01",
+			method: "percentMax",
+			maxHrBpm: 190,
+			restingHrBpm: 50,
+			z1Floor: null,
+			z2Floor: null,
+			z3Floor: null,
+			z4Floor: null,
+			z5Floor: null,
+			note: null,
+		});
+		expect(client.getQueryState(["settings", "hr-zones"])?.isInvalidated).toBe(false);
+		expect(screen.getByLabelText("Max HR (bpm)")).toHaveValue(null);
+		expect(puts()).toHaveLength(0);
+	});
+
+	it("appends a garmin profile with its five floors and a note", async () => {
+		const { user } = await open();
+		await screen.findByRole("table");
+
+		await user.type(screen.getByLabelText("Valid from"), "2026-12-01");
+		await user.selectOptions(screen.getByLabelText("Method"), "garmin");
+		await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
+		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
+		for (const [zone, floor] of [100, 120, 140, 160, 180].entries()) {
+			await user.type(screen.getByLabelText(`Z${zone + 1} floor (bpm)`), String(floor));
+		}
+
+		await user.type(screen.getByLabelText("Note"), "Lab test");
+		await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+		await screen.findByText("HR zone profile added");
+		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toMatchObject({ method: "garmin", z1Floor: 100, z2Floor: 120, z3Floor: 140, z4Floor: 160, z5Floor: 180, note: "Lab test" });
+	});
+
+	it("shows the 409 title on the valid-from field", async () => {
+		const conflict = new Response(JSON.stringify({ title: "validFrom must be after the newest profile's validFrom." }), { status: 409 });
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "POST" ? conflict : new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : loaded))));
+		const { user } = await open();
+		await screen.findByRole("table");
+
+		await user.type(screen.getByLabelText("Valid from"), "2025-01-01");
+		await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
+		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
+		await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("validFrom must be after the newest profile's validFrom.");
+		expect(screen.getByLabelText("Valid from")).toHaveAccessibleDescription("validFrom must be after the newest profile's validFrom.");
+		expect(screen.getByLabelText("Valid from")).toHaveAttribute("aria-invalid", "true");
+	});
+
+	it("binds 400 errors to the restingHrBpm and z1Floor inputs", async () => {
+		const bad = new Response(JSON.stringify({ title: "Invalid", errors: { "$.restingHrBpm": ["Must be below max."], z1Floor: ["Give all five floors or none."] } }), { status: 400 });
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "POST" ? bad : new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : loaded))));
+		const { user } = await open();
+		await screen.findByRole("table");
+
+		await user.type(screen.getByLabelText("Valid from"), "2026-12-01");
+		await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
+		await user.type(screen.getByLabelText("Resting HR (bpm)"), "250");
+		await user.type(screen.getByLabelText("Z1 floor (bpm)"), "100");
+		await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+		await screen.findByText("Must be below max.");
+		expect(screen.getByLabelText("Resting HR (bpm)")).toHaveAccessibleDescription("Must be below max.");
+		expect(screen.getByLabelText("Z1 floor (bpm)")).toHaveAccessibleDescription("Give all five floors or none.");
+	});
+
+	it("shows the empty history", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : loaded)));
+		await open();
+
+		expect(await screen.findByText(/activities have no HR zones until a profile is added/)).toBeInTheDocument();
+	});
+
+	it("reprocesses the activities, says how many rows, and refreshes what reads them", async () => {
+		const { client, user } = await open();
+		client.setQueryData(["summary", "a", "b"], {});
+		client.setQueryData(["runs", "comparisons", "a", "b"], {});
+
+		await user.click(screen.getByRole("button", { name: "Reprocess activities" }));
+
+		expect(await screen.findByText("Reprocessed 42 activities")).toBeInTheDocument();
+		const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).endsWith("/reprocess"));
+		expect(call?.[0]).toBe("/autonomics/api/reprocess");
+		expect(call?.[1]?.body).toBe('{"from":null,"to":null,"scope":"activities"}');
+		expect(client.getQueryState(["summary", "a", "b"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(["runs", "comparisons", "a", "b"])?.isInvalidated).toBe(true);
+	});
+
+	it("says why a reprocess failed and disables the button while it runs", async () => {
+		let release: (response: Response) => void = () => undefined;
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			if (String(input).endsWith("/reprocess")) {
+				return new Promise<Response>((resolve) => (release = resolve));
+			}
+
+			return read(input);
+		});
+		const { user } = await open();
+
+		await user.click(screen.getByRole("button", { name: "Reprocess activities" }));
+		expect(screen.getByRole("button", { name: "Reprocessing…" })).toBeDisabled();
+		release(new Response(JSON.stringify({ title: "No database is configured.", detail: "Nothing to rebuild." }), { status: 503 }));
+
+		expect(await screen.findByText("Reprocess failed: Nothing to rebuild.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Reprocess activities" })).toBeEnabled();
+	});
+
+	describe("run rules", () => {
+		beforeEach(() => {
+			vi.mocked(fetch).mockImplementation(async (input, init) => {
+				if (init?.method === "PUT") {
+					return new Response(init.body as string);
+				}
+
+				return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules));
+			});
+		});
+
+		it("makes the page dirty on a rules-only edit and keeps throttle and targets deep-equal in the PUT", async () => {
+			const { user } = await open();
+			expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			await screen.findByText("Settings saved");
+			const body = putBody() as SettingsDto;
+			expect(body.runClassification.rules.map((r) => r.name)).toEqual(["Hill run", "Easy run"]);
+			expect(body.throttle).toEqual(twoRules.throttle);
+			expect(body.targets).toEqual(twoRules.targets);
+		});
+
+		it("adds a rule, removes one, and parses comma-separated type keys", async () => {
+			const { user } = await open();
+
+			await user.click(screen.getByRole("button", { name: "Remove rule 1" }));
+			await user.click(screen.getByRole("button", { name: "Add rule" }));
+			await user.type(screen.getByLabelText("Name (rule 2)"), "Track");
+			await user.type(screen.getByLabelText("Type keys (rule 2)"), "running, track_running ,");
+			await user.selectOptions(screen.getByLabelText("Workout type (rule 2)"), "intervals");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			await screen.findByText("Settings saved");
+			expect((putBody() as SettingsDto).runClassification.rules).toEqual([
+				second,
+				expect.objectContaining({ name: "Track", workoutType: "intervals", typeKeys: ["running", "track_running"], zone: null, structuredWorkout: null, namePattern: null }),
+			]);
+		});
+
+		it("binds a 400 on rules[1].namePattern to rule 2's regex input", async () => {
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT"
+					? new Response(JSON.stringify({ title: "Invalid", errors: { "$.runClassification.rules[1].namePattern": ["Not a valid regex."] } }), { status: 400 })
+					: new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules)),
+			);
+			const { user } = await open();
+
+			await user.type(screen.getByLabelText("Name regex (rule 2)"), "(");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			await screen.findByText("Not a valid regex.");
+			expect(screen.getByLabelText("Name regex (rule 2)")).toHaveAccessibleDescription("Not a valid regex.");
+			expect(screen.getByLabelText("Name regex (rule 1)")).toHaveAttribute("aria-invalid", "false");
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+
+		it("sends nothing for a rule number that is not a number", async () => {
+			const { user } = await open();
+
+			await user.type(screen.getByLabelText("HR zone (1-5) (rule 1)"), "x");
+
+			expect(puts()).toHaveLength(0);
+		});
 	});
 });

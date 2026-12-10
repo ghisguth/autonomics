@@ -8,7 +8,7 @@ import { SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView
 const values = toValues({ throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
 
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
-	return { values, errors: {}, formError: null, saving: false, saved: false, pristine: false, onChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
+	return { values, rules: [], errors: {}, formError: null, saving: false, saved: false, pristine: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
 }
 
 describe("SettingsFormView", () => {

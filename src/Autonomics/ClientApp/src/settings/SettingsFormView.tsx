@@ -2,15 +2,19 @@ import { Check, Save } from "lucide-react";
 import type { FormEvent } from "react";
 import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
+import type { RuleDraft } from "./rules";
+import { RunRulesEditorView } from "./RunRulesEditorView";
 
 export interface SettingsFormViewProps {
 	values: FormValues;
+	rules: readonly RuleDraft[];
 	errors: FieldErrors;
 	formError: string | null;
 	saving: boolean;
 	saved: boolean;
 	pristine: boolean;
 	onChange: (id: string, value: string) => void;
+	onRulesChange: (rules: RuleDraft[]) => void;
 	onSubmit: () => void;
 }
 
@@ -48,8 +52,8 @@ function NumberField({ id, label, kind, value, error, onChange }: InputProps) {
 	);
 }
 
-/** The settings form: throttle thresholds and personal targets, with one Save. */
-export function SettingsFormView({ values, errors, formError, saving, saved, pristine, onChange, onSubmit }: SettingsFormViewProps) {
+/** The settings form: throttle thresholds, run-classification rules and personal targets, with one Save. */
+export function SettingsFormView({ values, rules, errors, formError, saving, saved, pristine, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -82,6 +86,7 @@ export function SettingsFormView({ values, errors, formError, saving, saved, pri
 					})}
 				</div>
 			</fieldset>
+			<RunRulesEditorView rules={rules} errors={errors} onChange={onRulesChange} />
 			<div className="flex flex-wrap items-center gap-4">
 				<button type="submit" disabled={pristine || saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
 					<Save aria-hidden className="size-4" />
