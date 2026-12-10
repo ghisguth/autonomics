@@ -56,7 +56,7 @@ batches:
   status: open
   base: 09a0c0f3517bea6eff7b3516848a29b8b44853cd
   tasks: [M2.22, M2.23, M2.11, M3.10, M3.11, M3.12, M1.51, M1.35, M1.36, M1.43, M1.44, M1.45, M3.2, M3.3, M3.4, M3.6,
-    M3.7, M3.8, M3.9, M3.1]
+    M3.7, M3.8, M3.9, M3.1, M4.18]
   openedAt: 2026-12-10T14:33-08:00
 tasks:
 - id: M0.1
@@ -2536,3 +2536,17 @@ tasks:
     so a file with a few stray power samples and enough speed+HR samples returns null instead of the speed-based value.
     Use power only when at least MinSamples records have HR > 0 and power. ANALYTICS.md decoupling line updated; report
     counts the archive activities whose value changes after a reprocess.'
+- id: M4.18
+  milestone: M4
+  title: end-task refuses when the falsifier file has more NO-GO rounds than the task's recorded rejections
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'External batch review 2026-12-10, verified: arg-implement step 7 says every falsifier NO-GO is recorded with
+    tools/arg.py reject <ID> --class work|tests, but seven B001 tasks (M0.10, M0.14, M0.22, M1.27, M1.33, M1.42, M1.46)
+    closed with NO-GOs in docs/features/runs/<ID>/falsifier.md and 0/0 rejections, so the caps.workNoGo/testsNoGo stop
+    never counted them. Add a check (end-task, or check_report at end-task) that counts NO-GO verdict lines in the newest-to-oldest
+    rounds and refuses when they exceed rejections.work + rejections.tests, naming the missing reject command. A NEW ROUND
+    from make land is not a NO-GO. Red tests in tools/tests. Do not rewrite B001''s history.'
+  batch: B002
