@@ -54,6 +54,7 @@ describe("WellnessView", () => {
 
 		await userEvent.setup().click(box);
 
+		expect(box).not.toBeChecked();
 		expect(within(table).getByText("Wed, Nov 11")).toBeInTheDocument();
 	});
 
