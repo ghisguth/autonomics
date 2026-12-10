@@ -29,6 +29,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		await ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-12-01', 'steps', '[1]', now(), 'mock')");
 		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (900, '{}', '2026-12-01', now(), 'mock'), (-9, '{}', '2026-12-01', now(), 'mock')");
 		await ExecuteAsync(main, "insert into garmin_profile_raw values ('gear', '[]', now(), 'mock')");
+		await ExecuteAsync(main, "update garmin_profile_raw set source = 'sync' where kind = 'devices'");
 		var target = NewTarget();
 		string[] extra = dryRun ? ["--dry-run"] : [];
 
@@ -43,6 +44,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		Directory.Exists(Path.Combine(target, "garmin", "metrics", "steps")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "activities", "900_meta.json")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "metrics", "gear.json")).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "garmin", "metrics", "devices.json")).ShouldBe(!dryRun);
 	}
 
 	[Theory]
