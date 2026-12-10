@@ -16,6 +16,7 @@ const signals = [
 	{ key: "hrv", label: "HRV", firedAs: "HRV" },
 	{ key: "sleep", label: "Sleep", firedAs: "sleep" },
 	{ key: "readiness", label: "Readiness", firedAs: "readiness" },
+	{ key: "shortSleep", label: "Short sleep", firedAs: "short sleep" },
 ] as const;
 
 function conditionTitle(day: ThrottleDayDto): string {
@@ -87,6 +88,7 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 									<th scope="col">HRV</th>
 									<th scope="col">Sleep</th>
 									<th scope="col">Readiness</th>
+									<th scope="col">Short sleep</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -97,6 +99,7 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 										<td>{verdictLabel[day.hrv.verdict]}</td>
 										<td>{verdictLabel[day.sleep.verdict]}</td>
 										<td>{verdictLabel[day.readiness.verdict]}</td>
+										<td>{verdictLabel[day.shortSleep.verdict]}</td>
 									</tr>
 								))}
 							</tbody>

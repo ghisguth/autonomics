@@ -91,9 +91,13 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("Baseline window (days)")).toHaveValue(60);
 		expect(screen.getByLabelText("Baseline window (days)")).toHaveAttribute("step", "1");
 		expect(screen.getByLabelText("HRV threshold (SD below baseline)")).toHaveAttribute("step", "any");
+		expect(screen.getByLabelText("Short night under (hours)")).toHaveValue(5);
+		expect(screen.getByLabelText("Short night under (hours)")).toHaveAttribute("step", "any");
+		expect(screen.getByLabelText("Short-sleep window (nights)")).toHaveValue(2);
+		expect(screen.getByLabelText("Short-sleep window (nights)")).toHaveAttribute("step", "1");
 		expect(screen.getByLabelText("Weight band low (kg)")).toHaveValue(70.5);
 		expect(screen.getByLabelText("Lean mass floor (kg)")).toHaveValue(null);
-		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(11);
+		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(13);
 		expect(within(screen.getByRole("group", { name: "Personal targets" })).getAllByRole("spinbutton")).toHaveLength(3);
 		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 	});

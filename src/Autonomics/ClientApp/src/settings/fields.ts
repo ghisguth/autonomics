@@ -52,6 +52,13 @@ export const throttleGroups: readonly ThrottleGroup[] = [
 			{ key: "readinessFloorPercentile", label: "Readiness floor percentile", kind: "decimal" },
 		],
 	},
+	{
+		title: "Short sleep",
+		fields: [
+			{ key: "shortSleepHours", label: "Short night under (hours)", kind: "decimal" },
+			{ key: "shortSleepNights", label: "Short-sleep window (nights)", kind: "int" },
+		],
+	},
 ];
 
 export const targetFields: readonly TargetField[] = [
