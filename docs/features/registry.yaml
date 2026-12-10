@@ -1481,7 +1481,10 @@ tasks:
     commit_paths run there under fcntl.flock on <main git-path arg>/registry.lock; CAPS inProgress -> lanes (lint, registry
     header, test_arg.py fixtures). No behaviour change at lanes 1 (golden registry diff of a start -> end cycle). Red
     proofs: drop the root redirect (a worktree sees its own registry), remove the flock (two concurrent rejects lose a
-    count). Depends on M0.23: tree_snapshot must ignore inert files or lane workflow files dirty main during check-task.'
+    count). Depends on M0.23: tree_snapshot must ignore inert files or lane workflow files dirty main during check-task.
+    [2026-12-10 note] Landed 2026-12-10 outside the registry workflow on the user''s instruction (lane worktree from 7040122,
+    rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha is c84f4fe5, the tip on which make check-task
+    over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
 - id: M4.11
   milestone: M4
