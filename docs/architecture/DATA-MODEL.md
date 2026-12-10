@@ -208,17 +208,19 @@ in"), so a fresh install and a rejected refresh look the same.
 ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protection; never touched by reprocess,
 `db-sync` or the archive. The XML is stored unencrypted.
 
-### `sync_runs` — exists (final shape; written by the stub today)
+### `sync_runs` — exists (written by the sync service; the bootstrap stub endpoint still writes `stub` rows)
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `bigserial` | PK |
 | `trigger` | `text` | `schedule`, `manual`, `catch_up` |
-| `status` | `text` | `running`, `succeeded`, `failed`, `skipped`, `stub` (bootstrap stub endpoint) |
+| `status` | `text` | `running`, `succeeded`, `partial` (reached the end with failures), `failed`, `skipped`, `stub` (bootstrap stub endpoint) |
 | `started_at`, `finished_at` | `timestamptz` | |
 | `auth_status` | `text` null | Garmin auth status when the run started |
 | `window_from`, `window_to` | `date` null | daily re-fetch window |
 | `daily_upserts`, `activities_added` | `integer` | counts |
-| `error` | `text` null | last error, never containing tokens or the password |
+| `failures` | `integer` | failed calls and stores of the run, default 0 |
+| `counts` | `jsonb` | numbers only, never a body, default `{}`: `{"requests":n,"daily":{"<key>":{"stored":n,"empty":n,"noData":n,"failed":n}},"profile":{"<kind>":{…}},"activities":{"listed":n,"added":n,"updated":n,"noFile":n,"failed":n}}` |
+| `error` | `text` null | why the run did not succeed (`<n> failures; first: <Failure> at <step>`, `<Failure> at <step>` for a stop, an exception type name, `Cancelled`, `Abandoned`, `CoolingDown`), never containing a payload, tokens or the password |
 
 ## 6. Archive round-trip (fixed point)
 `make db-seed` reads the archive layout ([../infra/DATA.md](../infra/DATA.md)); `make db-sync` writes it back.
@@ -250,5 +252,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6);
 `20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7);
 `20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4);
-`20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5).
+`20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5);
+`20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

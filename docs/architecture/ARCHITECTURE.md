@@ -56,14 +56,17 @@ network: it receives rows and returns rows, which keeps it unit-testable and ide
 
 ### 3.1 Scheduled sync
 1. CronJob (Pacific schedule) → `POST /autonomics/api/internal/sync/garmin` with `X-Autonomics-Token`.
-2. `SyncService` takes the single sync lock; if `garmin_auth_state.status != Connected` it records a `skipped` row in
-   `sync_runs` and returns `202 { status: "skipped_auth_expired" }` without contacting Garmin (the CronJob Job
-   never fails on expired tokens; `401` is only for a bad internal token).
+2. `SyncService` takes the single in-process sync gate (a second start returns the running run); if
+   `garmin_auth_state.status != Connected` it records a `skipped` row in `sync_runs` and returns
+   `202 { status: "skipped_auth_expired" }` without contacting Garmin (the CronJob Job never fails on
+   expired tokens;
+   `401` is only for a bad internal token).
 3. Refresh the OAuth2 token if needed; a `401/403` or failed refresh flips status to `Expired`, records `last_error`,
    and stops (the next ticks short-circuit at step 2).
-4. Fetch the daily endpoints for the window (first run of the day: 7 days; other runs: today and yesterday) and upsert
-   `garmin_daily_raw`; list activities newer than the latest known and store meta + FIT zip (`garmin_activity_raw`,
-   `activity_fit_blobs`).
+4. Store new activities oldest first (FIT zip in `activity_fit_blobs`, then the raw row), fetch the daily endpoints
+   for the window (first run of the local day: at least 7 days back to the last success; other runs: today and
+   yesterday) and upsert `garmin_daily_raw`, then the profiles; the run is a task owned by the service, 1 s between
+   requests.
 5. Re-project the affected days and activities (`Analytics` projectors), record counts in `sync_runs`.
 
 ### 3.2 Re-auth with MFA

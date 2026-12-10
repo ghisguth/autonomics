@@ -181,16 +181,55 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 - **Schedule** (CronJobs, `timeZone: America/Los_Angeles`): `30 5,6,7 * * *` (morning cluster: last night's sleep,
   HRV and readiness land after waking) and `0 9,12,15,17,19,21,23 * * *`; nothing between 23:00 and 05:00. "Sync now"
   in the SPA runs the same code with `trigger = manual`.
-- **Window**: the first successful run of the local day re-fetches the last **7 days** of every daily endpoint (Garmin
-  keeps revising recent days; the POC froze partial days forever, e.g. a day stuck at 66 steps); later runs fetch
-  today and yesterday. Upserts replace the payload and bump `fetched_at`.
-- **Activities**: incremental — list until an already-known `activity_id`; download the FIT for each new one.
-- **One at a time**: a process-wide lock; a second trigger while running returns `409` (manual) or records `skipped`.
-- **Pacing**: requests are sequential with a small delay; a `429` or a Cloudflare block stops the run (`failed`, retry
-  next tick), never a tight retry loop. A Connect `401` gets one forced refresh per run
-  (`IGarminSession.RefreshRejectedAsync`, the social profile call included; the retry goes out once); a second `401`
-  stops the run with the status unchanged, and the next tick may refresh once more.
-- **Afterwards**: re-project the touched days and activities, then record counts in `sync_runs`.
+- **Window** (`SyncWindow.Plan`, local calendar America/Los_Angeles): `lastSuccess` is the newest run that ended
+  `succeeded` or `partial`. When it started on the local `today`, the window is **short**, `[today-1, today]`. Otherwise
+  it is **full**: `From = max(today-59, min(today-6, cursor))`, `To = today`, with `cursor` = the last success's
+  `window_to`, else the newest `garmin_daily_raw.date` (the archive's last day, which was partial), else `today-59`. So
+  a full run covers at least 7 days (Garmin keeps revising recent days; the POC froze a partial day, e.g. one stuck at
+  66 steps, forever), an outage of up to 60 days is filled, and failed or skipped runs never move the cursor. Days are
+  fetched newest first, then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump
+  `fetched_at`; the row's `source` becomes `sync`.
+- **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
+  existing row stays (an empty answer is not evidence the data vanished, and the POC never stored one). A profile is a
+  snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
+- **Activities** run first. `GetActivitiesAsync(start, 100)` pages from 0 and stops after the first page that holds any
+  known `activity_id`, or after a page shorter than 100; with no activity row at all it also stops at the first
+  activity that starts before the window's `From` (history comes from the archive). New = every id on the fetched pages
+  that is not stored, so a late upload that sorts below a known activity is found. New activities are stored **oldest
+  first**: the FIT zip goes to the blob database first, then the raw row carrying its hash (a reprocess in between would
+  throw on a missing blob); a blob that already exists is reused without a download; no file stores a null hash. The
+  **first failure** (download, unparseable `startTimeLocal`, store) halts the activity phase, so a newer activity never
+  sits above a gap; a permanent failure keeps every run `partial` and names the id. A known id whose summary differs
+  (compared as `jsonb`) gets its `meta` and `start_time_local` replaced and counts as `updated`; its FIT is never
+  downloaded again.
+- **Then the daily payloads, then the 4 profiles** (every run). Each write is its own statement, so a stop keeps what is
+  stored.
+- **Overlap**: one run at a time per process. A second trigger returns the running run (`SyncAlreadyRunning`, no new
+  row; the manual route maps it to `409`), so a `skipped` row never hides "running". A `running` row found at the start
+  belongs to a dead process and is marked `failed` / `Abandoned`.
+- **Pacing**: requests are sequential, `Sync:RequestDelay` (default 1 s) apart, the opening profile call included: a
+  full run is about 155 requests (about 3 minutes), a short one about 50. There are no quiet hours in code: the
+  CronJob schedule leaves 23:00-05:00 empty, and a manual trigger is the user's call.
+- **Stop and status**: a `429`, a Cloudflare block or an unrecoverable `401` (the session reports it stopped) ends the
+  run at once with no further request: `failed`, `error = "<Failure> at <step>"`. A Connect `401` gets one forced
+  refresh per run (`IGarminSession.RefreshRejectedAsync`, the social profile call included); a second `401` stops the
+  run with the status unchanged. Any other failed call is counted and the run goes on: it ends `partial`
+  (`error = "<n> failures; first: <Failure> at <step>"`), and `succeeded` only with none. `failed` also covers a session
+  that cannot open (`Unavailable`, `Failed`), an exception (the type name only, never its message, which can quote a
+  payload) and the application stopping (`Cancelled`); `skipped` is a session that is not connected, with its status in
+  `auth_status`. `Retry-After` is not honoured: the next tick is the retry, re-planned from the database (a failed run
+  never counts as a success, so it gets the same window and the activities resume at the oldest unstored one). The
+  step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>` or
+  `profile <kind>`. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
+- **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit or a block records `skipped`
+  (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2).
+- **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
+  written, activities over the old and new start dates of the activities added or updated) after every run that stored
+  anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
+  (`ProjectionFailed`; the raw rows stay and `POST /api/reprocess` repairs). The run belongs to the application's
+  lifetime, not the request's: on shutdown it re-projects what it stored and records `failed` / `Cancelled`, and a
+  hosted guard keeps the host open until it has. Known gap: a hard kill (SIGKILL, OOM) between a store and its
+  projection leaves rows unprojected until `POST /api/reprocess`; the next run marks the row `Abandoned`.
 
 ## 5. FIT extraction
 `Autonomics.Garmin.Fit.FitScalarExtractor.Extract(zipBytes, zoneProfile)` decodes the original zip's `.fit` in memory
