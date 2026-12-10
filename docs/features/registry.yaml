@@ -2292,7 +2292,9 @@ tasks:
     names a commit not reachable from HEAD, telling the implementer to update the report; (b) make land maps old to new
     shas (git range-diff or patch-id) and rewrites the report. Recommend (a): simple, and the falsifier file keeps the
     lane history. Also decide whether evidence screenshots of real data may be committed under docs/features/runs/ (the
-    user''s call, 2026-12-10). Workflow change: /arg-process, plan mode.'
+    user''s call, 2026-12-10). Workflow change: /arg-process, plan mode. [2026-12-10 note] User 2026-12-10: screenshots
+    of real data stay out of git (AGENTS.md rule). Add a check: make check fails on an added image file outside the visual
+    baselines folder (ClientApp/visual/baselines/, M3.6), naming the file.'
 - id: M1.48
   milestone: M1
   title: Tables list the newest date first on every page; charts stay oldest to newest
