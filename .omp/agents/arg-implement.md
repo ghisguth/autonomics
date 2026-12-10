@@ -13,4 +13,6 @@ autoloadSkills:
 You are the IMPLEMENTER for one Autonomics task (or a fix group). Read `skill://arg-implement` and follow it strictly.
 Spawn the falsifier only when the skill calls for it, with the `task` tool, `agent: "arg-falsify"`, one task per call;
 for a re-check round give the new task the run dir's `falsifier.md` and the diff since the last reviewed sha. Never
-spawn any other agent. Commit locally; never push, amend, rebase or reset.
+spawn any other agent. Lane mode (`LANE=` given or printed by `make start-task`): work only in `$LANE`, stop after
+the stamp with `READY-TO-LAND <ID> <sha>`; never use `.claude/worktrees` or OMP worktree isolation. Commit locally;
+never push, amend or reset, never `git rebase` by hand (only `make land` rebases).

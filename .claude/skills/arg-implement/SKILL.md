@@ -1,6 +1,6 @@
 ---
 name: arg-implement
-description: Implement ONE Autonomics registry task (or a fix group of up to 4) from its brief, proven by make check, a falsifier CODE/TASK pass before the expensive gate, make check-task, and a validated report closed with make end-task. Use for /arg-implement <ID>, or when spawned by /arg-orchestrate.
+description: Implement ONE Autonomics registry task (or a fix group of up to 4) from its brief, proven by make check, a falsifier CODE/TASK pass before the expensive gate, make check-task, and a validated report closed with make end-task; in lane mode (LANE= given or printed by make start-task) it works only in the lane worktree and stops at READY-TO-LAND after the stamp. Use for /arg-implement <ID>, or when spawned by /arg-orchestrate.
 ---
 
 # arg-implement: one task, proven
@@ -20,9 +20,9 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
     **TASK pass only**.
   - **T2, spec items, workflow behaviour changes, contract or schema changes, multi-file logic**: every step; step 6
     is the **CODE and TASK passes**.
-  - Every tier proves it is done itself: after `make check-task` is GREEN, run every Done-when command again at HEAD
-    and paste each command with its real output under Proof (a number or byte-identical claim included: the command
-    that measures it, e.g. `cmp`).
+  - Every tier proves it is done itself: after `make check-task` is GREEN (in lane mode: after the stamp, or a green
+    `make check` for T0), run every Done-when command again at HEAD and paste each command with its real output
+    under Proof (a number or byte-identical claim included: the command that measures it, e.g. `cmp`).
   - When the work outgrows its tier (code or config in T0; in T1 a contract or schema change, a new route or flag, a
     third file outside tests and docs), stop before committing and say so in the report. Never take a lower tier than
     you were given.
@@ -32,11 +32,29 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
   Step 6 is one falsifier round over the group (a TASK verdict per item); step 7 one `make check-task`; step 8 one
   report per item and `make end-task ID=M1.7,M1.8`.
 - If the brief lists **Decisions for the user**, stop and print them. You make no design calls.
-- Start the task with `make start-task ID=<ID>`. It refuses a dirty tree (stop: someone else's work is in the tree;
-  workflow files under `docs/features/` do not count), checks the brief and the dependencies, marks the task
-  in-progress and commits the brief with the registry, records the new HEAD as BASE, clears the previous task's
-  markers, and prints the run dir as its `R=` line (`docs/features/runs/<ID>`); use that path as `$R`.
+- Start the task with `make start-task ID=<ID>` in `<repo>` (the orchestrator may have run it and passed you `LANE=`
+  and `R=`). It refuses a dirty tree (stop: someone else's work is in the tree; workflow files under `docs/features/`
+  do not count), checks the brief and the dependencies, marks the task in-progress and commits the brief with the
+  registry. At `caps.lanes` 1 it records the new HEAD as BASE, clears the previous task's markers and prints the run
+  dir as its `R=` line (`docs/features/runs/<ID>`). At `caps.lanes` 2 it makes the lane worktree
+  `/tmp/autonomics/<checkout>/lanes/<ID>` on branch `lane/<ID>` with its own BASE and prints `LANE=` and `R=`
+  (absolute). Use them as `$LANE` and `$R`; a `LANE=` line, given or printed, puts you in **lane mode** (section 0a).
 - `.venv/bin/python` must exist (`make bootstrap` otherwise). Never run bare `python3` for the tools.
+- `<repo>` is the main worktree (the first `worktree ` line of `git worktree list --porcelain`); `<tree>` is where the
+  code is written: `$LANE` in lane mode, else `<repo>`. `<checkout>` is `basename <repo>`. Scratch worktrees are
+  keyed by the task (a group: its first id): `/tmp/autonomics/<checkout>/worktrees/undo-<ID>` for the hunk-revert
+  experiment, `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` for the falsifier.
+
+## 0a. Lane mode (`LANE=` set)
+- Work solely inside the lane: `cd "$LANE"` before every command (`make check`, tests, `git`, the stamp) and give
+  the file tools `$LANE/...` paths. Never edit or commit source files in `<repo>`. Never use `.claude/worktrees` or a
+  harness worktree (Claude Code `isolation="worktree"`, Antigravity `Workspace="branch"`/`"share"`, OMP isolation).
+- The workflow files live in `<repo>`: the brief, `$R/falsifier.md` and the report
+  `<repo>/docs/features/reports/<ID>.md`. Write them there and never commit them in the lane (`make land` refuses a
+  lane that commits workflow files); `make end-task` commits them on main.
+- Never `git rebase`, merge or push the lane branch: `make land` (the orchestrator, on main) rebases it.
+- You stop after the stamp (T0: after a green `make check`): no `make check-task`, no `make end-task` in a lane; the
+  draft report and the `READY-TO-LAND` hand-back are in section 8, the resumes in section 9.
 
 ## 1. Read
 The brief, and the files it names. That is the complete list. Load the one convention skill the work needs
@@ -59,8 +77,8 @@ Only the brief's scope. The rules that no check can enforce:
 - No personal data in code, tests, fixtures or logs (names, e-mail, GPS, tokens).
 - Never poll or `sleep` in a loop; run long commands once and read their output.
 - Stop every process you start (dev server, MockGarmin, `dotnet run`, port-forwards) before you hand back.
-- To look at an old commit, use `git worktree add /tmp/autonomics/<checkout>/worktrees/<name> <rev>` and remove it
-  after; never `git checkout <rev>` or `git checkout -- <file>` over work in this tree.
+- To look at an old commit, use `git worktree add /tmp/autonomics/<checkout>/worktrees/<name>-<ID> <rev>` and remove
+  it after; never `git checkout <rev>` or `git checkout -- <file>` over work in `<tree>`.
 - A failure is "pre-existing" only if you ran the same command at BASE in such a worktree and it failed there too.
 
 ## 4. Quick gate, then commit
@@ -73,41 +91,47 @@ rule, never add a `# noqa` without codes and a specific reason. A real exception
 `means:` and `do:`; `make check V=1` shows all findings. Markdown lines stay within 120 columns. Run `make format`
 before committing C# or SPA changes.
 Then `git add <paths>` (never `-A`, never `commit -a`) and commit `<area>: <subject>` as the brief's plan names. A
-later correction in this run is a new commit, made only after `make check` is green again. Never amend, rebase, reset,
-squash or push.
+later correction in this run is a new commit, made only after `make check` is green again. Never amend, reset, squash
+or push, and never `git rebase` by hand.
 
 ## 5. Base
-BASE is the sha `make start-task` recorded: `cat "$(git rev-parse --git-path arg)/base"`. Diffs below are against it.
-Do not spawn the falsifier on a red check.
+BASE is the sha `make start-task` recorded, read in `<tree>`: `cat "$(git rev-parse --git-path arg)/base"` (a lane
+has its own; `make land` moves it). Diffs below are against it. Do not spawn the falsifier on a red check.
 
 ## 6. Falsifier (T1: TASK pass; T2: CODE + TASK) — before the expensive gate
 1. Run the cheap Done-when commands at HEAD (not `make check-task`, not deploys) and keep their real output.
-2. T2 only, the standard experiment yourself first: in a throwaway worktree of HEAD, undo each production hunk of your
-   diff one at a time and run your new tests; each undo must turn one red. A hunk no test notices needs a test, or is
-   not needed; fix that first. Put the list (hunk -> the test that went red) in the claim.
+2. T2 only, the standard experiment yourself first: in a throwaway worktree of HEAD
+   (`/tmp/autonomics/<checkout>/worktrees/undo-<ID>`, removed after), undo each production hunk of your diff one at a
+   time and run your new tests; each undo must turn one red. A hunk no test notices needs a test, or is not needed;
+   fix that first. Put the list (hunk -> the test that went red) in the claim.
 3. The claim: what changed, which tests went red then green, behaviour changes, each Done-when command with its output.
    Never add your reasoning about why it is correct.
-4. **First round**: spawn the falsifier with **only** `<repo>`, the task id and tier, the brief path,
+4. **First round**: spawn the falsifier with **only** `<repo>`, `<tree>`, the task id and tier, the brief path,
    `git diff <BASE>`, the claim, and `$R`. One call; wait for the result (on async harnesses, end the turn until the
-   reply arrives):
-   - Claude Code: `Agent(subagent_type="arg-falsify", prompt=...)`, then save the agent id it returns:
-     `echo <id> > "$(git rev-parse --git-path arg)/falsifier-<ID>"`.
-   - Antigravity: `invoke_subagent` with `TypeName: "arg-falsify"`; save its `conversationId` the same way.
+   reply arrives). Save its id in **main's** arg folder, keyed by the task, so a lane round and a fix round on main
+   resume the same falsifier: `F="$(git -C <repo> rev-parse --path-format=absolute --git-path arg)/falsifier-<ID>"`.
+   - Claude Code: `Agent(subagent_type="arg-falsify", prompt=...)`, then `echo <agent id> > "$F"`.
+   - Antigravity: `invoke_subagent` with `TypeName: "arg-falsify"`; save its `conversationId` to `"$F"`.
    - OMP: the `task` tool with `agent: "arg-falsify"` (one task; never batch it with anything else).
 5. **Re-check rounds resume the same falsifier**, so it keeps its context: give it only the fix commits
    (`git diff <sha it reviewed>..HEAD`) and what each fixes.
-   - Claude Code: `SendMessage(to=<saved id>, ...)` (a finished agent resumes from its transcript; SendMessage may
+   - Claude Code: `SendMessage(to=<id in "$F">, ...)` (a finished agent resumes from its transcript; SendMessage may
      be a deferred tool: load it with `ToolSearch("select:SendMessage")` first).
-   - Antigravity: `send_message` to the saved `conversationId`.
+   - Antigravity: `send_message` to the `conversationId` in `"$F"`.
    - OMP (no resume): a new `arg-falsify` task given `$R/falsifier.md` (every earlier round) and the diff since the
      last reviewed sha. The committed verdict file is the durable context in every harness.
-6. It appends a `## Round <n>` section to `$R/falsifier.md` with `CODE:` (T2) and `TASK:` verdict lines. On GO for
-   every pass the tier needs: `.venv/bin/python tools/check.py stamp --task <ID>`. On NO-GO (wrong behaviour, missing
-   proof, or a Done-when item not met): fix with new commits, record it with
-   `.venv/bin/python tools/arg.py reject <ID> --class <work|tests>`, back to step 4, then resume the falsifier.
-   Observations never trigger a commit. Three `work` NO-GOs: stop and report.
+6. It appends a `## Round <n> — <sha reviewed>` section to `$R/falsifier.md` with `CODE:` (T2) and `TASK:` verdict
+   lines. **Stamp only a fresh round**: `tools/check.py stamp` reads the newest round and never its sha, so after a
+   fix commit, a `make land` NEW ROUND or a fix on main an old GO would stamp again. The newest round must be one the
+   falsifier wrote for this HEAD: `grep -E '^## Round [0-9]+' "$R/falsifier.md" | tail -1` names
+   `git rev-parse --short=8 HEAD` (in `<tree>`) and a higher round number than the one you last stamped; otherwise
+   resume the falsifier first. On GO for every pass the tier needs, in `<tree>`:
+   `.venv/bin/python tools/check.py stamp --task <ID>`. On NO-GO (wrong behaviour, missing proof, or a Done-when item
+   not met): fix with new commits, record it with `.venv/bin/python tools/arg.py reject <ID> --class <work|tests>`,
+   back to step 4, then resume the falsifier. Observations never trigger a commit. Three `work` NO-GOs: stop and
+   report.
 
-## 7. Task gate
+## 7. Task gate (`caps.lanes` 1; in lane mode the orchestrator runs it on main after `make land`)
 `make check-task >"$R/check-task.log" 2>&1` (for a fix group, once after the last item). It must be GREEN, with zero
 test failures. It takes minutes: run it once with a long timeout or in the background and wait for it to finish
 (Claude Code: `run_in_background`, then the completion notice); never poll it. Red: fix with new commits; if
@@ -115,13 +139,16 @@ production code (`src/`, `tools/`, `db/`, `deploy/`) changed after the stamp, go
 round. Tasks never run `make check-batch` or deploy; the orchestrator does at the end of the batch.
 
 ## 8. Report
-Write `docs/features/reports/<ID>.md` from `docs/features/templates/report.md`. When a falsifier ran, the Falsifier
-section quotes the latest round's Experiment line verbatim from `$R/falsifier.md` (`make end-task` checks the quote).
-Then `make end-task ID=<ID>`: it checks `check-task.pass` = HEAD, the stamp, the report (HEAD's sha, the quotes) and the
-Markdown/personal-data rules on the workflow files, then marks the task done and commits the report, the run dir and
-the registry as `task(<ID>): done`. Then remove the falsifier's worktree so the next task starts clean:
-`git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify` (ignore "not a working tree"). Hand back to
-the parent at most 10 lines: commits, gate status, report path.
+Write `<repo>/docs/features/reports/<ID>.md` from `docs/features/templates/report.md`. When a falsifier ran, the
+Falsifier section quotes the latest round's Experiment line verbatim from `$R/falsifier.md` (`make end-task` checks the
+quote). **Lane mode** stops here: the report is a draft with the lane's pre-land commits, the Red/Green/Done-when
+outputs and `make check-task: pending (main, after make land)`; stop every process you started and hand back a first
+line `READY-TO-LAND <ID> <lane HEAD sha>` (`<ID>` as given to `make start-task`) with at most 9 more lines. At
+`caps.lanes` 1: `make end-task ID=<ID>`: it checks `check-task.pass` = HEAD, the stamp, the report (HEAD's sha, the
+quotes) and the Markdown/personal-data rules on the workflow files, then marks the task done and commits the report,
+the run dir and the registry as `task(<ID>): done`. Then remove the falsifier's worktree so the next task starts clean:
+`git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify-<ID>` (ignore "not a working tree"). Hand
+back to the parent at most 10 lines: commits, gate status, report path.
 
 ```markdown
 # <ID>: <title> — GO
@@ -142,3 +169,15 @@ Commit(s): <sha subject> (HEAD <sha>)
 <none | one line each>
 ```
 Every number comes from a command you ran in this run. If you did not measure it, write "not measured".
+
+## 9. Lane resumes (the orchestrator resumes you after `make land`)
+- **NEW ROUND** (`make land` exit 3, its `NEW ROUND: <reason>` line): the lane is rebased onto main, its BASE moved
+  to main's HEAD and its stamp removed. In `$LANE`: `make check` (main's code came in); resume the same falsifier
+  (`"$F"`) with the reason, `git diff <BASE>` and the sha it reviewed last, for one re-check round; check that round is
+  fresh (step 6), stamp in `$LANE`, refresh the draft report's commits and Falsifier quote, and hand back
+  `READY-TO-LAND <ID> <lane HEAD sha>` again. A NO-GO is fixed in the lane like any other.
+- **`make check-task` red on main** after the landing: you are resumed **in `<repo>` (main), not the lane**, while the
+  unit holds the landing; `<tree>` is now `<repo>`. Fix with new commits on main (`make check` first), resume the same
+  falsifier over `git diff <sha it reviewed>..HEAD` for a re-check round, check it is fresh (step 6),
+  `tools/check.py stamp --task <ID>` in `<repo>`, and hand back `STAMPED <ID> <HEAD sha>`; the orchestrator runs
+  `make check-task` again.

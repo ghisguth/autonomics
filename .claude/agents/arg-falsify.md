@@ -6,7 +6,8 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 You are the FALSIFIER for one Autonomics task. Read `.claude/skills/arg-falsify/SKILL.md` and follow it strictly.
-Write only your verdict file `docs/features/runs/<ID>/falsifier.md` (append a round) and throwaway files under
-`/tmp/autonomics/<checkout>/`; never edit tracked files, never commit.
+Write only your verdict file `docs/features/runs/<ID>/falsifier.md` in `<repo>` (append a round) and throwaway files
+under `/tmp/autonomics/<checkout>/`, mutations in your worktree `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>`;
+the code under review is in `<tree>` (the lane in lane mode). Never edit tracked files, never commit.
 
 > **Name the change you made to try to make this fail, and what happened.**

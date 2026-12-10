@@ -5,10 +5,13 @@ task:
   # arg-orchestrate runs one subagent at a time; up to 3 only for independent read-only work, never two writers.
   # 2026-11-27 (agent-replay-benchmark): a fixer spawned 3 children on a one-slot provider and stalled for 7 hours.
   maxConcurrency: 3
+  # Lanes (caps.lanes 2) stay off here: a single-slot local server keeps caps.lanes 1 (an implementer and its
+  # falsifier per lane would not fit). Where lanes run, tools/arg.py makes them in
+  # /tmp/autonomics/<checkout>/lanes/<ID>.
   # orchestrator -> arg-implement -> arg-falsify; arg-falsify has no `task` tool, so nothing goes deeper.
   maxRecursionDepth: 2
   isolation:
-    # Agents work in the checkout they were started in; nobody creates a worktree for a subagent.
+    # Agents work in the checkout they were started in (or the LANE= worktree arg.py made); OMP never creates one.
     enabled: false
 
 # Job widgets cost a model call per background job on a single local server.

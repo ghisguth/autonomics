@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -997,6 +998,66 @@ class ResourceLockTest(unittest.TestCase):
                                   check=False)
             self.assertEqual(proc.returncode, 2)
             self.assertIn("tests", proc.stderr)
+
+
+
+def read_repo(rel):
+    """Text of a file in the checkout under test ('' when it is missing)."""
+    path = os.path.join(ROOT, rel)
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def harness_files():
+    """Every skill, agent and config file of the three harnesses (.agents/skills is a link to .claude/skills)."""
+    found = []
+    for top in (".claude/skills", ".claude/agents", ".agents/agents", ".omp"):
+        for base, _, names in os.walk(os.path.join(ROOT, top)):
+            found += [os.path.relpath(os.path.join(base, n), ROOT) for n in sorted(names) if n.endswith((".md", ".yml"))]
+    return found
+
+
+class HarnessLaneContractTest(unittest.TestCase):
+    """The lane contract (M4.12) in the skills and agents of Claude Code, Antigravity and Oh My Pi."""
+
+    AGY_TOOLS = {"read_file", "edit_file", "write_file", "run_command", "manage_task", "invoke_subagent",
+                 "manage_subagents", "send_message"}
+    IMPLEMENTERS = (".claude/skills/arg-implement/SKILL.md", ".claude/agents/arg-implement.md",
+                    ".agents/agents/arg-implement/agent.md", ".omp/agents/arg-implement.md")
+
+    # passes-at-base: guards the .agents edits of this task; agy has no validator for a folder that is not a plugin
+    def test_antigravity_agent_tools_stay_in_the_known_set(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, ".agents", "agents"))):
+            text = read_repo(os.path.join(".agents", "agents", name, "agent.md"))
+            block = re.search(r"^tools:\n((?:  - .+\n)+)", text, re.MULTILINE)
+            tools = set(re.findall(r"^  - (\S+)$", block.group(1), re.MULTILINE)) if block else set()
+            self.assertTrue(tools, name)
+            self.assertEqual(tools - self.AGY_TOOLS, set(), name)
+
+    def test_falsifier_scratch_worktrees_are_keyed_by_task(self):
+        unkeyed = [(path, n) for path in harness_files() for n, line in enumerate(read_repo(path).splitlines(), 1)
+                   if re.search(r"worktrees/falsify(?!-)", line)]
+        self.assertEqual(unkeyed, [])
+        self.assertTrue("worktrees/falsify-<ID>" in read_repo(".claude/skills/arg-falsify/SKILL.md"))
+
+    def test_implementers_know_lanes_and_forbid_harness_worktrees(self):
+        for path in self.IMPLEMENTERS:
+            text = read_repo(path)
+            self.assertTrue("LANE=" in text and "READY-TO-LAND" in text, path)
+            lines = [line for line in text.splitlines() if ".claude/worktrees" in line]
+            self.assertTrue(lines, path)
+            self.assertTrue(all("never" in line.lower() for line in lines), (path, lines))
+
+    def test_docs_name_make_land_and_retire_the_bare_rebase_rule(self):
+        for path in ("AGENTS.md", "docs/features/README.md", ".claude/skills/arg-orchestrate/SKILL.md"):
+            self.assertTrue("make land" in read_repo(path), path)
+        agents = read_repo("AGENTS.md")
+        self.assertFalse("Never amend, rebase" in agents)
+        self.assertTrue("never `git rebase` by hand" in agents)
+        self.assertLessEqual(len(agents.encode("utf-8")), check.AGENTS_LIMIT)
+        self.assertFalse("strictly one task at a time" in read_repo(".claude/skills/arg-orchestrate/SKILL.md"))
 
 
 if __name__ == "__main__":

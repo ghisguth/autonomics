@@ -1,9 +1,9 @@
 ---
 name: arg-orchestrate
-description: Run the open Autonomics batch from the registry strictly one task at a time (fix groups of up to 4 as one run), each tiered (T0 docs, T1 small fix, T2 full) and run through /arg-implement in a subagent (/arg-brief first for T2 tasks without a brief); at the end run make check-batch and spawn /arg-review, then report what was done. Never writes code or commits.
+description: Run the open Autonomics batch from the registry, up to caps.lanes tasks at a time (caps.lanes 1 one task at a time; caps.lanes 2 two lane worktrees, landed with make land and gated one at a time on main; fix groups of up to 4 as one run), each tiered (T0 docs, T1 small fix, T2 full) and run through /arg-implement in a subagent (/arg-brief first for T2 tasks without a brief); at the end run make check-batch and spawn /arg-review, then report what was done. Never writes code or commits.
 ---
 
-# arg-orchestrate: one task at a time, honest report
+# arg-orchestrate: up to `caps.lanes` tasks, landed and gated one at a time on main, honest report
 
 You coordinate. You never edit code, never commit, never amend, never run a fix yourself. Your job is to give each
 subagent a complete input, check what it hands back, and report the truth. The registry
@@ -42,9 +42,14 @@ subagent a complete input, check what it hands back, and report the truth. The r
   - **T2, everything else**, or any doubt.
   Consecutive T0/T1 tasks of the batch (kind fix, docs, infra or process) form a **group** of up to 4 per implementer
   run. Never group T2 or feature tasks.
+- Lanes: read `caps.lanes` from the registry header (`grep '^caps:' docs/features/registry.yaml`). At `1` run
+  section 1; at `2` run section 2 (lane mode). Only the user changes it (`make set-cap LANES=2`, back with
+  `make set-cap LANES=1`; each commits `workflow: caps.lanes <old> -> <new>`), and only with no task in progress. A
+  batch whose `docs/features/batches/<B>.md` names a pilot follows the pilot rule in `docs/features/README.md` §3
+  (the `B002` pilot only; it is no standing pairing rule, and later batches may pair `T2 + T2`).
 - Show the plan (the batch file), then start at once. Do not ask for approval unless a task needs a decision.
 
-## 1. Per task (or group), strictly in the batch order
+## 1. One lane (`caps.lanes` 1): per task (or group), in the batch order
 
 | Step | T0 | T1 | T2 |
 |------|----|----|----|
@@ -79,8 +84,9 @@ subagent a complete input, check what it hands back, and report the truth. The r
    Code `SendMessage`; Antigravity `send_message` to its `conversationId`), or spawn a fresh one with the brief and the
    failure. Two failed rounds on one task: `tools/arg.py fail <ID> --why '…'`, keep its commits, move on.
 
-Spawning, per harness (one subagent at a time; wait for the result: on async harnesses, end the turn until the reply
-arrives):
+Spawning, per harness (at `caps.lanes` 1 one subagent at a time; wait for the result: on async harnesses, end the turn
+until the reply arrives). Never a harness worktree: no Claude Code `isolation="worktree"` (`.claude/worktrees`
+dirties main and the hooks block git there), no Antigravity `Workspace="branch"` or `"share"`, no OMP isolation:
 - Claude Code: `Agent(subagent_type="arg-implement", prompt=...)`; briefs with `Agent(subagent_type="arg-brief", …)`;
   the review with `Agent(subagent_type="arg-review", …)` (Opus).
 - Antigravity: open the active checkout as the sole or first workspace; `invoke_subagent` with
@@ -94,10 +100,44 @@ arrives):
   own subagents (the falsifier under the implementer is the one exception).
 
 Every subagent prompt is complete on its own: `<repo>`, the task id, the tier, the brief path, the batch id, and
-"commit locally, never push, never amend". Never tell a subagent to skip `make check`, the falsifier its tier needs, or
-`make check-task`.
+"commit locally, never push, never amend" (in lane mode also `LANE=` and `R=`). Never tell a subagent to skip
+`make check`, the falsifier its tier needs, or `make check-task` (in lane mode, main runs it after `make land`).
 
-## 2. End of batch
+## 2. Two lanes (`caps.lanes` 2): implement in lanes, land one at a time on main
+Section 1's briefs, tiers, groups, check-what-came-back and failure rules hold; what changes is where the work runs.
+Each unit implements in its own lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` (branch `lane/<ID>`, made by
+`make start-task`); main alone writes the registry and runs `make land`, `make check-task` and `make end-task`, one
+unit at a time. `make next` shows a row per lane and the next ready task whose Scope does not clash.
+1. **Fill the lanes**: for each free lane, the next ready unit in batch order (briefed as in section 1 step 1): run
+   `make start-task ID=<ID>` on main and keep its `LANE=` and `R=` lines. Refused (exit 1) because its Scope overlaps
+   the unit in progress (a hard Scope clash, an implicitly shared file or a manifest): do not fail or block it; go on
+   with one lane and try it again when a lane frees.
+2. **Spawn** one background `arg-implement` per started unit with `<repo>`, `LANE=<lane>`, `R=<run dir>`, the id(s),
+   tier, brief path and batch id, and "lane mode: work only in LANE, stop at READY-TO-LAND". Claude Code: `Agent(...)`
+   in the background (the completion notice wakes you); Antigravity: one `invoke_subagent` per lane, then end the turn
+   until each `send_message` arrives. OMP stays at `caps.lanes` 1 (`.omp/config.yml`).
+3. **Land in arrival order**: queue the `READY-TO-LAND <ID> <sha>` hand-backs as they arrive and land the head of the
+   queue only when no unit holds the landing (a landed unit holds it until its `make end-task`). Check first that
+   `git -C <lane> status --porcelain` is empty and `git -C <lane> rev-parse HEAD` is that sha. Then on main
+   `make land ID=<ID>` (its waits, NEW ROUNDs and landings go to `$R/lanes.log`):
+   - exit `3`, `NEW ROUND: <reason>`: resume that implementer (in `LANE`) with the line, for one falsifier re-check
+     round and a stamp; its next `READY-TO-LAND` joins the back of the queue.
+   - exit `1`, refused (rebase conflict, aborted; a dirty tree; workflow files committed in the lane; no stamp): stop
+     that lane, leave it in progress and give the user the refusal verbatim. Never resolve, rebase or edit by hand.
+     The other lane goes on.
+   - exit `0`: `make check-task >"$R/check-task.log" 2>&1` on main (queued on the `tests` lock; background, never
+     polled). Red: resume the implementer **in `<repo>` (main), not `LANE`**, with the failure; the unit keeps the
+     landing. Its fix commit moves HEAD past `falsifier-go`, so it runs a falsifier re-check round and
+     `tools/check.py stamp --task <ID>` on main and hands back `STAMPED <ID> <sha>`; run `make check-task` again.
+     Two red rounds: `tools/arg.py fail <ID> --why '…'` (frees the landing, keeps `lane/<ID>`).
+   - green: in `docs/features/reports/<ID>.md` refresh `Commit(s): … (HEAD <main sha>)` (the landed commits:
+     `git log --oneline "$(cat "$(git rev-parse --git-path arg)/base")"..HEAD`) and `make check-task: GREEN (…)` from
+     the log; `make end-task ID=<ID>` (removes the lane and its branch, frees the landing);
+     `git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify-<ID>` (ignore "not a working tree");
+     run section 1 step 3's checks; fill the free lane (step 1) and land the next in the queue.
+4. Never two `make land`, `make check-task` or `make end-task` at once: main lands, gates and ends one unit at a time.
+
+## 3. End of batch
 1. Run `make check-batch >docs/features/batches/<B>-check-batch.log 2>&1` once (about 10 minutes, deploys to Rancher
    Desktop: long timeout or background, never polled; on Antigravity pass `NotificationTimeoutSeconds: 1800`, call
    `manage_task(Action="status")` once only if woken by the timeout, and if it is still running end the turn and wait

@@ -12,15 +12,19 @@ green output catches nothing: what survives being read is exactly the convincing
 
 ## 1. Input and budget
 You get: the task id and tier, the brief path, a diff, the implementer's claim (with the Done-when commands and their
-output), the run dir `R` and `<repo>`. That is bounded on purpose: your value is judgement on a small input in a fresh
+output), the run dir `R`, `<repo>` (the main worktree) and `<tree>` (the code under review: the lane worktree `LANE`
+in lane mode, else `<repo>`). Run commands about the code in `<tree>`; the brief and `R` are in `<repo>`. That is
+bounded on purpose: your value is judgement on a small input in a fresh
 context. Read the brief, the diff, and the code around the diff; do not survey the repo. Cap per round: 20 minutes /
 40 tool calls. At the cap, write the verdict with what you have and list the rest.
 
 You never edit tracked files, never commit, never deploy, never run `make check-task` or `make check-batch` (the
 implementer runs them after you), and never call a real external API (only `tools/Autonomics.MockGarmin`). Mutations
-of tracked files are made in your worktree `/tmp/autonomics/<checkout>/worktrees/falsify` (create it with
-`git worktree add --detach … HEAD` when it does not exist, otherwise `git -C … checkout --detach <sha>`; keep it
-between rounds so builds stay warm; `<checkout>` is `basename "$(git rev-parse --show-toplevel)"`).
+of tracked files are made in your own worktree `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` (a group: its first
+id; two lanes never share one). Create it with `git -C <tree> worktree add --detach … HEAD` when it does not exist,
+otherwise `git -C … checkout --detach <sha>`; keep it between rounds so builds stay warm. `<checkout>` is the basename
+of `<repo>`, the first `worktree ` line of `git -C <tree> worktree list --porcelain` (never `--show-toplevel`, which in
+a lane names the lane).
 
 ## 2. CODE pass (T2): is the code right and clean?
 `make check` already passed; do not redo what it checks. Look for what it cannot see:
@@ -56,7 +60,7 @@ Write it **before** you answer. `R/falsifier.md` keeps every round: append, neve
 the verdicts, the experiment and any blocking findings in at most 10 lines.
 
 ```markdown
-## Round <n> — <sha reviewed> (<first pass | re-check of round n-1>)
+## Round <n> — <sha reviewed> (<first pass | re-check of round n-1 | NEW ROUND after make land>)
 **CODE:** <GO | NO-GO | n/a (T1)>
 **Class:** <work | tests | ->
 **TASK:** <GO | NO-GO>          (a fix group: one `**TASK (<ID>):** <GO | NO-GO>` line per item)
@@ -70,15 +74,19 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 ### Not reviewed
 <what the cap or the input left out, or "none">
 ```
-The first round starts the file with `# <ID> — falsifier` above its section.
-`tools/check.py stamp` reads these lines of the newest round literally: keep the bold labels exactly as above.
+The first round starts the file with `# <ID> — falsifier` above its section. `<sha reviewed>` is
+`git -C <tree> rev-parse --short=8 HEAD` (at least 8 characters): the implementer stamps only when the newest round
+names HEAD. `tools/check.py stamp` reads these lines of the newest round literally: keep the bold labels exactly as
+above.
 
 ## 6. Re-check rounds
 You are resumed with the fix commits since the sha you reviewed. You still remember the earlier rounds; if you were
 started fresh (OMP), read `R/falsifier.md` first — it is the whole history. Re-apply every experiment that found a
 defect (each must now fail in the right way), mutate each new test's target once, review only the lines changed since,
-and re-run the Done-when items that were not met. A defect you missed earlier in unchanged code goes under
-`### Missed earlier` with a CODE `NO-GO` only if it is class `work`.
+and re-run the Done-when items that were not met. A **NEW ROUND after `make land`** means the lane was rebased onto
+a main that moved (its patch-id changed, or main brought code into the Scope): check out the new HEAD in your
+worktree, re-run the new tests and your earlier experiment there, and read what main brought into the Scope. A defect
+you missed earlier in unchanged code goes under `### Missed earlier` with a CODE `NO-GO` only if it is class `work`.
 
 ## 7. Never
 Write follow-up tasks, implement fixes, accept "the gate is green" as evidence, or soften a finding because the
