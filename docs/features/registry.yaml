@@ -2034,13 +2034,14 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M1.38]
   notes: 'Architect, UX review 2026-12-10 (user Q7, Garmin''s HRV chart colours points by status). wellnessFamilies.ts:96
     prints hrvStatus raw (''UNBALANCED''); :70-71 print decoded training status and fitness trend as plain text. Fix:
     a StatusChip in DailyTable for text columns that declare a tone map: hrvStatus BALANCED -> good (green token), UNBALANCED
     -> warn (amber), LOW and POOR -> bad (red), unknown -> neutral; label in sentence case (''Unbalanced''). Training
     status: productive/peaking/maintaining good, recovery neutral, unproductive/overreaching/detraining warn or bad (follow
-    labels.ts). Tokens only (frontend-ux), never colour alone: the text stays. Vitest per mapping and the unknown fallback.'
+    labels.ts). Tokens only (frontend-ux), never colour alone: the text stays. Vitest per mapping and the unknown fallback.
+    [2026-12-10 depends] added M1.38; removed -'
   batch: B001
 - id: M1.40
   milestone: M1
