@@ -33,6 +33,16 @@ const button = () => screen.getByRole("button", { name: "Sync now" });
 describe("SyncNowButton", () => {
 	afterEach(() => vi.restoreAllMocks());
 
+	// Class only: jsdom has no layout; the browser evidence of M1.37 is the proof.
+	it("keeps the empty status region mounted and gives a message its own line below sm", () => {
+		mount();
+
+		const status = screen.getByRole("status");
+		expect(status).toBeEmptyDOMElement();
+		expect(status).toHaveClass("max-sm:order-last", "max-sm:basis-full");
+		expect(status.parentElement).toHaveClass("max-sm:contents");
+	});
+
 	it("is disabled, with the reason, unless Garmin is connected", async () => {
 		mount({ auth: authStatus({ status: "expired" }) });
 

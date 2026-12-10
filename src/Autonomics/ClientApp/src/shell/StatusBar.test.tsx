@@ -61,6 +61,24 @@ describe("StatusBarView", () => {
 		expect(text.parentElement).toHaveAttribute("title", "2026-12-09 04:00 PST");
 	});
 
+	it("shows a narrow age below sm and keeps the full text for a screen reader and from sm up", () => {
+		render(run({ finishedAt: "2026-12-09T09:00:00Z" }));
+
+		const short = screen.getByText("5h");
+		expect(short).toHaveAttribute("aria-hidden", "true");
+		expect(short).toHaveClass("sm:hidden");
+		const full = screen.getByText("Synced · 5 h ago");
+		expect(full).toHaveClass("sr-only", "sm:not-sr-only");
+		expect(full.parentElement).toHaveAttribute("title", "2026-12-09 01:00 PST");
+	});
+
+	it("shows only the icon below sm when there is no age", () => {
+		render(null);
+
+		expect(screen.getByText("No sync yet")).toHaveClass("sr-only", "sm:not-sr-only");
+		expect(screen.getByText("No sync yet").parentElement?.querySelectorAll("span[aria-hidden]")).toHaveLength(0);
+	});
+
 	it("says when there was no sync yet", () => {
 		render(null);
 

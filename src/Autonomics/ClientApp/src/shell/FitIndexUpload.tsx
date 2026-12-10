@@ -22,13 +22,13 @@ export function FitIndexUpload() {
 	const message = upload.isSuccess ? uploadSummary(upload.data) : upload.isError ? `Upload failed: ${upload.error.message}` : "";
 
 	return (
-		<div className="flex items-center gap-2">
+		<div className="flex items-center gap-2 max-sm:contents">
 			<button
 				type="button"
 				aria-label="Upload FitIndex CSV"
 				title="Upload FitIndex CSV"
 				disabled={upload.isPending}
-				className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 items-center justify-center rounded-md disabled:opacity-50 sm:h-9 sm:w-9"
+				className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50 sm:h-9 sm:w-9"
 				onClick={() => input.current?.click()}
 			>
 				<Upload className="h-4 w-4" aria-hidden />
@@ -47,7 +47,7 @@ export function FitIndexUpload() {
 					}
 				}}
 			/>
-			<p role="status" title={message} className={`max-w-56 truncate text-xs ${upload.isError ? "text-bad" : "text-muted"}`}>
+			<p role="status" title={message} className={`max-w-56 truncate text-xs max-sm:order-last max-sm:basis-full ${upload.isError ? "text-bad" : "text-muted"}`}>
 				{message}
 			</p>
 		</div>

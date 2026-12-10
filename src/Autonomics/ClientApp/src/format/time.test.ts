@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatAge, formatClock, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortDay } from "./time";
+import { formatAge, formatClock, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -13,6 +13,19 @@ describe("formatAge", () => {
 		["2026-12-09T15:00:00Z", "just now"],
 	])("%s is %s", (instant, expected) => {
 		expect(formatAge(instant, now)).toBe(expected);
+	});
+});
+
+describe("formatShortAge", () => {
+	it.each([
+		["2026-12-09T14:00:00Z", "now"],
+		["2026-12-09T13:59:01Z", "now"],
+		["2026-12-09T13:18:00Z", "42m"],
+		["2026-12-09T09:00:00Z", "5h"],
+		["2026-12-06T14:00:00Z", "3d"],
+		["2026-12-09T15:00:00Z", "now"],
+	])("%s is %s", (instant, expected) => {
+		expect(formatShortAge(instant, now)).toBe(expected);
 	});
 });
 

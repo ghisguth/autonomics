@@ -40,6 +40,8 @@ beforeEach(() => {
 	vi.stubGlobal("localStorage", new MemoryStorage());
 	vi.stubGlobal("ResizeObserver", NoopObserver);
 	vi.stubGlobal("IntersectionObserver", NoopObserver);
+	// jsdom has no layout and no scrollIntoView.
+	Element.prototype.scrollIntoView = vi.fn();
 	vi.stubGlobal(
 		"matchMedia",
 		vi.fn((query: string) => ({

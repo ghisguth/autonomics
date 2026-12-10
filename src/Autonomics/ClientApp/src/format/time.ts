@@ -22,6 +22,20 @@ export function formatAge(instant: string | Date, now: Date): string {
 	return `${Math.floor(seconds / DAY_S)} d ago`;
 }
 
+/** A narrow age for a phone header: `now`, `42m`, `5h` or `3d`; a future instant is `now`. */
+export function formatShortAge(instant: string | Date, now: Date): string {
+	const seconds = Math.max(0, Math.floor((now.getTime() - new Date(instant).getTime()) / 1000));
+	if (seconds < MINUTE_S) {
+		return "now";
+	}
+
+	if (seconds < HOUR_S) {
+		return `${Math.floor(seconds / MINUTE_S)}m`;
+	}
+
+	return seconds < DAY_S ? `${Math.floor(seconds / HOUR_S)}h` : `${Math.floor(seconds / DAY_S)}d`;
+}
+
 /** The exact instant in the user's zone, `2026-12-09 04:00 PST`. */
 export function formatInstant(instant: string | Date): string {
 	const parts = new Intl.DateTimeFormat("en-US", {

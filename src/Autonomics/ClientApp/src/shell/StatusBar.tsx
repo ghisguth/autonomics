@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, Tr
 import { useEffect, useRef, useState } from "react";
 import { syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
-import { formatAge, formatInstant } from "../format/time";
+import { formatAge, formatInstant, formatShortAge } from "../format/time";
 import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
 interface StatusLook {
@@ -31,11 +31,17 @@ interface StatusBarViewProps {
 	now: Date;
 }
 
-function Pill({ icon: Icon, tone, text, title }: { icon: LucideIcon; tone: string; text: string; title?: string }) {
+/** The icon and the full text; below `sm` the text is screen-reader only and `short` (a narrow age) shows instead. */
+function Pill({ icon: Icon, tone, text, short, title }: { icon: LucideIcon; tone: string; text: string; short?: string; title?: string }) {
 	return (
-		<span className={`inline-flex items-center gap-1.5 text-sm ${tone}`} title={title}>
+		<span className={`inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap max-sm:pl-2 ${tone}`} title={title}>
 			<Icon className="h-4 w-4 shrink-0" aria-hidden />
-			<span>{text}</span>
+			<span className="sr-only sm:not-sr-only">{text}</span>
+			{short !== undefined && (
+				<span aria-hidden className="sm:hidden">
+					{short}
+				</span>
+			)}
 		</span>
 	);
 }
@@ -53,7 +59,7 @@ export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
 	const look = looks[latestRun.status];
 	const instant = (look.from === "finishedAt" ? latestRun.finishedAt : null) ?? latestRun.startedAt;
 	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant)}: ${latestRun.error}` : formatInstant(instant);
-	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} title={title} />;
+	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} short={formatShortAge(instant, now)} title={title} />;
 }
 
 const ageTickMs = 30_000;

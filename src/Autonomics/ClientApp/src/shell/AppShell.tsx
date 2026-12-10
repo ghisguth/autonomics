@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { NavLink, Outlet, matchPath, useLocation } from "react-router";
 import { RangePicker } from "../dateRange/RangePicker";
 import { rangeSearch } from "../dateRange/range";
@@ -13,13 +14,19 @@ import { ThemeToggle } from "./ThemeToggle";
 export function AppShell() {
 	const { pathname, search } = useLocation();
 	const carried = rangeSearch(search);
+	const nav = useRef<HTMLElement>(null);
 	const showRange = routes.some((route) => route.usesRange && matchPath({ path: route.path, end: true }, pathname) !== null);
+
+	// Keep the active tab visible when the tab row scrolls (a phone).
+	useEffect(() => {
+		nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}, [pathname]);
 
 	return (
 		<div className="flex min-h-screen flex-col">
 			<header className="border-hairline bg-surface sticky top-0 z-40 border-b">
-				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1">
-					<span className="mr-auto text-lg font-semibold">Autonomics</span>
+				<div className="mx-auto flex max-w-6xl flex-wrap items-center px-4 sm:gap-x-4 sm:gap-y-1 sm:py-1">
+					<span className="min-w-0 flex-1 truncate text-base font-semibold sm:mr-auto sm:flex-none sm:text-lg">Autonomics</span>
 					<StatusBar />
 					<SyncNowButton />
 					<FitIndexUpload />
@@ -27,7 +34,7 @@ export function AppShell() {
 				</div>
 				<ReauthBanner />
 				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:flex-nowrap">
-					<nav aria-label="Views" className="flex w-full min-w-0 flex-none [scrollbar-width:none] gap-1 overflow-x-auto sm:flex-1 [&::-webkit-scrollbar]:hidden">
+					<nav ref={nav} aria-label="Views" className="flex w-full min-w-0 flex-none [scrollbar-width:none] gap-1 overflow-x-auto sm:flex-1 [&::-webkit-scrollbar]:hidden">
 						{routes.map((route) => (
 							<NavLink
 								key={route.path}

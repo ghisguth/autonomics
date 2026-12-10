@@ -23,6 +23,15 @@ describe("FitIndexUpload", () => {
 		expect(screen.getByRole("status")).toBeEmptyDOMElement();
 	});
 
+	// Class only: jsdom has no layout; the browser evidence of M1.37 is the proof.
+	it("gives a message its own line below sm while the region stays mounted", () => {
+		renderWithProviders(<FitIndexUpload />);
+
+		const status = screen.getByRole("status");
+		expect(status).toHaveClass("max-sm:order-last", "max-sm:basis-full");
+		expect(status.parentElement).toHaveClass("max-sm:contents");
+	});
+
 	it("opens the file picker from the button", async () => {
 		renderWithProviders(<FitIndexUpload />);
 		const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => undefined);
