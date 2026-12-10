@@ -249,7 +249,7 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public async Task ReprocessShouldLeaveAnyOtherFailureUnhandledAsync()
+	public async Task ReprocessShouldAnswerAnyOtherFailureAsAGenericProblemAsync()
 	{
 		// Arrange
 		var connection = await postgres.CreateDatabaseAsync();
@@ -262,11 +262,14 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
 		// Act
-		var failure = await Should.ThrowAsync<InvalidOperationException>(() => PostAsync(client, "{}"));
+		using var response = await PostAsync(client, "{}");
 
 		// Assert
-		failure.ShouldNotBeOfType<ProjectionIntegrityException>();
-		failure.Message.ShouldBe("plain failure");
+		var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		body.ShouldNotContain("reprocess-integrity");
+		body.ShouldNotContain("plain failure");
 	}
 
 	// passes-at-base: the single-scope projections already rebuild identical rows; this pins it across real blob storage, and the rollback test below is the red one.

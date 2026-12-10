@@ -24,6 +24,7 @@ builder.AddServiceDefaults();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
 builder.Services.Configure<ApiTokenOptions>(builder.Configuration.GetSection(ApiTokenOptions.Section));
 
 // One NpgsqlDataSource per database, shared by EF Core and raw Npgsql; a database without a connection string is
@@ -49,6 +50,11 @@ app.UseForwardedHeaders(forwardedHeadersOptions);
 if (app.Environment.IsDevelopment())
 {
 	app.UseDeveloperExceptionPage();
+}
+else
+{
+	// An unhandled exception answers a ProblemDetails 500 (status and trace id, never the message or stack trace).
+	app.UseExceptionHandler();
 }
 
 // The app owns its /autonomics path base (Traefik forwards the full path, no strip-prefix). Scalar's own route
