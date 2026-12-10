@@ -173,6 +173,10 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 	[InlineData("""{"from":"2026-03-04","to":"2026-03-01"}""")]
 	[InlineData("""{"scope":"weekly"}""")]
 	[InlineData("""{"scope":7}""")]
+	[InlineData("""{"from":"1899-12-31"}""")]
+	[InlineData("""{"to":"9999-12-31"}""")]
+	[InlineData("""{"from":"2200-12-31","to":"2201-01-01"}""")]
+	[InlineData("""{"from":"1899-12-31","to":"2026-03-01"}""")]
 	public async Task ReprocessShouldRejectAnInvalidRequestAsync(string body)
 	{
 		// Arrange
@@ -188,6 +192,25 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 		(await ReadRowsAsync(connection)).ShouldBeEmpty();
+	}
+
+	[Theory]
+	[InlineData("""{"from":"1900-01-01","to":"2200-12-31"}""")]
+	[InlineData("""{"from":"1900-01-01"}""")]
+	[InlineData("""{"to":"2200-12-31"}""")]
+	public async Task ReprocessShouldAcceptTheInclusiveYearBoundsAsync(string body)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedThreeDaysAsync(connection);
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await PostAsync(client, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	[Theory]

@@ -17,6 +17,8 @@ namespace Autonomics.Controllers;
 public sealed class ReprocessController : ControllerBase
 {
 	private const string IntegrityProblemType = "urn:autonomics:problem:reprocess-integrity";
+	private const int FirstYear = 1900;
+	private const int LastYear = 2200;
 
 	private readonly ReprocessService? _service;
 
@@ -30,7 +32,7 @@ public sealed class ReprocessController : ControllerBase
 	/// <summary>Rebuilds the requested projections over the requested range; replaces what was there and gives identical rows for unchanged raw data.</summary>
 	/// <param name="request">The scope and range; an empty body or <c>{}</c> rebuilds everything.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The range and the rows written, <c>400</c> for an unknown scope or a range that ends before it starts, <c>500</c> naming the upload or activity whose stored file cannot be used (nothing is written), or <c>503</c> without a database.</returns>
+	/// <returns>The range and the rows written, <c>400</c> for an unknown scope, a range that ends before it starts or a year outside 1900-2200, <c>500</c> naming the upload or activity whose stored file cannot be used (nothing is written), or <c>503</c> without a database.</returns>
 	[HttpPost]
 	[ProducesResponseType<ReprocessResponse>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -76,6 +78,17 @@ public sealed class ReprocessController : ControllerBase
 			errors["from"] = ["Must not be after to."];
 		}
 
+		CheckSupported(request.From, "from", errors);
+		CheckSupported(request.To, "to", errors);
+
 		return errors;
+	}
+
+	private static void CheckSupported(DateOnly? day, string field, Dictionary<string, string[]> errors)
+	{
+		if (day is { Year: < FirstYear or > LastYear })
+		{
+			errors[field] = [$"Must be a year between {FirstYear} and {LastYear}."];
+		}
 	}
 }
