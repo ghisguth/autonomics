@@ -46,7 +46,9 @@ import fit
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK_ROOT = "/tmp/autonomics"  # <checkout name>/{worktrees,logs} below it
+# <checkout name>/{worktrees,logs,lanes} below it. The physical path (/private/tmp on macOS): dotnet sees sources
+# by their real path, and a build started under the /tmp link loses every .editorconfig section (CS1591 errors).
+WORK_ROOT = os.path.realpath("/tmp/autonomics")
 STRICT_CONFIG = os.path.join(ROOT, "tools", "ruff-strict.toml")
 PROFILE_FILE = os.path.join("tools", "check.toml")
 REGISTRY = "docs/features/registry.yaml"

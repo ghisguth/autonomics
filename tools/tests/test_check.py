@@ -689,6 +689,14 @@ class ReportTest(FalsifierTest):
         self.assertEqual(check.check_report(self.repo, ["M1.4"]), [])
 
 
+class WorkRootTest(unittest.TestCase):
+    def test_work_root_is_the_physical_path_so_dotnet_matches_editorconfig_sections(self):
+        # macOS /tmp is a link to /private/tmp; a build from /tmp/... sees sources as /private/tmp/... and the
+        # repository .editorconfig sections stop matching (CS1591 and every other severity override come back)
+        self.assertEqual(check.WORK_ROOT, os.path.realpath(check.WORK_ROOT))
+        self.assertTrue(check.WORK_ROOT.endswith(os.sep + "autonomics"))
+
+
 class WorkflowRootTest(RepoCase):
     """A linked worktree reads workflow files in the main worktree; its stamps stay in its own arg folder."""
 
