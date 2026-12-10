@@ -770,7 +770,10 @@ tasks:
   status: ready
   depends_on: [M2.7]
   notes: 'F-303. Alerts: auth expired, no successful sync in N hours, backup missing; a drill fires one. Decision for
-    the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today).'
+    the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today). [2026-12-09
+    note] From the M2.6 brief: Connect paths carry the Garmin display name ({u}) in the URL path; .NET HttpClient tracing
+    redacts only the query string, so url.full spans would contain it. M3.5 must redact or drop url.full/url.path for
+    the Garmin HttpClient before traces leave the pod.'
 - id: M4.1
   milestone: M4
   title: Context annotations on charts (illness, travel, fasts, overrides)
