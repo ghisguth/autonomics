@@ -19,6 +19,7 @@ if (!string.IsNullOrEmpty(seeded))
 app.UseMockGuards();
 app.MapAdminRoutes();
 app.MapSsoRoutes();
+app.MapDiTokenRoutes();
 app.MapConnectRoutes();
 
 await app.RunAsync().ConfigureAwait(false);
