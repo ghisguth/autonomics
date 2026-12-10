@@ -2084,7 +2084,7 @@ tasks:
   title: Body empty range names the last reading and offers the FitIndex upload
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, UX review 2026-12-10 (user Q9: ''prod Body data is empty''). Verified: prod /api/body holds 754 readings
     (752 scale, 2 tape) from 2019-03-10 to 2026-11-10, the date of the last FitIndex export seeded; ''Last 30 days'' (Nov
@@ -2095,6 +2095,8 @@ tasks:
     or /api/body with no range if one exists, else a small read (check API.md first; no new endpoint if an existing one
     answers). Vitest for the message and link.'
   batch: B001
+  startedAt: 2026-12-10T10:31-08:00
+  brief: docs/features/briefs/M1.41.md
 - id: M1.42
   milestone: M1
   title: 'Markdown export of the range for agent chats: GET /api/export/markdown and an Export button (download and copy)'
