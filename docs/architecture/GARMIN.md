@@ -67,9 +67,10 @@ Mac and prodserver share a public IP: yes.
 - The refresh token rotates on every refresh (`new-refresh=yes`): the new set must be saved in the same transaction, and
   a lost rotated token forces a re-login. Its lifetime is opaque, so a rejected refresh means Expired.
 - The access lifetime is about 21 to 28 hours (`access-lifetime-s` 77120 to 102307); the refresh before each sync stays.
-- The exchange response after MFA adds `mfa_token` and `mfa_expiration_timestamp(_millis)`; M2.13 mocks it, M2.3 decides.
-- **Decision (user, 2026-12-10):** pure C# (the blueprint), the DI-OAuth2 flow, no sidecar and no token import. The POC's
-  stored refresh token may now be stale: accepted, the POC is retiring. Follow-up row: M2.14 (T0 docs).
+- The exchange response after MFA adds `mfa_token` and `mfa_expiration_timestamp(_millis)`; M2.13 mocks it, M2.3
+  decides.
+- **Decision (user, 2026-12-10):** pure C# (the blueprint), the DI-OAuth2 flow, no sidecar and no token import. The
+  POC's stored refresh token may now be stale: accepted, the POC is retiring. Follow-up row: M2.14 (T0 docs).
 
 ## 2. Authentication and token lifecycle
 - **Credentials**: the e-mail comes from the k8s Secret `garmin-identity` (`Garmin__Email`, uploaded with
