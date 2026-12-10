@@ -924,7 +924,7 @@ tasks:
   title: 'SPA Settings: HR zone profile history and append form, run-classification rules editor'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.7, M1.13]
   notes: 'Split from M1.13 (docs/features/briefs/M1.13.md Scope): M1.13 keeps the throttle card, history strip, throttle
     thresholds and personal targets. Until this lands the first HR zone profile is entered with the curl from the M1.2
@@ -933,6 +933,10 @@ tasks:
   startedAt: 2026-12-09T17:45-08:00
   brief: docs/features/briefs/M1.20.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T17:55-08:00
+  report: docs/features/reports/M1.20.md
+  commits: [d35d2d8e, 7a31854d, 9ca73e09]
+  falsifierGoSha: 9ca73e09
 - id: M1.21
   milestone: M1
   title: 'Wellness and body read APIs: GET /api/wellness, GET /api/body, VO2 max trend phases'
