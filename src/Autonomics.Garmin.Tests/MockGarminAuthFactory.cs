@@ -13,6 +13,9 @@ namespace Autonomics.Garmin.Tests;
 /// <summary>A MockGarmin app per test with a fake clock. Each auth session gets its own cookie jar over the in-memory server, so no socket is opened.</summary>
 internal sealed class MockGarminAuthFactory : WebApplicationFactory<Program>
 {
+	/// <summary>The access token the mock accepts from the start (<c>MockGarmin:AccessToken</c>), for the Connect tests.</summary>
+	public const string SeededAccessToken = "seeded-access-token";
+
 	public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 7, 8, 0, 0, TimeSpan.Zero));
 
 	/// <summary>All three Garmin hosts, served by the mock from one origin.</summary>
@@ -30,6 +33,7 @@ internal sealed class MockGarminAuthFactory : WebApplicationFactory<Program>
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		ArgumentNullException.ThrowIfNull(builder);
+		builder.UseSetting("MockGarmin:AccessToken", SeededAccessToken);
 		builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 		builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Time)));
 	}
