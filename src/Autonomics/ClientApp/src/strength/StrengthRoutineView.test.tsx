@@ -40,6 +40,17 @@ describe("StrengthRoutineView", () => {
 		expect(screen.getAllByRole("row")[1].className).toContain("even:bg-surface-muted");
 	});
 
+	it("pins the Exercise header like its row cells and leaves the Δ kg column and the dates scrolling", () => {
+		render(<StrengthRoutineView routine={routine()} />);
+
+		const headers = within(matrix()).getAllByRole("columnheader");
+		for (const pinned of [headers[0], within(row("Overhead Press")).getByRole("rowheader")]) {
+			expect(pinned).toHaveClass("sticky", "left-0", "bg-surface");
+		}
+		expect(headers[1]).not.toHaveClass("sticky");
+		expect(within(row("Overhead Press")).getAllByRole("cell")[0]).not.toHaveClass("sticky");
+	});
+
 	it("keeps two sessions of one day as two columns, told apart", () => {
 		render(<StrengthRoutineView routine={routine()} />);
 

@@ -147,7 +147,7 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 			<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
 				<thead>
 					<tr>
-						<th scope="col" className={`${th} left-0 z-10 text-left`}>
+						<th scope="col" className={`${th} sticky left-0 z-10 text-left`}>
 							Exercise
 						</th>
 						<th scope="col" className={`${th} text-right`}>
