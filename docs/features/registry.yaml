@@ -1985,7 +1985,7 @@ tasks:
   title: index.html is served no-cache and hashed assets immutable, so phones never keep a stale build
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, UX review 2026-12-10, verified on prod: GET /autonomics/ returns etag and last-modified but no Cache-Control
     (Program.cs:73 UseStaticFiles, :95 MapFallbackToFile). Safari applies heuristic freshness, so the user''s iPhone kept
@@ -1994,6 +1994,8 @@ tasks:
     static files unchanged. Component test asserts both headers through the /autonomics path base, and that an /api 404
     is untouched. Docs: ARCHITECTURE.md hosting line.'
   batch: B001
+  startedAt: 2026-12-10T10:21-08:00
+  brief: docs/features/briefs/M0.25.md
 - id: M1.37
   milestone: M1
   title: 'Mobile shell v2: one-row header, range behind one button, no page-wide sideways scroll, no blank scroll from
