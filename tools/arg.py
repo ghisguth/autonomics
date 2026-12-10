@@ -58,7 +58,7 @@ GROUP_KINDS = ("fix", "docs", "infra", "process")
 MILESTONE_STATUSES = ("done", "open", "planned")  # in this order along the list: one milestone runs at a time
 MET = ("done", "cancelled")  # a dependency in these states no longer holds anything back (LetUsCook's rule)
 VERDICTS = ("CONTINUE", "MILESTONE-DONE", "ASK")
-CAPS = ("inProgress", "batchTasks", "groupMax", "workNoGo", "testsNoGo")
+CAPS = ("lanes", "batchTasks", "groupMax", "workNoGo", "testsNoGo")
 BACKLOG_MILESTONE = "M4"
 BRIEFS = "docs/features/briefs"
 REPORTS = "docs/features/reports"
@@ -313,8 +313,8 @@ def lint_state(reg, repo):
     """Problems with the state of tasks: caps, briefs, reports, stamps."""
     problems = ["caps.%s is missing" % c for c in CAPS if c not in reg["caps"]]
     units = in_progress_units(reg)
-    if reg["caps"].get("inProgress") is not None and len(units) > cap(reg, "inProgress"):
-        problems.append("%d tasks in progress (cap %d): %s" % (len(units), cap(reg, "inProgress"),
+    if reg["caps"].get("lanes") is not None and len(units) > cap(reg, "lanes"):
+        problems.append("%d tasks in progress (cap %d): %s" % (len(units), cap(reg, "lanes"),
                                                                ", ".join(sorted(units))))
     batch = open_batch(reg)
     for task in reg["tasks"]:
@@ -733,7 +733,7 @@ def stuck_row(reg, task):
 def cmd_order(repo, _args):
     """arg.py order."""
     reg = load(repo)
-    lanes = max(1, cap(reg, "inProgress"))
+    lanes = max(1, cap(reg, "lanes"))
     steps, stuck = plan_order(reg, lanes)
     current, batch = current_milestone(reg), open_batch(reg)
     scope = ["milestone %s" % current["id"]] if current else []
@@ -1214,9 +1214,9 @@ def start_problems(repo, reg, tasks):
         if not exists(repo, brief_path(tid)):
             problems.append("%s has no brief: %s" % (tid, brief_path(tid)))
         problems += ["%s depends on %s, which is not done" % (tid, d) for d in unmet(reg, task)]
-    if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "inProgress"):
+    if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "lanes"):
         problems.append("in progress already: %s (cap %d)" % (", ".join(sorted(in_progress_units(reg))),
-                                                              cap(reg, "inProgress")))
+                                                              cap(reg, "lanes")))
     problems += group_problems(reg, batch, tasks) if batch else []
     dirty = check.dirty_paths(repo)
     if dirty:

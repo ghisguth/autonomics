@@ -15,7 +15,7 @@ from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, sh
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
-    "caps": {"inProgress": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3},
+    "caps": {"lanes": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
@@ -136,6 +136,11 @@ class LintTest(ArgCase):
             self.assertIn(expected, self.mutate_and_lint(change), expected)
             self.write(check.REGISTRY, HEADER + yaml.safe_dump(REGISTRY, sort_keys=False))
 
+    def test_caps_lanes_is_required_and_in_progress_does_not_stand_in_for_it(self):
+        self.assertIn("problem: caps.lanes is missing", self.mutate_and_lint(lambda r: r["caps"].pop("lanes")))
+        self.assertIn("problem: caps.lanes is missing",
+                      self.mutate_and_lint(lambda r: r["caps"].update(inProgress=1)))
+
 
 class ReadCommandsTest(ArgCase):
     def test_status_order_and_show(self):
@@ -237,7 +242,7 @@ GOLDEN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
 LONG_NOTES = ("Decided with the user on 2026-12-08: show the brief of every task before its row; keep the exit "
               "conditions in the registry, never in the console. " * 3).strip()
 GOLDEN = {
-    "caps": {"inProgress": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4},
+    "caps": {"lanes": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded and served", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
@@ -727,6 +732,12 @@ class StartTest(ArgCase):
         self.assertIn("registry: ok", self.ok("check"))
 
 
+LANE_CYCLE_DIFF = (" -29 +29 @@ tasks:\n-  status: ready\n+  status: done\n@@ -31,0 +32,6 @@ tasks:\n"
+                   "+  startedAt: TS\n+  brief: docs/features/briefs/M0.2.md\n+  doneAt: TS\n"
+                   "+  report: docs/features/reports/M0.2.md\n+  commits: [SHA]\n+  falsifierGoSha: SHA\n")
+# made by the inProgress-era arg.py: at lanes: 1 a start -> end cycle writes the same rows
+
+
 class EndTest(ArgCase):
     def started(self):
         """M0.2 started, its work committed, falsifier GO stamped, check-task green, the report written."""
@@ -766,6 +777,19 @@ class EndTest(ArgCase):
 
     def test_end_refuses_a_task_not_started(self):
         self.assertIn("is ready, not in-progress", self.refused("end", "M0.3"))
+
+    def test_a_start_end_cycle_at_one_lane_changes_the_registry_as_before(self):
+        self.write("docs/features/briefs/M0.4.md", "# M0.4\nbrief\n")
+        self.started()
+        before = sh(self.repo, "rev-parse", "HEAD~2").strip()  # batch(B001): opened, the registry as arg.py saves it
+        self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.4"))
+        self.ok("end", "M0.2")
+        diff = sh(self.repo, "diff", "-U0", before, "HEAD", "--", check.REGISTRY).split("@@", 1)[1]
+        normal = re.sub(r"\b[0-9a-f]{8,40}\b", "SHA", re.sub(r"\d{4}-\d\d-\d\dT[\d:+-]+", "TS", diff))
+        self.assertEqual(normal, LANE_CYCLE_DIFF)
+        subjects = sh(self.repo, "log", "--format=%s", "%s..HEAD" % before).splitlines()
+        self.assertEqual(subjects, ["task(M0.2): done", "db: schema", "task(M0.2): started"])
+        self.assertIn("registry: ok", self.ok("check"))
 
 
 class BatchTest(ArgCase):

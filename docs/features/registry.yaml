@@ -3,7 +3,7 @@
 # Read it with make status-short | status | order | next | show ID=...; write it only through tools/arg.py and the
 # make targets (start-task, end-task, start-batch, end-batch), which commit their own files. `make check` lints it.
 #
-# caps:       inProgress (work units at once; a fix group counts once), batchTasks, groupMax (fix group size),
+# caps:       lanes (work units in flight at once; a fix group counts once), batchTasks, groupMax (fix group size),
 #             workNoGo (falsifier `work` NO-GOs before a task stops), testsNoGo (`tests` NO-GOs before asking the user)
 # milestones: id M<n>, name, exit (the condition arg-review checks for MILESTONE-DONE), status done|open|planned (one
 #             at a time, in list order; MILESTONE-DONE opens the next), closedAt,
@@ -16,7 +16,7 @@
 #             falsifierGoSha, rejections {work, tests}, notes (feature ids from docs/PROJECT.md, decisions, pointers).
 #             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
 
-caps: {inProgress: 1, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}
+caps: {lanes: 1, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}
 milestones:
 - {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
     import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point

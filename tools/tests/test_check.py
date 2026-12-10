@@ -583,7 +583,7 @@ class InertTest(RepoCase):
         self.assertIn("changed since", check.marker_problem(self.repo, "check-task.pass", "run it"))
 
 
-REGISTRY = """caps: {inProgress: 1}
+REGISTRY = """caps: {lanes: 1}
 milestones: [{id: M1, name: one, exit: x, status: open}]
 batches: []
 tasks:
