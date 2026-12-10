@@ -1919,7 +1919,10 @@ tasks:
     No personal paths or host names beyond autonomics.example in git. [2026-12-10 depends] added M0.24; removed - [2026-12-10 blocked]
     Brief uses kubectl (temporary pod) as transport, not ssh as the user decided (f3f17fb): reads root-owned 600 dumps
     without sudo, no host/user/key anywhere. Confirm kubectl or require ssh [2026-12-10 ready] user answered 2026-12-10:
-    keep kubectl [2026-12-10 depends] added M3.10; removed -'
+    keep kubectl [2026-12-10 depends] added M3.10; removed - [2026-12-10 note] After M3.10 lands, db-restore''s logic
+    lives in deploy/scripts/db-restore.sh (the Makefile recipe only passes env vars). FROM= is implemented there: env
+    var FROM, the prod lock when DUMP or FROM is set, staging and cleanup in its EXIT trap; pg-restore.sh is called unchanged.
+    This replaces the brief''s Makefile edits for FROM= and its stale line references (architect, 2026-12-10).'
   batch: B002
 - id: M1.32
   milestone: M1
