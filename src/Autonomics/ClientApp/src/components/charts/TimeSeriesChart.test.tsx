@@ -202,4 +202,16 @@ describe("TimeSeriesChart", () => {
 
 		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
 	});
+
+	it("widens the y axis for five-digit ticks beside the rotated unit label", () => {
+		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
+		const wide = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 14_500 } }]} />);
+		const widthOf = (container: HTMLElement) => Number(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width"));
+		const wideWidth = widthOf(wide.container);
+		wide.unmount();
+		const narrow = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 9 } }]} />);
+
+		expect(wideWidth).toBeGreaterThanOrEqual(20 + 5 * 7);
+		expect(wideWidth).toBeGreaterThan(widthOf(narrow.container));
+	});
 });
