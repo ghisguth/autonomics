@@ -589,9 +589,15 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M2.1, M2.13]
-  notes: F-202. Against MockGarmin only; status machine Connected | Expired | MfaPending | Failed. [2026-12-09 note] M0.15
-    (5437c93) aligned the docs on DI-OAuth2; the title still says OAuth1 -> OAuth2 and should read DI-OAuth2 (per GARMIN.md).
-    [2026-12-09 depends] added M2.13; removed M2.2
+  notes: 'F-202. Against MockGarmin only; status machine Connected | Expired | MfaPending | Failed. [2026-12-09 note]
+    M0.15 (5437c93) aligned the docs on DI-OAuth2; the title still says OAuth1 -> OAuth2 and should read DI-OAuth2 (per
+    GARMIN.md). [2026-12-09 depends] added M2.13; removed M2.2 [2026-12-09 note] M2.1 probe (2026-12-10, user''s decision:
+    pure C#, no sidecar, no token import): client GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2 worked first try for exchange
+    and refresh. The refresh token rotates on every refresh (new-refresh=yes): M2.3/M2.5 save the new token set in the
+    same transaction as the refresh; a lost rotated token means a forced re-login. Refresh-token lifetime is opaque, so
+    a rejected refresh goes to Expired. Access token lives about 21-28 h, so the 5-minute pre-sync refresh rule stays.
+    The MFA response adds mfa_token / mfa_expiration_timestamp(_millis): M2.3 decides whether to keep them. Title should
+    read DI-OAuth2, not OAuth1 -> OAuth2.'
   batch: B001
 - id: M2.4
   milestone: M2
