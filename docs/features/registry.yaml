@@ -2498,7 +2498,7 @@ tasks:
   title: Production unhandled API errors return application/problem+json, not an empty 500
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External code review 2026-12-10, verified: src/Autonomics/Program.cs:49-52 only adds UseDeveloperExceptionPage
     in Development; nothing registers AddProblemDetails/UseExceptionHandler, so an unhandled exception in Production returns
@@ -2507,6 +2507,8 @@ tasks:
     500 application/problem+json in Production. Check existing explicit ProblemDetails mappings (404 unknown route, reprocess-integrity)
     keep their type and status.'
   batch: B002
+  startedAt: 2026-12-10T14:38-08:00
+  brief: docs/features/briefs/M3.12.md
 - id: M2.23
   milestone: M2
   title: GarminBaseUrlsValidator treats a trailing-dot host (sso.garmin.com.) as garmin.com outside Production
