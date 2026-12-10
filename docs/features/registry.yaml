@@ -670,7 +670,24 @@ tasks:
     removed - [2026-12-09 note] Seed precedence (archive vs source=sync) is settled by M1.22 before this task writes sync
     rows; this task only writes source=sync. [2026-12-09 note] From M1.6 (brief Known traps): store the FIT blob before
     upserting the garmin_activity_raw row that carries its fit_sha256; otherwise a reprocess in between throws on a missing
-    blob (M1.6 treats a missing blob as an error naming the activity).'
+    blob (M1.6 treats a missing blob as an error naming the activity). [2026-12-09 note] POC sync review (../FitnessHealth
+    export_garmin.py). KEEP: skip already-stored items, so reruns are idempotent (:153,:162,:194); ORIGINAL zip download
+    (:165); per-endpoint failures isolated, one bad day/endpoint never aborts the run (:206); empty payloads not stored
+    (:202); profile/devices/PRs/gear fetched each run (:212-237); dedupe by activityId; tokens cached, bad cache dropped
+    once then fresh login (:80-95). MUST NOT COPY: files only fill missing, never refresh, so partial days freeze forever
+    (:194, GARMIN.md 4 says the 66-steps case); all errors swallowed at debug level (:208), 401/429/network indistinguishable
+    from no-data; activity list error just breaks (:125) yet run reports success (:270); activity stop rule is a 60-day
+    date cutoff, not first-known-id (:146); window is 60d/30d fallback, newest-first, no 7d/today+yesterday logic (:116-118,:258-267);
+    failed zip leaves no record and meta is written before the zip, so meta-without-zip is silently retried only by chance
+    (:152-172); no sync_runs, no lock, no schedule or quiet hours, date.today() not TimeProvider; unconditional token
+    wipe + relogin with password on any cached-token failure (:86-95) is the hammering GARMIN.md 2 forbids; plain open()
+    writes are non-atomic (:155,:167,:203). NO ANSWER IN POC: 401 mid-run (library fails fast, no refresh/retry: api/base.py:44-57,
+    _common.py:649); 429 (library fails fast, POC logs and moves on, no stop, no backoff, no Retry-After); partial-failure
+    status (needs partial vs failed in sync_runs); where to resume after a 429 stop; 7-day window first-run-of-local-day
+    detection; short-circuit when auth not Connected; overlapping runs (lock/409/skipped); FIT-blob-before-raw-row ordering
+    (M1.6 trap); reprocess of touched days after fetch; precedence vs archive rows (M1.22); activities edited later on
+    Garmin (known id never refetched); pacing delay; activity list paging stop when 100 all known; transient 5xx vs 4xx
+    classification.'
   batch: B001
 - id: M2.8
   milestone: M2
