@@ -75,6 +75,8 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		syncRun.Property(e => e.WindowTo).HasColumnName("window_to");
 		syncRun.Property(e => e.DailyUpserts).HasColumnName("daily_upserts");
 		syncRun.Property(e => e.ActivitiesAdded).HasColumnName("activities_added");
+		syncRun.Property(e => e.Failures).HasColumnName("failures");
+		syncRun.Property(e => e.Counts).HasColumnName("counts").HasColumnType("jsonb");
 		syncRun.Property(e => e.Error).HasColumnName("error");
 
 		var daily = modelBuilder.Entity<GarminDailyRawEntity>();

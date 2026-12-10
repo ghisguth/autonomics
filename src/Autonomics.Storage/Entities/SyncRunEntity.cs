@@ -11,7 +11,7 @@ public sealed class SyncRunEntity
 	/// <summary>Gets or sets what started the run, as its wire value (<c>schedule</c>, <c>manual</c>, <c>catch_up</c>).</summary>
 	public required string Trigger { get; set; }
 
-	/// <summary>Gets or sets the outcome, as its wire value (<c>running</c>, <c>succeeded</c>, <c>failed</c>, <c>skipped</c>, <c>stub</c>).</summary>
+	/// <summary>Gets or sets the outcome, as its wire value (<c>running</c>, <c>succeeded</c>, <c>partial</c>, <c>failed</c>, <c>skipped</c>, <c>stub</c>).</summary>
 	public required string Status { get; set; }
 
 	/// <summary>Gets or sets when the run started.</summary>
@@ -34,6 +34,12 @@ public sealed class SyncRunEntity
 
 	/// <summary>Gets or sets the number of new activities stored.</summary>
 	public int ActivitiesAdded { get; set; }
+
+	/// <summary>Gets or sets the number of failed calls and stores of the run.</summary>
+	public int Failures { get; set; }
+
+	/// <summary>Gets or sets the per-endpoint counts as JSON text (numbers only, never a body; DATA-MODEL.md §5).</summary>
+	public string Counts { get; set; } = "{}";
 
 	/// <summary>Gets or sets the error that stopped the run.</summary>
 	public string? Error { get; set; }
