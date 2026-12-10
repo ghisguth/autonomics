@@ -104,6 +104,21 @@ mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public
   `invalid_grant`, 401 `invalid_client`, a 403 JSON: status Expired) or `Transient` (429, a block page, 5xx, transport
   error, a garbled reply: status unchanged, the next tick retries).
 
+### Re-auth banner, login dialog and the catch-up sync
+- The header shows the connection state (`GET /api/auth/garmin/status`, re-read every minute). **Connected** or an
+  unreadable state shows nothing. **NotConfigured** shows "Garmin is not configured: no e-mail is set." with no button.
+  **Expired**, **MfaPending** and **Failed** show a banner with a Log in button (Failed names the reason from
+  `lastError`; an unknown code is shown as is).
+- The login dialog takes the password, then the MFA code with a countdown from the server's `challengeExpiresAt`, then
+  says connected. At zero it returns to the password step without a request; a rejected or expired code also returns
+  to the password step, because a challenge allows one attempt. The password and the code are read from uncontrolled
+  inputs once, sent, and dropped: no query or mutation cache, no storage. The `challengeId` lives only in the dialog's
+  component state.
+- A successful login (or MFA step) starts one `catchUp` sync (`SyncTrigger.CatchUp`) in the background, and the page
+  refreshes when the newest run finishes. "Sync now" is a `manual` run and is enabled only while Connected.
+- **Development guard**: outside Production the app refuses to start when a Garmin base URL names `garmin.com`, so a
+  local login can only reach MockGarmin (`appsettings.Development.json`, `deployment-local.yaml`).
+
 ### Status machine
 ```
             login ok / mfa ok                      refresh fails, 401/403

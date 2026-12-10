@@ -28,14 +28,36 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET | `/api/status` | exists | app name, version, environment, UTC time, database reachability (`StatusResponse`) |
 | POST | `/api/internal/sync/garmin` | exists (stub) | CronJob entry: today logs and records a `sync_runs` row with status `stub`; M2: runs the sync, `202` with the run id; when Garmin auth is not `Connected` it answers `202 { status: "skipped_auth_expired" }` and records a `skipped` run, so expired tokens never fail the CronJob Jobs; `401` stays for a missing or wrong internal token |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`) |
-| GET | `/api/sync/status` | planned M2 (M2.8) | auth status, last successful sync, next scheduled run — drives the banner |
-| POST | `/api/sync/garmin` | planned M2 | "Sync now" from the SPA (`trigger = manual`); `409` while a sync runs, `423` when auth is not `Connected` |
+| POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
 
-## 4. Garmin authentication — planned M2
+There is no `GET /api/sync/status`: the Garmin connection is `GET /api/auth/garmin/status` (§4), the last sync is
+`GET /api/sync/runs`, and the app cannot see the CronJob schedule, so there is no "next scheduled run".
+
+## 4. Garmin authentication (exists)
 | Method | Route | Purpose |
 | :-- | :-- | :-- |
-| POST | `/api/auth/garmin/login` | body `{ password }` (the e-mail comes from the `garmin-identity` Secret); returns `{ status: "Connected" }` or `{ mfaRequired: true, challengeId }`. The password is used once and never stored or logged |
-| POST | `/api/auth/garmin/mfa` | body `{ challengeId, code }`; completes the login through the pluggable provider (the M2.1 spike decides it), stores the encrypted DI-OAuth2 tokens, sets `Connected`, starts a catch-up sync |
+| GET | `/api/auth/garmin/status` | `GarminAuthStatusResponse { status, updatedAt?, lastError? }`, read from the stored state without contacting Garmin; `status` is `notConfigured`, `connected`, `expired`, `mfaPending` or `failed`; `lastError` is a failure name or `TokensUnreadable`, never text from Garmin; `503` without a database |
+| POST | `/api/auth/garmin/login` | body `GarminLoginRequest { password }` (the e-mail comes from `Garmin:Email`, the `garmin-identity` Secret); the password is used once for the DI-OAuth2 login and never stored or logged |
+| POST | `/api/auth/garmin/mfa` | body `GarminMfaRequest { challengeId, code }`; completes a login that answered `mfaPending`; a challenge allows one attempt |
+
+Login and MFA answer `GarminLoginResponse { status, challengeId?, challengeExpiresAt? }` on success. A successful
+login stores the encrypted tokens and starts one `catchUp` sync in the background (its result is ignored and a start
+that throws is only logged, so a stored login never answers `500`). Every failure is `application/problem+json` with a
+fixed title per kind and no `detail`:
+
+| Outcome | HTTP | Problem type (`urn:autonomics:problem:garmin-…`) |
+| :-- | :-- | :-- |
+| Connected | `200` `status: connected` | none |
+| MfaPending | `200` `status: mfaPending`, `challengeId`, `challengeExpiresAt` | none |
+| NotConfigured (no e-mail; Garmin is not contacted) | `409` | `not-configured` |
+| InvalidCredentials, MfaRejected | `422` | `invalid-credentials`, `mfa-rejected` |
+| MfaExpired (unknown, used or expired challenge) | `410` | `mfa-expired` |
+| RateLimited | `429` | `rate-limited` |
+| Blocked, Rejected, Unexpected | `502` | `blocked`, `rejected`, `unexpected` |
+
+An empty or blank field, a password over 256 characters, or a code or challenge id over 64 characters is
+`400 ValidationProblem` with a fixed message per field (the value is never echoed) and the session is not called.
+Without a database the routes answer `503`.
 
 ## 5. Data input — planned
 | Method | Route | Milestone | Purpose |

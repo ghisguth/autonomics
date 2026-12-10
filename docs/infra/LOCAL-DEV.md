@@ -16,8 +16,16 @@ make test          # C# unit + component tests
 - The API reads `ConnectionStrings:Postgres` / `PostgresBlobs` from `appsettings.Development.json`, defaulting to the
   Rancher Desktop Postgres on `localhost:5440` (`make initialize-storage` once). Without a reachable database the API
   still starts; `/readyz` reports the databases as unhealthy.
-- Garmin is always `tools/Autonomics.MockGarmin` locally (`dotnet run --project tools/Autonomics.MockGarmin`), never
-  the real service.
+- Garmin is always `tools/Autonomics.MockGarmin` locally, never the real service. `make dev-server` starts it on
+  `http://localhost:5299` itself when nothing listens there (and stops it with the API); `make mock-garmin` runs it on
+  its own. So `make dev-server` alone gives the API, Vite and MockGarmin against the local Postgres on `5440`.
+- `appsettings.Development.json` points `Garmin:BaseUrls:{Sso,DiAuth,ConnectApi}` at `http://localhost:5299`, sets
+  `Garmin:Email` to `dev@example.com` (MockGarmin's default user; a `/etc/secrets` Secret still overrides it, and
+  Production never reads this file) and `Sync:RequestDelay` to 20 ms, so a sync against the mock takes one or two
+  seconds instead of minutes. Log in through the banner with the password `mock-password`, then use Sync now.
+- In the Rancher Desktop deployment the same three URLs are `http://mock-garmin.autonomics.svc.cluster.local`
+  (`deployment-local.yaml`); the Service that answers it is part of the local deploy (M2.9). Until it exists a login
+  there answers `garmin-unexpected` and never reaches Garmin.
 
 ## The local cluster
 `make initialize-rancher` the first time, then `make deploy` after changes. The app is at
