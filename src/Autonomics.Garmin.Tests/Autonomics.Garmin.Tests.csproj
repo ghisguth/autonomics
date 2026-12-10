@@ -7,10 +7,12 @@
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
     <RootNamespace>Autonomics.Garmin.Tests</RootNamespace>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Garmin.FIT.Sdk" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
@@ -30,6 +32,7 @@
     <ProjectReference Include="..\Autonomics.Garmin\Autonomics.Garmin.csproj" />
     <ProjectReference Include="..\Autonomics.Models\Autonomics.Models.csproj" />
     <ProjectReference Include="..\Autonomics.Testing\Autonomics.Testing.csproj" />
+    <ProjectReference Include="..\..\tools\Autonomics.MockGarmin\Autonomics.MockGarmin.csproj" />
   </ItemGroup>
 
 </Project>
