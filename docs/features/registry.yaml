@@ -541,11 +541,13 @@ tasks:
   title: POC parity check (Python) for the 2026-08-14 to 2026-11-18 report
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.8, M1.9, M1.10, M1.11]
   notes: F-112. Compares API numbers with the POC report's metrics; every difference listed with its explanation (POC
     bug or deliberate change). Needed for the M1 exit.
   batch: B001
+  startedAt: 2026-12-09T17:25-08:00
+  brief: docs/features/briefs/M1.18.md
 - id: M2.1
   milestone: M2
   title: 'Garmin login spike: plain-HTTP C# login vs a login sidecar'
