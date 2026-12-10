@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, matchPath, useLocation } from "react-router";
 import { RangePicker } from "../dateRange/RangePicker";
+import { RangeSheet } from "../dateRange/RangeSheet";
 import { rangeSearch } from "../dateRange/range";
 import { routes } from "./routes";
 import { FitIndexUpload } from "./FitIndexUpload";
@@ -51,6 +52,11 @@ export function AppShell() {
 					{showRange && <RangePicker />}
 				</div>
 			</header>
+			{showRange && (
+				<div className="mx-auto w-full max-w-6xl px-4 sm:hidden">
+					<RangeSheet />
+				</div>
+			)}
 			<main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
 				<Outlet />
 			</main>

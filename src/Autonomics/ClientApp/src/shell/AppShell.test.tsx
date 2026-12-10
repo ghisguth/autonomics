@@ -30,4 +30,13 @@ describe("AppShell", () => {
 
 		expect(screen.getByText("Autonomics")).toHaveClass("min-w-0", "flex-1", "truncate");
 	});
+
+	it("shows the range button on the dashboard and not on Settings", () => {
+		const view = renderWithProviders(<AppShell />, "/");
+		expect(screen.getByRole("button", { name: /^Change date range/ })).toBeInTheDocument();
+
+		view.unmount();
+		renderWithProviders(<AppShell />, "/settings");
+		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
+	});
 });

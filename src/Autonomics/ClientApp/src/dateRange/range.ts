@@ -108,6 +108,16 @@ export function withCustomRange(params: URLSearchParams, from: string, to: strin
 	return next;
 }
 
+/** The days after the user picks a new first day: `to` follows when it would end up before `from`. */
+export function daysAfterFromChange(from: string, to: string): { from: string; to: string } {
+	return { from, to: from > to ? from : to };
+}
+
+/** The days after the user picks a new last day: `from` follows when it would end up after `to`. */
+export function daysAfterToChange(from: string, to: string): { from: string; to: string } {
+	return { from: to < from ? to : from, to };
+}
+
 /** The range part of a query string (`?range=30d`), or `""`; what a nav link carries to the next page. */
 export function rangeSearch(search: string): string {
 	const source = new URLSearchParams(search);

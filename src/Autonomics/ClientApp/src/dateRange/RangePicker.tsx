@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router";
-import { RANGE_PRESETS, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
+import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
 import { useDateRange } from "./useDateRange";
 
 const CUSTOM = "custom";
@@ -16,10 +16,10 @@ interface RangePickerViewProps {
 /** The range control: a preset select and the two dates (the API's `from=` and `to=`). */
 export function RangePickerView({ range, today, onPreset, onDates }: RangePickerViewProps) {
 	return (
-		<div role="group" aria-label="Range" className="flex w-full flex-wrap items-center gap-2 py-1 sm:w-auto sm:flex-nowrap">
+		<div role="group" aria-label="Range" className="hidden items-center gap-2 py-1 sm:flex sm:w-auto sm:flex-nowrap">
 			<select
 				aria-label="Date range"
-				className={`${control} w-full sm:w-auto`}
+				className={`${control} sm:w-auto`}
 				value={range.preset === null ? CUSTOM : String(range.preset)}
 				onChange={(event) => {
 					if (event.target.value !== CUSTOM) {
@@ -37,26 +37,28 @@ export function RangePickerView({ range, today, onPreset, onDates }: RangePicker
 			<input
 				type="date"
 				aria-label="From"
-				className={`${control} min-w-0 flex-1 tabular-nums sm:flex-none`}
+				className={`${control} min-w-0 tabular-nums`}
 				value={range.from}
 				max={today}
 				onChange={(event) => {
 					const from = event.target.value;
 					if (from !== "") {
-						onDates(from, from > range.to ? from : range.to);
+						const days = daysAfterFromChange(from, range.to);
+						onDates(days.from, days.to);
 					}
 				}}
 			/>
 			<input
 				type="date"
 				aria-label="To"
-				className={`${control} min-w-0 flex-1 tabular-nums sm:flex-none`}
+				className={`${control} min-w-0 tabular-nums`}
 				value={range.to}
 				max={today}
 				onChange={(event) => {
 					const to = event.target.value;
 					if (to !== "") {
-						onDates(to < range.from ? to : range.from, to);
+						const days = daysAfterToChange(range.from, to);
+						onDates(days.from, days.to);
 					}
 				}}
 			/>
