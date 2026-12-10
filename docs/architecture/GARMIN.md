@@ -24,7 +24,9 @@ in their own terminal, never by an agent or a test (tests use an in-process stub
 in `mcr.microsoft.com/dotnet/aspnet:11.0`, the app's base image, because .NET's TLS ClientHello depends on the OS and
 only a Linux run is evidence for production. A run directly on a Mac is not evidence.
 
-Steps, one request each and no retries (it stops at the first step that fails): `sso-login` (the iOS mobile login,
+Steps, one request each (the DI exchange tries up to four client ids) and no retries (it stops at the first step that
+fails; in `refresh` mode a rejected first `api-get` is recorded and the refresh still runs, as the stored access token
+is usually expired): `sso-login` (the iOS mobile login,
 `POST sso.garmin.com/mobile/api/login`), `mfa-verify` (only when asked), `di-exchange` (the service ticket over the DI
 client ids), `api-get` (GET `socialProfile`), `di-refresh`, `api-get`.
 
@@ -55,7 +57,7 @@ and any JWT claim other than `client_id`, `exp` and `iat` (which give the lifeti
 | refresh BLOCKED | a sidecar owns login and refresh; C# calls the API with its access token |
 | API BLOCKED | stop: M2 needs re-scoping |
 | RATE_LIMITED | run once more the next day; a second 429 counts as BLOCKED |
-| CREDENTIALS / `refresh` REJECTED | re-run `login` once (no transport evidence) / the POC token is stale |
+| CREDENTIALS / `refresh` REJECTED at `di-refresh` | re-run `login` once (no transport evidence) / the POC refresh token is stale |
 
 **Result:** not run yet.
 
