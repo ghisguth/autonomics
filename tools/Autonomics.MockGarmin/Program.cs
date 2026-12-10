@@ -1,31 +1,23 @@
-using System;
-using System.Globalization;
-using System.IO;
-using System.Text.Json.Nodes;
+using Autonomics.MockGarmin;
 
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-
-// A local stand-in for Garmin Connect (docs/architecture/GARMIN.md §6). Bootstrap: health and one daily endpoint served
-// from a hand-written synthetic sample; SSO, OAuth, MFA, every daily endpoint and FIT downloads arrive with M2.
+// A local stand-in for Garmin Connect (docs/architecture/GARMIN.md §3, §6): every Connect path the client calls, served
+// from the committed samples behind a Bearer-token check, with admin routes to seed tokens and script failures.
+// SSO, OAuth and MFA arrive with M2.13.
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<MockState>();
+builder.Services.AddSingleton(provider => new SampleStore(provider.GetRequiredService<IConfiguration>()["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin")));
 var app = builder.Build();
 
-var samples = Path.Combine(app.Environment.ContentRootPath, "Samples");
-
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "mock-garmin" }));
-
-app.MapGet("/usersummary-service/usersummary/daily/{date}", (string date) =>
+var seeded = app.Configuration["MockGarmin:AccessToken"];
+if (!string.IsNullOrEmpty(seeded))
 {
-	if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-	{
-		return Results.BadRequest(new { error = "date must be yyyy-MM-dd" });
-	}
+	app.Services.GetRequiredService<MockState>().AddToken(seeded);
+}
 
-	var payload = JsonNode.Parse(File.ReadAllText(Path.Combine(samples, "daily-summary.json")))!.AsObject();
-	payload["calendarDate"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-	return Results.Json(payload);
-});
+app.UseMockGuards();
+app.MapAdminRoutes();
+app.MapConnectRoutes();
 
 await app.RunAsync().ConfigureAwait(false);
 

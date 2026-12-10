@@ -3,11 +3,13 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>Autonomics.MockGarmin</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Update="Samples/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The committed, scrubbed samples are the mock's data: linked into the build output (binary zips included). -->
+    <None Include="..\..\resources\samples\garmin\**" LinkBase="samples\garmin" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
