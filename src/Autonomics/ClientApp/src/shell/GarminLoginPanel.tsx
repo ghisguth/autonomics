@@ -63,7 +63,7 @@ export function GarminLoginPanel({ step, pending, error, secondsLeft, onSubmitPa
 				<div className="flex flex-col gap-3">
 					<p className="text-good flex items-center gap-2 text-sm">
 						<CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-						<span>Connected to Garmin. A catch-up sync has started.</span>
+						<span>Connected to Garmin.</span>
 					</p>
 					<button type="button" className={buttonClass} onClick={onClose}>
 						Close

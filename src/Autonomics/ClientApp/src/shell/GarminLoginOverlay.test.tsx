@@ -49,7 +49,7 @@ describe("GarminLoginOverlay", () => {
 		await user.type(await screen.findByLabelText("MFA code"), "123456");
 		await user.click(screen.getByRole("button", { name: "Verify" }));
 
-		expect(await screen.findByText("Connected to Garmin. A catch-up sync has started.")).toBeInTheDocument();
+		expect(await screen.findByText("Connected to Garmin.")).toBeInTheDocument();
 		expect(postedTo(fetchMock, LOGIN)).toEqual([{ password: PASSWORD }]);
 		expect(postedTo(fetchMock, MFA)).toEqual([{ challengeId: CHALLENGE, code: "123456" }]);
 		const keys = invalidate.mock.calls.map((call) => JSON.stringify(call[0]?.queryKey));
@@ -141,7 +141,7 @@ describe("GarminLoginOverlay", () => {
 		await logIn(user);
 		await user.type(await screen.findByLabelText("MFA code"), "654321");
 		await user.click(screen.getByRole("button", { name: "Verify" }));
-		await screen.findByText("Connected to Garmin. A catch-up sync has started.");
+		await screen.findByText("Connected to Garmin.");
 
 		expect(postedTo(fetchMock, LOGIN)).toEqual([{ password: PASSWORD }]);
 		const stored = Array.from({ length: localStorage.length }, (_, index) => `${localStorage.key(index)}=${localStorage.getItem(localStorage.key(index) ?? "")}`).join("\n");

@@ -58,7 +58,8 @@ describe("GarminLoginPanel", () => {
 	it("confirms the connection and closes", async () => {
 		const props = renderPanel({ step: "connected" });
 
-		expect(screen.getByText("Connected to Garmin. A catch-up sync has started.")).toBeInTheDocument();
+		expect(screen.getByText("Connected to Garmin.")).toBeInTheDocument();
+		expect(screen.queryByText(/catch-up/)).not.toBeInTheDocument();
 		expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
 		await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
 		expect(props.onClose).toHaveBeenCalledTimes(1);
