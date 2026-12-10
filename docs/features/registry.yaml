@@ -224,7 +224,7 @@ tasks:
   status: ready
   depends_on: [M0.7, M0.9, M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19, M1.23, M1.24, M2.15, M1.27, M2.19,
     M1.28, M1.29, M1.30, M2.20, M2.21, M0.24, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42, M1.46, M1.47,
-    M1.48]
+    M1.48, M1.49]
   notes: 'Needs the user''s go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
     db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/. [2026-12-09 blocked]
     Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the machine
@@ -249,7 +249,8 @@ tasks:
     depends] added M1.42, M1.46, M1.47; removed - [2026-12-10 depends] added M1.48; removed - [2026-12-10 note] [2026-12-10]
     The user deployed main to production (with M1.33) and uploaded the latest FitIndex export there; it was validated
     and seeded, and the Body page shows readings through Dec 10. The upload ran the body projection with the new code.
-    M0.11 still runs the full body reprocess and its comparisons, against the baseline it takes from production.'
+    M0.11 still runs the full body reprocess and its comparisons, against the baseline it takes from production. [2026-12-10
+    depends] added M1.49; removed -'
   batch: B001
 - id: M1.1
   milestone: M1
