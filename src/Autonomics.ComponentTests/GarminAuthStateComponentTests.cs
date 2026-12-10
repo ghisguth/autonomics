@@ -1,5 +1,6 @@
 using Autonomics.Garmin;
 using Autonomics.Garmin.Auth;
+using Autonomics.Garmin.Connect;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -109,6 +110,22 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 		// Assert
 		second.ShouldBeSameAs(first);
 		first.ShouldBeOfType<GarminAuthClient>();
+	}
+
+	[Fact]
+	public async Task ConnectClientShouldBeOneInstanceAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+
+		// Act
+		var first = factory.Services.GetRequiredService<IGarminConnectClient>();
+		var second = factory.Services.GetRequiredService<IGarminConnectClient>();
+
+		// Assert
+		second.ShouldBeSameAs(first);
+		first.ShouldBeOfType<GarminConnectClient>();
 	}
 
 	[Fact]

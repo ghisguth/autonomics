@@ -1,4 +1,5 @@
 using Autonomics.Garmin.Auth;
+using Autonomics.Garmin.Connect;
 using Autonomics.Projections;
 using Autonomics.ReadModels;
 using Autonomics.Storage;
@@ -109,6 +110,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IStrengthStore>();
 				services.RemoveAll<IGarminAuthStore>();
 				services.RemoveAll<IGarminSession>();
+				services.RemoveAll<IGarminConnectClient>();
 				services.RemoveAll<ThrottleService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
