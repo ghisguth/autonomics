@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 using Npgsql;
 
@@ -12,20 +13,23 @@ using NpgsqlTypes;
 
 namespace Autonomics.Storage;
 
-/// <summary>Npgsql implementation of <see cref="IGarminRawStore"/>: every statement sets <c>source</c> to <see cref="Source"/> and takes <c>fetched_at</c> from the clock.</summary>
+/// <summary>
+/// Npgsql implementation of <see cref="IGarminRawStore"/>: every statement sets <c>source</c> to the configured <see cref="SyncSourceOptions.Source"/> and takes
+/// <c>fetched_at</c> from the clock. With <c>mock</c>, every <c>DO UPDATE</c> carries a <c>WHERE</c> that lets it touch only a row that is itself <c>mock</c>, so a
+/// mock payload never replaces an archive or sync row (decided in the statement, never by a read before it, which would race with the seeder).
+/// </summary>
 public sealed class GarminRawStore : IGarminRawStore
 {
-	/// <summary>The <c>source</c> of every row this store writes.</summary>
-	public const string Source = "sync";
-
 	private const string UpsertDailySql = """
 		INSERT INTO garmin_daily_raw (date, endpoint, payload, fetched_at, source) VALUES (@date, @endpoint, @payload, @now, @source)
 		ON CONFLICT (date, endpoint) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at, source = EXCLUDED.source
+		WHERE @source <> 'mock' OR garmin_daily_raw.source = 'mock'
 		""";
 
 	private const string UpsertProfileSql = """
 		INSERT INTO garmin_profile_raw (kind, payload, fetched_at, source) VALUES (@kind, @payload, @now, @source)
 		ON CONFLICT (kind) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at, source = EXCLUDED.source
+		WHERE @source <> 'mock' OR garmin_profile_raw.source = 'mock'
 		""";
 
 	private const string InsertActivitySql = """
@@ -36,20 +40,24 @@ public sealed class GarminRawStore : IGarminRawStore
 	private const string UpdateActivitySql = """
 		UPDATE garmin_activity_raw AS r SET meta = @meta, start_time_local = @start, fetched_at = @now, source = @source
 		FROM (SELECT activity_id, start_time_local FROM garmin_activity_raw WHERE activity_id = @id) AS old
-		WHERE r.activity_id = old.activity_id AND r.meta IS DISTINCT FROM @meta
+		WHERE r.activity_id = old.activity_id AND r.meta IS DISTINCT FROM @meta AND (@source <> 'mock' OR r.source = 'mock')
 		RETURNING old.start_time_local
 		""";
 
 	private readonly NpgsqlDataSource _dataSource;
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly TimeProvider _timeProvider;
+	private readonly string _source;
 
 	/// <summary>Initializes a new instance of the <see cref="GarminRawStore"/> class.</summary>
 	/// <param name="dataSource">The main database.</param>
 	/// <param name="contextFactory">Creates contexts over the same database, for the reads.</param>
 	/// <param name="timeProvider">The clock.</param>
-	public GarminRawStore(NpgsqlDataSource dataSource, IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider)
+	/// <param name="source">The source every written row carries.</param>
+	public GarminRawStore(NpgsqlDataSource dataSource, IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider, IOptions<SyncSourceOptions> source)
 	{
+		ArgumentNullException.ThrowIfNull(source);
+		_source = source.Value.Source;
 		_dataSource = dataSource;
 		_contextFactory = contextFactory;
 		_timeProvider = timeProvider;
@@ -63,24 +71,24 @@ public sealed class GarminRawStore : IGarminRawStore
 	}
 
 	/// <inheritdoc />
-	public async Task UpsertDailyAsync(DateOnly day, string endpoint, string payload, CancellationToken cancellationToken)
+	public async Task<bool> UpsertDailyAsync(DateOnly day, string endpoint, string payload, CancellationToken cancellationToken)
 	{
 		await using var command = _dataSource.CreateCommand(UpsertDailySql);
 		command.Parameters.Add(new NpgsqlParameter<DateOnly>("date", day));
 		command.Parameters.Add(new NpgsqlParameter<string>("endpoint", endpoint));
 		command.Parameters.Add(new NpgsqlParameter<string>("payload", payload) { NpgsqlDbType = NpgsqlDbType.Jsonb });
 		AddCommon(command);
-		await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+		return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
 	}
 
 	/// <inheritdoc />
-	public async Task UpsertProfileAsync(string kind, string payload, CancellationToken cancellationToken)
+	public async Task<bool> UpsertProfileAsync(string kind, string payload, CancellationToken cancellationToken)
 	{
 		await using var command = _dataSource.CreateCommand(UpsertProfileSql);
 		command.Parameters.Add(new NpgsqlParameter<string>("kind", kind));
 		command.Parameters.Add(new NpgsqlParameter<string>("payload", payload) { NpgsqlDbType = NpgsqlDbType.Jsonb });
 		AddCommon(command);
-		await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+		return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
 	}
 
 	/// <inheritdoc />
@@ -127,6 +135,6 @@ public sealed class GarminRawStore : IGarminRawStore
 	private void AddCommon(NpgsqlCommand command)
 	{
 		command.Parameters.Add(new NpgsqlParameter<DateTimeOffset>("now", _timeProvider.GetUtcNow()));
-		command.Parameters.Add(new NpgsqlParameter<string>("source", Source));
+		command.Parameters.Add(new NpgsqlParameter<string>("source", _source));
 	}
 }

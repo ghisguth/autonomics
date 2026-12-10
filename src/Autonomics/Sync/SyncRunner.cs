@@ -278,9 +278,12 @@ internal sealed class SyncRunner
 								counts.Empty++;
 								break;
 							case PayloadShape.Content:
-								await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false);
-								counts.Stored++;
-								_state.DailyDays.Add(day);
+								if (await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false))
+								{
+									counts.Stored++;
+									_state.DailyDays.Add(day);
+								}
+
 								break;
 							case PayloadShape.Invalid:
 								counts.Failed++;
@@ -321,8 +324,11 @@ internal sealed class SyncRunner
 			switch (await _session.GetProfileAsync(kind, cancellationToken).ConfigureAwait(false))
 			{
 				case GarminFetched<string> fetched when Classify(fetched.Value) != PayloadShape.Invalid:
-					await _raw.UpsertProfileAsync(kind, fetched.Value, cancellationToken).ConfigureAwait(false);
-					counts.Stored++;
+					if (await _raw.UpsertProfileAsync(kind, fetched.Value, cancellationToken).ConfigureAwait(false))
+					{
+						counts.Stored++;
+					}
+
 					break;
 				case GarminFetched<string>:
 					counts.Failed++;

@@ -8,6 +8,7 @@ using Autonomics.Storage;
 using Autonomics.Sync;
 using Autonomics.Testing;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,8 +54,8 @@ internal sealed class SyncHarness : IAsyncDisposable
 
 	public ISyncService Sync => Services.GetRequiredService<ISyncService>();
 
-	/// <summary>Creates the harness; the main database holds the 2026-12-06 archive day (66 steps) unless <paramref name="seedArchiveDay"/> is false.</summary>
-	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true)
+	/// <summary>Creates the harness; the main database holds the 2026-12-06 archive day (66 steps) unless <paramref name="seedArchiveDay"/> is false. With <paramref name="mock"/> the app runs in Development with <c>Sync:Source = mock</c>.</summary>
+	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true, bool mock = false)
 	{
 		ArgumentNullException.ThrowIfNull(postgres);
 		var connection = await postgres.CreateDatabaseAsync();
@@ -66,6 +67,12 @@ internal sealed class SyncHarness : IAsyncDisposable
 		var factory = inner.WithWebHostBuilder(builder =>
 		{
 			builder.UseSetting("Sync:RequestDelay", requestDelay);
+			if (mock)
+			{
+				builder.UseEnvironment("Development");
+				builder.UseSetting("Sync:Source", "mock");
+			}
+
 			builder.UseSetting("Logging:LogLevel:Autonomics.Sync", "Information");
 			builder.ConfigureTestServices(services =>
 			{

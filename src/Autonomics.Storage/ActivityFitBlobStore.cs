@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Autonomics.Storage.Entities;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Autonomics.Storage;
 
@@ -15,12 +16,16 @@ public sealed class ActivityFitBlobStore : IActivityFitBlobStore
 {
 	private readonly IDbContextFactory<BlobDbContext> _contextFactory;
 	private readonly TimeProvider _timeProvider;
+	private readonly string _source;
 
 	/// <summary>Initializes a new instance of the <see cref="ActivityFitBlobStore"/> class.</summary>
 	/// <param name="contextFactory">Creates contexts over the blob database.</param>
 	/// <param name="timeProvider">The clock.</param>
-	public ActivityFitBlobStore(IDbContextFactory<BlobDbContext> contextFactory, TimeProvider timeProvider)
+	/// <param name="source">The source every stored blob carries.</param>
+	public ActivityFitBlobStore(IDbContextFactory<BlobDbContext> contextFactory, TimeProvider timeProvider, IOptions<SyncSourceOptions> source)
 	{
+		ArgumentNullException.ThrowIfNull(source);
+		_source = source.Value.Source;
 		_contextFactory = contextFactory;
 		_timeProvider = timeProvider;
 	}
@@ -44,7 +49,7 @@ public sealed class ActivityFitBlobStore : IActivityFitBlobStore
 		}
 
 		var sha256 = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
-		context.ActivityFitBlobs.Add(new ActivityFitBlobEntity { ActivityId = activityId, Sha256 = sha256, ZipBytes = zipBytes, CreatedAt = _timeProvider.GetUtcNow() });
+		context.ActivityFitBlobs.Add(new ActivityFitBlobEntity { ActivityId = activityId, Sha256 = sha256, ZipBytes = zipBytes, CreatedAt = _timeProvider.GetUtcNow(), Source = _source });
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return sha256;
 	}

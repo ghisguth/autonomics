@@ -46,7 +46,7 @@ public interface ISyncRunStore
 	/// <returns>The stored row.</returns>
 	Task<SyncRunDto> AddSkippedRunAsync(SyncTrigger trigger, string? authStatus, string? reason, CancellationToken cancellationToken);
 
-	/// <summary>Reads the newest run that ended <c>succeeded</c> or <c>partial</c>.</summary>
+	/// <summary>Reads the newest run of the configured source (real or mock, never both) that ended <c>succeeded</c> or <c>partial</c>.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>Its start and window end, or <see langword="null"/> when none ever did.</returns>
 	Task<SyncSuccess?> GetLastSuccessAsync(CancellationToken cancellationToken);
@@ -56,7 +56,7 @@ public interface ISyncRunStore
 	/// <returns>The number of rows marked.</returns>
 	Task<int> AbandonRunningAsync(CancellationToken cancellationToken);
 
-	/// <summary>Reads when the newest run that stopped on a rate limit or a block finished.</summary>
+	/// <summary>Reads when the newest run of the configured source that stopped on a rate limit or a block finished.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The finish time, or <see langword="null"/> when no run stopped that way.</returns>
 	Task<DateTimeOffset?> GetLastStopAsync(CancellationToken cancellationToken);

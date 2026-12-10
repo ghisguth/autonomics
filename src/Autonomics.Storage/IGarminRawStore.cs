@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace Autonomics.Storage;
 
-/// <summary>Writes the Garmin raw landing tables for the sync (docs/architecture/DATA-MODEL.md §2): one place owns the <c>source</c> value and the conflict rule.</summary>
+/// <summary>Writes the Garmin raw landing tables for the sync (docs/architecture/DATA-MODEL.md §2): one place owns the <c>source</c> value and the conflict rule: a mock sync updates only rows that are themselves mock.</summary>
 public interface IGarminRawStore
 {
 	/// <summary>Gets the newest <c>garmin_daily_raw.date</c>.</summary>
@@ -18,15 +18,15 @@ public interface IGarminRawStore
 	/// <param name="endpoint">The daily key.</param>
 	/// <param name="payload">The JSON text, verbatim.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>A task that completes when the row is stored.</returns>
-	Task UpsertDailyAsync(DateOnly day, string endpoint, string payload, CancellationToken cancellationToken);
+	/// <returns><see langword="true"/> when a row was written; <see langword="false"/> when the guard of a mock sync left an archive or sync row alone.</returns>
+	Task<bool> UpsertDailyAsync(DateOnly day, string endpoint, string payload, CancellationToken cancellationToken);
 
 	/// <summary>Inserts or replaces one profile snapshot and bumps its <c>fetched_at</c>.</summary>
 	/// <param name="kind">The profile kind.</param>
 	/// <param name="payload">The JSON text, verbatim.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>A task that completes when the row is stored.</returns>
-	Task UpsertProfileAsync(string kind, string payload, CancellationToken cancellationToken);
+	/// <returns><see langword="true"/> when a row was written; <see langword="false"/> when the guard of a mock sync left an archive or sync row alone.</returns>
+	Task<bool> UpsertProfileAsync(string kind, string payload, CancellationToken cancellationToken);
 
 	/// <summary>Tells whether any activity row exists.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>

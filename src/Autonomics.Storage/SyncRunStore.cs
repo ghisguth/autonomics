@@ -8,6 +8,7 @@ using Autonomics.Models;
 using Autonomics.Storage.Entities;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Autonomics.Storage;
 
@@ -25,12 +26,16 @@ public sealed class SyncRunStore : ISyncRunStore
 
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly TimeProvider _timeProvider;
+	private readonly string _source;
 
 	/// <summary>Initializes a new instance of the <see cref="SyncRunStore"/> class.</summary>
 	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
 	/// <param name="timeProvider">The clock.</param>
-	public SyncRunStore(IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider)
+	/// <param name="source">The source every run is recorded with, and the only one the cursor and the cool-down read.</param>
+	public SyncRunStore(IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider, IOptions<SyncSourceOptions> source)
 	{
+		ArgumentNullException.ThrowIfNull(source);
+		_source = source.Value.Source;
 		_contextFactory = contextFactory;
 		_timeProvider = timeProvider;
 	}
@@ -45,6 +50,7 @@ public sealed class SyncRunStore : ISyncRunStore
 			Status = WireValues.ToText(SyncRunStatus.Stub),
 			StartedAt = now,
 			FinishedAt = now,
+			Source = _source,
 		};
 
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -78,6 +84,7 @@ public sealed class SyncRunStore : ISyncRunStore
 			AuthStatus = authStatus,
 			WindowFrom = windowFrom,
 			WindowTo = windowTo,
+			Source = _source,
 		};
 
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -116,6 +123,7 @@ public sealed class SyncRunStore : ISyncRunStore
 			FinishedAt = now,
 			AuthStatus = authStatus,
 			Error = reason,
+			Source = _source,
 		};
 
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -132,7 +140,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var row = await context.SyncRuns
 			.AsNoTracking()
-			.Where(e => (e.Status == succeeded || e.Status == partial) && e.WindowTo != null)
+			.Where(e => e.Source == _source && (e.Status == succeeded || e.Status == partial) && e.WindowTo != null)
 			.OrderByDescending(e => e.Id)
 			.Select(e => new { e.StartedAt, e.WindowTo })
 			.FirstOrDefaultAsync(cancellationToken)
@@ -166,7 +174,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		return await context.SyncRuns
 			.AsNoTracking()
-			.Where(e => e.Status == failed && e.FinishedAt != null && e.Error != null && (e.Error.StartsWith(RateLimitedError) || e.Error.StartsWith(BlockedError)))
+			.Where(e => e.Source == _source && e.Status == failed && e.FinishedAt != null && e.Error != null && (e.Error.StartsWith(RateLimitedError) || e.Error.StartsWith(BlockedError)))
 			.OrderByDescending(e => e.FinishedAt)
 			.Select(e => e.FinishedAt)
 			.FirstOrDefaultAsync(cancellationToken)

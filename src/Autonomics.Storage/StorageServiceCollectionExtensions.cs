@@ -54,6 +54,8 @@ public static class StorageServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
+		ArgumentNullException.ThrowIfNull(configuration);
+		services.AddOptions<SyncSourceOptions>().Bind(configuration.GetSection(SyncSourceOptions.Section));
 		var main = ResolveConnectionString(configuration, MainConnectionName, "AUTONOMICS_POSTGRES");
 		var blobs = ResolveConnectionString(configuration, BlobsConnectionName, "AUTONOMICS_POSTGRES_BLOBS");
 
