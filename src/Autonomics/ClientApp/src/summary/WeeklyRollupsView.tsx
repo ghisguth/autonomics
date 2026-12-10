@@ -96,7 +96,7 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 						</tr>
 					</thead>
 					<tbody>
-						{weeks.map((week) => (
+						{[...weeks].reverse().map((week) => (
 							<Row key={week.weekStart} week={week} zebra={zebra} />
 						))}
 					</tbody>

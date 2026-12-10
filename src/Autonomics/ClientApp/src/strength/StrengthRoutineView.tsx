@@ -43,7 +43,7 @@ function SessionTable({ routine }: { routine: StrengthRoutineDto }) {
 					</tr>
 				</thead>
 				<tbody>
-					{routine.sessions.map((session) => (
+					{[...routine.sessions].reverse().map((session) => (
 						<tr key={session.activityId} className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 							<td className="px-3 py-2 text-left whitespace-nowrap">{formatShortDay(session.date)}</td>
 							{[
@@ -141,6 +141,7 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 	}
 
 	const labels = columnLabels(routine.sessions);
+	const newestFirst = [...routine.sessions].reverse();
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
 			<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
@@ -149,14 +150,14 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 						<th scope="col" className={`${th} left-0 z-10 text-left`}>
 							Exercise
 						</th>
-						{routine.sessions.map((session) => (
+						<th scope="col" className={`${th} text-right`}>
+							Δ kg
+						</th>
+						{newestFirst.map((session) => (
 							<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
 								{labels.get(session.activityId)}
 							</th>
 						))}
-						<th scope="col" className={`${th} text-right`}>
-							Δ kg
-						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -165,10 +166,10 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 							<th scope="row" className="bg-surface sticky left-0 px-3 py-2 text-left font-normal whitespace-nowrap">
 								{exercise.exercise}
 							</th>
-							{routine.sessions.map((session) => (
+							<DeltaCell exercise={exercise} />
+							{newestFirst.map((session) => (
 								<MatrixCell key={session.activityId} cell={exercise.cells.find((cell) => cell.activityId === session.activityId)} />
 							))}
-							<DeltaCell exercise={exercise} />
 						</tr>
 					))}
 				</tbody>

@@ -13,12 +13,12 @@ const cells = (row: HTMLElement) =>
 describe("WeeklyRollupsView", () => {
 	beforeEach(() => vi.stubGlobal("ResizeObserver", undefined));
 
-	it("lists the weeks in the order given, the clipped first week with its days", () => {
+	it("lists the newest week first, the clipped first week with its days last", () => {
 		render(<WeeklyRollupsView weeks={weeks} />);
 
 		const body = rows().slice(1);
-		expect(body.map((row) => cells(row)[0])).toEqual(["2026-08-10 clipped Aug 14–16 · 3d", "2026-08-17", "2026-08-24"]);
-		expect(cells(body[0])).toEqual(["2026-08-10 clipped Aug 14–16 · 3d", "50.0", "47.2", "53.0", "80.5 total 43h 00m", "63.0", "28.0", "14.3 km 2 runs", "1", "0 m 0 swims", "310.5", "80.6 kg"]);
+		expect(body.map((row) => cells(row)[0])).toEqual(["2026-08-24", "2026-08-17", "2026-08-10 clipped Aug 14–16 · 3d"]);
+		expect(cells(body[2])).toEqual(["2026-08-10 clipped Aug 14–16 · 3d", "50.0", "47.2", "53.0", "80.5 total 43h 00m", "63.0", "28.0", "14.3 km 2 runs", "1", "0 m 0 swims", "310.5", "80.6 kg"]);
 	});
 
 	it("shows a dash for a week with no wellness and a real 0.0 km for a rest week", () => {

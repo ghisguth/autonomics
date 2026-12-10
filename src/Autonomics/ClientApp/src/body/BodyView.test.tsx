@@ -28,6 +28,14 @@ describe("BodyView", () => {
 		expect(within(table).getByText(/07:05/)).toBeInTheDocument();
 	});
 
+	it("lists the newest day first", () => {
+		renderView();
+
+		const rows = within(screen.getByRole("table", { name: "Daily body measurements" })).getAllByRole("row");
+		expect(rows[1]).toHaveTextContent("80.8");
+		expect(rows[2]).toHaveTextContent("81.2");
+	});
+
 	it("plots every reading of the day in the Weight chart", () => {
 		renderView();
 

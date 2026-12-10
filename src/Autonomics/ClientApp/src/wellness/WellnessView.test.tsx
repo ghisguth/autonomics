@@ -27,6 +27,13 @@ describe("WellnessView", () => {
 		expect(within(screen.getByRole("table", { name: "Sleep duration" })).getByText("7.5")).toBeInTheDocument();
 	});
 
+	it("lists the newest day first", () => {
+		renderView("sleep");
+
+		const rows = within(screen.getByRole("table", { name: "Daily wellness" })).getAllByRole("row");
+		expect(rows[1]).toHaveTextContent("Nov 12");
+	});
+
 	it("reports the chosen tab", async () => {
 		const onFamilyChange = vi.fn();
 		render(<WellnessView family="vo2" onFamilyChange={onFamilyChange} data={wellnessResponse([])} />);
@@ -108,11 +115,12 @@ describe("WellnessView", () => {
 		const phases = screen.getByRole("table", { name: "VO2 phases" });
 		const rows = within(phases).getAllByRole("row");
 		expect(rows).toHaveLength(3);
-		expect(within(rows[1]).getByText("Improvement")).toBeInTheDocument();
-		expect(within(rows[1]).getByText("Tue, Oct 20")).toBeInTheDocument();
-		expect(within(rows[1]).getByText("+1.0")).toBeInTheDocument();
-		expect(within(rows[2]).getByText("-0.4")).toBeInTheDocument();
-		expect(within(rows[1]).getByText("—")).toHaveAttribute("title", "No data in this range");
+		expect(within(rows[2]).getByText("Improvement")).toBeInTheDocument();
+		expect(within(rows[2]).getByText("Tue, Oct 20")).toBeInTheDocument();
+		expect(within(rows[2]).getByText("+1.0")).toBeInTheDocument();
+		expect(within(rows[1]).getByText("Decline")).toBeInTheDocument();
+		expect(within(rows[1]).getByText("-0.4")).toBeInTheDocument();
+		expect(within(rows[2]).getByText("—")).toHaveAttribute("title", "No data in this range");
 	});
 
 	it("draws the measured VO2 days as points and the rolling mean as a line", () => {

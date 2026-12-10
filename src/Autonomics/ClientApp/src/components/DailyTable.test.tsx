@@ -32,6 +32,16 @@ describe("DailyTable", () => {
 		expect(body[1]).toHaveClass("even:bg-surface-muted");
 	});
 
+	it("lists the rows newest first and leaves the given array alone", () => {
+		const input = rows(3);
+		const { rerender } = render(<DailyTable label="Daily" columns={columns} rows={input} rowKey={rowKey} />);
+		rerender(<DailyTable label="Daily" columns={columns} rows={input} rowKey={rowKey} />);
+
+		const body = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+		expect(body.map((row) => within(row).getAllByRole("cell")[0].textContent)).toEqual(["2026-08-03", "2026-08-02", "2026-08-01"]);
+		expect(input.map((row) => row.date)).toEqual(["2026-08-01", "2026-08-02", "2026-08-03"]);
+	});
+
 	it("shows headers, right-aligned numerals and a dash with a tooltip for null", () => {
 		render(<DailyTable label="Daily" columns={columns} rows={rows(2)} rowKey={rowKey} />);
 

@@ -158,6 +158,15 @@ describe("RunGroupView change strip", () => {
 });
 
 describe("RunGroupView session table", () => {
+	it("lists the newest session first without mutating the group", () => {
+		const input = group({ sessions: [session({ activityId: 1, date: "2026-10-01" }), session({ activityId: 2, date: "2026-10-08" })], deltas: null });
+		const { rerender } = render(<RunGroupView group={input} />);
+		rerender(<RunGroupView group={input} />);
+
+		expect(rows().map((row) => cellsOf(row)[0].textContent)).toEqual(["Oct 8", "Oct 1"]);
+		expect(input.sessions.map((s) => s.activityId)).toEqual([1, 2]);
+	});
+
 	it("shows a session in its columns with units and formats", () => {
 		render(<RunGroupView group={group({ sessions: [session({ date: "2026-10-03", workoutRule: "4 x 1 km" })], deltas: null })} />);
 
@@ -176,7 +185,7 @@ describe("RunGroupView session table", () => {
 	it("shows a missing z4Min as a dash with a reason and a real zero as 0.0", () => {
 		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: 0 })], deltas: null })} />);
 
-		const [missing, zero] = rows();
+		const [zero, missing] = rows();
 		expect(within(cellsOf(missing)[8]).getByTitle("Not recorded")).toHaveTextContent("—");
 		expect(cellsOf(zero)[8]).toHaveTextContent("0.0");
 		expect(cellsOf(zero)[8]).not.toHaveTextContent("—");
@@ -185,7 +194,7 @@ describe("RunGroupView session table", () => {
 	it("marks an optical or unknown heart-rate source and not a strap", () => {
 		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, hrSource: "strap" }), session({ activityId: 2, hrSource: "optical" }), session({ activityId: 3, hrSource: "unknown" })], deltas: null })} />);
 
-		const [strap, optical, unknown] = rows();
+		const [unknown, optical, strap] = rows();
 		expect(within(strap).queryByText(/HR/)).not.toBeInTheDocument();
 		expect(within(optical).getByText("optical HR")).toHaveClass("text-caution");
 		expect(within(unknown).getByText("HR source unknown")).toHaveClass("text-caution");
@@ -196,8 +205,8 @@ describe("RunGroupView session table", () => {
 		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, date: "2026-10-03", distanceKm: 5 }), session({ activityId: 2, date: "2026-10-03", distanceKm: 9 })], deltas: null })} />);
 
 		const [a, b] = rows();
-		expect(cellsOf(a)[1]).toHaveTextContent("5.00 km");
-		expect(cellsOf(b)[1]).toHaveTextContent("9.00 km");
+		expect(cellsOf(a)[1]).toHaveTextContent("9.00 km");
+		expect(cellsOf(b)[1]).toHaveTextContent("5.00 km");
 		expect(errors).not.toHaveBeenCalled();
 		errors.mockRestore();
 	});

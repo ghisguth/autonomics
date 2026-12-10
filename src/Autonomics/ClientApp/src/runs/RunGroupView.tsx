@@ -167,7 +167,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 					</tr>
 				</thead>
 				<tbody>
-					{sessions.map((session) => (
+					{[...sessions].reverse().map((session) => (
 						<SessionRow key={session.activityId} session={session} zebra={zebra} />
 					))}
 				</tbody>
