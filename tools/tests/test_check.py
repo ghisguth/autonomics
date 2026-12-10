@@ -709,6 +709,43 @@ class SuiteTest(unittest.TestCase):
         self.assertEqual(names(check.snapshot_findings("t", ("", {}), (" M a", {"a": "1"}), "x")), ["t"])
 
 
+class TreeSnapshotTest(CtxCase):
+    def findings(self, action):
+        """tree-unchanged findings between a snapshot now and one after action()."""
+        first = check.tree_snapshot(self.repo)
+        action()
+        return check.snapshot_findings("tree-unchanged", first, check.tree_snapshot(self.repo), "the tests")
+
+    def test_inert_workflow_files_are_ignored(self):
+        self.write("docs/features/briefs/M9.1.md", "old\n")
+        self.write("docs/features/registry.yaml", "a: 1\n")
+        self.commit("docs: seed")
+        self.write("docs/features/briefs/M9.1.md", "old\nmore\n")
+
+        def touch():
+            self.write("docs/features/briefs/M9.1.md", "changed\n")
+            self.write("docs/features/briefs/M9.2.md", "new\n")
+            self.write("docs/features/registry.yaml", "a: 2\n")
+
+        self.assertEqual(self.findings(touch), [])
+
+    def test_inert_commit_between_snapshots_is_ignored(self):  # passes-at-base: a commit leaves status unchanged
+        def commit():
+            self.write("docs/features/briefs/M9.3.md", "new\n")
+            self.commit("docs: brief")
+
+        self.assertEqual(self.findings(commit), [])
+
+    def test_source_changes_still_fail(self):
+        self.write("src/a.cs", "class A {}\n")
+        self.commit("api: seed")
+
+        def touch():
+            self.write("src/a.cs", "class B {}\n")
+            self.write("src/b.cs", "class C {}\n")
+
+        self.assertEqual(names(self.findings(touch)), ["tree-unchanged"] * 2)
+
 class TestsChangedTest(CtxCase):
     def test_bootstrap_notes_and_full_fails(self):
         self.write("src/Autonomics/A.cs", "class A {}\n")

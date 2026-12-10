@@ -1489,15 +1489,19 @@ def check_python_suite(repo, python):
 
 
 def tree_snapshot(repo):
-    """git status --porcelain plus a content hash of every listed file (status alone misses edits)."""
-    status = git(repo, "status", "--porcelain", "-uall").stdout
+    """git status --porcelain plus a content hash of every listed file (status alone misses edits); inert workflow
+    files are left out, like in dirty_paths."""
+    lines = []
     hashes = {}
-    for line in status.splitlines():
+    for line in git(repo, "status", "--porcelain", "-uall").stdout.splitlines():
         path = line[3:].split(" -> ")[-1].strip('"')
+        if is_inert(path):
+            continue
+        lines.append(line)
         data = read_bytes(os.path.join(repo, path))
         if data is not None:
             hashes[path] = hashlib.sha1(data).hexdigest()
-    return status, hashes
+    return "\n".join(lines), hashes
 
 
 def snapshot_findings(name, before, after, what):
