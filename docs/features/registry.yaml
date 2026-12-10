@@ -2411,3 +2411,13 @@ tasks:
   notes: 'B001 review finding from docs/features/reports/M1.33.md (Found, not fixed): src/Autonomics/Controllers/FitIndexController.cs:98-107
     catches FitIndexCsvException but lets ProjectionIntegrityException escape unhandled when a stored historical file
     with no span fails to parse during upload. Map it to a ProblemDetails response consistent with ReprocessController.'
+- id: M2.22
+  milestone: M2
+  title: 'GarminConnectSession.OpenAsync: preserve refresh 429/block stop so open-time forced refresh starts cool-down'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B001 review finding from docs/features/reports/M2.20.md (Found, not fixed): src/Autonomics.Garmin/Connect/GarminConnectSession.cs:51-57
+    drops Stopped.Refresh when a 401 on the opening social-profile call triggers a forced refresh that gets 429 or a Cloudflare
+    block, recording Unauthorized at open with no 30-minute cool-down (documented as a known gap in GARMIN.md s4).'
