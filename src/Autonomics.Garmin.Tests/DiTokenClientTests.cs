@@ -18,7 +18,8 @@ public sealed class DiTokenClientTests
 	{
 		// Arrange
 		var access = Jwts.Make("GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2", 1000, 1000 + 3600);
-		using var stub = new StubHandler().Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{access}\",\"refresh_token\":\"REFRESH-SENTINEL\",\"expires_in\":3600}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{access}\",\"refresh_token\":\"REFRESH-SENTINEL\",\"expires_in\":3600}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -51,7 +52,8 @@ public sealed class DiTokenClientTests
 	public async Task ExchangeShouldMoveToTheNextClientIdOnA400Async()
 	{
 		// Arrange
-		using var stub = new StubHandler()
+		using var stub = new StubHandler();
+		stub
 			.Enqueue(TokenUrl, 400, "{\"error\":\"invalid_client\"}")
 			.Enqueue(TokenUrl, 400, "{}")
 			.Enqueue(TokenUrl, 200, "{\"access_token\":\"opaque-access\"}");
@@ -78,7 +80,8 @@ public sealed class DiTokenClientTests
 	public async Task ExchangeShouldStopOnA429Async()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(TokenUrl, 400, "{}").Enqueue(TokenUrl, 429, "{}");
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 400, "{}").Enqueue(TokenUrl, 429, "{}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -176,7 +179,8 @@ public sealed class DiTokenClientTests
 	{
 		// Arrange
 		var fresh = Jwts.Make("GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4", 5000, 5000 + 7200);
-		using var stub = new StubHandler().Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{fresh}\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{fresh}\"}}");
 		using var client = new HttpClient(stub);
 		var tokens = new GarminTokenSet("old-access", "OLD-REFRESH", "GARMIN_CONNECT_MOBILE_ANDROID_DI", DateTimeOffset.UnixEpoch);
 
@@ -202,7 +206,8 @@ public sealed class DiTokenClientTests
 	public async Task RefreshShouldRotateTheRefreshTokenWhenOneComesBackAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(TokenUrl, 200, "{\"access_token\":\"a\",\"refresh_token\":\"NEW\"}");
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 200, "{\"access_token\":\"a\",\"refresh_token\":\"NEW\"}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -217,7 +222,8 @@ public sealed class DiTokenClientTests
 	public async Task RefreshShouldBeRejectedOn401Async()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(TokenUrl, 401, "{\"error\":\"invalid_grant\"}");
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 401, "{\"error\":\"invalid_grant\"}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -232,7 +238,8 @@ public sealed class DiTokenClientTests
 	public async Task ConnectCheckShouldSendBearerAndAcceptAJsonObjectAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", 200, "{\"displayName\":\"NAME-SENTINEL\"}");
+		using var stub = new StubHandler();
+		stub.Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", 200, "{\"displayName\":\"NAME-SENTINEL\"}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -258,7 +265,8 @@ public sealed class DiTokenClientTests
 	public async Task ConnectCheckShouldMapFailuresAsync(int status, string body, string contentType, StepOutcome expected)
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", status, body, contentType);
+		using var stub = new StubHandler();
+		stub.Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", status, body, contentType);
 		using var client = new HttpClient(stub);
 
 		// Act

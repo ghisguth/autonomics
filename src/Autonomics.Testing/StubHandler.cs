@@ -15,12 +15,12 @@ public sealed class StubHandler : HttpMessageHandler
 	/// <summary>How many times this handler was disposed (a session that was parked must be disposed exactly once).</summary>
 	public int DisposeCount { get; private set; }
 
-	public StubHandler Enqueue(string url, int status, string body, string contentType = "application/json", params (string Name, string Value)[] headers)
+	public StubHandler Enqueue(string endpoint, int status, string body, string contentType = "application/json", params (string Name, string Value)[] headers)
 	{
-		if (!_routes.TryGetValue(url, out var queue))
+		if (!_routes.TryGetValue(endpoint, out var queue))
 		{
 			queue = new Queue<Func<HttpResponseMessage>>();
-			_routes[url] = queue;
+			_routes[endpoint] = queue;
 		}
 
 		queue.Enqueue(() =>
@@ -40,14 +40,14 @@ public sealed class StubHandler : HttpMessageHandler
 	}
 
 	/// <summary>Queues a transport failure (as a dropped connection or a timeout would raise).</summary>
-	/// <param name="url">The URL without its query.</param>
+	/// <param name="endpoint">The URL without its query.</param>
 	/// <returns>This stub.</returns>
-	public StubHandler EnqueueTransportFailure(string url)
+	public StubHandler EnqueueTransportFailure(string endpoint)
 	{
-		if (!_routes.TryGetValue(url, out var queue))
+		if (!_routes.TryGetValue(endpoint, out var queue))
 		{
 			queue = new Queue<Func<HttpResponseMessage>>();
-			_routes[url] = queue;
+			_routes[endpoint] = queue;
 		}
 
 		queue.Enqueue(() => throw new HttpRequestException("connection dropped"));

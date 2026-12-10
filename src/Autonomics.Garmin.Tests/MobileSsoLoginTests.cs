@@ -18,7 +18,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldPostTheIosMobileRequestAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"SUCCESSFUL\"},\"serviceTicketId\":\"ST-TICKET\"}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"SUCCESSFUL\"},\"serviceTicketId\":\"ST-TICKET\"}");
 		using var client = new HttpClient(stub);
 		var login = new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider());
 
@@ -47,7 +48,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportMfaWithTheLastMethodAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"sms\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"sms\"}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -63,7 +65,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldDefaultTheMfaMethodToEmailAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -77,7 +80,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportInvalidCredentialsAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"INVALID_USERNAME_PASSWORD\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"INVALID_USERNAME_PASSWORD\"}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -92,7 +96,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportHttp429AsRateLimitedAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 429, "{}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 429, "{}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -107,7 +112,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportAJson429AsRateLimitedAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"error\":{\"status-code\":\"429\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"error\":{\"status-code\":\"429\"}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -121,7 +127,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportAnHtmlChallengeAsBlockedAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 403, "<html><head><title>Just a moment...</title></head><body>BODY-MARKER</body></html>", "text/html", ("cf-mitigated", "challenge"), ("server", "cloudflare"));
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 403, "<html><head><title>Just a moment...</title></head><body>BODY-MARKER</body></html>", "text/html", ("cf-mitigated", "challenge"), ("server", "cloudflare"));
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -140,7 +147,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportACloudflareMitigatedJsonResponseAsBlockedAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 403, "{}", "application/json", ("cf-mitigated", "challenge"));
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 403, "{}", "application/json", ("cf-mitigated", "challenge"));
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -154,7 +162,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReplaceAnOddServerHeaderWithOtherAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 429, "{}", "application/json", ("server", new string('x', 41)));
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 429, "{}", "application/json", ("server", new string('x', 41)));
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -168,7 +177,8 @@ public sealed class MobileSsoLoginTests
 	public async Task LoginShouldReportAnUnknownJsonTypeAsUnexpectedAndPrintOnlyASafeResultAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"not a code, dev@example.com\"}}");
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"not a code, dev@example.com\"}}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -183,7 +193,8 @@ public sealed class MobileSsoLoginTests
 	public async Task VerifyMfaShouldPostTheCodeThroughTheSameClientAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler()
+		using var stub = new StubHandler();
+		stub
 			.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"email\"}}")
 			.Enqueue(MfaUrl, 200, "{\"responseStatus\":{\"type\":\"SUCCESSFUL\"},\"serviceTicketId\":\"ST-MFA\"}");
 		using var client = new HttpClient(stub);

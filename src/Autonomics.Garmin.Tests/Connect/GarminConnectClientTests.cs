@@ -136,7 +136,7 @@ public sealed class GarminConnectClientTests
 		// Assert
 		open.ShouldBeOfType<GarminConnectOpened>();
 		await session.Received(1).GetAccessAsync(Arg.Any<CancellationToken>());
-		stub.Requests.Select(r => r.Url).ShouldBe([SocialProfileUrl]);
+		stub.Requests.Select(r => r.Endpoint).ShouldBe([SocialProfileUrl]);
 	}
 
 	[Fact]
@@ -398,7 +398,7 @@ public sealed class GarminConnectClientTests
 		notProtected.ShouldBeOfType<GarminFetched<string>>();
 		otherKey.ShouldBeOfType<GarminFetched<string>>();
 		fixture.Session.Stopped.ShouldBeNull();
-		stub.Requests.Count(r => r.Url.Contains("dateRange", StringComparison.Ordinal)).ShouldBe(0);
+		stub.Requests.Count(r => r.Endpoint.Contains("dateRange", StringComparison.Ordinal)).ShouldBe(0);
 	}
 
 	[Fact]
@@ -488,7 +488,7 @@ public sealed class GarminConnectClientTests
 		}
 
 		stub.Requests.Count.ShouldBe(2);
-		stub.Requests.ShouldNotContain(r => r.Url.Contains("dateRange", StringComparison.Ordinal));
+		stub.Requests.ShouldNotContain(r => r.Endpoint.Contains("dateRange", StringComparison.Ordinal));
 	}
 
 	[Fact]
@@ -772,7 +772,7 @@ public sealed class GarminConnectClientTests
 
 		// Assert: every sentinel flowed through the client first, so its absence below means something.
 		stub.Requests.ShouldAllBe(r => r.Headers["Authorization"] == "Bearer " + token);
-		stub.Requests[1].Url.ShouldContain(name);
+		stub.Requests[1].Endpoint.ShouldContain(name);
 		stub.Requests[2].Uri.Query.ShouldContain("90000000999");
 		daily.ShouldBeOfType<GarminFetched<string>>().Value.ShouldContain("BODY-SENTINEL");
 		gear.ShouldBeOfType<GarminFetched<string>>().Value.ShouldContain("BODY-SENTINEL");

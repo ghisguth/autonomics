@@ -44,7 +44,7 @@ public sealed class GarminAuthClientTests
 		connected.Tokens.RefreshToken.ShouldBe("REFRESH-SENTINEL");
 		connected.Tokens.ClientId.ShouldBe(ClientId);
 		connected.Tokens.AccessExpiresAt.ShouldBe(DateTimeOffset.FromUnixTimeSeconds(Exp));
-		rig.Stub.Requests.Select(r => r.Url).ShouldBe([LoginUrl, TokenUrl]);
+		rig.Stub.Requests.Select(r => r.Endpoint).ShouldBe([LoginUrl, TokenUrl]);
 		rig.Stub.Requests[1].Body.ShouldContain("service_ticket=ST-TICKET-SENTINEL");
 		rig.Created.ShouldBe(1);
 		rig.Stub.DisposeCount.ShouldBe(1);
@@ -147,7 +147,7 @@ public sealed class GarminAuthClientTests
 		// Assert
 		result.ShouldBeOfType<GarminLoginConnected>().Tokens.RefreshToken.ShouldBe("REFRESH-SENTINEL");
 		rig.Created.ShouldBe(1);
-		rig.Stub.Requests.Select(r => r.Url).ShouldBe([LoginUrl, VerifyUrl, TokenUrl]);
+		rig.Stub.Requests.Select(r => r.Endpoint).ShouldBe([LoginUrl, VerifyUrl, TokenUrl]);
 		var body = JsonNode.Parse(rig.Stub.Requests[1].Body)!.AsObject();
 		body["mfaMethod"]!.GetValue<string>().ShouldBe("email");
 		body["mfaVerificationCode"]!.GetValue<string>().ShouldBe("123456");
