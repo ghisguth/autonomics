@@ -107,9 +107,9 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   round), never a cold one. The stamp reads only the newest `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a
   fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
-  `cancel`, `note`, `depends`, `batch-add`, `batch-remove`, and the make targets); each commits only its own files as
-  `task(<ID>): …` or `batch(<B>): …`. The user's word on scope is the approval: carry it out with these commands. A
-  dependency that is done or cancelled no longer holds a task back.
+  `cancel`, `note`, `retitle`, `depends`, `batch-add`, `batch-remove`, and the make targets); each commits only its own
+  files as `task(<ID>): …` or `batch(<B>): …`. The user's word on scope is the approval: carry it out with these
+  commands. A dependency that is done or cancelled no longer holds a task back.
 - **Stamps** live in `$(git rev-parse --git-path arg)`: `base`, `falsifier-go`, `check-task.pass`, `batch-base`,
   `check-batch.pass`. Workflow files (`docs/features/{briefs,reports,runs,batches}/`, `registry.yaml`) are inert: they
   never make the tree dirty for a gate.

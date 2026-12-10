@@ -63,6 +63,7 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
 | `.venv/bin/python tools/arg.py unblock|note|depends …` | answer a blocked task, append a note, change dependencies |
+| `.venv/bin/python tools/arg.py retitle ID --title … --why …` | a new title (not when done or cancelled); the old one goes to a note |
 | `.venv/bin/python tools/arg.py reject|block|fail|cancel|retier|promote|batch-remove …` | the other transitions |
 
 ## 5. How to start working (for the user)
