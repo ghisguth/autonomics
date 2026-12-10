@@ -106,8 +106,9 @@ describe("ExportMenu", () => {
 		expect(writeText).toHaveBeenCalledWith(report);
 	});
 
-	it("copies through a ClipboardItem that holds the promise of the body, started in the click", async () => {
-		answerReport();
+	it("copies through a ClipboardItem written in the click, before the fetch has answered", async () => {
+		let answer: (response: Response) => void = () => undefined;
+		vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
 		const items: Array<Record<string, Promise<Blob>>> = [];
 		class FakeClipboardItem {
 			constructor(data: Record<string, Promise<Blob>>) {
@@ -116,7 +117,7 @@ describe("ExportMenu", () => {
 		}
 		const write = vi.fn(async (list: FakeClipboardItem[]) => {
 			expect(list).toHaveLength(1);
-			return undefined;
+			await items[0]["text/plain"];
 		});
 		vi.stubGlobal("ClipboardItem", FakeClipboardItem);
 		renderWithProviders(<ExportMenu />, url);
@@ -125,10 +126,12 @@ describe("ExportMenu", () => {
 		stubClipboard({ writeText: vi.fn(), write });
 		await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
 
-		expect(await screen.findByText("Copied as Markdown")).toBeInTheDocument();
+		// The user gesture ends with the click: the write must already be under way while the report is still being fetched.
 		expect(write).toHaveBeenCalledTimes(1);
-		const blob = await items[0]["text/plain"];
-		expect(await readBlob(blob)).toBe(report);
+		expect(screen.queryByText("Copied as Markdown")).not.toBeInTheDocument();
+		answer(new Response(report));
+		expect(await screen.findByText("Copied as Markdown")).toBeInTheDocument();
+		expect(await readBlob(await items[0]["text/plain"])).toBe(report);
 		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
 	});
 

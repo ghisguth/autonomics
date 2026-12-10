@@ -73,13 +73,13 @@ export function ExportMenu() {
 						title="Export as Markdown"
 						className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md sm:h-9 sm:w-9"
 					>
-						<FileDown className="h-4 w-4" aria-hidden />
+						<Download className="h-4 w-4" aria-hidden />
 					</button>
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Portal>
 					<DropdownMenu.Content align="end" sideOffset={4} className="border-hairline bg-surface z-50 min-w-48 rounded-md border p-1 shadow-md">
 						<DropdownMenu.Item className={itemClass} onSelect={() => void download()}>
-							<Download className="h-4 w-4" aria-hidden />
+							<FileDown className="h-4 w-4" aria-hidden />
 							Download Markdown
 						</DropdownMenu.Item>
 						<DropdownMenu.Item className={itemClass} onSelect={() => void copy()}>
