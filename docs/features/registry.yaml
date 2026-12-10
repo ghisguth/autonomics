@@ -2450,12 +2450,15 @@ tasks:
   title: 'GarminConnectSession.OpenAsync: preserve refresh 429/block stop so open-time forced refresh starts cool-down'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B001 review finding from docs/features/reports/M2.20.md (Found, not fixed): src/Autonomics.Garmin/Connect/GarminConnectSession.cs:51-57
     drops Stopped.Refresh when a 401 on the opening social-profile call triggers a forced refresh that gets 429 or a Cloudflare
     block, recording Unauthorized at open with no 30-minute cool-down (documented as a known gap in GARMIN.md s4).'
   batch: B002
+  startedAt: 2026-12-10T14:37-08:00
+  brief: docs/features/briefs/M2.22.md
+  group: M2.22,M2.23
 - id: M3.10
   milestone: M3
   title: 'Restore safety: pg-restore.sh refuses a dump it cannot list before any DROP; make db-restore is locked, guarded
@@ -2509,13 +2512,16 @@ tasks:
   title: GarminBaseUrlsValidator treats a trailing-dot host (sso.garmin.com.) as garmin.com outside Production
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External code review 2026-12-10, verified: src/Autonomics/GarminAuth/GarminBaseUrlsValidator.cs:42-46 compares
     uri.Host as written, so ''https://sso.garmin.com.'' passes the non-Production isolation check. Compare uri.Host.TrimEnd(''.'').
     Red cases in src/Autonomics.Tests/GarminAuth/GarminBaseUrlsValidatorTests.cs for garmin.com. and sso.garmin.com. in
     Development. Pairs with M2.22 as a fix group.'
   batch: B002
+  startedAt: 2026-12-10T14:37-08:00
+  brief: docs/features/briefs/M2.23.md
+  group: M2.22,M2.23
 - id: M4.16
   milestone: M4
   title: FIT blob insert is atomic on activity_id, and sha256 is a plain index, not unique across activities
