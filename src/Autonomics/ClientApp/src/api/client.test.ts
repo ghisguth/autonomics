@@ -7,7 +7,9 @@ import {
 	fetchStatus,
 	fetchStrength,
 	fetchSummary,
+	fetchBody,
 	fetchSyncRuns,
+	fetchWellness,
 	fetchThrottle,
 	fetchThrottleHistory,
 	fetchWeekly,
@@ -161,5 +163,19 @@ describe("api client", () => {
 		expect(describeError(new ApiError(503, "No database is configured.", null, null))).toBe("No database is configured.");
 		expect(describeError(new ApiError(502, null, null, null))).toBe("HTTP 502");
 		expect(describeError(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
+	});
+
+	it("requests wellness with the comma-joined metrics and body with the range", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+
+		await fetchWellness("2026-08-14", "2026-11-18", ["sleepScore", "sleepS"]);
+		await fetchWellness("2026-08-14", "2026-11-18", []);
+		await fetchBody("2026-08-14", "2026-11-18");
+
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+			"/autonomics/api/wellness?from=2026-08-14&to=2026-11-18&metrics=sleepScore%2CsleepS",
+			"/autonomics/api/wellness?from=2026-08-14&to=2026-11-18",
+			"/autonomics/api/body?from=2026-08-14&to=2026-11-18",
+		]);
 	});
 });

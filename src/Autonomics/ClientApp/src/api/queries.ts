@@ -1,5 +1,5 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly } from "./client";
+import { fetchBody, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
 
 /** Query keys are `[resource, ...params]`, so a resource is invalidated by its first element. */
 export const queryKeys = {
@@ -12,6 +12,8 @@ export const queryKeys = {
 	weekly: (from: string, to: string) => ["weekly", from, to] as const,
 	runComparisons: (from: string, to: string) => ["runs", "comparisons", from, to] as const,
 	strength: (from: string, to: string) => ["strength", from, to] as const,
+	wellness: (from: string, to: string, family: string) => ["wellness", from, to, family] as const,
+	body: (from: string, to: string) => ["body", from, to] as const,
 };
 
 /** Resources that a FitIndex upload changes. */
@@ -34,6 +36,10 @@ export const weeklyQuery = (from: string, to: string) => queryOptions({ queryKey
 export const runComparisonsQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.runComparisons(from, to), queryFn: ({ signal }) => fetchRunComparisons(from, to, signal) });
 
 export const strengthQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.strength(from, to), queryFn: ({ signal }) => fetchStrength(from, to, signal) });
+
+export const wellnessQuery = (from: string, to: string, family: string, metrics: readonly string[]) => queryOptions({ queryKey: queryKeys.wellness(from, to, family), queryFn: ({ signal }) => fetchWellness(from, to, metrics, signal) });
+
+export const bodyQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.body(from, to), queryFn: ({ signal }) => fetchBody(from, to, signal) });
 
 /** One client per app (and per test): no refetch on focus; `retry` is off in tests. */
 export function createQueryClient(retry: boolean | number = 1): QueryClient {

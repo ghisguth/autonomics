@@ -1,4 +1,4 @@
-import type { FitIndexUploadResponse, RunComparisonsResponse, SettingsDto, StatusResponse, StrengthResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse } from "./types";
+import type { BodyMeasurementDto, FitIndexUploadResponse, RunComparisonsResponse, SettingsDto, StatusResponse, StrengthResponse, SummaryResponse, SyncRunDto, ThrottleDayDto, WeeklyResponse, WellnessResponse } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
 export function apiUrl(path: string): string {
@@ -135,4 +135,14 @@ export function fetchRunComparisons(from: string, to: string, signal?: AbortSign
 /** Fetches `GET /api/strength?from=&to=`: strength sessions per routine with the exercise matrix, outliers and deltas judged by the API. */
 export function fetchStrength(from: string, to: string, signal?: AbortSignal): Promise<StrengthResponse> {
 	return getJson<StrengthResponse>("strength", { from, to }, signal);
+}
+
+/** Fetches `GET /api/wellness?from=&to=&metrics=`: one row per stored day with only the requested keys filled, plus the VO2 trend when `vo2Max` is requested. */
+export function fetchWellness(from: string, to: string, metrics: readonly string[], signal?: AbortSignal): Promise<WellnessResponse> {
+	return getJson<WellnessResponse>("wellness", { from, to, metrics: metrics.length === 0 ? undefined : metrics.join(",") }, signal);
+}
+
+/** Fetches `GET /api/body?from=&to=`: every scale and tape reading dated in the range, by `measuredLocal`, `kind`, `seq`. */
+export function fetchBody(from: string, to: string, signal?: AbortSignal): Promise<BodyMeasurementDto[]> {
+	return getJson<BodyMeasurementDto[]>("body", { from, to }, signal);
 }
