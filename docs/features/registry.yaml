@@ -2069,7 +2069,7 @@ tasks:
   title: '''Only days with data'' says what it hides: ''Hide N days without data'', shown only when N > 0'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: [M1.38]
   notes: 'Architect, UX review 2026-12-10 (user Q5: is it doing anything?). WellnessView.tsx:93-95 filters table rows
     where every column of the family is null; the charts never change. For Load balance and HRV Garmin fills every day,
@@ -2077,6 +2077,8 @@ tasks:
     0, labelled ''Hide 3 days without data'' (plural helper format/number.ts); default stays on. Vitest: hidden at count
     0, label carries the count, toggling restores the rows. [2026-12-10 depends] added M1.38; removed -'
   batch: B001
+  startedAt: 2026-12-10T10:31-08:00
+  brief: docs/features/briefs/M1.40.md
 - id: M1.41
   milestone: M1
   title: Body empty range names the last reading and offers the FitIndex upload
