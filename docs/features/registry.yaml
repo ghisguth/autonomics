@@ -1727,7 +1727,7 @@ tasks:
     cool-down also after refresh 429/blocks'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. (1) GarminConnectSession.cs:290-293 stops a run only on RateLimited/Blocked
     (or a second 401); SyncRunner.FailCall (:127-134) just counts ServerError/Transport. A Garmin 503 outage or a broken
@@ -1745,6 +1745,12 @@ tasks:
   startedAt: 2026-12-10T08:41-08:00
   brief: docs/features/briefs/M2.20.md
   rejections: {tests: 1}
+  doneAt: 2026-12-10T09:30-08:00
+  report: docs/features/reports/M2.20.md
+  commits: [61f7fb3b, a54102e6, 5fc968cc, 28130ba3, 77610d77, 8e78de89, c4e0d953, cf5492e1, 6ab43c69, afff5eaf, 8db43459,
+    af3a9b73, 1c3eb2d1, c84f4fe5, 482a69d9, db0c6e55, a0f0c5ef, 1e081ad0, 4e265efe, a35c35b0, d14969cc, 693f75b5, b6046cbf,
+    89a39764, d031a212, 459a4f49]
+  falsifierGoSha: '65784869'
 - id: M2.21
   milestone: M2
   title: 'Auth state safety: a login attempt never wipes a Connected token set; a transient decrypt failure never deletes
