@@ -284,6 +284,77 @@ public sealed class GarminSessionServiceTests
 	}
 
 	[Fact]
+	public async Task RefreshRejectedShouldRefreshEvenWhenNotDueAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+
+		// Act
+		var access = await fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
+
+		// Assert
+		access.ShouldBe(new GarminAccess.Granted("access-1"));
+		fixture.Client.RefreshRequests.ShouldBe(1);
+		fixture.Open(fixture.Store.Row.ShouldNotBeNull()).access.ShouldBe("access-1");
+	}
+
+	[Fact]
+	public async Task RefreshRejectedWithAStaleTokenShouldNotRefreshAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+
+		// Act
+		var access = await fixture.Service.RefreshRejectedAsync("some-older-access", TestContext.Current.CancellationToken);
+
+		// Assert
+		access.ShouldBe(new GarminAccess.Granted("access-0"));
+		fixture.Client.RefreshRequests.ShouldBe(0);
+		fixture.Store.Writes.ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task ConcurrentRefreshRejectedShouldRefreshOnceAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+		fixture.Client.RefreshHold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		// Act
+		var first = fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
+		await fixture.Client.RefreshStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+		var second = fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
+		fixture.Client.RefreshHold.SetResult();
+		var results = await Task.WhenAll(first, second);
+
+		// Assert
+		fixture.Client.RefreshRequests.ShouldBe(1);
+		results.ShouldAllBe(r => r.Equals(new GarminAccess.Granted("access-1")));
+	}
+
+	[Fact]
+	public async Task RefreshRejectedThatIsRejectedShouldExpireAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+		fixture.Client.RefreshOverride = new GarminRefreshResult.Rejected(RejectedStep);
+
+		// Act
+		var access = await fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
+
+		// Assert
+		access.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		var row = fixture.Store.Row.ShouldNotBeNull();
+		row.Status.ShouldBe("Expired");
+		row.AccessToken.ShouldBeNull();
+		row.LastError.ShouldBe("Rejected");
+	}
+
+	[Fact]
 	public async Task SecretsShouldNeverReachStateOrLogsAsync()
 	{
 		// Arrange

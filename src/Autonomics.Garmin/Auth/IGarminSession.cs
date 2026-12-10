@@ -28,4 +28,10 @@ public interface IGarminSession
 	/// <param name="cancellationToken">The cancellation token; it never interrupts a refresh that is already on its way to Garmin.</param>
 	/// <returns>Granted with the token, Denied with the status that forbids a sync, or Unavailable for this tick.</returns>
 	Task<GarminAccess> GetAccessAsync(CancellationToken cancellationToken);
+
+	/// <summary>Called after Garmin answered 401 to <paramref name="rejectedAccessToken"/>: returns the stored token when it is already a newer one, otherwise refreshes even when the token is not due.</summary>
+	/// <param name="rejectedAccessToken">The access token Garmin rejected.</param>
+	/// <param name="cancellationToken">The cancellation token; it never interrupts a refresh that is already on its way to Garmin.</param>
+	/// <returns>Granted with the token to retry with, Denied (a rejected refresh stores Expired) or Unavailable for this tick.</returns>
+	Task<GarminAccess> RefreshRejectedAsync(string rejectedAccessToken, CancellationToken cancellationToken);
 }

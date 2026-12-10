@@ -95,41 +95,12 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		return TransitionAsync((_, token) => _client.VerifyMfaAsync(challengeId, code, token), cancellationToken);
 	}
 
-	public async Task<GarminAccess> GetAccessAsync(CancellationToken cancellationToken)
+	public Task<GarminAccess> GetAccessAsync(CancellationToken cancellationToken) => AccessAsync(null, cancellationToken);
+
+	public Task<GarminAccess> RefreshRejectedAsync(string rejectedAccessToken, CancellationToken cancellationToken)
 	{
-		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-		try
-		{
-			if (_pending is not null && !await TrySavePendingAsync().ConfigureAwait(false))
-			{
-				return new GarminAccess.Unavailable(TokenSaveFailed);
-			}
-
-			// Read under the gate: a waiter that queued behind a refresh sees the rotated set and does not refresh again.
-			var row = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
-			var status = EffectiveStatus(row);
-			if (row is null || status != GarminAuthStatus.Connected)
-			{
-				return new GarminAccess.Denied(status);
-			}
-
-			if (!TryOpen(row, out var tokens))
-			{
-				await WriteAsync(GarminAuthStatus.Expired, null, TokensUnreadable).ConfigureAwait(false);
-				return new GarminAccess.Denied(GarminAuthStatus.Expired);
-			}
-
-			if (!tokens.NeedsRefresh(_time.GetUtcNow()))
-			{
-				return new GarminAccess.Granted(tokens.AccessToken);
-			}
-
-			return await RefreshAsync(tokens).ConfigureAwait(false);
-		}
-		finally
-		{
-			_gate.Release();
-		}
+		ArgumentException.ThrowIfNullOrEmpty(rejectedAccessToken);
+		return AccessAsync(rejectedAccessToken, cancellationToken);
 	}
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Garmin refreshed the tokens but saving them failed; the new set is kept in memory and saved first on the next call")]
@@ -205,6 +176,44 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 				default:
 					throw new InvalidOperationException("Unknown login result.");
 			}
+		}
+		finally
+		{
+			_gate.Release();
+		}
+	}
+
+	private async Task<GarminAccess> AccessAsync(string? rejectedAccessToken, CancellationToken cancellationToken)
+	{
+		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			if (_pending is not null && !await TrySavePendingAsync().ConfigureAwait(false))
+			{
+				return new GarminAccess.Unavailable(TokenSaveFailed);
+			}
+
+			// Read under the gate: a waiter that queued behind a refresh sees the rotated set and does not refresh again.
+			var row = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
+			var status = EffectiveStatus(row);
+			if (row is null || status != GarminAuthStatus.Connected)
+			{
+				return new GarminAccess.Denied(status);
+			}
+
+			if (!TryOpen(row, out var tokens))
+			{
+				await WriteAsync(GarminAuthStatus.Expired, null, TokensUnreadable).ConfigureAwait(false);
+				return new GarminAccess.Denied(GarminAuthStatus.Expired);
+			}
+
+			// After a 401 the stored token decides: a newer one than the rejected token is what the caller needs; the same one is refreshed even when it is not due.
+			if (rejectedAccessToken is not null ? tokens.AccessToken != rejectedAccessToken : !tokens.NeedsRefresh(_time.GetUtcNow()))
+			{
+				return new GarminAccess.Granted(tokens.AccessToken);
+			}
+
+			return await RefreshAsync(tokens).ConfigureAwait(false);
 		}
 		finally
 		{
