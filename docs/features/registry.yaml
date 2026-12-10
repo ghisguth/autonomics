@@ -2212,4 +2212,5 @@ tasks:
     same for the tape torso/limb charts if it reads better (implementer decides with a screenshot). (5) A change strip
     above the charts: latest value and change over the range for weight, body fat %, fat-free kg. Proof: vitest per chart
     shape, unit tests for the trend, component test for the new field, screenshots at 1280 and 375 in the report (local
-    only). Next batch, after M1.38''s one-chart-per-row layout.'
+    only). Next batch, after M1.38''s one-chart-per-row layout. [2026-12-10 note] User 2026-12-10: next batch, with M1.43
+    and M1.44 (chart work) and M3.6-M3.8 (visual baselines).'
