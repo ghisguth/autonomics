@@ -174,7 +174,9 @@ Keys use the wire names (camelCase), so a stored value is the API body. A missin
 on read (`{}` is all defaults), and `PUT` stores every section in full: a saved value outlives a later code default.
 
 ### `hr_zone_profiles` — exists
-Versioned and append-only; no profile is seeded, the first one is entered with `POST /api/settings/hr-zones`.
+Versioned; no profile is seeded, the first one is entered with `POST /api/settings/hr-zones`, which takes any date
+no profile has (earlier ones too). A mistyped profile is replaced in place with
+`PUT /api/settings/hr-zones/{valid_from}`. Nothing is deleted.
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `bigserial` | PK |
@@ -186,8 +188,10 @@ Versioned and append-only; no profile is seeded, the first one is entered with `
 
 A CHECK constraint keeps `resting_hr_bpm < max_hr_bpm` and `0 < z1_floor < … < z5_floor <= max_hr_bpm`. An activity uses
 the profile with the greatest `valid_from` on or before its date; before the first one there is no zone. Zone n is
-`[zn_floor, zn+1_floor)`, zone 5 is open-ended and a heart rate below `z1_floor` is in no zone. History is never
-rewritten: a correction is a new profile, then a reprocess.
+`[zn_floor, zn+1_floor)`, zone 5 is open-ended and a heart rate below `z1_floor` is in no zone.
+`activities.zone_profile_id` references `id` with no `ON DELETE`, so a replace is an `UPDATE` that keeps the id (ids
+follow the order of entry, not the dates). A correction is an insert or a replace, then `POST /api/reprocess`
+(`activities`) over `valid_from` to the day before the next profile's `valid_from`, or open-ended for the newest.
 
 Both tables are restored by `make db-seed` from `data/settings/` and written there by `make db-sync` (section 6): the
 database is an emptyDir locally, so a re-initialised cluster gets its zones back without a `POST`.

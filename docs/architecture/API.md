@@ -114,7 +114,8 @@ Without a database the routes answer `503`.
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
-| GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) appends one, never rewrites |
+| GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
+| PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 
 ### Throttle contract (exists)
 - `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in America/Los_Angeles from the server
@@ -160,8 +161,18 @@ Without a database the routes answer `503`.
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with
   the stored profile; `400` when `method` is unknown, `restingHrBpm` is not below `maxHrBpm`, the floors are partial,
-  not strictly ascending, not positive or above `maxHrBpm`; `409` when `validFrom` is not after the newest profile's.
-  Profiles are never changed or deleted. Both routes answer `503` without a database.
+  not strictly ascending, not positive or above `maxHrBpm`; `409` when a profile already has that `validFrom` (also
+  when a concurrent insert for the same date wins). Any other date is accepted: before the oldest, between two, or
+  after the newest.
+- `PUT /api/settings/hr-zones/{validFrom}` (`yyyy-MM-dd`) takes the same body and validation and replaces the profile
+  with that `validFrom` in place (an `UPDATE`, so its `id` and the activities pointing at it are kept). `200` with the
+  stored profile; `404` when no profile has that date; `400` when the route date is not an ISO date, or the body's
+  `validFrom` differs from the route's (a profile is replaced under its own date, never moved); `503` without a
+  database. Profiles are never deleted.
+- Neither write reprocesses anything: stored `activities` rows keep the zone seconds they were projected with. The
+  range a write affects is `from = validFrom` of the written profile to `to` = the `validFrom` of the next newer
+  profile minus one day (after the write), or open when there is none; `POST /api/reprocess` with `scope`
+  `activities` and that `from` / `to` brings the stored zones up to date. Every route answers `503` without a database.
 
 ### Summary and weekly contract (exists)
 - Both routes take `from` and `to`, required ISO dates (`yyyy-MM-dd`), inclusive local days. A missing or unparseable
