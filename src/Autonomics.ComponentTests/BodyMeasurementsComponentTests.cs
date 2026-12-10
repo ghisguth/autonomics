@@ -555,6 +555,25 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ReprocessBodyShouldBackfillANewerFilesSpanBeforeDecidingWhichFilesToParseAsync()
+	{
+		// Arrange: the older file does not parse and is covered only by the newer file, whose span is still unknown.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await InsertUploadAsync(connection, "scale", "not a csv", "covered", At(2026, 3, 1, 7, 10), At(2026, 3, 2, 7, 5));
+		var newer = Csv(ScaleHeader, Scale(R4, "79"), Scale(R3, "80"), Scale(R2, "81"), Scale(R1, "82"));
+		await InsertUploadAsync(connection, "scale", newer, Sha(newer));
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"body"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(response))["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(4);
+	}
+
+	[Fact]
 	public async Task UploadWithoutADatabaseShouldReturn503Async()
 	{
 		// Arrange
