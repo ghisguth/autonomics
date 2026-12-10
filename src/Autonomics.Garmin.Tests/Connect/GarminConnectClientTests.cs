@@ -787,6 +787,23 @@ public sealed class GarminConnectClientTests
 		session.Stopped.ShouldNotBeNull().Failure.ShouldBe(GarminFetchFailure.RateLimited);
 	}
 
+	[Theory]
+	[InlineData(null)]
+	[InlineData("/relative")]
+	[InlineData("ftp://connectapi.mock.example")]
+	public void AMissingOrNonHttpConnectOriginShouldBeRefused(string? origin)
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		var urls = new GarminBaseUrls { Sso = new Uri("https://sso.mock.example"), DiAuth = new Uri("https://diauth.mock.example"), ConnectApi = origin is null ? null : new Uri(origin, UriKind.RelativeOrAbsolute) };
+
+		// Act
+		var thrown = Should.Throw<ArgumentException>(() => new GarminConnectClient(urls, stub, GrantingSession(), new FakeTimeProvider()));
+
+		// Assert
+		thrown.Message.ShouldContain("ConnectApi");
+	}
+
 	private static GarminConnectClient NewClient(StubHandler stub, IGarminSession session) => new(TestEndpoints.BaseUrls, stub, session, new FakeTimeProvider());
 
 	private static IGarminSession GrantingSession()

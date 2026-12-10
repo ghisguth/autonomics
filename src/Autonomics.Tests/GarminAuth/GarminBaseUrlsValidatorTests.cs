@@ -56,6 +56,22 @@ public sealed partial class GarminBaseUrlsValidatorTests
 		result.Failures.ShouldHaveSingleItem().ShouldContain("Sso");
 	}
 
+	[Theory]
+	[InlineData("/relative")]
+	[InlineData("ftp://localhost")]
+	public void ARelativeOrNonHttpUrlShouldFail(string value)
+	{
+		// Arrange
+		var urls = new GarminBaseUrls { Sso = new Uri(Mock), DiAuth = new Uri(value, UriKind.RelativeOrAbsolute), ConnectApi = new Uri(Mock) };
+
+		// Act
+		var result = Validate(urls, "Production");
+
+		// Assert
+		result.Failed.ShouldBeTrue();
+		result.Failures.ShouldHaveSingleItem().ShouldContain("DiAuth");
+	}
+
 	[Fact]
 	public void AGarminHostShouldFailOnTheLocalClusterEvenInProduction()
 	{
