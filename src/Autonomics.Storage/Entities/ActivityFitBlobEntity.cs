@@ -18,4 +18,7 @@ public sealed class ActivityFitBlobEntity
 
 	/// <summary>Gets or sets when the blob was stored.</summary>
 	public DateTimeOffset CreatedAt { get; set; }
+
+	/// <summary>Gets or sets where the zip came from: <c>archive</c>, <c>sync</c> or <c>mock</c>.</summary>
+	public string Source { get; set; } = "archive";
 }

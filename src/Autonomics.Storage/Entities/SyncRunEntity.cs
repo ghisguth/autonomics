@@ -43,4 +43,7 @@ public sealed class SyncRunEntity
 
 	/// <summary>Gets or sets the error that stopped the run.</summary>
 	public string? Error { get; set; }
+
+	/// <summary>Gets or sets which Garmin the run read: <c>sync</c> (the real one) or <c>mock</c> (MockGarmin, Development only).</summary>
+	public string Source { get; set; } = "sync";
 }

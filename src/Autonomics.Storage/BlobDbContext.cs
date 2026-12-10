@@ -32,5 +32,6 @@ public sealed class BlobDbContext : DbContext
 		blob.Property(e => e.Sha256).HasColumnName("sha256");
 		blob.Property(e => e.ZipBytes).HasColumnName("zip_bytes");
 		blob.Property(e => e.CreatedAt).HasColumnName("created_at");
+		blob.Property(e => e.Source).HasColumnName("source");
 	}
 }

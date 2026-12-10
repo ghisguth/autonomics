@@ -60,6 +60,26 @@ public sealed partial class SchemaMappingTests
 	}
 
 	[Fact]
+	public void SourceColumnsShouldBeMappedAndMigrated()
+	{
+		// Arrange
+		using var main = new AutonomicsDbContext(new DbContextOptionsBuilder<AutonomicsDbContext>().UseNpgsql("Host=unused.invalid").Options);
+		using var blobs = new BlobDbContext(new DbContextOptionsBuilder<BlobDbContext>().UseNpgsql("Host=unused.invalid").Options);
+
+		// Act
+		var mapped = DescribeModel(main).Concat(DescribeModel(blobs)).ToList();
+		var migrated = DescribeMigrations("db/migrations").Concat(DescribeMigrations("db/blobs/migrations")).ToList();
+
+		// Assert
+		string[] expected = ["sync_runs.source text not null", "activity_fit_blobs.source text not null", "garmin_daily_raw.source text not null", "garmin_activity_raw.source text not null", "garmin_profile_raw.source text not null"];
+		foreach (var column in expected)
+		{
+			mapped.ShouldContain(column);
+			migrated.ShouldContain(column);
+		}
+	}
+
+	[Fact]
 	public void EveryMigrationShouldDropWhatItCreates()
 	{
 		// Arrange
