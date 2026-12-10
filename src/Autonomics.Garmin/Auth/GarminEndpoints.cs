@@ -1,10 +1,11 @@
-namespace Autonomics.GarminProbe.Protocol;
+using System;
+using System.Collections.Generic;
 
-/// <summary>The hosts, client ids and headers of garminconnect 0.3.3 (client.py) that the mobile login, the DI exchange and the API check use.</summary>
-public static class GarminEndpoints
+namespace Autonomics.Garmin.Auth;
+
+/// <summary>The hosts, client ids and headers of garminconnect 0.3.3 (client.py) that the mobile login, the DI exchange and the API check use. The URIs are composed from <see cref="GarminBaseUrls"/>; the constants are static.</summary>
+public sealed class GarminEndpoints
 {
-	public const string Sso = "https://sso.garmin.com";
-
 	public const string IosClientId = "GCM_IOS_DARK";
 
 	public const string IosServiceUrl = "https://mobile.integration.garmin.com/gcm/ios";
@@ -13,13 +14,16 @@ public static class GarminEndpoints
 
 	public const string DiGrantType = "https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket";
 
-	public static readonly Uri DiTokenUri = new("https://diauth.garmin.com/di-oauth2-service/oauth/token");
-
-	public static readonly Uri SocialProfileUri = new("https://connectapi.garmin.com/userprofile-service/socialProfile");
-
-	public static readonly Uri LoginUri = new($"{Sso}/mobile/api/login?{LoginQuery}");
-
-	public static readonly Uri MfaVerifyUri = new($"{Sso}/mobile/api/mfa/verifyCode?{LoginQuery}");
+	public GarminEndpoints(GarminBaseUrls baseUrls)
+	{
+		ArgumentNullException.ThrowIfNull(baseUrls);
+		var query = $"clientId={IosClientId}&locale=en-US&service={Uri.EscapeDataString(IosServiceUrl)}";
+		SsoOrigin = baseUrls.Sso.GetLeftPart(UriPartial.Authority);
+		LoginUri = new Uri(baseUrls.Sso, $"/mobile/api/login?{query}");
+		MfaVerifyUri = new Uri(baseUrls.Sso, $"/mobile/api/mfa/verifyCode?{query}");
+		DiTokenUri = new Uri(baseUrls.DiAuth, "/di-oauth2-service/oauth/token");
+		SocialProfileUri = new Uri(baseUrls.ConnectApi, "/userprofile-service/socialProfile");
+	}
 
 	/// <summary>The client ids the DI exchange tries in order.</summary>
 	public static IReadOnlyList<string> DiClientIds { get; } =
@@ -30,7 +34,15 @@ public static class GarminEndpoints
 		"GARMIN_CONNECT_MOBILE_IOS_DI",
 	];
 
-	private static string LoginQuery => $"clientId={IosClientId}&locale=en-US&service={Uri.EscapeDataString(IosServiceUrl)}";
+	public string SsoOrigin { get; }
+
+	public Uri LoginUri { get; }
+
+	public Uri MfaVerifyUri { get; }
+
+	public Uri DiTokenUri { get; }
+
+	public Uri SocialProfileUri { get; }
 
 	/// <summary>The headers of the native Android app, which the DI and API calls send.</summary>
 	/// <returns>The header name and value pairs.</returns>

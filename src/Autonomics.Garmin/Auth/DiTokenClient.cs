@@ -1,18 +1,26 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>The DI OAuth2 service ticket exchange (over the client ids in order) and the refresh grant of client.py.</summary>
 public sealed class DiTokenClient
 {
 	private readonly HttpClient _client;
 	private readonly TimeProvider _time;
+	private readonly GarminEndpoints _endpoints;
 
-	public DiTokenClient(HttpClient client, TimeProvider time)
+	public DiTokenClient(HttpClient client, GarminEndpoints endpoints, TimeProvider time)
 	{
 		_client = client;
 		_time = time;
+		_endpoints = endpoints;
 	}
 
 	public async Task<DiReply> ExchangeAsync(string ticket, CancellationToken cancellationToken)
@@ -21,7 +29,7 @@ public sealed class DiTokenClient
 		var tried = 0;
 		var blocked = false;
 		var anyHttp = false;
-		ProbeResponse? last = null;
+		GarminResponse? last = null;
 		foreach (var clientId in GarminEndpoints.DiClientIds)
 		{
 			tried++;
@@ -43,7 +51,7 @@ public sealed class DiTokenClient
 
 			if (response.IsSuccess && TryRead(response, out var access, out var refresh))
 			{
-				var tokens = new TokenSet(access, refresh, Jwt.ReadClientId(access) ?? clientId);
+				var tokens = new GarminTokenSet(access, refresh, Jwt.ReadClientId(access) ?? clientId);
 				var reply = Success(response, step, tokens, tried, refresh is not null);
 				response.Dispose();
 				return reply;
@@ -58,11 +66,11 @@ public sealed class DiTokenClient
 		return failed;
 	}
 
-	public async Task<DiReply> RefreshAsync(TokenSet tokens, CancellationToken cancellationToken)
+	public async Task<DiReply> RefreshAsync(GarminTokenSet tokens, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(tokens);
 		const string step = "di-refresh";
-		var clientId = tokens.ClientId ?? string.Empty;
+		var clientId = tokens.ClientId;
 		var form = new Dictionary<string, string>
 		{
 			["grant_type"] = "refresh_token",
@@ -72,14 +80,14 @@ public sealed class DiTokenClient
 		using var response = await PostAsync(clientId, form, "application/json", cancellationToken).ConfigureAwait(false);
 		if (response.IsSuccess && TryRead(response, out var access, out var refresh))
 		{
-			var fresh = new TokenSet(access, refresh ?? tokens.RefreshToken, Jwt.ReadClientId(access) ?? tokens.ClientId);
+			var fresh = new GarminTokenSet(access, refresh ?? tokens.RefreshToken, Jwt.ReadClientId(access) ?? tokens.ClientId);
 			return Success(response, step, fresh, 1, refresh is not null);
 		}
 
 		return Fail(response, step, response.Failure(), 1);
 	}
 
-	private static bool TryRead(ProbeResponse response, out string access, out string? refresh)
+	private static bool TryRead(GarminResponse response, out string access, out string? refresh)
 	{
 		access = string.Empty;
 		refresh = null;
@@ -93,18 +101,18 @@ public sealed class DiTokenClient
 		return true;
 	}
 
-	private static DiReply Success(ProbeResponse response, string step, TokenSet tokens, int tried, bool newRefresh)
+	private static DiReply Success(GarminResponse response, string step, GarminTokenSet tokens, int tried, bool newRefresh)
 	{
 		var keys = response.Json!.Value.EnumerateObject().Select(p => p.Name).ToList();
 		var clientId = tokens.ClientId;
 		return new DiReply(response.ToStep(step, StepOutcome.Success), tokens, clientId, tried, keys, Jwt.Lifetime(tokens.AccessToken), Jwt.Lifetime(newRefresh ? tokens.RefreshToken : null), newRefresh);
 	}
 
-	private static DiReply Fail(ProbeResponse response, string step, StepOutcome outcome, int tried) => new(response.ToStep(step, outcome), null, null, tried, [], "opaque", "opaque", false);
+	private static DiReply Fail(GarminResponse response, string step, StepOutcome outcome, int tried) => new(response.ToStep(step, outcome), null, null, tried, [], "opaque", "opaque", false);
 
-	private async Task<ProbeResponse> PostAsync(string clientId, Dictionary<string, string> form, string accept, CancellationToken cancellationToken)
+	private async Task<GarminResponse> PostAsync(string clientId, Dictionary<string, string> form, string accept, CancellationToken cancellationToken)
 	{
-		using var request = ProbeResponse.CreateRequest(HttpMethod.Post, GarminEndpoints.DiTokenUri);
+		using var request = GarminResponse.CreateRequest(HttpMethod.Post, _endpoints.DiTokenUri);
 		foreach (var (name, value) in GarminEndpoints.NativeHeaders())
 		{
 			request.Headers.TryAddWithoutValidation(name, value);
@@ -114,6 +122,6 @@ public sealed class DiTokenClient
 		request.Headers.TryAddWithoutValidation("Accept", accept);
 		request.Headers.TryAddWithoutValidation("Cache-Control", "no-cache");
 		request.Content = new FormUrlEncodedContent(form);
-		return await ProbeResponse.SendAsync(_client, request, _time, cancellationToken).ConfigureAwait(false);
+		return await GarminResponse.SendAsync(_client, request, _time, cancellationToken).ConfigureAwait(false);
 	}
 }

@@ -1,5 +1,5 @@
 using Autonomics.Console;
-using Autonomics.GarminProbe.Protocol;
+using Autonomics.Garmin.Auth;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,7 +24,7 @@ public static class ProbeHostBuilderFactory
 		builder.Services.AddSingleton(TimeProvider.System);
 		builder.Services.AddSingleton<IProbeTerminal, ConsoleTerminal>();
 		builder.Services.AddSingleton(ProbeCommandLine.Parse(args));
-		builder.Services.AddSingleton<HttpMessageHandler>(_ => ProbeHandlerFactory.Create());
+		builder.Services.AddSingleton<HttpMessageHandler>(_ => GarminHttpHandlerFactory.Create());
 		builder.Services.AddSingleton<ProbeRunner>();
 		builder.Services.AddSingleton<ProbeHostedService>();
 		builder.Services.AddHostedService(sp => sp.GetRequiredService<ProbeHostedService>());

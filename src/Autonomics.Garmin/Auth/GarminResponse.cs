@@ -1,16 +1,21 @@
+using System;
+using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>One response read into memory. The text stays inside the protocol classes; only <see cref="ToStep"/> leaves them, and it carries no body.</summary>
-internal sealed partial class ProbeResponse : IDisposable
+internal sealed partial class GarminResponse : IDisposable
 {
 	private readonly JsonDocument? _json;
 
-	private ProbeResponse(int status, BodyKind kind, JsonDocument? json, string text, string? server, string? cfMitigated, long elapsedMs)
+	private GarminResponse(int status, BodyKind kind, JsonDocument? json, string text, string? server, string? cfMitigated, long elapsedMs)
 	{
 		Status = status;
 		Kind = kind;
@@ -42,7 +47,7 @@ internal sealed partial class ProbeResponse : IDisposable
 		return new HttpRequestMessage(method, uri) { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
 	}
 
-	public static async Task<ProbeResponse> SendAsync(HttpClient client, HttpRequestMessage request, TimeProvider time, CancellationToken cancellationToken)
+	public static async Task<GarminResponse> SendAsync(HttpClient client, HttpRequestMessage request, TimeProvider time, CancellationToken cancellationToken)
 	{
 		var started = time.GetTimestamp();
 		try
@@ -51,12 +56,12 @@ internal sealed partial class ProbeResponse : IDisposable
 			var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 			var elapsed = (long)time.GetElapsedTime(started).TotalMilliseconds;
 			var (kind, json) = Classify(text);
-			return new ProbeResponse((int)response.StatusCode, kind, json, text, Header(response.Headers, "server"), Header(response.Headers, "cf-mitigated"), elapsed);
+			return new GarminResponse((int)response.StatusCode, kind, json, text, Header(response.Headers, "server"), Header(response.Headers, "cf-mitigated"), elapsed);
 		}
 		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
 		{
 			// A transport failure or the 30 s timeout: reported as status 0; the exception text is never printed.
-			return new ProbeResponse(0, BodyKind.Other, null, string.Empty, null, null, (long)time.GetElapsedTime(started).TotalMilliseconds);
+			return new GarminResponse(0, BodyKind.Other, null, string.Empty, null, null, (long)time.GetElapsedTime(started).TotalMilliseconds);
 		}
 	}
 

@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Autonomics.Garmin.Tests" />
+    <InternalsVisibleTo Include="Autonomics.GarminProbe" />
   </ItemGroup>
 
   <ItemGroup>

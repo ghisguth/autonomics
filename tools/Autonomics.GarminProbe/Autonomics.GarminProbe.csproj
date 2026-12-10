@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Autonomics.Console\Autonomics.Console.csproj" />
+    <ProjectReference Include="..\..\src\Autonomics.Garmin\Autonomics.Garmin.csproj" />
   </ItemGroup>
 
   <ItemGroup>

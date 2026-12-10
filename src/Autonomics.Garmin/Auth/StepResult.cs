@@ -1,4 +1,4 @@
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>The printable facts of one request. It holds no body, ticket or token.</summary>
 /// <param name="Step">The step id (sso-login, mfa-verify, di-exchange, api-get, di-refresh).</param>

@@ -1,19 +1,25 @@
+using System;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>The iOS mobile login of client.py (_do_mobile_login) and its MFA verify. One <see cref="HttpClient"/> serves both calls, so the SSO cookies of the login reach the verify.</summary>
 public sealed class MobileSsoLogin
 {
 	private readonly HttpClient _client;
 	private readonly TimeProvider _time;
+	private readonly GarminEndpoints _endpoints;
 
-	public MobileSsoLogin(HttpClient client, TimeProvider time)
+	public MobileSsoLogin(HttpClient client, GarminEndpoints endpoints, TimeProvider time)
 	{
 		_client = client;
 		_time = time;
+		_endpoints = endpoints;
 	}
 
 	public Task<MobileLoginReply> LoginAsync(string email, string password, CancellationToken cancellationToken)
@@ -25,7 +31,7 @@ public sealed class MobileSsoLogin
 			["rememberMe"] = true,
 			["captchaToken"] = string.Empty,
 		};
-		return PostAsync("sso-login", GarminEndpoints.LoginUri, body, cancellationToken);
+		return PostAsync("sso-login", _endpoints.LoginUri, body, cancellationToken);
 	}
 
 	public Task<MobileLoginReply> VerifyMfaAsync(string method, string code, CancellationToken cancellationToken)
@@ -38,18 +44,18 @@ public sealed class MobileSsoLogin
 			["reconsentList"] = new JsonArray(),
 			["mfaSetup"] = false,
 		};
-		return PostAsync("mfa-verify", GarminEndpoints.MfaVerifyUri, body, cancellationToken);
+		return PostAsync("mfa-verify", _endpoints.MfaVerifyUri, body, cancellationToken);
 	}
 
 	private async Task<MobileLoginReply> PostAsync(string step, Uri uri, JsonObject body, CancellationToken cancellationToken)
 	{
-		using var request = ProbeResponse.CreateRequest(HttpMethod.Post, uri);
+		using var request = GarminResponse.CreateRequest(HttpMethod.Post, uri);
 		request.Headers.TryAddWithoutValidation("User-Agent", GarminEndpoints.IosLoginUserAgent);
 		request.Headers.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
-		request.Headers.TryAddWithoutValidation("Origin", GarminEndpoints.Sso);
+		request.Headers.TryAddWithoutValidation("Origin", _endpoints.SsoOrigin);
 		request.Content = new StringContent(body.ToJsonString(), null, new MediaTypeHeaderValue("application/json"));
 
-		using var response = await ProbeResponse.SendAsync(_client, request, _time, cancellationToken).ConfigureAwait(false);
+		using var response = await GarminResponse.SendAsync(_client, request, _time, cancellationToken).ConfigureAwait(false);
 		if (response.Status == 429)
 		{
 			return new MobileLoginReply(response.ToStep(step, StepOutcome.RateLimited), null, null);

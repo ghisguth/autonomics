@@ -1,8 +1,8 @@
 using System.Text;
 
-namespace Autonomics.GarminProbe.Tests;
+namespace Autonomics.Testing;
 
-internal static class Jwts
+public static class Jwts
 {
 	public static string Make(string clientId, long issuedAt, long expires)
 	{

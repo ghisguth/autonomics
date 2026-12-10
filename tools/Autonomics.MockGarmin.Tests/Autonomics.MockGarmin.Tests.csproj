@@ -21,8 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Autonomics.MockGarmin\Autonomics.MockGarmin.csproj" />
-    <!-- The probe's protocol classes are the observed Garmin protocol: they run against the mock in-process (never ProbeHandlerFactory, which opens sockets). -->
-    <ProjectReference Include="..\Autonomics.GarminProbe\Autonomics.GarminProbe.csproj" />
+    <!-- The library's protocol classes are the observed Garmin protocol: they run against the mock in-process (never GarminHttpHandlerFactory, which opens sockets). -->
+    <ProjectReference Include="..\..\src\Autonomics.Garmin\Autonomics.Garmin.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,14 +1,19 @@
 using System.Net;
 using System.Text;
 
-namespace Autonomics.GarminProbe.Tests;
+namespace Autonomics.Testing;
 
 /// <summary>An in-process stand-in for Garmin: serves queued synthetic responses per URL (without the query) and throws on anything else, so no test can reach the network.</summary>
-internal sealed class StubHandler : HttpMessageHandler
+public sealed class StubHandler : HttpMessageHandler
 {
 	private readonly Dictionary<string, Queue<Func<HttpResponseMessage>>> _routes = [];
 
-	public List<RecordedRequest> Requests { get; } = [];
+	private readonly List<RecordedRequest> _requests = [];
+
+	public IReadOnlyList<RecordedRequest> Requests => _requests;
+
+	/// <summary>How many times this handler was disposed (a session that was parked must be disposed exactly once).</summary>
+	public int DisposeCount { get; private set; }
 
 	public StubHandler Enqueue(string url, int status, string body, string contentType = "application/json", params (string Name, string Value)[] headers)
 	{
@@ -49,12 +54,23 @@ internal sealed class StubHandler : HttpMessageHandler
 		return this;
 	}
 
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			DisposeCount++;
+		}
+
+		base.Dispose(disposing);
+	}
+
 	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
+		ArgumentNullException.ThrowIfNull(request);
 		var uri = request.RequestUri!;
 		var key = uri.GetLeftPart(UriPartial.Path);
 		var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-		Requests.Add(new RecordedRequest(request.Method.Method, uri, key, body, request.Content?.Headers.ContentType?.ToString(), request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
+		_requests.Add(new RecordedRequest(request.Method.Method, uri, key, body, request.Content?.Headers.ContentType?.ToString(), request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
 
 		if (!_routes.TryGetValue(key, out var queue) || queue.Count == 0)
 		{

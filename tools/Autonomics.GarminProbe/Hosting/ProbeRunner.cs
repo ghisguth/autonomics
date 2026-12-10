@@ -1,5 +1,5 @@
 using Autonomics.Console;
-using Autonomics.GarminProbe.Protocol;
+using Autonomics.Garmin.Auth;
 
 namespace Autonomics.GarminProbe.Hosting;
 
@@ -11,6 +11,7 @@ public sealed class ProbeRunner
 	private readonly IRichConsole _console;
 	private readonly HttpMessageHandler _handler;
 	private readonly TimeProvider _time;
+	private readonly GarminEndpoints _endpoints = new(new GarminBaseUrls());
 
 	public ProbeRunner(ProbeCommandLine command, IProbeTerminal terminal, IRichConsole console, HttpMessageHandler handler, TimeProvider time)
 	{
@@ -88,13 +89,9 @@ public sealed class ProbeRunner
 		_ => "ERROR",
 	};
 
-	private HttpClient CreateClient() => new(_handler, disposeHandler: false)
-	{
-		Timeout = TimeSpan.FromSeconds(30),
-		DefaultRequestVersion = System.Net.HttpVersion.Version11,
-	};
+	private HttpClient CreateClient() => GarminHttp.CreateClient(_handler);
 
-	private TokenSet? ReadTokenFile()
+	private GarminTokenSet? ReadTokenFile()
 	{
 		string json;
 		try
@@ -107,7 +104,7 @@ public sealed class ProbeRunner
 			return null;
 		}
 
-		var tokens = TokenSet.TryParse(json);
+		var tokens = PocTokenFile.TryParse(json);
 		if (tokens is null || string.IsNullOrEmpty(tokens.RefreshToken) || string.IsNullOrEmpty(tokens.ClientId))
 		{
 			_console.WriteLine("The token file is not garminconnect token JSON with a refresh token and client id; nothing was sent.");
@@ -119,7 +116,7 @@ public sealed class ProbeRunner
 
 	private async Task<(string Verdict, string At)> LoginModeAsync(HttpClient client, string email, string password, EvidenceBlock evidence, CancellationToken cancellationToken)
 	{
-		var login = new MobileSsoLogin(client, _time);
+		var login = new MobileSsoLogin(client, _endpoints, _time);
 		var reply = await login.LoginAsync(email, password, cancellationToken).ConfigureAwait(false);
 		evidence.AddStep(reply.Step);
 		if (reply.Step.Outcome == StepOutcome.MfaRequired)
@@ -139,7 +136,7 @@ public sealed class ProbeRunner
 			return (VerdictOf(reply.Step.Outcome), reply.Step.Step);
 		}
 
-		var di = new DiTokenClient(client, _time);
+		var di = new DiTokenClient(client, _endpoints, _time);
 		var exchange = await di.ExchangeAsync(reply.Ticket, cancellationToken).ConfigureAwait(false);
 		evidence.AddDi(exchange);
 		if (exchange.Step.Outcome != StepOutcome.Success || exchange.Tokens is null)
@@ -150,14 +147,14 @@ public sealed class ProbeRunner
 		return await ApiAndRefreshAsync(client, exchange.Tokens, evidence, tolerateExpiredAccess: false, cancellationToken).ConfigureAwait(false);
 	}
 
-	private Task<(string Verdict, string At)> RefreshModeAsync(HttpClient client, TokenSet tokens, EvidenceBlock evidence, CancellationToken cancellationToken)
+	private Task<(string Verdict, string At)> RefreshModeAsync(HttpClient client, GarminTokenSet tokens, EvidenceBlock evidence, CancellationToken cancellationToken)
 	{
 		return ApiAndRefreshAsync(client, tokens, evidence, tolerateExpiredAccess: true, cancellationToken);
 	}
 
-	private async Task<(string Verdict, string At)> ApiAndRefreshAsync(HttpClient client, TokenSet tokens, EvidenceBlock evidence, bool tolerateExpiredAccess, CancellationToken cancellationToken)
+	private async Task<(string Verdict, string At)> ApiAndRefreshAsync(HttpClient client, GarminTokenSet tokens, EvidenceBlock evidence, bool tolerateExpiredAccess, CancellationToken cancellationToken)
 	{
-		var api = new ConnectCheck(client, _time);
+		var api = new ConnectCheck(client, _endpoints, _time);
 		var first = await api.GetSocialProfileAsync(tokens, cancellationToken).ConfigureAwait(false);
 		evidence.AddStep(first);
 
@@ -168,7 +165,7 @@ public sealed class ProbeRunner
 			return (VerdictOf(first.Outcome), first.Step);
 		}
 
-		var refreshed = await new DiTokenClient(client, _time).RefreshAsync(tokens, cancellationToken).ConfigureAwait(false);
+		var refreshed = await new DiTokenClient(client, _endpoints, _time).RefreshAsync(tokens, cancellationToken).ConfigureAwait(false);
 		evidence.AddDi(refreshed);
 		if (refreshed.Step.Outcome != StepOutcome.Success || refreshed.Tokens is null)
 		{

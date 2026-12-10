@@ -1,5 +1,5 @@
+using Autonomics.Garmin.Auth;
 using Autonomics.GarminProbe.Hosting;
-using Autonomics.GarminProbe.Protocol;
 
 using Shouldly;
 

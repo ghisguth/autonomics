@@ -1,4 +1,4 @@
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>The outcome of a login or MFA step, plus the service ticket on success. <see cref="ToString"/> hides the ticket.</summary>
 public sealed class MobileLoginReply

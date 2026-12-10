@@ -1,5 +1,6 @@
 using Autonomics.Console;
 using Autonomics.GarminProbe.Hosting;
+using Autonomics.Testing;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

@@ -1,4 +1,4 @@
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>What one request taught us.</summary>
 public enum StepOutcome

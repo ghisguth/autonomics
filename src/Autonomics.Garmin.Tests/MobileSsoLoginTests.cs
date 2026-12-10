@@ -1,4 +1,5 @@
-using Autonomics.GarminProbe.Protocol;
+using Autonomics.Garmin.Auth;
+using Autonomics.Testing;
 
 using Microsoft.Extensions.Time.Testing;
 
@@ -6,7 +7,7 @@ using Shouldly;
 
 using Xunit;
 
-namespace Autonomics.GarminProbe.Tests;
+namespace Autonomics.Garmin.Tests;
 
 public sealed class MobileSsoLoginTests
 {
@@ -19,7 +20,7 @@ public sealed class MobileSsoLoginTests
 		// Arrange
 		using var stub = new StubHandler().Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"SUCCESSFUL\"},\"serviceTicketId\":\"ST-TICKET\"}");
 		using var client = new HttpClient(stub);
-		var login = new MobileSsoLogin(client, new FakeTimeProvider());
+		var login = new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider());
 
 		// Act
 		var reply = await login.LoginAsync("dev@example.com", "pw-sentinel", TestContext.Current.CancellationToken);
@@ -50,7 +51,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.MfaRequired);
@@ -66,7 +67,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.MfaMethod.ShouldBe("email");
@@ -80,7 +81,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.InvalidCredentials);
@@ -95,7 +96,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.RateLimited);
@@ -110,7 +111,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.RateLimited);
@@ -124,7 +125,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
@@ -143,7 +144,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
@@ -157,7 +158,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Server.ShouldBe("other");
@@ -171,7 +172,7 @@ public sealed class MobileSsoLoginTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new MobileSsoLogin(client, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
+		var reply = await new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider()).LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.Unexpected);
@@ -186,7 +187,7 @@ public sealed class MobileSsoLoginTests
 			.Enqueue(LoginUrl, 200, "{\"responseStatus\":{\"type\":\"MFA_REQUIRED\"},\"customerMfaInfo\":{\"mfaLastMethodUsed\":\"email\"}}")
 			.Enqueue(MfaUrl, 200, "{\"responseStatus\":{\"type\":\"SUCCESSFUL\"},\"serviceTicketId\":\"ST-MFA\"}");
 		using var client = new HttpClient(stub);
-		var login = new MobileSsoLogin(client, new FakeTimeProvider());
+		var login = new MobileSsoLogin(client, TestEndpoints.Default, new FakeTimeProvider());
 		var first = await login.LoginAsync("dev@example.com", "pw", TestContext.Current.CancellationToken);
 
 		// Act
@@ -210,7 +211,7 @@ public sealed class MobileSsoLoginTests
 	public void HandlerFactoryShouldKeepCookiesAndNotFollowRedirects()
 	{
 		// Act
-		using var handler = ProbeHandlerFactory.Create();
+		using var handler = GarminHttpHandlerFactory.Create();
 
 		// Assert
 		handler.UseCookies.ShouldBeTrue();

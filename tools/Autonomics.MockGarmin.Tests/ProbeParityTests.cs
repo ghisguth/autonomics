@@ -1,6 +1,6 @@
 using System.Net;
 
-using Autonomics.GarminProbe.Protocol;
+using Autonomics.Garmin.Auth;
 
 using Shouldly;
 
@@ -14,15 +14,17 @@ public sealed class ProbeParityTests
 	private const string Email = "dev@example.com";
 	private const string Password = "mock-password";
 
+	private static readonly GarminEndpoints Endpoints = new(new GarminBaseUrls());
+
 	[Fact]
 	public async Task PlainLoginExchangeApiGetAndRefreshShouldSucceedAsync()
 	{
 		await using var factory = new MockGarminFactory();
 		using var client = factory.CreateSsoClient();
-		var login = await new MobileSsoLogin(client, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var login = await new MobileSsoLogin(client, Endpoints, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		login.Step.Outcome.ShouldBe(StepOutcome.Success);
-		var exchange = await new DiTokenClient(client, factory.Time).ExchangeAsync(login.Ticket!, TestContext.Current.CancellationToken);
+		var exchange = await new DiTokenClient(client, Endpoints, factory.Time).ExchangeAsync(login.Ticket!, TestContext.Current.CancellationToken);
 
 		exchange.Step.Outcome.ShouldBe(StepOutcome.Success);
 		exchange.Tried.ShouldBe(1);
@@ -30,10 +32,10 @@ public sealed class ProbeParityTests
 		exchange.NewRefresh.ShouldBeTrue();
 		exchange.AccessLifetime.ShouldBe("86400");
 		exchange.RefreshLifetime.ShouldBe("opaque");
-		var check = new ConnectCheck(client, factory.Time);
+		var check = new ConnectCheck(client, Endpoints, factory.Time);
 		(await check.GetSocialProfileAsync(exchange.Tokens!, TestContext.Current.CancellationToken)).Outcome.ShouldBe(StepOutcome.Success);
 
-		var refreshed = await new DiTokenClient(client, factory.Time).RefreshAsync(exchange.Tokens!, TestContext.Current.CancellationToken);
+		var refreshed = await new DiTokenClient(client, Endpoints, factory.Time).RefreshAsync(exchange.Tokens!, TestContext.Current.CancellationToken);
 
 		refreshed.Step.Outcome.ShouldBe(StepOutcome.Success);
 		refreshed.NewRefresh.ShouldBeTrue();
@@ -47,11 +49,11 @@ public sealed class ProbeParityTests
 		await using var factory = new MockGarminFactory();
 		using var client = factory.CreateSsoClient();
 		await client.PutAuthAsync(new { mfaRequired = true });
-		var sso = new MobileSsoLogin(client, factory.Time);
+		var sso = new MobileSsoLogin(client, Endpoints, factory.Time);
 
 		var login = await sso.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		var verified = await sso.VerifyMfaAsync(login.MfaMethod!, "123456", TestContext.Current.CancellationToken);
-		var exchange = await new DiTokenClient(client, factory.Time).ExchangeAsync(verified.Ticket!, TestContext.Current.CancellationToken);
+		var exchange = await new DiTokenClient(client, Endpoints, factory.Time).ExchangeAsync(verified.Ticket!, TestContext.Current.CancellationToken);
 
 		login.Step.Outcome.ShouldBe(StepOutcome.MfaRequired);
 		login.MfaMethod.ShouldBe("email");
@@ -68,7 +70,7 @@ public sealed class ProbeParityTests
 		await using var factory = new MockGarminFactory();
 		using var client = factory.CreateSsoClient();
 		await client.PutAuthAsync(new { mfaRequired = true });
-		var sso = new MobileSsoLogin(client, factory.Time);
+		var sso = new MobileSsoLogin(client, Endpoints, factory.Time);
 
 		var bad = await sso.LoginAsync(Email, "wrong", TestContext.Current.CancellationToken);
 		await sso.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
@@ -92,7 +94,7 @@ public sealed class ProbeParityTests
 		using var posted = await client.PostAsync(new Uri("/mock/scenarios", UriKind.Relative), content, TestContext.Current.CancellationToken);
 		posted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-		var login = await new MobileSsoLogin(client, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var login = await new MobileSsoLogin(client, Endpoints, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		login.Step.Outcome.ShouldBe(expected);
 	}
@@ -103,9 +105,9 @@ public sealed class ProbeParityTests
 		await using var factory = new MockGarminFactory();
 		using var client = factory.CreateSsoClient();
 		await client.PutAuthAsync(new { diClientIds = new[] { AuthApi.OldClientId } });
-		var login = await new MobileSsoLogin(client, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var login = await new MobileSsoLogin(client, Endpoints, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
-		var exchange = await new DiTokenClient(client, factory.Time).ExchangeAsync(login.Ticket!, TestContext.Current.CancellationToken);
+		var exchange = await new DiTokenClient(client, Endpoints, factory.Time).ExchangeAsync(login.Ticket!, TestContext.Current.CancellationToken);
 
 		exchange.Step.Outcome.ShouldBe(StepOutcome.Success);
 		exchange.Tried.ShouldBe(2);
@@ -117,8 +119,8 @@ public sealed class ProbeParityTests
 	{
 		await using var factory = new MockGarminFactory();
 		using var client = factory.CreateSsoClient();
-		var login = await new MobileSsoLogin(client, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
-		var di = new DiTokenClient(client, factory.Time);
+		var login = await new MobileSsoLogin(client, Endpoints, factory.Time).LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var di = new DiTokenClient(client, Endpoints, factory.Time);
 		var exchange = await di.ExchangeAsync(login.Ticket!, TestContext.Current.CancellationToken);
 		(await di.RefreshAsync(exchange.Tokens!, TestContext.Current.CancellationToken)).Step.Outcome.ShouldBe(StepOutcome.Success);
 

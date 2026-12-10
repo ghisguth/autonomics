@@ -1,8 +1,9 @@
+using System;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace Autonomics.GarminProbe.Protocol;
+namespace Autonomics.Garmin.Auth;
 
 /// <summary>Reads only client_id, exp and iat from a JWT payload; no other claim is ever returned.</summary>
 internal static class Jwt
