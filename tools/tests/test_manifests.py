@@ -319,6 +319,12 @@ class SyncE2EScriptTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("FAIL", result.stderr)
 
+    def test_fails_when_the_triggered_run_is_not_a_scheduled_one(self):
+        result = self._run("rancher-desktop", log='{"id":7,"trigger":"catchUp","status":"running"}\n',
+                           runs='[{"id":7,"status":"succeeded","dailyUpserts":1,"activitiesAdded":0}]')
+        self.assertEqual(1, result.returncode)
+        self.assertIn("did not start a scheduled run", result.stderr)
+
     def test_fails_when_the_job_does_not_complete(self):
         result = self._run("rancher-desktop", wait_rc="1")
         self.assertEqual(1, result.returncode)

@@ -66,7 +66,7 @@ public sealed class InternalSyncComponentTests
 		using var request = Post(AutonomicsWebApplicationFactory.ApiToken);
 
 		// Act
-		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
