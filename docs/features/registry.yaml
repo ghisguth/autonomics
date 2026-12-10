@@ -1660,7 +1660,7 @@ tasks:
   title: 'Charts show time honestly: calendar x axis for sparse series, clipped weeks marked in weekly charts'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Holistic review 2026-12-10. (1) TimeSeriesChart.tsx:89 uses a category XAxis (dataKey date), so readings are
     spaced evenly whatever the calendar gap: body readings a day apart and five weeks apart sit at equal distance and
@@ -1673,6 +1673,8 @@ tasks:
     them out of bar charts), one rule for all weekly charts. Tests in TimeSeriesChart.test.tsx and weeklyCharts.test.ts
     that fail on Base.'
   batch: B001
+  startedAt: 2026-12-10T09:31-08:00
+  brief: docs/features/briefs/M1.29.md
 - id: M1.30
   milestone: M1
   title: 'SPA correctness: status bar age keeps ticking, wellness family tabs stay mounted, login says only Connected,
