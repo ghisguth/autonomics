@@ -1053,7 +1053,7 @@ tasks:
   title: 'MockGarmin: Connect daily endpoints, activity list, FIT downloads and scriptable failures'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M0.8, M0.17]
   notes: 'F-201, split from M2.2 (Connect half): serves the scrubbed samples under resources/samples/ for the 20 daily
     endpoints, the activity list, profile payloads and FIT zip downloads; scriptable failures for tests (expired or revoked
@@ -1063,6 +1063,8 @@ tasks:
     prepare().url, pinned venv); M2.6 sends the same. If the mock checks includeAll, accept True case-insensitively; the
     M2.6 mock-backed tests fail on a mismatch. M2.12 brief cites __init__.py:784-785 for the summary URL; it is :776-777.'
   batch: B001
+  startedAt: 2026-12-09T20:08-08:00
+  brief: docs/features/briefs/M2.12.md
 - id: M2.13
   milestone: M2
   title: 'MockGarmin: SSO login, MFA and DI-OAuth2 token exchange and refresh'
