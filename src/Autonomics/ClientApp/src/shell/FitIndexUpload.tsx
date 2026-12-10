@@ -47,7 +47,7 @@ export function FitIndexUpload() {
 					}
 				}}
 			/>
-			<p role="status" title={message} className={`max-w-56 truncate text-xs max-sm:order-last max-sm:basis-full ${upload.isError ? "text-bad" : "text-muted"}`}>
+			<p role="status" title={message} className={`text-xs max-sm:order-last max-sm:basis-full sm:max-w-56 sm:truncate ${upload.isError ? "text-bad" : "text-muted"}`}>
 				{message}
 			</p>
 		</div>
