@@ -1447,11 +1447,13 @@ tasks:
   batch: B001
 - id: M2.17
   milestone: M2
-  title: 'Remove the CA1034 .editorconfig exemption: Garmin auth result unions as top-level types, no analyzer suppression'
+  title: Remove M2.3/M2.5 Garmin analyzer suppressions (CA1034, CA2000, CA1054/CA1056 and CA2000 pragmas)
   tier: T2
   kind: fix
   status: ready
   depends_on: [M2.6]
   notes: 'User 2026-12-10: no analyzer exemptions. Added by b6e845e (M2.3: GarminLoginResult, GarminRefreshResult) and
-    9618445 (M2.5: GarminAccess); M2.6 removes its own Connect entries itself.'
+    9618445 (M2.5: GarminAccess); M2.6 removes its own Connect entries itself. [2026-12-09 retitle] was ''Remove the CA1034
+    .editorconfig exemption: Garmin auth result unions as top-level types, no analyzer suppression'': User 2026-12-10:
+    clean up M2.3/M2.5 CA2000, CA1054/CA1056 exemptions and CA2000 pragmas together with CA1034'
   batch: B001
