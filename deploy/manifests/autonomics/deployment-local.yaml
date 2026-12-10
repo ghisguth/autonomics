@@ -54,6 +54,13 @@ spec:
               value: "autonomics"
             - name: CLUSTER
               value: "rancher-desktop"
+            # Local never reaches Garmin: all three origins are MockGarmin (the app refuses to start on a garmin.com host).
+            - name: Garmin__BaseUrls__Sso
+              value: "http://mock-garmin.autonomics.svc.cluster.local"
+            - name: Garmin__BaseUrls__DiAuth
+              value: "http://mock-garmin.autonomics.svc.cluster.local"
+            - name: Garmin__BaseUrls__ConnectApi
+              value: "http://mock-garmin.autonomics.svc.cluster.local"
           volumeMounts:
             - name: config
               mountPath: /etc/autonomics

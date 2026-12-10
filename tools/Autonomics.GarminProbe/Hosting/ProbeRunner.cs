@@ -11,7 +11,7 @@ public sealed class ProbeRunner
 	private readonly IRichConsole _console;
 	private readonly HttpMessageHandler _handler;
 	private readonly TimeProvider _time;
-	private readonly GarminEndpoints _endpoints = new(new GarminBaseUrls());
+	private readonly GarminEndpoints _endpoints = new(new GarminBaseUrls { Sso = new Uri("https://sso.garmin.com"), DiAuth = new Uri("https://diauth.garmin.com"), ConnectApi = new Uri("https://connectapi.garmin.com") });
 
 	public ProbeRunner(ProbeCommandLine command, IProbeTerminal terminal, IRichConsole console, HttpMessageHandler handler, TimeProvider time)
 	{

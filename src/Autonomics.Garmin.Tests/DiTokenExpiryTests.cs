@@ -11,7 +11,7 @@ namespace Autonomics.Garmin.Tests;
 
 public sealed class DiTokenExpiryTests
 {
-	private const string TokenUrl = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
+	private const string TokenUrl = "https://diauth.mock.example/di-oauth2-service/oauth/token";
 	private const string ClientId = "GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2";
 
 	private static readonly DateTimeOffset Now = new(2026, 12, 8, 8, 0, 0, TimeSpan.Zero);

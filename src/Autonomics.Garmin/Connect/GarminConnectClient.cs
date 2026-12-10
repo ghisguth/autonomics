@@ -15,7 +15,7 @@ namespace Autonomics.Garmin.Connect;
 /// </summary>
 public sealed class GarminConnectClient : IGarminConnectClient, IDisposable
 {
-	private readonly GarminBaseUrls _baseUrls;
+	private readonly Uri _origin;
 	private readonly HttpMessageHandler _handler;
 	private readonly HttpClient _http;
 	private readonly IGarminSession _session;
@@ -32,7 +32,7 @@ public sealed class GarminConnectClient : IGarminConnectClient, IDisposable
 		ArgumentNullException.ThrowIfNull(handler);
 		ArgumentNullException.ThrowIfNull(session);
 		ArgumentNullException.ThrowIfNull(time);
-		_baseUrls = baseUrls;
+		_origin = GarminBaseUrls.Require(baseUrls.ConnectApi, nameof(GarminBaseUrls.ConnectApi));
 		_handler = handler;
 		_http = GarminHttp.CreateClient(handler);
 		_session = session;
@@ -44,7 +44,7 @@ public sealed class GarminConnectClient : IGarminConnectClient, IDisposable
 		var access = await _session.GetAccessAsync(cancellationToken).ConfigureAwait(false);
 		return access switch
 		{
-			GarminAccess.Granted granted => await new GarminConnectSession(_http, _baseUrls.ConnectApi, _session, _time, granted.AccessToken).OpenAsync(cancellationToken).ConfigureAwait(false),
+			GarminAccess.Granted granted => await new GarminConnectSession(_http, _origin, _session, _time, granted.AccessToken).OpenAsync(cancellationToken).ConfigureAwait(false),
 			GarminAccess.Denied denied => new GarminConnectDenied(denied.Status),
 			GarminAccess.Unavailable unavailable => new GarminConnectUnavailable(unavailable.Reason),
 			_ => throw new InvalidOperationException("Unknown access."),

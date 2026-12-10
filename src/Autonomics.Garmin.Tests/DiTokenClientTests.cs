@@ -11,7 +11,7 @@ namespace Autonomics.Garmin.Tests;
 
 public sealed class DiTokenClientTests
 {
-	private const string TokenUrl = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
+	private const string TokenUrl = "https://diauth.mock.example/di-oauth2-service/oauth/token";
 
 	[Fact]
 	public async Task ExchangeShouldPostTheServiceTicketFormWithBasicAuthAsync()
@@ -232,7 +232,7 @@ public sealed class DiTokenClientTests
 	public async Task ConnectCheckShouldSendBearerAndAcceptAJsonObjectAsync()
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue("https://connectapi.garmin.com/userprofile-service/socialProfile", 200, "{\"displayName\":\"NAME-SENTINEL\"}");
+		using var stub = new StubHandler().Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", 200, "{\"displayName\":\"NAME-SENTINEL\"}");
 		using var client = new HttpClient(stub);
 
 		// Act
@@ -258,7 +258,7 @@ public sealed class DiTokenClientTests
 	public async Task ConnectCheckShouldMapFailuresAsync(int status, string body, string contentType, StepOutcome expected)
 	{
 		// Arrange
-		using var stub = new StubHandler().Enqueue("https://connectapi.garmin.com/userprofile-service/socialProfile", status, body, contentType);
+		using var stub = new StubHandler().Enqueue("https://connectapi.mock.example/userprofile-service/socialProfile", status, body, contentType);
 		using var client = new HttpClient(stub);
 
 		// Act

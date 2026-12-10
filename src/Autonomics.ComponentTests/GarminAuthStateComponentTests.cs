@@ -3,10 +3,12 @@ using Autonomics.Garmin.Auth;
 using Autonomics.Garmin.Connect;
 using Autonomics.Testing;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;
@@ -139,9 +141,26 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 		var urls = factory.Services.GetRequiredService<GarminBaseUrls>();
 
 		// Assert
-		urls.Sso.Host.ShouldBe("unused.invalid");
-		urls.DiAuth.Host.ShouldBe("unused.invalid");
-		urls.ConnectApi.Host.ShouldBe("unused.invalid");
+		urls.Sso.ShouldNotBeNull().Host.ShouldBe("unused.invalid");
+		urls.DiAuth.ShouldNotBeNull().Host.ShouldBe("unused.invalid");
+		urls.ConnectApi.ShouldNotBeNull().Host.ShouldBe("unused.invalid");
+	}
+
+	[Fact]
+	public async Task AGarminComHostShouldStopTheAppFromStartingOutsideProductionAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var parent = new AutonomicsWebApplicationFactory(connection);
+		await using var development = parent.WithWebHostBuilder(builder => builder
+			.UseEnvironment("Development")
+			.UseSetting("Garmin:BaseUrls:ConnectApi", "https://connectapi.garmin.com"));
+
+		// Act
+		var thrown = Should.Throw<OptionsValidationException>(development.CreateClient);
+
+		// Assert
+		thrown.Failures.ShouldHaveSingleItem().ShouldContain("ConnectApi");
 	}
 
 	private static async Task<List<object?[]>> ReadRowsAsync(string connection, string sql)

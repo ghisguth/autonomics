@@ -18,11 +18,14 @@ public sealed class GarminEndpoints
 	{
 		ArgumentNullException.ThrowIfNull(baseUrls);
 		var query = $"clientId={IosClientId}&locale=en-US&service={Uri.EscapeDataString(IosServiceUrl)}";
-		SsoOrigin = baseUrls.Sso.GetLeftPart(UriPartial.Authority);
-		LoginUri = new Uri(baseUrls.Sso, $"/mobile/api/login?{query}");
-		MfaVerifyUri = new Uri(baseUrls.Sso, $"/mobile/api/mfa/verifyCode?{query}");
-		DiTokenUri = new Uri(baseUrls.DiAuth, "/di-oauth2-service/oauth/token");
-		SocialProfileUri = new Uri(baseUrls.ConnectApi, "/userprofile-service/socialProfile");
+		var sso = GarminBaseUrls.Require(baseUrls.Sso, nameof(GarminBaseUrls.Sso));
+		var diAuth = GarminBaseUrls.Require(baseUrls.DiAuth, nameof(GarminBaseUrls.DiAuth));
+		var connectApi = GarminBaseUrls.Require(baseUrls.ConnectApi, nameof(GarminBaseUrls.ConnectApi));
+		SsoOrigin = sso.GetLeftPart(UriPartial.Authority);
+		LoginUri = new Uri(sso, $"/mobile/api/login?{query}");
+		MfaVerifyUri = new Uri(sso, $"/mobile/api/mfa/verifyCode?{query}");
+		DiTokenUri = new Uri(diAuth, "/di-oauth2-service/oauth/token");
+		SocialProfileUri = new Uri(connectApi, "/userprofile-service/socialProfile");
 	}
 
 	/// <summary>The client ids the DI exchange tries in order.</summary>

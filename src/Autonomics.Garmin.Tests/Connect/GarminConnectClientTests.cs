@@ -16,10 +16,10 @@ using Xunit;
 
 namespace Autonomics.Garmin.Tests.Connect;
 
-/// <summary>The Connect client and its per-run session against stub handlers (the default base URLs are the real hosts; the stub throws on any URL it was not given, so nothing leaves the process).</summary>
+/// <summary>The Connect client and its per-run session against stub handlers (made-up mock.example origins; the stub throws on any URL it was not given, so nothing leaves the process).</summary>
 public sealed class GarminConnectClientTests
 {
-	private const string Api = "https://connectapi.garmin.com";
+	private const string Api = "https://connectapi.mock.example";
 	private const string SocialProfileUrl = Api + "/userprofile-service/socialProfile";
 	private const string SummaryUrl = Api + "/usersummary-service/usersummary/daily/sample-user";
 	private const string DateRangeUrl = Api + "/weight-service/weight/dateRange";
@@ -85,7 +85,7 @@ public sealed class GarminConnectClientTests
 		using var handler = new LambdaHandler((request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("socialProfile", StringComparison.Ordinal)
 			? Text(SocialProfileBody)
 			: new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0xEF, 0xBB, 0xBF, .. "{\"a\":1}"u8.ToArray()]) }));
-		using var client = new GarminConnectClient(new GarminBaseUrls(), handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -335,7 +335,7 @@ public sealed class GarminConnectClientTests
 		using var handler = new LambdaHandler((request, _) => request.RequestUri!.AbsolutePath.EndsWith("socialProfile", StringComparison.Ordinal)
 			? Task.FromResult(Text(SocialProfileBody))
 			: throw new TaskCanceledException("The request timed out.", new TimeoutException()));
-		using var client = new GarminConnectClient(new GarminBaseUrls(), handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -360,7 +360,7 @@ public sealed class GarminConnectClientTests
 			await Task.Delay(Timeout.Infinite, token);
 			throw new InvalidOperationException("unreachable");
 		});
-		using var client = new GarminConnectClient(new GarminBaseUrls(), handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 		using var cts = new CancellationTokenSource();
 		await cts.CancelAsync();
@@ -540,7 +540,7 @@ public sealed class GarminConnectClientTests
 			"/download-service/files/activity/42" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zip) },
 			_ => new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") },
 		}));
-		using var client = new GarminConnectClient(new GarminBaseUrls(), handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -787,7 +787,7 @@ public sealed class GarminConnectClientTests
 		session.Stopped.ShouldNotBeNull().Failure.ShouldBe(GarminFetchFailure.RateLimited);
 	}
 
-	private static GarminConnectClient NewClient(StubHandler stub, IGarminSession session) => new(new GarminBaseUrls(), stub, session, new FakeTimeProvider());
+	private static GarminConnectClient NewClient(StubHandler stub, IGarminSession session) => new(TestEndpoints.BaseUrls, stub, session, new FakeTimeProvider());
 
 	private static IGarminSession GrantingSession()
 	{

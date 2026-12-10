@@ -13,9 +13,9 @@ namespace Autonomics.Garmin.Tests;
 
 public sealed class GarminAuthClientTests
 {
-	private const string LoginUrl = "https://sso.garmin.com/mobile/api/login";
-	private const string VerifyUrl = "https://sso.garmin.com/mobile/api/mfa/verifyCode";
-	private const string TokenUrl = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
+	private const string LoginUrl = "https://sso.mock.example/mobile/api/login";
+	private const string VerifyUrl = "https://sso.mock.example/mobile/api/mfa/verifyCode";
+	private const string TokenUrl = "https://diauth.mock.example/di-oauth2-service/oauth/token";
 	private const string Email = "dev@example.com";
 	private const string Password = "PASSWORD-SENTINEL";
 	private const string ClientId = "GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2";
@@ -202,7 +202,7 @@ public sealed class GarminAuthClientTests
 		second.Enqueue(LoginUrl, 200, LoginMfa);
 		var handlers = new Queue<StubHandler>([first, second]);
 		var time = new FakeTimeProvider(Now);
-		using var client = new GarminAuthClient(new GarminBaseUrls(), () => handlers.Dequeue(), time);
+		using var client = new GarminAuthClient(TestEndpoints.BaseUrls, () => handlers.Dequeue(), time);
 		await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		time.Advance(GarminAuthClient.MfaChallengeLifetime);
 
@@ -306,7 +306,7 @@ public sealed class GarminAuthClientTests
 		first.Enqueue(LoginUrl, 200, LoginMfa);
 		second.Enqueue(LoginUrl, 200, LoginMfa);
 		var handlers = new Queue<StubHandler>([first, second]);
-		var client = new GarminAuthClient(new GarminBaseUrls(), () => handlers.Dequeue(), new FakeTimeProvider(Now));
+		var client = new GarminAuthClient(TestEndpoints.BaseUrls, () => handlers.Dequeue(), new FakeTimeProvider(Now));
 		var one = (GarminLoginResult.MfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		var two = (GarminLoginResult.MfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
@@ -486,7 +486,7 @@ public sealed class GarminAuthClientTests
 		public Rig()
 		{
 			Time = new FakeTimeProvider(Now);
-			Client = new GarminAuthClient(new GarminBaseUrls(), CreateHandler, Time);
+			Client = new GarminAuthClient(TestEndpoints.BaseUrls, CreateHandler, Time);
 		}
 
 		public StubHandler Stub { get; } = new();

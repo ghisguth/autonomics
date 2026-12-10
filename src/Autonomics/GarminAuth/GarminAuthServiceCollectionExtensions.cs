@@ -7,6 +7,7 @@ using Autonomics.Storage;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Autonomics.GarminAuth;
 
@@ -26,7 +27,11 @@ public static class GarminAuthServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 		services.Configure<GarminOptions>(configuration.GetSection(GarminOptions.Section));
-		services.AddSingleton(_ => configuration.GetSection(GarminBaseUrls.Section).Get<GarminBaseUrls>() ?? new GarminBaseUrls());
+
+		// Validated at start: a missing origin, or a garmin.com host outside Production, stops the app before it serves.
+		services.AddSingleton<IValidateOptions<GarminBaseUrls>, GarminBaseUrlsValidator>();
+		services.AddOptions<GarminBaseUrls>().Bind(configuration.GetSection(GarminBaseUrls.Section)).ValidateOnStart();
+		services.AddSingleton(sp => sp.GetRequiredService<IOptions<GarminBaseUrls>>().Value);
 
 		// A factory, so the container owns the client and disposes it (and every parked MFA handler) at shutdown.
 		services.AddSingleton<IGarminAuthClient>(sp => new GarminAuthClient(sp.GetRequiredService<GarminBaseUrls>(), () => GarminHttpHandlerFactory.Create(), sp.GetRequiredService<TimeProvider>()));

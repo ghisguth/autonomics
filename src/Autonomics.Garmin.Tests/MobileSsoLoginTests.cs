@@ -11,8 +11,8 @@ namespace Autonomics.Garmin.Tests;
 
 public sealed class MobileSsoLoginTests
 {
-	private const string LoginUrl = "https://sso.garmin.com/mobile/api/login";
-	private const string MfaUrl = "https://sso.garmin.com/mobile/api/mfa/verifyCode";
+	private const string LoginUrl = "https://sso.mock.example/mobile/api/login";
+	private const string MfaUrl = "https://sso.mock.example/mobile/api/mfa/verifyCode";
 
 	[Fact]
 	public async Task LoginShouldPostTheIosMobileRequestAsync()
@@ -31,7 +31,7 @@ public sealed class MobileSsoLoginTests
 		request.Uri.Query.ShouldBe("?clientId=GCM_IOS_DARK&locale=en-US&service=https%3A%2F%2Fmobile.integration.garmin.com%2Fgcm%2Fios");
 		request.ContentType.ShouldBe("application/json");
 		request.Headers["User-Agent"].ShouldContain("iPhone");
-		request.Headers["Origin"].ShouldBe("https://sso.garmin.com");
+		request.Headers["Origin"].ShouldBe("https://sso.mock.example");
 		var json = System.Text.Json.Nodes.JsonNode.Parse(request.Body)!.AsObject();
 		json.Select(p => p.Key).ShouldBe(["username", "password", "rememberMe", "captchaToken"]);
 		json["username"]!.GetValue<string>().ShouldBe("dev@example.com");

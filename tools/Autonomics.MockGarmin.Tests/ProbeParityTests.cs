@@ -14,7 +14,7 @@ public sealed class ProbeParityTests
 	private const string Email = "dev@example.com";
 	private const string Password = "mock-password";
 
-	private static readonly GarminEndpoints Endpoints = new(new GarminBaseUrls());
+	private static readonly GarminEndpoints Endpoints = new(new GarminBaseUrls { Sso = new Uri("https://sso.mock.example"), DiAuth = new Uri("https://diauth.mock.example"), ConnectApi = new Uri("https://connectapi.mock.example") });
 
 	[Fact]
 	public async Task PlainLoginExchangeApiGetAndRefreshShouldSucceedAsync()
