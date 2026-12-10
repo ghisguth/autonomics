@@ -1073,6 +1073,40 @@ class MilestoneSequenceTest(ArgCase):
         self.assertEqual(self.reg()["batches"][0]["milestone"], "M0")
 
 
+class MilestoneExitTest(ArgCase):
+    def test_exit_changes_only_that_milestone_and_keeps_the_old_text_in_a_note(self):
+        before = self.reg()
+        self.write("src/x.cs", "class X {}\n")  # someone else's work in the tree stays out of the commit
+        self.ok("milestone-exit", "M1", "--text", "  new exit  ", "--why", "scope moved")
+        after = self.reg()
+        row = next(m for m in after["milestones"] if m["id"] == "M1")
+        self.assertEqual(row["exit"], "new exit")
+        self.assertRegex(row["notes"], r"^\[\d{4}-\d\d-\d\d exit\] was 'dashboard': scope moved$")
+        for reg in (before, after):
+            next(m for m in reg["milestones"] if m["id"] == "M1").pop("exit")
+        next(m for m in after["milestones"] if m["id"] == "M1").pop("notes")
+        self.assertEqual(after, before)
+        self.assertEqual(self.subject(), "task(M1): exit changed")
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
+        self.assertTrue(self.read(check.REGISTRY).startswith(HEADER))
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_exit_refusals(self):
+        reg = self.reg()
+        reg["milestones"][0]["status"] = "done"
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: a done milestone")
+        head = sh(self.repo, "rev-parse", "HEAD")
+        self.assertIn("no milestone M9", self.refused("milestone-exit", "M9", "--text", "x", "--why", "y"))
+        self.assertIn("empty", self.refused("milestone-exit", "M1", "--text", "", "--why", "y"))
+        self.assertIn("empty", self.refused("milestone-exit", "M1", "--text", " \t ", "--why", "y"))
+        self.assertIn("empty", self.refused("milestone-exit", "M1", "--text", "x", "--why", "  "))
+        self.assertIn("already", self.refused("milestone-exit", "M1", "--text", "dashboard", "--why", "y"))
+        self.assertIn("M0 is done", self.refused("milestone-exit", "M0", "--text", "x", "--why", "y"))
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD"), head)
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+
+
 class SaveBriefTest(ArgCase):
     def test_save_brief_commits_only_the_brief_and_is_idempotent(self):
         self.assertIn("does not exist", self.refused("save-brief", "M0.2"))

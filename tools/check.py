@@ -62,8 +62,8 @@ HARNESS_DIRS = (".claude/", ".agents/", ".omp/")
 AREAS = ("api", "spa", "models", "garmin", "analytics", "storage", "console", "seeder", "mock", "db", "deploy", "tools",
          "tests", "workflow", "build", "docs", "data", "chore")
 TASK_ID = r"M\d+\.\d+"
-SUBJECT = re.compile(r"^(?:(?:%s): \S|task\(%s(?:,%s)*\): \S|batch\(B\d{3}\): \S)" % ("|".join(AREAS), TASK_ID,
-                                                                                        TASK_ID))
+SUBJECT = re.compile(r"^(?:(?:%s): \S|task\((?:%s(?:,%s)*|M\d+)\): \S|batch\(B\d{3}\): \S)"
+                     % ("|".join(AREAS), TASK_ID, TASK_ID))
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 NOQA = re.compile(r"#\s*noqa\b(?P<tail>[^\n]*)", re.IGNORECASE)
 NOQA_CODES = re.compile(r"\s*:\s*[A-Z]+[0-9]+(?:\s*[, ]\s*[A-Z]+[0-9]+)*(?P<reason>.*)$")

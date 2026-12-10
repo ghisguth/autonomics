@@ -39,11 +39,13 @@ class CtxCase(RepoCase):
 
 class SubjectTest(unittest.TestCase):
     def test_area_task_and_batch_subjects_pass(self):
-        for subject in ("tools: add the gate", "task(M1.4): started", "task(M1.7,M1.8): done", "batch(B001): opened"):
+        for subject in ("tools: add the gate", "task(M1.4): started", "task(M1.7,M1.8): done", "batch(B001): opened",
+                        "task(M3): exit changed"):
             self.assertTrue(check.SUBJECT.match(subject), subject)
 
     def test_unknown_area_and_bad_ids_fail(self):
-        for subject in ("feature: x", "Tools: x", "task(1.4): x", "batch(B1): x", "tools:x", "fixup! tools: x"):
+        for subject in ("feature: x", "Tools: x", "task(1.4): x", "batch(B1): x", "tools:x", "fixup! tools: x",
+                        "task(M3,M1.2): x", "task(M): x"):
             self.assertFalse(check.SUBJECT.match(subject), subject)
 
 

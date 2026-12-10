@@ -17,6 +17,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   unblock ID --why TEXT       blocked -> ready (the question was answered)
   note ID TEXT                append a dated note to a task
   retitle ID --title T --why TEXT   a new title for a task not done or cancelled; the old title goes to a note
+  milestone-exit M --text T --why TEXT   a new exit condition for a milestone not done; the old text goes to a note
   save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
@@ -78,8 +79,8 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "save-brief", "depends", "land",
-          "cap")
+          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "save-brief",
+          "depends", "land", "cap")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -1760,6 +1761,27 @@ def cmd_retitle(repo, args):
     return 0
 
 
+def cmd_milestone_exit(repo, args):
+    """arg.py milestone-exit M --text T --why W: a new exit for a milestone not done; the old one goes to a note."""
+    text, why = args.text.strip(), args.why.strip()
+    if not text or not why:
+        raise RefusedError("the %s is empty" % ("text" if not text else "reason (--why)"))
+    reg = load(repo)
+    milestone = milestone_of(reg, args.id)
+    if milestone is None:
+        raise RefusedError("no milestone %s in the registry" % args.id)
+    old = str(milestone.get("exit") or "")
+    if milestone.get("status") == "done":
+        raise RefusedError("%s is done; its exit is the record it closed against" % args.id)
+    if text == old.strip():
+        raise RefusedError("%s already has that exit" % args.id)
+    milestone["exit"] = text
+    append_note(milestone, "exit", "was '%s': %s" % (old, why))
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "task(%s): exit changed" % args.id)
+    return 0
+
+
 def cmd_save_brief(repo, args):
     """arg.py save-brief ID: commit a task's brief as soon as it is written, so it cannot be lost or overwritten
     unnoticed (a brief stays a workflow file: committing it never disturbs a running gate)."""
@@ -2071,6 +2093,11 @@ def build_parser():
     retitle.add_argument("id")
     retitle.add_argument("--title", required=True)
     retitle.add_argument("--why", required=True)
+    exit_parser = sub.add_parser("milestone-exit",
+                                 help="a new exit condition for a milestone not done")
+    exit_parser.add_argument("id")
+    exit_parser.add_argument("--text", required=True)
+    exit_parser.add_argument("--why", required=True)
     depends = sub.add_parser("depends")
     depends.add_argument("id")
     depends.add_argument("--add")
@@ -2088,7 +2115,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
             "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle,
-            "save-brief": cmd_save_brief, "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
+            "milestone-exit": cmd_milestone_exit, "save-brief": cmd_save_brief, "depends": cmd_depends,
+            "land": cmd_land, "cap": cmd_cap}
 
 
 def main(argv=None):
