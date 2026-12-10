@@ -2241,7 +2241,7 @@ tasks:
   title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M1.42]
   notes: 'External review of M1.37 and M1.39, verified by the architect 2026-12-10. (1) SyncNowButton.tsx:49 and FitIndexUpload.tsx:50
     keep max-w-56 truncate below sm, so on a phone the message drops onto its own full-width line (max-sm:basis-full)
@@ -2253,6 +2253,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T11:40-08:00
   brief: docs/features/briefs/M1.46.md
+  doneAt: 2026-12-10T11:49-08:00
+  report: docs/features/reports/M1.46.md
+  commits: [ccb4db63, 78b0e9ab, d8ffbdf1]
+  falsifierGoSha: d8ffbdf1
 - id: M1.47
   milestone: M1
   title: 'Body empty-range notice: pin newest-of-several and per-kind filter with tests'
