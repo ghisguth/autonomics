@@ -5,6 +5,7 @@ import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
 import { FamilyTabs } from "../components/FamilyTabs";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import type { ChartPoint } from "../components/charts/types";
+import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { formatDecimal, formatSigned, plural } from "../format/number";
 import { formatLocalDay } from "../format/time";
@@ -34,7 +35,13 @@ function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[
 			numeric: column.text !== true,
 			render: (day: DailyWellnessDto) => {
 				const value = day[column.key];
-				return typeof value === "string" ? value : <Value value={value} format={column.format} />;
+				if (value === null) {
+					return <Value value={null} format={column.format} />;
+				}
+				if (column.tone !== undefined) {
+					return <StatusChip tone={column.tone(value)}>{column.format(value)}</StatusChip>;
+				}
+				return typeof value === "string" ? column.format(value) : <Value value={value} format={column.format} />;
 			},
 		})),
 	];

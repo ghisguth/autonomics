@@ -1,3 +1,6 @@
+/** How a status reads at a glance: the chip colour, never the only signal. */
+export type Tone = "good" | "caution" | "bad" | "neutral";
+
 const trainingStatuses: Readonly<Record<number, string>> = {
 	0: "No Status",
 	1: "Not Enough Data",
@@ -21,4 +24,30 @@ export function trainingStatusLabel(code: number): string {
 /** Garmin's fitness trend code as its name (`3` is `Improving`); an unknown code reads `Code <n>`. */
 export function fitnessTrendLabel(code: number): string {
 	return fitnessTrends[code] ?? `Code ${code}`;
+}
+
+const trainingStatusTones: Readonly<Record<number, Tone>> = { 2: "bad", 4: "good", 5: "good", 6: "good", 8: "caution", 9: "caution" };
+
+const fitnessTrendTones: Readonly<Record<number, Tone>> = { 1: "caution", 3: "good" };
+
+const hrvStatusTones: Readonly<Record<string, Tone>> = { BALANCED: "good", UNBALANCED: "caution", LOW: "bad", POOR: "bad" };
+
+/** The tone of a training status code; Recovery, Tapering, No Status, Not Enough Data and unknown codes are neutral. */
+export function trainingStatusTone(code: number): Tone {
+	return trainingStatusTones[code] ?? "neutral";
+}
+
+/** The tone of a fitness trend code; Maintaining and unknown codes are neutral. */
+export function fitnessTrendTone(code: number): Tone {
+	return fitnessTrendTones[code] ?? "neutral";
+}
+
+/** The tone of Garmin's HRV status (`BALANCED`); an unknown status is neutral. */
+export function hrvStatusTone(status: string): Tone {
+	return hrvStatusTones[status] ?? "neutral";
+}
+
+/** A known HRV status in sentence case (`UNBALANCED` reads `Unbalanced`); an unknown one keeps its raw text. */
+export function hrvStatusLabel(status: string): string {
+	return status in hrvStatusTones ? status.charAt(0) + status.slice(1).toLowerCase() : status;
 }

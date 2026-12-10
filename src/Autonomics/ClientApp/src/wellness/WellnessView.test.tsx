@@ -81,6 +81,20 @@ describe("WellnessView", () => {
 		expect(within(table).getByText("Improving")).toBeInTheDocument();
 	});
 
+	it("shows training status, fitness trend and HRV status as toned chips", () => {
+		const { unmount } = renderView("vo2");
+		const table = screen.getByRole("table", { name: "Daily wellness" });
+		expect(within(table).getByText("Tapering")).toHaveClass("rounded-full", "text-muted");
+		expect(within(table).getByText("Improving")).toHaveClass("rounded-full", "text-good");
+		unmount();
+
+		renderView("recovery");
+
+		const chip = within(screen.getByRole("table", { name: "Daily wellness" })).getByText("Balanced");
+		expect(chip).toHaveClass("rounded-full", "bg-good-subtle", "text-good");
+		expect(screen.queryByText("BALANCED")).not.toBeInTheDocument();
+	});
+
 	it("draws the VO2 chart with its phases and lists them with the real dates and a signed change", () => {
 		renderView("vo2");
 

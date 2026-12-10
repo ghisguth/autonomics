@@ -22,6 +22,7 @@
 	--bad: oklch(50.5% 0.213 27);
 	--bad-subtle: oklch(93.6% 0.032 18);
 	--caution: oklch(55.5% 0.163 49);
+	--caution-subtle: oklch(95.8% 0.04 65);
 	--scrim: oklch(21% 0.034 265 / 50%);
 	--chart-1: oklch(55% 0.19 259);
 	--chart-2: oklch(58% 0.14 185);
@@ -47,6 +48,7 @@
 	--bad: oklch(70.4% 0.191 22);
 	--bad-subtle: oklch(25.8% 0.092 26);
 	--caution: oklch(75% 0.183 55);
+	--caution-subtle: oklch(27% 0.06 55);
 	--scrim: oklch(0% 0 0 / 60%);
 	--chart-1: oklch(72% 0.15 255);
 	--chart-2: oklch(78% 0.12 185);
@@ -72,6 +74,7 @@
 	--color-bad: var(--bad);
 	--color-bad-subtle: var(--bad-subtle);
 	--color-caution: var(--caution);
+	--color-caution-subtle: var(--caution-subtle);
 	--color-scrim: var(--scrim);
 	--color-chart-1: var(--chart-1);
 	--color-chart-2: var(--chart-2);

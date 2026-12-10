@@ -1,6 +1,6 @@
 import type { DailyWellnessDto } from "../api/types";
 import type { ChartSeries } from "../components/charts/types";
-import { fitnessTrendLabel, trainingStatusLabel } from "../format/labels";
+import { fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, trainingStatusLabel, trainingStatusTone, type Tone } from "../format/labels";
 import { formatDecimal, formatGrouped, formatWhole } from "../format/number";
 import { formatDurationHm } from "../format/time";
 
@@ -27,6 +27,8 @@ export interface WellnessColumn {
 	readonly format: (value: number | string) => string;
 	/** Numbers are right aligned; the decoded status labels and `hrvStatus` are text. */
 	readonly text?: boolean;
+	/** A status column: the formatted value is shown as a chip in this tone. */
+	readonly tone?: (value: number | string) => Tone;
 }
 
 export interface WellnessFamily {
@@ -45,7 +47,11 @@ const two = num((v) => formatDecimal(v, 2));
 const whole = num(formatWhole);
 const grouped = num((v) => formatGrouped(v, 0));
 const duration = num(formatDurationHm);
-const raw = (value: number | string) => String(value);
+const hrvStatus = (value: number | string) => hrvStatusLabel(String(value));
+
+function toneOfCode(tone: (code: number) => Tone): (value: number | string) => Tone {
+	return (value) => (typeof value === "number" ? tone(value) : "neutral");
+}
 
 function line(source: WellnessKey, label: string, color: ChartSeries["color"], divisor?: number): WellnessSeries {
 	return { key: source, source, label, color, kind: "line", divisor };
@@ -67,8 +73,8 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 			{ key: "vo2Max", header: "VO2 max (ml/kg/min)", format: decimal },
 			{ key: "fitnessAge", header: "Fitness age (years)", format: whole },
 			{ key: "acwr", header: "ACWR (ratio)", format: two },
-			{ key: "trainingStatus", header: "Training status", format: num(trainingStatusLabel), text: true },
-			{ key: "fitnessTrend", header: "Fitness trend", format: num(fitnessTrendLabel), text: true },
+			{ key: "trainingStatus", header: "Training status", format: num(trainingStatusLabel), text: true, tone: toneOfCode(trainingStatusTone) },
+			{ key: "fitnessTrend", header: "Fitness trend", format: num(fitnessTrendLabel), text: true, tone: toneOfCode(fitnessTrendTone) },
 		],
 	},
 	{
@@ -93,7 +99,7 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		columns: [
 			{ key: "hrvLastNightMs", header: "HRV (ms)", format: decimal },
 			{ key: "hrv7dAvgMs", header: "HRV 7-day (ms)", format: decimal },
-			{ key: "hrvStatus", header: "HRV status", format: raw, text: true },
+			{ key: "hrvStatus", header: "HRV status", format: hrvStatus, text: true, tone: (value) => hrvStatusTone(String(value)) },
 			{ key: "readinessScore", header: "Readiness (score)", format: whole },
 			{ key: "recoveryTimeH", header: "Recovery time (h)", format: decimal },
 			{ key: "restingHrBpm", header: "Resting HR (bpm)", format: whole },
