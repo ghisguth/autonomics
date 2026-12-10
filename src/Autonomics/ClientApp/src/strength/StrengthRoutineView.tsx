@@ -9,7 +9,7 @@ const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
 
-const th = "bg-surface sticky top-0 px-3 py-2 font-medium whitespace-nowrap text-secondary";
+const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
 
 /** A number or a dash saying there is no data. */
 const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={noData} />;

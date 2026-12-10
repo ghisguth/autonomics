@@ -151,7 +151,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 			<table aria-label={`${label} sessions`} className="w-full text-sm">
 				<thead>
 					<tr>
-						<th scope="col" className="bg-surface text-secondary sticky top-0 px-3 py-2 text-left font-medium whitespace-nowrap">
+						<th scope="col" className="bg-surface text-secondary px-3 py-2 text-left font-medium whitespace-nowrap">
 							Date
 						</th>
 						{columns.map((column) => (
@@ -159,7 +159,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 								key={column.heading}
 								scope="col"
 								title={basis === "peak" && column.peakContext ? "Context only: the session average is padded by easy running" : undefined}
-								className={`bg-surface sticky top-0 px-3 py-2 text-right font-medium whitespace-nowrap ${headerClass(column, basis)}`}
+								className={`bg-surface px-3 py-2 text-right font-medium whitespace-nowrap ${headerClass(column, basis)}`}
 							>
 								{column.heading}
 							</th>

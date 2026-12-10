@@ -20,7 +20,7 @@ interface DailyTableProps<T> {
 	rowKey: (row: T, index: number) => string;
 }
 
-/** A day-per-row table: sticky header, zebra above ten rows, horizontal scroll inside the card. */
+/** A day-per-row table: plain header (the page scrolls as a whole), zebra above ten rows, horizontal scroll inside the card. */
 export function DailyTable<T>({ label, columns, rows, rowKey }: DailyTableProps<T>) {
 	if (rows.length === 0) {
 		return <p className="border-hairline bg-surface text-muted rounded-lg border p-6 text-sm">No days to show</p>;
@@ -33,7 +33,7 @@ export function DailyTable<T>({ label, columns, rows, rowKey }: DailyTableProps<
 				<thead>
 					<tr>
 						{columns.map((column) => (
-							<th key={column.key} scope="col" className={`bg-surface text-muted sticky top-0 px-3 py-2 font-medium whitespace-nowrap ${column.numeric ? "text-right" : "text-left"}`}>
+							<th key={column.key} scope="col" className={`bg-surface text-muted px-3 py-2 font-medium whitespace-nowrap ${column.numeric ? "text-right" : "text-left"}`}>
 								{column.header}
 							</th>
 						))}

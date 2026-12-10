@@ -89,7 +89,7 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 					<thead>
 						<tr>
 							{headings.map((heading, index) => (
-								<th key={heading} scope="col" className={`bg-surface text-muted sticky top-0 px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
+								<th key={heading} scope="col" className={`bg-surface text-muted px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
 									{heading}
 								</th>
 							))}
