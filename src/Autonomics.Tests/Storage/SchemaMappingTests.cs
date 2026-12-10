@@ -80,6 +80,21 @@ public sealed partial class SchemaMappingTests
 	}
 
 	[Fact]
+	public void ResumeFromShouldBeAMappedAndMigratedNullableDate()
+	{
+		// Arrange
+		using var main = new AutonomicsDbContext(new DbContextOptionsBuilder<AutonomicsDbContext>().UseNpgsql("Host=unused.invalid").Options);
+
+		// Act
+		var mapped = DescribeModel(main);
+		var migrated = DescribeMigrations("db/migrations");
+
+		// Assert
+		mapped.ShouldContain("sync_runs.resume_from date null");
+		migrated.ShouldContain("sync_runs.resume_from date null");
+	}
+
+	[Fact]
 	public void EveryMigrationShouldDropWhatItCreates()
 	{
 		// Arrange
