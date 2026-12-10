@@ -160,6 +160,30 @@ describe("TimeSeriesChart", () => {
 		expect(Math.min(...barTicks)).toBe(0);
 	});
 
+	it("reserves 20 px for the rotated label beside a fitted axis", () => {
+		const lines: ChartSeries[] = [{ key: "hr", label: "HR", color: 1, kind: "line" }];
+		const { container } = render(
+			<TimeSeriesChart
+				title="HR"
+				unit="bpm"
+				series={lines}
+				data={[
+					{ date: "2026-08-10", values: { hr: 44 } },
+					{ date: "2026-08-11", values: { hr: 52 } },
+				]}
+			/>,
+		);
+
+		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("58");
+	});
+
+	it("uses a circle legend icon for a point series", () => {
+		const points: ChartSeries[] = [{ key: "v", label: "Measured", color: 2, kind: "point" }];
+		const { container } = render(<TimeSeriesChart title="VO2" unit="ml/kg/min" series={points} data={[{ date: "2026-08-10", values: { v: 50 } }]} />);
+
+		expect(container.querySelector(".recharts-legend-item .recharts-symbols")?.getAttribute("d")).toContain("A");
+	});
+
 	it("draws a point series as dots with an invisible line", () => {
 		const points: ChartSeries[] = [{ key: "v", label: "Measured", color: 2, kind: "point" }];
 		const { container } = render(
@@ -211,7 +235,8 @@ describe("TimeSeriesChart", () => {
 		wide.unmount();
 		const narrow = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 9 } }]} />);
 
-		expect(wideWidth).toBeGreaterThanOrEqual(20 + 5 * 7);
+		expect(wideWidth).toBe(88);
+		expect(widthOf(narrow.container)).toBe(58);
 		expect(wideWidth).toBeGreaterThan(widthOf(narrow.container));
 	});
 });

@@ -17,6 +17,16 @@ describe("yDomain", () => {
 		expect(yDomain([point("vo2"), line("mean")], rows)).toEqual([49, 53]);
 	});
 
+	it("takes every series into account, not only the first", () => {
+		const rows = [
+			{ vo2: 49.6, mean: 54 },
+			{ vo2: 52.8, mean: 50 },
+		];
+
+		expect(yDomain([point("vo2"), line("mean")], rows)).toEqual([49, 55]);
+		expect(yDomain([line("mean"), point("vo2")], rows)).toEqual([49, 55]);
+	});
+
 	it("pads a resting heart rate span to whole numbers", () => {
 		const rows = [{ hr: 44 }, { hr: 52 }];
 
