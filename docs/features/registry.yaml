@@ -749,7 +749,10 @@ tasks:
     see the M2.8 note, whichever lands first wires it. [2026-12-09 note] From the M2.7 brief: M2.7 adds no route. M2.9
     maps ISyncService.StartAsync results on POST /api/internal/sync: Started, AlreadyRunning and Skipped all return 202
     with SyncRunDto (AlreadyRunning returns the running run, no new row), and settles API.md body { status: "skipped_auth_expired"
-    } against that. [2026-12-09 depends] added M2.8; removed - [2026-12-09 depends] added M2.16; removed -'
+    } against that. [2026-12-09 depends] added M2.8; removed - [2026-12-09 depends] added M2.16; removed - [2026-12-09
+    note] From M2.6 (c9935b2): deployment-local.yaml sets Garmin__BaseUrls__* to http://mock-garmin.autonomics.svc.cluster.local
+    but no manifest under deploy/ defines a mock-garmin Service/Deployment yet; M2.9 (local CronJobs against MockGarmin)
+    must add it or confirm where it lives.'
   batch: B001
 - id: M2.10
   milestone: M2
