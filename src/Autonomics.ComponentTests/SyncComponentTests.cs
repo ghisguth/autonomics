@@ -1,0 +1,503 @@
+using System.Text.Json.Nodes;
+
+using Autonomics.Garmin;
+using Autonomics.Garmin.Auth;
+using Autonomics.Garmin.Connect;
+using Autonomics.Models;
+using Autonomics.Projections;
+using Autonomics.Storage;
+using Autonomics.Sync;
+using Autonomics.Testing;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.ComponentTests;
+
+/// <summary>
+/// The sync service end to end: the real app over real Postgres (the shared fixture), a scripted Garmin client that serves the committed sample
+/// payloads, a fake clock, and rows read back from the database. Expected values are read from the sample files, never typed here.
+/// </summary>
+public sealed class SyncComponentTests(PostgresFixture postgres)
+{
+	private const long RunId = 90000000010;
+	private const long StrengthId = 90000000011;
+	private const string HrvToday = "daily hrv 2026-12-09";
+
+	[Fact]
+	public async Task PartialDayShouldBeReplacedAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var sampleSteps = GarminSamples.Text("metrics", "steps", "2026-12-06.json");
+		var sampleTotal = JsonNode.Parse(GarminSamples.Text("metrics", "stats_and_body", "2026-12-06.json"))!["totalSteps"]!.GetValue<int>();
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var steps = await harness.ReadAsync("SELECT payload::text, source FROM garmin_daily_raw WHERE date = '2026-12-06' AND endpoint = 'steps'");
+		JsonNode.DeepEquals(JsonNode.Parse((string)steps[0]), JsonNode.Parse(sampleSteps)).ShouldBeTrue();
+		steps[1].ShouldBe("sync");
+		(await harness.ReadAsync("SELECT steps FROM daily_wellness WHERE date = '2026-12-06'"))[0].ShouldBe(sampleTotal);
+		sampleTotal.ShouldNotBe(66);
+		run.DailyUpserts.ShouldBe(7 * GarminDailyEndpoints.All.Count);
+		(await harness.ReadAsync($"SELECT window_from, window_to, auth_status FROM sync_runs WHERE id = {run.Id}")).ShouldBe([new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9), "Connected"]);
+	}
+
+	[Fact]
+	public async Task EmptyPayloadShouldKeepTheStoredRowAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.ExecuteAsync("INSERT INTO garmin_daily_raw VALUES ('2026-12-06', 'hydration', '{\"valueInML\": 1500}', '2026-12-07T00:00:00Z', 'archive')");
+		harness.Garmin.Session.Daily = (key, _) => key == "hydration" ? new GarminFetched<string>("{}") : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAllAsync("SELECT date, payload->>'valueInML', source FROM garmin_daily_raw WHERE endpoint = 'hydration'")).Select(r => (string)r[1]).ShouldBe(["1500"]);
+		(await harness.ReadAsync("SELECT source FROM garmin_daily_raw WHERE endpoint = 'hydration'"))[0].ShouldBe("archive");
+		var daily = (await harness.CountsOfAsync(run.Id))["daily"]!["hydration"]!;
+		daily["empty"]!.GetValue<int>().ShouldBe(7);
+		daily["stored"]!.GetValue<int>().ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task GearEmptyListShouldBeStoredAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync("SELECT payload::text, source FROM garmin_profile_raw WHERE kind = 'gear'")).ShouldBe(["[]", "sync"]);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_profile_raw")).ShouldBe(GarminProfileKinds.All.Count);
+		(await harness.CountsOfAsync(run.Id))["profile"]!["gear"]!["stored"]!.GetValue<int>().ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task SecondRunTheSameDayShouldFetchTodayAndYesterdayAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var first = await harness.RunAsync();
+		var before = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromHours(1));
+
+		// Act
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Succeeded);
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var requests = harness.Garmin.Session.Requests.Skip(before).ToList();
+		requests.Where(r => r.StartsWith("daily ", StringComparison.Ordinal)).Select(r => r[^10..]).Distinct().ShouldBe(["2026-12-09", "2026-12-08"]);
+		requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(2 * GarminDailyEndpoints.All.Count);
+		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {second.Id}")).ShouldBe([new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9)]);
+	}
+
+	[Fact]
+	public async Task NewActivitiesShouldBeStoredOldestFirstWithTheirBlobAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		var newest = SyncHarness.Meta(90000000012, "2026-12-07 08:00:00");
+		var known = new GarminActivityMeta(StrengthId, GarminSamples.Text($"{StrengthId}_meta.json"));
+		var lateUpload = new GarminActivityMeta(RunId, GarminSamples.Text($"{RunId}_meta.json"));
+		harness.Garmin.Session.Activities.AddRange([newest, known, lateUpload]);
+		harness.Garmin.Session.Download = id => id is RunId or StrengthId ? new GarminFetched<byte[]>(GarminSamples.Bytes($"{id}.zip")) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(2);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("download ", StringComparison.Ordinal)).ShouldBe(["download 90000000010", "download 90000000012"]);
+		var sample = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(GarminSamples.Bytes($"{RunId}.zip")));
+		var raw = await harness.ReadAsync($"SELECT fit_sha256, source FROM garmin_activity_raw WHERE activity_id = {RunId}");
+		raw.ShouldBe([sample, "sync"]);
+		(await harness.Services.GetRequiredService<IActivityFitBlobStore>().GetSha256Async(RunId, TestContext.Current.CancellationToken)).ShouldBe(sample);
+		(await harness.ReadAllAsync("SELECT activity_id FROM activities ORDER BY activity_id")).Select(r => (long)r[0]).ShouldBe([RunId, StrengthId, 90000000012L]);
+		var counts = (await harness.CountsOfAsync(run.Id))["activities"]!;
+		counts["listed"]!.GetValue<int>().ShouldBe(3);
+		counts["added"]!.GetValue<int>().ShouldBe(2);
+		counts["updated"]!.GetValue<int>().ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task FailedDownloadShouldHaltNewerActivitiesAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		var known = new GarminActivityMeta(StrengthId, GarminSamples.Text($"{StrengthId}_meta.json"));
+		harness.Garmin.Session.Activities.AddRange([SyncHarness.Meta(90000000014, "2026-12-07 08:00:00"), SyncHarness.Meta(90000000013, "2026-12-06 08:00:00"), SyncHarness.Meta(90000000012, "2026-12-05 08:00:00"), known]);
+		harness.Garmin.Session.Download = id => id == 90000000013 ? new GarminFetchFailed<byte[]>(GarminFetchFailure.Transport, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Garmin.Session.Download = _ => null;
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		first.ActivitiesAdded.ShouldBe(1);
+		first.Error.ShouldBe("1 failures; first: Transport at download 90000000013");
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		second.ActivitiesAdded.ShouldBe(2);
+		(await harness.ReadAllAsync("SELECT activity_id FROM garmin_activity_raw ORDER BY activity_id")).Select(r => (long)r[0]).ShouldBe([StrengthId, 90000000012L, 90000000013L, 90000000014L]);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("download ", StringComparison.Ordinal)).ShouldBe(["download 90000000012", "download 90000000013", "download 90000000013", "download 90000000014"]);
+	}
+
+	[Fact]
+	public async Task BlobWriteFailureShouldLeaveNoRawRowAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: services =>
+		{
+			services.RemoveAll<IActivityFitBlobStore>();
+			services.AddSingleton<IActivityFitBlobStore, ThrowingBlobStore>();
+		});
+		await harness.ExecuteAsync("INSERT INTO garmin_activity_raw VALUES (90000000011, '{}'::jsonb, NULL, '2026-12-04 14:03:36', '2026-12-08T00:00:00Z', 'archive')");
+		harness.Garmin.Session.Activities.AddRange([SyncHarness.Meta(90000000012, "2026-12-05 08:00:00"), SyncHarness.Meta(StrengthId, "2026-12-04 14:03:36")]);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.ActivitiesAdded.ShouldBe(0);
+		run.Error.ShouldBe("1 failures; first: StoreFailed at download 90000000012");
+		(await harness.CountAsync("SELECT count(*) FROM garmin_activity_raw WHERE activity_id = 90000000012")).ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task EditedActivityShouldUpdateMetaAndProjectionAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		await harness.Services.GetRequiredService<ReprocessService>().RunAsync(new ReprocessRequest { Scope = ReprocessScope.Activities }, TestContext.Current.CancellationToken);
+		var sampleName = (string)(await harness.ReadAsync($"SELECT name FROM activities WHERE activity_id = {StrengthId}"))[0];
+		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(StrengthId, "2026-12-04 14:03:36", "Renamed on Garmin"));
+		var sha = (string)(await harness.ReadAsync($"SELECT fit_sha256 FROM garmin_activity_raw WHERE activity_id = {StrengthId}"))[0];
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(0);
+		sampleName.ShouldNotBe("Renamed on Garmin");
+		(await harness.ReadAsync($"SELECT meta->>'activityName', fit_sha256, source FROM garmin_activity_raw WHERE activity_id = {StrengthId}")).ShouldBe(["Renamed on Garmin", sha, "sync"]);
+		(await harness.ReadAsync($"SELECT name FROM activities WHERE activity_id = {StrengthId}"))[0].ShouldBe("Renamed on Garmin");
+		(await harness.CountsOfAsync(run.Id))["activities"]!["updated"]!.GetValue<int>().ShouldBe(1);
+		harness.Garmin.Session.Requests.ShouldNotContain(r => r.StartsWith("download ", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task RateLimitShouldStopFailAndReplanTheSameWindowAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		var requestsAfterStop = harness.Garmin.Session.Requests;
+		var projectedAfterStop = await harness.CountAsync("SELECT count(*) FROM daily_wellness WHERE date = '2026-12-09'");
+		harness.Time.Advance(TimeSpan.FromMinutes(31));
+		harness.Garmin.Session.Daily = (_, _) => null;
+		harness.Garmin.Session.Stopped = null;
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Failed);
+		first.Error.ShouldBe("RateLimited at hrv 2026-12-09");
+		requestsAfterStop[^1].ShouldBe(HrvToday);
+		requestsAfterStop.Count(r => r == HrvToday).ShouldBe(1);
+		projectedAfterStop.ShouldBe(1);
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(2);
+		windows[1].ShouldBe(windows[0]);
+	}
+
+	[Fact]
+	public async Task CoolDownShouldSkipAfterARateLimitAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Blocked, null) : null;
+		var first = await harness.RunAsync();
+		var requests = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromMinutes(29));
+		harness.Garmin.Session.Daily = (_, _) => null;
+		harness.Garmin.Session.Stopped = null;
+
+		// Act
+		var skipped = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		var requestsWhileCooling = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromMinutes(2));
+		var later = await harness.RunAsync();
+
+		// Assert
+		first.Error.ShouldBe("Blocked at hrv 2026-12-09");
+		var row = skipped.ShouldBeOfType<SyncSkipped>().Run;
+		row.Status.ShouldBe(SyncRunStatus.Skipped);
+		row.Error.ShouldBe("CoolingDown");
+		requestsWhileCooling.ShouldBe(requests);
+		harness.Garmin.OpenCalls.ShouldBe(2);
+		later.Status.ShouldBe(SyncRunStatus.Succeeded);
+	}
+
+	[Fact]
+	public async Task NotConnectedShouldRecordSkippedWithoutRequestsAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Session.Status = GarminAuthStatus.Expired;
+
+		// Act
+		var start = await harness.Sync.StartAsync(SyncTrigger.Schedule, TestContext.Current.CancellationToken);
+
+		// Assert
+		var row = start.ShouldBeOfType<SyncSkipped>().Run;
+		row.Status.ShouldBe(SyncRunStatus.Skipped);
+		harness.Garmin.OpenCalls.ShouldBe(0);
+		harness.Garmin.Session.Requests.ShouldBeEmpty();
+		(await harness.ReadAllAsync("SELECT status, auth_status, finished_at IS NOT NULL FROM sync_runs")).ShouldBe([["skipped", "Expired", true]]);
+	}
+
+	[Fact]
+	public async Task OpenDeniedShouldSkipAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectDenied(GarminAuthStatus.Expired);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Skipped);
+		harness.Garmin.Session.Requests.ShouldBeEmpty();
+		(await harness.ReadAsync($"SELECT status, auth_status FROM sync_runs WHERE id = {run.Id}")).ShouldBe(["skipped", "Expired"]);
+	}
+
+	[Fact]
+	public async Task UnavailableShouldFailAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectUnavailable("TokenRefreshTransient");
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("Unavailable");
+		harness.Garmin.Session.Requests.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task OpenFailedShouldFailEvenWhenTheStepSaysSuccessAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.ServerError, new StepResult("social_profile", StepOutcome.Success, 500, BodyKind.Json, null, null, null, 12, null));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("ServerError at open");
+		(await harness.CountsOfAsync(run.Id))["requests"]!.GetValue<int>().ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task DailyFailureShouldMakeThePartialRunAndGoOnAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "steps" && day == new DateOnly(2026, 12, 8) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : key == "hrv" ? new GarminNoData<string>() : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe("1 failures; first: ServerError at steps 2026-12-08");
+		(await harness.ReadAsync($"SELECT failures FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(1);
+		var counts = await harness.CountsOfAsync(run.Id);
+		counts["daily"]!["steps"]!["failed"]!.GetValue<int>().ShouldBe(1);
+		counts["daily"]!["steps"]!["stored"]!.GetValue<int>().ShouldBe(6);
+		counts["daily"]!["hrv"]!["noData"]!.GetValue<int>().ShouldBe(7);
+		counts["requests"]!.GetValue<int>().ShouldBe(harness.Garmin.Session.Requests.Count);
+		run.DailyUpserts.ShouldBe((7 * GarminDailyEndpoints.All.Count) - 1 - 7);
+	}
+
+	[Fact]
+	public async Task SecondStartShouldReturnTheRunningRunAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var release = new TaskCompletionSource();
+		harness.Garmin.BeforeOpen = async token => await release.Task.WaitAsync(token);
+
+		// Act
+		var first = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		var second = await harness.Sync.StartAsync(SyncTrigger.Schedule, TestContext.Current.CancellationToken);
+		var rowsWhileRunning = await harness.CountAsync("SELECT count(*) FROM sync_runs");
+		release.SetResult();
+		var started = first.ShouldBeOfType<SyncStarted>();
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		started.Run.Status.ShouldBe(SyncRunStatus.Running);
+		second.ShouldBeOfType<SyncAlreadyRunning>().Run.Id.ShouldBe(started.Run.Id);
+		rowsWhileRunning.ShouldBe(1);
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var third = (await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken)).ShouldBeOfType<SyncStarted>();
+		(await third.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).Status.ShouldBe(SyncRunStatus.Succeeded);
+	}
+
+	[Fact]
+	public async Task AbandonedRunningRowShouldFailAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.ExecuteAsync("INSERT INTO sync_runs (trigger, status, started_at) VALUES ('manual', 'running', '2026-12-08T10:00:00Z')");
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAllAsync("SELECT status, error, finished_at IS NOT NULL FROM sync_runs ORDER BY id")).ShouldBe([["failed", "Abandoned", true], ["succeeded", DBNull.Value, true]]);
+	}
+
+	[Fact]
+	public async Task ShutdownShouldRecordCancelledAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var reached = new TaskCompletionSource();
+		harness.Garmin.Session.BeforeRequest = async (request, token) =>
+		{
+			if (request == HrvToday)
+			{
+				reached.SetResult();
+				await Task.Delay(Timeout.Infinite, token);
+			}
+		};
+		var start = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		await reached.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Act
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		var run = await start.ShouldBeOfType<SyncStarted>().Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("Cancelled");
+		(await harness.CountAsync("SELECT count(*) FROM daily_wellness WHERE date = '2026-12-09'")).ShouldBe(1);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_daily_raw WHERE date = '2026-12-09' AND endpoint = 'summary'")).ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task PacingShouldWaitBetweenRequestsAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, requestDelay: "00:00:01");
+		var second = new TaskCompletionSource();
+		harness.Garmin.Session.BeforeRequest = (request, _) =>
+		{
+			if (request == "activities 0")
+			{
+				second.SetResult();
+			}
+
+			return Task.CompletedTask;
+		};
+		var start = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+
+		// Act
+		await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+		var beforeAdvance = harness.Garmin.Session.Requests;
+		harness.Time.Advance(TimeSpan.FromSeconds(1));
+		await second.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		beforeAdvance.ShouldBe(["open"]);
+		harness.Garmin.Session.Requests.Take(2).ShouldBe(["open", "activities 0"]);
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		(await start.ShouldBeOfType<SyncStarted>().Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).Error.ShouldBe("Cancelled");
+	}
+
+	[Fact]
+	public async Task NoBodyOrSecretShouldReachLogsOrSyncRunsAsync()
+	{
+		// Arrange
+		const string bodySentinel = "SENTINEL-BODY-7f3a";
+		const string nameSentinel = "SENTINEL-NAME-91bc";
+		const string exceptionSentinel = "SENTINEL-EXCEPTION-4d2e";
+		const string titleSentinel = "SENTINEL-TITLE-c05a";
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: services =>
+		{
+			services.RemoveAll<IActivityFitBlobStore>();
+			services.AddSingleton<IActivityFitBlobStore>(new ThrowingBlobStore(exceptionSentinel));
+		});
+		await harness.ExecuteAsync("INSERT INTO garmin_activity_raw VALUES (90000000011, '{}'::jsonb, NULL, '2026-12-04 14:03:36', '2026-12-08T00:00:00Z', 'archive')");
+		harness.Garmin.Session.Activities.AddRange([SyncHarness.Meta(90000000012, "2026-12-05 08:00:00", "new"), SyncHarness.Meta(StrengthId, "2026-12-04 14:03:36", nameSentinel)]);
+		var failedStep = new StepResult("api-get", StepOutcome.Unexpected, 502, BodyKind.Html, "BAD_GATEWAY", "srv", null, 5, titleSentinel);
+		harness.Garmin.Session.Daily = (key, day) => key switch
+		{
+			"steps" when day == new DateOnly(2026, 12, 9) => new GarminFetched<string>($$"""{"note": "{{bodySentinel}}"}"""),
+			"sleep" when day == new DateOnly(2026, 12, 9) => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, failedStep),
+			_ => null,
+		};
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync("SELECT payload::text FROM garmin_daily_raw WHERE date = '2026-12-09' AND endpoint = 'steps'"))[0].ShouldBeOfType<string>().ShouldContain(bodySentinel);
+		(await harness.ReadAsync($"SELECT meta::text FROM garmin_activity_raw WHERE activity_id = {StrengthId}"))[0].ShouldBeOfType<string>().ShouldContain(nameSentinel);
+		var stored = (await harness.ReadAsync($"SELECT coalesce(error, ''), counts::text FROM sync_runs WHERE id = {run.Id}")).Cast<string>().ToList();
+		var seen = harness.Logs.Lines.Concat(stored).Concat([run.Error ?? string.Empty]).ToList();
+		foreach (var sentinel in new[] { bodySentinel, nameSentinel, exceptionSentinel, titleSentinel })
+		{
+			seen.ShouldNotContain(line => line.Contains(sentinel, StringComparison.Ordinal), sentinel);
+		}
+
+		harness.Logs.Lines.ShouldContain(line => line.StartsWith("Information Autonomics.Sync", StringComparison.Ordinal));
+		harness.Logs.Lines.Count(line => line.StartsWith("Warning Autonomics.Sync", StringComparison.Ordinal)).ShouldBe(2);
+		harness.Logs.Lines.ShouldContain(line => line.Contains("sleep 2026-12-09", StringComparison.Ordinal) && line.Contains("502", StringComparison.Ordinal));
+	}
+
+	private sealed class ThrowingBlobStore(string message = "blob store is down") : IActivityFitBlobStore
+	{
+		public Task<string?> GetSha256Async(long activityId, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+		public Task<string> AddAsync(long activityId, byte[] zipBytes, CancellationToken cancellationToken) => throw new InvalidOperationException(message);
+	}
+}

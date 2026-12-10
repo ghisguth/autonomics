@@ -34,6 +34,7 @@
     <None Include="..\..\resources\samples\garmin\activities\90000000010_meta.json" Link="Samples\90000000010_meta.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\resources\samples\garmin\activities\90000000011.zip" Link="Samples\90000000011.zip" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\resources\samples\garmin\activities\90000000011_meta.json" Link="Samples\90000000011_meta.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\resources\samples\garmin\metrics\**\*.json" Link="Samples\metrics\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

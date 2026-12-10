@@ -3,6 +3,7 @@ using Autonomics.Garmin.Connect;
 using Autonomics.Projections;
 using Autonomics.ReadModels;
 using Autonomics.Storage;
+using Autonomics.Sync;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -111,13 +112,22 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IGarminAuthStore>();
 				services.RemoveAll<IGarminSession>();
 				services.RemoveAll<IGarminConnectClient>();
+				services.RemoveAll<IGarminRawStore>();
+				services.RemoveAll<ISyncService>();
 				services.RemoveAll<ThrottleService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
 				services.RemoveAll<IProjection>();
 			}
 
+			// Hosted services are dropped, except the one that holds the host open until a sync run has recorded its end.
+			var shutdownGuard = services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(SyncShutdownService) && !_withoutDatabase).ToList();
 			services.RemoveAll<IHostedService>();
+			foreach (var descriptor in shutdownGuard)
+			{
+				services.Add(descriptor);
+			}
+
 			services.Configure<HealthCheckServiceOptions>(options =>
 			{
 				var npgsql = options.Registrations.Where(r => r.Name.StartsWith("postgres", StringComparison.Ordinal)).ToList();

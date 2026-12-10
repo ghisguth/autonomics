@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Garmin.Auth;
+using Autonomics.Garmin.Connect;
+using Autonomics.Storage;
+
+using Microsoft.Extensions.Logging;
+
+namespace Autonomics.Sync;
+
+/// <summary>
+/// The Garmin calls of one run (docs/architecture/GARMIN.md §4): activities, then the daily payloads newest day first, then the profiles. Every
+/// write is its own statement, so a stop keeps what is stored. It never reads <see cref="StepResult.Outcome"/>: the failure is what decides.
+/// </summary>
+internal sealed class SyncRunner
+{
+	private const int PageSize = 100;
+	private const string DayFormat = "yyyy-MM-dd";
+	private const string StartFormat = "yyyy-MM-dd HH:mm:ss";
+
+	private readonly IGarminConnectSession _session;
+	private readonly IGarminRawStore _raw;
+	private readonly IActivityFitBlobStore _blobs;
+	private readonly SyncWindow _window;
+	private readonly TimeSpan _delay;
+	private readonly TimeProvider _time;
+	private readonly SyncRunState _state;
+	private readonly ILogger _logger;
+
+	public SyncRunner(IGarminConnectSession session, IGarminRawStore raw, IActivityFitBlobStore blobs, SyncWindow window, TimeSpan delay, TimeProvider time, SyncRunState state, ILogger logger)
+	{
+		_session = session;
+		_raw = raw;
+		_blobs = blobs;
+		_window = window;
+		_delay = delay;
+		_time = time;
+		_state = state;
+		_logger = logger;
+	}
+
+	private enum PayloadShape
+	{
+		Content,
+		Empty,
+		Invalid,
+	}
+
+	/// <summary>Runs the three phases; it returns early when the session stopped.</summary>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>A task that completes when the run reached its end or stopped.</returns>
+	public async Task RunAsync(CancellationToken cancellationToken)
+	{
+		await RunActivitiesAsync(cancellationToken).ConfigureAwait(false);
+		if (_state.Stop is null)
+		{
+			await RunDailyAsync(cancellationToken).ConfigureAwait(false);
+		}
+
+		if (_state.Stop is null)
+		{
+			await RunProfilesAsync(cancellationToken).ConfigureAwait(false);
+		}
+	}
+
+	private static string Format(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
+
+	private static ListedActivity Parse(GarminActivityMeta meta)
+	{
+		try
+		{
+			using var document = JsonDocument.Parse(meta.Json);
+			if (document.RootElement.ValueKind == JsonValueKind.Object
+				&& document.RootElement.TryGetProperty("startTimeLocal", out var text)
+				&& text.ValueKind == JsonValueKind.String
+				&& DateTime.TryParseExact(text.GetString(), StartFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start))
+			{
+				return new ListedActivity(meta, start);
+			}
+		}
+		catch (JsonException)
+		{
+			// An unreadable summary has no start time; the caller records the failure.
+		}
+
+		return new ListedActivity(meta, null);
+	}
+
+	private static PayloadShape Classify(string text)
+	{
+		try
+		{
+			using var document = JsonDocument.Parse(text);
+			var root = document.RootElement;
+			var empty = (root.ValueKind == JsonValueKind.Object && !root.EnumerateObject().Any()) || (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() == 0);
+			return empty ? PayloadShape.Empty : PayloadShape.Content;
+		}
+		catch (JsonException)
+		{
+			return PayloadShape.Invalid;
+		}
+	}
+
+	private async Task PaceAsync(CancellationToken cancellationToken)
+	{
+		if (_delay > TimeSpan.Zero)
+		{
+			await Task.Delay(_delay, _time, cancellationToken).ConfigureAwait(false);
+		}
+
+		_state.Requests++;
+	}
+
+	private void Fail(string kind, string step, StepResult? detail = null, Exception? error = null)
+	{
+		var failure = new SyncFailure(kind, step, detail, error?.GetType().Name);
+		_state.Failures.Add(failure);
+		SyncLog.StepFailed(_logger, step, kind, detail?.Status ?? 0, detail?.Body.ToString() ?? "none", detail?.Result ?? "-", detail?.ElapsedMs ?? 0, failure.ErrorType ?? "-");
+	}
+
+	private void FailCall(GarminFetchFailure failure, string step, StepResult? detail)
+	{
+		Fail(failure.ToString(), step, detail);
+		if (_session.Stopped is not null)
+		{
+			_state.Stop = _state.Failures[^1];
+		}
+	}
+
+	private async Task RunActivitiesAsync(CancellationToken cancellationToken)
+	{
+		var hasRows = await _raw.AnyActivityAsync(cancellationToken).ConfigureAwait(false);
+		var fresh = new Dictionary<long, ListedActivity>();
+		var known = new Dictionary<long, ListedActivity>();
+		for (var start = 0; ; start += PageSize)
+		{
+			await PaceAsync(cancellationToken).ConfigureAwait(false);
+			var step = $"activities page {start.ToString(CultureInfo.InvariantCulture)}";
+			var result = await _session.GetActivitiesAsync(start, PageSize, cancellationToken).ConfigureAwait(false);
+			if (result is GarminFetchFailed<IReadOnlyList<GarminActivityMeta>> failed)
+			{
+				// A partial listing has no certain oldest end: storing its newer half would hide the older half for good.
+				_state.ActivitiesFailed++;
+				FailCall(failed.Failure, step, failed.Step);
+				return;
+			}
+
+			if (result is not GarminFetched<IReadOnlyList<GarminActivityMeta>> fetched)
+			{
+				break;
+			}
+
+			var page = fetched.Value;
+			_state.Listed += page.Count;
+			var knownIds = await _raw.GetKnownActivityIdsAsync([.. page.Select(m => m.ActivityId)], cancellationToken).ConfigureAwait(false);
+			var cutOff = false;
+			foreach (var listed in page.Select(Parse))
+			{
+				if (knownIds.Contains(listed.Meta.ActivityId))
+				{
+					known[listed.Meta.ActivityId] = listed;
+				}
+				else if (!hasRows && listed.Start is { } started && DateOnly.FromDateTime(started) < _window.From)
+				{
+					cutOff = true;
+					break;
+				}
+				else
+				{
+					fresh[listed.Meta.ActivityId] = listed;
+				}
+			}
+
+			if (cutOff || knownIds.Count > 0 || page.Count < PageSize)
+			{
+				break;
+			}
+		}
+
+		await UpdateKnownAsync(known.Values, cancellationToken).ConfigureAwait(false);
+		await StoreNewAsync(fresh.Values, cancellationToken).ConfigureAwait(false);
+	}
+
+	private async Task UpdateKnownAsync(IEnumerable<ListedActivity> known, CancellationToken cancellationToken)
+	{
+		foreach (var listed in known)
+		{
+			if (listed.Start is not { } start)
+			{
+				_state.ActivitiesFailed++;
+				Fail("BadStartTime", $"activity {listed.Meta.ActivityId.ToString(CultureInfo.InvariantCulture)}");
+				continue;
+			}
+
+			if (await _raw.UpdateActivityMetaAsync(listed.Meta.ActivityId, listed.Meta.Json, start, cancellationToken).ConfigureAwait(false) is { } previous)
+			{
+				_state.Updated++;
+				_state.ActivityDays.Add(DateOnly.FromDateTime(previous));
+				_state.ActivityDays.Add(DateOnly.FromDateTime(start));
+			}
+		}
+	}
+
+	// Oldest first, FIT blob before the raw row; the first failure halts the phase so a newer activity never sits above a gap.
+	private async Task StoreNewAsync(IEnumerable<ListedActivity> fresh, CancellationToken cancellationToken)
+	{
+		foreach (var listed in fresh.OrderBy(a => a.Start ?? DateTime.MinValue).ThenBy(a => a.Meta.ActivityId))
+		{
+			var id = listed.Meta.ActivityId;
+			var idText = id.ToString(CultureInfo.InvariantCulture);
+			if (listed.Start is not { } start)
+			{
+				_state.ActivitiesFailed++;
+				Fail("BadStartTime", $"activity {idText}");
+				return;
+			}
+
+			var step = $"download {idText}";
+			try
+			{
+				var sha = await _blobs.GetSha256Async(id, cancellationToken).ConfigureAwait(false);
+				if (sha is null)
+				{
+					await PaceAsync(cancellationToken).ConfigureAwait(false);
+					switch (await _session.DownloadOriginalAsync(id, cancellationToken).ConfigureAwait(false))
+					{
+						case GarminFetched<byte[]> file:
+							sha = await _blobs.AddAsync(id, file.Value, cancellationToken).ConfigureAwait(false);
+							break;
+						case GarminNoData<byte[]>:
+							_state.NoFile++;
+							break;
+						case GarminFetchFailed<byte[]> failed:
+							_state.ActivitiesFailed++;
+							FailCall(failed.Failure, step, failed.Step);
+							return;
+						default:
+							throw new InvalidOperationException("Unknown download result.");
+					}
+				}
+
+				if (await _raw.InsertActivityAsync(id, listed.Meta.Json, sha, start, cancellationToken).ConfigureAwait(false))
+				{
+					_state.Added++;
+					_state.ActivityDays.Add(DateOnly.FromDateTime(start));
+				}
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				_state.ActivitiesFailed++;
+				Fail("StoreFailed", step, error: ex);
+				return;
+			}
+		}
+	}
+
+	private async Task RunDailyAsync(CancellationToken cancellationToken)
+	{
+		for (var day = _window.To; day >= _window.From; day = day.AddDays(-1))
+		{
+			foreach (var key in GarminDailyEndpoints.All)
+			{
+				await PaceAsync(cancellationToken).ConfigureAwait(false);
+				var step = $"{key} {Format(day)}";
+				var counts = _state.Daily(key);
+				switch (await _session.GetDailyAsync(key, day, cancellationToken).ConfigureAwait(false))
+				{
+					case GarminFetched<string> fetched:
+						switch (Classify(fetched.Value))
+						{
+							case PayloadShape.Empty:
+								counts.Empty++;
+								break;
+							case PayloadShape.Content:
+								await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false);
+								counts.Stored++;
+								_state.DailyDays.Add(day);
+								break;
+							case PayloadShape.Invalid:
+								counts.Failed++;
+								Fail("Unparseable", step);
+								break;
+							default:
+								throw new InvalidOperationException("Unknown payload shape.");
+						}
+
+						break;
+					case GarminNoData<string>:
+						counts.NoData++;
+						break;
+					case GarminFetchFailed<string> failed:
+						counts.Failed++;
+						FailCall(failed.Failure, step, failed.Step);
+						if (_state.Stop is not null)
+						{
+							return;
+						}
+
+						break;
+					default:
+						throw new InvalidOperationException("Unknown daily result.");
+				}
+			}
+		}
+	}
+
+	// A profile is a snapshot: an empty list is the truth (no gear), so it is stored too.
+	private async Task RunProfilesAsync(CancellationToken cancellationToken)
+	{
+		foreach (var kind in GarminProfileKinds.All)
+		{
+			await PaceAsync(cancellationToken).ConfigureAwait(false);
+			var step = $"profile {kind}";
+			var counts = _state.Profile(kind);
+			switch (await _session.GetProfileAsync(kind, cancellationToken).ConfigureAwait(false))
+			{
+				case GarminFetched<string> fetched when Classify(fetched.Value) != PayloadShape.Invalid:
+					await _raw.UpsertProfileAsync(kind, fetched.Value, cancellationToken).ConfigureAwait(false);
+					counts.Stored++;
+					break;
+				case GarminFetched<string>:
+					counts.Failed++;
+					Fail("Unparseable", step);
+					break;
+				case GarminNoData<string>:
+					counts.NoData++;
+					break;
+				case GarminFetchFailed<string> failed:
+					counts.Failed++;
+					FailCall(failed.Failure, step, failed.Step);
+					if (_state.Stop is not null)
+					{
+						return;
+					}
+
+					break;
+				default:
+					throw new InvalidOperationException("Unknown profile result.");
+			}
+		}
+	}
+
+	private sealed record ListedActivity(GarminActivityMeta Meta, DateTime? Start);
+}

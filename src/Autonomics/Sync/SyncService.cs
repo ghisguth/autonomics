@@ -1,0 +1,307 @@
+using System;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Garmin;
+using Autonomics.Garmin.Auth;
+using Autonomics.Garmin.Connect;
+using Autonomics.Models;
+using Autonomics.Projections;
+using Autonomics.ReadModels;
+using Autonomics.Storage;
+
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Autonomics.Sync;
+
+/// <summary>
+/// The Garmin sync (docs/architecture/GARMIN.md §4). One run at a time per process: a second start returns the running run. The run is a task the
+/// service owns, ended only by the application stopping, never by the request that started it.
+/// </summary>
+internal sealed class SyncService : ISyncService, IDisposable
+{
+	/// <summary>How long a trigger after a rate limit or a block is skipped (docs/architecture/GARMIN.md §2).</summary>
+	public static readonly TimeSpan CoolDown = TimeSpan.FromMinutes(30);
+
+	private readonly IGarminConnectClient _client;
+	private readonly IGarminSession _session;
+	private readonly ISyncRunStore _runs;
+	private readonly IGarminRawStore _raw;
+	private readonly IActivityFitBlobStore _blobs;
+	private readonly ReprocessService _reprocess;
+	private readonly TimeProvider _time;
+	private readonly IOptions<SyncOptions> _options;
+	private readonly IHostApplicationLifetime _lifetime;
+	private readonly ILogger<SyncService> _logger;
+
+	// _start serializes the prelude of StartAsync; _gate is held by a run from its start row to its end row.
+	private readonly SemaphoreSlim _start = new(1, 1);
+	private readonly SemaphoreSlim _gate = new(1, 1);
+	private SyncRunDto? _running;
+
+	public SyncService(
+		IGarminConnectClient client,
+		IGarminSession session,
+		ISyncRunStore runs,
+		IGarminRawStore raw,
+		IActivityFitBlobStore blobs,
+		ReprocessService reprocess,
+		TimeProvider time,
+		IOptions<SyncOptions> options,
+		IHostApplicationLifetime lifetime,
+		ILogger<SyncService> logger)
+	{
+		_client = client;
+		_session = session;
+		_runs = runs;
+		_raw = raw;
+		_blobs = blobs;
+		_reprocess = reprocess;
+		_time = time;
+		_options = options;
+		_lifetime = lifetime;
+		_logger = logger;
+	}
+
+	/// <summary>Gets the task of the newest run, or <see langword="null"/> before the first. <see cref="SyncShutdownService"/> awaits it so the host keeps its services until the run has recorded its end.</summary>
+	public Task? CurrentRun { get; private set; }
+
+	public async Task<SyncStart> StartAsync(SyncTrigger trigger, CancellationToken cancellationToken)
+	{
+		await _start.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			// A run holds the gate from before its row exists until after its last write, and _running is set before _start is released.
+			if (!await _gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+			{
+				return new SyncAlreadyRunning(_running ?? throw new InvalidOperationException("A held gate without a running run."));
+			}
+
+			var handedOver = false;
+			try
+			{
+				var prelude = await PrepareAsync(trigger, cancellationToken).ConfigureAwait(false);
+				if (prelude.Skipped is { } skipped)
+				{
+					return new SyncSkipped(skipped);
+				}
+
+				var running = prelude.Running!;
+				_running = running;
+				var stopping = _lifetime.ApplicationStopping;
+				var completion = Task.Run(() => RunGatedAsync(running, trigger, prelude.Window, stopping), CancellationToken.None);
+				CurrentRun = completion;
+				handedOver = true;
+				return new SyncStarted(running, completion);
+			}
+			finally
+			{
+				if (!handedOver)
+				{
+					_gate.Release();
+				}
+			}
+		}
+		finally
+		{
+			_start.Release();
+		}
+	}
+
+	public void Dispose()
+	{
+		_start.Dispose();
+		_gate.Dispose();
+	}
+
+	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome)
+	{
+		var counts = state.ToCountsJson();
+		var failures = state.Failures.Count;
+		if (outcome.Skipped is { } authStatus)
+		{
+			return new SyncRunFinish(SyncRunStatus.Skipped, authStatus, 0, 0, failures, counts, null);
+		}
+
+		if (outcome.Failed)
+		{
+			return new SyncRunFinish(SyncRunStatus.Failed, null, state.DailyStored, state.Added, failures, counts, outcome.Error);
+		}
+
+		if (failures > 0)
+		{
+			var first = state.Failures[0];
+			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error);
+		}
+
+		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null);
+	}
+
+	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, CancellationToken cancellationToken)
+	{
+		// A row still "running" while this process holds the gate belongs to a process that is gone.
+		await _runs.AbandonRunningAsync(cancellationToken).ConfigureAwait(false);
+		if (await _runs.GetLastStopAsync(cancellationToken).ConfigureAwait(false) is { } stop && _time.GetUtcNow() - stop < CoolDown)
+		{
+			return new Prelude(await _runs.AddSkippedRunAsync(trigger, null, "CoolingDown", cancellationToken).ConfigureAwait(false), null, default);
+		}
+
+		var state = await _session.GetStateAsync(cancellationToken).ConfigureAwait(false);
+		if (state.Status != GarminAuthStatus.Connected)
+		{
+			return new Prelude(await _runs.AddSkippedRunAsync(trigger, state.Status.ToString(), null, cancellationToken).ConfigureAwait(false), null, default);
+		}
+
+		var lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
+		var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
+		var window = SyncWindow.Plan(LocalCalendar.Today(_time), lastSuccess, newestDay);
+		var running = await _runs.StartRunAsync(trigger, window.From, window.To, GarminAuthStatus.Connected.ToString(), cancellationToken).ConfigureAwait(false);
+		return new Prelude(null, running, window);
+	}
+
+	private async Task<SyncRunDto> RunGatedAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, CancellationToken stopping)
+	{
+		try
+		{
+			return await RunAsync(running, trigger, window, stopping).ConfigureAwait(false);
+		}
+		finally
+		{
+			_gate.Release();
+		}
+	}
+
+	private async Task<SyncRunDto> RunAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, CancellationToken stopping)
+	{
+		var state = new SyncRunState();
+		var outcome = new Outcome();
+		try
+		{
+			await ExecuteAsync(window, state, outcome, stopping).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException)
+		{
+			outcome.Fail("Cancelled");
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			outcome.Fail(ex.GetType().Name);
+		}
+
+		// What was stored is projected whatever ended the run, shutdown included: a stored activity nobody projects stays hidden until a manual reprocess.
+		var projected = await ProjectAsync(state).ConfigureAwait(false);
+		if (!projected && !outcome.Failed && outcome.Skipped is null)
+		{
+			outcome.Fail("ProjectionFailed");
+		}
+
+		var finish = Finish(state, outcome);
+		SyncRunDto finished;
+		try
+		{
+			finished = await _runs.FinishRunAsync(running.Id, finish, CancellationToken.None).ConfigureAwait(false);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			SyncLog.FinishFailed(_logger, running.Id, ex.GetType().Name);
+			throw;
+		}
+
+		SyncLog.RunFinished(_logger, finished.Id, trigger, finished.Status, Format(window.From), Format(window.To), finish.CountsJson);
+		return finished;
+	}
+
+	private async Task ExecuteAsync(SyncWindow window, SyncRunState state, Outcome outcome, CancellationToken stopping)
+	{
+		var open = await _client.OpenAsync(stopping).ConfigureAwait(false);
+		switch (open)
+		{
+			case GarminConnectDenied denied:
+				outcome.Skip(denied.Status.ToString());
+				break;
+			case GarminConnectUnavailable:
+				outcome.Fail("Unavailable");
+				break;
+			case GarminConnectFailed failed:
+				// Only the failure decides: the step's own outcome field is not trusted.
+				state.Requests = failed.Step is null ? 0 : 1;
+				var failure = new SyncFailure(failed.Failure.ToString(), "open", failed.Step, null);
+				state.Failures.Add(failure);
+				SyncLog.StepFailed(_logger, failure.Step, failure.Kind, failed.Step?.Status ?? 0, failed.Step?.Body.ToString() ?? "none", failed.Step?.Result ?? "-", failed.Step?.ElapsedMs ?? 0, "-");
+				outcome.Fail($"{failure.Kind} at {failure.Step}");
+				break;
+			case GarminConnectOpened opened:
+				state.Requests = 1;
+				var runner = new SyncRunner(opened.Session, _raw, _blobs, window, _options.Value.RequestDelay, _time, state, _logger);
+				await runner.RunAsync(stopping).ConfigureAwait(false);
+				if (state.Stop is { } stop)
+				{
+					outcome.Fail($"{stop.Kind} at {stop.Step}");
+				}
+
+				break;
+			default:
+				throw new InvalidOperationException("Unknown open result.");
+		}
+	}
+
+	// The ranges are a few days, so this takes well under a second even after the stopping token fired: it uses no token.
+	private async Task<bool> ProjectAsync(SyncRunState state)
+	{
+		var ok = true;
+		if (state.DailyDays is { Min: { } from, Max: { } to })
+		{
+			ok &= await TryProjectAsync(new ReprocessRequest { From = from, To = to, Scope = ReprocessScope.Daily }).ConfigureAwait(false);
+		}
+
+		if (state.ActivityDays is { Min: { } activityFrom, Max: { } activityTo })
+		{
+			ok &= await TryProjectAsync(new ReprocessRequest { From = activityFrom, To = activityTo, Scope = ReprocessScope.Activities }).ConfigureAwait(false);
+		}
+
+		return ok;
+	}
+
+	private async Task<bool> TryProjectAsync(ReprocessRequest request)
+	{
+		try
+		{
+			await _reprocess.RunAsync(request, CancellationToken.None).ConfigureAwait(false);
+			return true;
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			SyncLog.ProjectionFailed(_logger, request.Scope.ToString()!, ex.GetType().Name);
+			return false;
+		}
+	}
+
+	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window);
+
+	private sealed class Outcome
+	{
+		public bool Failed { get; private set; }
+
+		public string? Error { get; private set; }
+
+		public string? Skipped { get; private set; }
+
+		// The first reason stays: a later projection failure never replaces the cause.
+		public void Fail(string error)
+		{
+			if (!Failed)
+			{
+				Failed = true;
+				Error = error;
+			}
+		}
+
+		public void Skip(string authStatus) => Skipped = authStatus;
+	}
+}

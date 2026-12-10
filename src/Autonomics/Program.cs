@@ -7,6 +7,7 @@ using Autonomics.Projections;
 using Autonomics.ReadModels;
 using Autonomics.ServiceDefaults;
 using Autonomics.Storage;
+using Autonomics.Sync;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -32,6 +33,7 @@ builder.Services.AddAutonomicsProjections(builder.Configuration);
 builder.Services.AddAutonomicsReadModels(builder.Configuration);
 
 builder.Services.AddAutonomicsGarminAuth(builder.Configuration);
+builder.Services.AddAutonomicsSync(builder.Configuration);
 
 var app = builder.Build();
 
