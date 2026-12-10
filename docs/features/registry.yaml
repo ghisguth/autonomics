@@ -219,7 +219,12 @@ tasks:
     settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every projection is built
     on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24; removed - [2026-12-09 retitle]
     was ''First production deploy and seed on prodserver'': first production deploy, seed and reprocess were done by hand on
-    2026-12-09; the row now covers redeploying the B001 code and verifying it'
+    2026-12-09; the row now covers redeploying the B001 code and verifying it [2026-12-09 note] First deploy by hand 2026-12-09:
+    make deploy-prod WHY=... (825 tests, migrations, 3 end-to-end tests green), TARGET=prod db-seed (62,394 rows) and
+    blob-seed (1,493), POST /api/reprocess {} (3,438 daily, 754 body, 1,493 activities); read-only verified, daysWithData
+    97/97. HR zone profile still to be added by the user. Remaining scope: the user redeploys after B001 (M1.23, M1.24,
+    M2.8-M2.10 code), migrations, reprocess if a projection changed, read-only verification. Prod deploys are run by the
+    user.'
   batch: B001
 - id: M1.1
   milestone: M1
