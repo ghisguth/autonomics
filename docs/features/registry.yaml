@@ -676,7 +676,9 @@ tasks:
     use self.display_name unchecked (a None becomes the text None in the URL); the others call _require_display_name.
     M2.6 must fail early on an empty name. (4) gear userProfilePk is a caller argument, the library never derives it:
     use socialProfile profileId. (5) Top-level shapes: list = steps, body_battery, max_metrics, training_readiness, devices,
-    personal_records, activity list; hrv may be null; all others objects. Full table in the M2.6 investigation message.'
+    personal_records, activity list; hrv may be null; all others objects. Full table in the M2.6 investigation message.
+    [2026-12-09 note] From M2.5 (5c1c121): Garmin:BaseUrls default to the real Garmin hosts; the Connect client must take
+    its base URL from the same config and tests must point at MockGarmin or a stub.'
   batch: B001
 - id: M2.7
   milestone: M2
