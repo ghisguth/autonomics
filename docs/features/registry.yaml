@@ -1791,7 +1791,7 @@ tasks:
   title: db-seed never reverts newer app_settings with an older settings file
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: Holistic review 2026-12-10, checked in code. AppSettingsTable.cs:44-45 overwrites the app_settings row whenever
     any column differs, without comparing updated_at, so settings saved in the SPA after the last db-sync are silently
@@ -1800,6 +1800,8 @@ tasks:
     null or older than the file's; otherwise count the row as kept (Kept column) and print why. hr_zone_profiles is append-only
     and unaffected. Red test in the Seeder component tests; DATA.md updated.
   batch: B001
+  startedAt: 2026-12-10T09:38-08:00
+  brief: docs/features/briefs/M1.31.md
 - id: M0.24
   milestone: M0
   title: 'Backup: a manual backup never deletes a running nightly dump; BACKUP-RESTORE.md states the same-disk risk'
