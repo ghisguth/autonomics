@@ -183,6 +183,9 @@ the profile with the greatest `valid_from` on or before its date; before the fir
 `[zn_floor, zn+1_floor)`, zone 5 is open-ended and a heart rate below `z1_floor` is in no zone. History is never
 rewritten: a correction is a new profile, then a reprocess.
 
+Both tables are restored by `make db-seed` from `data/settings/` and written there by `make db-sync` (section 6): the
+database is an emptyDir locally, so a re-initialised cluster gets its zones back without a `POST`.
+
 ### `garmin_auth_state` — planned (M2)
 Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), the DI-OAuth2 token set:
 `access_token`, `refresh_token` (both encrypted with ASP.NET Core Data Protection), `access_expires_at`,
@@ -206,8 +209,9 @@ the login flow the M2.1 spike picks needs it); `last_error`, `updated_at`.
 `jsonb` normalises key order and whitespace, so the original bytes of a POC file are not reproducible. The contract is
 a **fixed point**: files written by `db-sync` are canonical (the jsonb key order, 4-space indent, LF, one trailing
 newline); seeding them and syncing again yields byte-identical files. FIT zips and FitIndex CSVs are stored as bytes
-and round-trip exactly. `db-sync` and `blob-sync` round-trip only the raw landing layer (and the blob database),
-never derived projections, which are rebuilt by reprocess.
+and round-trip exactly. `db-sync` and `blob-sync` round-trip only the raw landing layer, the blob database and the
+settings (`app_settings`, `hr_zone_profiles`: user input with no raw source, so `data/` is their only copy outside the
+database), never derived projections (rebuilt by reprocess) or state (`sync_runs`, `garmin_auth_state`).
 
 Canonical JSON in detail: properties in the order `payload::text` prints them (jsonb sorts keys by length, then
 bytewise); containers indented 4 spaces per level, `{}` and `[]` for empty ones; numbers written as the text jsonb

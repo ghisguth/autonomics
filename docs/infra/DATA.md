@@ -5,7 +5,8 @@
   `garmin/metrics/<endpoint>/<YYYY-MM-DD>.json`, `garmin/metrics/{user_profile,devices,personal_records,gear}.json`,
   `garmin/activities/<id>.zip` + `<id>_meta.json`, `fitindex/*.csv`. The per-activity `<id>.csv` files (450 MB) are
   derived and never imported; `garmin/tokens/` is never touched.
-- **`data/`** in this repository — the same layout, **gitignored**, the local working copy of the archive.
+- **`data/`** in this repository — the same layout, **gitignored**, the local working copy of the archive. It also
+  holds `settings/` (below), which the POC archive never had: it is written by `make db-sync` only.
 - **Postgres** — the raw layer ([../architecture/DATA-MODEL.md](../architecture/DATA-MODEL.md)); the source of truth
   once sync runs (M2), backed up nightly on prodserver.
 - **`resources/samples/`** — small, scrubbed samples committed for tests and the mock: no names, ids that
@@ -53,12 +54,14 @@
   no `.gpx`, synthetic ids only, a `<id>_meta.json` beside it, a FIT the walker reads with a valid CRC, no developer
   field and no value outside the keep-list (a finding is `$.m<message>.f<field>`). Output that still holds the real
   activity id or a serial exits 1 and writes nothing. FitIndex CSVs are not sampled.
-- `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads
-  and FitIndex CSVs / FIT zips, with counted progress and a before/after table per table. Idempotent (upserts).
+- `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads,
+  FitIndex CSVs, the saved settings and the HR zone profiles / FIT zips, with counted progress and a before/after
+  table per table. Idempotent (upserts).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
   (a fixed point: seeding the written files and syncing again changes nothing).
 - `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
-  The same source-file filter applies; nothing is deleted. A JSON file whose parsed content equals the destination's is
+  The same source-file filter applies, so `settings/` is never copied to the POC folder (it counts as skipped);
+  nothing is deleted. A JSON file whose parsed content equals the destination's is
   skipped, other files compare by bytes (mtimes play no part). Export refuses (writes nothing, exit 1) when a
   destination file differs from `data/` and its sha256 is not the manifest's (changed in the POC since import, or
   unknown to the manifest; the list hides FitIndex file names); `FORCE=1` overrides that. It also refuses when
@@ -75,6 +78,16 @@ once per sha256 under the neutral name `<kind>-<12 hex>.csv`; the file name is n
 An unknown endpoint directory, file name, activity id or CSV header refuses the whole archive (exit 1, nothing
 written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing.
 
+The settings (M1.19) live beside `garmin/` and `fitindex/`: `settings/app_settings.json` (the row as an object with
+`throttle`, `run_classification`, `targets` and `updated_at`, a UTC instant such as `2026-03-01T08:30:00.123456Z`) and
+`settings/hr_zone_profiles/<valid_from YYYY-MM-DD>.json` (every column but `id` and `valid_from`; `note` may be null).
+`db-seed` lets the file win for `app_settings` when a section or `updated_at` differs (no file: the row is untouched)
+and inserts profiles by `valid_from`, oldest first; a profile whose date exists in the database with other values, a
+broken floors CHECK, an unknown or missing key, a null or non-object section, an `updated_at` without an offset and any
+other name under `settings/` refuse the run (exit 1, nothing written, the file named; a dry run refuses too). `db-sync`
+writes one file per saved row, never for an `app_settings` row nobody has saved (`updated_at` null), so defaults are
+never seeded back as if they were settings. `data/` is gitignored, so nothing personal enters git.
+
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob database
 with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row (`activity_fit_blobs`), the
 same counted progress and `DRY_RUN=1` as `db-seed`; a second run prints Inserted 0, Updated 0 and leaves `created_at`
@@ -84,8 +97,9 @@ its `<id>_meta.json` is loaded and reported in one INFO line.
 
 `make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,
-`fitindex/<kind>-<12 hex>.csv`), JSON in the canonical format (jsonb key order, 4-space indent, LF, one trailing
-newline; [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
+`fitindex/<kind>-<12 hex>.csv`, `settings/app_settings.json`, `settings/hr_zone_profiles/<valid_from>.json`), JSON in
+the canonical format (jsonb key order, 4-space indent, LF, one trailing newline;
+[DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
 only when its bytes differ (through a temporary file, so a cancel leaves no torn file); missing directories, the root
 included, are created, so syncing into an empty `--data` restores an archive. Nothing is ever deleted. A CSV whose bytes
 the archive already holds under another name (the originals keep their real names) is not written again. One table
