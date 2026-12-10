@@ -773,7 +773,31 @@ tasks:
     the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today). [2026-12-09
     note] From the M2.6 brief: Connect paths carry the Garmin display name ({u}) in the URL path; .NET HttpClient tracing
     redacts only the query string, so url.full spans would contain it. M3.5 must redact or drop url.full/url.path for
-    the Garmin HttpClient before traces leave the pod.'
+    the Garmin HttpClient before traces leave the pod. [2026-12-09 note] [2026-12-09 investigation, read-only] EMITS:
+    ServiceDefaults HostingExtensions exports logs+metrics+traces over OTLP only when OTEL_EXPORTER_OTLP_ENDPOINT is set;
+    metrics = AspNetCore, HttpClient, Runtime and meter "Autonomics" (AutonomicsMetrics.MeterName) which has NO instruments
+    yet; traces = AspNetCore, HttpClient, Npgsql, AlwaysOn. Prod deployment-prod.yaml sets endpoint http://otel-collector.observability:4317
+    (gRPC); local deployment-local.yaml also sets it (aspire-dashboard). PROD CLUSTER: ns observability has grafana, prometheus
+    (30d retention, PVC), otel-collector, loki, tempo (shared, from LetUsCook; no Alertmanager, no kube-state-metrics,
+    no Prometheus operator CRDs: no ServiceMonitor/PrometheusRule). Collector: otlp receiver -> metrics via prometheus
+    exporter :8889 (Prometheus scrapes it, static job otel-collector, 15s), logs -> loki, traces -> tempo. Prometheus
+    config is the configmap prometheus-config with no rule_files and no alerting section. Grafana provisions only datasources
+    (configmap grafana-datasources: Prometheus uid=prometheus, Loki, Tempo); volumes are datasources + grafana-pvc only:
+    NO dashboard provider, no sidecar, no alerting provisioning. Grafana is exposed by IngressRoute grafana-ingress. These
+    observability manifests are not in the Autonomics repo (deploy/ has only autonomics and storage); docs/infra/DEPLOY.md
+    only mentions otel-collector + Grafana. Garmin sync runs as CronJobs garmin-sync-morning and garmin-sync-day (curl
+    trigger to the app), so sync metrics must come from the app, not the pod. M3.5 MUST ADD: (1) instruments on meter
+    Autonomics (sync runs by outcome, last-success timestamp gauge, auth-expired state, backup age or last-backup signal;
+    note otel prometheus exporter names get unit/_total suffixes, and the collector exporter drops stale series so use
+    last-success timestamps carefully); (2) redact/drop url.full and url.path on the Garmin HttpClient (display name in
+    path, see M2.6); (3) a way to deliver dashboards and alert rules: needs the user decision already noted. Options:
+    A) Autonomics ships a Grafana dashboard JSON plus Grafana-managed alert rules as configmaps, which requires changing
+    the shared Grafana deployment (add dashboard provider + alerting provisioning volumes) in LetUsCook-owned manifests;
+    B) add rule_files to prometheus-config plus a new Alertmanager (none exists) or Grafana alerting contact point. Either
+    way a notification channel does not exist yet, so a contact point and the drill that fires one alert need a decision;
+    (4) backup-missing signal: backup CronJob is postgres-backup in autonomics-storage, there is no kube-state-metrics,
+    so emit the metric from the app (backup file age) or from the backup job; (5) k8s-declarative rules apply: no ad-hoc
+    kubectl, prod changes only via user-run make commands.'
 - id: M4.1
   milestone: M4
   title: Context annotations on charts (illness, travel, fasts, overrides)
