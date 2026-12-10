@@ -39,7 +39,8 @@ public sealed class GarminBaseUrlsValidator(IHostEnvironment environment, IConfi
 			return;
 		}
 
-		var host = uri!.Host;
+		// A trailing dot names the same host (sso.garmin.com.), so it is not a way around the check.
+		var host = uri!.Host.TrimEnd('.');
 		if (local && (host.Equals(GarminDomain, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + GarminDomain, StringComparison.OrdinalIgnoreCase)))
 		{
 			failures.Add($"{GarminBaseUrls.Section}:{property} names a garmin.com host, which only Production may reach; point it at MockGarmin.");

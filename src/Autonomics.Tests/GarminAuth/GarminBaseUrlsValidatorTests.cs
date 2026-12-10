@@ -42,6 +42,9 @@ public sealed partial class GarminBaseUrlsValidatorTests
 	[InlineData("Development", "https://garmin.com")]
 	[InlineData("Development", "https://GARMIN.com")]
 	[InlineData("Development", "https://a.b.garmin.com")]
+	[InlineData("Development", "https://garmin.com.")]
+	[InlineData("Development", "https://sso.garmin.com.")]
+	[InlineData("Development", "https://SSO.Garmin.COM.")]
 	[InlineData("Staging", "https://connectapi.garmin.com")]
 	public void AGarminHostShouldFailOutsideProduction(string environment, string host)
 	{
