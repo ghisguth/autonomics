@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19,
     M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27, M2.18, M2.19,
-    M1.28, M1.29, M1.30, M2.20, M2.21, M1.31, M0.24, M1.32, M1.33]
+    M1.28, M1.29, M1.30, M2.20, M2.21, M1.31, M0.24, M1.32, M1.33, M1.34]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1777,4 +1777,22 @@ tasks:
     upload''s first/last reading time (a migration adding two nullable columns, backfilled by the reprocess), skip files
     fully covered by a newer span without parsing, and check spans with merged sorted intervals. Production needs a body
     reprocess after this (M0.11 runs one).'
+  batch: B001
+- id: M1.34
+  milestone: M1
+  title: 'Analytics edges: sessions per week over the range, reprocess rejects out-of-range dates, the named long-run
+    rule needs ''long run'''
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Holistic review 2026-12-10, each checked in code. (1) StrengthProgression.cs:43,51 divides by the span between
+    the first and last session, so one session in 90 days reads 7.0/wk (a POC defect ported, locked by StrengthOverviewView.test.tsx:31):
+    divide by the requested range''s days (from..to, clipped to data if the API says so in API.md §6), fix the test and
+    API.md. (2) ActivityProjection.cs:172 calls toDate.AddDays(1), which throws on 9999-12-31 after daily and body have
+    already been rewritten; ReprocessController.Validate (:74) only checks from > to: reject years outside 1900-2200 with
+    400 like the throttle routes. (3) RunClassificationSettings.cs:19 default ''Long run (named)'' is (?i)\blong\b, ahead
+    of the distance rule, so a Garmin auto-name like ''Long Beach Running'' becomes longZ2; use (?i)\blong[ -]?run\b and
+    correct ANALYTICS.md §4''s claim. Changing a default rule changes stored settings only for a fresh app_settings row:
+    say in the report whether the user''s saved rules need the same edit.'
   batch: B001
