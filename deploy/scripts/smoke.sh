@@ -17,6 +17,7 @@ check() {
 }
 check "/" 200
 check "/api/status" 200
+check "/api/auth/garmin/status" 200   # the auth route through websecure (reads the stored state only)
 check "/readyz" 200
 check "/swagger/v1" 200
 check "/api/internal/sync/garmin" 401   # the token guard answers before routing

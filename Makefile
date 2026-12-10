@@ -21,7 +21,7 @@ PF_CMD    = kubectl --context=$(CTX_PROD) -n autonomics-storage port-forward svc
 PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to production Postgres on localhost:5441. In another terminal:"; echo "   $(PF_CMD)"; exit 1; }; }
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap clean build test test-py test-client format dev-server locks
+.PHONY: help bootstrap clean build test test-py test-client format dev-server mock-garmin locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
@@ -98,8 +98,18 @@ format: ## Format C# (dotnet format) and the SPA (prettier, eslint --fix)
 	dotnet format $(SLN)
 	cd $(CLIENT) && npm run prettify && npm run lint:fix
 
-dev-server: ## Run the API on https://localhost:5201 with the Vite dev server (holds the dev-server lock)
-	@$(LOCK) dev-server run $@ dotnet run --project src/Autonomics/Autonomics.csproj
+dev-server: ## Run the API on https://localhost:5201 with the Vite dev server and MockGarmin on :5299 (holds the dev-server lock)
+	@$(LOCK) dev-server run $@ bash -c '\
+		if ! nc -z localhost 5299 2>/dev/null; then \
+			dotnet run --project tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj --urls http://localhost:5299 & \
+			trap "kill $$(jobs -p) 2>/dev/null" EXIT; \
+			for _ in $$(seq 1 30); do curl -fsS http://localhost:5299/health >/dev/null 2>&1 && break; sleep 0.5; done; \
+			curl -fsS http://localhost:5299/health >/dev/null || { echo "MockGarmin did not answer on http://localhost:5299 within 15 s" >&2; exit 1; }; \
+		fi; \
+		dotnet run --project src/Autonomics/Autonomics.csproj'
+
+mock-garmin: ## Run MockGarmin, the local Garmin stand-in, on http://localhost:5299 (log in as dev@example.com / mock-password)
+	dotnet run --project tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj --urls http://localhost:5299
 
 locks: ## Show the resource-lock holders, ages and queues
 	@$(LOCK) status
