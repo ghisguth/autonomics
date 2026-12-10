@@ -693,7 +693,7 @@ tasks:
   title: 'Sync service: rolling window, incremental activities, sync_runs, short-circuit'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.3, M1.6, M2.6, M1.22, M2.17]
   notes: 'F-204. Writes raw verbatim then re-projects; short-circuits when auth is not Connected; TimeProvider. [2026-12-09
     note] From M0.5 (364aa96): the seeder archive upsert would overwrite a source=sync raw row with older archive data;
@@ -722,6 +722,8 @@ tasks:
     results carry a StepResult whose outcome says Success; the sync service must not trust that outcome field, or fix
     it.'
   batch: B001
+  startedAt: 2026-12-09T23:31-08:00
+  brief: docs/features/briefs/M2.7.md
 - id: M2.8
   milestone: M2
   title: Auth API, re-auth banner, login + MFA modal and Sync now
