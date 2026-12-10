@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19,
     M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27, M2.18, M2.19,
-    M1.28, M1.29]
+    M1.28, M1.29, M1.30]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1601,4 +1601,24 @@ tasks:
     weeks, the chart does not. Mark clipped points in the tooltip and screen-reader table and draw them muted (or leave
     them out of bar charts), one rule for all weekly charts. Tests in TimeSeriesChart.test.tsx and weeklyCharts.test.ts
     that fail on Base.'
+  batch: B001
+- id: M1.30
+  milestone: M1
+  title: 'SPA correctness: status bar age keeps ticking, wellness family tabs stay mounted, login says only Connected,
+    sticky table headers really stick'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Holistic review 2026-12-10, each checked in code. (1) StatusBar.tsx:62,84 renders now={new Date()} but re-renders
+    only when the query data changes; an unchanged 60 s refetch keeps the same object, so ''Synced 5 min ago'' freezes
+    and hides a stopped sync. Tick now every 30-60 s (or read dataUpdatedAt); fake-timer test. (2) WellnessPage.tsx:19-23
+    replaces the whole view, family tabs included, with Loading or the error box while a family loads: keyboard focus
+    drops to body and a failing family hides the tabs. Keep FamilyTabs outside the loading/error branches; placeholderData
+    keepPreviousData on the wellness query; test. (3) GarminLoginPanel.tsx:66 says ''A catch-up sync has started'' on
+    every connected answer, but GarminAuthController.StartCatchUpAsync (:173-186) swallows a failed start and a cool-down
+    skip; say ''Connected to Garmin'' and let the status bar show the run (or carry a started flag in the response, a
+    wire change). (4) DailyTable.tsx:36 and the summary/runs/strength tables use sticky top-0 header cells inside an overflow-x-auto
+    card, which never scrolls vertically, so headers never stick; give the card max-h-[70vh] overflow-auto so the header
+    sticks inside it, or drop the claim.'
   batch: B001
