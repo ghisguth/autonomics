@@ -653,9 +653,9 @@ dotnet_diagnostic.CA1819.severity = none
 # boundary that Enqueue returns the very handler `using var` disposes. The stub itself holds no resource.
 dotnet_diagnostic.CA2000.severity = none
 
-[src/Autonomics.Garmin/{Auth/{GarminLoginResult,GarminRefreshResult,GarminAccess},Connect/{GarminFetch,GarminConnectOpen}}.cs]
+[src/Autonomics.Garmin/Auth/{GarminLoginResult,GarminRefreshResult,GarminAccess}.cs]
 
-# CA1034: the results are closed unions (Connected | MfaRequired | Failed, Refreshed | Rejected | Transient, Granted | Denied | Unavailable, Fetched | NoData | Failed, Opened | Denied | Unavailable | Failed); the cases are
+# CA1034: the results are closed unions (Connected | MfaRequired | Failed, Refreshed | Rejected | Transient, Granted | Denied | Unavailable); the cases are
 # nested in their base record so they read as `GarminLoginResult.Connected` and cannot be confused with other types.
 dotnet_diagnostic.CA1034.severity = none
 

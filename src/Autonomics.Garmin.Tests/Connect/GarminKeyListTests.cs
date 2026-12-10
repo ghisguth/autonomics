@@ -34,12 +34,12 @@ public sealed class GarminKeyListTests
 	public void ResultsShouldShowSizesOnly()
 	{
 		// Arrange
-		GarminFetch<string> text = new GarminFetch<string>.Fetched("BODY-SENTINEL");
-		GarminFetch<byte[]> bytes = new GarminFetch<byte[]>.Fetched([1, 2, 3]);
-		GarminFetch<IReadOnlyList<GarminActivityMeta>> list = new GarminFetch<IReadOnlyList<GarminActivityMeta>>.Fetched([new GarminActivityMeta(7, "META-SENTINEL")]);
+		GarminFetch<string> text = new GarminFetched<string>("BODY-SENTINEL");
+		GarminFetch<byte[]> bytes = new GarminFetched<byte[]>([1, 2, 3]);
+		GarminFetch<IReadOnlyList<GarminActivityMeta>> list = new GarminFetched<IReadOnlyList<GarminActivityMeta>>([new GarminActivityMeta(7, "META-SENTINEL")]);
 
 		// Act
-		var shown = new[] { text.ToString(), bytes.ToString(), list.ToString(), list.ShouldBeOfType<GarminFetch<IReadOnlyList<GarminActivityMeta>>.Fetched>().Value[0].ToString() };
+		var shown = new[] { text.ToString(), bytes.ToString(), list.ToString(), list.ShouldBeOfType<GarminFetched<IReadOnlyList<GarminActivityMeta>>>().Value[0].ToString() };
 
 		// Assert
 		shown.ShouldNotContain(s => s.Contains("SENTINEL", StringComparison.Ordinal));
