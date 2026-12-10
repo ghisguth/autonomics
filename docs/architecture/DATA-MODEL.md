@@ -222,6 +222,7 @@ ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protecti
 | `started_at`, `finished_at` | `timestamptz` | |
 | `auth_status` | `text` null | Garmin auth status when the run started |
 | `window_from`, `window_to` | `date` null | daily re-fetch window |
+| `resume_from` | `date` null | set on a `succeeded` or `partial` run: the oldest day of its window with no successful daily call (a fetched or no-data answer), NULL when every day had one; `failed` and `skipped` runs leave it NULL. The next full window starts there (GARMIN.md section 4) |
 | `daily_upserts`, `activities_added` | `integer` | counts |
 | `failures` | `integer` | failed calls and stores of the run, default 0 |
 | `counts` | `jsonb` | numbers only, never a body, default `{}`: `{"requests":n,"daily":{"<key>":{"stored":n,"empty":n,"noData":n,"failed":n}},"profile":{"<kind>":{…}},"activities":{"listed":n,"added":n,"updated":n,"noFile":n,"failed":n}}` |
@@ -261,5 +262,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7);
 `20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4);
 `20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5);
-`20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7).
+`20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7);
+`20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

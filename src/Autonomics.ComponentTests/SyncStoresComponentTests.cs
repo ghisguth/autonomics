@@ -128,6 +128,35 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task RunStoreShouldReturnTheResumeDayOfTheNewestSuccessAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		var runs = factory.Services.GetRequiredService<ISyncRunStore>();
+		var token = TestContext.Current.CancellationToken;
+		var window = new DateOnly(2026, 12, 9);
+		var resume = new DateOnly(2026, 11, 20);
+		var first = await runs.StartRunAsync(SyncTrigger.Schedule, resume, window, "Connected", token);
+		await runs.FinishRunAsync(first.Id, new SyncRunFinish(SyncRunStatus.Partial, null, 3, 1, 2, "{}", "2 failures", resume), token);
+		_time.Advance(TimeSpan.FromMinutes(5));
+		var failed = await runs.StartRunAsync(SyncTrigger.Manual, resume, window, "Connected", token);
+		await runs.FinishRunAsync(failed.Id, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "ServerError at steps 2026-12-09", new DateOnly(2026, 11, 1)), token);
+
+		// Act
+		var afterPartial = await runs.GetLastSuccessAsync(token);
+		_time.Advance(TimeSpan.FromMinutes(5));
+		var second = await runs.StartRunAsync(SyncTrigger.Manual, resume, window, "Connected", token);
+		await runs.FinishRunAsync(second.Id, new SyncRunFinish(SyncRunStatus.Succeeded, null, 3, 1, 0, "{}", null), token);
+		var afterSuccess = await runs.GetLastSuccessAsync(token);
+
+		// Assert
+		afterPartial.ShouldBe(new SyncSuccess(first.StartedAt, window, resume));
+		afterSuccess.ShouldBe(new SyncSuccess(second.StartedAt, window, null));
+		(await ReadAsync(connection, $"SELECT resume_from FROM sync_runs WHERE id = {first.Id}")).ShouldBe([resume]);
+	}
+
+	[Fact]
 	public async Task RunStoreShouldPlanFromTheNewestSuccessAndAbandonRunningRowsAsync()
 	{
 		// Arrange
@@ -150,7 +179,7 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 		var abandoned = await runs.AbandonRunningAsync(token);
 
 		// Assert
-		success.ShouldBe(new SyncSuccess(okay.StartedAt, window));
+		success.ShouldBe(new SyncSuccess(okay.StartedAt, window, null));
 		stop.ShouldBe(failed.StartedAt);
 		abandoned.ShouldBe(1);
 		var rows = await runs.RecentAsync(10, token);

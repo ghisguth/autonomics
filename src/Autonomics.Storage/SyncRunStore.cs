@@ -88,6 +88,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		entity.Failures = finish.Failures;
 		entity.Counts = finish.CountsJson;
 		entity.Error = finish.Error;
+		entity.ResumeFrom = finish.ResumeFrom;
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return ToDto(entity);
 	}
@@ -123,10 +124,10 @@ public sealed class SyncRunStore : ISyncRunStore
 			.AsNoTracking()
 			.Where(e => e.Source == _source && (e.Status == succeeded || e.Status == partial) && e.WindowTo != null)
 			.OrderByDescending(e => e.Id)
-			.Select(e => new { e.StartedAt, e.WindowTo })
+			.Select(e => new { e.StartedAt, e.WindowTo, e.ResumeFrom })
 			.FirstOrDefaultAsync(cancellationToken)
 			.ConfigureAwait(false);
-		return row is { WindowTo: { } windowTo } ? new SyncSuccess(row.StartedAt, windowTo) : null;
+		return row is { WindowTo: { } windowTo } ? new SyncSuccess(row.StartedAt, windowTo, row.ResumeFrom) : null;
 	}
 
 	/// <inheritdoc />

@@ -44,6 +44,9 @@ public sealed class SyncRunEntity
 	/// <summary>Gets or sets the error that stopped the run.</summary>
 	public string? Error { get; set; }
 
+	/// <summary>Gets or sets the oldest day of the window that had no successful daily call (set on a <c>succeeded</c> or <c>partial</c> run; <see langword="null"/> when every day had one), where the next full window starts.</summary>
+	public DateOnly? ResumeFrom { get; set; }
+
 	/// <summary>Gets or sets which Garmin the run read: <c>sync</c> (the real one) or <c>mock</c> (MockGarmin, Development only).</summary>
 	public string Source { get; set; } = "sync";
 }
