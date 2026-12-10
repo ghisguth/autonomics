@@ -1554,7 +1554,14 @@ tasks:
     source = ''sync'' blob into archive (and replaces its bytes), against the M1.22 rule that a seed never overwrites
     sync rows. Retag or replace only mock rows (and differing archive rows); a sync blob is kept and counted under Kept
     sync like the raw seed tables. Red test with a sync blob. (3) make mock-clean posts the reprocess to https://localhost/autonomics
-    only; take BASE_URL like make parity so it also works with make dev-server.'
+    only; take BASE_URL like make parity so it also works with make dev-server. [2026-12-10 note] Holistic review 2026-12-10,
+    two more items in the same area. (4) RawTable.cs:57 merges only WHERE source <> ''sync'' AND {changed}, so a mock
+    raw row whose payload equals the archive file (six MockGarmin samples are date-independent: blood_pressure, body_battery,
+    fitnessage, floors, steps, weigh_ins) stays tagged mock after db-seed, and the next mock-clean deletes archive data
+    for that day. Merge also when the row is mock (OR source = ''mock''), count it Updated in SeedSql.Classify, as blob-seed
+    already does; test with an equal payload. DATA-MODEL §1 already promises this. (5) The down section of 20261210000100_mock_source.sql
+    drops sync_runs.source before deleting mock runs, so mock runs would count as real ones for the cursor and the cool-down:
+    delete sync_runs WHERE source = ''mock'' first (with the activities-before-raw order from item 1).'
   batch: B001
 - id: M2.19
   milestone: M2
