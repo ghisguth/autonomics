@@ -1476,7 +1476,7 @@ tasks:
   title: 'M3 exit drops the alert drill (moved to M4.8): arg.py milestone-exit'
   tier: T1
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'From /arg-process 2026-12-09. No arg.py command edits a milestone and the registry is never hand-edited. Add
     arg.py milestone-exit M<n> --text T --why W (old text kept in a dated note on the milestone, commit task(M<n>): exit
@@ -1485,6 +1485,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T10:13-08:00
   brief: docs/features/briefs/M4.9.md
+  doneAt: 2026-12-10T10:21-08:00
+  report: docs/features/reports/M4.9.md
+  commits: [2a3b1a19, f6942e0f]
+  falsifierGoSha: f6942e0f
 - id: M4.10
   milestone: M4
   title: 'Lanes L1: one workflow root, registry writes under a lock, caps.inProgress renamed lanes'
