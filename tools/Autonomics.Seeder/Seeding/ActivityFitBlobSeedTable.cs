@@ -16,8 +16,8 @@ namespace Autonomics.Seeder.Seeding;
 
 /// <summary>
 /// <c>activity_fit_blobs</c>: one row per <c>garmin/activities/&lt;id&gt;.zip</c>, the zip bytes verbatim with their
-/// sha256 (the same hash <c>garmin_activity_raw.fit_sha256</c> holds), tagged <c>source = 'archive'</c>. A row is rewritten only when its bytes or its
-/// source differ (a <c>mock</c> or <c>sync</c> row is retagged even when the bytes are equal), and then <c>created_at</c> moves to this run's instant: it
+/// sha256 (the same hash <c>garmin_activity_raw.fit_sha256</c> holds), tagged <c>source = 'archive'</c>. A row is rewritten only when its bytes differ or it is a
+/// <c>mock</c> row (retagged even when the bytes are equal); a <c>sync</c> row is never touched and counts as kept when the bytes differ. Then <c>created_at</c> moves to this run's instant: it
 /// records when the current bytes were stored. A zip whose
 /// file left the archive keeps its row. Bytes are stored without opening the zip.
 /// </summary>
@@ -25,7 +25,7 @@ internal sealed class ActivityFitBlobSeedTable : ISeedTable
 {
 	private const string Stage = "stage_activity_fit_blobs";
 	private static readonly string[] Keys = ["activity_id"];
-	private static readonly string[] Compare = ["sha256", "zip_bytes", "source"];
+	private static readonly string[] Compare = ["sha256", "zip_bytes"];
 
 	/// <inheritdoc />
 	public string Name => "activity_fit_blobs";
@@ -37,13 +37,13 @@ internal sealed class ActivityFitBlobSeedTable : ISeedTable
 	public string StagingSql => $"CREATE TEMP TABLE {Stage} (activity_id bigint, sha256 text, zip_bytes bytea, source text NOT NULL DEFAULT 'archive') ON COMMIT DROP";
 
 	/// <inheritdoc />
-	public string ClassifySql => SeedSql.Classify(Name, Stage, Keys, Compare);
+	public string ClassifySql => SeedSql.Classify(Name, Stage, Keys, Compare, "t.source = 'sync'", "t.source = 'mock'");
 
 	/// <inheritdoc />
 	public string MergeSql =>
 		$"INSERT INTO {Name} AS t (activity_id, sha256, zip_bytes, created_at, source) SELECT activity_id, sha256, zip_bytes, @now, source FROM {Stage} "
 		+ "ON CONFLICT (activity_id) DO UPDATE SET sha256 = excluded.sha256, zip_bytes = excluded.zip_bytes, created_at = excluded.created_at, source = excluded.source "
-		+ "WHERE (t.sha256, t.zip_bytes, t.source) IS DISTINCT FROM (excluded.sha256, excluded.zip_bytes, excluded.source)";
+		+ "WHERE t.source <> 'sync' AND ((t.sha256, t.zip_bytes) IS DISTINCT FROM (excluded.sha256, excluded.zip_bytes) OR t.source = 'mock')";
 
 	/// <inheritdoc />
 	public int Total(ArchiveListing listing) => listing.Zips.Count;

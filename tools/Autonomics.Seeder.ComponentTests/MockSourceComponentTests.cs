@@ -107,6 +107,103 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 	}
 
 	[Fact]
+	public async Task SeedShouldReplaceAnEqualPayloadMockRowAndReachAFixedPointAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await ExecuteAsync(main, "update garmin_daily_raw set source = 'mock' where date = '2026-01-01' and endpoint = 'sleep'");
+
+		// Act
+		var first = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var second = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+
+		// Assert
+		first.ExitCode.ShouldBe(0, first.Output);
+		first.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 0, 2, 3]);
+		(await QueryAsync(main, "select source from garmin_daily_raw where date = '2026-01-01' and endpoint = 'sleep'")).ShouldBe([["archive"]]);
+		second.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 0, 3, 3]);
+	}
+
+	[Fact]
+	public async Task BlobsSeedShouldKeepASyncBlobWithDifferentBytesAsync()
+	{
+		// Arrange
+		_archive.WriteBytes("garmin/activities/41.zip", [0x50, 0x4B, 0x03, 0x04, 9]);
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync', sha256 = 'zz', zip_bytes = '\\x0102'::bytea");
+
+		// Act
+		var run = await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_fit_blobs").ShouldBe([1, 0, 0, 1, 0, 1]);
+		(await QueryAsync(blobs, "select source, sha256, zip_bytes from activity_fit_blobs")).ShouldBe([["sync", "zz", new byte[] { 1, 2 }]]);
+	}
+
+	[Fact]
+	public async Task BlobsSeedShouldLeaveAnEqualBytesSyncBlobTaggedSyncAsync()
+	{
+		// Arrange
+		_archive.WriteBytes("garmin/activities/41.zip", [0x50, 0x4B, 0x03, 0x04, 9]);
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync'");
+
+		// Act
+		var run = await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_fit_blobs").ShouldBe([1, 0, 0, 0, 1, 1]);
+		(await QueryAsync(blobs, "select source from activity_fit_blobs")).ShouldBe([["sync"]]);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task MockCleanShouldDeleteProjectedMockActivitiesFirstAsync(bool dryRun)
+	{
+		// Arrange
+		var (main, blobs) = await SeededWithMockRowsAsync();
+		await ProjectActivitiesAsync(main);
+		string[] extra = dryRun ? ["--dry-run"] : [];
+
+		// Act
+		var run = await CleanAsync(main, blobs, extra);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activities").ShouldBe([2, -1, 1]);
+		run.Row("garmin_activity_raw").ShouldBe([2, -1, 1]);
+		(await QueryAsync(main, "select activity_id from activities order by activity_id")).ShouldBe(dryRun ? [[1L], [2L]] : [[1L]]);
+		(await QueryAsync(main, "select activity_id from strength_sets order by activity_id")).ShouldBe(dryRun ? [[1L], [2L]] : [[1L]]);
+		(await QueryAsync(main, "select count(*) from garmin_activity_raw")).ShouldBe([[dryRun ? 2L : 1L]]);
+	}
+
+	[Fact]
+	public async Task MigrationDownShouldDeleteMockRunsAndProjectedMockActivitiesAsync()
+	{
+		// Arrange
+		var (main, _) = await SeededWithMockRowsAsync();
+		await ProjectActivitiesAsync(main);
+		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (3, '{}', '2026-12-01', now(), 'sync')");
+
+		// Act
+		await ExecuteAsync(main, MigrationDown("20261210000100_mock_source.sql"));
+
+		// Assert
+		(await QueryAsync(main, "select activity_id from activities order by activity_id")).ShouldBe([[1L]]);
+		(await QueryAsync(main, "select activity_id from strength_sets")).ShouldBe([[1L]]);
+		(await QueryAsync(main, "select activity_id from garmin_activity_raw order by activity_id")).ShouldBe([[1L], [3L]]);
+		(await QueryAsync(main, "select count(*) from sync_runs")).ShouldBe([[2L]]);
+		(await QueryAsync(main, "select count(*) from information_schema.columns where table_name = 'sync_runs' and column_name = 'source'")).ShouldBe([[0L]]);
+	}
+
+	[Fact]
 	public async Task MockCleanShouldDeleteOnlyMockRowsAndRunsAsync()
 	{
 		// Arrange
@@ -181,6 +278,25 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		}
 
 		return rows;
+	}
+
+	private static async Task ProjectActivitiesAsync(string main)
+	{
+		await ExecuteAsync(main, "insert into activities (activity_id, start_time_local, date, hr_source, projector_version, projected_at) values (1, '2026-12-01', '2026-12-01', 'unknown', 1, now()), (2, '2026-12-01', '2026-12-01', 'unknown', 1, now())");
+		await ExecuteAsync(main, "insert into strength_sets (activity_id, ordinal, exercise, projector_version, projected_at) values (1, 0, 'squat', 1, now()), (2, 0, 'squat', 1, now())");
+	}
+
+	private static string MigrationDown(string file)
+	{
+		var directory = new DirectoryInfo(AppContext.BaseDirectory);
+		while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Autonomics.slnx")))
+		{
+			directory = directory.Parent;
+		}
+
+		var text = File.ReadAllText(Path.Combine(directory!.FullName, "db", "migrations", file));
+		const string marker = "-- migrate:down";
+		return text[(text.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
 	}
 
 	private Task<SeedRun> CleanAsync(string main, string blobs, params string[] extra) =>
