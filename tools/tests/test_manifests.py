@@ -89,6 +89,34 @@ class ManifestResourcesTest(unittest.TestCase):
             self.assertGreater(deadline, int(match.group(1)), name)
         self.assertGreaterEqual(seen, 2)
 
+    def test_sync_cronjobs_fire_and_forget(self):
+        """The Job only triggers the sync (the route answers 202 at once): a short curl timeout and deadline."""
+        seen = 0
+        for path, doc in load_documents():
+            if doc.get("kind") != "CronJob" or not doc["metadata"]["name"].startswith("garmin-sync-"):
+                continue
+            seen += 1
+            name = os.path.relpath(path, ROOT)
+            args = " ".join(str(a) for c in pod_spec(doc)["containers"] for a in c.get("args", []))
+            self.assertIn("--max-time 60 ", args + " ", name)
+            self.assertIn("--write-out", args, name)
+            self.assertEqual(300, doc["spec"]["jobTemplate"]["spec"]["activeDeadlineSeconds"], name)
+        self.assertEqual(2, seen)
+
+    # passes-at-base: the CronJobs already posted to the app Service, this guards the URL the proof depends on
+    def test_sync_cronjobs_post_to_the_app_service(self):
+        seen = 0
+        for path, doc in load_documents():
+            if doc.get("kind") != "CronJob" or not doc["metadata"]["name"].startswith("garmin-sync-"):
+                continue
+            seen += 1
+            args = " ".join(str(a) for c in pod_spec(doc)["containers"] for a in c.get("args", []))
+            self.assertIn("-X POST", args)
+            self.assertIn(
+                "http://autonomics.autonomics.svc.cluster.local/autonomics/api/internal/sync/garmin", args, path
+            )
+        self.assertEqual(2, seen)
+
     def test_limit_range_defaults_the_app_namespace_and_is_deployed(self):
         ranges = [doc for _, doc in load_documents() if doc.get("kind") == "LimitRange"]
         self.assertEqual(["default-resources"], [r["metadata"]["name"] for r in ranges])

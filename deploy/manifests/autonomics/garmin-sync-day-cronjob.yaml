@@ -15,9 +15,10 @@ spec:
     spec:
       # Never retry: a failed tick waits for the next one, so an outage never turns into a burst of calls.
       backoffLimit: 0
-      # Above the curl --max-time 900 below plus scheduling and image pull, so curl times out first and the Job
+      # Above the curl --max-time 60 below plus scheduling and image pull, so curl times out first and the Job
       # never outlives its tick: a hung trigger is killed instead of holding the Forbid slot and skipping later ticks.
-      activeDeadlineSeconds: 1200
+      # The route answers 202 at once (the sync runs inside the app), so the Job only fires the trigger.
+      activeDeadlineSeconds: 300
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -41,7 +42,8 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - >-
-                  curl --fail-with-body --silent --show-error --max-time 900
+                  curl --fail-with-body --silent --show-error --max-time 60
+                  --write-out '\n'
                   -X POST -H "X-Autonomics-Token: ${API_TOKEN}"
                   http://autonomics.autonomics.svc.cluster.local/autonomics/api/internal/sync/garmin
                   && echo "sync triggered"
