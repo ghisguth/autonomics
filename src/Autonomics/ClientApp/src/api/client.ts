@@ -1,6 +1,8 @@
 import type {
 	BodyMeasurementDto,
 	FitIndexUploadResponse,
+	GarminAuthStatusResponse,
+	GarminLoginResponse,
 	HrZoneProfileDto,
 	NewHrZoneProfile,
 	ReprocessResponse,
@@ -29,14 +31,17 @@ export class ApiError extends Error {
 	readonly title: string | null;
 	readonly detail: string | null;
 	readonly errors: Record<string, string[]> | null;
+	/** The problem `type` (a URN such as `urn:autonomics:problem:garmin-mfa-rejected`), or `null` when the server sent none. */
+	readonly type: string | null;
 
-	constructor(status: number, title: string | null, detail: string | null, errors: Record<string, string[]> | null) {
+	constructor(status: number, title: string | null, detail: string | null, errors: Record<string, string[]> | null, type: string | null = null) {
 		super(detail ?? title ?? `HTTP ${status}`);
 		this.name = "ApiError";
 		this.status = status;
 		this.title = title;
 		this.detail = detail;
 		this.errors = errors;
+		this.type = type;
 	}
 }
 
@@ -62,7 +67,7 @@ function withQuery(path: string, query?: ApiQuery): string {
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
-	let problem: { title?: unknown; detail?: unknown; errors?: unknown } = {};
+	let problem: { title?: unknown; detail?: unknown; errors?: unknown; type?: unknown } = {};
 	try {
 		const body: unknown = await response.json();
 		if (typeof body === "object" && body !== null) {
@@ -74,7 +79,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 	const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 	const errors = typeof problem.errors === "object" && problem.errors !== null ? (problem.errors as Record<string, string[]>) : null;
-	return new ApiError(response.status, text(problem.title), text(problem.detail), errors);
+	return new ApiError(response.status, text(problem.title), text(problem.detail), errors, text(problem.type));
 }
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -108,6 +113,37 @@ export function fetchStatus(signal?: AbortSignal): Promise<StatusResponse> {
 /** Fetches `GET /api/sync/runs?limit=`, newest first. */
 export function fetchSyncRuns(limit: number, signal?: AbortSignal): Promise<SyncRunDto[]> {
 	return getJson<SyncRunDto[]>("sync/runs", { limit }, signal);
+}
+
+/** What `POST /api/sync/garmin` started: the run, and whether it was already running (`409`, which answers with that run, not a problem). */
+export interface StartSyncResult {
+	run: SyncRunDto;
+	alreadyRunning: boolean;
+}
+
+/** `POST /api/sync/garmin` ("Sync now"): `202` with the running or the skipped run, `409` with the run that is already running; anything else throws an {@link ApiError}. */
+export async function startSync(signal?: AbortSignal): Promise<StartSyncResult> {
+	const response = await fetch(apiUrl("sync/garmin"), { method: "POST", signal });
+	if (response.status === 409) {
+		return { run: (await response.json()) as SyncRunDto, alreadyRunning: true };
+	}
+
+	return { run: await readJson<SyncRunDto>(response), alreadyRunning: false };
+}
+
+/** Fetches `GET /api/auth/garmin/status`: the stored Garmin connection state (Garmin is not contacted). */
+export function fetchGarminAuthStatus(signal?: AbortSignal): Promise<GarminAuthStatusResponse> {
+	return getJson<GarminAuthStatusResponse>("auth/garmin/status", undefined, signal);
+}
+
+/** `POST /api/auth/garmin/login`: logs in with the password once; the password is not kept anywhere here. Failures carry a problem `type`. */
+export function loginGarmin(password: string, signal?: AbortSignal): Promise<GarminLoginResponse> {
+	return postJson<GarminLoginResponse>("auth/garmin/login", { password }, signal);
+}
+
+/** `POST /api/auth/garmin/mfa`: answers the MFA challenge once; a failed attempt ends the challenge. */
+export function verifyGarminMfa(challengeId: string, code: string, signal?: AbortSignal): Promise<GarminLoginResponse> {
+	return postJson<GarminLoginResponse>("auth/garmin/mfa", { challengeId, code }, signal);
 }
 
 /** Uploads a FitIndex CSV as multipart field `file` to `POST /api/fitindex/uploads`. */

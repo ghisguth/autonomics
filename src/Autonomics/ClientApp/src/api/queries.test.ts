@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyQuery, bodyResources, queryKeys, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
+import { bodyQuery, bodyResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
 
 describe("queries", () => {
 	it("keys the run comparisons by resource and range", () => {
@@ -17,5 +17,11 @@ describe("queries", () => {
 		expect(wellnessQuery("2026-08-14", "2026-11-18", "sleep", ["sleepS"]).queryKey).toEqual(["wellness", "2026-08-14", "2026-11-18", "sleep"]);
 		expect(bodyQuery("2026-08-14", "2026-11-18").queryKey).toEqual(["body", "2026-08-14", "2026-11-18"]);
 		expect(bodyQuery("2026-08-14", "2026-11-18").queryKey[0]).toBe(bodyResources[0]);
+	});
+
+	it("polls the Garmin connection state every minute under the garmin-auth resource, which a sync refreshes", () => {
+		expect(garminAuthQuery().queryKey).toEqual(["garmin-auth"]);
+		expect(garminAuthQuery().refetchInterval).toBe(60_000);
+		expect(syncResources).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"]);
 	});
 });

@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ApiError,
 	describeError,
+	fetchGarminAuthStatus,
+	loginGarmin,
+	startSync,
+	verifyGarminMfa,
 	fetchSettings,
 	fetchRunComparisons,
 	fetchStatus,
@@ -22,7 +26,7 @@ import {
 	saveSettings,
 	uploadFitIndexCsv,
 } from "./client";
-import type { FitIndexUploadResponse, SettingsDto } from "./types";
+import type { FitIndexUploadResponse, SettingsDto, SyncRunDto } from "./types";
 
 function problem(status: number, body: Record<string, unknown>): Response {
 	return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/problem+json" } });
@@ -214,5 +218,71 @@ describe("api client", () => {
 			["/autonomics/api/reprocess", "POST"],
 		]);
 		expect(fetchMock.mock.calls[2][1]?.body).toBe('{"from":null,"to":null,"scope":"activities"}');
+	});
+
+	it("keeps the problem type on an ApiError, and null when the server sent none", async () => {
+		const typed = problem(422, { type: "urn:autonomics:problem:garmin-mfa-rejected", title: "Garmin rejected the MFA code." });
+		const plain = problem(500, { title: "Boom" });
+		vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(typed).mockResolvedValueOnce(plain);
+
+		const first = (await getJson("x").catch((e: unknown) => e)) as ApiError;
+		const second = (await getJson("x").catch((e: unknown) => e)) as ApiError;
+
+		expect(first.type).toBe("urn:autonomics:problem:garmin-mfa-rejected");
+		expect(second.type).toBeNull();
+		expect(new ApiError(503, "t", null, null).type).toBeNull();
+	});
+
+	it("reads the Garmin connection state from the auth route", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ status: "expired", updatedAt: null, lastError: null })));
+
+		const state = await fetchGarminAuthStatus();
+
+		expect(state.status).toBe("expired");
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/auth/garmin/status");
+	});
+
+	it("posts the password and the MFA code to the auth routes under the base path", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ status: "mfaPending", challengeId: "c1", challengeExpiresAt: "2026-12-10T08:05:00Z" })));
+
+		const login = await loginGarmin("mock-password");
+		await verifyGarminMfa("c1", "123456");
+
+		expect(login.challengeId).toBe("c1");
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/auth/garmin/login", "/autonomics/api/auth/garmin/mfa"]);
+		expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", body: '{"password":"mock-password"}' });
+		expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "POST", body: '{"challengeId":"c1","code":"123456"}' });
+	});
+
+	describe("startSync", () => {
+		const running: SyncRunDto = { id: 9, trigger: "manual", status: "running", startedAt: "2026-12-10T08:00:00Z", finishedAt: null, dailyUpserts: 0, activitiesAdded: 0, error: null };
+
+		it("returns the run of a 202", async () => {
+			const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(running), { status: 202 }));
+
+			const result = await startSync();
+
+			expect(result).toEqual({ run: running, alreadyRunning: false });
+			expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/sync/garmin");
+			expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
+		});
+
+		it("returns the running run of a 409 as alreadyRunning, not as an error", async () => {
+			vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...running, trigger: "schedule" }), { status: 409 }));
+
+			const result = await startSync();
+
+			expect(result.alreadyRunning).toBe(true);
+			expect(result.run.trigger).toBe("schedule");
+		});
+
+		it("throws an ApiError for any other failure", async () => {
+			vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(503, { title: "No database is configured." }));
+
+			const error = (await startSync().catch((e: unknown) => e)) as ApiError;
+
+			expect(error).toBeInstanceOf(ApiError);
+			expect(error.status).toBe(503);
+		});
 	});
 });

@@ -32,6 +32,7 @@ describe("App", () => {
 			const path = url.split("?")[0];
 			const bodies: Record<string, unknown> = {
 				"/autonomics/api/status": status,
+				"/autonomics/api/auth/garmin/status": { status: "connected", updatedAt: "2026-12-08T11:00:00Z", lastError: null },
 				"/autonomics/api/throttle": greenDay,
 				"/autonomics/api/summary": summary,
 				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks },
@@ -62,6 +63,20 @@ describe("App", () => {
 		expect(fetch).toHaveBeenCalledWith("/autonomics/api/sync/runs?limit=1", expect.anything());
 		expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith("/autonomics/api/auth/garmin/status", expect.anything());
+		expect(screen.queryByRole("region", { name: "Garmin connection" })).not.toBeInTheDocument();
+	});
+
+	it("shows the re-auth banner under the header when the Garmin session expired", async () => {
+		const answer = vi.mocked(fetch).getMockImplementation()!;
+		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/auth/garmin/status" ? new Response(JSON.stringify({ status: "expired", updatedAt: null, lastError: null })) : answer(input, init)));
+
+		renderAt("/autonomics/");
+
+		const banner = await screen.findByRole("region", { name: "Garmin connection" });
+		expect(within(banner).getByText("Garmin session expired. Log in to resume syncing.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Sync now" })).toBeDisabled();
 	});
 
 	it("says when the API is unreachable", async () => {

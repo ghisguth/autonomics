@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, XCircle, type LucideIcon } from "lucide-react";
-import { syncRunsQuery } from "../api/queries";
+import { useEffect, useRef } from "react";
+import { syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { formatAge, formatInstant } from "../format/time";
+import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
 interface StatusLook {
 	icon: LucideIcon;
@@ -54,12 +56,30 @@ export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
 	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} title={title} />;
 }
 
-/** Reads `GET /api/sync/runs?limit=1`; until the sync lands (M2.8) the newest run is a `stub`. */
+/** Reads `GET /api/sync/runs?limit=1`, follows a running sync closely, and refreshes the page's data when a run finishes. */
 export function StatusBar() {
-	const { data, error, isPending } = useQuery(syncRunsQuery(1));
+	const queryClient = useQueryClient();
+	const { data, error, isPending } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
+	const latest = data?.[0];
+	const previous = useRef<SyncRunDto | undefined>(undefined);
+
+	useEffect(() => {
+		if (!latest) {
+			return;
+		}
+
+		if (shouldInvalidateSyncResources(previous.current, latest)) {
+			for (const resource of syncResources) {
+				void queryClient.invalidateQueries({ queryKey: [resource] });
+			}
+		}
+
+		previous.current = latest;
+	}, [latest, queryClient]);
+
 	if (isPending) {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;
 	}
 
-	return <StatusBarView latestRun={data?.[0] ?? null} error={error} now={new Date()} />;
+	return <StatusBarView latestRun={latest ?? null} error={error} now={new Date()} />;
 }

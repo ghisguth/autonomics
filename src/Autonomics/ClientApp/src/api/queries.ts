@@ -1,10 +1,11 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { fetchBody, fetchHrZoneProfiles, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
+import { fetchBody, fetchGarminAuthStatus, fetchHrZoneProfiles, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
 
 /** Query keys are `[resource, ...params]`, so a resource is invalidated by its first element. */
 export const queryKeys = {
 	status: () => ["status"] as const,
 	syncRuns: (limit: number) => ["sync-runs", limit] as const,
+	garminAuth: () => ["garmin-auth"] as const,
 	settings: () => ["settings"] as const,
 	hrZones: () => ["settings", "hr-zones"] as const,
 	throttle: () => ["throttle"] as const,
@@ -20,9 +21,17 @@ export const queryKeys = {
 /** Resources that a FitIndex upload changes. */
 export const bodyResources = ["body", "weekly", "summary"] as const;
 
+/** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
+export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"] as const;
+
+/** How often the Garmin connection state is re-read (ms). */
+export const GARMIN_AUTH_REFETCH_MS = 60_000;
+
 export const statusQuery = () => queryOptions({ queryKey: queryKeys.status(), queryFn: ({ signal }) => fetchStatus(signal) });
 
 export const syncRunsQuery = (limit: number) => queryOptions({ queryKey: queryKeys.syncRuns(limit), queryFn: ({ signal }) => fetchSyncRuns(limit, signal) });
+
+export const garminAuthQuery = () => queryOptions({ queryKey: queryKeys.garminAuth(), queryFn: ({ signal }) => fetchGarminAuthStatus(signal), refetchInterval: GARMIN_AUTH_REFETCH_MS });
 
 export const settingsQuery = () => queryOptions({ queryKey: queryKeys.settings(), queryFn: ({ signal }) => fetchSettings(signal) });
 

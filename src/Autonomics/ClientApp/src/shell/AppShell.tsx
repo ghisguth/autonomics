@@ -3,8 +3,10 @@ import { RangePicker } from "../dateRange/RangePicker";
 import { rangeSearch } from "../dateRange/range";
 import { routes } from "./routes";
 import { FitIndexUpload } from "./FitIndexUpload";
+import { ReauthBanner } from "./ReauthBanner";
 import { ServiceInfo } from "./ServiceInfo";
 import { StatusBar } from "./StatusBar";
+import { SyncNowButton } from "./SyncNowButton";
 import { ThemeToggle } from "./ThemeToggle";
 
 /** The frame around every page: a sticky header (name and nav tabs), the page, and the service footer. */
@@ -19,9 +21,11 @@ export function AppShell() {
 				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1">
 					<span className="mr-auto text-lg font-semibold">Autonomics</span>
 					<StatusBar />
+					<SyncNowButton />
 					<FitIndexUpload />
 					<ThemeToggle />
 				</div>
+				<ReauthBanner />
 				<div className="mx-auto flex max-w-6xl items-center gap-4 px-4">
 					<nav aria-label="Views" className="flex min-w-0 flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
 						{routes.map((route) => (

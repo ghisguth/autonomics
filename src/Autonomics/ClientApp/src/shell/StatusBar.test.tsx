@@ -1,8 +1,12 @@
 import { screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderPlain } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../api/queries";
 import type { SyncRunDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { StatusBar, StatusBarView } from "./StatusBar";
+import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -104,5 +108,79 @@ describe("StatusBar", () => {
 
 		const text = await screen.findByText("Sync status unavailable");
 		expect(text.parentElement).toHaveAttribute("title", "No database is configured.");
+	});
+});
+
+describe("syncRunsRefetchInterval", () => {
+	it("polls every 5 s while the newest run is running, else every minute", () => {
+		expect(syncRunsRefetchInterval(run({ status: "running", finishedAt: null }))).toBe(5000);
+		expect(syncRunsRefetchInterval(run({ status: "succeeded" }))).toBe(60_000);
+		expect(syncRunsRefetchInterval(run({ status: "failed" }))).toBe(60_000);
+		expect(syncRunsRefetchInterval(undefined)).toBe(60_000);
+	});
+});
+
+describe("shouldInvalidateSyncResources", () => {
+	it("never invalidates on the first observation", () => {
+		expect(shouldInvalidateSyncResources(undefined, run({ id: 7 }))).toBe(false);
+	});
+
+	it("never invalidates while the newest run is running", () => {
+		expect(shouldInvalidateSyncResources(run({ id: 6 }), run({ id: 7, status: "running", finishedAt: null }))).toBe(false);
+		expect(shouldInvalidateSyncResources(run({ id: 7, status: "running", finishedAt: null }), run({ id: 7, status: "running", finishedAt: null }))).toBe(false);
+	});
+
+	it("invalidates when the run it saw running has finished, with any terminal status", () => {
+		const running = run({ id: 7, status: "running", finishedAt: null });
+		for (const status of ["succeeded", "partial", "failed", "skipped"] as const) {
+			expect(shouldInvalidateSyncResources(running, run({ id: 7, status }))).toBe(true);
+		}
+	});
+
+	it("invalidates when a newer finished run appeared without ever being seen running", () => {
+		expect(shouldInvalidateSyncResources(run({ id: 7 }), run({ id: 8 }))).toBe(true);
+	});
+
+	it("does not invalidate when nothing changed", () => {
+		expect(shouldInvalidateSyncResources(run({ id: 7 }), run({ id: 7 }))).toBe(false);
+		expect(shouldInvalidateSyncResources(run({ id: 7 }), undefined)).toBe(false);
+	});
+});
+
+describe("StatusBar refreshing", () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	function mountWithClient(client: QueryClient) {
+		renderPlain(
+			<QueryClientProvider client={client}>
+				<StatusBar />
+			</QueryClientProvider>,
+		);
+	}
+
+	it("refreshes every synced resource when a run finishes between two reads", async () => {
+		const client = createQueryClient(false);
+		const invalidate = vi.spyOn(client, "invalidateQueries");
+		const answers = [[run({ id: 7 })], [run({ id: 8, startedAt: "2026-12-09T13:00:00Z", finishedAt: "2026-12-09T13:00:01Z" })]];
+		let fetchCount = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(answers[Math.min(fetchCount++, 1)])));
+
+		mountWithClient(client);
+		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+		expect(invalidate).not.toHaveBeenCalled();
+		await client.refetchQueries({ queryKey: ["sync-runs"] });
+
+		await vi.waitFor(() => expect(invalidate.mock.calls.map((call) => (call[0]?.queryKey as string[])[0])).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"]));
+	});
+
+	it("does not refresh anything on the first load", async () => {
+		const client = createQueryClient(false);
+		const invalidate = vi.spyOn(client, "invalidateQueries");
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ id: 7 })])));
+
+		mountWithClient(client);
+
+		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+		expect(invalidate).not.toHaveBeenCalled();
 	});
 });
