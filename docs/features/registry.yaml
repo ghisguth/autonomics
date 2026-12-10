@@ -767,7 +767,7 @@ tasks:
   title: OTEL sync metrics, Grafana dashboard and alerts
   tier: T2
   kind: infra
-  status: ready
+  status: cancelled
   depends_on: [M2.7]
   notes: 'F-303. Alerts: auth expired, no successful sync in N hours, backup missing; a drill fires one. Decision for
     the user: where Autonomics'' dashboards are provisioned (LetUsCook provisions the shared Grafana today). [2026-12-09
@@ -797,7 +797,9 @@ tasks:
     way a notification channel does not exist yet, so a contact point and the drill that fires one alert need a decision;
     (4) backup-missing signal: backup CronJob is postgres-backup in autonomics-storage, there is no kube-state-metrics,
     so emit the metric from the app (backup file age) or from the backup job; (5) k8s-declarative rules apply: no ad-hoc
-    kubectl, prod changes only via user-run make commands.'
+    kubectl, prod changes only via user-run make commands. [2026-12-09 cancelled] User 2026-12-09: alerts to the deep
+    backlog, observability stays as for LetUsCook. Metrics, dashboard and alerts moved to M4.8; the display-name redaction
+    moved to M2.15 (B001).'
 - id: M4.1
   milestone: M4
   title: Context annotations on charts (illness, travel, fasts, overrides)
