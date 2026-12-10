@@ -1406,7 +1406,7 @@ tasks:
   title: 'Lanes L3: arg-orchestrate runs two lanes; implement and falsify skills and agents in lane mode'
   tier: T2
   kind: process
-  status: backlog
+  status: ready
   depends_on: [M4.11]
   notes: 'Plan: DECISIONS 27. Orchestrator spawns up to caps.lanes implementers in the background, lands them in READY
     order, runs check-task and end-task one at a time in main. Implementers work only in the LANE= path start-task printed,
