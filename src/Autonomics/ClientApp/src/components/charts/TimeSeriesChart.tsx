@@ -4,7 +4,7 @@ import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { ChartTooltip } from "./ChartTooltip";
 import type { ChartBand, ChartPoint, ChartSeries } from "./types";
-import { yDomain, type YDomain } from "./yDomain";
+import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
 const initialDimension = { width: 640, height: HEIGHT };
@@ -36,11 +36,12 @@ function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | nul
 	return from === undefined || to === undefined || from > to ? null : { ...band, from, to };
 }
 
-/** The y axis width: the rotated unit label plus the widest tick; a bar axis may round its top up to one more digit. */
-function axisWidth(domain: YDomain, rows: readonly Record<string, unknown>[], series: readonly ChartSeries[]): number {
+/** The y axis width: the rotated unit label plus the widest tick drawn (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
+function axisWidth({ domain, ticks }: YScale, rows: readonly Record<string, unknown>[], series: readonly ChartSeries[]): number {
 	const [lo, hi] = domain;
 	const top = hi === "auto" ? Math.max(0, ...rows.flatMap((row) => series.map((s) => row[s.key]).filter((value): value is number => typeof value === "number"))) : hi;
-	const chars = Math.max(formatDecimal(lo).length, formatDecimal(top).length) + (hi === "auto" ? 1 : 0);
+	const labels = ticks?.map((tick) => formatDecimal(tick)) ?? [formatDecimal(lo), formatDecimal(top)];
+	const chars = Math.max(...labels.map((label) => label.length)) + (hi === "auto" ? 1 : 0);
 	return Math.ceil(labelWidth + chars * tickCharWidth + 8);
 }
 
@@ -67,7 +68,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [] }: TimeS
 	const rows = data.map((point) => ({ date: point.date, ...point.values }));
 	const empty = !hasValue(data);
 	const clipped = bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
-	const domain = yDomain(series, rows);
+	const scale = yScale(series, rows);
 	const names = series.map((s) => s.label).join(", ");
 
 	return (
@@ -86,7 +87,15 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [] }: TimeS
 							<ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
 								<CartesianGrid stroke="var(--hairline)" vertical={false} />
 								<XAxis dataKey="date" tick={axisTick} stroke="var(--hairline-strong)" tickFormatter={formatShortDay} minTickGap={24} />
-								<YAxis tick={axisTick} stroke="var(--hairline-strong)" width={axisWidth(domain, rows, series)} domain={domain} allowDataOverflow={false} label={{ ...axisLabel, value: unit }} />
+								<YAxis
+									tick={axisTick}
+									stroke="var(--hairline-strong)"
+									width={axisWidth(scale, rows, series)}
+									domain={scale.domain}
+									ticks={scale.ticks === undefined ? undefined : [...scale.ticks]}
+									allowDataOverflow={false}
+									label={{ ...axisLabel, value: unit }}
+								/>
 								{clipped.map((band) => (
 									<ReferenceArea key={`${band.label}-${band.from}`} x1={band.from} x2={band.to} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
 								))}

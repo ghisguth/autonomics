@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { yDomain } from "./yDomain";
+import { yDomain, yScale } from "./yDomain";
 import type { ChartSeries } from "./types";
 
 const line = (key: string): ChartSeries => ({ key, label: key, color: 1, kind: "line" });
@@ -81,5 +81,26 @@ describe("yDomain", () => {
 				],
 			),
 		).toEqual([9, 21]);
+	});
+});
+
+describe("yScale", () => {
+	const rows = (values: number[]) => values.map((v, i) => ({ date: `d${i}`, v }));
+
+	it("ticks whole numbers for a span of 2 or more and 0.1 steps below", () => {
+		expect(yScale([line("v")], rows([50.2, 52.2])).ticks).toEqual([50, 51, 52, 53]);
+		expect(yScale([line("v")], rows([1.31, 1.72])).ticks).toEqual([1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8]);
+	});
+
+	it("thins a wide span to at most 7 whole ticks", () => {
+		const ticks = yScale([line("v")], rows([40, 120])).ticks ?? [];
+
+		expect(ticks.length).toBeLessThanOrEqual(7);
+		expect(ticks.every(Number.isInteger)).toBe(true);
+	});
+
+	it("leaves the ticks to recharts for bars and no data", () => {
+		expect(yScale([bar("v")], rows([1, 5])).ticks).toBeUndefined();
+		expect(yScale([line("v")], []).ticks).toBeUndefined();
 	});
 });

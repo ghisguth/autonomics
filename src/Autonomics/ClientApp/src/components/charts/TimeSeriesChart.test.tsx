@@ -253,3 +253,43 @@ describe("TimeSeriesChart y axis label", () => {
 		expect(x - 12 / 2).toBeGreaterThanOrEqual(0);
 	});
 });
+
+describe("TimeSeriesChart y ticks", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const lines: ChartSeries[] = [{ key: "v", label: "VO2", color: 1, kind: "line" }];
+	const render2 = (values: number[]) => render(<TimeSeriesChart title="VO2" unit="ml/kg/min" series={lines} data={values.map((v, i) => ({ date: `2026-08-${String(10 + i).padStart(2, "0")}`, values: { v } }))} />);
+	const tickNodes = (container: HTMLElement) => [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")];
+
+	it("draws whole-number ticks for a span of 2 or more", () => {
+		const { container } = render2([50.2, 51, 52.2]);
+
+		expect(tickNodes(container).map((tick) => tick.textContent)).toEqual(["50", "51", "52", "53"]);
+	});
+
+	it("draws 0.1-step ticks for a span below 2", () => {
+		const { container } = render2([1.31, 1.5, 1.72]);
+
+		const ticks = tickNodes(container).map((tick) => Number(tick.textContent));
+		expect(ticks.length).toBeGreaterThan(1);
+		expect(ticks.every((tick) => Math.abs(tick * 10 - Math.round(tick * 10)) < 1e-9)).toBe(true);
+	});
+
+	it("thins a wide whole-number span to whole ticks", () => {
+		const { container } = render2([40, 120]);
+
+		const ticks = tickNodes(container).map((tick) => Number(tick.textContent));
+		expect(ticks.length).toBeLessThanOrEqual(7);
+		expect(ticks.every(Number.isInteger)).toBe(true);
+	});
+
+	it("sizes the axis from the widest drawn tick", () => {
+		const { container } = render2([1.31, 1.5, 1.72]);
+
+		const nodes = tickNodes(container);
+		const widest = Math.max(...nodes.map((tick) => (tick.textContent ?? "").length));
+		expect(Number(nodes[0].getAttribute("width"))).toBeGreaterThanOrEqual(20 + widest * 7.5);
+	});
+});
