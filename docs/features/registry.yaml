@@ -2358,10 +2358,12 @@ tasks:
   title: 'Strength matrix: the Exercise header cell is sticky like its row cells'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Found in M1.48 at 375x812 (docs/features/runs/M1.48/strength-matrix-375-scrolled.png); also at BASE. The Exercise
     header cell has left-0 z-10 but no sticky, so on sideways scroll the header scrolls away while the row names stay
     pinned. Add sticky (and an opaque background) to the header cell; Delta kg stays non-sticky and scrolls under Exercise
     by the user decision of 2026-12-10 (option a). Test: the header cell carries sticky left-0.'
   batch: B001
+  startedAt: 2026-12-10T11:57-08:00
+  brief: docs/features/briefs/M1.50.md
