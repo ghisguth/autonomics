@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, XCircle, type LucideIcon } from "lucide-react";
 import { syncRunsQuery } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { formatAge, formatInstant } from "../format/time";
@@ -14,6 +14,7 @@ interface StatusLook {
 
 const looks: Record<SyncRunStatus, StatusLook> = {
 	succeeded: { icon: CheckCircle2, tone: "text-good", text: "Synced", from: "finishedAt" },
+	partial: { icon: TriangleAlert, tone: "text-caution", text: "Sync partly done", from: "finishedAt" },
 	failed: { icon: XCircle, tone: "text-bad", text: "Sync failed", from: "finishedAt" },
 	running: { icon: Loader, tone: "text-brand", text: "Sync running, started", from: "startedAt" },
 	skipped: { icon: SkipForward, tone: "text-caution", text: "Sync skipped", from: "finishedAt" },
@@ -49,7 +50,7 @@ export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
 
 	const look = looks[latestRun.status];
 	const instant = (look.from === "finishedAt" ? latestRun.finishedAt : null) ?? latestRun.startedAt;
-	const title = latestRun.status === "failed" && latestRun.error ? `${formatInstant(instant)}: ${latestRun.error}` : formatInstant(instant);
+	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant)}: ${latestRun.error}` : formatInstant(instant);
 	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} title={title} />;
 }
 

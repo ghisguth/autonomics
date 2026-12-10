@@ -20,7 +20,7 @@ export type RunComparisonBasis = (typeof RUN_COMPARISON_BASES)[number];
 export const RUN_COMPARISON_VERDICTS = ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"] as const;
 export type RunComparisonVerdict = (typeof RUN_COMPARISON_VERDICTS)[number];
 
-export const SYNC_RUN_STATUSES = ["running", "succeeded", "failed", "skipped", "stub"] as const;
+export const SYNC_RUN_STATUSES = ["running", "succeeded", "partial", "failed", "skipped", "stub"] as const;
 export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];
 
 export const SYNC_TRIGGERS = ["schedule", "manual", "catchUp"] as const;

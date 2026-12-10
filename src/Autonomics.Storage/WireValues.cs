@@ -23,6 +23,7 @@ public static class WireValues
 	{
 		[SyncRunStatus.Running] = "running",
 		[SyncRunStatus.Succeeded] = "succeeded",
+		[SyncRunStatus.Partial] = "partial",
 		[SyncRunStatus.Failed] = "failed",
 		[SyncRunStatus.Skipped] = "skipped",
 		[SyncRunStatus.Stub] = "stub",

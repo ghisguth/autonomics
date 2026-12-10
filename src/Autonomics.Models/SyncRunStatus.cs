@@ -14,11 +14,15 @@ public enum SyncRunStatus
 	[JsonStringEnumMemberName("succeeded")]
 	Succeeded,
 
+	/// <summary>The run reached the end but some calls failed (see <see cref="SyncRunDto.Error"/>); what was fetched is stored.</summary>
+	[JsonStringEnumMemberName("partial")]
+	Partial,
+
 	/// <summary>The run stopped on an error (recorded in <see cref="SyncRunDto.Error"/>).</summary>
 	[JsonStringEnumMemberName("failed")]
 	Failed,
 
-	/// <summary>The run did not contact Garmin (authentication not connected, or another run in progress).</summary>
+	/// <summary>The run did not contact Garmin (authentication not connected, or the cool-down after a rate limit).</summary>
 	[JsonStringEnumMemberName("skipped")]
 	Skipped,
 

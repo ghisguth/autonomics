@@ -6,7 +6,7 @@
     "ReprocessScope": ["daily", "body", "activities"],
     "RunComparisonBasis": ["peak", "steadyState"],
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
-    "SyncRunStatus": ["running", "succeeded", "failed", "skipped", "stub"],
+    "SyncRunStatus": ["running", "succeeded", "partial", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp"],
     "ThrottleCondition": ["unknown", "green", "red"],
     "ThrottleVerdict": ["fired", "clear", "noData"],

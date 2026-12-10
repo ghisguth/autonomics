@@ -10,6 +10,24 @@ namespace Autonomics.Tests.Storage;
 public sealed class WireValuesTests
 {
 	[Theory]
+	[InlineData(SyncRunStatus.Running, "running")]
+	[InlineData(SyncRunStatus.Succeeded, "succeeded")]
+	[InlineData(SyncRunStatus.Partial, "partial")]
+	[InlineData(SyncRunStatus.Failed, "failed")]
+	[InlineData(SyncRunStatus.Skipped, "skipped")]
+	[InlineData(SyncRunStatus.Stub, "stub")]
+	public void SyncRunStatusShouldMapToTheTextTheMigrationAllows(SyncRunStatus status, string text)
+	{
+		// Arrange / Act
+		var stored = WireValues.ToText(status);
+		var parsed = WireValues.ParseStatus(text);
+
+		// Assert
+		stored.ShouldBe(text);
+		parsed.ShouldBe(status);
+	}
+
+	[Theory]
 	[InlineData(HrZoneMethod.PercentMax, "percent_max")]
 	[InlineData(HrZoneMethod.Hrr, "hrr")]
 	[InlineData(HrZoneMethod.Garmin, "garmin")]

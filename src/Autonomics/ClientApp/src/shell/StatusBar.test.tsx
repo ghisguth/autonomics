@@ -27,6 +27,14 @@ describe("StatusBarView", () => {
 		expect(text.parentElement).toHaveClass("text-bad");
 	});
 
+	it("shows a partly done sync with its error in the tooltip", () => {
+		render(run({ status: "partial", error: "2 failures; first: Transport at sleep 2026-12-08" }));
+
+		const text = screen.getByText("Sync partly done · 2 h ago");
+		expect(text.parentElement).toHaveAttribute("title", "2026-12-09 04:00 PST: 2 failures; first: Transport at sleep 2026-12-08");
+		expect(text.parentElement).toHaveClass("text-caution");
+	});
+
 	it("shows a running sync from its start", () => {
 		render(run({ status: "running", finishedAt: null, startedAt: "2026-12-09T13:55:00Z" }));
 
