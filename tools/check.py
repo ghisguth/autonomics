@@ -417,13 +417,17 @@ def arg_file(repo, name):
     return os.path.join(folder, name)
 
 
-def write_arg(repo, name, text):
-    """Write a marker file into the arg folder; returns its path."""
-    path = arg_file(repo, name)
+def write_line(path, text, mode="w"):
+    """Write (mode a: append) one line to a file, its folder created; returns the path."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, mode, encoding="utf-8") as f:
         f.write(text + "\n")
     return path
+
+
+def write_arg(repo, name, text):
+    """Write a marker file into the arg folder; returns its path."""
+    return write_line(arg_file(repo, name), text)
 
 
 def read_arg(repo, name):

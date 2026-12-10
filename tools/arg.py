@@ -928,10 +928,9 @@ def stage(number, title, done, here, details, trail=""):
 
 
 def runbook(stages):
-    """Lines for (title, done, details) stages; the first stage not done is 'here'."""
+    """Lines for (title, done, details[, trail]) stages; the first stage not done is 'here'."""
     here = next((n for n, st in enumerate(stages) if not st[1]), len(stages))
-    return [line for n, (title, done, details) in enumerate(stages)
-            for line in stage(n + 1, title, done, n == here, details)]
+    return [line for n, st in enumerate(stages) for line in stage(n + 1, st[0], st[1], n == here, st[2], *st[3:])]
 
 
 def next_in_batch(reg, batch):
@@ -995,30 +994,6 @@ def lanes(ids, tier):
                                                         "whole batch", " " * 5)])
 
 
-def task_stages(repo, batch, tasks):
-    """The six stages of one task or fix group of the open batch, ready for printing."""
-    ids = ",".join(t["id"] for t in tasks)
-    first = tasks[0]
-    tier = check.group_tier(tasks)
-    started = first.get("status") == "in-progress"
-    stamped = started and bool(check.read_arg(repo, "falsifier-go"))
-    implemented = stamped or (started and tier == "T0")
-    passed = started and check.marker_problem(repo, "check-task.pass", "") is None
-    briefed = all(brief_on_disk(repo, t) for t in tasks)
-    here = [briefed, started, implemented, passed, False].index(False)
-    lines = stage(1, "BRIEF", briefed, here == 0, brief_stage(repo, tasks, tier))
-    lines += stage(2, "START", started, here == 1, start_stage(tasks, ids))
-    lines += stage(3, "IMPLEMENT", implemented, here == 2, lanes(ids, tier),
-                   "   pick ONE lane, in this checkout on main")
-    lines += stage(4, "CHECK-TASK", passed, here == 3, detail("make check-task", Clr.CYN)
-                   + detail("minutes; run it once in the background", Clr.DIM))
-    lines += stage(5, "END", False, here == 4, detail("make end-task ID=%s" % ids, Clr.CYN)
-                   + detail("report first: %s" % report_path(first["id"]), Clr.DIM))
-    return lines + stage(6, "BATCH END", False, False, detail("make check-batch, /arg-review %s, make end-batch" %
-                                                              batch["id"], Clr.CYN),
-                         "   when no task in %s is left to run:" % batch["id"])
-
-
 def lane_stage(repo, ids, tier):
     """Where a unit in a lane is: IMPLEMENT, LAND, CHECK-TASK or END."""
     if landing_unit(repo) == ids[0]:
@@ -1049,30 +1024,40 @@ def lane_rows(repo, reg, batch):
     return lines + [""]
 
 
-def lane_task_stages(repo, batch, tasks):
-    """The seven stages of a task or fix group in a lane (caps.lanes 2): LAND sits between IMPLEMENT and CHECK-TASK."""
+def implement_state(repo, tasks, tier, in_lane):
+    """(implemented, landed, where to implement) of a started task or group; landed is always true on one lane."""
+    unit = tasks[0]["id"]
+    if not in_lane:
+        stamped = bool(check.read_arg(repo, "falsifier-go"))
+        return stamped or tier == "T0", True, "   pick ONE lane, in this checkout on main"
+    return (lane_stage(repo, [unit], tier) != "IMPLEMENT", landing_unit(repo) == unit,
+            "   pick ONE harness, in the lane worktree " + lane_dir(repo, unit))
+
+
+def task_stages(repo, batch, tasks, in_lane=False):
+    """The stages of one task or fix group of the open batch, ready for printing; in a lane (caps.lanes 2) LAND sits
+    between IMPLEMENT and CHECK-TASK."""
     ids = ",".join(t["id"] for t in tasks)
-    tier, unit = check.group_tier(tasks), tasks[0]["id"]
-    started = tasks[0].get("status") == "in-progress"
-    implemented = started and lane_stage(repo, [unit], tier) != "IMPLEMENT"
-    landed = started and landing_unit(repo) == unit
+    first = tasks[0]
+    tier = check.group_tier(tasks)
+    started = first.get("status") == "in-progress"
+    implemented, landed, where = implement_state(repo, tasks, tier, in_lane)
+    implemented, landed = started and implemented, started and landed
     passed = landed and check.marker_problem(repo, "check-task.pass", "") is None
-    briefed = all(brief_on_disk(repo, t) for t in tasks)
-    here = [briefed, started, implemented, landed, passed, False].index(False)
-    lines = stage(1, "BRIEF", briefed, here == 0, brief_stage(repo, tasks, tier))
-    lines += stage(2, "START", started, here == 1, start_stage(tasks, ids))
-    lines += stage(3, "IMPLEMENT", implemented, here == 2, lanes(ids, tier),
-                   "   pick ONE harness, in the lane worktree " + lane_dir(repo, unit))
-    lines += stage(4, "LAND", landed, here == 3, detail("make land ID=%s" % ids, Clr.CYN)
-                   + detail("in main: rebase onto main, re-stamp or exit 3 NEW ROUND (one more falsifier round in "
-                            "the lane), fast-forward main", Clr.DIM))
-    lines += stage(5, "CHECK-TASK", passed, here == 4, detail("make check-task", Clr.CYN)
-                   + detail("in main, queued on the tests lock; run it once in the background", Clr.DIM))
-    lines += stage(6, "END", False, here == 5, detail("make end-task ID=%s" % ids, Clr.CYN)
-                   + detail("report first: %s" % report_path(tasks[0]["id"]), Clr.DIM))
-    return lines + stage(7, "BATCH END", False, False, detail("make check-batch, /arg-review %s, make end-batch" %
-                                                              batch["id"], Clr.CYN),
-                         "   when no task in %s is left to run:" % batch["id"])
+    stages = [("BRIEF", all(brief_on_disk(repo, t) for t in tasks), brief_stage(repo, tasks, tier)),
+              ("START", started, start_stage(tasks, ids)), ("IMPLEMENT", implemented, lanes(ids, tier), where)]
+    if in_lane:
+        stages.append(("LAND", landed, detail("make land ID=%s" % ids, Clr.CYN)
+                       + detail("in main: rebase onto main, re-stamp or exit 3 NEW ROUND (one more falsifier round "
+                                "in the lane), fast-forward main", Clr.DIM)))
+    gate = "in main, queued on the tests lock; run it once in the background" if in_lane else \
+        "minutes; run it once in the background"
+    stages += [("CHECK-TASK", passed, detail("make check-task", Clr.CYN) + detail(gate, Clr.DIM)),
+               ("END", False, detail("make end-task ID=%s" % ids, Clr.CYN)
+                + detail("report first: %s" % report_path(first["id"]), Clr.DIM)),
+               ("BATCH END", False, detail("make check-batch, /arg-review %s, make end-batch" % batch["id"], Clr.CYN),
+                "   when no task in %s is left to run:" % batch["id"])]
+    return runbook(stages)
 
 
 def notes_lines(tasks):
@@ -1169,7 +1154,7 @@ def cmd_next(repo, _args):
         lines += next_head(tasks, next_why(tasks, batch)) + [""]
         lines += lane_rows(repo, reg, batch) if lanes_on(reg) else []
         lines += runbook_head()
-        lines += lane_task_stages(repo, batch, tasks) if lanes_on(reg) else task_stages(repo, batch, tasks)
+        lines += task_stages(repo, batch, tasks, lanes_on(reg))
     elif batch:
         lines += [nothing_to_run("every task is settled in batch %s" % batch["id"]), ""]
         lines += batch_end_runbook(repo, batch)
@@ -1356,11 +1341,8 @@ def link_shared_dirs(repo, lane):
         if os.path.isdir(source) and not os.path.lexists(target):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.symlink(source, target)
-        line = "/%s\n" % rel
-        if line not in check.read_text(exclude).splitlines(keepends=True):
-            os.makedirs(os.path.dirname(exclude), exist_ok=True)
-            with open(exclude, "a", encoding="utf-8") as f:
-                f.write(line)
+        if "/" + rel not in check.read_text(exclude).splitlines():
+            check.write_line(exclude, "/" + rel, "a")
 
 
 def start_lane(repo, ids, ident):
@@ -1410,10 +1392,7 @@ def clear_landing(repo, unit):
 
 def lanes_log(repo, unit, text):
     """Append a timestamped line to docs/features/runs/<unit>/lanes.log (gitignored)."""
-    path = os.path.join(repo, check.run_dir([unit]), "lanes.log")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write("%s %s\n" % (now(), text))
+    check.write_line(os.path.join(repo, check.run_dir([unit]), "lanes.log"), "%s %s" % (now(), text), "a")
 
 
 def patch_id(repo, first, second):
