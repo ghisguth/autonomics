@@ -2383,7 +2383,7 @@ tasks:
   title: 'sync-e2e.sh: wait for old mock-garmin pod to terminate and retry transient login timeout'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found in B001 make check-batch (and M1.49 make deploy): deploy/scripts/sync-e2e.sh step 2 fails with ''login
     answered nothing'' right after rollout restart deploy/mock-garmin because curl --max-time 30 hits the terminating
@@ -2391,3 +2391,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T12:30-08:00
   brief: docs/features/briefs/M0.26.md
+  doneAt: 2026-12-10T12:41-08:00
+  report: docs/features/reports/M0.26.md
+  commits: [999d41ee]
+  falsifierGoSha: 999d41ee
