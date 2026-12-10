@@ -645,14 +645,14 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
-		harness.Garmin.Session.Daily = (_, day) => day == new DateOnly(2026, 12, 7) ? new GarminFetched<string>("<not json") : day == new DateOnly(2026, 12, 6) ? new GarminFetchFailed<string>(GarminFetchFailure.Unexpected, null) : null;
+		harness.Garmin.Session.Daily = (_, day) => day == new DateOnly(2026, 12, 3) ? new GarminFetched<string>("<not json") : day == new DateOnly(2026, 12, 6) ? new GarminFetchFailed<string>(GarminFetchFailure.Unexpected, null) : null;
 
 		// Act
 		var run = await harness.RunAsync();
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		(await harness.ReadAsync($"SELECT resume_from FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(new DateOnly(2026, 12, 6));
+		(await harness.ReadAsync($"SELECT resume_from FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(new DateOnly(2026, 12, 3));
 	}
 
 	[Fact]
