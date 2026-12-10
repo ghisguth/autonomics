@@ -531,6 +531,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T17:13-08:00
   brief: docs/features/briefs/M1.17.md
+  rejections: {tests: 1}
 - id: M1.18
   milestone: M1
   title: POC parity check (Python) for the 2026-08-14 to 2026-11-18 report
