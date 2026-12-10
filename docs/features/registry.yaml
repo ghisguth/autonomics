@@ -246,7 +246,10 @@ tasks:
     depends] added M1.30; removed - [2026-12-10 depends] added M2.20; removed - [2026-12-10 depends] added M2.21; removed
     - [2026-12-10 depends] added M0.24; removed - [2026-12-10 depends] added M1.33; removed - [2026-12-10 depends] added
     M1.34; removed - [2026-12-10 depends] added M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42; removed - [2026-12-10
-    depends] added M1.42, M1.46, M1.47; removed - [2026-12-10 depends] added M1.48; removed -'
+    depends] added M1.42, M1.46, M1.47; removed - [2026-12-10 depends] added M1.48; removed - [2026-12-10 note] [2026-12-10]
+    The user deployed main to production (with M1.33) and uploaded the latest FitIndex export there; it was validated
+    and seeded, and the Body page shows readings through Dec 10. The upload ran the body projection with the new code.
+    M0.11 still runs the full body reprocess and its comparisons, against the baseline it takes from production.'
   batch: B001
 - id: M1.1
   milestone: M1
