@@ -659,7 +659,7 @@ tasks:
   title: 'Garmin Connect client: 20 daily endpoints, activity list, FIT download, profile'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M2.5, M2.12]
   notes: 'F-203. Endpoint list from GARMIN.md (export_garmin.py); against MockGarmin. [2026-12-09 depends] added M2.12;
     removed M2.2 [2026-12-09 note] MockGarmin split: Connect endpoints and FIT downloads from M2.12; tokens via M2.5 (which
@@ -680,6 +680,8 @@ tasks:
     [2026-12-09 note] From M2.5 (5c1c121): Garmin:BaseUrls default to the real Garmin hosts; the Connect client must take
     its base URL from the same config and tests must point at MockGarmin or a stub.'
   batch: B001
+  startedAt: 2026-12-09T22:06-08:00
+  brief: docs/features/briefs/M2.6.md
 - id: M2.7
   milestone: M2
   title: 'Sync service: rolling window, incremental activities, sync_runs, short-circuit'
