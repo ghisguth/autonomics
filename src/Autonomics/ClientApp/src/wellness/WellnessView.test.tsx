@@ -85,6 +85,15 @@ describe("WellnessView", () => {
 		expect(within(rows[1]).getByText("—")).toHaveAttribute("title", "No data in this range");
 	});
 
+	it("draws the measured VO2 days as points and the rolling mean as a line", () => {
+		const { container } = renderView("vo2");
+
+		const width = (name: string) => Number(container.querySelector(`.recharts-line-curve[name="${name}"]`)?.getAttribute("stroke-width"));
+		expect(width("Measured")).toBe(0);
+		expect(width("Rolling mean")).toBe(2);
+		expect(container.querySelector(".recharts-bar")).toBeNull();
+	});
+
 	it("says there is no data when the API sent no VO2 trend", () => {
 		renderView("vo2", false);
 

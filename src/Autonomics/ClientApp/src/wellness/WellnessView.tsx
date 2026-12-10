@@ -61,7 +61,7 @@ function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
 				title="VO2 max"
 				unit="ml/kg/min"
 				series={[
-					{ key: "vo2Max", label: "Measured", color: 2, kind: "bar" },
+					{ key: "vo2Max", label: "Measured", color: 2, kind: "point" },
 					{ key: "rollingMean", label: "Rolling mean", color: 1, kind: "line" },
 				]}
 				data={points}
