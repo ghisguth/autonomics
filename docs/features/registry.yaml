@@ -1507,7 +1507,7 @@ tasks:
   title: 'Charts: whole or 0.1-step y ticks (VO2 shows 50.75, 52.25) and axis width from the real tick labels'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'From the M1.26 report (Found, not fixed) and external review 2026-12-10. TimeSeriesChart sets no tickCount,
     ticks or allowDecimals, so Recharts splits the adaptive domain [50, 53] into 5 ticks: 50, 50.75, 51.5, 52.25, 53.
@@ -1517,6 +1517,8 @@ tasks:
     Red test in TimeSeriesChart.test.tsx: VO2 50.2..52.2 draws only 50, 51, 52, 53; the label box clears the widest tick.
     Visual check at 375 px and 1280 px on VO2 and a 4-5 digit chart (Steps, Active kcal), bar axes unchanged at [0, auto].'
   batch: B001
+  startedAt: 2026-12-10T07:44-08:00
+  brief: docs/features/briefs/M1.27.md
 - id: M2.18
   milestone: M2
   title: mock-clean deletes projected mock activities first (FK 23503); blob-seed keeps sync blobs; mock-clean BASE_URL
