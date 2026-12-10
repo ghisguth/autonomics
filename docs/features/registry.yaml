@@ -1090,3 +1090,10 @@ tasks:
   report: docs/features/reports/M0.22.md
   commits: [a781ed73, 36c3a826, 457e7a2c]
   falsifierGoSha: 457e7a2c
+- id: M1.23
+  milestone: M1
+  title: 'POC parity: wellness and body daily sections'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
