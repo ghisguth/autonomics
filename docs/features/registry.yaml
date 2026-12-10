@@ -1908,7 +1908,7 @@ tasks:
     rule needs ''long run'''
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, each checked in code. (1) StrengthProgression.cs:43,51 divides by the span between
     the first and last session, so one session in 90 days reads 7.0/wk (a POC defect ported, locked by StrengthOverviewView.test.tsx:31):
@@ -1922,6 +1922,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T09:51-08:00
   brief: docs/features/briefs/M1.34.md
+  doneAt: 2026-12-10T10:00-08:00
+  report: docs/features/reports/M1.34.md
+  commits: [d9c70724, 1ee5e842, 5877f8a3, 8fa1d801]
+  falsifierGoSha: 8fa1d801
 - id: M1.35
   milestone: M1
   title: 'HR zone profiles can be corrected: insert before the oldest, replace a profile, then reprocess activities'
