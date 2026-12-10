@@ -3,15 +3,14 @@ import type { DailyWellnessDto, Vo2PhaseDto, Vo2TrendDto, WellnessResponse } fro
 import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
 import { FamilyTabs } from "../components/FamilyTabs";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
-import type { ChartBand, ChartPoint } from "../components/charts/types";
+import type { ChartPoint } from "../components/charts/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatSigned } from "../format/number";
 import { formatLocalDay } from "../format/time";
+import { phaseBands, phaseLabel } from "./phaseBands";
 import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily } from "./wellnessFamilies";
 
 const tabs = wellnessFamilies.map((family) => ({ id: family.id, label: family.label }));
-const phaseTone = { improvement: "good", decline: "bad", plateau: "neutral" } as const;
-const phaseLabel = { improvement: "Improvement", decline: "Decline", plateau: "Plateau" } as const;
 
 function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[]): ChartPoint[] {
 	return days.map((day) => ({
@@ -41,7 +40,7 @@ function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[
 }
 
 const phaseColumns: DailyTableColumn<Vo2PhaseDto>[] = [
-	{ key: "kind", header: "Phase", render: (phase) => phaseLabel[phase.kind] },
+	{ key: "kind", header: "Phase", render: (phase) => phaseLabel(phase.kind) },
 	{ key: "start", header: "Start", render: (phase) => formatLocalDay(phase.start) },
 	{ key: "end", header: "End", render: (phase) => formatLocalDay(phase.end) },
 	{ key: "days", header: "Days", numeric: true, render: (phase) => phase.days },
@@ -55,7 +54,6 @@ const phaseColumns: DailyTableColumn<Vo2PhaseDto>[] = [
 ];
 
 function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
-	const bands: ChartBand[] = (trend?.phases ?? []).map((phase) => ({ from: phase.start, to: phase.end, tone: phaseTone[phase.kind], label: phaseLabel[phase.kind] }));
 	const points: ChartPoint[] = (trend?.days ?? []).map((day) => ({ date: day.date, values: { vo2Max: day.vo2Max, rollingMean: day.rollingMean } }));
 	return (
 		<>
@@ -67,7 +65,7 @@ function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
 					{ key: "rollingMean", label: "Rolling mean", color: 1, kind: "line" },
 				]}
 				data={points}
-				bands={bands}
+				bands={phaseBands(trend?.phases ?? [])}
 			/>
 			{trend !== null &&
 				(trend.phases.length === 0 ? (

@@ -23,6 +23,7 @@ describe("WellnessView", () => {
 		const table = screen.getByRole("table", { name: "Daily wellness" });
 		expect(within(table).getByText("7h 30m")).toBeInTheDocument();
 		expect(within(table).getByText("7h 00m")).toBeInTheDocument();
+		expect(within(screen.getByRole("table", { name: "Sleep duration" })).getByText("7.5")).toBeInTheDocument();
 	});
 
 	it("reports the chosen tab", async () => {
