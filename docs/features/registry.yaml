@@ -1731,3 +1731,15 @@ tasks:
     so one disk failure loses both; state this plainly in docs/infra/BACKUP-RESTORE.md with the off-host copy as the open
     follow-up (see the M3 row). Test in tools/tests/test_manifests.py.'
   batch: B001
+- id: M3.9
+  milestone: M3
+  title: Off-host copy of the nightly backups (prodserver's dumps share the database disk)
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
+    a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
+    holds data the archive cannot rebuild. Decision for the user before the brief: the target (the Mac over rsync/ssh,
+    a NAS, or cloud storage via rclone) and how often; the brief then adds a copy step after a successful dump, its retention
+    and a restore-from-copy line in the M0.10 drill.'
