@@ -1385,6 +1385,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T00:28-08:00
   brief: docs/features/briefs/M2.16.md
+  rejections: {tests: 1}
 - id: M1.26
   milestone: M1
   title: 'VO2 max chart: y axis unit label cropped on the left; verify the adaptive domain on the deployed page'
