@@ -39,9 +39,9 @@ batches:
   base: 50e700cd1d08cd19b898032600550f4adfd84f5f
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M1.2, M1.3, M1.4, M1.5, M1.6,
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
-    M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19,
-    M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27, M2.18, M2.19,
-    M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34]
+    M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
+    M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
+    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1700,6 +1700,7 @@ tasks:
     -> outcome.Fail("Unavailable") (SyncService.cs:228-230), and a failed forced refresh becomes Unauthorized, so Sync
     now can hit diauth again on every click. Carry the transient kind into the run error (RateLimited at refresh / Blocked
     at refresh) so the cool-down matches. Component tests against scripted Garmin for all three.'
+  batch: B001
 - id: M2.21
   milestone: M2
   title: 'Auth state safety: a login attempt never wipes a Connected token set; a transient decrypt failure never deletes
@@ -1720,6 +1721,7 @@ tasks:
     or a restore forces a full MFA re-login. Wipe only when the key is missing or unknown (inspect the inner exception
     or retry once after reloading the ring); otherwise answer Unavailable and keep the row. Test with a protector that
     throws once.'
+  batch: B001
 - id: M1.31
   milestone: M1
   title: db-seed never reverts newer app_settings with an older settings file
