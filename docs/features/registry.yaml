@@ -2049,12 +2049,12 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M1.38]
   notes: 'Architect, UX review 2026-12-10 (user Q5: is it doing anything?). WellnessView.tsx:93-95 filters table rows
     where every column of the family is null; the charts never change. For Load balance and HRV Garmin fills every day,
     so it hides nothing and looks broken. Fix: count the empty days in the range; show the checkbox only when count >
     0, labelled ''Hide 3 days without data'' (plural helper format/number.ts); default stays on. Vitest: hidden at count
-    0, label carries the count, toggling restores the rows.'
+    0, label carries the count, toggling restores the rows. [2026-12-10 depends] added M1.38; removed -'
   batch: B001
 - id: M1.41
   milestone: M1
