@@ -61,6 +61,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton<ISyncRunStore, SyncRunStore>();
 			services.AddSingleton<ISettingsStore, SettingsStore>();
 			services.AddSingleton<IRollupStore, RollupStore>();
+			services.AddSingleton<IWellnessStore, WellnessStore>();
 			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
 			services.AddSingleton<IStrengthStore, StrengthStore>();
 		}
