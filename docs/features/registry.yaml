@@ -207,7 +207,7 @@ tasks:
   tier: T1
   kind: infra
   status: ready
-  depends_on: [M0.7, M0.9, M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19]
+  depends_on: [M0.7, M0.9, M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19, M1.23, M1.24]
   notes: 'Needs the user''s go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
     db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/. [2026-12-09 blocked]
     Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the machine
@@ -217,7 +217,7 @@ tasks:
     (tools/arg.py plan_order), so without them M0.11 came right after M1.5. It waits on every B001 task nothing else waits
     on (M1.15-M1.18, M1.20, M2.8-M2.10, M0.19). Seeding fills only the raw layer: after db-seed (raw rows and, with M1.19,
     settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every projection is built
-    on prodserver; the brief checks projection row counts.'
+    on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24; removed -'
   batch: B001
 - id: M1.1
   milestone: M1
