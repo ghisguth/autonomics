@@ -1751,7 +1751,7 @@ tasks:
   title: Off-host copy of the nightly backups (prodserver's dumps share the database disk)
   tier: T2
   kind: infra
-  status: blocked
+  status: ready
   depends_on: [M0.24]
   notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
     a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
@@ -1767,7 +1767,8 @@ tasks:
     backup hostPath (the db-restore pattern). The M0.10 drill and BACKUP-RESTORE.md gain a restore-from-the-Mac-copy line.
     No personal paths or host names beyond autonomics.example in git. [2026-12-10 depends] added M0.24; removed - [2026-12-10 blocked]
     Brief uses kubectl (temporary pod) as transport, not ssh as the user decided (f3f17fb): reads root-owned 600 dumps
-    without sudo, no host/user/key anywhere. Confirm kubectl or require ssh'
+    without sudo, no host/user/key anywhere. Confirm kubectl or require ssh [2026-12-10 ready] user answered 2026-12-10:
+    keep kubectl'
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
