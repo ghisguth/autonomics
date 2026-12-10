@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, XCircle, type LucideIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { formatAge, formatInstant } from "../format/time";
@@ -56,11 +56,24 @@ export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
 	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} title={title} />;
 }
 
+const ageTickMs = 30_000;
+
+/** The current time, re-read every 30 s so an age keeps moving while the query data is unchanged. */
+function useNow(): Date {
+	const [now, setNow] = useState(() => new Date());
+	useEffect(() => {
+		const id = setInterval(() => setNow(new Date()), ageTickMs);
+		return () => clearInterval(id);
+	}, []);
+	return now;
+}
+
 /** Reads `GET /api/sync/runs?limit=1`, follows a running sync closely, and refreshes the page's data when a run finishes. */
 export function StatusBar() {
 	const queryClient = useQueryClient();
 	const { data, error, isPending } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
 	const latest = data?.[0];
+	const now = useNow();
 	const previous = useRef<SyncRunDto | undefined>(undefined);
 
 	useEffect(() => {
@@ -81,5 +94,5 @@ export function StatusBar() {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;
 	}
 
-	return <StatusBarView latestRun={latest ?? null} error={error} now={new Date()} />;
+	return <StatusBarView latestRun={latest ?? null} error={error} now={now} />;
 }

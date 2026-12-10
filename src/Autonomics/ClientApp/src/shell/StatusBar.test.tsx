@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderPlain } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -108,6 +108,29 @@ describe("StatusBar", () => {
 
 		const text = await screen.findByText("Sync status unavailable");
 		expect(text.parentElement).toHaveAttribute("title", "No database is configured.");
+	});
+});
+
+describe("StatusBar age", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it("moves the age on while the query data is unchanged, and stops ticking on unmount", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: new Date("2026-12-09T12:05:00Z") });
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ finishedAt: "2026-12-09T12:00:00Z" })])));
+
+		const view = renderWithProviders(<StatusBar />);
+		expect(await screen.findByText("Synced · 5 min ago")).toBeInTheDocument();
+
+		await act(async () => {
+			vi.advanceTimersByTime(60_000);
+		});
+		expect(screen.getByText("Synced · 6 min ago")).toBeInTheDocument();
+
+		view.unmount();
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });
 
