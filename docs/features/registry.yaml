@@ -1114,7 +1114,11 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M1.18, M1.21]
-  notes: '[2026-12-09 depends] added M1.18, M1.21; removed -'
+  notes: '[2026-12-09 depends] added M1.18, M1.21; removed - [2026-12-09 note] External review 2026-12-09, verified against
+    tools/poc_parity.py: M1.18 already reports an unmatched run as a presence difference (compare_date, pair_by_date)
+    and tests the empty hr-zones preflight (test_poc_parity.py:314), but no test pins a run present on one side only (only
+    a missing week, :236). The M1.23 brief adds that case to tools/tests/test_poc_parity.py: an api run on a date the
+    report lacks prints a runs <date> presence line, unexplained, exit 1.'
   batch: B001
 - id: M1.24
   milestone: M1
