@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.IO;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,6 +36,7 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	internal static readonly TimeSpan LoginCoolDown = TimeSpan.FromMinutes(15);
 
 	private const string TokensUnreadable = "TokensUnreadable";
+	private const string KeyRingUnavailable = "KeyRingUnavailable";
 	private const string TokenSaveFailed = "TokenSaveFailed";
 	private const string RejectedReason = "Rejected";
 
@@ -63,6 +68,13 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		_options = options;
 		_time = time;
 		_logger = logger;
+	}
+
+	private enum OpenResult
+	{
+		Opened,
+		Unreadable,
+		Unavailable,
 	}
 
 	private string? Email => string.IsNullOrWhiteSpace(_options.Value.Email) ? null : _options.Value.Email;
@@ -117,6 +129,38 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 
 	[LoggerMessage(Level = LogLevel.Warning, Message = "The stored Garmin tokens cannot be opened with the Data Protection ring, the session is Expired")]
 	private static partial void LogTokensUnreadable(ILogger logger);
+
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The Data Protection key ring could not be loaded ({CauseType}); the stored Garmin tokens are kept and the next call retries")]
+	private static partial void LogKeyRingUnavailable(ILogger logger, string causeType);
+
+	// A ring that fails to load because the database or the disk hiccuped carries that error as the inner exception; a ring that really lacks the key has none.
+	private static Exception? InfrastructureCause(Exception exception)
+	{
+		var pending = new Stack<Exception>();
+		pending.Push(exception);
+		while (pending.Count > 0)
+		{
+			var current = pending.Pop();
+			if (current is DbException or TimeoutException or IOException or SocketException)
+			{
+				return current;
+			}
+
+			if (current is AggregateException aggregate)
+			{
+				foreach (var inner in aggregate.InnerExceptions)
+				{
+					pending.Push(inner);
+				}
+			}
+			else if (current.InnerException is { } next)
+			{
+				pending.Push(next);
+			}
+		}
+
+		return null;
+	}
 
 	private static GarminAuthStatus ParseStatus(string text) => text switch
 	{
@@ -223,7 +267,13 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 				return new GarminAccessDenied(status);
 			}
 
-			if (!TryOpen(row, out var tokens))
+			var opened = TryOpen(row, out var tokens);
+			if (opened == OpenResult.Unavailable)
+			{
+				return new GarminAccessUnavailable(KeyRingUnavailable);
+			}
+
+			if (opened == OpenResult.Unreadable)
 			{
 				await WriteAsync(GarminAuthStatus.Expired, null, TokensUnreadable).ConfigureAwait(false);
 				return new GarminAccessDenied(GarminAuthStatus.Expired);
@@ -295,20 +345,26 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 #pragma warning restore CA1031
 	}
 
-	private bool TryOpen(GarminAuthStateEntity row, out GarminTokenSet tokens)
+	private OpenResult TryOpen(GarminAuthStateEntity row, out GarminTokenSet tokens)
 	{
 		try
 		{
 			var access = _protector.Unprotect(row.AccessToken ?? throw new InvalidOperationException("A Connected row has no access token."));
 			var refresh = _protector.Unprotect(row.RefreshToken ?? throw new InvalidOperationException("A Connected row has no refresh token."));
 			tokens = new GarminTokenSet(access, refresh.Length == 0 ? null : refresh, row.ClientId ?? string.Empty, row.AccessExpiresAt ?? default);
-			return true;
+			return OpenResult.Opened;
 		}
-		catch (CryptographicException)
+		catch (CryptographicException exception)
 		{
-			LogTokensUnreadable(_logger);
 			tokens = null!;
-			return false;
+			if (InfrastructureCause(exception) is { } cause)
+			{
+				LogKeyRingUnavailable(_logger, cause.GetType().Name);
+				return OpenResult.Unavailable;
+			}
+
+			LogTokensUnreadable(_logger);
+			return OpenResult.Unreadable;
 		}
 	}
 

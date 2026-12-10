@@ -24,6 +24,16 @@ public sealed class GarminSessionServiceTests
 	private static readonly DateTimeOffset Start = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
 	private static readonly StepResult RejectedStep = new("di-refresh", StepOutcome.Rejected, 400, BodyKind.Json, "INVALID_GRANT", null, null, 1, null);
 
+	public enum KeyRingFault
+	{
+		Db,
+		Timeout,
+		Io,
+		Socket,
+		AggregateDb,
+		Unrelated,
+	}
+
 	public enum Scenario
 	{
 		LoginConnected,
@@ -271,6 +281,49 @@ public sealed class GarminSessionServiceTests
 
 		// Assert
 		fixture.Client.LoginCalls.ShouldBe(2);
+	}
+
+	[Theory]
+	[InlineData(KeyRingFault.Db)]
+	[InlineData(KeyRingFault.Timeout)]
+	[InlineData(KeyRingFault.Io)]
+	[InlineData(KeyRingFault.Socket)]
+	[InlineData(KeyRingFault.AggregateDb)]
+	public async Task AKeyRingThatCannotLoadShouldKeepTheTokensAsync(KeyRingFault fault)
+	{
+		// Arrange
+		var fixture = new Fixture(Email, new FlakyProvider(fault));
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+		var seeded = fixture.Snapshot();
+		var token = TestContext.Current.CancellationToken;
+
+		// Act
+		var first = await fixture.Service.GetAccessAsync(token);
+		var rowAfterFirst = fixture.Snapshot();
+		var second = await fixture.Service.GetAccessAsync(token);
+
+		// Assert
+		first.ShouldBe(new GarminAccessUnavailable("KeyRingUnavailable"));
+		rowAfterFirst.ShouldBe(seeded);
+		fixture.Store.Writes.ShouldBe(0);
+		second.ShouldBe(new GarminAccessGranted("access-0"));
+		fixture.Logger.Lines.ShouldNotBeEmpty();
+		fixture.Logger.Lines.ShouldAllBe(e => !e.Contains("access-0", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task AnUnreadableKeyWithAnUnrelatedInnerExceptionShouldStillExpireAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email, new FlakyProvider(KeyRingFault.Unrelated));
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+
+		// Act
+		var access = await fixture.Service.GetAccessAsync(TestContext.Current.CancellationToken);
+
+		// Assert
+		access.ShouldBe(new GarminAccessDenied(GarminAuthStatus.Expired));
+		fixture.Store.Row.ShouldNotBeNull().LastError.ShouldBe("TokensUnreadable");
 	}
 
 	[Fact]
@@ -576,10 +629,11 @@ public sealed class GarminSessionServiceTests
 
 	private sealed class Fixture
 	{
-		private readonly EphemeralDataProtectionProvider _provider = new();
+		private readonly IDataProtectionProvider _provider;
 
-		public Fixture(string email)
+		public Fixture(string email, IDataProtectionProvider? provider = null)
 		{
+			_provider = provider ?? new EphemeralDataProtectionProvider();
 			Time = new FakeTimeProvider(Start);
 			Client = new FakeGarminAuthClient(Time, "refresh-0");
 			Logger = new ListLogger<GarminSessionService>();
@@ -622,6 +676,62 @@ public sealed class GarminSessionServiceTests
 		{
 			var protector = _provider.CreateProtector(GarminSessionService.TokenPurpose);
 			return (protector.Unprotect(row.AccessToken!), protector.Unprotect(row.RefreshToken!));
+		}
+	}
+
+	/// <summary>Opens like a real ring, except that the first Unprotect fails the way a ring load that hit a database error does.</summary>
+	private sealed class FlakyProvider(KeyRingFault fault) : IDataProtectionProvider
+	{
+		private readonly EphemeralDataProtectionProvider _inner = new();
+
+		public IDataProtector CreateProtector(string purpose) => new FlakyProtector(_inner.CreateProtector(purpose), fault);
+	}
+
+	private sealed class FlakyProtector(IDataProtector inner, KeyRingFault fault) : IDataProtector
+	{
+		private bool _failed;
+
+		public IDataProtector CreateProtector(string purpose) => new FlakyProtector(inner.CreateProtector(purpose), fault);
+
+		public byte[] Protect(byte[] plaintext) => inner.Protect(plaintext);
+
+		public byte[] Unprotect(byte[] protectedData)
+		{
+			if (_failed)
+			{
+				return inner.Unprotect(protectedData);
+			}
+
+			_failed = true;
+			throw new System.Security.Cryptography.CryptographicException("The provided payload could not be decrypted.", Cause());
+		}
+
+		private Exception? Cause() => fault switch
+		{
+			KeyRingFault.Db => new TestDbException("db down"),
+			KeyRingFault.Timeout => new TimeoutException("slow"),
+			KeyRingFault.Io => new IOException("disk"),
+			KeyRingFault.Socket => new System.Net.Sockets.SocketException(),
+			KeyRingFault.AggregateDb => new InvalidOperationException("outer", new AggregateException(new ArgumentException("x"), new InvalidOperationException("mid", new TestDbException("db down")))),
+			KeyRingFault.Unrelated => throw new NotImplementedException(),
+			_ => new InvalidOperationException("unrelated"),
+		};
+	}
+
+	private sealed class TestDbException : System.Data.Common.DbException
+	{
+		public TestDbException()
+		{
+		}
+
+		public TestDbException(string message)
+			: base(message)
+		{
+		}
+
+		public TestDbException(string message, Exception innerException)
+			: base(message, innerException)
+		{
 		}
 	}
 }
