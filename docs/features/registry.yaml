@@ -1692,7 +1692,7 @@ tasks:
     cool-down also after refresh 429/blocks'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. (1) GarminConnectSession.cs:290-293 stops a run only on RateLimited/Blocked
     (or a second 401); SyncRunner.FailCall (:127-134) just counts ServerError/Transport. A Garmin 503 outage or a broken
@@ -1707,6 +1707,8 @@ tasks:
     now can hit diauth again on every click. Carry the transient kind into the run error (RateLimited at refresh / Blocked
     at refresh) so the cool-down matches. Component tests against scripted Garmin for all three.'
   batch: B001
+  startedAt: 2026-12-10T08:41-08:00
+  brief: docs/features/briefs/M2.20.md
 - id: M2.21
   milestone: M2
   title: 'Auth state safety: a login attempt never wipes a Connected token set; a transient decrypt failure never deletes
