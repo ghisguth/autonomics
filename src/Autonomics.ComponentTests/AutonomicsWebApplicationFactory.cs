@@ -76,6 +76,9 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		// Quiet test output: warnings and errors only.
 		builder.UseSetting("Logging:LogLevel:Default", "Warning");
 
+		// Each new key logs "No XML encryptor configured" at Warning; production keeps that, tests stay quiet.
+		builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.DataProtection", "Error");
+
 		builder.ConfigureTestServices(services =>
 		{
 			if (_connectionString is null)

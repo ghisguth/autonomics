@@ -1,5 +1,6 @@
 using System;
 
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,9 @@ public static class StorageServiceCollectionExtensions
 
 	/// <summary>The configuration key of the blob database connection string.</summary>
 	public const string BlobsConnectionName = "PostgresBlobs";
+
+	/// <summary>The Data Protection application name: a new name orphans every protected payload, so it never changes.</summary>
+	public const string DataProtectionApplicationName = "Autonomics";
 
 	/// <summary>The blob pool's connection ceiling: blobs are read a handful at a time (LetUsCook AUDIT R-11).</summary>
 	public const int BlobPoolMaxSize = 20;
@@ -64,6 +68,9 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton<IWellnessStore, WellnessStore>();
 			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
 			services.AddSingleton<IStrengthStore, StrengthStore>();
+			services.AddDataProtection()
+				.SetApplicationName(DataProtectionApplicationName)
+				.PersistKeysToDbContext<AutonomicsDbContext>();
 		}
 
 		if (blobs is not null)
