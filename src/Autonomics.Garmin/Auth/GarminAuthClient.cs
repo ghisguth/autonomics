@@ -34,17 +34,16 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 	{
 		ArgumentException.ThrowIfNullOrEmpty(email);
 		ArgumentException.ThrowIfNullOrEmpty(password);
-#pragma warning disable CA2000 // Reason: the finally disposes the session unless the challenge store took ownership of it.
-		var session = NewSession();
-#pragma warning restore CA2000
-		var parked = false;
+		AuthSession? session = null;
 		try
 		{
+			session = NewSession();
 			var reply = await session.Sso.LoginAsync(email, password, cancellationToken).ConfigureAwait(false);
 			if (reply.Step.Outcome == StepOutcome.MfaRequired)
 			{
-				var (challengeId, expiresAt) = _challenges.Park(session, reply.MfaMethod ?? "email");
-				parked = true;
+				var toPark = session;
+				session = null;
+				var (challengeId, expiresAt) = _challenges.Park(toPark, reply.MfaMethod ?? "email");
 				return new GarminLoginMfaRequired(challengeId, expiresAt);
 			}
 
@@ -57,10 +56,7 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 		}
 		finally
 		{
-			if (!parked)
-			{
-				session.Dispose();
-			}
+			session?.Dispose();
 		}
 	}
 

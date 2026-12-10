@@ -183,31 +183,41 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 		return rows;
 	}
 
-	private static TestHost CreateHost(string connection, DateTimeOffset now)
-	{
-#pragma warning disable CA2000 // Reason: the returned TestHost owns the parent factory and disposes it.
-		var parent = new AutonomicsWebApplicationFactory(connection, new FakeTimeProvider(now));
-#pragma warning restore CA2000
-		var child = parent.WithWebHostBuilder(builder =>
-		{
-			builder.UseSetting("Garmin:Email", "dev@example.com");
-			builder.ConfigureTestServices(services =>
-			{
-				services.RemoveAll<IGarminAuthClient>();
-				services.AddSingleton<IGarminAuthClient>(new FakeGarminAuthClient(new GarminTokenSet(AccessSentinel, RefreshSentinel, "client-sentinel", Start.AddHours(1))));
-			});
-		});
-		return new TestHost(parent, child);
-	}
+	private static TestHost CreateHost(string connection, DateTimeOffset now) => new(connection, now);
 
-	private sealed class TestHost(AutonomicsWebApplicationFactory parent, WebApplicationFactory<Program> child) : IAsyncDisposable
+	private sealed class TestHost : IAsyncDisposable
 	{
-		public IServiceProvider Services => child.Services;
+		private readonly AutonomicsWebApplicationFactory _parent;
+		private readonly WebApplicationFactory<Program> _child;
+
+		public TestHost(string connection, DateTimeOffset now)
+		{
+			_parent = new AutonomicsWebApplicationFactory(connection, new FakeTimeProvider(now));
+			try
+			{
+				_child = _parent.WithWebHostBuilder(builder =>
+				{
+					builder.UseSetting("Garmin:Email", "dev@example.com");
+					builder.ConfigureTestServices(services =>
+					{
+						services.RemoveAll<IGarminAuthClient>();
+						services.AddSingleton<IGarminAuthClient>(new FakeGarminAuthClient(new GarminTokenSet(AccessSentinel, RefreshSentinel, "client-sentinel", Start.AddHours(1))));
+					});
+				});
+			}
+			catch
+			{
+				_parent.Dispose();
+				throw;
+			}
+		}
+
+		public IServiceProvider Services => _child.Services;
 
 		public async ValueTask DisposeAsync()
 		{
-			await child.DisposeAsync();
-			await parent.DisposeAsync();
+			await _child.DisposeAsync();
+			await _parent.DisposeAsync();
 		}
 	}
 }
