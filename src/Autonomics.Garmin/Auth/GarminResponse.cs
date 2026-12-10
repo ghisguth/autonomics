@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -15,12 +16,13 @@ internal sealed partial class GarminResponse : IDisposable
 {
 	private readonly JsonDocument? _json;
 
-	private GarminResponse(int status, BodyKind kind, JsonDocument? json, string text, string? server, string? cfMitigated, long elapsedMs)
+	private GarminResponse(int status, BodyKind kind, JsonDocument? json, string text, byte[] bytes, string? server, string? cfMitigated, long elapsedMs)
 	{
 		Status = status;
 		Kind = kind;
 		_json = json;
 		Text = text;
+		Bytes = bytes;
 		Server = server;
 		CfMitigated = cfMitigated;
 		ElapsedMs = elapsedMs;
@@ -40,47 +42,61 @@ internal sealed partial class GarminResponse : IDisposable
 
 	public bool IsSuccess => Status is >= 200 and < 300;
 
-	private string Text { get; }
+	/// <summary>Gets the body as UTF-8 text without a leading byte order mark; empty for a successful binary read.</summary>
+	internal string Text { get; }
+
+	/// <summary>Gets the body bytes exactly as received.</summary>
+	internal byte[] Bytes { get; }
 
 	public static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri)
 	{
 		return new HttpRequestMessage(method, uri) { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
 	}
 
-	public static async Task<GarminResponse> SendAsync(HttpClient client, HttpRequestMessage request, TimeProvider time, CancellationToken cancellationToken)
+	public static async Task<GarminResponse> SendAsync(HttpClient client, HttpRequestMessage request, TimeProvider time, CancellationToken cancellationToken, bool binary = false)
 	{
 		var started = time.GetTimestamp();
 		try
 		{
 			using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
-			var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+			var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
 			var elapsed = (long)time.GetElapsedTime(started).TotalMilliseconds;
-			var (kind, json) = Classify(text);
-			return new GarminResponse((int)response.StatusCode, kind, json, text, Header(response.Headers, "server"), Header(response.Headers, "cf-mitigated"), elapsed);
+			var status = (int)response.StatusCode;
+
+			// A successful binary body (a FIT zip) is not text: it is kept as bytes and never decoded or parsed.
+			var (text, kind, json) = binary && status is >= 200 and < 300 ? (string.Empty, BodyKind.Other, null) : Decode(bytes);
+			return new GarminResponse(status, kind, json, text, bytes, Header(response.Headers, "server"), Header(response.Headers, "cf-mitigated"), elapsed);
 		}
 		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
 		{
 			// A transport failure or the 30 s timeout: reported as status 0; the exception text is never printed.
-			return new GarminResponse(0, BodyKind.Other, null, string.Empty, null, null, (long)time.GetElapsedTime(started).TotalMilliseconds);
+			return new GarminResponse(0, BodyKind.Other, null, string.Empty, [], null, null, (long)time.GetElapsedTime(started).TotalMilliseconds);
 		}
 	}
 
-	/// <summary>Maps a failed response to an outcome: 429, an HTML page or a cf-mitigated header (a challenge), then any other 4xx as rejected.</summary>
-	/// <returns>The outcome for a response that is not a success.</returns>
-	public StepOutcome Failure()
+	/// <summary>The one precedence of the auth client and the Connect client: 429, then a cf-mitigated header or an HTML page on a 4xx or 5xx (a challenge), then any other 4xx as rejected.</summary>
+	/// <param name="status">The HTTP status.</param>
+	/// <param name="cfMitigated">The cf-mitigated header, if any.</param>
+	/// <param name="kind">The body shape.</param>
+	/// <returns>RateLimited, Blocked, Rejected or Unexpected.</returns>
+	public static StepOutcome Failure(int status, string? cfMitigated, BodyKind kind)
 	{
-		if (Status == 429)
+		if (status == 429)
 		{
 			return StepOutcome.RateLimited;
 		}
 
-		if (CfMitigated is not null || (Kind == BodyKind.Html && Status >= 400))
+		if (cfMitigated is not null || (kind == BodyKind.Html && status >= 400))
 		{
 			return StepOutcome.Blocked;
 		}
 
-		return Status is >= 400 and < 500 ? StepOutcome.Rejected : StepOutcome.Unexpected;
+		return status is >= 400 and < 500 ? StepOutcome.Rejected : StepOutcome.Unexpected;
 	}
+
+	/// <summary>Maps a failed response to an outcome (see <see cref="Failure(int, string?, BodyKind)"/>).</summary>
+	/// <returns>The outcome for a response that is not a success.</returns>
+	public StepOutcome Failure() => Failure(Status, CfMitigated, Kind);
 
 	public StepResult ToStep(string step, StepOutcome outcome, string? result = null)
 	{
@@ -98,6 +114,14 @@ internal sealed partial class GarminResponse : IDisposable
 
 	[GeneratedRegex("<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
 	private static partial Regex TitlePattern();
+
+	private static (string Text, BodyKind Kind, JsonDocument? Json) Decode(byte[] bytes)
+	{
+		var preamble = Encoding.UTF8.Preamble;
+		var text = Encoding.UTF8.GetString(bytes.AsSpan(bytes.AsSpan().StartsWith(preamble) ? preamble.Length : 0));
+		var (kind, json) = Classify(text);
+		return (text, kind, json);
+	}
 
 	private static (BodyKind Kind, JsonDocument? Json) Classify(string text)
 	{
