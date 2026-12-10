@@ -1377,7 +1377,7 @@ tasks:
   title: 'Local sync writes are tagged source=''mock'': never overwrite archive rows, skipped by db-sync/blob-sync, removable'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M2.7]
   notes: From the M2.9 brief trap and external review 2026-12-09 (option B, user-forwarded). Mock rows must not clobber
     seeded archive rows, must not reach data/ through db-sync or blob-sync (activity_fit_blobs has no source column today),
@@ -1386,6 +1386,10 @@ tasks:
   startedAt: 2026-12-10T00:28-08:00
   brief: docs/features/briefs/M2.16.md
   rejections: {tests: 1}
+  doneAt: 2026-12-10T00:57-08:00
+  report: docs/features/reports/M2.16.md
+  commits: [1d044748, 554919e4, 121bf48c, c08b9cb2, 162619e8, 29972dca, 6cbdc9a9, dbeef434]
+  falsifierGoSha: dbeef434
 - id: M1.26
   milestone: M1
   title: 'VO2 max chart: y axis unit label cropped on the left; verify the adaptive domain on the deployed page'
