@@ -1,5 +1,5 @@
 import type { Key, ReactElement } from "react";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { dayNumber, dayString } from "./calendar";
@@ -44,7 +44,8 @@ function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | nul
 type Row = Record<string, unknown>;
 
 /** Row keys the chart owns; a series key may not use them. */
-const reservedKeys = ["day", "date", "gap"];
+const reservedKeys = ["day", "date", "partial", "gap"];
+const partialOpacity = 0.4;
 const MAX_TICKS = 7;
 
 /** Rows in calendar order with a `gap` row, empty of values, one step after a reading whenever the next is further than `stepDays` away, so a line breaks there. */
@@ -58,7 +59,7 @@ function buildRows(data: readonly ChartPoint[], series: readonly ChartSeries[], 
 			rows.push({ day: gapDay, date: dayString(gapDay), gap: true, ...Object.fromEntries(series.map((s) => [s.key, null])) });
 		}
 
-		rows.push({ day, date: point.date, ...point.values });
+		rows.push({ day, date: point.date, partial: point.partial, ...point.values });
 	}
 
 	return rows;
@@ -96,11 +97,24 @@ interface DotProps {
 	cy?: number;
 }
 
-/** A dot for a value whose previous and next rows have none, or sit on its own day (a zero-length segment): a line cannot show it. */
-function isolatedDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries): ReactElement<SVGElement> {
-	const joined = (i: number) => rows[i]?.[s.key] != null && rows[i].day !== rows[index ?? 0].day;
-	const isolated = index !== undefined && cx !== undefined && cy !== undefined && rows[index]?.[s.key] != null && !joined(index - 1) && !joined(index + 1);
-	return isolated ? <circle key={key ?? undefined} cx={cx} cy={cy} r={dotRadius} fill={`var(--chart-${s.color})`} /> : <g key={key ?? undefined} />;
+/**
+ * The dot of a line or point series at one row: a point series always has one; a line only where it cannot draw the value (the neighbouring rows have none, or
+ * sit on its own day) and for a partial point. A partial point is hollow.
+ */
+function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries): ReactElement<SVGElement> {
+	const row = index === undefined ? undefined : rows[index];
+	if (index === undefined || row === undefined || cx === undefined || cy === undefined || row[s.key] == null) {
+		return <g key={key ?? undefined} />;
+	}
+
+	const joined = (i: number) => rows[i]?.[s.key] != null && rows[i].day !== row.day;
+	const partial = typeof row.partial === "string";
+	if (s.kind === "line" && !partial && (joined(index - 1) || joined(index + 1))) {
+		return <g key={key ?? undefined} />;
+	}
+
+	const color = `var(--chart-${s.color})`;
+	return <circle key={key ?? undefined} className="recharts-line-dot" cx={cx} cy={cy} r={dotRadius} fill={partial ? "var(--surface)" : color} stroke={partial ? color : "none"} strokeWidth={2} />;
 }
 
 function hasValue(data: readonly ChartPoint[]): boolean {
@@ -162,7 +176,11 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 								<Legend wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }} />
 								{series.map((s) =>
 									s.kind === "bar" ? (
-										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} isAnimationActive={false} />
+										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} isAnimationActive={false}>
+											{rows.map((row, index) => (
+												<Cell key={index} fillOpacity={typeof row.partial === "string" ? partialOpacity : 1} />
+											))}
+										</Bar>
 									) : s.kind === "point" ? (
 										<Line
 											key={s.key}
@@ -171,7 +189,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={0}
 											strokeOpacity={0}
-											dot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
+											dot={(props: DotProps) => seriesDot(props, rows, s)}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											legendType="circle"
 											connectNulls={false}
@@ -184,7 +202,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 											name={s.label}
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={2}
-											dot={(props: DotProps) => isolatedDot(props, rows, s)}
+											dot={(props: DotProps) => seriesDot(props, rows, s)}
 											connectNulls={false}
 											isAnimationActive={false}
 										/>
@@ -213,7 +231,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 							{data.map((point, index) => (
 								// Rows are positional: a body day can have several readings, so the date is not unique.
 								<tr key={index}>
-									<td>{formatLocalDay(point.date)}</td>
+									<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
 									{series.map((s) => (
 										<td key={s.key}>{point.values[s.key] == null ? "—" : formatDecimal(point.values[s.key] as number)}</td>
 									))}

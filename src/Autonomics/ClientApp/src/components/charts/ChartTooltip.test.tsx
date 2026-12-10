@@ -19,6 +19,14 @@ describe("ChartTooltip", () => {
 		expect(screen.getByText("Mon, Aug 10")).toBeInTheDocument();
 	});
 
+	it("names a partial point under the date", () => {
+		const partial = [{ dataKey: "km", name: "Distance", value: 14.3, payload: { ...row, partial: "clipped Aug 14–16 · 3d" } }] as never;
+		render(<ChartTooltip active payload={partial} unit="km" />);
+
+		expect(screen.getByText("Mon, Aug 10")).toBeInTheDocument();
+		expect(screen.getByText("clipped Aug 14–16 · 3d")).toBeInTheDocument();
+	});
+
 	it("shows nothing on an inserted gap row", () => {
 		const gap = [{ dataKey: "km", name: "Distance", value: null, payload: { day: 20_311, date: "2026-08-11", gap: true, km: null } }] as never;
 		const { container } = render(<ChartTooltip active payload={gap} unit="km" />);

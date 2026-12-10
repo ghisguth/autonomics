@@ -163,6 +163,58 @@ describe("TimeSeriesChart", () => {
 		expect((curves[0].getAttribute("d") ?? "").match(/M/g)).toHaveLength(2);
 	});
 
+	it("mutes a partial bar, leaves the others, and keeps every bar inside the plot", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="Training"
+				unit="km"
+				series={series}
+				stepDays={7}
+				data={[
+					{ date: "2026-08-10", values: { km: 14.3 } },
+					{ date: "2026-08-17", values: { km: 30 }, partial: "clipped Aug 17–19 · 3d" },
+					{ date: "2026-08-24", values: { km: 20 } },
+				]}
+			/>,
+		);
+
+		const bars = [...container.querySelectorAll(".recharts-bar-rectangle path, .recharts-bar-rectangle rect")];
+		expect(bars).toHaveLength(3);
+		const left = Number(container.querySelector(".recharts-cartesian-axis-line")?.getAttribute("x1"));
+		for (const bar of bars) {
+			expect(Number(bar.getAttribute("width"))).toBeGreaterThan(0);
+			expect(Number(bar.getAttribute("x"))).toBeGreaterThanOrEqual(left);
+		}
+		expect(bars.map((bar) => bar.getAttribute("fill-opacity"))).toEqual(["1", "0.4", "1"]);
+	});
+
+	it("draws a partial line point hollow and a plain joined one not at all", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="HRV"
+				unit="ms"
+				series={[{ key: "ms", label: "HRV", color: 2, kind: "line" }]}
+				stepDays={7}
+				data={[
+					{ date: "2026-08-10", values: { ms: 50 } },
+					{ date: "2026-08-17", values: { ms: 52 } },
+					{ date: "2026-08-24", values: { ms: 48 }, partial: "clipped Aug 24–26 · 3d" },
+				]}
+			/>,
+		);
+
+		const dots = [...container.querySelectorAll(".recharts-line-dot")];
+		expect(dots).toHaveLength(1);
+		expect(dots[0].getAttribute("fill")).toBe("var(--surface)");
+		expect(dots[0].getAttribute("stroke")).toBe("var(--chart-2)");
+	});
+
+	it("names a partial point in the sr-only date cell", () => {
+		render(<TimeSeriesChart title="Training" unit="km" series={series} data={[{ date: "2026-08-10", values: { km: 14.3 }, partial: "clipped Aug 14–16 · 3d" }]} />);
+
+		expect(within(screen.getByRole("table", { name: "Training" })).getByText("Mon, Aug 10 (clipped Aug 14–16 · 3d)")).toBeInTheDocument();
+	});
+
 	it("rejects a series key the rows own", () => {
 		const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		expect(() => render(<TimeSeriesChart title="X" unit="u" series={[{ key: "day", label: "X", color: 1, kind: "line" }]} data={data} />)).toThrow("may not be one of");

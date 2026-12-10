@@ -11,6 +11,8 @@ export interface ChartSeries {
 export interface ChartPoint {
 	readonly date: string;
 	readonly values: Readonly<Record<string, number | null>>;
+	/** A short label when this point covers only part of its period (`clipped Aug 14–16 · 3d`); it is drawn muted and named in the tooltip and the table. */
+	readonly partial?: string;
 }
 
 /** A shaded span of days behind the series; `tone` picks the token (`good`, `bad`, `neutral`), never a colour by sign. */
