@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset } from "./range";
+import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange } from "./range";
 
 const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
@@ -82,5 +82,14 @@ describe("range URL helpers", () => {
 		expect(rangeSearch("?from=2026-01-01&to=2026-02-01&tab=a")).toBe("?from=2026-01-01&to=2026-02-01");
 		expect(rangeSearch("?tab=a")).toBe("");
 		expect(rangeSearch("")).toBe("");
+	});
+});
+
+describe("daysAfterFromChange and daysAfterToChange", () => {
+	it("moves To along when From passes it, and From when To passes it", () => {
+		expect(daysAfterFromChange("2026-12-01", "2026-11-18")).toEqual({ from: "2026-12-01", to: "2026-12-01" });
+		expect(daysAfterFromChange("2026-08-14", "2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18" });
+		expect(daysAfterToChange("2026-08-14", "2026-07-01")).toEqual({ from: "2026-07-01", to: "2026-07-01" });
+		expect(daysAfterToChange("2026-08-14", "2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18" });
 	});
 });
