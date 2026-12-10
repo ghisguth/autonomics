@@ -1,11 +1,11 @@
 [1;34mAutonomics order[0m — 1 lane(s) over milestone M0 and batch B001
 [2m  lane 1 = this checkout[0m
 
-[1m  1.[0m [36mlane 1[0m  [1;33mM0.2   [0m feature    Seeder: import the archive into …  [1;33min-progress[0m[2m[0m
-[1m  2.[0m [36mlane 1[0m  [1;33mM0.3   [0m feature    Blob store  [0mwaits[0m[2m  after M0.2[0m
-[1m  3.[0m [36mlane 1[0m  [1;33mM0.4   [0m fix        Typo in the README  [0mwaits[0m[2m  after M0.2, M0.3[0m
-[1m  4.[0m [36mlane 1[0m  [1;33mM0.5   [0m docs       Restore check on Om…  [0mblocked: waiting for th…[0m[2m[0m
-[1m  5.[0m [36mlane 1[0m  [1;33mM1.1   [0m feature    Weekly rollup  [0mwaits[0m[2m  after M0.3[0m
+[1m  1.[0m [36mlane 1[0m  b2   [1;33mM0.2   [0m feature    Seeder: import the archive …  [1;33min-progress[0m[2m[0m
+[1m  2.[0m [36mlane 1[0m  b3   [1;33mM0.3   [0m feature    Blob store  [0mwaits[0m[2m  after M0.2[0m
+[1m  3.[0m [36mlane 1[0m  b4   [1;33mM0.4   [0m fix        Typo in the README  [0mwaits[0m[2m  after M0.2,…[0m
+[1m  4.[0m [36mlane 1[0m  b6   [1;33mM1.1   [0m feature    Weekly rollup  [0mwaits[0m[2m  after M0.3[0m
+[1m  5.[0m [36mlane 1[0m  b5   [1;33mM0.5   [0m docs       Restore check on Om…  [0mblocked: waiting f…[0m[2m[0m
 
 [2m  A step is a slot, not a duration: a lane takes its next task when its current[0m
 [2m    one is done.[0m

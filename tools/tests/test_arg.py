@@ -85,7 +85,7 @@ class ArgCase(RepoCase):
 
     def planned(self):
         """Task ids in the order `order` lists them."""
-        return re.findall(r"lane \d+ +(M\d+\.\d+)", self.ok("--no-color", "order"))
+        return re.findall(r"lane \d+  \S+ +(M\d+\.\d+)", self.ok("--no-color", "order"))
 
     def reg(self):
         """The registry as it is on disk."""
@@ -513,8 +513,8 @@ class OrderTest(ArgCase):
         out = self.ok("--no-color", "order")
         self.assertIn("Autonomics order — 1 lane(s) over milestone M0", out)
         self.assertIn("lane 1 = this checkout", out)
-        self.assertRegex(out, r"1\. lane 1  M0\.2 +feature +schema +ready")
-        self.assertRegex(out, r"lane 1  M0\.3 +feature +seeder +waits  after M0\.2")
+        self.assertRegex(out, r"1\. lane 1  - +M0\.2 +feature +schema +ready")
+        self.assertRegex(out, r"lane 1  - +M0\.3 +feature +seeder +waits  after M0\.2")
         self.assertIn("A step is a slot, not a duration", out)
         self.assertIn("tools/resource-lock.sh", out)
 
@@ -570,6 +570,103 @@ class OrderTest(ArgCase):
         lines = self.ok("--no-color", "order").splitlines()
         self.assertLessEqual(max(len(line) for line in lines), 80)
         self.assertTrue(any("…" in line for line in lines))
+
+
+class RunOrderTest(ArgCase):
+    """make order, make next and make start-task read one run order: the open batch's batch.tasks."""
+
+    def setUp(self):
+        super().setUp()
+        reg = self.reg()
+        reg["caps"]["groupMax"] = 4
+        reg["tasks"] += [{"id": "M0.%d" % n, "milestone": "M0", "title": "fix %d" % n, "tier": "T1", "kind": "fix",
+                          "status": "ready", "depends_on": []} for n in (6, 7)]
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: more fix rows")
+
+    def next_ids(self):
+        """The ids make next names."""
+        return re.search(r"NEXT +(\S+)", self.ok("--no-color", "next")).group(1)
+
+    def test_batch_add_next_runs_first_in_order(self):  # passes-at-base: 42108b7 sorts by batch.tasks first
+        self.ok("batch-start", "--ids", "M0.4,M0.5")
+        self.ok("batch-add", "M0.2", "--next")
+        self.assertEqual(self.planned()[0], "M0.2")
+
+    def test_next_and_step_one_agree_when_weight_rows_and_a_blocked_head_disagree(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.5,M0.2")
+        self.ok("block", "M0.4", "--why", "a question")  # first in batch.tasks, no dependencies, cannot run
+        self.assertEqual(self.next_ids(), "M0.5")
+        self.assertEqual(self.planned()[0], "M0.5")  # M0.2 unblocks more and is an older row: neither wins
+
+    def test_a_backlog_task_first_in_the_batch_is_step_one(self):  # passes-at-base: 42108b7 sorts by batch.tasks
+        self.open_batch("M4.1,M0.4")
+        self.assertEqual(self.planned()[0], "M4.1")
+        self.assertEqual(self.next_ids(), "M4.1")
+
+    def test_fix_tasks_adjacent_in_order_but_not_in_the_batch_are_no_group(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.2,M0.5")
+        self.ok("block", "M0.2", "--why", "a question")
+        out = self.ok("--no-color", "order")
+        self.assertEqual(self.planned()[:2], ["M0.4", "M0.5"])
+        self.assertNotIn("group", out)
+        self.assertIn("consecutive", self.refused("start", "M0.4,M0.5"))
+
+    def test_consecutive_fix_tasks_of_the_batch_are_one_group_that_start_task_takes(self):
+        self.open_batch("M0.5,M0.6,M0.7,M0.2")
+        out = self.ok("--no-color", "order")
+        self.assertEqual(out.count("group"), 1, out)
+        self.assertRegex(out, r"group: make start-task ID=M0\.5,M0\.6,M0\.7\n +1\. lane 1  b1 +M0\.5")
+        reg = self.reg()
+        batch = reg["batches"][0]
+        self.assertEqual(arg.group_problems(reg, batch, [self.row(i) for i in ("M0.5", "M0.6", "M0.7")]), [])
+        self.ok("start", "M0.5,M0.6,M0.7")
+
+    def test_a_group_never_outgrows_the_cap_or_takes_a_dependent(self):
+        self.ok("batch-start", "--ids", "M0.5,M0.6,M0.7,M0.4")
+        self.ok("depends", "M0.7", "--add", "M0.6")
+        out = self.ok("--no-color", "order")
+        self.assertIn("group: make start-task ID=M0.5,M0.6\n", out)
+        self.assertIn("group: make start-task ID=M0.7,M0.4\n", out)
+        self.ok("depends", "M0.7", "--remove", "M0.6")
+        self.ok("cap", "groupMax", "3")
+        out = self.ok("--no-color", "order")
+        self.assertIn("group: make start-task ID=M0.5,M0.6,M0.7\n", out)
+        self.assertEqual(out.count("group"), 1, out)
+
+    def test_each_row_shows_its_batch_position_or_a_dash(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.2")
+        out = self.ok("--no-color", "order")
+        self.assertRegex(out, r"1\. lane 1  b1 +M0\.4 ")
+        self.assertRegex(out, r"lane 1  b2 +M0\.2 ")
+        self.assertRegex(out, r"lane 1  - +M0\.5 ")
+
+    def test_batch_move_reorders_in_one_commit_without_an_added_section(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.5,M0.2")
+        plan, before = self.read("docs/features/batches/B001.md"), self.head()
+        self.ok("batch-move", "M0.2", "--next")
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.2", "M0.4", "M0.5"])
+        self.assertEqual(self.subject(), "batch(B001): moved M0.2 to run next")
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD~1").strip(), before)
+        self.assertEqual(self.read("docs/features/batches/B001.md"), plan)
+        self.assertEqual(self.planned()[0], "M0.2")
+        self.ok("batch-move", "M0.5", "--before", "M0.4")
+        self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.2", "M0.5", "M0.4"])
+        self.assertEqual(self.subject(), "batch(B001): moved M0.5 before M0.4")
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_batch_move_refusals(self):
+        self.assertIn("no batch is open", self.refused("batch-move", "M0.2", "--next"))
+        self.ok("batch-start", "--ids", "M0.4,M0.5,M0.2")
+        self.ok("cancel", "M0.5", "--why", "x")
+        err = self.refused("batch-move", "M0.3,M0.5", "--next")
+        self.assertIn("M0.3 is not in B001", err)
+        self.assertIn("M0.5 is cancelled", err)
+        self.assertIn("M0.6 is not in B001", self.refused("batch-move", "M0.4", "--before", "M0.6"))
+        self.assertIn("already", self.refused("batch-move", "M0.4", "--next"))
+        self.assertIn("M0.4 is moved", self.refused("batch-move", "M0.4", "--before", "M0.4"))
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.run_arg("batch-move", "M0.4")  # --next or --before is required
 
 
 class OrderGoldenTest(GoldenCase):
@@ -1391,7 +1488,7 @@ class LaneReadTest(LanesCase):
         self.brief("M0.5", "src/b/")
         out = self.ok("--no-color", "order")
         self.assertIn(os.path.join(self.work, os.path.basename(self.repo), "lanes"), out)
-        steps = re.findall(r"^ *(\d+)?\.? +lane (\d) +(M\d\.\d)", out, re.MULTILINE)
+        steps = re.findall(r"^ *(\d+)?\.? +lane (\d)  \S+ +(M\d\.\d)", out, re.MULTILINE)
         self.assertEqual([(lane, tid) for _, lane, tid in steps][:2], [("1", "M0.2"), ("2", "M0.5")])
 
     def test_next_shows_lane_rows_and_the_land_stage(self):

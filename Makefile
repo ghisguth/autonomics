@@ -23,7 +23,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server mock-garmin locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
-.PHONY: land set-cap
+.PHONY: land set-cap batch-move
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
@@ -177,6 +177,10 @@ start-batch: ## Open a batch from the last review's proposal, or from IDS
 batch-add: ## Move existing tasks (any milestone) into the open batch, in dependency order
 ##  IDS=M1.2,M1.3  NEXT=1  (run them before the tasks not yet started)
 	@$(PYTHON) tools/arg.py batch-add '$(IDS)' $(if $(NEXT),--next)
+
+batch-move: ## Change the run order of not-started tasks already in the open batch (one commit)
+##  IDS=M1.3  NEXT=1  (run them before the tasks not yet started)  or  BEFORE=M1.2
+	@$(PYTHON) tools/arg.py batch-move '$(IDS)' $(if $(BEFORE),--before '$(BEFORE)',--next)
 
 end-batch: ## Close the open batch with the review's verdict (MILESTONE-DONE closes the milestone)
 ##  REVIEW=docs/features/batches/B001.review.md

@@ -19,7 +19,8 @@ subagent a complete input, check what it hands back, and report the truth. The r
 - **The user's word on scope is the approval.** When the user asks to change the batch or a row, do it at once with
   the registry commands and say what you did; never answer that "the rules forbid" it:
   - bring existing tasks in, from any milestone: `tools/arg.py batch-add <IDS>` (`--next` to run them first); take
-    not-started ones out: `tools/arg.py batch-remove <IDS>`; the batch cap counts only tasks not yet settled;
+    not-started ones out: `tools/arg.py batch-remove <IDS>`; re-order ones already in:
+    `tools/arg.py batch-move <IDS> --next` (or `--before <ID>`); the batch cap counts only tasks not yet settled;
   - a blocked task whose questions are answered: write the answers into its brief's Decisions section, then
     `tools/arg.py unblock <ID> --why '<answered>'`;
   - dependencies and notes: `tools/arg.py depends <ID> --add/--remove <IDS>`, `tools/arg.py note <ID> '<text>'`.

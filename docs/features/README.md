@@ -77,7 +77,7 @@ sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`
 | :-- | :-- |
 | `make status-short` / `make status` | milestones and tasks, current batch |
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
-| `make order` | open tasks in dependency order, the open batch's run order first (the order `make next` runs) |
+| `make order` | open tasks in dependency order, `batch.tasks` first (as `make next`), batch position, fix groups |
 | `make show ID=M1.4` | one task row |
 | `make brief ID=M1.4` / `make report ID=M1.4` | the brief or report through mdcat (`ARGS=--cat`: plain text) |
 | `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
@@ -89,6 +89,7 @@ sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
+| `make batch-move IDS=M1.3 NEXT=1` / `BEFORE=M1.2` | change the run order of not-started tasks already in the batch |
 | `.venv/bin/python tools/arg.py unblock|note|depends …` | answer a blocked task, append a note, change dependencies |
 | `.venv/bin/python tools/arg.py retitle ID --title … --why …` | a new title (not when done or cancelled); the old one goes to a note |
 | `.venv/bin/python tools/arg.py reject|block|fail|cancel|retier|promote|batch-remove …` | the other transitions |

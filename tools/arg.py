@@ -3,7 +3,8 @@
 Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error, 3 NEW ROUND)
   next                        the next step: a runbook with [x] per stage done, <- YOU ARE HERE and the exact command
   status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
-  order                       open tasks in dependency order, the open batch's run order first
+  order                       open tasks in dependency order, the open batch's run order (batch.tasks) first, each
+                              row's batch position (b1, b2, ...; - outside), fix groups start-task takes as one
   show ID                     one task row, and whether its brief and report exist
   brief|report ID [--cat]     a task's brief or report (an id or a file path) through mdcat; --cat: plain text
   check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
@@ -28,6 +29,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   batch-add IDS [--next]      move existing ready/backlog tasks into the open batch, in dependency order (--next: before
                               the first task not yet started); the cap counts only tasks not yet settled
   batch-remove IDS            take tasks that have not started out of the open batch
+  batch-move IDS --next|--before ID   change the run order of not-started tasks already in the open batch (one
+                              commit; the batch plan file keeps its rows); make order and make next follow it
 
 A dependency that is done or cancelled no longer holds a task back.
 
@@ -75,7 +78,8 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "unblock", "note", "retitle", "save-brief", "depends", "land", "cap")
+          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "save-brief", "depends", "land",
+          "cap")
 LANE_CAPS = (1, 2)
 LANE_BRANCH = "lane/%s"
 LANE_LINKS = (".venv", check.CLIENT + "/node_modules")  # linked from the main worktree into a lane, never copied
@@ -686,9 +690,9 @@ def fill_step(chosen, ready, lanes, clash):
 def plan_order(reg, lanes, clash=None):
     """Every unfinished task of the open milestone and batch in steps of at most `lanes` tasks. A task enters a step
     once its dependencies finished in an earlier step (done and cancelled count as finished); among those the open
-    batch's run order goes first (tasks outside the batch after), then the older milestone, then the one that
-    unblocks the most work, then registry order; clash(a, b), when given, keeps two tasks out of one step. Running
-    tasks fill step 1.
+    batch's tasks go first, a blocked one after the rest of the batch (make next skips it too), in batch.tasks order;
+    then the tasks outside the batch: the older milestone, then the one that unblocks the most work, then registry
+    order; clash(a, b), when given, keeps two tasks out of one step. Running tasks fill step 1.
     Returns the steps as (lane, task) lists and the tasks that wait on something nothing open will finish."""
     pending = order_scope(reg)
     index = {t["id"]: n for n, t in enumerate(reg["tasks"])}
@@ -703,8 +707,8 @@ def plan_order(reg, lanes, clash=None):
         chosen = list(running) if not steps else []
         ready = sorted((t for t in pending.values() if t not in chosen
                         and all(d in finished for d in t.get("depends_on") or [])),
-                       key=lambda t: (run.get(t["id"], len(run)), rank.get(t.get("milestone"), 99), -weight(t["id"]),
-                                      index[t["id"]]))
+                       key=lambda t: (t["id"] not in run, t.get("status") == "blocked", run.get(t["id"], 0),
+                                      rank.get(t.get("milestone"), 99), -weight(t["id"]), index[t["id"]]))
         chosen = fill_step(chosen, ready, lanes, clash)
         if not chosen:
             break
@@ -725,12 +729,42 @@ def order_state(reg, task):
     return "waits" if waits else "ready"
 
 
+def batch_position(batch, task):
+    """Where a task sits in the open batch's run order: b1, b2, ...; - outside the batch."""
+    order = (batch.get("tasks") or []) if batch else []
+    return "b%d" % (order.index(task["id"]) + 1) if task["id"] in order else "-"
+
+
+def groupable(reg, batch, tasks):
+    """True when make start-task takes these planned tasks as one fix group once the steps before them finished:
+    ready tasks of the batch, none waiting on another of them, and group_problems' rule."""
+    ids = {t["id"] for t in tasks}
+    return (all(t.get("status") == "ready" and t["id"] in (batch.get("tasks") or []) for t in tasks)
+            and not any(d in ids for t in tasks for d in t.get("depends_on") or [])
+            and not group_problems(reg, batch, tasks))
+
+
+def order_groups(reg, tasks):
+    """The fix groups of a one-lane plan: {first task id: "A,B"} for each longest run of planned tasks, from the
+    front, that groupable accepts."""
+    batch, groups, at = open_batch(reg), {}, 0
+    while batch and at < len(tasks):
+        size = 1
+        while at + size < len(tasks) and groupable(reg, batch, tasks[at:at + size + 1]):
+            size += 1
+        if size > 1:
+            groups[tasks[at]["id"]] = ",".join(t["id"] for t in tasks[at:at + size])
+        at += size
+    return groups
+
+
 def order_row(reg, head, lane, task):
-    """One planned task: step, lane, id, kind, the title cut to fit, its state and what it waits on (cut when the
-    title would fall under 20 characters)."""
+    """One planned task: step, lane, batch position, id, kind, the title cut to fit, its state and what it waits on
+    (cut when the title would fall under 20 characters)."""
     tail = "  after %s" % ", ".join(unmet(reg, task)) if unmet(reg, task) else ""
     state = order_state(reg, task)
-    lead = "%s lane %d  %-7s %-10s " % (head, lane, task["id"], task.get("kind"))
+    where = batch_position(open_batch(reg), task)
+    lead = "%s lane %d  %-4s %-7s %-10s " % (head, lane, where, task["id"], task.get("kind"))
     title = " ".join(str(task.get("title")).split())
     space = terminal_width() - len(lead) - 4
     tail_room = max(len("  after "), space - 20 - len(state))
@@ -739,9 +773,9 @@ def order_row(reg, head, lane, task):
     title = title if len(title) <= room else title[:room - 1] + "…"
     state_room = max(len("blocked: "), space - room - len(tail))
     state = state if len(state) <= state_room else state[:state_room - 1] + "…"
-    return "%s %s  %s %-10s %s  %s%s" % (paint(Clr.BLD, head), paint(Clr.CYN, "lane %d" % lane),
-                                         paint(Clr.BYEL, "%-7s" % task["id"]), task.get("kind"), highlight(title),
-                                         status_cell(state, 0), paint(Clr.DIM, tail))
+    return "%s %s  %-4s %s %-10s %s  %s%s" % (paint(Clr.BLD, head), paint(Clr.CYN, "lane %d" % lane), where,
+                                              paint(Clr.BYEL, "%-7s" % task["id"]), task.get("kind"),
+                                              highlight(title), status_cell(state, 0), paint(Clr.DIM, tail))
 
 
 def stuck_row(reg, task):
@@ -786,8 +820,12 @@ def cmd_order(repo, _args):
     scope += ["batch %s" % batch["id"]] if batch else []
     title = "%s — %d lane(s) over %s" % (paint(Clr.BBLU, "Autonomics order"), lanes, " and ".join(scope) or "(nothing)")
     lines = [title, paint(Clr.DIM, order_subtitle(repo, lanes)), ""]
+    groups = order_groups(reg, [task for step in steps for _, task in step]) if lanes == 1 else {}
     for n, step in enumerate(steps, 1):
-        lines += [order_row(reg, "%3d." % n if i == 0 else "    ", lane, task) for i, (lane, task) in enumerate(step)]
+        for i, (lane, task) in enumerate(step):
+            if task["id"] in groups:
+                lines.append("      group: %s" % paint(Clr.CYN, "make start-task ID=%s" % groups[task["id"]]))
+            lines.append(order_row(reg, "%3d." % n if i == 0 else "    ", lane, task))
     if not steps:
         lines.append(paint(Clr.DIM, "  nothing left to run in the open milestone"))
     lines += [stuck_row(reg, task) for task in stuck]
@@ -1894,6 +1932,42 @@ def cmd_batch_remove(repo, args):
     return 0
 
 
+def move_problems(reg, batch, ids, before):
+    """Why these tasks cannot move inside the open batch (before: the task they go in front of, or None)."""
+    order, rows = batch.get("tasks") or [], {t["id"]: t for t in reg["tasks"]}
+    problems = ["%s is not in %s" % (i, batch["id"]) for i in ids + ([before] if before else []) if i not in order]
+    problems += ["%s is %s: only a task not yet started moves" % (i, rows[i].get("status")) for i in ids
+                 if i in order and rows.get(i, {}).get("status") not in ("ready", "backlog")]
+    problems += ["%s is moved: it cannot also be the task they go before" % before] if before in ids else []
+    return problems
+
+
+def cmd_batch_move(repo, args):
+    """arg.py batch-move IDS --next|--before ID: change the run order of tasks already in the open batch."""
+    reg = load(repo)
+    batch = open_batch(reg)
+    if batch is None:
+        raise RefusedError("no batch is open")
+    ids = check.split_ids(args.ids)
+    for task_id in ids + ([args.before] if args.before else []):
+        task_of(reg, task_id)
+    problems = move_problems(reg, batch, ids, args.before)
+    if problems:
+        raise RefusedError("cannot move in %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
+    order = [i for i in batch["tasks"] if i not in ids]
+    at = order.index(args.before) if args.before else insert_position(reg, order, True)
+    moved = order[:at] + ids + order[at:]
+    pending = {t["id"] for t in reg["tasks"] if t.get("status") in ("ready", "backlog")}
+    if [i for i in moved if i in pending] == [i for i in batch["tasks"] if i in pending]:
+        raise RefusedError("%s already run%s in that place in %s" % (", ".join(ids), "" if len(ids) > 1 else "s",
+                                                                      batch["id"]))
+    batch["tasks"] = moved
+    save(repo, reg)
+    where = "before %s" % args.before if args.before else "to run next"
+    commit_paths(repo, [check.REGISTRY], "batch(%s): moved %s %s" % (batch["id"], ", ".join(ids), where))
+    return 0
+
+
 def parse_review(text):
     """(verdict, proposal ids) of a review file; RefusedError when the verdict is missing."""
     verdict = VERDICT_LINE.search(text)
@@ -1980,6 +2054,11 @@ def build_parser():
     badd.add_argument("ids")
     badd.add_argument("--next", action="store_true", help="put them before the first task not yet started")
     sub.add_parser("batch-remove", help="take not-started tasks out of the open batch").add_argument("ids")
+    bmove = sub.add_parser("batch-move", help="change the run order of tasks already in the open batch")
+    bmove.add_argument("ids")
+    where = bmove.add_mutually_exclusive_group(required=True)
+    where.add_argument("--next", action="store_true", help="put them before the first task not yet started")
+    where.add_argument("--before", metavar="ID", help="put them in front of this task of the batch")
     unblock = sub.add_parser("unblock")
     unblock.add_argument("id")
     unblock.add_argument("--why", required=True)
@@ -2007,8 +2086,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle, "save-brief": cmd_save_brief,
-            "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
+            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle,
+            "save-brief": cmd_save_brief, "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
 
 
 def main(argv=None):
