@@ -4,6 +4,7 @@ import { RangePicker } from "../dateRange/RangePicker";
 import { RangeSheet } from "../dateRange/RangeSheet";
 import { rangeSearch } from "../dateRange/range";
 import { routes } from "./routes";
+import { ExportMenu } from "./ExportMenu";
 import { FitIndexUpload } from "./FitIndexUpload";
 import { ReauthBanner } from "./ReauthBanner";
 import { ServiceInfo } from "./ServiceInfo";
@@ -31,6 +32,7 @@ export function AppShell() {
 					<StatusBar />
 					<SyncNowButton />
 					<FitIndexUpload />
+					<ExportMenu />
 					<ThemeToggle />
 				</div>
 				<ReauthBanner />

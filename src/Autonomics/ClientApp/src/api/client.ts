@@ -217,3 +217,18 @@ export function fetchWellness(from: string, to: string, metrics: readonly string
 export function fetchBody(from: string, to: string, signal?: AbortSignal): Promise<BodyMeasurementDto[]> {
 	return getJson<BodyMeasurementDto[]>("body", { from, to }, signal);
 }
+
+/** The file name the Markdown export of a range is saved as; the server names its download the same way. */
+export function exportFileName(from: string, to: string): string {
+	return `autonomics-${from}-${to}.md`;
+}
+
+/** Fetches `GET /api/export/markdown?from=&to=`: the range as one Markdown report. Non-2xx answers throw an {@link ApiError}. */
+export async function fetchMarkdownExport(from: string, to: string, signal?: AbortSignal): Promise<string> {
+	const response = await fetch(withQuery("export/markdown", { from, to }), { signal });
+	if (!response.ok) {
+		throw await toApiError(response);
+	}
+
+	return response.text();
+}

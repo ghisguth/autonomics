@@ -62,6 +62,7 @@ describe("App", () => {
 		expect(await screen.findByText("No sync yet")).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith("/autonomics/api/sync/runs?limit=1", expect.anything());
 		expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Export as Markdown" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith("/autonomics/api/auth/garmin/status", expect.anything());
