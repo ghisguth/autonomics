@@ -660,7 +660,7 @@ tasks:
   title: 'Garmin Connect client: 20 daily endpoints, activity list, FIT download, profile'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M2.5, M2.12]
   notes: 'F-203. Endpoint list from GARMIN.md (export_garmin.py); against MockGarmin. [2026-12-09 depends] added M2.12;
     removed M2.2 [2026-12-09 note] MockGarmin split: Connect endpoints and FIT downloads from M2.12; tokens via M2.5 (which
@@ -683,6 +683,11 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T22:06-08:00
   brief: docs/features/briefs/M2.6.md
+  doneAt: 2026-12-09T23:16-08:00
+  report: docs/features/reports/M2.6.md
+  commits: [8bf42f65, 6527a413, cd0ec441, facc7018, 43eadebb, '32509998', f7601157, 7588fbdc, 30a85e60, 9b96fb41, dd5b5b1e,
+    bcc5d145, c9f1f567, a98246ad]
+  falsifierGoSha: a98246ad
 - id: M2.7
   milestone: M2
   title: 'Sync service: rolling window, incremental activities, sync_runs, short-circuit'
