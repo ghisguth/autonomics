@@ -6,7 +6,7 @@ import { loginGarmin, verifyGarminMfa } from "../api/client";
 import { queryKeys } from "../api/queries";
 import type { GarminLoginResponse } from "../api/types";
 import { GarminLoginPanel } from "./GarminLoginPanel";
-import { loginFailure, MFA_EXPIRED_MESSAGE, secondsUntil, type LoginStep } from "./garminLogin";
+import { loginFailureMessage, MFA_EXPIRED_MESSAGE, secondsUntil, type LoginStep } from "./garminLogin";
 
 interface Challenge {
 	id: string;
@@ -68,11 +68,10 @@ function LoginFlow({ onClose }: { onClose: () => void }) {
 		try {
 			accept(await call());
 		} catch (failure) {
-			const { message, restart } = loginFailure(failure);
-			setError(message);
+			setError(loginFailureMessage(failure));
 
 			// A challenge allows one attempt: after any failed code the login starts over.
-			if (restart || fromMfa) {
+			if (fromMfa) {
 				setChallenge(null);
 				setSecondsLeft(null);
 				setStep("password");

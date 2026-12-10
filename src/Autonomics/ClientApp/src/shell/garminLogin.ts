@@ -7,34 +7,28 @@ const PROBLEM_PREFIX = "urn:autonomics:problem:garmin-";
 
 export const MFA_EXPIRED_MESSAGE = "The MFA code expired. Log in again.";
 
-/** What the dialog says about a failed attempt, and whether the attempt is over (back to the password step). */
-export interface LoginFailure {
-	message: string;
-	restart: boolean;
-}
-
-/** Fixed sentences per problem kind, never text from Garmin; `restart` is true where the one-attempt MFA challenge is gone. */
-const failures: Record<string, LoginFailure> = {
-	"invalid-credentials": { message: "Garmin rejected the password.", restart: false },
-	"mfa-rejected": { message: "Garmin rejected the code. Log in again.", restart: true },
-	"mfa-expired": { message: MFA_EXPIRED_MESSAGE, restart: true },
-	"rate-limited": { message: "Garmin is limiting logins right now; wait before trying again.", restart: false },
-	blocked: { message: "Garmin is limiting logins right now; wait before trying again.", restart: false },
-	"not-configured": { message: "Garmin is not configured: no e-mail is set.", restart: false },
-	rejected: { message: "Garmin refused the token exchange.", restart: false },
-	unexpected: { message: "Garmin answered in a way this app does not understand.", restart: false },
+/** Fixed sentences per problem kind, never text from Garmin. */
+const messages: Record<string, string> = {
+	"invalid-credentials": "Garmin rejected the password.",
+	"mfa-rejected": "Garmin rejected the code. Log in again.",
+	"mfa-expired": MFA_EXPIRED_MESSAGE,
+	"rate-limited": "Garmin is limiting logins right now; wait before trying again.",
+	blocked: "Garmin is limiting logins right now; wait before trying again.",
+	"not-configured": "Garmin is not configured: no e-mail is set.",
+	rejected: "Garmin refused the token exchange.",
+	unexpected: "Garmin answered in a way this app does not understand.",
 };
 
-/** Maps a failed login or MFA request by its problem type; anything unknown is described by its title. */
-export function loginFailure(error: unknown): LoginFailure {
+/** What the dialog says about a failed login or MFA request, by its problem type; anything unknown is described by its title. */
+export function loginFailureMessage(error: unknown): string {
 	if (error instanceof ApiError && error.type?.startsWith(PROBLEM_PREFIX)) {
-		const known = failures[error.type.slice(PROBLEM_PREFIX.length)];
+		const known = messages[error.type.slice(PROBLEM_PREFIX.length)];
 		if (known) {
 			return known;
 		}
 	}
 
-	return { message: describeError(error), restart: false };
+	return describeError(error);
 }
 
 /** Whole seconds from `nowMs` until `instant`, rounded up and never negative. */
