@@ -883,6 +883,31 @@ class WorkflowCommandsTest(ArgCase):
         self.assertIn("no task M9.9", self.refused("depends", "M0.3", "--add", "M9.9"))
         self.assertEqual(self.subject(), "task(M0.3): dependencies changed")
 
+    def test_retitle_keeps_the_old_title_in_a_note_and_commits_only_the_registry(self):
+        self.write("src/x.cs", "class X {}\n")  # someone else's work in the tree stays out of the commit
+        self.ok("retitle", "M0.3", "--title", "  seeder with FitIndex  ", "--why", "scope grew")
+        row = self.row("M0.3")
+        self.assertEqual(row["title"], "seeder with FitIndex")
+        self.assertRegex(row["notes"], r"^\[\d{4}-\d\d-\d\d retitle\] was 'seeder': scope grew$")
+        self.assertEqual(self.subject(), "task(M0.3): retitled")
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
+        self.assertEqual(sh(self.repo, "log", "--format=%s", "HEAD~1..HEAD").splitlines(), ["task(M0.3): retitled"])
+        self.assertTrue(self.read(check.REGISTRY).startswith(HEADER))
+
+    def test_retitle_refusals(self):
+        self.ok("cancel", "M0.4", "--why", "not needed")
+        head = sh(self.repo, "rev-parse", "HEAD")
+        self.assertIn("no task M9.9", self.refused("retitle", "M9.9", "--title", "x", "--why", "y"))
+        self.assertIn("empty", self.refused("retitle", "M0.3", "--title", "", "--why", "y"))
+        self.assertIn("empty", self.refused("retitle", "M0.3", "--title", " \t ", "--why", "y"))
+        self.assertIn("empty", self.refused("retitle", "M0.3", "--title", "x", "--why", "  "))
+        self.assertIn("already titled", self.refused("retitle", "M0.3", "--title", "seeder", "--why", "y"))
+        self.assertIn("M0.1 is done", self.refused("retitle", "M0.1", "--title", "x", "--why", "y"))
+        self.assertIn("M0.4 is cancelled", self.refused("retitle", "M0.4", "--title", "x", "--why", "y"))
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD"), head)
+        self.assertEqual(self.row("M0.3")["title"], "seeder")
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+
     def test_infra_tasks_can_join_a_fix_group(self):
         reg = self.reg()
         reg["tasks"][4]["kind"] = "infra"  # M0.5, T1

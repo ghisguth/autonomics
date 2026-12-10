@@ -15,6 +15,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   block|fail|cancel ID --why TEXT
   unblock ID --why TEXT       blocked -> ready (the question was answered)
   note ID TEXT                append a dated note to a task
+  retitle ID --title T --why TEXT   a new title for a task not done or cancelled; the old title goes to a note
   save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
@@ -1280,6 +1281,24 @@ def cmd_note(repo, args):
     return 0
 
 
+def cmd_retitle(repo, args):
+    """arg.py retitle ID --title T --why W: a new title for a task not done or cancelled; the old one goes to a note."""
+    title, why = args.title.strip(), args.why.strip()
+    if not title or not why:
+        raise RefusedError("the %s is empty" % ("title" if not title else "reason (--why)"))
+
+    def change(_reg, task):
+        old = str(task.get("title") or "")
+        if task.get("status") in ("done", "cancelled"):
+            raise RefusedError("%s is %s; a settled task keeps its title as recorded" % (task["id"], task["status"]))
+        if title == old.strip():
+            raise RefusedError("%s is already titled '%s'" % (task["id"], old))
+        task["title"] = title
+        append_note(task, "retitle", "was '%s': %s" % (old, why))
+    update_task(repo, args.id, change, "retitled")
+    return 0
+
+
 def cmd_save_brief(repo, args):
     """arg.py save-brief ID: commit a task's brief as soon as it is written, so it cannot be lost or overwritten
     unnoticed (a brief stays a workflow file: committing it never disturbs a running gate)."""
@@ -1545,6 +1564,10 @@ def build_parser():
     note = sub.add_parser("note")
     note.add_argument("id")
     note.add_argument("text")
+    retitle = sub.add_parser("retitle", help="a new title for a task not done or cancelled (the old one in a note)")
+    retitle.add_argument("id")
+    retitle.add_argument("--title", required=True)
+    retitle.add_argument("--why", required=True)
     depends = sub.add_parser("depends")
     depends.add_argument("id")
     depends.add_argument("--add")
@@ -1558,7 +1581,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "unblock": cmd_unblock, "note": cmd_note, "save-brief": cmd_save_brief, "depends": cmd_depends}
+            "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle, "save-brief": cmd_save_brief,
+            "depends": cmd_depends}
 
 
 def main(argv=None):
