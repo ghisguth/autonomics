@@ -34,7 +34,7 @@ public sealed class FitIndexController : ControllerBase
 
 	/// <summary>Stores a FitIndex scale or tape CSV verbatim and rebuilds <c>body_measurements</c> from every stored file.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns><c>201</c> for a new file or <c>200</c> for bytes stored before, both with the upload and the rows written; <c>400</c> for a missing or invalid file; <c>413</c> over 5 MiB; <c>503</c> without a database.</returns>
+	/// <returns><c>201</c> for a new file or <c>200</c> for bytes stored before, both with the upload and the rows written; <c>400</c> for a missing or invalid file; <c>413</c> over 5 MiB; <c>500</c> naming the stored upload that cannot be projected (nothing is written); <c>503</c> without a database.</returns>
 	[HttpPost("uploads")]
 	[Consumes("multipart/form-data")]
 	[DisableFormValueProvider]
@@ -44,6 +44,7 @@ public sealed class FitIndexController : ControllerBase
 	[ProducesResponseType<FitIndexUploadResponse>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
 	[ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 	public async Task<IActionResult> UploadAsync(CancellationToken cancellationToken)
 	{
@@ -103,6 +104,11 @@ public sealed class FitIndexController : ControllerBase
 		catch (FitIndexCsvException ex)
 		{
 			return InvalidFile(ex.Message);
+		}
+		catch (ProjectionIntegrityException ex)
+		{
+			// The message names the stored upload id only; the inner cause (file content, driver text) is deliberately not returned.
+			return Problem(type: ReprocessController.IntegrityProblemType, title: "Reprocess failed.", detail: ex.Message, statusCode: StatusCodes.Status500InternalServerError);
 		}
 
 		return response.AlreadyStored ? Ok(response) : StatusCode(StatusCodes.Status201Created, response);

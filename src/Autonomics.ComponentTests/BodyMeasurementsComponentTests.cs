@@ -526,11 +526,11 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		await InsertUploadAsync(connection, "scale", "not a csv", "broken");
 		var bytes = Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R1, "82"), Scale(R2, "81")));
 
-		// Act / Assert: the in-process server rethrows what the controller does not map.
-		await Should.ThrowAsync<Projections.ProjectionIntegrityException>(async () =>
-		{
-			using var response = await UploadAsync(client, bytes);
-		});
+		// Act
+		using var response = await UploadAsync(client, bytes);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
 		var spans = await ReadNullableSpansAsync(connection);
 		spans.ShouldBe([(null, null), (At(2026, 3, 1, 7, 10), At(2026, 3, 3, 7, 15))]);
 	}

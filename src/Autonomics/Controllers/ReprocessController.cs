@@ -16,7 +16,9 @@ namespace Autonomics.Controllers;
 [Route("api/reprocess")]
 public sealed class ReprocessController : ControllerBase
 {
-	private const string IntegrityProblemType = "urn:autonomics:problem:reprocess-integrity";
+	/// <summary>The problem <c>type</c> of a stored upload or FIT file that cannot be used by a projection.</summary>
+	public const string IntegrityProblemType = "urn:autonomics:problem:reprocess-integrity";
+
 	private const int FirstYear = 1900;
 	private const int LastYear = 2200;
 
