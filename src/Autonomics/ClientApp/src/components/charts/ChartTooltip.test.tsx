@@ -2,18 +2,32 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ChartTooltip } from "./ChartTooltip";
 
-const payload = [{ dataKey: "km", name: "Distance", value: 12.34, color: "var(--chart-1)" }] as never;
+const row = { day: 20_310, date: "2026-08-10", km: 12.34 };
+const payload = [{ dataKey: "km", name: "Distance", value: 12.34, color: "var(--chart-1)", payload: row }] as never;
 
 describe("ChartTooltip", () => {
 	it("shows the exact local date and the value with its unit", () => {
-		render(<ChartTooltip active payload={payload} label="2026-08-10" unit="km" />);
+		render(<ChartTooltip active payload={payload} unit="km" />);
 
 		expect(screen.getByText("Mon, Aug 10")).toBeInTheDocument();
 		expect(screen.getByText("Distance: 12.3 km")).toBeInTheDocument();
 	});
 
+	it("reads the date from the row, not from the axis label", () => {
+		render(<ChartTooltip active payload={payload} label={20_310} unit="km" />);
+
+		expect(screen.getByText("Mon, Aug 10")).toBeInTheDocument();
+	});
+
+	it("shows nothing on an inserted gap row", () => {
+		const gap = [{ dataKey: "km", name: "Distance", value: null, payload: { day: 20_311, date: "2026-08-11", gap: true, km: null } }] as never;
+		const { container } = render(<ChartTooltip active payload={gap} unit="km" />);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
 	it("shows nothing when inactive", () => {
-		const { container } = render(<ChartTooltip active={false} payload={payload} label="2026-08-10" unit="km" />);
+		const { container } = render(<ChartTooltip active={false} payload={payload} unit="km" />);
 
 		expect(container).toBeEmptyDOMElement();
 	});

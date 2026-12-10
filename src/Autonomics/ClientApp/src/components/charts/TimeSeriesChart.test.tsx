@@ -87,7 +87,7 @@ describe("TimeSeriesChart", () => {
 		expect(container.querySelector(".recharts-bar")).not.toBeNull();
 	});
 
-	it("names each band in the sr-only summary, clipped to the dates of the data", () => {
+	it("names each band in the sr-only summary, clipped to the first and last day of the data", () => {
 		const { container } = render(
 			<TimeSeriesChart
 				title="VO2 max"
@@ -109,8 +109,64 @@ describe("TimeSeriesChart", () => {
 			within(bands)
 				.getAllByRole("listitem")
 				.map((item) => item.textContent),
-		).toEqual(["Improvement: Aug 10–17", "Decline: Aug 24"]);
-		expect([...container.querySelectorAll(".recharts-reference-area-rect")].map((rect) => rect.getAttribute("fill"))).toEqual(["var(--good-subtle)", "var(--bad-subtle)"]);
+		).toEqual(["Improvement: Aug 10–20", "Decline: Aug 20–24", "Between: Aug 11–16"]);
+		expect([...container.querySelectorAll(".recharts-reference-area-rect")].map((rect) => rect.getAttribute("fill"))).toEqual(["var(--good-subtle)", "var(--bad-subtle)", "var(--surface-muted)"]);
+	});
+
+	it("places readings on the calendar: 1 day, 35 days, and one position for two readings of a day", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="Weight"
+				unit="kg"
+				series={[{ key: "kg", label: "Weight", color: 1, kind: "point" }]}
+				data={[
+					{ date: "2026-08-10", values: { kg: 80 } },
+					{ date: "2026-08-11", values: { kg: 80.2 } },
+					{ date: "2026-09-15", values: { kg: 79 } },
+					{ date: "2026-09-15", values: { kg: 79.4 } },
+				]}
+			/>,
+		);
+
+		const cx = [...container.querySelectorAll(".recharts-line-dot")].map((dot) => Number(dot.getAttribute("cx")));
+		expect(cx).toHaveLength(4);
+		expect((cx[1] - cx[0]) * 35).toBeCloseTo(cx[2] - cx[1], 0);
+		expect(cx[3]).toBe(cx[2]);
+		const labels = [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='bottom']")].map((tick) => tick.textContent);
+		expect(labels.length).toBeGreaterThan(1);
+		expect(new Set(labels).size).toBe(labels.length);
+	});
+
+	it("shows the date of a one-day chart once", () => {
+		const { container } = render(<TimeSeriesChart title="Weight" unit="kg" series={[{ key: "kg", label: "Weight", color: 1, kind: "point" }]} data={[{ date: "2026-08-10", values: { kg: 80 } }]} />);
+
+		expect([...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='bottom']")].map((tick) => tick.textContent)).toEqual(["Aug 10"]);
+	});
+
+	it("breaks a line at days with no data instead of drawing across them", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="HRV"
+				unit="ms"
+				series={[{ key: "ms", label: "HRV", color: 2, kind: "line" }]}
+				data={[
+					{ date: "2026-08-10", values: { ms: 50 } },
+					{ date: "2026-08-11", values: { ms: 52 } },
+					{ date: "2026-09-15", values: { ms: 48 } },
+				]}
+			/>,
+		);
+
+		const curves = container.querySelectorAll(".recharts-line-curve");
+		expect(curves).toHaveLength(1);
+		// One segment for Aug 10-11 and a separate move-to for Sep 15: never one path through all three.
+		expect((curves[0].getAttribute("d") ?? "").match(/M/g)).toHaveLength(2);
+	});
+
+	it("rejects a series key the rows own", () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		expect(() => render(<TimeSeriesChart title="X" unit="u" series={[{ key: "day", label: "X", color: 1, kind: "line" }]} data={data} />)).toThrow("may not be one of");
+		error.mockRestore();
 	});
 
 	it("renders two sr-only rows for two points of one date without a key warning", () => {

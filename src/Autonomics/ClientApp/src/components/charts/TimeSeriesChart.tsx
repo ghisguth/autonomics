@@ -2,6 +2,7 @@ import type { Key, ReactElement } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
+import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
 import type { ChartBand, ChartPoint, ChartSeries } from "./types";
 import { yScale, type YScale } from "./yDomain";
@@ -24,20 +25,63 @@ interface TimeSeriesChartProps {
 	data: readonly ChartPoint[];
 	/** Shaded spans, clipped to the first and last date of `data`; one outside the data is left out. */
 	bands?: readonly ChartBand[];
+	/** Calendar days between consecutive readings of a regular series (7 for weekly); readings further apart break the line. Default 1. */
+	stepDays?: number;
 }
 
 const bandFill = { good: "var(--good-subtle)", bad: "var(--bad-subtle)", neutral: "var(--surface-muted)" } as const;
 
-/** The band moved onto dates the axis has: from its first data date on or after `from` to its last on or before `to`; `null` when none is left. */
+/** The band clipped to the first and last day of the data; `null` when none of it is left. Dates are `YYYY-MM-DD`, so they compare as text. */
 function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | null {
 	const dates = data.map((point) => point.date);
-	const from = dates.find((date) => date >= band.from);
-	const to = dates.filter((date) => date <= band.to).at(-1);
-	return from === undefined || to === undefined || from > to ? null : { ...band, from, to };
+	const first = dates.reduce((a, b) => (a < b ? a : b));
+	const last = dates.reduce((a, b) => (a > b ? a : b));
+	const from = band.from > first ? band.from : first;
+	const to = band.to < last ? band.to : last;
+	return from > to ? null : { ...band, from, to };
+}
+
+type Row = Record<string, unknown>;
+
+/** Row keys the chart owns; a series key may not use them. */
+const reservedKeys = ["day", "date", "gap"];
+const MAX_TICKS = 7;
+
+/** Rows in calendar order with a `gap` row, empty of values, one step after a reading whenever the next is further than `stepDays` away, so a line breaks there. */
+function buildRows(data: readonly ChartPoint[], series: readonly ChartSeries[], stepDays: number): Row[] {
+	const rows: Row[] = [];
+	for (const point of data) {
+		const day = dayNumber(point.date);
+		const previous = rows.at(-1);
+		if (previous !== undefined && day - (previous.day as number) > stepDays) {
+			const gapDay = (previous.day as number) + stepDays;
+			rows.push({ day: gapDay, date: dayString(gapDay), gap: true, ...Object.fromEntries(series.map((s) => [s.key, null])) });
+		}
+
+		rows.push({ day, date: point.date, ...point.values });
+	}
+
+	return rows;
+}
+
+/** The x domain: the first to the last day of the data, padded by half a step, rounded up to whole days for bars (so the end bars are whole) and for a single day. */
+function xDomain(rows: readonly Row[], series: readonly ChartSeries[], stepDays: number): [number, number] {
+	const days = rows.map((row) => row.day as number);
+	const lo = Math.min(...days);
+	const hi = Math.max(...days);
+	const pad = series.some((s) => s.kind === "bar") || lo === hi ? Math.ceil(stepDays / 2) : 0;
+	return [lo - pad, hi + pad];
+}
+
+/** Whole-day ticks on the days that have a reading, each day once, thinned to at most `MAX_TICKS`. */
+function xTicks(rows: readonly Row[], [lo, hi]: [number, number]): number[] {
+	const days = [...new Set(rows.filter((row) => row.gap !== true).map((row) => row.day as number))].filter((day) => day >= lo && day <= hi);
+	const stride = Math.ceil(days.length / MAX_TICKS);
+	return days.filter((_, index) => index % stride === 0);
 }
 
 /** The y axis width: the rotated unit label plus the widest tick drawn (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
-function axisWidth({ domain, ticks }: YScale, rows: readonly Record<string, unknown>[], series: readonly ChartSeries[]): number {
+function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: readonly ChartSeries[]): number {
 	const [lo, hi] = domain;
 	const top = hi === "auto" ? Math.max(0, ...rows.flatMap((row) => series.map((s) => row[s.key]).filter((value): value is number => typeof value === "number"))) : hi;
 	const labels = ticks?.map((tick) => formatDecimal(tick)) ?? [formatDecimal(lo), formatDecimal(top)];
@@ -52,10 +96,10 @@ interface DotProps {
 	cy?: number;
 }
 
-/** A dot for a value whose previous and next rows have none: a line cannot show it. */
-function isolatedDot({ key, index, cx, cy }: DotProps, rows: readonly Record<string, unknown>[], s: ChartSeries): ReactElement<SVGElement> {
-	const at = (i: number) => rows[i]?.[s.key] != null;
-	const isolated = index !== undefined && cx !== undefined && cy !== undefined && at(index) && !at(index - 1) && !at(index + 1);
+/** A dot for a value whose previous and next rows have none, or sit on its own day (a zero-length segment): a line cannot show it. */
+function isolatedDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries): ReactElement<SVGElement> {
+	const joined = (i: number) => rows[i]?.[s.key] != null && rows[i].day !== rows[index ?? 0].day;
+	const isolated = index !== undefined && cx !== undefined && cy !== undefined && rows[index]?.[s.key] != null && !joined(index - 1) && !joined(index + 1);
 	return isolated ? <circle key={key ?? undefined} cx={cx} cy={cy} r={dotRadius} fill={`var(--chart-${s.color})`} /> : <g key={key ?? undefined} />;
 }
 
@@ -64,10 +108,15 @@ function hasValue(data: readonly ChartPoint[]): boolean {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, one unit on the y axis, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [] }: TimeSeriesChartProps) {
-	const rows = data.map((point) => ({ date: point.date, ...point.values }));
+export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDays = 1 }: TimeSeriesChartProps) {
+	if (series.some((s) => reservedKeys.includes(s.key))) {
+		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
+	}
+
+	const rows = data.length === 0 ? [] : buildRows(data, series, stepDays);
 	const empty = !hasValue(data);
-	const clipped = bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
+	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
+	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
 	const scale = yScale(series, rows);
 	const names = series.map((s) => s.label).join(", ");
 
@@ -86,7 +135,17 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [] }: TimeS
 						<ResponsiveContainer width="100%" height={HEIGHT} initialDimension={initialDimension}>
 							<ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
 								<CartesianGrid stroke="var(--hairline)" vertical={false} />
-								<XAxis dataKey="date" tick={axisTick} stroke="var(--hairline-strong)" tickFormatter={formatShortDay} minTickGap={24} />
+								<XAxis
+									dataKey="day"
+									type="number"
+									allowDecimals={false}
+									domain={domain}
+									ticks={domain === undefined ? undefined : xTicks(rows, domain)}
+									tick={axisTick}
+									stroke="var(--hairline-strong)"
+									tickFormatter={(day: number) => formatShortDay(dayString(day))}
+									minTickGap={24}
+								/>
 								<YAxis
 									tick={axisTick}
 									stroke="var(--hairline-strong)"
@@ -97,7 +156,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [] }: TimeS
 									label={{ ...axisLabel, value: unit }}
 								/>
 								{clipped.map((band) => (
-									<ReferenceArea key={`${band.label}-${band.from}`} x1={band.from} x2={band.to} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
+									<ReferenceArea key={`${band.label}-${band.from}`} x1={dayNumber(band.from)} x2={dayNumber(band.to)} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
 								))}
 								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} />} />
 								<Legend wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }} />
