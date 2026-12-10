@@ -1414,7 +1414,8 @@ tasks:
     stack: Grafana, Prometheus, Loki, Tempo; no Alertmanager, no alert rules, no dashboard provisioning). Findings for
     when it is picked up: the M3.5 notes (fd015ec): instruments on the Autonomics meter, options A (Grafana-managed alerts
     and dashboard configmaps) vs B (Prometheus rule_files plus a new Alertmanager), a notification channel, backup-age
-    signal from the app or the backup job.'
+    signal from the app or the backup job. [2026-12-10 note] Carried from the M3 ROADMAP text that M4.9 removed (f6942e0):
+    decide where Autonomics'' Grafana dashboards are provisioned (today LetUsCook provisions the shared Grafana).'
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
