@@ -3,13 +3,13 @@ namespace Autonomics.Garmin;
 /// <summary>The Garmin authentication state machine (docs/architecture/GARMIN.md §2).</summary>
 public enum GarminAuthStatus
 {
-	/// <summary>No Garmin account is configured in this environment (bootstrap, local development without a mock).</summary>
+	/// <summary>No Garmin e-mail is configured; computed, never stored.</summary>
 	NotConfigured,
 
 	/// <summary>Tokens are valid; a sync may contact Garmin.</summary>
 	Connected,
 
-	/// <summary>Tokens expired or were rejected; the user must re-authenticate.</summary>
+	/// <summary>No usable session: never logged in, expired, rejected or unreadable; the user must log in.</summary>
 	Expired,
 
 	/// <summary>A login is waiting for the user's MFA code.</summary>
