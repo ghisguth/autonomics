@@ -2291,8 +2291,10 @@ tasks:
   title: Tables list the newest date first on every page; charts stay oldest to newest
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: [M1.47]
   notes: 'User 2026-12-10: ''default sorting should be from now to older date; currently the top of the table is the oldest
     date'', on Wellness ''and maybe the whole site''. Brief committed with this row.'
   batch: B001
+  startedAt: 2026-12-10T11:46-08:00
+  brief: docs/features/briefs/M1.48.md
