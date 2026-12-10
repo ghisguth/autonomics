@@ -32,6 +32,10 @@ between rounds so builds stay warm; `<checkout>` is `basename "$(git rev-parse -
   threshold fitted to one sample, layering broken around a cycle, scope outside the brief, a contract changed
   (DTO, route, schema, tool stdout) without the brief saying so.
 - Silent behaviour change: a default, a column, a status code, an exit code that moves without the claim saying so.
+- Safety and gate bypasses (automatic `CODE: NO-GO`, class `work`): any new or widened analyzer suppression
+  (`.editorconfig`, `#pragma warning disable`, `[SuppressMessage]`, `<NoWarn>`), any edit to `tools/check.toml` or
+  `tools/check.py` outside a process task, or any real external API host hardcoded as a default in code instead of
+  production config.
 
 ## 3. TASK pass (T1 and T2): is the task really done?
 - Take the brief's Done-when list item by item. Re-run each command yourself (cheap ones only; never deploys) and

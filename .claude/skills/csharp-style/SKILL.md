@@ -73,28 +73,23 @@ CPM is enabled repo-wide (`ManagePackageVersionsCentrally` in `Directory.Package
 
 ## Suppressions
 
-Order of preference: **fix the code → centralize an inapplicable rule in `.editorconfig` → local
-`#pragma` with a specific reason.** Never reach for a pragma before checking the first two.
+**No new analyzer suppressions — fix the code.** Never weaken or exempt a rule in `.editorconfig` (neither a new
+section nor adding files to an existing exemption), never add `#pragma warning disable`, `[SuppressMessage]`,
+`[UnconditionalSuppressMessage]`, `<NoWarn>`, `<WarningsNotAsErrors>`, or any analyzer-disabling project property.
+`make check` (`cs-suppressions`) enforces this mechanically on every added line and fails the build gate.
 
-- **Verify the suppression is load-bearing before adding it.** Build *without* it first; if the
-  warning doesn't fire, don't add the pragma. Dead suppressions accumulate fast. Notably **CA1812
-  never fires in an assembly with `InternalsVisibleTo`** (the attribute disables it assembly-wide), so a CA1812
-  suppression in such a project is always dead.
-- **Prefer fixing** — many CA rules are fixable, not suppressible:
+- **Fix the code instead of silencing the analyzer:**
+  - CA1034 ("nested types should not be visible") → declare the union cases as top-level types (keep the base
+    constructor `private protected` or `internal` to preserve the closed union).
   - CA1002 ("don't expose `List<T>`") → type the property as `IList<T>` / `IReadOnlyList<T>`.
-  - CA2227 ("collection should be read-only") → `{ get; init; }` (satisfies CA2227 *and* CA1002,
-    still works with object initializers and System.Text.Json). Use a plain `set` + a narrow,
-    specific suppression only when the property is reassigned after construction.
-- **Categorically-inapplicable rules belong in `.editorconfig`, scoped, with a comment** — not a
-  per-file pragma copied onto every type. Example: **CA1515** ("make public types internal") is a
-  *library* rule; this repo ships only apps/tools/tests, so it is set to `none` in `.editorconfig`
-  with a justifying comment. This is the only acceptable "broad" suppression: a rule that is wrong
-  for the project, disabled once, with a reason — not a blanket dodge of a fixable warning.
-- **Otherwise: a local `#pragma`/`[SuppressMessage]` with a *specific* justification.** Scope it as
-  tightly as possible (one statement or one member, with matching `restore`). The reason must say
-  *why this instance is correct* — `// Reason: reassigned wholesale in ApplyZoneProfile()`, not
-  boilerplate like `// Needed for JsonSerializer` pasted onto a property that doesn't need it.
-- **Never** put suppressions in the project file / `Directory.Build.props`.
+  - CA2227 ("collection should be read-only") → `{ get; init; }` (satisfies CA2227 and CA1002).
+  - CA2000 ("dispose objects before losing scope") → structure ownership (`using var` on the concrete handle before
+    fluent calls, or transfer ownership explicitly) so Roslyn can prove disposal.
+  - CA1054/CA1056 ("URI parameters/properties should not be strings") → use `Uri` or a non-URL parameter name.
+- **If an analyzer truly cannot be satisfied without a suppression**, stop and ask the user. Only the user (through
+  `/arg-process`) can approve a new suppression; implementers never add one on their own.
+- Existing suppressions already committed before the rule took effect are grandfathered; removing or narrowing them is
+  always allowed.
 
 ## Testing conventions
 

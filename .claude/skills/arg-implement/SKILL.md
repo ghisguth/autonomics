@@ -66,9 +66,10 @@ Only the brief's scope. The rules that no check can enforce:
 ## 4. Quick gate, then commit
 `make check` sees uncommitted work too, so run it **before** each commit and keep the history clean: it must be GREEN.
 There are no warnings: every finding fails, old debt on a line you touch included. Fix it in your code; never weaken a
-rule, never add a `# noqa`/`#pragma` without a specific reason. A real exception in Python is
-`# arg-allow: <C901|dup-func|getattr-default> <reason>`; in C# the order is: fix the code, then a scoped
-`.editorconfig` entry with a comment, then a local `#pragma` with the reason (see `csharp-style`). Every FAIL prints
+rule, never add a `# noqa` without codes and a specific reason. A real exception in Python is
+`# arg-allow: <C901|dup-func|getattr-default> <reason>`. In C#, **no new analyzer suppressions** are allowed:
+`make check` (`cs-suppressions`) rejects any added or widened `.editorconfig` exemption, `#pragma warning disable`,
+`[SuppressMessage]`, or `<NoWarn>` (see `csharp-style`); fix the code instead. Every FAIL prints
 `means:` and `do:`; `make check V=1` shows all findings. Markdown lines stay within 120 columns. Run `make format`
 before committing C# or SPA changes.
 Then `git add <paths>` (never `-A`, never `commit -a`) and commit `<area>: <subject>` as the brief's plan names. A
