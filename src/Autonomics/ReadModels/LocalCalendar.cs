@@ -16,6 +16,11 @@ internal static class LocalCalendar
 	public static DateOnly Today(TimeProvider time)
 	{
 		ArgumentNullException.ThrowIfNull(time);
-		return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+		return DayOf(time.GetUtcNow());
 	}
+
+	/// <summary>Returns the local day of an instant.</summary>
+	/// <param name="instant">The instant.</param>
+	/// <returns>The day in <see cref="ZoneId"/>.</returns>
+	public static DateOnly DayOf(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Zone).DateTime);
 }
