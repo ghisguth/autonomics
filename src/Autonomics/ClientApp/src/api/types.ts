@@ -8,6 +8,9 @@ export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 export const FITINDEX_KINDS = ["scale", "tape"] as const;
 export type FitIndexKind = (typeof FITINDEX_KINDS)[number];
 
+export const GARMIN_CONNECTION_STATUSES = ["notConfigured", "connected", "expired", "mfaPending", "failed"] as const;
+export type GarminConnectionStatus = (typeof GARMIN_CONNECTION_STATUSES)[number];
+
 export const HR_ZONE_METHODS = ["percentMax", "hrr", "garmin"] as const;
 export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 
@@ -45,6 +48,27 @@ export interface StatusResponse {
 	serverTimeUtc: string;
 	database: DependencyStatus;
 	blobDatabase: DependencyStatus;
+}
+
+export interface GarminAuthStatusResponse {
+	status: GarminConnectionStatus;
+	updatedAt: string | null;
+	lastError: string | null;
+}
+
+export interface GarminLoginRequest {
+	password: string;
+}
+
+export interface GarminMfaRequest {
+	challengeId: string;
+	code: string;
+}
+
+export interface GarminLoginResponse {
+	status: GarminConnectionStatus;
+	challengeId: string | null;
+	challengeExpiresAt: string | null;
 }
 
 export interface SyncRunDto {

@@ -2,6 +2,7 @@
   "enums": {
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
     "FitIndexKind": ["scale", "tape"],
+    "GarminConnectionStatus": ["notConfigured", "connected", "expired", "mfaPending", "failed"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
     "ReprocessScope": ["daily", "body", "activities"],
     "RunComparisonBasis": ["peak", "steadyState"],
@@ -95,6 +96,23 @@
       "alreadyStored": "boolean",
       "readings": "number",
       "bodyMeasurementRows": "number"
+    },
+    "GarminAuthStatusResponse": {
+      "status": "GarminConnectionStatus",
+      "updatedAt": "string | null",
+      "lastError": "string | null"
+    },
+    "GarminLoginRequest": {
+      "password": "string"
+    },
+    "GarminLoginResponse": {
+      "status": "GarminConnectionStatus",
+      "challengeId": "string | null",
+      "challengeExpiresAt": "string | null"
+    },
+    "GarminMfaRequest": {
+      "challengeId": "string",
+      "code": "string"
     },
     "HrZoneProfileDto": {
       "id": "number",
