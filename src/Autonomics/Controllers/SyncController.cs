@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,8 +15,8 @@ using Microsoft.Extensions.Logging;
 namespace Autonomics.Controllers;
 
 /// <summary>
-/// Garmin sync entry points. Bootstrap stub: the internal route records a <c>stub</c> run and logs it; the real sync
-/// replaces the body in M2 (docs/architecture/GARMIN.md §4).
+/// Garmin sync entry points: the token-guarded CronJob route and "Sync now" both start the real sync in the background
+/// (docs/architecture/GARMIN.md §4).
 /// </summary>
 [ApiController]
 [Route("api")]
@@ -36,21 +37,28 @@ public sealed partial class SyncController : ControllerBase
 		_sync = sync;
 	}
 
-	/// <summary>The CronJob entry point (token-guarded by <c>ApiTokenMiddleware</c>).</summary>
-	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns><c>202</c> with the recorded run, or <c>503</c> without a database.</returns>
+	/// <summary>The CronJob entry point (token-guarded by <c>ApiTokenMiddleware</c>): starts a scheduled run and answers at once.</summary>
+	/// <param name="cancellationToken">The request's token; it ends only this call, never the run.</param>
+	/// <returns><c>202</c> with the run for every outcome (running, the run already in progress, or skipped), or <c>503</c> without a database.</returns>
 	[HttpPost("internal/sync/garmin")]
 	[ProducesResponseType<SyncRunDto>(StatusCodes.Status202Accepted)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 	public async Task<IActionResult> TriggerAsync(CancellationToken cancellationToken)
 	{
-		LogSyncRequested(_logger);
-		if (_store is null)
+		if (_sync is null)
 		{
 			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
 		}
 
-		var run = await _store.AddStubRunAsync(SyncTrigger.Schedule, cancellationToken).ConfigureAwait(false);
+		var start = await _sync.StartAsync(SyncTrigger.Schedule, cancellationToken).ConfigureAwait(false);
+		var (outcome, run) = start switch
+		{
+			SyncStarted started => ("started", started.Run),
+			SyncAlreadyRunning running => ("already-running", running.Run),
+			SyncSkipped skipped => ("skipped", skipped.Run),
+			_ => throw new UnreachableException(),
+		};
+		LogScheduledSync(_logger, outcome, run.Id);
 		return Accepted(run);
 	}
 
@@ -96,6 +104,6 @@ public sealed partial class SyncController : ControllerBase
 		return Ok(runs);
 	}
 
-	[LoggerMessage(Level = LogLevel.Information, Message = "Garmin sync requested (stub: recorded, Garmin not contacted)")]
-	private static partial void LogSyncRequested(ILogger logger);
+	[LoggerMessage(Level = LogLevel.Information, Message = "Scheduled Garmin sync {Outcome} (run {RunId})")]
+	private static partial void LogScheduledSync(ILogger logger, string outcome, long runId);
 }

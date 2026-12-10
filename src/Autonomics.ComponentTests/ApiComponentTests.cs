@@ -81,29 +81,6 @@ public sealed class ApiComponentTests
 		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 	}
 
-	[Fact]
-	public async Task InternalSyncWithTheTokenShouldRecordAStubRunAsync()
-	{
-		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
-		using var client = CreateClient(factory);
-		using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/autonomics/api/internal/sync/garmin", UriKind.Relative));
-		request.Headers.Add("X-Autonomics-Token", AutonomicsWebApplicationFactory.ApiToken);
-
-		// Act
-		using var accepted = await client.SendAsync(request, TestContext.Current.CancellationToken);
-		using var runs = await client.GetAsync(new Uri("/autonomics/api/sync/runs", UriKind.Relative), TestContext.Current.CancellationToken);
-
-		// Assert
-		accepted.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-		runs.StatusCode.ShouldBe(HttpStatusCode.OK);
-		var list = await runs.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
-		list.ShouldNotBeNull();
-		list.Count.ShouldBe(1);
-		list[0]!["status"]!.GetValue<string>().ShouldBe("stub");
-		list[0]!["trigger"]!.GetValue<string>().ShouldBe("schedule");
-	}
-
 	[Theory]
 	[InlineData("/autonomics/api/nope")]
 	[InlineData("/api/nope")]

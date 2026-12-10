@@ -41,25 +41,6 @@ public sealed class SyncRunStore : ISyncRunStore
 	}
 
 	/// <inheritdoc />
-	public async Task<SyncRunDto> AddStubRunAsync(SyncTrigger trigger, CancellationToken cancellationToken)
-	{
-		var now = _timeProvider.GetUtcNow();
-		var entity = new SyncRunEntity
-		{
-			Trigger = WireValues.ToText(trigger),
-			Status = WireValues.ToText(SyncRunStatus.Stub),
-			StartedAt = now,
-			FinishedAt = now,
-			Source = _source,
-		};
-
-		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-		context.SyncRuns.Add(entity);
-		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		return ToDto(entity);
-	}
-
-	/// <inheritdoc />
 	public async Task<IReadOnlyList<SyncRunDto>> RecentAsync(int limit, CancellationToken cancellationToken)
 	{
 		var take = Math.Clamp(limit, 1, 200);
