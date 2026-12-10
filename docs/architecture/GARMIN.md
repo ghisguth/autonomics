@@ -259,4 +259,7 @@ The access token is an unsigned JWT, `base64url(header).base64url(payload).base6
 `mock-refresh-<32 hex>`. The C# auth client (M2.3) should read only `access_token` and `refresh_token`, take the expiry
 from the JWT `exp` and classify SSO replies by `responseStatus.type` whatever the HTTP status.
 
-The local deployment points `Garmin:BaseUrls` at the mock; production points at Garmin.
+No code names a Garmin host: `Garmin:BaseUrls:{Sso,DiAuth,ConnectApi}` has no default. Development
+(`appsettings.Development.json`) and the local deployment (`deployment-local.yaml`) point all three at the mock; the real
+hosts live only in `appsettings.Production.json`. The app refuses to start when an origin is missing, or when a
+`garmin.com` host is configured outside Production or on `CLUSTER=rancher-desktop`.
