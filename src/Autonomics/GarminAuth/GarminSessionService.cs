@@ -28,6 +28,9 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	/// <summary>The Data Protection purpose of the stored tokens. A new purpose orphans every stored token: they would no longer open and the session would read as Expired.</summary>
 	internal const string TokenPurpose = "Autonomics.Garmin.Tokens";
 
+	/// <summary>How long a login or MFA step is refused after Garmin rate limited or blocked one. In memory only: a restart clears it.</summary>
+	internal static readonly TimeSpan LoginCoolDown = TimeSpan.FromMinutes(15);
+
 	private const string TokensUnreadable = "TokensUnreadable";
 	private const string TokenSaveFailed = "TokenSaveFailed";
 	private const string RejectedReason = "Rejected";
@@ -42,6 +45,9 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 
 	// A refreshed set whose save failed: Garmin has rotated the token, so this is the only valid one. Guarded by the gate.
 	private GarminTokenSet? _pending;
+
+	// Until when logins are refused after a RateLimited or Blocked answer. Guarded by the gate.
+	private DateTimeOffset? _loginLockedUntil;
 
 	public GarminSessionService(IGarminAuthClient client, IGarminAuthStore store, IDataProtectionProvider protection, IOptions<GarminOptions> options, TimeProvider time, ILogger<GarminSessionService> logger)
 	{
@@ -165,7 +171,16 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 				return new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.AlreadyConnected);
 			}
 
+			if (_loginLockedUntil is { } lockedUntil && _time.GetUtcNow() < lockedUntil)
+			{
+				return new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.RateLimited);
+			}
+
 			var result = await call(email, cancellationToken).ConfigureAwait(false);
+			if (result is GarminLoginFailed { Failure: GarminAuthFailure.RateLimited or GarminAuthFailure.Blocked })
+			{
+				_loginLockedUntil = _time.GetUtcNow() + LoginCoolDown;
+			}
 
 			// A newer session replaces the unsaved rotation, which must never overwrite it later.
 			_pending = null;

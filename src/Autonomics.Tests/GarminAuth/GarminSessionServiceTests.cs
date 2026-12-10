@@ -225,6 +225,54 @@ public sealed class GarminSessionServiceTests
 		fixture.Snapshot().ShouldBe(seeded);
 	}
 
+	[Theory]
+	[InlineData(GarminAuthFailure.RateLimited)]
+	[InlineData(GarminAuthFailure.Blocked)]
+	public async Task ALoginAfterARateLimitOrBlockShouldWaitForTheCoolDownAsync(GarminAuthFailure failure)
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedRow("Expired", Start);
+		fixture.Client.LoginResult = new GarminLoginFailed(failure, RejectedStep);
+		var token = TestContext.Current.CancellationToken;
+		(await fixture.Service.LoginAsync(PasswordSentinel, token)).Failure.ShouldBe(failure);
+		fixture.Time.Advance(GarminSessionService.LoginCoolDown - TimeSpan.FromSeconds(1));
+
+		// Act
+		var inside = await fixture.Service.LoginAsync(PasswordSentinel, token);
+		var insideVerify = await fixture.Service.VerifyMfaAsync(ChallengeSentinel, CodeSentinel, token);
+		var callsInside = fixture.Client.LoginCalls;
+		fixture.Time.Advance(TimeSpan.FromSeconds(1));
+		fixture.Client.LoginResult = new GarminLoginFailed(GarminAuthFailure.InvalidCredentials, RejectedStep);
+		var after = await fixture.Service.LoginAsync(PasswordSentinel, token);
+
+		// Assert
+		inside.ShouldBe(new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.RateLimited));
+		insideVerify.ShouldBe(inside);
+		callsInside.ShouldBe(1);
+		fixture.Client.VerifyCalls.ShouldBe(0);
+		fixture.Store.Writes.ShouldBe(2);
+		after.Failure.ShouldBe(GarminAuthFailure.InvalidCredentials);
+		fixture.Client.LoginCalls.ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task InvalidCredentialsShouldNeverLockLoginsAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedRow("Expired", Start);
+		fixture.Client.LoginResult = new GarminLoginFailed(GarminAuthFailure.InvalidCredentials, RejectedStep);
+		var token = TestContext.Current.CancellationToken;
+
+		// Act
+		await fixture.Service.LoginAsync(PasswordSentinel, token);
+		await fixture.Service.LoginAsync(PasswordSentinel, token);
+
+		// Assert
+		fixture.Client.LoginCalls.ShouldBe(2);
+	}
+
 	[Fact]
 	public async Task UnreadableTokensShouldExpireAsync()
 	{
