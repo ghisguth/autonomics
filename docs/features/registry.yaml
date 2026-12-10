@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
     M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
-    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41]
+    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -2070,4 +2070,27 @@ tasks:
     ''Show it'' link (range ending that day) and the upload action. Needs the latest reading date: reuse GET /api/fitindex/uploads
     or /api/body with no range if one exists, else a small read (check API.md first; no new endpoint if an existing one
     answers). Vitest for the message and link.'
+  batch: B001
+- id: M1.42
+  milestone: M1
+  title: 'Markdown export of the range for agent chats: GET /api/export/markdown and an Export button (download and copy)'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User 2026-12-10: ''I need export functionality. To generate markdown, similar to what we had in POC. So I can
+    import it to agent chat.'' High priority, B001. The POC wrote it with ../FitnessHealth/export_progress.py (sections
+    at :661-1215: VO2 and training status, training load, HRV and recovery, sleep daily detail, cardiovascular and vitals,
+    energy/activity/hydration, body composition, running/strength/swim/other activities, like-for-like run comparison,
+    strength comparison). Design: server-side C# builder over the same read services the endpoints use (never a second
+    calculation), so the numbers equal the pages; GET /api/export/markdown?from=&to= returns text/markdown; charset=utf-8
+    with Content-Disposition attachment autonomics-<from>-<to>.md; same range validation as the read routes. Content:
+    a header (range, generated-at in Pacific, app version, a one-line legend of units), then the Readiness Throttle today
+    and per day, summary and weekly rollups, then one Markdown table per POC section in POC order and headings, then runs,
+    like-for-like comparisons and strength progression. Tables only, no HTML, no charts; null cells ''—''. Personal data
+    stays in the user''s download (nothing persisted). SPA: an Export action in the header (icon button, same row as upload)
+    that downloads the file for the current range and a ''Copy as Markdown'' that writes it to the clipboard. M4.5 (files
+    or Google Drive) stays in the backlog for later destinations. Proof: component test with a fixed dataset and a golden
+    .md (tests never write into the repo), section order test, range validation 400; vitest for the button (download and
+    clipboard). Docs: API.md route, PROJECT.md F-405 note.'
   batch: B001
