@@ -244,5 +244,21 @@ cutoffs (sleep < 70, readiness < 50) would read red every day. The backtest targ
 the October autonomic trough turns Red. The historical strip (`/api/throttle/history`) exists to check exactly that.
 
 ## 9. VO2 max trend (wellness charts)
-28-day rolling mean, first derivative, phases of improvement / decline / plateau with short phases absorbed into their
-neighbours (`analyze_vo2.py:28-105`), annotated with load, stress and HRV for the phase.
+`GET /api/wellness` (API.md §6) carries the trend when `vo2Max` is selected: the 28-day rolling mean, its first
+derivative, and phases of improvement, decline and plateau with short phases absorbed into their neighbours, annotated
+with load, stress and HRV for the phase. The source is `daily_wellness.vo2_max` (the projection of the raw payload),
+read over the whole history. The algorithm is `analyze_vo2.py:28-61` (merge and absorb) and `:122-167` (series and
+phases); `:63-104` is `classify_activity`, a run type from name substrings, which is not ported (§4).
+- **Series**: a dense calendar from the first to the last day with a `vo2_max`, interior gaps interpolated linearly by
+  day. The mean is over the last 28 calendar days (fewer at the start, `min_periods=1`); the slope is the day's mean
+  minus the previous day's, 0 on the first day.
+- **Phases**: runs of equal slope sign. A positive run whose mean rose by at least 0.5 (end minus start) is an
+  `improvement`, a negative run whose mean fell by at least 0.5 a `decline`, everything else a `plateau`. A phase of
+  fewer than 5 days takes the type of the longer neighbour (a tie goes left), equal neighbours merge, repeated until
+  stable. All of it runs in `decimal` on full-precision values, so a change of exactly 0.5 counts.
+- **Annotations**: the mean over the phase's days of `load_aerobic_high`, `load_aerobic_low`, `stress_avg` and
+  `hrv_last_night_ms`, skipping days without a value; `null` when none has one. The POC's weight, muscle and activity
+  zone annotations are not ported.
+- **POC defects not carried**: (1) `interpolate` and `rolling(window=28)` count rows, not days, so a gap shortened the
+  window and flattened the interpolation; (2) pandas forward-fills a trailing gap and leaves a leading one as a
+  zero-slope plateau, so VO2 was invented outside the readings. The port never extends the series past a real reading.

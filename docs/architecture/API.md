@@ -78,8 +78,8 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
-| GET | `/api/wellness?from=&to=&metrics=` | daily series for charts and tables |
-| GET | `/api/body?from=&to=` | scale and tape readings |
+| GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
+| GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) appends one, never rewrites |
 
@@ -173,6 +173,44 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
   performed), `volumeKg` and `outlier`. Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the
   exercise `Unknown` are not in the matrix. A duplicate exercise in one session takes the largest weight and the summed
   volume. The outlier and third rules are in ANALYTICS.md §6.
+
+### Wellness and body contract (exists)
+- Both routes take the required inclusive `from` / `to` range of the other read routes (`400` with field errors for a
+  missing, bad, reversed or over-3660-day range, `503` without a database; SPA routes, no token; read-only).
+- `GET /api/wellness` returns `WellnessResponse`: `from`, `to`, `metrics`, `days` and `vo2Trend`. `days` has one
+  `DailyWellnessDto` per stored `daily_wellness` row of the range, ascending by `date`. A day without a row is absent
+  (never zero-filled) and a column without data is `null`, never `0`. This is contract rule 5 by structure: there is
+  no per-cell reason field, a missing day has no row, and `notSynced` is M2 sync state. A `DailyWellnessDto` has
+  `date` plus the value columns of `daily_wellness` in camelCase, without `trainingDeviceId`, `sourceEndpoints`,
+  `projectorVersion` and `projectedAt`. ACWR is Garmin's own ratio; load balance target bands are not projected yet.
+- `metrics` takes exactly the camelCase field names (ordinal, case-sensitive), comma separated and/or repeated; absent
+  or empty means all. An unknown key (`date` is one: it is always returned) is `400` with `errors.metrics` naming the
+  keys. An unselected field is `null`, and the response `metrics` echoes the effective keys (sorted, all of them when
+  defaulted), so a selected `null` stays unambiguous. The chart families map to keys as follows.
+
+  | Family | Keys |
+  | :-- | :-- |
+  | VO2 and ACWR | `vo2Max`, `fitnessAge`, `acwr`, `trainingStatus`, `fitnessTrend` |
+  | Load balance | `loadAerobicLow`, `loadAerobicHigh`, `loadAnaerobic` |
+  | HRV and recovery | `hrvLastNightMs`, `hrv7dAvgMs`, `hrvStatus`, `readinessScore`, `recoveryTimeH`, `restingHrBpm` |
+  | Body battery | `bodyBatteryCharged`, `bodyBatteryDrained` |
+  | Sleep | `sleepScore`, `sleepS`, `sleepDeepPercent`, `sleepRemPercent`, `sleepStressAvg` |
+  | Vitals | `bpSystolic`, `bpDiastolic`, `maxHrBpm`, `spo2AvgPercent`, `spo2LowestPercent` |
+  | Vitals (continued) | `spo2SleepAvgPercent`, `respirationWakingAvg`, `respirationSleepAvg`, `stressAvg` |
+  | Acclimation | `heatAcclimationPercent`, `altitudeAcclimationPercent` |
+  | Daily table | `steps`, `vigorousMinutes`, `activeKcal`, `bmrKcal`, `hydrationMl`, `sweatLossMl` |
+
+- `vo2Trend` is `null` unless `vo2Max` is selected and some stored day has a VO2 max. Otherwise it is a
+  `Vo2TrendDto` with `days` (`date`, measured `vo2Max`, `null` when interpolated, `rollingMean`, `slope`) and `phases`
+  (`kind` of `improvement`, `decline`, `plateau`, `start`, `end`, `days`, `startMean`, `endMean`, `change` and the
+  annotations `loadAerobicHighAvg`, `loadAerobicLowAvg`, `stressAvg`, `hrvLastNightMsAvg`, each `null` when no day of
+  the phase has a value). The trend is computed over the whole history so a zoom never moves a phase; `days` are those
+  of the range and `phases` the ones overlapping it, unclipped. Segmentation uses full precision; the output rounds
+  away from zero (means, change and annotations to 2 decimals, `slope` to 4). The rules are ANALYTICS.md §9.
+- `GET /api/body` returns `BodyMeasurementDto[]`: every reading dated in the range, ordered by `measuredLocal`, `kind`,
+  `seq`. A reading has `kind` (`scale`, `tape`), `measuredLocal` (as written in the CSV, no offset), `seq`, `date` and
+  every value column of `body_measurements` (`null` where the file marks it missing), without the upload id and the
+  projector columns. Picking the last reading of a day stays in the UI (ANALYTICS.md §2).
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
