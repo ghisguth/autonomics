@@ -1367,3 +1367,16 @@ tasks:
     changed) with a test that only that milestone changes; use it to set the M3 exit to: tools/check.toml says profile
     = "full"; make check-batch runs every suite green. Edit docs/ROADMAP.md:94 (M3 Exit) to match.'
   batch: B001
+- id: M4.10
+  milestone: M4
+  title: 'Lanes L1: one workflow root, registry writes under a lock, caps.inProgress renamed lanes'
+  tier: T2
+  kind: process
+  status: backlog
+  depends_on: [M4.7, M0.23]
+  notes: 'Plan: arg-process 2026-12-09, DECISIONS 27. check.workflow_root (main worktree, first entry of git worktree
+    list --porcelain); registry, briefs, reports, runs and batches resolve against it from any worktree; arg.py save and
+    commit_paths run there under fcntl.flock on <main git-path arg>/registry.lock; CAPS inProgress -> lanes (lint, registry
+    header, test_arg.py fixtures). No behaviour change at lanes 1 (golden registry diff of a start -> end cycle). Red
+    proofs: drop the root redirect (a worktree sees its own registry), remove the flock (two concurrent rejects lose a
+    count). Depends on M0.23: tree_snapshot must ignore inert files or lane workflow files dirty main during check-task.'
