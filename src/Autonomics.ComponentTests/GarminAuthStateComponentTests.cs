@@ -111,6 +111,22 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 		first.ShouldBeOfType<GarminAuthClient>();
 	}
 
+	[Fact]
+	public async Task GarminBaseUrlsShouldComeFromConfigurationAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+
+		// Act
+		var urls = factory.Services.GetRequiredService<GarminBaseUrls>();
+
+		// Assert
+		urls.Sso.Host.ShouldBe("unused.invalid");
+		urls.DiAuth.Host.ShouldBe("unused.invalid");
+		urls.ConnectApi.Host.ShouldBe("unused.invalid");
+	}
+
 	private static async Task<List<object?[]>> ReadRowsAsync(string connection, string sql)
 	{
 		await using var source = NpgsqlDataSource.Create(connection);
