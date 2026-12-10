@@ -239,8 +239,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 			case GarminConnectDenied denied:
 				outcome.Skip(denied.Status.ToString());
 				break;
-			case GarminConnectUnavailable:
-				outcome.Fail("Unavailable");
+			case GarminConnectUnavailable unavailable:
+				outcome.Fail(RefreshStop.KindOf(unavailable.Reason) is { } kind ? $"{kind} at {RefreshStop.Step}" : "Unavailable");
 				break;
 			case GarminConnectFailed failed:
 				// Only the failure decides: the step's own outcome field is not trusted.

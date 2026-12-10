@@ -249,7 +249,11 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>` or
   `profile <kind>`. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
 - **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit or a block records `skipped`
-  (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2).
+  (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A token
+  refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
+  `RateLimited` or `Blocked` ends `failed` with `error = "<RateLimited|Blocked> at refresh"`, and so does a run whose
+  forced refresh after a `401` gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their
+  exact names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run

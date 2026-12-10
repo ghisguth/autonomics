@@ -612,6 +612,80 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		rows.ShouldBe([["failed", true], ["skipped", true]]);
 	}
 
+	[Theory]
+	[InlineData("RateLimited")]
+	[InlineData("Blocked")]
+	public async Task RefreshRateLimitAtOpenShouldCoolDownAsync(string reason)
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectUnavailable(reason);
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromMinutes(1));
+
+		// Act
+		var second = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		harness.Time.Advance(TimeSpan.FromMinutes(30));
+		harness.Garmin.OpenResult = null;
+		var later = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Failed);
+		first.Error.ShouldBe($"{reason} at refresh");
+		var skipped = second.ShouldBeOfType<SyncSkipped>().Run;
+		skipped.Status.ShouldBe(SyncRunStatus.Skipped);
+		skipped.Error.ShouldBe("CoolingDown");
+		harness.Garmin.OpenCalls.ShouldBe(2);
+		later.Status.ShouldBe(SyncRunStatus.Succeeded);
+	}
+
+	[Theory]
+	[InlineData("RateLimited")]
+	[InlineData("Blocked")]
+	public async Task RefreshBlockMidRunShouldCoolDownAsync(string reason)
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.RefreshOnUnauthorized = new GarminAccessUnavailable(reason);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Unauthorized, null) : null;
+		var first = await harness.RunAsync();
+		var requests = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromMinutes(1));
+
+		// Act
+		var second = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Failed);
+		first.Error.ShouldBe($"{reason} at refresh");
+		harness.Garmin.Session.Requests[requests - 1].ShouldBe(HrvToday);
+		var skipped = second.ShouldBeOfType<SyncSkipped>().Run;
+		skipped.Error.ShouldBe("CoolingDown");
+		harness.Garmin.OpenCalls.ShouldBe(1);
+		harness.Garmin.Session.Requests.Count.ShouldBe(requests);
+	}
+
+	[Fact]
+	public async Task RefreshUnavailableForAnotherReasonShouldNotCoolDownAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.RefreshOnUnauthorized = new GarminAccessUnavailable("TokenRefreshTransient");
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Unauthorized, null) : null;
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromMinutes(1));
+		harness.Garmin.Session.Stopped = null;
+		harness.Garmin.Session.Daily = (_, _) => null;
+
+		// Act
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Error.ShouldBe("Unauthorized at hrv 2026-12-09");
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		harness.Garmin.OpenCalls.ShouldBe(2);
+	}
+
 	[Fact]
 	public async Task SecondStartShouldReturnTheRunningRunAsync()
 	{

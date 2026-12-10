@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Autonomics.Garmin.Auth;
 using Autonomics.Garmin.Connect;
 
 namespace Autonomics.ComponentTests;
@@ -34,6 +35,9 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 
 	/// <summary>Gets or sets what happens when a request arrives (its text is the argument), for tests that hold or cancel a run.</summary>
 	public Func<string, CancellationToken, Task>? BeforeRequest { get; set; }
+
+	/// <summary>Gets or sets the answer of the forced refresh after a scripted 401: the stop carries it, as the real session's does. Null stops the session as a 401 that one refresh did not cure.</summary>
+	public GarminAccess? RefreshOnUnauthorized { get; set; }
 
 	public FakeGarminConnectClient Client { get; } = client;
 
@@ -108,11 +112,11 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 	{
 		if (result is GarminFetchFailed<string> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Unauthorized } failed)
 		{
-			Stopped = new GarminConnectStop(failed.Failure, null);
+			Stopped = new GarminConnectStop(failed.Failure, failed.Failure == GarminFetchFailure.Unauthorized ? RefreshOnUnauthorized : null);
 		}
 		else if (result is GarminFetchFailed<byte[]> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Unauthorized } failedDownload)
 		{
-			Stopped = new GarminConnectStop(failedDownload.Failure, null);
+			Stopped = new GarminConnectStop(failedDownload.Failure, failedDownload.Failure == GarminFetchFailure.Unauthorized ? RefreshOnUnauthorized : null);
 		}
 
 		return result;

@@ -133,7 +133,12 @@ internal sealed class SyncRunner
 	{
 		Fail(failure.ToString(), step, detail);
 		_outages = failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport ? _outages + 1 : 0;
-		if (_session.Stopped is not null || _outages >= _maxOutages)
+		if (_session.Stopped is { } stopped)
+		{
+			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization.
+			_state.Stop = RefreshStop.KindOf(stopped.Refresh) is { } kind ? new SyncFailure(kind, RefreshStop.Step, detail, null) : _state.Failures[^1];
+		}
+		else if (_outages >= _maxOutages)
 		{
 			_state.Stop = _state.Failures[^1];
 		}
