@@ -1796,3 +1796,16 @@ tasks:
     correct ANALYTICS.md §4''s claim. Changing a default rule changes stored settings only for a fresh app_settings row:
     say in the report whether the user''s saved rules need the same edit.'
   batch: B001
+- id: M1.35
+  milestone: M1
+  title: 'HR zone profiles can be corrected: insert before the oldest, replace a profile, then reprocess activities'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: Holistic review 2026-12-10. SettingsStore.cs:79 accepts only a profile strictly after the newest (409 otherwise)
+    and there is no update or delete route, so a first profile dated today leaves all earlier activities without zones
+    for good, and a mistyped max HR valid from 2017 can never be corrected; the only escape is a later profile, which
+    leaves bad history. Allow inserting a profile before the oldest and replacing an existing one (same valid_from), each
+    followed by an activities reprocess for the affected dates (or a prompt to run it); keep history visible in Settings.
+    Wire and API.md change; SPA Settings form gets edit; db-sync/seed round trip still holds (M1.19).
