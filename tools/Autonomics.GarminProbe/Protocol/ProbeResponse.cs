@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -89,6 +88,9 @@ internal sealed partial class ProbeResponse : IDisposable
 	[GeneratedRegex("^[A-Z_]{1,40}$")]
 	private static partial Regex ResultPattern();
 
+	[GeneratedRegex("^[A-Za-z0-9 .,:!?()_-]{1,60}$")]
+	private static partial Regex TitleSafePattern();
+
 	[GeneratedRegex("<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
 	private static partial Regex TitlePattern();
 
@@ -131,12 +133,8 @@ internal sealed partial class ProbeResponse : IDisposable
 			return null;
 		}
 
-		var builder = new StringBuilder();
-		foreach (var c in match.Groups[1].Value.Trim())
-		{
-			builder.Append(c is >= ' ' and <= '~' ? c : '?');
-		}
-
-		return builder.Length > 60 ? builder.ToString(0, 60) : builder.ToString();
+		// Free text from a challenge page could carry anything (even an e-mail address): only a plain phrase is printed.
+		var title = match.Groups[1].Value.Trim();
+		return TitleSafePattern().IsMatch(title) ? title : "other";
 	}
 }

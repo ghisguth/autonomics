@@ -112,11 +112,49 @@ public sealed class ProbeRunnerTests
 	}
 
 	[Fact]
-	public async Task RefreshShouldStopAtARejectedApiCallAsync()
+	public async Task RefreshShouldStillRefreshWhenTheStoredAccessTokenIsRejectedAsync()
 	{
 		// Arrange
 		using var stub = new StubHandler();
 		stub.Enqueue(ApiUrl, 401, "{}");
+		stub.Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{NewAccessToken}\"}}");
+		stub.Enqueue(ApiUrl, 200, "{}");
+		var path = WriteTokenFile($"{{\"di_token\":\"{AccessToken}\",\"di_refresh_token\":\"{RefreshToken}\",\"di_client_id\":\"{ClientId}\"}}");
+
+		// Act
+		var (exit, output) = await RunAsync(["refresh", path], new FakeTerminal(true, "yes"), stub);
+
+		// Assert
+		exit.ShouldBe(0);
+		output.ShouldContain("step=api-get status=401");
+		output.ShouldContain("verdict=GO at=api-get");
+		stub.Requests.Count.ShouldBe(3);
+	}
+
+	[Fact]
+	public async Task RefreshShouldReportARejectedRefreshAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(ApiUrl, 401, "{}");
+		stub.Enqueue(TokenUrl, 401, "{}");
+		var path = WriteTokenFile($"{{\"di_token\":\"{AccessToken}\",\"di_refresh_token\":\"{RefreshToken}\",\"di_client_id\":\"{ClientId}\"}}");
+
+		// Act
+		var (exit, output) = await RunAsync(["refresh", path], new FakeTerminal(true, "yes"), stub);
+
+		// Assert
+		exit.ShouldBe(1);
+		stub.Requests.Count.ShouldBe(2);
+		output.ShouldContain("verdict=REJECTED at=di-refresh");
+	}
+
+	[Fact]
+	public async Task RefreshShouldStopWhenTheApiCallIsBlockedAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(ApiUrl, 403, "<html></html>", "text/html");
 		var path = WriteTokenFile($"{{\"di_token\":\"{AccessToken}\",\"di_refresh_token\":\"{RefreshToken}\",\"di_client_id\":\"{ClientId}\"}}");
 
 		// Act
@@ -125,7 +163,22 @@ public sealed class ProbeRunnerTests
 		// Assert
 		exit.ShouldBe(1);
 		stub.Requests.Count.ShouldBe(1);
-		output.ShouldContain("verdict=REJECTED at=api-get");
+		output.ShouldContain("verdict=BLOCKED at=api-get");
+	}
+
+	[Fact]
+	public async Task ATitleWithAnEmailShouldNeverBePrintedAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(LoginUrl, 403, $"<html><title>Account {Email} locked</title></html>", "text/html");
+
+		// Act
+		var (_, output) = await RunAsync(["login"], new FakeTerminal(true, "yes", Email, Password), stub);
+
+		// Assert
+		output.ShouldContain("title='other'");
+		output.ShouldNotContain(Email);
 	}
 
 	[Fact]

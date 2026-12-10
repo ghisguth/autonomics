@@ -147,20 +147,23 @@ public sealed class ProbeRunner
 			return (VerdictOf(exchange.Step.Outcome), exchange.Step.Step);
 		}
 
-		return await ApiAndRefreshAsync(client, exchange.Tokens, evidence, cancellationToken).ConfigureAwait(false);
+		return await ApiAndRefreshAsync(client, exchange.Tokens, evidence, tolerateExpiredAccess: false, cancellationToken).ConfigureAwait(false);
 	}
 
 	private Task<(string Verdict, string At)> RefreshModeAsync(HttpClient client, TokenSet tokens, EvidenceBlock evidence, CancellationToken cancellationToken)
 	{
-		return ApiAndRefreshAsync(client, tokens, evidence, cancellationToken);
+		return ApiAndRefreshAsync(client, tokens, evidence, tolerateExpiredAccess: true, cancellationToken);
 	}
 
-	private async Task<(string Verdict, string At)> ApiAndRefreshAsync(HttpClient client, TokenSet tokens, EvidenceBlock evidence, CancellationToken cancellationToken)
+	private async Task<(string Verdict, string At)> ApiAndRefreshAsync(HttpClient client, TokenSet tokens, EvidenceBlock evidence, bool tolerateExpiredAccess, CancellationToken cancellationToken)
 	{
 		var api = new ConnectCheck(client, _time);
 		var first = await api.GetSocialProfileAsync(tokens, cancellationToken).ConfigureAwait(false);
 		evidence.AddStep(first);
-		if (first.Outcome != StepOutcome.Success)
+
+		// A stored access token is usually expired (garminconnect refreshes on a 401), so in refresh mode a rejected first call is evidence, not the end.
+		var expired = tolerateExpiredAccess && first.Outcome == StepOutcome.Rejected;
+		if (first.Outcome != StepOutcome.Success && !expired)
 		{
 			return (VerdictOf(first.Outcome), first.Step);
 		}
