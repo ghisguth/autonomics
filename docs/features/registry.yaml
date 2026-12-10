@@ -789,11 +789,13 @@ tasks:
   title: Full reprocess from raw tables and FIT blobs
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.3, M1.4, M1.6, M1.7]
   notes: F-206. POST /api/reprocess rebuilds every projection to identical rows (a test compares before/after). [2026-12-09
     depends] added M1.7; removed -
   batch: B001
+  startedAt: 2026-12-10T08:06-08:00
+  brief: docs/features/briefs/M2.10.md
 - id: M2.11
   milestone: M2
   title: 'Live verification on prodserver: a week of scheduled syncs, expiry and re-auth'
