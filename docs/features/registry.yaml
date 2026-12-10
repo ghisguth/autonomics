@@ -1065,6 +1065,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T20:08-08:00
   brief: docs/features/briefs/M2.12.md
+  rejections: {work: 1}
 - id: M2.13
   milestone: M2
   title: 'MockGarmin: SSO login, MFA and DI-OAuth2 token exchange and refresh'
