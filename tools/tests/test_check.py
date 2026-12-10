@@ -789,6 +789,7 @@ class TreeSnapshotTest(CtxCase):
 
         self.assertEqual(names(self.findings(touch)), ["tree-unchanged"] * 2)
 
+
 class TestsChangedTest(CtxCase):
     def test_bootstrap_notes_and_full_fails(self):
         self.write("src/Autonomics/A.cs", "class A {}\n")
@@ -1000,7 +1001,6 @@ class ResourceLockTest(unittest.TestCase):
             self.assertIn("tests", proc.stderr)
 
 
-
 def read_repo(rel):
     """Text of a file in the checkout under test ('' when it is missing)."""
     path = os.path.join(ROOT, rel)
@@ -1015,7 +1015,8 @@ def harness_files():
     found = []
     for top in (".claude/skills", ".claude/agents", ".agents/agents", ".omp"):
         for base, _, names in os.walk(os.path.join(ROOT, top)):
-            found += [os.path.relpath(os.path.join(base, n), ROOT) for n in sorted(names) if n.endswith((".md", ".yml"))]
+            found += [os.path.relpath(os.path.join(base, n), ROOT) for n in sorted(names)
+                      if n.endswith((".md", ".yml"))]
     return found
 
 
