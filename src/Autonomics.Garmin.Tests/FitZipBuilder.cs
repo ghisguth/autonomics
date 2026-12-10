@@ -1,8 +1,6 @@
 using System.IO.Compression;
-using System.Runtime.CompilerServices;
 using System.Text;
 
-using Autonomics.Garmin.Fit;
 using Autonomics.Models;
 
 using Dynastream.Fit;
@@ -13,9 +11,6 @@ namespace Autonomics.Garmin.Tests;
 internal static class FitZipBuilder
 {
 	private const uint StartSeconds = 1_000_000_000;
-
-	// The SDK fills its static message-template dictionary lazily without a lock: the encoder here must not race a decode in a parallel test class, so both wait for the one warm-up in the reader's static constructor.
-	static FitZipBuilder() => RuntimeHelpers.RunClassConstructor(typeof(FitReader).TypeHandle);
 
 	/// <summary>The profile of the M1.2 round example.</summary>
 	public static HrZoneProfileDto RoundProfile { get; } = new()
