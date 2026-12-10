@@ -101,35 +101,43 @@ return, so an expired session never turns into repeated logins (which is how an 
 
 ## 3. What is fetched
 Daily endpoints (one call per day each; stored per `(date, endpoint)` in `garmin_daily_raw`), with the Connect API
-paths `garminconnect` 0.3.3 uses where they resolve statically; the rest are read from its source in the M2 brief:
+paths `garminconnect` 0.3.3 requests. `{u}` is the display name (from `socialProfile`), `{d}` a `yyyy-MM-dd` date:
 
-| Endpoint key | `garminconnect` method | Connect path |
+| Endpoint key | `garminconnect` method | Connect request |
 | :-- | :-- | :-- |
-| `summary` | `get_user_summary` | `/usersummary-service/usersummary/daily` |
-| `sleep` | `get_sleep_data` | `/wellness-service/wellness/dailySleepData` |
-| `heart_rate` | `get_heart_rates` | `/wellness-service/wellness/dailyHeartRate` |
-| `steps` | `get_steps_data` | (resolve in brief) |
-| `training_status` | `get_training_status` | `/metrics-service/metrics/trainingstatus/aggregated` |
-| `stress` | `get_all_day_stress` | `/wellness-service/wellness/dailyStress` |
-| `body_battery` | `get_body_battery` | `/wellness-service/wellness/bodyBattery/reports/daily` |
-| `blood_pressure` | `get_blood_pressure` | (resolve in brief) |
-| `hydration` | `get_hydration_data` | `/usersummary-service/usersummary/hydration/daily` |
-| `respiration` | `get_respiration_data` | `/wellness-service/wellness/daily/respiration` |
-| `spo2` | `get_spo2_data` | `/wellness-service/wellness/daily/spo2` |
-| `hrv` | `get_hrv_data` | `/hrv-service/hrv` |
-| `training_readiness` | `get_training_readiness` | `/metrics-service/metrics/trainingreadiness` |
-| `max_metrics` | `get_max_metrics` | `/metrics-service/metrics/maxmet/daily` |
-| `floors` | `get_floors` | `/wellness-service/wellness/floorsChartData/daily` |
-| `weigh_ins` | `get_daily_weigh_ins` | `/weight-service` (+ daily path, resolve in brief) |
-| `intensity_minutes` | `get_intensity_minutes_data` | (resolve in brief) |
-| `stats_and_body` | `get_stats_and_body` | composite of `get_stats` + `get_body_composition` |
-| `rhr_day` | `get_rhr_day` | `/userstats-service/wellness/daily` |
-| `fitnessage` | `get_fitnessage_data` | (resolve in brief) |
+| `summary` | `get_user_summary` | `/usersummary-service/usersummary/daily/{u}?calendarDate={d}` |
+| `sleep` | `get_sleep_data` | `/wellness-service/wellness/dailySleepData/{u}?date={d}&nonSleepBufferMinutes=60` |
+| `heart_rate` | `get_heart_rates` | `/wellness-service/wellness/dailyHeartRate/{u}?date={d}` |
+| `steps` | `get_steps_data` | `/wellness-service/wellness/dailySummaryChart/{u}?date={d}` |
+| `training_status` | `get_training_status` | `/metrics-service/metrics/trainingstatus/aggregated/{d}` |
+| `stress` | `get_all_day_stress` | `/wellness-service/wellness/dailyStress/{d}` |
+| `body_battery` | `get_body_battery` | `/wellness-service/wellness/bodyBattery/reports/daily?startDate={d}&endDate={d}` |
+| `blood_pressure` | `get_blood_pressure` | `/bloodpressure-service/bloodpressure/range/{d}/{d}?includeAll=true` |
+| `hydration` | `get_hydration_data` | `/usersummary-service/usersummary/hydration/daily/{d}` |
+| `respiration` | `get_respiration_data` | `/wellness-service/wellness/daily/respiration/{d}` |
+| `spo2` | `get_spo2_data` | `/wellness-service/wellness/daily/spo2/{d}` |
+| `hrv` | `get_hrv_data` | `/hrv-service/hrv/{d}` |
+| `training_readiness` | `get_training_readiness` | `/metrics-service/metrics/trainingreadiness/{d}` |
+| `max_metrics` | `get_max_metrics` | `/metrics-service/metrics/maxmet/daily/{d}/{d}` |
+| `floors` | `get_floors` | `/wellness-service/wellness/floorsChartData/daily/{d}` |
+| `weigh_ins` | `get_daily_weigh_ins` | `/weight-service/weight/dayview/{d}?includeAll=true` |
+| `intensity_minutes` | `get_intensity_minutes_data` | `/wellness-service/wellness/daily/im/{d}` |
+| `stats_and_body` | `get_stats_and_body` | the `summary` request plus `/weight-service/weight/dateRange?startDate={d}&endDate={d}` |
+| `rhr_day` | `get_rhr_day` | `/userstats-service/wellness/daily/{u}?fromDate={d}&untilDate={d}&metricId=60` |
+| `fitnessage` | `get_fitnessage_data` | `/fitnessage-service/fitnessage/{d}` |
 
-Activities: the activity list (paged by 100, newest first) → `garmin_activity_raw.meta`; the ORIGINAL download (a zip
-holding the `.fit`) → `activity_fit_blobs`. Profile payloads → `garmin_profile_raw`: `user_profile`
-(`/userprofile-service/userprofile/user-settings`), `devices` (`/device-service/deviceregistration/devices`),
-`personal_records` (`/personalrecord-service/personalrecord/prs`), `gear`.
+`stats_and_body` is not a Connect path of its own: the client merges the summary with `totalAverage` of the weight
+`dateRange` answer.
+
+Activities: the activity list (`/activitylist-service/activities/search/activities?start={n}&limit={n}`, paged by 100,
+newest first, at most 1000 per call) → `garmin_activity_raw.meta`; the ORIGINAL download
+(`/download-service/files/activity/{id}`, a zip holding the `.fit`) → `activity_fit_blobs`. Profile payloads →
+`garmin_profile_raw`: `user_profile` (`/userprofile-service/userprofile/user-settings`), `devices`
+(`/device-service/deviceregistration/devices`), `personal_records`
+(`/personalrecord-service/personalrecord/prs/{u}`) and `gear`
+(`/gear-service/gear/filterGear?userProfilePk={n}`; the mock serves an empty list, there is no sample).
+The display name `{u}` and the profile id `{n}` come from `/userprofile-service/socialProfile` (`displayName`,
+`profileId`).
 
 ## 4. Sync behaviour
 - **Schedule** (CronJobs, `timeZone: America/Los_Angeles`): `30 5,6,7 * * *` (morning cluster: last night's sleep,
@@ -156,7 +164,23 @@ a bad zip or a failed integrity check throw `FitDecodeException`. The rules are 
 
 ## 6. Mock server (`tools/Autonomics.MockGarmin`)
 A small ASP.NET app that plays Garmin for development, component tests and the in-cluster end-to-end run: SSO login
-(success, wrong password, MFA required, MFA wrong), the DI token endpoint (issue, refresh, refresh failure), every
-daily endpoint and the activity list/download, served from scrubbed samples under `resources/samples/`. Failure modes
-are switchable per request (`X-Mock-Scenario` header or an admin route) so tests can force `401`, `429` or an expired
-refresh. The local deployment points `Garmin:BaseUrls` at the mock; production points at Garmin.
+(success, wrong password, MFA required, MFA wrong) and the DI token endpoint (issue, refresh, refresh failure) arrive
+with M2.13. It already serves every Connect path of §3 from the scrubbed samples under `resources/samples/garmin/`
+(linked into its build output; `MockGarmin:SamplesPath` overrides). A daily route answers the sample for any valid date
+(a top-level `calendarDate` is set to the requested date, a range route uses its start date); a missing or malformed
+date, or a range that ends before it starts, is `400`. The activity list is built from the `*_meta.json` samples, newest
+`startTimeGMT` first.
+
+Every Connect route needs `Authorization: Bearer <token>`; anything else is `401`. `/health` and `/mock/**` need no
+token and are never intercepted by a scenario. Failure modes are switched through admin routes (the deployed
+app cannot add a header to its own Garmin calls):
+
+| Route | Effect |
+| :-- | :-- |
+| `MockGarmin:AccessToken` (config) | a token accepted from startup |
+| `POST /mock/tokens` `{"accessToken", "expiresAt"?}` | accept a token, optionally until `expiresAt` (`TimeProvider`) |
+| `DELETE /mock/tokens/{token}` | revoke a token |
+| `POST /mock/scenarios` `{"pathPrefix", "status", "retryAfterSeconds"?, "times"?}` | the next `times` (default 1) requests under `pathPrefix` answer `status` (with `Retry-After`), before the token check |
+| `DELETE /mock/scenarios` | clear every scenario |
+
+The local deployment points `Garmin:BaseUrls` at the mock; production points at Garmin.
