@@ -63,3 +63,18 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     (console output, harness agents, skills), Autonomics ports it and lists every deviation with a reason. A
     rule-by-rule audit of the harness port restored dropped rules (targeted tests per commit, stop every process,
     measured byte-identical claims, the Antigravity timeout rule, the falsifier worktree cleanup, two brief traps).
+
+## Lanes (2026-12-09, arg-process)
+27. **Up to two lanes: rebase inside `make land`, never merge commits** (user, 2026-12-09). Two tasks may be in flight
+    when `caps.lanes` is 2. This amends #10 to "one writer per tree". Only the main checkout writes the registry
+    (under a lock, through one workflow root) and runs `make land`, `make check-task` and `make end-task`, one task at
+    a time. A lane implements in its own worktree up to the falsifier stamp. `merge --no-ff` was rejected: the
+    history check forbids merges, and every stamp check diffs against HEAD, so the other lane's files would read as
+    "changed since the stamp". `make land` rebases the lane's own unlanded branch, then fast-forwards main. It
+    re-stamps without a new round only when the lane's patch-id is unchanged and the code main brought in is disjoint
+    from the brief's Scope. Otherwise the falsifier runs one more round. `make check-task` on main gates the combined
+    code. The M0.19 "flaked under concurrency" premise was wrong: the causes were a log line and a random trace id
+    (M0.19, M0.20). M4.7 is settled the same day: `make order` follows `batches.tasks` among ready tasks, because the
+    orchestrator, `make next` and `batch-add --next` already do. The rows are M4.7 and M4.9 (M3 exit,
+    `milestone-exit`) in B001, then M4.10–M4.12 (L1–L3, backlog for B002), then a pilot whose task pair is chosen by
+    rule.
