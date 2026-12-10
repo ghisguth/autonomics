@@ -2222,14 +2222,14 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M1.42]
   notes: 'External review of M1.37 and M1.39, verified by the architect 2026-12-10. (1) SyncNowButton.tsx:49 and FitIndexUpload.tsx:50
     keep max-w-56 truncate below sm, so on a phone the message drops onto its own full-width line (max-sm:basis-full)
     but is still cut at 224 px: use sm:max-w-56 sm:truncate, as ExportMenu does. (2) format/labels.ts:52 tests ''status
     in hrvStatusTones'', which also matches prototype keys (constructor, toString): use Object.hasOwn, the same for the
     other tone maps. (3) StatusChip.tsx:8 neutral chips are bg-surface-muted with no border and vanish on the zebra rows:
     add border border-hairline to neutral. (4) A vitest that formatShortAge clamps a future timestamp to 0 (the Math.max
-    branch has no test). Red tests first where a behaviour changes.'
+    branch has no test). Red tests first where a behaviour changes. [2026-12-10 depends] added M1.42; removed -'
   batch: B001
 - id: M1.47
   milestone: M1
