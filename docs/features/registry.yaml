@@ -893,12 +893,14 @@ tasks:
   title: 'Seeder: db-sync and seed carry app_settings and hr_zone_profiles'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.2]
   notes: 'Local Postgres is an emptyDir: a re-initialised database gets its HR-zone profile back from data/ like every
     other row, not from a manual POST. [2026-12-09 note] Raw-table seed precedence (source=sync never overwritten) is
     M1.22, not this task; DATA-MODEL.md §6 wording for settings stays here (brief Done-when).'
   batch: B001
+  startedAt: 2026-12-09T16:20-08:00
+  brief: docs/features/briefs/M1.19.md
 - id: M1.20
   milestone: M1
   title: 'SPA Settings: HR zone profile history and append form, run-classification rules editor'
