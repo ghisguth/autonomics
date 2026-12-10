@@ -1113,7 +1113,7 @@ tasks:
   title: 'POC parity: wellness and body daily sections'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.18, M1.21]
   notes: '[2026-12-09 depends] added M1.18, M1.21; removed - [2026-12-09 note] External review 2026-12-09, verified against
     tools/poc_parity.py: M1.18 already reports an unmatched run as a presence difference (compare_date, pair_by_date)
@@ -1121,6 +1121,8 @@ tasks:
     a missing week, :236). The M1.23 brief adds that case to tools/tests/test_poc_parity.py: an api run on a date the
     report lacks prints a runs <date> presence line, unexplained, exit 1.'
   batch: B001
+  startedAt: 2026-12-09T19:19-08:00
+  brief: docs/features/briefs/M1.23.md
 - id: M1.24
   milestone: M1
   title: 'Charts: VO2 max as points on an adaptive y axis; the unit once per axis, never cropped'
