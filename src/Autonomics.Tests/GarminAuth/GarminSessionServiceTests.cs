@@ -40,6 +40,12 @@ public sealed class GarminSessionServiceTests
 		NoEmail,
 	}
 
+	public static TheoryData<GarminLoginResult> RefusedLoginResults => [
+		new GarminLoginFailed(GarminAuthFailure.InvalidCredentials, RejectedStep),
+		new GarminLoginFailed(GarminAuthFailure.RateLimited, RejectedStep),
+		new GarminLoginMfaRequired("challenge", Start.AddMinutes(5)),
+	];
+
 	[Theory]
 	[InlineData(Scenario.LoginConnected, "Connected", true, null)]
 	[InlineData(Scenario.LoginMfaRequired, "MfaPending", false, null)]
@@ -176,6 +182,49 @@ public sealed class GarminSessionServiceTests
 		refresh1.ShouldBe("refresh-1");
 	}
 
+	[Theory]
+	[MemberData(nameof(RefusedLoginResults))]
+	public async Task ALoginWhileConnectedShouldBeRefusedWithoutTouchingTheRowAsync(GarminLoginResult result)
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+		var seeded = fixture.Snapshot();
+		fixture.Client.LoginResult = result;
+		var token = TestContext.Current.CancellationToken;
+
+		// Act
+		var outcome = await fixture.Service.LoginAsync(PasswordSentinel, token);
+		fixture.Time.Advance(TimeSpan.FromMinutes(5));
+		var state = await fixture.Service.GetStateAsync(token);
+
+		// Assert
+		outcome.ShouldBe(new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.AlreadyConnected));
+		state.Status.ShouldBe(GarminAuthStatus.Connected);
+		fixture.Client.LoginCalls.ShouldBe(0);
+		fixture.Store.Writes.ShouldBe(0);
+		fixture.Snapshot().ShouldBe(seeded);
+	}
+
+	[Fact]
+	public async Task AnMfaVerifyWhileConnectedShouldBeRefusedWithoutTouchingTheRowAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
+		var seeded = fixture.Snapshot();
+		fixture.Client.VerifyResult = new GarminLoginFailed(GarminAuthFailure.MfaExpired, RejectedStep);
+
+		// Act
+		var outcome = await fixture.Service.VerifyMfaAsync(ChallengeSentinel, CodeSentinel, TestContext.Current.CancellationToken);
+
+		// Assert
+		outcome.ShouldBe(new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.AlreadyConnected));
+		fixture.Client.VerifyCalls.ShouldBe(0);
+		fixture.Store.Writes.ShouldBe(0);
+		fixture.Snapshot().ShouldBe(seeded);
+	}
+
 	[Fact]
 	public async Task UnreadableTokensShouldExpireAsync()
 	{
@@ -230,6 +279,7 @@ public sealed class GarminSessionServiceTests
 		fixture.Store.FailNextWrite = true;
 		var token = TestContext.Current.CancellationToken;
 		(await fixture.Service.GetAccessAsync(token)).ShouldBe(new GarminAccessUnavailable("TokenSaveFailed"));
+		fixture.Store.Row.ShouldNotBeNull().Status = "Expired";
 		fixture.Client.LoginResult = new GarminLoginConnected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
 
 		// Act
@@ -510,6 +560,12 @@ public sealed class GarminSessionServiceTests
 				AccessExpiresAt = expires,
 				UpdatedAt = Start,
 			};
+		}
+
+		public string Snapshot()
+		{
+			var row = Store.Row.ShouldNotBeNull();
+			return $"{row.Status}|{row.AccessToken}|{row.RefreshToken}|{row.ClientId}|{row.AccessExpiresAt:O}|{row.LastError}|{row.UpdatedAt:O}";
 		}
 
 		public void SeedRow(string status, DateTimeOffset updatedAt) => Store.Row = new GarminAuthStateEntity { Status = status, UpdatedAt = updatedAt };

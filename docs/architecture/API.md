@@ -50,6 +50,7 @@ fixed title per kind and no `detail`:
 | Connected | `200` `status: connected` | none |
 | MfaPending | `200` `status: mfaPending`, `challengeId`, `challengeExpiresAt` | none |
 | NotConfigured (no e-mail; Garmin is not contacted) | `409` | `not-configured` |
+| AlreadyConnected (the session is Connected; Garmin is not contacted and nothing is written) | `409` | `already-connected` |
 | InvalidCredentials, MfaRejected | `422` | `invalid-credentials`, `mfa-rejected` |
 | MfaExpired (unknown, used or expired challenge) | `410` | `mfa-expired` |
 | RateLimited | `429` | `rate-limited` |

@@ -68,6 +68,7 @@ public sealed class GarminWireTests
 	[InlineData(GarminAuthFailure.Blocked, 502, "blocked")]
 	[InlineData(GarminAuthFailure.Rejected, 502, "rejected")]
 	[InlineData(GarminAuthFailure.Unexpected, 502, "unexpected")]
+	[InlineData(GarminAuthFailure.AlreadyConnected, 409, "already-connected")]
 	public void EveryFailureShouldMapToItsStatusCodeAndType(GarminAuthFailure failure, int statusCode, string suffix)
 	{
 		// Arrange / Act

@@ -23,4 +23,7 @@ public enum GarminAuthFailure
 
 	/// <summary>A reply this code does not know: non-JSON, a 200 without tokens, a transport error.</summary>
 	Unexpected,
+
+	/// <summary>The session is Connected; the request was refused and Garmin was not contacted. The client never returns it and it is never stored.</summary>
+	AlreadyConnected,
 }

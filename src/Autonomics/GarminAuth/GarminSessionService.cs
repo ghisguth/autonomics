@@ -158,6 +158,13 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
+			// Only a Connected result may replace a Connected row; any other attempt would wipe the one valid token set.
+			var current = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
+			if (current is not null && ParseStatus(current.Status) == GarminAuthStatus.Connected)
+			{
+				return new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.AlreadyConnected);
+			}
+
 			var result = await call(email, cancellationToken).ConfigureAwait(false);
 
 			// A newer session replaces the unsaved rotation, which must never overwrite it later.

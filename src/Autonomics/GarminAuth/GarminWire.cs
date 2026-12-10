@@ -42,6 +42,7 @@ internal static class GarminWire
 		GarminAuthFailure.RateLimited => new GarminProblem(StatusCodes.Status429TooManyRequests, TypePrefix + "rate-limited", "Garmin is rate limiting logins."),
 		GarminAuthFailure.Blocked => new GarminProblem(StatusCodes.Status502BadGateway, TypePrefix + "blocked", "Garmin blocked the login request."),
 		GarminAuthFailure.Rejected => new GarminProblem(StatusCodes.Status502BadGateway, TypePrefix + "rejected", "Garmin refused the DI-OAuth2 token exchange."),
+		GarminAuthFailure.AlreadyConnected => new GarminProblem(StatusCodes.Status409Conflict, TypePrefix + "already-connected", "Garmin is already connected."),
 		GarminAuthFailure.Unexpected => new GarminProblem(StatusCodes.Status502BadGateway, TypePrefix + "unexpected", "Garmin answered in a way this app does not understand."),
 		_ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "Unknown Garmin auth failure."),
 	};
