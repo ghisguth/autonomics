@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
@@ -237,7 +237,7 @@ describe("SettingsPage", () => {
 	});
 
 	it("appends a percentMax profile with null floors, then refreshes and resets the form", async () => {
-		const { client, user } = await open();
+		const { user } = await open();
 		await screen.findByRole("table");
 
 		await user.type(screen.getByLabelText("Valid from"), "2026-12-01");
@@ -258,7 +258,7 @@ describe("SettingsPage", () => {
 			z5Floor: null,
 			note: null,
 		});
-		expect(client.getQueryState(["settings", "hr-zones"])?.isInvalidated).toBe(false);
+		await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter((call) => String(call[0]).endsWith("/settings/hr-zones") && call[1]?.method === undefined)).toHaveLength(2));
 		expect(screen.getByLabelText("Max HR (bpm)")).toHaveValue(null);
 		expect(puts()).toHaveLength(0);
 	});
