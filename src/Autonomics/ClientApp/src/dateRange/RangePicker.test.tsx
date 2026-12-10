@@ -36,6 +36,16 @@ describe("RangePicker and useDateRange", () => {
 		expect(screen.getByLabelText("To")).toHaveAttribute("max", "2026-12-09");
 	});
 
+	it("wraps below sm with h-11 touch targets and keeps the single row from sm up", () => {
+		renderPicker("/runs?range=30d");
+
+		const group = screen.getByRole("group", { name: "Range" });
+		expect(group).toHaveClass("w-full", "flex-wrap", "sm:w-auto", "sm:flex-nowrap");
+		for (const control of [screen.getByRole("combobox", { name: "Date range" }), screen.getByLabelText("From"), screen.getByLabelText("To")]) {
+			expect(control).toHaveClass("h-11", "sm:h-9");
+		}
+	});
+
 	it("pushes a preset into the URL", async () => {
 		renderPicker("/runs?range=30d&tab=a");
 

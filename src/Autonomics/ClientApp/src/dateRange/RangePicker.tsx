@@ -3,7 +3,7 @@ import { RANGE_PRESETS, todayIn, withCustomRange, withPreset, type DateRange, ty
 import { useDateRange } from "./useDateRange";
 
 const CUSTOM = "custom";
-const control = "border-hairline-strong bg-surface text-primary h-9 rounded-md border px-2 text-sm";
+const control = "border-hairline-strong bg-surface text-primary h-11 sm:h-9 rounded-md border px-2 text-sm";
 
 interface RangePickerViewProps {
 	range: DateRange;
@@ -16,10 +16,10 @@ interface RangePickerViewProps {
 /** The range control: a preset select and the two dates (the API's `from=` and `to=`). */
 export function RangePickerView({ range, today, onPreset, onDates }: RangePickerViewProps) {
 	return (
-		<div role="group" aria-label="Range" className="flex items-center gap-2 py-1">
+		<div role="group" aria-label="Range" className="flex w-full flex-wrap items-center gap-2 py-1 sm:w-auto sm:flex-nowrap">
 			<select
 				aria-label="Date range"
-				className={control}
+				className={`${control} w-full sm:w-auto`}
 				value={range.preset === null ? CUSTOM : String(range.preset)}
 				onChange={(event) => {
 					if (event.target.value !== CUSTOM) {
@@ -37,7 +37,7 @@ export function RangePickerView({ range, today, onPreset, onDates }: RangePicker
 			<input
 				type="date"
 				aria-label="From"
-				className={`${control} tabular-nums`}
+				className={`${control} min-w-0 flex-1 tabular-nums sm:flex-none`}
 				value={range.from}
 				max={today}
 				onChange={(event) => {
@@ -50,7 +50,7 @@ export function RangePickerView({ range, today, onPreset, onDates }: RangePicker
 			<input
 				type="date"
 				aria-label="To"
-				className={`${control} tabular-nums`}
+				className={`${control} min-w-0 flex-1 tabular-nums sm:flex-none`}
 				value={range.to}
 				max={today}
 				onChange={(event) => {

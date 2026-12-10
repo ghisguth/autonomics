@@ -26,8 +26,8 @@ export function AppShell() {
 					<ThemeToggle />
 				</div>
 				<ReauthBanner />
-				<div className="mx-auto flex max-w-6xl items-center gap-4 px-4">
-					<nav aria-label="Views" className="flex min-w-0 flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:flex-nowrap">
+					<nav aria-label="Views" className="flex w-full min-w-0 flex-none [scrollbar-width:none] gap-1 overflow-x-auto sm:flex-1 [&::-webkit-scrollbar]:hidden">
 						{routes.map((route) => (
 							<NavLink
 								key={route.path}
