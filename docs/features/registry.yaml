@@ -1765,7 +1765,7 @@ tasks:
     the tokens'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. (1) GarminSessionService login path (:158-180) writes MfaPending
     or Failed with null tokens whatever the current status, so a login attempt while Connected (stale tab, a LAN request;
@@ -1782,6 +1782,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T09:16-08:00
   brief: docs/features/briefs/M2.21.md
+  doneAt: 2026-12-10T09:37-08:00
+  report: docs/features/reports/M2.21.md
+  commits: [a76180cc, '68438787', 75367f7b, 45ac0771]
+  falsifierGoSha: 45ac0771
 - id: M1.31
   milestone: M1
   title: db-seed never reverts newer app_settings with an older settings file
