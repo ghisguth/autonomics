@@ -1380,3 +1380,22 @@ tasks:
     header, test_arg.py fixtures). No behaviour change at lanes 1 (golden registry diff of a start -> end cycle). Red
     proofs: drop the root redirect (a worktree sees its own registry), remove the flock (two concurrent rejects lose a
     count). Depends on M0.23: tree_snapshot must ignore inert files or lane workflow files dirty main during check-task.'
+- id: M4.11
+  milestone: M4
+  title: 'Lanes L2: lane worktrees from start-task, make land (rebase, re-stamp rule, ff-only), landing mutex'
+  tier: T2
+  kind: process
+  status: backlog
+  depends_on: [M4.10]
+  notes: 'Plan: DECISIONS 27. check.brief_scope: backticked tokens on the Touch: lines of ## Scope up to Do not touch:/Reuse:;
+    a path has / or an extension; trailing / is a prefix; :line and § suffixes cut. Implicit shared files: Directory.Packages.props,
+    Autonomics.slnx, wireContract.json, src/Autonomics/ClientApp/src/api/types.ts, Makefile, AGENTS.md. Soft overlap (INFO):
+    docs/architecture/*.md. Hard overlap refuses start-task at lanes>1; empty Touch refuses lane mode. start-task at lanes>1:
+    worktree lane/<ID> at /tmp/autonomics/<checkout>/lanes/<ID>, lane arg/base, symlinked .venv and node_modules (refused
+    if Scope names package.json, package-lock.json, pyproject.toml), prints LANE= and R=<main run dir>. arg.py land (make
+    land): refuse while <main arg>/landing names another task, if main is dirty or lane commits touch inert paths; log
+    the wait in runs/<ID>/lanes.log; rebase lane onto main (abort and refuse on conflict); move lane base; re-stamp only
+    if patch-id(old_base..old_stamp) == patch-id(new_base..HEAD) AND code main brought in is disjoint from the Scope,
+    else exit 3 NEW ROUND; ff-only main; copy falsifier-go and base. end-task, block, fail, cancel clear landing; end-task
+    removes the worktree and merged branch. arg.py cap / make set-cap. tests resource in resource-lock.sh, check-task
+    under it. next and order show lane rows.'
