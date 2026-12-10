@@ -1219,7 +1219,7 @@ tasks:
   title: 'Charts: VO2 max as points on an adaptive y axis; the unit once per axis, never cropped'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found by the user 2026-12-09 on /wellness (VO2 and ACWR): TimeSeriesChart.tsx:59 appends " ml/kg/min" to every
     tick in a 48 px axis, so ticks read "/kg/min"; Measured is a bar series, so the axis starts at 0 and a 49-53 range
@@ -1228,6 +1228,10 @@ tasks:
   startedAt: 2026-12-09T19:47-08:00
   brief: docs/features/briefs/M1.24.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T19:59-08:00
+  report: docs/features/reports/M1.24.md
+  commits: [70d5797d, bdf97287, 6b18ae87, 87363b01]
+  falsifierGoSha: cfa1c0de
 - id: M2.14
   milestone: M2
   title: Record the Garmin login spike result and the auth decision (GARMIN.md 1.1)
