@@ -1372,7 +1372,7 @@ tasks:
   title: 'Lanes L1: one workflow root, registry writes under a lock, caps.inProgress renamed lanes'
   tier: T2
   kind: process
-  status: backlog
+  status: ready
   depends_on: [M4.7, M0.23]
   notes: 'Plan: arg-process 2026-12-09, DECISIONS 27. check.workflow_root (main worktree, first entry of git worktree
     list --porcelain); registry, briefs, reports, runs and batches resolve against it from any worktree; arg.py save and
