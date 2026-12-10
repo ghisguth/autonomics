@@ -74,7 +74,7 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 	{
 		id: "load",
 		label: "Load balance",
-		charts: [{ title: "Training load", unit: "load", series: [bar("loadAerobicLow", "Aerobic low", 1), bar("loadAerobicHigh", "Aerobic high", 2), bar("loadAnaerobic", "Anaerobic", 3)] }],
+		charts: [{ title: "Training load", unit: "load", series: [line("loadAerobicLow", "Aerobic low", 1), line("loadAerobicHigh", "Aerobic high", 2), line("loadAnaerobic", "Anaerobic", 3)] }],
 		columns: [
 			{ key: "loadAerobicLow", header: "Aerobic low (load)", format: decimal },
 			{ key: "loadAerobicHigh", header: "Aerobic high (load)", format: decimal },

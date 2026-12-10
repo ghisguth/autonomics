@@ -59,4 +59,10 @@ describe("BodyView", () => {
 
 		expect(onFamilyChange).toHaveBeenCalledWith("tape");
 	});
+
+	it("stacks the charts one per row at the page width", () => {
+		const { container } = renderView();
+
+		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
+	});
 });

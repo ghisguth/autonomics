@@ -124,7 +124,7 @@ function WellnessBody({ family, data, rows, onlyWithData, onOnlyWithDataChange }
 	return (
 		<>
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid gap-4">
 				{family.charts.map((chart) => (
 					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, data.days)} />
 				))}

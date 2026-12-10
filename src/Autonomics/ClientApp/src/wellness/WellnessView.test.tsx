@@ -100,4 +100,10 @@ describe("WellnessView", () => {
 		expect(screen.getByText("No data in this range", { selector: "p" })).toBeInTheDocument();
 		expect(screen.queryByRole("table", { name: "VO2 phases" })).not.toBeInTheDocument();
 	});
+
+	it("stacks the charts one per row at the page width", () => {
+		const { container } = renderView("sleep");
+
+		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
+	});
 });
