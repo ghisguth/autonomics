@@ -1624,3 +1624,14 @@ tasks:
     card, which never scrolls vertically, so headers never stick; give the card max-h-[70vh] overflow-auto so the header
     sticks inside it, or drop the claim.'
   batch: B001
+- id: M3.6
+  milestone: M3
+  title: 'Visual baselines V1: Playwright harness in a pinned container, frozen clock, fixture API, make visual / visual-accept,
+    first page'
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Design 2026-12-10 from a study of LetUsCook''s visual testing (tools/visual/capture.py, docs/features/visual-testing.md)
+    and the user''s model: mocked data, the SPA hooked to the mocks, time frozen, no real API or database, desktop and
+    mobile screenshots compared with committed baselines, one command to accept. Brief docs/features/briefs/<this ID>.md.'
