@@ -245,7 +245,9 @@ internal sealed class SyncService : ISyncService, IDisposable
 			case GarminConnectFailed failed:
 				// Only the failure decides: the step's own outcome field is not trusted.
 				state.Requests = failed.Step is null ? 0 : 1;
-				var failure = new SyncFailure(failed.Failure.ToString(), "open", failed.Step, null);
+
+				// A refresh the opening 401 forced and Garmin rate-limited or blocked is that rate limit or block, as it is mid-run.
+				var failure = RefreshStop.KindOf(failed.Refresh) is { } refreshKind ? new SyncFailure(refreshKind, RefreshStop.Step, failed.Step, null) : new SyncFailure(failed.Failure.ToString(), "open", failed.Step, null);
 				state.Failures.Add(failure);
 				SyncLog.StepFailed(_logger, failure.Step, failure.Kind, failed.Step?.Status ?? 0, failed.Step?.Body.ToString() ?? "none", failed.Step?.Result ?? "-", failed.Step?.ElapsedMs ?? 0, "-");
 				outcome.Fail($"{failure.Kind} at {failure.Step}");

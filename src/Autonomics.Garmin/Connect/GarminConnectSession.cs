@@ -53,7 +53,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 		using var exchange = await ExecuteAsync(SocialProfileStep, GarminConnectRoutes.SocialProfile, JsonAccept, binary: false, cancellationToken).ConfigureAwait(false);
 		if (exchange.Failure is { } failure)
 		{
-			return new GarminConnectFailed(failure, exchange.FailureStep);
+			return new GarminConnectFailed(failure, exchange.FailureStep, Stopped?.Refresh);
 		}
 
 		var response = exchange.Response!;

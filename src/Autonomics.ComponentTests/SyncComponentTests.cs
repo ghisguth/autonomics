@@ -705,6 +705,43 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("RateLimited")]
 	[InlineData("Blocked")]
+	public async Task RefreshBlockAtOpenAfterAnUnauthorizedProfileShouldCoolDownAsync(string reason)
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.Unauthorized, null, new GarminAccessUnavailable(reason));
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromMinutes(1));
+
+		// Act
+		var second = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Failed);
+		first.Error.ShouldBe($"{reason} at refresh");
+		var skipped = second.ShouldBeOfType<SyncSkipped>().Run;
+		skipped.Error.ShouldBe("CoolingDown");
+		harness.Garmin.OpenCalls.ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task RefreshUnavailableForAnotherReasonAtOpenShouldStayUnauthorizedAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.Unauthorized, null, new GarminAccessUnavailable("TokenRefreshTransient"));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("Unauthorized at open");
+	}
+
+	[Theory]
+	[InlineData("RateLimited")]
+	[InlineData("Blocked")]
 	public async Task RefreshBlockMidRunShouldCoolDownAsync(string reason)
 	{
 		// Arrange

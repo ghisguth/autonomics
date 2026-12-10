@@ -725,6 +725,29 @@ public sealed class GarminConnectClientTests
 		stub.Requests[2].Headers["Authorization"].ShouldBe("Bearer token-2");
 	}
 
+	[Theory]
+	[InlineData("RateLimited")]
+	[InlineData("Blocked")]
+	[InlineData("TokenRefreshTransient")]
+	public async Task AnUnauthorizedSocialProfileWhoseRefreshIsUnavailableShouldCarryTheAnswerAsync(string reason)
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(SocialProfileUrl, 401, "{}");
+		var answer = new GarminAccessUnavailable(reason);
+		var access = GrantingSession();
+		access.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(answer);
+		using var client = NewClient(stub, access);
+
+		// Act
+		var open = await client.OpenAsync(TestContext.Current.CancellationToken);
+
+		// Assert
+		var failed = open.ShouldBeOfType<GarminConnectFailed>();
+		failed.Failure.ShouldBe(GarminFetchFailure.Unauthorized);
+		failed.Refresh.ShouldBe(answer);
+	}
+
 	[Fact]
 	public async Task AnUnauthorizedSocialProfileThatCannotBeRefreshedShouldFailTheOpenAsync()
 	{
