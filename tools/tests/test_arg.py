@@ -1452,12 +1452,14 @@ class CapTest(ArgCase):
         self.assertEqual(self.reg()["caps"]["lanes"], 2)
         self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
         self.ok("cap", "batchTasks", "6")
+        self.assertIn("workflow: caps.lanes 2 -> 3", self.ok("cap", "lanes", "3"))
+        self.assertEqual(self.reg()["caps"]["lanes"], 3)
         self.write("src/x.cs", "class X {}\n")
         work = self.commit("workflow: a process task's own commit", "src/x.cs")
         self.assertEqual(arg.task_commits(self.repo, start), [work[:8]])
 
     def test_cap_refusals(self):
-        self.assertIn("1 or 2", self.refused("cap", "lanes", "3"))
+        self.assertIn("1 to 3", self.refused("cap", "lanes", "4"))
         self.assertIn("at least 1", self.refused("cap", "groupMax", "0"))
         self.assertIn("already 1", self.refused("cap", "lanes", "1"))
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
@@ -1471,13 +1473,58 @@ class CapTest(ArgCase):
         self.commit("docs: two running")
         self.assertIn("in progress", self.refused("cap", "lanes", "1"))
 
-    def test_lint_refuses_more_than_two_lanes(self):
+    def test_lint_takes_three_lanes_and_refuses_more(self):
         reg = self.reg()
         reg["caps"]["lanes"] = 3
-        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual((code, out.count("caps.lanes")), (0, 0), out)
+        reg["caps"]["lanes"] = 4
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
         code, out, _ = self.run_arg("check")
         self.assertEqual(code, 1)
-        self.assertIn("caps.lanes is 3", out)
+        self.assertIn("caps.lanes is 4: 1 to 3", out)
+
+
+class ThreeLaneTest(LanesCase):
+    """caps.lanes 3: three lane worktrees at once, every pair of scopes disjoint."""
+
+    def setUp(self):
+        super().setUp()
+        self.ok("cap", "lanes", "3")
+
+    def steps(self):
+        """(step, lane, id) rows of make order; a lane row under a step carries the step number above it."""
+        rows, step = [], None
+        for number, lane, tid in re.findall(r"^ *(\d+)?\.? +lane (\d)  \S+ +(M\d\.\d)",
+                                            self.ok("--no-color", "order"), re.MULTILINE):
+            step = number or step
+            rows.append((step, lane, tid))
+        return rows
+
+    def test_order_fills_three_lanes_with_disjoint_scopes(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.brief("M0.4", "src/c/")
+        self.brief("M0.5", "src/b/")
+        self.assertEqual(self.steps()[:3], [("1", "1", "M0.2"), ("1", "2", "M0.4"), ("1", "3", "M0.5")])
+
+    def test_order_keeps_an_overlap_out_of_the_step_even_with_a_free_lane(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.brief("M0.4", "src/a/x.cs")
+        self.brief("M0.5", "src/b/")
+        rows = self.steps()
+        self.assertEqual([tid for step, _, tid in rows if step == "1"], ["M0.2", "M0.5"])
+        self.assertIn("M0.4", [tid for step, _, tid in rows if step == "2"])
+
+    def test_three_lanes_start_and_a_fourth_unit_is_refused(self):
+        out = self.started("M0.2,M0.4,M0.5", (("src/a/",), ("src/c/",), ("src/b/",)))
+        for unit, printed in zip(("M0.2", "M0.4", "M0.5"), out, strict=True):
+            self.assertIn("LANE=%s" % self.lane(unit), printed)
+            self.assertTrue(os.path.isdir(self.lane(unit)))
+        self.assertEqual(sorted(arg.in_progress_units(self.reg())), ["M0.2", "M0.4", "M0.5"])
+        self.assertIn("3 units are in progress", self.refused("cap", "lanes", "2"))
 
 
 class LaneReadTest(LanesCase):

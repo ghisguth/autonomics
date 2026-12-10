@@ -158,7 +158,7 @@ start-task: ## Start a task or fix group: checks, in-progress, commit brief + re
 ##  ID=M1.4  (a fix group: ID=M1.7,M1.8)
 	@$(PYTHON) tools/arg.py start '$(ID)'
 
-land: ## Land a lane (caps.lanes 2): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND, fast-forward main
+land: ## Land a lane (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND, fast-forward main
 ##  ID=M1.4
 	@$(PYTHON) tools/arg.py land '$(ID)'
 
@@ -167,7 +167,7 @@ end-task: ## Finish a task or fix group: markers, stamp, report, lint the workfl
 	@$(PYTHON) tools/arg.py end '$(ID)'
 
 set-cap: ## Change a registry cap and commit it (workflow: caps.<name> <old> -> <new>)
-##  LANES=1|2  or  CAP=batchTasks VALUE=6
+##  LANES=1|2|3  or  CAP=batchTasks VALUE=6
 	@$(PYTHON) tools/arg.py cap $(if $(LANES),lanes '$(LANES)','$(CAP)' '$(VALUE)')
 
 start-batch: ## Open a batch from the last review's proposal, or from IDS

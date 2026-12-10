@@ -99,10 +99,10 @@ SCOPE_SECTION = re.compile(r"\s*§.*$")
 SCOPE_LINES = re.compile(r":\d+(?:-\d+)?$")
 FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]+$")
 SHARED_FILES = (PACKAGES, SOLUTION, "Makefile", "AGENTS.md", CLIENT + "/src/api/wireContract.json",
-                CLIENT + "/src/api/types.ts")  # in every lane's scope: two lanes never change them at once
+                CLIENT + "/src/api/types.ts")  # in every lane's scope: no two lanes change them at once
 SHARED_TAILS = ("wireContract.json", "api/types.ts")  # how a brief may name the last two of them
 MANIFESTS = ("package.json", "package-lock.json", "pyproject.toml")  # .venv and node_modules are symlinked into lanes
-SOFT_SCOPE = "docs/architecture/*.md"  # two lanes may both touch these: an overlap is only an INFO note
+SOFT_SCOPE = "docs/architecture/*.md"  # any lanes may touch these: an overlap is only an INFO note
 MAKE_IN_SPAN = re.compile(r"\bmake ([a-z][a-z0-9-]*)")
 MAKE_IN_FENCE = re.compile(r"^\s*(?:\$\s*)?make ([a-z][a-z0-9-]*)")
 MAKE_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_-]*)\s*:(?!=)")
@@ -509,7 +509,7 @@ def is_shared(token):
 
 
 def is_soft(token):
-    """True for a docs/architecture/*.md token: two lanes touching it is an INFO note, not an overlap."""
+    """True for a docs/architecture/*.md token: lanes touching it is an INFO note, not an overlap."""
     return fnmatch.fnmatchcase(token, SOFT_SCOPE)
 
 

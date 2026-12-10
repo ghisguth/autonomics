@@ -21,7 +21,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
-  land ID[,ID]                make land (caps.lanes 2): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
+  land ID[,ID]                make land (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
                               fast-forward main and hold the landing until end-task
   cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
   batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
@@ -80,7 +80,8 @@ PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
           "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "save-brief", "depends", "land",
           "cap")
-LANE_CAPS = (1, 2)
+LANE_CAPS = (1, 2, 3)
+LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
 LANE_LINKS = (".venv", check.CLIENT + "/node_modules")  # linked from the main worktree into a lane, never copied
 LOCKS = {}  # realpath of a registry.lock -> [open file holding the flock, nesting depth] (flock is per open file)
@@ -328,7 +329,7 @@ def lint_state(reg, repo):
     problems = ["caps.%s is missing" % c for c in CAPS if c not in reg["caps"]]
     units = in_progress_units(reg)
     if reg["caps"].get("lanes") is not None and reg["caps"]["lanes"] not in LANE_CAPS:
-        problems.append("caps.lanes is %s: 1 or 2" % reg["caps"]["lanes"])
+        problems.append("caps.lanes is %s: %s" % (reg["caps"]["lanes"], LANE_RANGE))
     if reg["caps"].get("lanes") is not None and len(units) > cap(reg, "lanes"):
         problems.append("%d tasks in progress (cap %d): %s" % (len(units), cap(reg, "lanes"),
                                                                ", ".join(sorted(units))))
@@ -788,7 +789,7 @@ def stuck_row(reg, task):
 
 
 def scope_clasher(repo):
-    """clash(a, b) for plan_order at caps.lanes 2: both briefs name a Scope and the scopes overlap (a task without a
+    """clash(a, b) for plan_order at caps.lanes > 1: both briefs name a Scope and the scopes overlap (a task without a
     brief yet pairs with anything; start-task refuses it later if it must)."""
     scopes = {}
 
@@ -1043,7 +1044,7 @@ def lane_stage(repo, ids, tier):
 
 
 def lane_rows(repo, reg, batch):
-    """At caps.lanes 2: a row per lane: the unit in it, its stage and worktree; a free lane gets the next ready task
+    """At caps.lanes > 1: a row per lane: the unit in it, its stage and worktree; a free lane gets the next ready task
     of the batch whose scope does not clash."""
     rows = {t["id"]: t for t in reg["tasks"]}
     units = sorted(in_progress_units(reg), key=lambda u: id_key(check.split_ids(u)[0]))
@@ -1073,7 +1074,7 @@ def implement_state(repo, tasks, tier, in_lane):
 
 
 def task_stages(repo, batch, tasks, in_lane=False):
-    """The stages of one task or fix group of the open batch, ready for printing; in a lane (caps.lanes 2) LAND sits
+    """The stages of one task or fix group of the open batch, ready for printing; in a lane (caps.lanes > 1) LAND sits
     between IMPLEMENT and CHECK-TASK."""
     ids = ",".join(t["id"] for t in tasks)
     first = tasks[0]
@@ -1307,11 +1308,11 @@ def cmd_reject(repo, args):
     return 0
 
 
-# ---------------------------------------------------------------- lanes (caps.lanes 2, DECISIONS.md #27)
+# ---------------------------------------------------------------- lanes (caps.lanes 2 or 3, DECISIONS.md #27 and #29)
 
 
 def lanes_on(reg):
-    """True when two tasks may run at once, each in its own lane worktree."""
+    """True when more than one task may run at once, each in its own lane worktree."""
     return cap(reg, "lanes") > 1
 
 
@@ -1351,7 +1352,7 @@ def scope_clash(mine, theirs):
 
 
 def lane_problems(repo, reg, ids):
-    """(problems, info notes) of starting a unit in a lane beside the units in progress (caps.lanes 2)."""
+    """(problems, info notes) of starting a unit in a lane beside the units in progress (caps.lanes > 1)."""
     unit, scope = ",".join(ids), unit_scope(repo, ids)
     problems = [] if scope else ["%s: the brief's ## Scope names no file on its Touch: line (a lane needs one)" % unit]
     problems += ["%s: Scope names %s; .venv and node_modules are symlinked into lanes, so a manifest change runs "
@@ -1453,7 +1454,7 @@ def land_problems(repo, tasks, lane):
     dirty = check.dirty_paths(repo)
     problems += ["main has uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5])] if dirty else []
     if not os.path.isdir(lane):
-        return problems + ["no lane worktree at %s (make start-task makes it at caps.lanes 2)" % lane]
+        return problems + ["no lane worktree at %s (make start-task makes it at caps.lanes > 1)" % lane]
     dirty = check.dirty_paths(lane)
     problems += ["the lane has uncommitted work: %s" % ", ".join(dirty[:5])] if dirty else []
     base = check.read_arg(lane, "base")
@@ -1561,7 +1562,7 @@ def cmd_cap(repo, args):
     old, value = reg["caps"].get(args.name), args.value
     problems = [] if value >= 1 else ["caps.%s must be at least 1" % args.name]
     if args.name == "lanes" and value not in LANE_CAPS:
-        problems.append("caps.lanes is 1 or 2")
+        problems.append("caps.lanes is %s" % LANE_RANGE)
     units = in_progress_units(reg)
     if args.name == "lanes" and value < len(units):
         problems.append("%d units are in progress: %s" % (len(units), ", ".join(sorted(units))))
