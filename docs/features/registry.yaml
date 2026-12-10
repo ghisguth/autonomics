@@ -921,7 +921,7 @@ tasks:
   title: 'Wellness and body read APIs: GET /api/wellness, GET /api/body, VO2 max trend phases'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.1, M1.3, M1.4]
   notes: 'F-110 (backend half). API.md §6: GET /api/wellness?from=&to=&metrics= (daily series from daily_wellness for
     the chart families and daily tables) and GET /api/body?from=&to= (every timestamped scale and tape reading from body_measurements).
@@ -933,6 +933,10 @@ tasks:
   startedAt: 2026-12-09T16:44-08:00
   brief: docs/features/briefs/M1.21.md
   rejections: {tests: 1}
+  doneAt: 2026-12-09T17:09-08:00
+  report: docs/features/reports/M1.21.md
+  commits: [3fee9274, dd8e7b3e, 249d6399, 0ac06aeb, 986a362b, e345e796]
+  falsifierGoSha: c38fe13b
 - id: M2.12
   milestone: M2
   title: 'MockGarmin: Connect daily endpoints, activity list, FIT downloads and scriptable failures'
