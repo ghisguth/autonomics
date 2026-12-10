@@ -1251,7 +1251,7 @@ tasks:
   title: 'make order and make next ignore the batch run order: open milestone first, then most unblocking'
   tier: T1
   kind: process
-  status: ready
+  status: done
   depends_on: []
   notes: 'Found 2026-12-09: registry.yaml says batch tasks are "in run order", but plan_order (tools/arg.py:616-640) sorts
     ready tasks by milestone rank, then unblocking weight, then registry row order; batches.tasks is never read. Effect:
@@ -1266,6 +1266,11 @@ tasks:
     from 7040122, rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha is c84f4fe5, the tip on which
     make check-task over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
+  startedAt: 2026-12-10T07:50-08:00
+  doneAt: 2026-12-10T08:48-08:00
+  report: docs/features/reports/M4.7.md
+  commits: [28130ba3, c84f4fe5]
+  falsifierGoSha: c84f4fe5
 - id: M0.20
   milestone: M0
   title: 'Flaky BodyMeasurements upload test: ShouldNotContain("abc") matches the random trace id'
@@ -1474,7 +1479,7 @@ tasks:
   title: 'Lanes L1: one workflow root, registry writes under a lock, caps.inProgress renamed lanes'
   tier: T2
   kind: process
-  status: ready
+  status: done
   depends_on: [M4.7, M0.23]
   notes: 'Plan: arg-process 2026-12-09, DECISIONS 27. check.workflow_root (main worktree, first entry of git worktree
     list --porcelain); registry, briefs, reports, runs and batches resolve against it from any worktree; arg.py save and
@@ -1486,12 +1491,18 @@ tasks:
     rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha is c84f4fe5, the tip on which make check-task
     over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
+  startedAt: 2026-12-10T07:54-08:00
+  brief: docs/features/briefs/M4.10.md
+  doneAt: 2026-12-10T08:07-08:00
+  report: docs/features/reports/M4.10.md
+  commits: [77610d77, 8e78de89]
+  falsifierGoSha: c84f4fe5
 - id: M4.11
   milestone: M4
   title: 'Lanes L2: lane worktrees from start-task, make land (rebase, re-stamp rule, ff-only), landing mutex'
   tier: T2
   kind: process
-  status: ready
+  status: done
   depends_on: [M4.10]
   notes: 'Plan: DECISIONS 27. check.brief_scope: backticked tokens on the Touch: lines of ## Scope up to Do not touch:/Reuse:;
     a path has / or an extension; trailing / is a prefix; :line and § suffixes cut. Implicit shared files: Directory.Packages.props,
@@ -1508,12 +1519,18 @@ tasks:
     user''s instruction (lane worktree from 7040122, rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha
     is c84f4fe5, the tip on which make check-task over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
+  startedAt: 2026-12-10T08:08-08:00
+  brief: docs/features/briefs/M4.11.md
+  doneAt: 2026-12-10T08:24-08:00
+  report: docs/features/reports/M4.11.md
+  commits: [c4e0d953, cf5492e1, 6ab43c69]
+  falsifierGoSha: c84f4fe5
 - id: M4.12
   milestone: M4
   title: 'Lanes L3: arg-orchestrate runs two lanes; implement and falsify skills and agents in lane mode'
   tier: T2
   kind: process
-  status: ready
+  status: done
   depends_on: [M4.11]
   notes: 'Plan: DECISIONS 27. Orchestrator spawns up to caps.lanes implementers in the background, lands them in READY
     order, runs check-task and end-task one at a time in main. Implementers work only in the LANE= path start-task printed,
@@ -1527,6 +1544,12 @@ tasks:
     user''s instruction (lane worktree from 7040122, rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha
     is c84f4fe5, the tip on which make check-task over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
+  startedAt: 2026-12-10T08:25-08:00
+  brief: docs/features/briefs/M4.12.md
+  doneAt: 2026-12-10T08:37-08:00
+  report: docs/features/reports/M4.12.md
+  commits: [afff5eaf, 8db43459, af3a9b73, 1c3eb2d1]
+  falsifierGoSha: c84f4fe5
 - id: M2.17
   milestone: M2
   title: Remove M2.3/M2.5 Garmin analyzer suppressions (CA1034, CA2000, CA1054/CA1056 and CA2000 pragmas)
