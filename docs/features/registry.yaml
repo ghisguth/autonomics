@@ -43,7 +43,8 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
     M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
-    M1.42, M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41]
+    M1.42, M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41,
+    M1.46]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -2214,3 +2215,18 @@ tasks:
     shape, unit tests for the trend, component test for the new field, screenshots at 1280 and 375 in the report (local
     only). Next batch, after M1.38''s one-chart-per-row layout. [2026-12-10 note] User 2026-12-10: next batch, with M1.43
     and M1.44 (chart work) and M3.6-M3.8 (visual baselines).'
+- id: M1.46
+  milestone: M1
+  title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External review of M1.37 and M1.39, verified by the architect 2026-12-10. (1) SyncNowButton.tsx:49 and FitIndexUpload.tsx:50
+    keep max-w-56 truncate below sm, so on a phone the message drops onto its own full-width line (max-sm:basis-full)
+    but is still cut at 224 px: use sm:max-w-56 sm:truncate, as ExportMenu does. (2) format/labels.ts:52 tests ''status
+    in hrvStatusTones'', which also matches prototype keys (constructor, toString): use Object.hasOwn, the same for the
+    other tone maps. (3) StatusChip.tsx:8 neutral chips are bg-surface-muted with no border and vanish on the zebra rows:
+    add border border-hairline to neutral. (4) A vitest that formatShortAge clamps a future timestamp to 0 (the Math.max
+    branch has no test). Red tests first where a behaviour changes.'
+  batch: B001
