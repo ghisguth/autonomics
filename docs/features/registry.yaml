@@ -203,7 +203,7 @@ tasks:
   batch: B001
 - id: M0.11
   milestone: M0
-  title: First production deploy and seed on prodserver
+  title: Production redeploy and verify after B001 (first deploy and seed done by hand 2026-12-09)
   tier: T1
   kind: infra
   status: ready
@@ -217,7 +217,9 @@ tasks:
     (tools/arg.py plan_order), so without them M0.11 came right after M1.5. It waits on every B001 task nothing else waits
     on (M1.15-M1.18, M1.20, M2.8-M2.10, M0.19). Seeding fills only the raw layer: after db-seed (raw rows and, with M1.19,
     settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every projection is built
-    on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24; removed -'
+    on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24; removed - [2026-12-09 retitle]
+    was ''First production deploy and seed on prodserver'': first production deploy, seed and reprocess were done by hand on
+    2026-12-09; the row now covers redeploying the B001 code and verifying it'
   batch: B001
 - id: M1.1
   milestone: M1
