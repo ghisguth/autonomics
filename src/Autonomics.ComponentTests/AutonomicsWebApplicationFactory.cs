@@ -123,6 +123,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<ISyncRunStore>();
 				services.RemoveAll<ISyncService>();
 				services.RemoveAll<ThrottleService>();
+				services.RemoveAll<ExportService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();
 				services.RemoveAll<IProjection>();

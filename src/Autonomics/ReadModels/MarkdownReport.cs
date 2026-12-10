@@ -56,7 +56,7 @@ public static class MarkdownReport
 		Line(output, $"**Generated:** {LocalCalendar.ToLocal(data.GeneratedAt).ToString("yyyy-MM-dd HH:mm zzz", Invariant)} ({LocalCalendar.ZoneId})");
 		Line(output, $"**Version:** {Text(version)}");
 		Line(output);
-		Line(output, "Units: ms, bpm, brpm, kg, cm, km. Paces and splits are m:ss, durations are h:mm. `—` is no data, `BW` is body weight, `*` marks a strength outlier.");
+		Line(output, "Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` no data; `BW` body weight; `*` outlier.");
 		Throttle(output, data);
 		Summary(output, data.Summary);
 		Weekly(output, data.Weekly);
@@ -128,7 +128,7 @@ public static class MarkdownReport
 		Heading(output, "## Weekly Summary");
 		Table(
 			output,
-			["Week (Mon)", "Days", "VO2 Max", "Avg HRV", "Avg RHR", "Avg Sleep", "Avg Readiness", "Run km", "Runs", "Strength", "Swim m", "Total Load"],
+			["Week (Mon)", "Days", "VO2 Max", "Avg HRV", "Avg RHR", "Sleep Total", "Avg Readiness", "Run km", "Runs", "Strength", "Swim m", "Total Load"],
 			weekly.Weeks.Select(w => new[]
 			{
 				Day(w.WeekStart),
@@ -366,7 +366,11 @@ public static class MarkdownReport
 
 	private static void Heading(StringBuilder output, string heading)
 	{
-		Line(output);
+		if (output.Length < 2 || output[^2] != '\n')
+		{
+			Line(output);
+		}
+
 		Line(output, heading);
 		Line(output);
 	}
@@ -393,7 +397,7 @@ public static class MarkdownReport
 
 	private static void Table(StringBuilder output, IReadOnlyList<string> header, IEnumerable<string[]> rows) => Table(output, header, rows.Select(r => (IReadOnlyList<string>)r));
 
-	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict");
+	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Week (Mon)" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict");
 
 	private static void Line(StringBuilder output, string text = "") => output.Append(text).Append('\n');
 
