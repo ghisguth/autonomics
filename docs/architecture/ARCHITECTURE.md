@@ -35,7 +35,7 @@ Garmin integration in [GARMIN.md](GARMIN.md), the calculators in [ANALYTICS.md](
 
 | Project | Kind | Responsibility |
 | :-- | :-- | :-- |
-| `src/Autonomics` | ASP.NET Core app | Composition root: controllers, path base `/autonomics`, `ApiTokenMiddleware`, OpenAPI + Scalar, SPA hosting (`ClientApp/` built into `wwwroot/`), hosted services |
+| `src/Autonomics` | ASP.NET Core app | Composition root: controllers, path base `/autonomics`, `ApiTokenMiddleware`, OpenAPI + Scalar, SPA hosting (`ClientApp/` built into `wwwroot/`; `index.html` is `no-cache`, `assets/` is `immutable`), hosted services |
 | `src/Autonomics.Models` | library | Wire DTOs and enums (the contract with the SPA, locked by `wireContract.json`) |
 | `src/Autonomics.Storage` | library | EF Core contexts (`AutonomicsDbContext`, `BlobDbContext`) over a shared `NpgsqlDataSource`, entities, raw repositories, blob store |
 | `src/Autonomics.Garmin` | library | Garmin SSO/MFA/OAuth client, Connect API client, token lifecycle, FIT scalar extraction (official Garmin FIT SDK) |

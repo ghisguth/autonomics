@@ -12,6 +12,7 @@ using Autonomics.Sync;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -70,7 +71,7 @@ app.Use((context, next) =>
 });
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = SetSpaCacheHeaders });
 app.UseRouting();
 
 app.UseMiddleware<ApiTokenMiddleware>();
@@ -92,9 +93,22 @@ app.MapControllers();
 
 // An unknown API route is a 404 ProblemDetails, never the SPA's index.html (the more specific pattern wins over the SPA fallback).
 app.MapFallback("/api/{**slug}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = SetSpaCacheHeaders });
 
 await app.RunAsync().ConfigureAwait(false);
+
+// index.html is revalidated every time (a 304 keeps it cheap); Vite's content-hashed files under assets/ never change.
+static void SetSpaCacheHeaders(StaticFileResponseContext context)
+{
+	if (string.Equals(context.File.Name, "index.html", StringComparison.OrdinalIgnoreCase))
+	{
+		context.Context.Response.Headers.CacheControl = "no-cache";
+	}
+	else if (context.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+	{
+		context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+	}
+}
 
 static void AddDatabaseHealthChecks(WebApplicationBuilder builder)
 {
