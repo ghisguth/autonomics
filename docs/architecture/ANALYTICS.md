@@ -225,6 +225,7 @@ Three signals, each judged **against the user's own baseline**, computed on read
 | HRV | 7-day average below the 60-day baseline by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`, `POOR`) for ≥ 3 of the last 5 days |
 | Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the last 60 days) |
 | Readiness | 3-day average readiness below the personal floor (20th percentile of 60 days) **and** falling |
+| Short sleep | Non-voting: any night of the last 2 (`shortSleepNights`) with `sleep_s` strictly under 5.0 h (`shortSleepHours`) |
 
 - **Windows** end on the judged day D, inclusive. A day without a `daily_wellness` row, and a null cell, is skipped,
   never read as 0 (a day without a row still gets a verdict while its windows hold data).
@@ -244,18 +245,33 @@ Three signals, each judged **against the user's own baseline**, computed on read
 - **Readiness**: `value` is the mean `readiness_score` over `readinessAverageDays` (3); `previousValue` is the same mean
   ending on D-1; `threshold` is the `readinessFloorPercentile` (20) of the baseline values; fires when the
   value is below the threshold **and** below `previousValue` ("falling"; no `previousValue` is not falling).
+- **Short sleep** (non-voting): inspects `daily_wellness.sleep_s` over the `shortSleepNights` (2, range 1–7) nights
+  D-(n-1)..D, dated by wake-up day. Missing days and null cells are skipped, never read as 0. `nightsInWindow` counts
+  the nights with a value and `shortestSleepS` is their minimum (`null` when none). Fires on strict `<`
+  (`shortestSleepS < shortSleepHours × 3600`, default 5.0 h, range 2–10 h, so 18000 s at 5.0 h is not short). The
+  verdict is `fired` if any night is short, `clear` when every night in the window has a value and none is short, and
+  `noData` when no night is short and at least one night in the window is missing (partial or empty window).
 - **Percentile**: linear between closest ranks, h = (n - 1) × p / 100 (numpy's default). Every comparison is strict.
-- **Condition**: `unknown` (no directive) when fewer than `minimumSignals` (2) signals are not `noData`; else **Red**
+- **Condition**: `unknown` (no directive) when fewer than `minimumSignals` (2) of the three voting signals (HRV, sleep,
+  readiness) are not `noData` — `shortSleep` never counts toward `minimumSignals` and never makes Red; else **Red**
   when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives: Green — "Z4/Z5
-  work cleared, 100% strength volume."; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same
-  working weights." The API returns each signal's value, baseline, threshold and verdict, so the card shows exactly
-  which signal triggered.
+  work cleared, 100% strength volume.", or when `shortSleep` fired, "Threshold and 100% strength cleared; hold
+  intervals (short sleep)."; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working
+  weights." The API returns each voting signal's value, baseline, threshold and verdict plus `shortSleep`, so the card
+  shows exactly which signal triggered.
 
 **Calibration evidence** (from the POC's 2026-08-14 → 2026-11-18 report): average sleep score 57/100 and average
 readiness 25/100 (often 1–30 after normal sessions, because Garmin assigns 40–84 h recovery), while the 7-day HRV
 average moved from 65–75 ms (`BALANCED`) in September to 50–54 ms (`LOW`/`UNBALANCED`) in October–November. Textbook
 cutoffs (sleep < 70, readiness < 50) would read red every day. The backtest target: September stays mostly Green,
 the October autonomic trough turns Red. The historical strip (`/api/throttle/history`) exists to check exactly that.
+
+**Backtest note (Dec 2025 – Dec 2026, readiness floor rejected)**: across a full year, HRV fired on 90 days, sleep on
+25, and readiness on 18, producing 92 Red days of which 90 were HRV alone. The readiness 20th-percentile floor ranged
+from 1 to 25 (median 8.2). The throttle is HRV-led by design (the causal chain is stress → sleep → HRV); a fixed
+readiness floor was tested and rejected because it would add at most 7 Red days a year, mostly the day after a long
+run or intervals, which the training schedule already keeps easy. The readiness rule stays unchanged, and acute sleep
+loss is handled instead by the non-voting `shortSleep` gate on Green days.
 
 ## 9. VO2 max trend (wellness charts)
 `GET /api/wellness` (API.md §6) carries the trend when `vo2Max` is selected: the 28-day rolling mean, its first

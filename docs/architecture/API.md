@@ -122,11 +122,12 @@ Without a database the routes answer `503`.
   bad, reversed or over-3660-day range is `400`). A year before 1900 or after 2200 is `400` too. Both answer `503`
   without a database, are SPA routes (no token), and read `daily_wellness` once and the settings once; the rules and
   their defaults are ANALYTICS.md §8.
-- `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`) and the signals
-  `hrv`, `sleep`, `readiness`. A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`, `baseline`,
-  `threshold` (`null` when not available), `baselineCount` (the values the baseline window held), `previousValue`
-  (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. The history has one entry per calendar day,
-  ascending; a day with nothing to judge is `unknown`, never absent.
+- `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`), the three
+  voting signals `hrv`, `sleep`, `readiness` and the non-voting `shortSleep` (`ThrottleShortSleepDto`: `verdict`,
+  `shortestSleepS`, `nightsInWindow`). A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`,
+  `baseline`, `threshold` (`null` when not available), `baselineCount` (the values the baseline window held),
+  `previousValue` (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. The history has one entry
+  per calendar day, ascending; a day with nothing to judge is `unknown`, never absent.
 
 ### Export contract (exists)
 - `GET /api/export/markdown?from=&to=` takes the required inclusive range of the other read routes and answers `200`
@@ -150,7 +151,8 @@ Without a database the routes answer `503`.
   `baselineDays` outside 7 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
   `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
   outside 1 to `hrvStatusDays`;
-  `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100; `weightMinKg` above
+  `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100; `shortSleepHours` outside 2 to
+  10; `shortSleepNights` outside 1 to 7; `weightMinKg` above
   `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
   maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together,
   an unknown `workoutType` or a null rule.

@@ -72,8 +72,9 @@ Feature ids are stable; the registry tasks that build them name them in their no
 - **F-108 Strength progression** — per routine (Full Body A / B): session tonnage and a per-exercise max-weight matrix
   with outlier-safe deltas (a mis-logged unit does not become "progress").
 - **F-109 Readiness Throttle** — today's Condition Green / Red with its directive (Green: Z4/Z5 cleared, full strength
-  volume; Red: Z1/Z2 only, ~30% fewer working sets at the same weights), the per-signal breakdown (HRV 7d vs. baseline,
-  sleep, readiness), and a historical strip for backtesting thresholds.
+  volume, and after a short night Green holds intervals; Red: Z1/Z2 only, ~30% fewer working sets at the same weights),
+  the per-signal breakdown (HRV 7d vs. baseline, sleep, readiness, short sleep), and a historical strip for backtesting
+  thresholds.
 - **F-110 Wellness and body charts** — VO2/ACWR, load balance, HRV/recovery, sleep architecture, vitals, scale and tape
   progression, each with a filterable daily table.
 - **F-111 App shell** — layout, tokens, status bar (sync status, re-auth banner, FitIndex upload), routing, API client,
