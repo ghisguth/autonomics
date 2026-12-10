@@ -1391,7 +1391,7 @@ tasks:
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: [M2.6]
