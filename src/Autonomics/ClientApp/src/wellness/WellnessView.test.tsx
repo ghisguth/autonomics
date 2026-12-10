@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { wellnessResponse } from "./testFixtures";
+import { emptyDay, wellnessResponse } from "./testFixtures";
 import { WellnessView } from "./WellnessView";
 
 function renderView(family: string, withTrend = true) {
@@ -44,10 +44,10 @@ describe("WellnessView", () => {
 		expect(within(row).getByText("0")).toBeInTheDocument();
 	});
 
-	it("hides a day without any value of the family until the checkbox is cleared", async () => {
+	it("names the hidden days on the checkbox and shows them again when it is cleared", async () => {
 		renderView("sleep");
 		const table = screen.getByRole("table", { name: "Daily wellness" });
-		const box = screen.getByRole("checkbox", { name: "Only days with data" });
+		const box = screen.getByRole("checkbox", { name: "Hide 1 day without data" });
 
 		expect(box).toBeChecked();
 		expect(within(table).queryByText("Wed, Nov 11")).not.toBeInTheDocument();
@@ -55,6 +55,21 @@ describe("WellnessView", () => {
 		await userEvent.setup().click(box);
 
 		expect(within(table).getByText("Wed, Nov 11")).toBeInTheDocument();
+	});
+
+	it("counts several hidden days in the plural", () => {
+		const data = wellnessResponse([]);
+		render(<WellnessView family="sleep" onFamilyChange={() => undefined} data={{ ...data, days: [...data.days, emptyDay("2026-11-13"), emptyDay("2026-11-14")] }} />);
+
+		expect(screen.getByRole("checkbox", { name: "Hide 3 days without data" })).toBeChecked();
+	});
+
+	it("shows no checkbox when every day has data", () => {
+		const data = wellnessResponse([]);
+		render(<WellnessView family="sleep" onFamilyChange={() => undefined} data={{ ...data, days: data.days.filter((day) => day.date !== "2026-11-11") }} />);
+
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+		expect(within(screen.getByRole("table", { name: "Daily wellness" })).getByText("Thu, Nov 12")).toBeInTheDocument();
 	});
 
 	it("decodes the training status and the fitness trend", () => {

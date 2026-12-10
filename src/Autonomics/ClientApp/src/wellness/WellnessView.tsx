@@ -6,7 +6,7 @@ import { FamilyTabs } from "../components/FamilyTabs";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import type { ChartPoint } from "../components/charts/types";
 import { Value } from "../components/Value";
-import { formatDecimal, formatSigned } from "../format/number";
+import { formatDecimal, formatSigned, plural } from "../format/number";
 import { formatLocalDay } from "../format/time";
 import { phaseBands, phaseLabel } from "./phaseBands";
 import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily } from "./wellnessFamilies";
@@ -92,7 +92,9 @@ interface WellnessViewProps {
 export function WellnessView({ family: familyId, onFamilyChange, data, error = null }: WellnessViewProps) {
 	const [onlyWithData, setOnlyWithData] = useState(true);
 	const family = familyFor(familyId);
-	const rows = data === undefined ? [] : onlyWithData ? data.days.filter((day) => family.columns.some((column) => day[column.key] !== null)) : data.days;
+	const withData = data === undefined ? [] : data.days.filter((day) => family.columns.some((column) => day[column.key] !== null));
+	const hiddenCount = data === undefined ? 0 : data.days.length - withData.length;
+	const rows = data === undefined ? [] : onlyWithData ? withData : data.days;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -106,7 +108,7 @@ export function WellnessView({ family: familyId, onFamilyChange, data, error = n
 					<p className="text-muted text-sm">Loading the wellness data…</p>
 				)
 			) : (
-				<WellnessBody family={family} data={data} rows={rows} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
+				<WellnessBody family={family} data={data} rows={rows} hiddenCount={hiddenCount} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
 			)}
 		</div>
 	);
@@ -116,11 +118,13 @@ interface WellnessBodyProps {
 	family: WellnessFamily;
 	data: WellnessResponse;
 	rows: readonly DailyWellnessDto[];
+	/** The days without a value in this family: the checkbox only exists when there are some. */
+	hiddenCount: number;
 	onlyWithData: boolean;
 	onOnlyWithDataChange: (value: boolean) => void;
 }
 
-function WellnessBody({ family, data, rows, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
+function WellnessBody({ family, data, rows, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
 	return (
 		<>
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
@@ -129,10 +133,12 @@ function WellnessBody({ family, data, rows, onlyWithData, onOnlyWithDataChange }
 					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, data.days)} />
 				))}
 			</div>
-			<label className="flex h-11 items-center gap-2 text-sm">
-				<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => onOnlyWithDataChange(event.target.checked)} />
-				Only days with data
-			</label>
+			{hiddenCount > 0 && (
+				<label className="flex h-11 items-center gap-2 text-sm">
+					<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => onOnlyWithDataChange(event.target.checked)} />
+					Hide {plural(hiddenCount, "day", "days")} without data
+				</label>
+			)}
 			<DailyTable label="Daily wellness" columns={dayColumns(family)} rows={rows} rowKey={(day) => day.date} />
 		</>
 	);
