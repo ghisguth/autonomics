@@ -16,7 +16,7 @@ using NpgsqlTypes;
 namespace Autonomics.Seeder.Seeding;
 
 /// <summary>
-/// <c>hr_zone_profiles</c>: insert-only by <c>valid_from</c>, in date order (history is never rewritten). A profile the
+/// <c>hr_zone_profiles</c>: insert-only by <c>valid_from</c> (a profile the API replaced is refused until <c>db-sync</c> rewrites its file). A profile the
 /// database already holds with the same values is unchanged; a file whose date exists with other values refuses the run.
 /// Each file is staged into a copy of the table's constraints, so a broken CHECK names the file, in a dry run too.
 /// </summary>
@@ -41,7 +41,7 @@ internal sealed class HrZoneProfileTable : ISeedTable
 	/// <inheritdoc />
 	public string ClassifySql => SeedSql.Classify(Name, Stage, ["valid_from"], Columns);
 
-	// The profiles are staged in date order and a temporary table scans in insertion order, so ids follow the dates.
+	// Ids follow the order of insertion, not the dates: a profile entered later for an earlier date gets a higher id, and nothing reads the id order.
 
 	/// <inheritdoc />
 	public string MergeSql => $"INSERT INTO {Name} (valid_from, {string.Join(", ", Columns)}) SELECT valid_from, {string.Join(", ", Columns)} FROM {Stage} ON CONFLICT (valid_from) DO NOTHING";
@@ -64,7 +64,7 @@ internal sealed class HrZoneProfileTable : ISeedTable
 		if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
 		{
 			var validFrom = DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture);
-			throw new ArchiveInvalidException($"{layout.Display(layout.HrZoneProfilePath(validFrom))} differs from the profile the database holds for that date; a profile is never rewritten.");
+			throw new ArchiveInvalidException($"{layout.Display(layout.HrZoneProfilePath(validFrom))} differs from the profile the database holds for that date; the database was corrected after this archive was written, so run make db-sync first.");
 		}
 	}
 

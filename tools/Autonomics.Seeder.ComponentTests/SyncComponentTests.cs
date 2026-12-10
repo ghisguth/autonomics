@@ -82,6 +82,36 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SyncThenSeedAfterAReplacedProfileShouldLeaveItUnchangedAsync()
+	{
+		// Arrange: a database seeded from the archive, then a profile replaced in place (the API's PUT is an UPDATE keeping the id).
+		_archive.WithValidContent().WithSettings();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		(await SyncAsync("sync", main, _archive.Root)).ExitCode.ShouldBe(0);
+		await using (var source = NpgsqlDataSource.Create(main))
+		{
+			await using var command = source.CreateCommand("UPDATE hr_zone_profiles SET max_hr_bpm = 191, note = 'corrected' WHERE valid_from = '2026-01-01'");
+			await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+		}
+
+		// Act: the stale archive refuses, db-sync rewrites the file, db-seed then finds nothing to do.
+		var stale = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		var sync = await SyncAsync("sync", main, _archive.Root);
+		var seed = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+
+		// Assert
+		stale.ExitCode.ShouldBe(1, stale.Output);
+		stale.Output.ShouldContain("settings/hr_zone_profiles/2026-01-01.json");
+		stale.Output.ShouldContain("make db-sync");
+		stale.Output.ShouldContain("Nothing was written.");
+		sync.ExitCode.ShouldBe(0, sync.Output);
+		sync.Row("hr_zone_profiles").ShouldBe([2, 1, 1]);
+		seed.ExitCode.ShouldBe(0, seed.Output);
+		seed.Row("hr_zone_profiles").ShouldBe([2, 0, 0, 0, 2, 2]);
+	}
+
+	[Fact]
 	public async Task SyncShouldWriteTheCanonicalJsonFormatAsync()
 	{
 		// Arrange

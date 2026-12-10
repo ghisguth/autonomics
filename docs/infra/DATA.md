@@ -123,3 +123,7 @@ prints `Rows | Written | Unchanged`, then `Wrote N file(s) from M tables.`; `DRY
 nothing and ends with `Nothing was written.`. A row whose file would not seed back (a negative activity id) refuses the
 run (exit 1, nothing written, the rows listed by id). The first sync after `make data-import` rewrites the POC-formatted
 JSON into canonical form; `make data-export` then skips those files as parsed-equal.
+A profile replaced through `PUT /api/settings/hr-zones/{valid_from}` makes the archive file stale: `make db-seed`
+refuses that file (exit 1, nothing written, the message says to run `make db-sync` first), and `make db-sync` rewrites
+it from the database, after which `make db-seed` prints it as Unchanged. `hr_zone_profiles` has no `updated_at`, so
+seeding never decides which side is newer.
