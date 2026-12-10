@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
     M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
-    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40]
+    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -2054,4 +2054,20 @@ tasks:
     so it hides nothing and looks broken. Fix: count the empty days in the range; show the checkbox only when count >
     0, labelled ''Hide 3 days without data'' (plural helper format/number.ts); default stays on. Vitest: hidden at count
     0, label carries the count, toggling restores the rows.'
+  batch: B001
+- id: M1.41
+  milestone: M1
+  title: Body empty range names the last reading and offers the FitIndex upload
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect, UX review 2026-12-10 (user Q9: ''prod Body data is empty''). Verified: prod /api/body holds 754 readings
+    (752 scale, 2 tape) from 2019-03-10 to 2026-11-10, the date of the last FitIndex export seeded; ''Last 30 days'' (Nov
+    11-Dec 10) is empty, so Body shows ''No data in this range''. FitIndex never reaches Garmin, so new readings come
+    only from a newer export (upload button in the header, or data/fitindex + make db-seed). Fix: when the range is empty
+    but the latest-reading query is not, BodyView says ''No readings in this range. Last reading Tue, Nov 10'' with a
+    ''Show it'' link (range ending that day) and the upload action. Needs the latest reading date: reuse GET /api/fitindex/uploads
+    or /api/body with no range if one exists, else a small read (check API.md first; no new endpoint if an existing one
+    answers). Vitest for the message and link.'
   batch: B001
