@@ -1643,3 +1643,12 @@ tasks:
   status: ready
   depends_on: [M3.6]
   notes: Builds on M3.6's harness. Brief docs/features/briefs/M3.7.md.
+- id: M3.8
+  milestone: M3
+  title: 'Visual baselines V3: gates and workflow (check-task when the SPA changed, check-batch always, changed baselines
+    listed in the report and judged by the falsifier)'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: [M3.7]
+  notes: 'Workflow change: run through /arg-process (Opus, plan mode) from this brief. Brief docs/features/briefs/M3.8.md.'
