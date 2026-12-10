@@ -140,10 +140,10 @@ internal sealed class SyncService : ISyncService, IDisposable
 			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window));
 		}
 
-		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, ResumeFrom(state, window));
+		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null);
 	}
 
-	// The oldest planned day without one successful daily call: the next full window starts there (docs/architecture/GARMIN.md section 4).
+	// The oldest planned day without one successful daily call: the next full window starts there (docs/architecture/GARMIN.md section 4). Only a partial run can have one: a succeeded run had no failed call.
 	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window)
 	{
 		for (var day = window.From; day <= window.To; day = day.AddDays(1))
