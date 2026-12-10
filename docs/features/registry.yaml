@@ -558,7 +558,7 @@ tasks:
   title: 'Garmin login spike: plain-HTTP C# login vs a login sidecar'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: [M0.2]
   notes: 'GARMIN.md: garminconnect 0.3.3 logs in through five strategies, two with browser TLS fingerprints .NET cannot
     fake. The spike is run ONCE by the user against the real service (agents never call Garmin); the outcome decides M2.3''s
@@ -571,6 +571,10 @@ tasks:
   startedAt: 2026-12-09T19:42-08:00
   brief: docs/features/briefs/M2.1.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T19:47-08:00
+  report: docs/features/reports/M2.1.md
+  commits: [00f0e42e, 1743a812, f49fd6b7]
+  falsifierGoSha: f49fd6b7
 - id: M2.2
   milestone: M2
   title: 'MockGarmin: SSO, OAuth, MFA, Connect endpoints and FIT downloads'
