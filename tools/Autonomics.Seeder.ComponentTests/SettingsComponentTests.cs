@@ -43,7 +43,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		((string)settings[2]!).ShouldContain("82.50");
 		((DateTime)settings[3]!).ShouldBe(new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc).AddTicks(1_234_560));
 		var profiles = await QueryAsync(connection, "select valid_from::text, max_hr_bpm, resting_hr_bpm, z1_floor, z5_floor, method, note from hr_zone_profiles order by id");
-		profiles.Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]} {r[4]} {r[5]} {r[6] ?? "<null>"}").ShouldBe(["2026-01-01 190 50 100 175 percent_max <null>", "2026-06-01 188 52 100 175 hrr invented note"]);
+		profiles.Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]} {r[4]} {r[5]} {(r[6] is DBNull ? "<null>" : r[6])}").ShouldBe(["2026-01-01 190 50 100 175 percent_max <null>", "2026-06-01 188 52 100 175 hrr invented note"]);
 		again.ExitCode.ShouldBe(0, again.Output);
 		again.Row("app_settings").ShouldBe([1, 0, 0, 1, 1]);
 		again.Row("hr_zone_profiles").ShouldBe([2, 0, 0, 2, 2]);

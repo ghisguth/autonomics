@@ -37,7 +37,7 @@ public static class SeederHostBuilderFactory
 
 		builder.Services.AddSingleton<ISeederCommand>(sp => new SeedCommand(
 			"seed",
-			[new DailyPayloadTable(), new ActivityTable(), new ProfilePayloadTable(), new FitIndexTable()],
+			[new DailyPayloadTable(), new ActivityTable(), new ProfilePayloadTable(), new FitIndexTable(), new AppSettingsTable(), new HrZoneProfileTable()],
 			sp.GetRequiredService<IRichConsole>(),
 			sp.GetRequiredService<IOptions<SeederOptions>>(),
 			sp.GetRequiredService<TimeProvider>()));
