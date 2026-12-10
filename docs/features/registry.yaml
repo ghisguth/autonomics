@@ -1649,7 +1649,7 @@ tasks:
     timeout
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: From external review of M2.8, checked against code 2026-12-10. (1) StatusBar returns early while the runs list
     is empty, so previous stays undefined; when the first run (a fast one, never seen running) appears, shouldInvalidateSyncResources(undefined,
@@ -1660,6 +1660,8 @@ tasks:
     child holding :5299. Build MockGarmin first (dotnet build, foreground), then start it with --no-build, and stop the
     child on EXIT (or run the built dll directly). make mock-garmin keeps working.
   batch: B001
+  startedAt: 2026-12-10T11:32-08:00
+  brief: docs/features/briefs/M2.19.md
 - id: M1.28
   milestone: M1
   title: 'Mobile shell: at 375 px the nav tabs shrink to 0 px and the page scrolls sideways (range picker on one row)'
