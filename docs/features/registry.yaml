@@ -643,10 +643,12 @@ tasks:
   title: Encrypted garmin_auth_state and the auth status machine
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M2.3, M2.4]
   notes: F-202. Tokens encrypted at rest with Data Protection; one row; status transitions tested.
   batch: B001
+  startedAt: 2026-12-09T21:27-08:00
+  brief: docs/features/briefs/M2.5.md
 - id: M2.6
   milestone: M2
   title: 'Garmin Connect client: 20 daily endpoints, activity list, FIT download, profile'
