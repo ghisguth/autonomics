@@ -2440,3 +2440,16 @@ tasks:
     including on failure via the trap. Red tests in tools/tests (test_manifests.py or a new script test) for each. M3.9
     edits the same db-restore target (FROM=), so it depends on this row. BACKUP-RESTORE.md gains one line per behaviour.
     Never run against production in tests; the user runs any drill.
+- id: M3.11
+  milestone: M3
+  title: deploy.sh and e2e.sh take production mode from the kube context, and refuse when the context and the prod argument
+    disagree
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External code review 2026-12-10, verified: deploy/scripts/deploy.sh:10-14 and e2e.sh:8-12 set PROFILE_PREFIX=prod,
+    only from an optional second argument, so ''deploy.sh production'' run by hand takes the local profiles (mock-garmin,
+    local manifests) against production. Derive prod mode from KUBE_CONTEXT == production as migrate.sh does;
+    exit 2 when $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged.
+    Red tests in tools/tests/test_manifests.py.'
