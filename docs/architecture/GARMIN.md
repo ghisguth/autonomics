@@ -139,6 +139,23 @@ status reads as `NotConfigured` (computed, never stored). Tokens that the Data P
 a foreign dump) turn the row `Expired` with `last_error = TokensUnreadable`. A refreshed set whose save fails is kept in
 memory and saved first on the next call, and the call that refreshed answers `Unavailable(TokenSaveFailed)`.
 
+Safety rules of the machine (M2.21), all under the gate:
+- **A login or MFA verify is refused while `Connected`**: `Failed/AlreadyConnected`, answered `409 already-connected`;
+  Garmin is not contacted and nothing is written, so a stale tab or a LAN request can never erase the valid token set
+  (only a successful login result writes over a Connected row). A broken Connected session still reaches a login: a
+  rejected refresh writes `Expired`.
+- **Login lockout**: after a login or MFA result `RateLimited` or `Blocked`, further logins and MFA steps answer
+  `429 rate-limited` for 15 minutes (`GarminSessionService.LoginCoolDown`) without calling Garmin or writing. It is in
+  memory only, so a restart clears it. `InvalidCredentials` never locks: a typo costs nothing.
+- **`KeyRingUnavailable` vs `TokensUnreadable`**: when the ring fails to load because of infrastructure (the
+  `CryptographicException` has a `DbException`, `TimeoutException`, `IOException` or `SocketException` anywhere in its
+  inner chain), the access call answers `Unavailable(KeyRingUnavailable)` and the row is untouched; the next call
+  retries the load, so the next sync tick is the retry. Only a ring that truly lacks the key (no such inner exception)
+  writes `Expired/TokensUnreadable`.
+- **Recovery from a truly unreadable ring while Connected**: `GetStateAsync` never decrypts, so the row stays
+  `Connected` (and a login answers `409`) until a sync or Sync now calls `GetAccessAsync`, which writes
+  `Expired/TokensUnreadable`; then a login works.
+
 ## 3. What is fetched
 Daily endpoints (one call per day each; stored per `(date, endpoint)` in `garmin_daily_raw`), with the Connect API
 paths `garminconnect` 0.3.3 requests. `{u}` is the display name (from `socialProfile`), `{d}` a `yyyy-MM-dd` date:
