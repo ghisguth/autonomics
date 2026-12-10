@@ -807,11 +807,11 @@ tasks:
   tier: T1
   kind: infra
   status: blocked
-  depends_on: [M2.8, M2.9, M2.10]
+  depends_on: [M2.8, M2.9, M2.10, M2.20, M2.21]
   notes: 'Needs the user''s go-ahead and the user''s own Garmin login. Evidence for the M2 exit in the report. [2026-12-10
     blocked] Brief decisions: force token expiry with SQL (recommended) vs wait; add M2.20,M2.21 to depends_on; pass =
     every run succeeded or next tick recovered with no day lost; ~9 days in progress, so last task of its batch or its
-    own batch'
+    own batch [2026-12-10 depends] added M2.20, M2.21; removed -'
 - id: M3.1
   milestone: M3
   title: Strictness profile full and C# new-tests-fail-at-base
