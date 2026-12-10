@@ -1420,13 +1420,15 @@ tasks:
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: [M2.6]
   notes: 'Split out of M3.5 when M3.5 moved to the backlog (user 2026-12-09). From the M2.6 brief: Connect paths carry
     the display name {u}; .NET HttpClient tracing redacts only the query string, and prod exports traces to Tempo (deployment-prod.yaml
     OTEL_EXPORTER_OTLP_ENDPOINT). Must land before production syncs: M0.11 (redeploy after B001) depends on it. Red test:
     an exported Activity for a Connect call holds no display name in url.full, url.path or the span name.'
   batch: B001
+  startedAt: 2026-12-10T09:16-08:00
+  brief: docs/features/briefs/M2.15.md
 - id: M2.16
   milestone: M2
   title: 'Local sync writes are tagged source=''mock'': never overwrite archive rows, skipped by db-sync/blob-sync, removable'
