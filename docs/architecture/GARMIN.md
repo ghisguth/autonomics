@@ -12,10 +12,52 @@ service ticket into tokens from Garmin's **DI OAuth2 service**
 MFA stop the cascade; `429` and transport errors fall through to the next strategy.
 
 **Consequence for the blueprint's "port garth's OAuth1 + OAuth2"**: the reference to port is `garminconnect` 0.3.3's
-`client.py` (pinned, read from the POC's venv), not `garth`. Two strategies rely on `curl_cffi` impersonating a browser
-TLS fingerprint, which .NET `HttpClient` cannot do. **The first M2 task is a spike**: implement the plain-HTTP mobile
-strategy in C# and try it once against the real service (run by the user, never by an agent); its result decides
-between pure C# (blueprint) and a minimal auth sidecar. It is recorded as a decision for the user.
+`client.py` (pinned, read from the POC's venv), not `garth`. `curl_cffi` impersonates a browser TLS fingerprint,
+which .NET `HttpClient` cannot do, and it drives three of the five login strategies and, whenever it is installed (the
+POC venv has it), every DI exchange and refresh. So the POC proves plain-HTTP Connect API calls, but a plain-HTTP login,
+DI exchange or refresh is unproven, and the app refreshes before every sync. The first M2 task (1.1) is a spike whose
+result decides between pure C# (blueprint), a login sidecar and a manual token import.
+
+### 1.1 Login spike (M2.1)
+`tools/Autonomics.GarminProbe` is a kept diagnostic: re-run it whenever Garmin's login changes. It is run by the user
+in their own terminal, never by an agent or a test (tests use an in-process stub; MockGarmin has no SSO yet). It runs
+in `mcr.microsoft.com/dotnet/aspnet:11.0`, the app's base image, because .NET's TLS ClientHello depends on the OS and
+only a Linux run is evidence for production. A run directly on a Mac is not evidence.
+
+Steps, one request each and no retries (it stops at the first step that fails): `sso-login` (the iOS mobile login,
+`POST sso.garmin.com/mobile/api/login`), `mfa-verify` (only when asked), `di-exchange` (the service ticket over the DI
+client ids), `api-get` (GET `socialProfile`), `di-refresh`, `api-get`.
+
+```bash
+make MODE=refresh TOKENS=../FitnessHealth/data/garmin/tokens/garmin_tokens.json garmin-probe
+make MODE=login garmin-probe
+```
+
+1. `refresh` first: it needs no SSO and no password. It reads the POC's token JSON (the file stays where it is; it is
+   mounted read-only and Autonomics never imports it). A refresh may rotate the token, and then the POC's next run logs
+   in afresh. `TOKENS` must lie under your home directory.
+2. `login`: type `yes`, then the e-mail, the password and the MFA code if asked. All three are typed at the probe's own
+   hidden prompts, never passed as an argument or an environment variable.
+3. Copy only the two evidence blocks (`--- garmin-probe evidence ---` to `--- end ---`) into the follow-up row. Say
+   whether the Mac and prodserver share a public IP (yes or no), and pick an option from the table.
+
+Each request prints one line: `step= status= body=json|html|other result= server= cf-mitigated= ms=`, and the DI
+steps add `client= tried= keys= access-lifetime-s= refresh-lifetime-s= new-refresh=`. The last line is
+`verdict=GO|BLOCKED|RATE_LIMITED|CREDENTIALS|REJECTED|ERROR at=<step>`; the exit code is 0 only on GO.
+
+**Never printed, logged or stored**: the e-mail, password, MFA code, service ticket, tokens, cookies, any response body,
+and any JWT claim other than `client_id`, `exp` and `iat` (which give the lifetimes). Tokens stay in memory.
+
+| Evidence (verdicts) | Options for the user |
+| :-- | :-- |
+| login GO (refresh, API GO) | pure C# (the blueprint); no token import needed |
+| login BLOCKED, refresh GO | login sidecar (garminconnect + `curl_cffi`, login only) or manual token-JSON import |
+| refresh BLOCKED | a sidecar owns login and refresh; C# calls the API with its access token |
+| API BLOCKED | stop: M2 needs re-scoping |
+| RATE_LIMITED | run once more the next day; a second 429 counts as BLOCKED |
+| CREDENTIALS / `refresh` REJECTED | re-run `login` once (no transport evidence) / the POC token is stale |
+
+**Result:** not run yet.
 
 ## 2. Authentication and token lifecycle
 - **Credentials**: the e-mail comes from the k8s Secret `garmin-identity` (`Garmin__Email`, uploaded with
