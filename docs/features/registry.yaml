@@ -1685,7 +1685,7 @@ tasks:
     sticky table headers really stick'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Holistic review 2026-12-10, each checked in code. (1) StatusBar.tsx:62,84 renders now={new Date()} but re-renders
     only when the query data changes; an unchanged 60 s refetch keeps the same object, so ''Synced 5 min ago'' freezes
@@ -1699,6 +1699,8 @@ tasks:
     card, which never scrolls vertically, so headers never stick; give the card max-h-[70vh] overflow-auto so the header
     sticks inside it, or drop the claim.'
   batch: B001
+  startedAt: 2026-12-10T09:34-08:00
+  brief: docs/features/briefs/M1.30.md
 - id: M3.6
   milestone: M3
   title: 'Visual baselines V1: Playwright harness in a pinned container, frozen clock, fixture API, make visual / visual-accept,
