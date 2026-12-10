@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Autonomics.Sync;
 
-/// <summary>Fails the start of the app when <c>Sync:MaxConsecutiveOutages</c> is below 1: a run that may never fail twice in a row would stop on its first outage and one that may fail "zero times" has no meaning.</summary>
+/// <summary>Fails the start of the app when <c>Sync:MaxConsecutiveOutages</c> is below 1: a limit of 1 stops at the first outage, and a limit of 0 or less has no meaning.</summary>
 internal sealed class SyncOptionsValidator : IValidateOptions<SyncOptions>
 {
 	/// <inheritdoc />

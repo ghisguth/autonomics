@@ -252,8 +252,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A token
   refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
   `RateLimited` or `Blocked` ends `failed` with `error = "<RateLimited|Blocked> at refresh"`, and so does a run whose
-  forced refresh after a `401` gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their
-  exact names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down.
+  forced refresh after a `401` during the run (a daily, profile, activity or download call) gets that answer (instead
+  of `Unauthorized at <step>`). Known gap: a `401` on the opening social-profile call that is then refused by a `429`
+  or a block still records `Unauthorized at open` and starts no cool-down. The reasons are matched by their exact
+  names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
