@@ -23,4 +23,9 @@ internal static class LocalCalendar
 	/// <param name="instant">The instant.</param>
 	/// <returns>The day in <see cref="ZoneId"/>.</returns>
 	public static DateOnly DayOf(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Zone).DateTime);
+
+	/// <summary>Returns an instant as local wall-clock time with the zone's offset at that instant.</summary>
+	/// <param name="instant">The instant.</param>
+	/// <returns>The same instant with the offset of <see cref="ZoneId"/> (for example <c>-08:00</c>).</returns>
+	public static DateTimeOffset ToLocal(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Zone);
 }

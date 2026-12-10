@@ -11,7 +11,7 @@ namespace Autonomics.ReadModels;
 public static class ReadModelServiceCollectionExtensions
 {
 	/// <summary>
-	/// Registers <see cref="ThrottleService"/> when the main database is configured; without it nothing is registered and the
+	/// Registers <see cref="ThrottleService"/> and <see cref="ExportService"/> when the main database is configured; without it nothing is registered and the
 	/// throttle routes answer 503, as the other read routes do.
 	/// </summary>
 	/// <param name="services">The service collection.</param>
@@ -23,6 +23,7 @@ public static class ReadModelServiceCollectionExtensions
 		if (StorageServiceCollectionExtensions.ResolveConnectionString(configuration, StorageServiceCollectionExtensions.MainConnectionName, "AUTONOMICS_POSTGRES") is not null)
 		{
 			services.AddSingleton<ThrottleService>();
+			services.AddSingleton<ExportService>();
 		}
 
 		return services;

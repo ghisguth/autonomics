@@ -1,0 +1,69 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Analytics.Rollups;
+using Autonomics.Analytics.Runs;
+using Autonomics.Analytics.Strength;
+using Autonomics.Storage;
+
+namespace Autonomics.ReadModels;
+
+/// <summary>Gathers the read model answers of one range for the Markdown export, with the same store calls and calculators as the read routes.</summary>
+public sealed class ExportService
+{
+	private readonly IRollupStore _rollups;
+	private readonly IWellnessStore _wellness;
+	private readonly IRunComparisonStore _runs;
+	private readonly IStrengthStore _strength;
+	private readonly ThrottleService _throttle;
+	private readonly TimeProvider _time;
+
+	/// <summary>Initializes a new instance of the <see cref="ExportService"/> class.</summary>
+	/// <param name="rollups">The rollup store.</param>
+	/// <param name="wellness">The wellness store.</param>
+	/// <param name="runs">The run store.</param>
+	/// <param name="strength">The strength store.</param>
+	/// <param name="throttle">The throttle service.</param>
+	/// <param name="time">The clock.</param>
+	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, ThrottleService throttle, TimeProvider time)
+	{
+		_rollups = rollups;
+		_wellness = wellness;
+		_runs = runs;
+		_strength = strength;
+		_throttle = throttle;
+		_time = time;
+	}
+
+	/// <summary>Reads and computes every part of the export of an inclusive range.</summary>
+	/// <param name="from">The first local day.</param>
+	/// <param name="to">The last local day, not before <paramref name="from"/>.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The parts, ready for <see cref="MarkdownReport"/>.</returns>
+	public async Task<ExportData> GetAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+	{
+		var today = LocalCalendar.Today(_time);
+		var throttleToday = (await _throttle.GetAsync(today, today, cancellationToken).ConfigureAwait(false))[0];
+		var throttleDays = await _throttle.GetAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var wellness = await _rollups.GetWellnessAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var activities = await _rollups.GetActivitiesAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var bodyReadings = await _rollups.GetBodyAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var days = await _wellness.GetDaysAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var body = await _wellness.GetBodyAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var runs = await _runs.GetRunsAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var sessions = await _strength.GetSessionsAsync(from, to, cancellationToken).ConfigureAwait(false);
+		return new ExportData(
+			from,
+			to,
+			_time.GetUtcNow(),
+			throttleToday,
+			throttleDays,
+			SummaryCalculator.Calculate(from, to, wellness, activities),
+			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings),
+			days,
+			body,
+			RunComparisons.Calculate(from, to, runs),
+			StrengthProgression.Calculate(from, to, sessions));
+	}
+}

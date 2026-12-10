@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -42,7 +41,7 @@ public sealed class StatusController : ControllerBase
 		return Ok(new StatusResponse
 		{
 			Application = "Autonomics",
-			Version = typeof(StatusController).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0",
+			Version = AppVersion.Current,
 			Environment = _environment.EnvironmentName,
 			ServerTimeUtc = _timeProvider.GetUtcNow(),
 			Database = database,

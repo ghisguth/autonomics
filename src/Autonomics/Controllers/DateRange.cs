@@ -10,6 +10,9 @@ internal static class DateRange
 	/// <summary>The most days a range may span (about ten years); it bounds the work and the size of one response.</summary>
 	public const int MaxDays = 3660;
 
+	private const int FirstYear = 1900;
+	private const int LastYear = 2200;
+
 	/// <summary>Parses and checks a range; both ends are required ISO dates (<c>yyyy-MM-dd</c>) and <c>to</c> is not before <c>from</c>.</summary>
 	/// <param name="from">The raw <c>from</c> value.</param>
 	/// <param name="to">The raw <c>to</c> value.</param>
@@ -31,6 +34,19 @@ internal static class DateRange
 		}
 
 		return errors;
+	}
+
+	/// <summary>Keeps the baseline arithmetic away from the ends of <see cref="DateOnly"/>: files an error unless the year is between 1900 and 2200.</summary>
+	/// <param name="day">The day to check.</param>
+	/// <param name="field">The field name the error is filed under.</param>
+	/// <param name="errors">Receives the field error when unsupported.</param>
+	public static void CheckSupported(DateOnly day, string field, Dictionary<string, string[]> errors)
+	{
+		ArgumentNullException.ThrowIfNull(errors);
+		if (day.Year is < FirstYear or > LastYear)
+		{
+			errors[field] = [$"Must be a year between {FirstYear} and {LastYear}."];
+		}
 	}
 
 	/// <summary>Parses one required ISO date (<c>yyyy-MM-dd</c>).</summary>

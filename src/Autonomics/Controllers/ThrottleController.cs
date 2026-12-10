@@ -16,9 +16,6 @@ namespace Autonomics.Controllers;
 [Route("api/throttle")]
 public sealed class ThrottleController : ControllerBase
 {
-	private const int FirstYear = 1900;
-	private const int LastYear = 2200;
-
 	private readonly TimeProvider _time;
 	private readonly ThrottleService? _service;
 
@@ -52,7 +49,7 @@ public sealed class ThrottleController : ControllerBase
 			var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
 			if (DateRange.TryParseDay(date, "date", errors, out day))
 			{
-				CheckSupported(day, "date", errors);
+				DateRange.CheckSupported(day, "date", errors);
 			}
 
 			if (errors.Count > 0)
@@ -84,8 +81,8 @@ public sealed class ThrottleController : ControllerBase
 		var errors = DateRange.TryParse(from, to, out var range);
 		if (errors.Count == 0)
 		{
-			CheckSupported(range.From, "from", errors);
-			CheckSupported(range.To, "to", errors);
+			DateRange.CheckSupported(range.From, "from", errors);
+			DateRange.CheckSupported(range.To, "to", errors);
 		}
 
 		if (errors.Count > 0)
@@ -94,15 +91,6 @@ public sealed class ThrottleController : ControllerBase
 		}
 
 		return Ok(await _service.GetAsync(range.From, range.To, cancellationToken).ConfigureAwait(false));
-	}
-
-	/// <summary>Keeps the baseline arithmetic away from the ends of <see cref="DateOnly"/>.</summary>
-	private static void CheckSupported(DateOnly day, string field, Dictionary<string, string[]> errors)
-	{
-		if (day.Year is < FirstYear or > LastYear)
-		{
-			errors[field] = [$"Must be a year between {FirstYear} and {LastYear}."];
-		}
 	}
 
 	private ObjectResult NoDatabase() => Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);

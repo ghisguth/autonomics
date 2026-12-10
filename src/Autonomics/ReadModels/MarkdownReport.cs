@@ -1,0 +1,457 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Serialization;
+
+using Autonomics.Models;
+
+namespace Autonomics.ReadModels;
+
+/// <summary>
+/// Renders <see cref="ExportData"/> as one Markdown report for an agent chat. It only formats: every number is the one the read routes return.
+/// Numbers print as the DTO holds them (invariant culture), a missing value is <c>—</c>, and units live in the headers.
+/// </summary>
+public static class MarkdownReport
+{
+	private const string Dash = "—";
+	private const string NoData = "_No data in range._";
+
+	private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+	private static readonly Dictionary<int, string> TrainingStatuses = new()
+	{
+		[0] = "No Status",
+		[1] = "Not Enough Data",
+		[2] = "Overreaching",
+		[3] = "Recovery",
+		[4] = "Maintaining",
+		[5] = "Productive",
+		[6] = "Peaking",
+		[7] = "Tapering",
+		[8] = "Unproductive",
+		[9] = "Detraining",
+	};
+
+	private static readonly Dictionary<int, string> FitnessTrends = new()
+	{
+		[1] = "Declining",
+		[2] = "Maintaining",
+		[3] = "Improving",
+	};
+
+	/// <summary>Renders the report: UTF-16 text with LF line endings and one trailing line feed.</summary>
+	/// <param name="data">The parts of the export.</param>
+	/// <param name="version">The application version to print.</param>
+	/// <returns>The Markdown text.</returns>
+	public static string Render(ExportData data, string version)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+		var output = new StringBuilder();
+		var days = data.To.DayNumber - data.From.DayNumber + 1;
+		Line(output, "# Health & Fitness Progress Report");
+		Line(output);
+		Line(output, $"**Range:** {Day(data.From)} to {Day(data.To)} ({days.ToString(Invariant)} days)");
+		Line(output, $"**Generated:** {LocalCalendar.ToLocal(data.GeneratedAt).ToString("yyyy-MM-dd HH:mm zzz", Invariant)} ({LocalCalendar.ZoneId})");
+		Line(output, $"**Version:** {Text(version)}");
+		Line(output);
+		Line(output, "Units: ms, bpm, brpm, kg, cm, km. Paces and splits are m:ss, durations are h:mm. `—` is no data, `BW` is body weight, `*` marks a strength outlier.");
+		Throttle(output, data);
+		Summary(output, data.Summary);
+		Weekly(output, data.Weekly);
+		Vo2(output, data.Days);
+		TrainingLoad(output, data.Days);
+		Hrv(output, data.Days);
+		Sleep(output, data.Days);
+		Cardio(output, data.Days);
+		Energy(output, data.Days);
+		Body(output, data.Body);
+		Runs(output, data.Runs);
+		Strength(output, data.Strength);
+		return output.ToString().TrimEnd('\n') + "\n";
+	}
+
+	private static void Throttle(StringBuilder output, ExportData data)
+	{
+		Heading(output, "## Readiness Throttle");
+		var today = data.Today;
+		Line(output, $"### Today ({Day(today.Date)})");
+		Line(output);
+		Line(output, $"**Condition:** {Name(today.Condition)}");
+		Line(output, $"**Directive:** {Text(today.Directive)}");
+		Line(output);
+		Table(
+			output,
+			["Signal", "Verdict", "Value", "Baseline", "Threshold", "Baseline days"],
+			[Signal("HRV", today.Hrv), Signal("Sleep", today.Sleep), Signal("Readiness", today.Readiness)]);
+		Line(output, "### Per day");
+		Line(output);
+		Table(
+			output,
+			["Date", "Condition", "HRV ms", "HRV verdict", "Sleep score", "Sleep verdict", "Readiness", "Readiness verdict"],
+			data.ThrottleDays.Select(d => new[] { Day(d.Date), Name(d.Condition), Number(d.Hrv.Value), Name(d.Hrv.Verdict), Number(d.Sleep.Value), Name(d.Sleep.Verdict), Number(d.Readiness.Value), Name(d.Readiness.Verdict) }));
+	}
+
+	private static string[] Signal(string name, ThrottleSignalDto signal) =>
+		[name, Name(signal.Verdict), Number(signal.Value), Number(signal.Baseline), Number(signal.Threshold), signal.BaselineCount.ToString(Invariant)];
+
+	private static void Summary(StringBuilder output, SummaryResponse summary)
+	{
+		Heading(output, "## Executive Summary");
+		var vo2 = summary.Vo2Max;
+		var vo2Text = vo2.First is null && vo2.Latest is null
+			? Dash
+			: $"{Number(vo2.First)} ({Day(vo2.FirstDate)}) → {Number(vo2.Latest)} ({Day(vo2.LatestDate)}), change {Number(vo2.Change)}";
+		Table(
+			output,
+			["Metric", "Value"],
+			[
+				["Days with data / days", $"{summary.DaysWithData.ToString(Invariant)} / {summary.Days.ToString(Invariant)}"],
+				["VO2 Max", vo2Text],
+				["Avg HRV last night (ms)", Number(summary.HrvLastNightMsAvg)],
+				["Avg resting HR (bpm)", Number(summary.RestingHrBpmAvg)],
+				["Avg sleep score", Number(summary.SleepScoreAvg)],
+				["Avg readiness score", Number(summary.ReadinessScoreAvg)],
+				["Avg stress", Number(summary.StressAvg)],
+				["Run sessions", Number(summary.RunSessions)],
+				["Run distance (km)", Number(summary.RunDistanceKm)],
+				["Run time (h:mm)", Duration(summary.RunTimeS)],
+				["Strength sessions", Number(summary.StrengthSessions)],
+				["Swim sessions", Number(summary.SwimSessions)],
+				["Total load", Number(summary.TotalLoad)],
+			]);
+	}
+
+	private static void Weekly(StringBuilder output, WeeklyResponse weekly)
+	{
+		Heading(output, "## Weekly Summary");
+		Table(
+			output,
+			["Week (Mon)", "Days", "VO2 Max", "Avg HRV", "Avg RHR", "Avg Sleep", "Avg Readiness", "Run km", "Runs", "Strength", "Swim m", "Total Load"],
+			weekly.Weeks.Select(w => new[]
+			{
+				Day(w.WeekStart),
+				Number(w.Days),
+				Number(w.Wellness.Vo2Max),
+				Number(w.Wellness.HrvLastNightMs),
+				Number(w.Wellness.RestingHrBpm),
+				Duration(w.Wellness.SleepS),
+				Number(w.Wellness.ReadinessScore),
+				Number(w.Training.RunDistanceKm),
+				Number(w.Training.RunSessions),
+				Number(w.Training.StrengthSessions),
+				Number(w.Training.SwimDistanceM),
+				Number(w.Training.TotalLoad),
+			}));
+	}
+
+	private static void Vo2(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## VO2 Max & Training Status");
+		Table(
+			output,
+			["Date", "VO2 Max", "Fitness Age", "Fitness Trend", "Training Status", "ACWR"],
+			days.Select(d => new[] { Day(d.Date), Number(d.Vo2Max), Number(d.FitnessAge), Label(d.FitnessTrend, FitnessTrends), Label(d.TrainingStatus, TrainingStatuses), Number(d.Acwr) }));
+	}
+
+	private static void TrainingLoad(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## Training Load (Monthly Cumulative)");
+		Table(
+			output,
+			["Date", "Low Aerobic", "High Aerobic", "Anaerobic"],
+			days.Select(d => new[] { Day(d.Date), Number(d.LoadAerobicLow), Number(d.LoadAerobicHigh), Number(d.LoadAnaerobic) }));
+	}
+
+	private static void Hrv(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## HRV & Recovery");
+		Table(
+			output,
+			["Date", "HRV Last Night", "HRV 7d Avg", "Status", "Readiness Score", "Recovery (h)"],
+			days.Select(d => new[] { Day(d.Date), Number(d.HrvLastNightMs), Number(d.Hrv7dAvgMs), Text(d.HrvStatus), Number(d.ReadinessScore), Number(d.RecoveryTimeH) }));
+	}
+
+	private static void Sleep(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## Sleep — Daily Detail");
+		Table(
+			output,
+			["Date", "Score", "Total (h:mm)", "Deep %", "REM %", "SpO2 %", "Sleep Stress"],
+			days.Select(d => new[] { Day(d.Date), Number(d.SleepScore), Duration(d.SleepS), Number(d.SleepDeepPercent), Number(d.SleepRemPercent), Number(d.Spo2SleepAvgPercent), Number(d.SleepStressAvg) }));
+	}
+
+	private static void Cardio(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## Cardiovascular & Vital Signs");
+		Table(
+			output,
+			["Date", "RHR", "Max HR", "Blood Pressure", "SpO2 Avg", "SpO2 Low", "Wake Resp", "Sleep Resp", "Stress Avg"],
+			days.Select(d => new[]
+			{
+				Day(d.Date),
+				Number(d.RestingHrBpm),
+				Number(d.MaxHrBpm),
+				d.BpSystolic is null && d.BpDiastolic is null ? Dash : $"{Number(d.BpSystolic)}/{Number(d.BpDiastolic)}",
+				Number(d.Spo2AvgPercent),
+				Number(d.Spo2LowestPercent),
+				Number(d.RespirationWakingAvg),
+				Number(d.RespirationSleepAvg),
+				Number(d.StressAvg),
+			}));
+	}
+
+	private static void Energy(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
+	{
+		Heading(output, "## Energy, Activity & Hydration");
+		Table(
+			output,
+			["Date", "BB Charged", "BB Drained", "Steps", "Vigorous min", "Active kcal", "BMR kcal", "Hydration mL", "Sweat Loss mL"],
+			days.Select(d => new[] { Day(d.Date), Number(d.BodyBatteryCharged), Number(d.BodyBatteryDrained), Number(d.Steps), Number(d.VigorousMinutes), Number(d.ActiveKcal), Number(d.BmrKcal), Number(d.HydrationMl), Number(d.SweatLossMl) }));
+	}
+
+	private static void Body(StringBuilder output, IReadOnlyList<BodyMeasurementDto> body)
+	{
+		Heading(output, "## Body Composition");
+		Line(output, "### Smart Scale Composition");
+		Line(output);
+		Table(
+			output,
+			["Date", "Weight", "BMI", "Body Fat %", "Subcut Fat %", "Lean (fat-free) kg", "Muscle kg", "Skeletal Muscle %", "Bone kg", "Visceral Fat", "Water %", "Protein %", "Metabolic Age"],
+			body.Where(b => b.Kind == FitIndexKind.Scale).Select(b => new[]
+			{
+				Moment(b.MeasuredLocal),
+				Number(b.WeightKg),
+				Number(b.Bmi),
+				Number(b.BodyFatPercent),
+				Number(b.SubcutaneousFatPercent),
+				Number(b.FatFreeKg),
+				Number(b.MuscleMassKg),
+				Number(b.SkeletalMusclePercent),
+				Number(b.BoneMassKg),
+				Number(b.VisceralFat),
+				Number(b.BodyWaterPercent),
+				Number(b.ProteinPercent),
+				Number(b.MetabolicAge),
+			}));
+		Line(output, "### Body Circumference Measurements (Tape)");
+		Line(output);
+		Table(
+			output,
+			["Date", "Waist", "Abdomen", "Hip", "WHR", "Chest", "Shoulder", "Neck", "Biceps L", "Biceps R", "Thigh L", "Thigh R", "Calf L", "Calf R"],
+			body.Where(b => b.Kind == FitIndexKind.Tape).Select(b => new[]
+			{
+				Moment(b.MeasuredLocal),
+				Number(b.WaistCm),
+				Number(b.AbdomenCm),
+				Number(b.HipCm),
+				Number(b.WaistHipRatio),
+				Number(b.ChestCm),
+				Number(b.ShoulderCm),
+				Number(b.NeckCm),
+				Number(b.BicepsLeftCm),
+				Number(b.BicepsRightCm),
+				Number(b.ThighLeftCm),
+				Number(b.ThighRightCm),
+				Number(b.CalfLeftCm),
+				Number(b.CalfRightCm),
+			}));
+	}
+
+	private static void Runs(StringBuilder output, RunComparisonsResponse runs)
+	{
+		Heading(output, "## Run Workout Comparison (like-for-like)");
+		if (runs.Groups.Count == 0)
+		{
+			Line(output, NoData);
+			Line(output);
+			return;
+		}
+
+		foreach (var group in runs.Groups)
+		{
+			Line(output, $"### {Name(group.WorkoutType)} ({group.Sessions.Count.ToString(Invariant)} sessions)");
+			Line(output);
+			var rows = group.Sessions.Select(s => new[]
+			{
+				Day(s.Date),
+				Number(s.DistanceKm),
+				Clock(s.AvgPaceSPerKm),
+				Clock(s.Fastest1kS),
+				Clock(s.Fastest5kS),
+				Number(s.AvgHrBpm),
+				Number(s.MaxHrBpm),
+				Number(s.Z4Min),
+				Number(s.AvgRespiration),
+				Number(s.AvgPowerW),
+				Number(s.WPerBpm),
+				Number(s.DecouplingPercent),
+				Number(s.TrainingLoad),
+				Text(s.HrSource),
+			}).ToList();
+			if (group.Deltas is { } deltas)
+			{
+				rows.Add(
+				[
+					$"Δ median (window {deltas.WindowSize.ToString(Invariant)})",
+					Dash,
+					Clock(deltas.AvgPaceSPerKm),
+					Clock(deltas.Fastest1kS),
+					Clock(deltas.Fastest5kS),
+					Number(deltas.AvgHrBpm),
+					Number(deltas.MaxHrBpm),
+					Number(deltas.Z4Min),
+					Number(deltas.AvgRespiration),
+					Number(deltas.AvgPowerW),
+					Number(deltas.WPerBpm),
+					Dash,
+					Number(deltas.TrainingLoad),
+					Dash,
+				]);
+			}
+
+			Table(output, ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "HR source"], rows);
+			var summary = group.VerdictSummary is null ? string.Empty : $" — {Text(group.VerdictSummary)}";
+			Line(output, $"**Verdict:** {Name(group.Verdict)}{summary}");
+			Line(output);
+		}
+	}
+
+	private static void Strength(StringBuilder output, StrengthResponse strength)
+	{
+		Heading(output, "## Strength Training — Progression by Routine");
+		if (strength.Routines.Count == 0)
+		{
+			Line(output, NoData);
+			Line(output);
+			return;
+		}
+
+		Line(output, $"**Sessions:** {strength.Sessions.ToString(Invariant)} over {strength.SpanDays.ToString(Invariant)} days, {Number(strength.SessionsPerWeek)} per week, total tonnage {Number(strength.TotalTonnageKg)} kg");
+		Line(output);
+		foreach (var routine in strength.Routines)
+		{
+			Line(output, $"### {Flat(routine.Routine)} ({routine.Sessions.Count.ToString(Invariant)} sessions)");
+			Line(output);
+			Table(
+				output,
+				["Date", "Duration", "Sets", "Reps", "Tonnage kg", "Avg HR", "Max HR", "Anaer TE", "Load"],
+				routine.Sessions.Select(s => new[] { Day(s.Date), Duration(s.DurationS), Number(s.Sets), Number(s.Reps), Number(s.TonnageKg), Number(s.AvgHrBpm), Number(s.MaxHrBpm), Number(s.AnaerobicTe), Number(s.TrainingLoad) }));
+			var header = new List<string> { "Exercise" };
+			header.AddRange(routine.Sessions.Select(s => s.Date.ToString("MM-dd", Invariant)));
+			header.AddRange(["First third", "Last third", "Δ kg"]);
+			Table(
+				output,
+				header,
+				routine.Exercises.Select(e =>
+				{
+					var row = new List<string> { Text(e.Exercise) };
+					row.AddRange(e.Cells.Select(Cell));
+					row.AddRange([Number(e.FirstThirdKg), Number(e.LastThirdKg), Number(e.DeltaKg)]);
+					return row;
+				}));
+		}
+	}
+
+	private static string Cell(StrengthCellDto cell)
+	{
+		if (!cell.Performed)
+		{
+			return Dash;
+		}
+
+		return (cell.MaxWeightKg is null ? "BW" : Number(cell.MaxWeightKg)) + (cell.Outlier ? "*" : string.Empty);
+	}
+
+	private static void Heading(StringBuilder output, string heading)
+	{
+		Line(output);
+		Line(output, heading);
+		Line(output);
+	}
+
+	private static void Table(StringBuilder output, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string>> rows)
+	{
+		var list = rows.ToList();
+		if (list.Count == 0)
+		{
+			Line(output, NoData);
+			Line(output);
+			return;
+		}
+
+		Line(output, "| " + string.Join(" | ", header) + " |");
+		Line(output, "|" + string.Concat(header.Select(h => IsNumeric(h) ? " ---: |" : " :-- |")));
+		foreach (var row in list)
+		{
+			Line(output, "| " + string.Join(" | ", row) + " |");
+		}
+
+		Line(output);
+	}
+
+	private static void Table(StringBuilder output, IReadOnlyList<string> header, IEnumerable<string[]> rows) => Table(output, header, rows.Select(r => (IReadOnlyList<string>)r));
+
+	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict");
+
+	private static void Line(StringBuilder output, string text = "") => output.Append(text).Append('\n');
+
+	private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", Invariant);
+
+	private static string Day(DateOnly? date) => date is { } value ? Day(value) : Dash;
+
+	private static string Moment(DateTime moment) => moment.ToString("yyyy-MM-dd HH:mm", Invariant);
+
+	private static string Number(int value) => value.ToString(Invariant);
+
+	private static string Number(int? value) => value is { } v ? v.ToString(Invariant) : Dash;
+
+	private static string Number(decimal? value) => value is { } v ? v.ToString(Invariant) : Dash;
+
+	private static string Number(double? value) => value is { } v ? Math.Round(v, 1, MidpointRounding.AwayFromZero).ToString("0.0", Invariant) : Dash;
+
+	private static string Name<TEnum>(TEnum value)
+		where TEnum : struct, Enum
+	{
+		var member = typeof(TEnum).GetField(value.ToString())!;
+		return ((JsonStringEnumMemberNameAttribute?)Attribute.GetCustomAttribute(member, typeof(JsonStringEnumMemberNameAttribute)))?.Name ?? value.ToString();
+	}
+
+	private static string Label(int? code, Dictionary<int, string> names) => code is { } value ? names.GetValueOrDefault(value) ?? $"Code {value.ToString(Invariant)}" : Dash;
+
+	/// <summary>Seconds as <c>h:mm</c> after rounding to whole seconds; minutes are not rounded up.</summary>
+	private static string Duration(decimal? seconds)
+	{
+		if (seconds is not { } value)
+		{
+			return Dash;
+		}
+
+		var whole = (long)Math.Round(value, MidpointRounding.AwayFromZero);
+		var sign = whole < 0 ? "-" : string.Empty;
+		whole = Math.Abs(whole);
+		return $"{sign}{(whole / 3600).ToString(Invariant)}:{(whole % 3600 / 60).ToString("00", Invariant)}";
+	}
+
+	private static string Duration(int? seconds) => Duration((decimal?)seconds);
+
+	/// <summary>Seconds as <c>m:ss</c> after rounding to whole seconds.</summary>
+	private static string Clock(decimal? seconds)
+	{
+		if (seconds is not { } value)
+		{
+			return Dash;
+		}
+
+		var whole = (long)Math.Round(value, MidpointRounding.AwayFromZero);
+		var sign = whole < 0 ? "-" : string.Empty;
+		whole = Math.Abs(whole);
+		return $"{sign}{(whole / 60).ToString(Invariant)}:{(whole % 60).ToString("00", Invariant)}";
+	}
+
+	private static string Flat(string value) => value.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\r', ' ').Replace('\n', ' ');
+
+	/// <summary>A text cell: line breaks become spaces and pipes are escaped; <see langword="null"/> or empty is <c>—</c>.</summary>
+	private static string Text(string? value) => string.IsNullOrEmpty(value) ? Dash : Flat(value).Replace("|", "\\|", StringComparison.Ordinal);
+}
