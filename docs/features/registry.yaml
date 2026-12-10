@@ -2439,7 +2439,7 @@ tasks:
   title: 'FitIndexController.UploadAsync: map ProjectionIntegrityException to a problem response'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B001 review finding from docs/features/reports/M1.33.md (Found, not fixed): src/Autonomics/Controllers/FitIndexController.cs:98-107
     catches FitIndexCsvException but lets ProjectionIntegrityException escape unhandled when a stored historical file
@@ -2447,6 +2447,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T14:38-08:00
   brief: docs/features/briefs/M1.51.md
+  doneAt: 2026-12-10T14:48-08:00
+  report: docs/features/reports/M1.51.md
+  commits: [67211e3e]
+  falsifierGoSha: 67211e3e
 - id: M2.22
   milestone: M2
   title: 'GarminConnectSession.OpenAsync: preserve refresh 429/block stop so open-time forced refresh starts cool-down'
