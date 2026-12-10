@@ -75,6 +75,22 @@ public sealed class SyncRegistrationTests
 	}
 
 	[Fact]
+	public async Task AppStartShouldRefuseFewerThanOneOutageAsync()
+	{
+		// Arrange
+		var services = new ServiceCollection();
+		services.AddAutonomicsSync(Configure(("Sync:MaxConsecutiveOutages", "0")));
+		services.AddSingleton(Substitute.For<IHostEnvironment>());
+		using var provider = services.BuildServiceProvider();
+
+		// Act
+		var start = async () => await provider.GetRequiredService<Microsoft.Extensions.Options.IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+
+		// Assert
+		(await start.ShouldThrowAsync<Microsoft.Extensions.Options.OptionsValidationException>()).Message.ShouldContain("Sync:MaxConsecutiveOutages");
+	}
+
+	[Fact]
 	public void SyncOptionsShouldAllowFiveOutagesByDefault()
 	{
 		// Arrange
