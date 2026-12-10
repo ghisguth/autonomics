@@ -221,7 +221,7 @@ tasks:
   title: Production redeploy and verify after B001 (first deploy and seed done by hand 2026-12-09)
   tier: T1
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M0.7, M0.9, M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19, M1.23, M1.24, M2.15, M1.27, M2.19,
     M1.28, M1.29, M1.30, M2.20, M2.21, M0.24, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42, M1.46, M1.47,
     M1.48, M1.49, M1.50, M0.26]
@@ -253,6 +253,8 @@ tasks:
     depends] added M1.49; removed - [2026-12-10 depends] added M1.50; removed - [2026-12-10 depends] added M0.26; removed
     -'
   batch: B001
+  startedAt: 2026-12-10T13:10-08:00
+  brief: docs/features/briefs/M0.11.md
 - id: M1.1
   milestone: M1
   title: 'Wire contract lock: C# DTOs <-> TypeScript types and wireContract.json, tested on both sides'
