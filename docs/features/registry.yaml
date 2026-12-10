@@ -959,7 +959,7 @@ tasks:
   title: 'Seeder: db-seed never overwrites a source=sync raw row with archive data'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M1.19]
   notes: 'From M0.5 (report: upsert overwrites a source=sync row with an older archive payload) and M2.7. RawTable.MergeSql
     stamps source=archive and @now and updates on any payload difference; archive files carry no fetched_at/source, and
@@ -971,6 +971,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T16:36-08:00
   brief: docs/features/briefs/M1.22.md
+  doneAt: 2026-12-09T16:44-08:00
+  report: docs/features/reports/M1.22.md
+  commits: [288e93f5, '98443104', 4dd0983b, '61068585', ea6c38f3]
+  falsifierGoSha: ea6c38f3
 - id: M0.18
   milestone: M0
   title: 'Pin the committed sample day: make samples help and DATA.md name DATE=2026-12-06 and its source'
