@@ -517,19 +517,22 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public async Task UploadShouldStoreTheSpanOfTheFileAsync()
+	public async Task UploadShouldStoreTheSpanOfTheFileItselfAsync()
 	{
-		// Arrange
+		// Arrange: a stored file that does not parse and has no span makes the projection after the upload fail and roll back, so a span on the new row can only come from the upload.
 		var connection = await postgres.CreateDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
 		using var client = CreateClient(factory);
+		await InsertUploadAsync(connection, "scale", "not a csv", "broken");
+		var bytes = Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R1, "82"), Scale(R2, "81")));
 
-		// Act
-		using var response = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R1, "82"), Scale(R2, "81"))));
-
-		// Assert
-		response.StatusCode.ShouldBe(HttpStatusCode.Created);
-		(await ReadSpansAsync(connection)).ShouldBe([(At(2026, 3, 1, 7, 10), At(2026, 3, 3, 7, 15))]);
+		// Act / Assert: the in-process server rethrows what the controller does not map.
+		await Should.ThrowAsync<Projections.ProjectionIntegrityException>(async () =>
+		{
+			using var response = await UploadAsync(client, bytes);
+		});
+		var spans = await ReadNullableSpansAsync(connection);
+		spans.ShouldBe([(null, null), (At(2026, 3, 1, 7, 10), At(2026, 3, 3, 7, 15))]);
 	}
 
 	[Fact]
@@ -672,17 +675,20 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		return rows;
 	}
 
-	private static async Task<List<(DateTime First, DateTime Last)>> ReadSpansAsync(string connection)
+	private static async Task<List<(DateTime First, DateTime Last)>> ReadSpansAsync(string connection) =>
+		[.. (await ReadNullableSpansAsync(connection)).Select(span => (span.First!.Value, span.Last!.Value))];
+
+	private static async Task<List<(DateTime? First, DateTime? Last)>> ReadNullableSpansAsync(string connection)
 	{
 		var token = TestContext.Current.CancellationToken;
 		await using var source = new NpgsqlConnection(connection);
 		await source.OpenAsync(token);
 		await using var command = new NpgsqlCommand("SELECT first_reading_local, last_reading_local FROM fitindex_uploads ORDER BY id", source);
 		await using var reader = await command.ExecuteReaderAsync(token);
-		var spans = new List<(DateTime, DateTime)>();
+		var spans = new List<(DateTime?, DateTime?)>();
 		while (await reader.ReadAsync(token))
 		{
-			spans.Add((await reader.GetFieldValueAsync<DateTime>(0, token), await reader.GetFieldValueAsync<DateTime>(1, token)));
+			spans.Add((await reader.GetFieldValueAsync<DateTime?>(0, token), await reader.GetFieldValueAsync<DateTime?>(1, token)));
 		}
 
 		return spans;
