@@ -1349,7 +1349,7 @@ tasks:
   title: 'VO2 max chart: y axis unit label cropped on the left; verify the adaptive domain on the deployed page'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User report 2026-12-09: the VO2 chart''s left label looks cropped and the y axis does not hug the data. Follow-up
     of the wellness page and 70d5797 (adaptive domain, unit on the axis). Local data over 90 days is 50.2-52.2, so the
@@ -1357,6 +1357,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T21:10-08:00
   brief: docs/features/briefs/M1.26.md
+  doneAt: 2026-12-09T21:18-08:00
+  report: docs/features/reports/M1.26.md
+  commits: [19ee1d41]
+  falsifierGoSha: 4c388408
 - id: M4.9
   milestone: M4
   title: 'M3 exit drops the alert drill (moved to M4.8): arg.py milestone-exit'
