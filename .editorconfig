@@ -646,31 +646,11 @@ dotnet_diagnostic.xUnit1041.severity = none
 # CA1819: an entity maps a Postgres text[] column to string[]; Npgsql maps no read-only collection interface.
 dotnet_diagnostic.CA1819.severity = none
 
-[src/Autonomics.Garmin.Tests/{DiTokenClientTests,MobileSsoLoginTests}.cs]
-
-# CA2000: these tests were moved unchanged from the probe, where `using var stub = new StubHandler().Enqueue(...)` was
-# understood in-assembly. StubHandler now lives in Autonomics.Testing and the analyzer cannot see across the assembly
-# boundary that Enqueue returns the very handler `using var` disposes. The stub itself holds no resource.
-dotnet_diagnostic.CA2000.severity = none
-
-[src/Autonomics.Garmin/Auth/{GarminLoginResult,GarminRefreshResult,GarminAccess}.cs]
-
-# CA1034: the results are closed unions (Connected | MfaRequired | Failed, Refreshed | Rejected | Transient, Granted | Denied | Unavailable); the cases are
-# nested in their base record so they read as `GarminLoginResult.Connected` and cannot be confused with other types.
-dotnet_diagnostic.CA1034.severity = none
-
 [{tools/Autonomics.Seeder*/**.cs,src/Autonomics.Testing/PostgresFixture.cs}]
 
 # CA2100: SQL built from strings. The seeder's SQL is assembled from compile-time table definitions (fixed table and
 # column names), and the test fixtures create databases with generated names; nothing a user types reaches it.
 dotnet_diagnostic.CA2100.severity = none
-
-[src/Autonomics.Testing/{StubHandler,RecordedRequest}.cs]
-
-# CA1054/CA1056: the stub keys its routes by the URL text (a test types "https://host/path" and the request's path without
-# its query is compared as text); a Uri here would only add a conversion at every call site.
-dotnet_diagnostic.CA1054.severity = none
-dotnet_diagnostic.CA1056.severity = none
 
 # Python workflow tools (tools/*.py): ruff style, see ruff.toml and the python-tools skill
 [*.py]
