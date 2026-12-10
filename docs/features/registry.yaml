@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19,
     M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27, M2.18, M2.19,
-    M1.28, M1.29, M1.30, M2.20, M2.21, M1.31, M0.24, M1.32]
+    M1.28, M1.29, M1.30, M2.20, M2.21, M1.31, M0.24, M1.32, M1.33]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1756,4 +1756,25 @@ tasks:
     0 and exits 0; the stale-rule safeguard cannot help because a blanket rule always covers something. Either key these
     rules (per run date or exercise) or give each key-less rule an expected count of differences and fail when the count
     changes. Red test in tools/tests/test_poc_parity.py: a new difference under a blanket rule fails.'
+  batch: B001
+- id: M1.33
+  milestone: M1
+  title: 'Body projection: the newest FitIndex file is decided by its content, not insertion time; uploads stop re-parsing
+    every stored file'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Holistic review 2026-12-10, checked in code. (1) BodyMeasurementProjector.cs:32 orders files by uploaded_at
+    then id, and readings inside a newer file''s span but missing from it are dropped (:45). uploaded_at is the insert
+    time: FitIndexTable.cs:42 seeds every file with one @now, db-sync writes fitindex/<kind>-<sha12>.csv without it and
+    seeding lists files in hash order, so after db-sync + db-seed (production init, the M0.10 restore drill) an old full-history
+    export can win over a newer one, resurrecting deleted readings: the same raw data projects differently per environment,
+    against ''projections are recomputable''. Rank files by content: the last reading time (span end), then sha256 as
+    the tie-break; uploaded_at only for display. Test: two exports seeded in either order give identical rows. (2) BodyMeasurementProjection.cs:85-97
+    parses every stored CSV on every upload and the span check is a linear scan per reading; with weekly full-history
+    exports for years that is about 150 MB of CSV and 10^8 checks inside one request under the table lock. Store each
+    upload''s first/last reading time (a migration adding two nullable columns, backfilled by the reprocess), skip files
+    fully covered by a newer span without parsing, and check spans with merged sorted intervals. Production needs a body
+    reprocess after this (M0.11 runs one).'
   batch: B001
