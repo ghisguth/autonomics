@@ -63,7 +63,9 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
   never `-A` or `commit -a`.
 - **No personal data in git**: no e-mail addresses, tokens, passwords, home paths, real names or GPS traces. The Garmin
   e-mail lives in a k8s Secret (`make garmin-secret-upload`); the Garmin password is never stored anywhere. `data/` is
-  gitignored; samples under `resources/samples/` are scrubbed. `make check` scans added lines.
+  gitignored; samples under `resources/samples/` are scrubbed. `make check` scans added lines. Screenshots of real
+  data (local deploy, prod, the archive) never go into git, `docs/features/runs/` included: keep them in `/tmp` and
+  describe them in the report; only synthetic-fixture images (visual baselines) are committed.
 - **Never call the real Garmin API from development or tests**: use `tools/Autonomics.MockGarmin`. Never deploy to
   production (`production`) or touch its database without the user's go-ahead in this session.
 - Heavy shared work (deploys, end-to-end runs, `make check-batch`, `make check-task` on the `tests` lock) goes through
