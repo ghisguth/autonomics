@@ -1,3 +1,4 @@
+using Autonomics.Garmin.Auth;
 using Autonomics.Projections;
 using Autonomics.ReadModels;
 using Autonomics.Storage;
@@ -73,6 +74,11 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
 
+		// The defaults are the real Garmin hosts: no test may reach them, whatever a test does with the auth client.
+		builder.UseSetting("Garmin:BaseUrls:Sso", "https://unused.invalid");
+		builder.UseSetting("Garmin:BaseUrls:DiAuth", "https://unused.invalid");
+		builder.UseSetting("Garmin:BaseUrls:ConnectApi", "https://unused.invalid");
+
 		// Quiet test output: warnings and errors only.
 		builder.UseSetting("Logging:LogLevel:Default", "Warning");
 
@@ -101,6 +107,8 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IWellnessStore>();
 				services.RemoveAll<IRunComparisonStore>();
 				services.RemoveAll<IStrengthStore>();
+				services.RemoveAll<IGarminAuthStore>();
+				services.RemoveAll<IGarminSession>();
 				services.RemoveAll<ThrottleService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();

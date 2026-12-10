@@ -1,6 +1,6 @@
 using System;
 
-using Autonomics.Garmin;
+using Autonomics.GarminAuth;
 using Autonomics.Middlewares;
 using Autonomics.Options;
 using Autonomics.Projections;
@@ -31,7 +31,7 @@ AddDatabaseHealthChecks(builder);
 builder.Services.AddAutonomicsProjections(builder.Configuration);
 builder.Services.AddAutonomicsReadModels(builder.Configuration);
 
-builder.Services.AddSingleton<IGarminClient, NotConfiguredGarminClient>();
+builder.Services.AddAutonomicsGarminAuth(builder.Configuration);
 
 var app = builder.Build();
 

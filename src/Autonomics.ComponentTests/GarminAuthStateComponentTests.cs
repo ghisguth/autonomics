@@ -1,0 +1,161 @@
+using Autonomics.Garmin;
+using Autonomics.Garmin.Auth;
+using Autonomics.Testing;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+
+using Npgsql;
+
+using Shouldly;
+
+using Xunit;
+
+namespace Autonomics.ComponentTests;
+
+/// <summary>The Garmin session lives in one encrypted row of the main database and survives a restart.</summary>
+public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
+{
+	private const string AccessSentinel = "ACCESS-SENTINEL";
+	private const string RefreshSentinel = "REFRESH-SENTINEL";
+
+	private static readonly DateTimeOffset Start = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+
+	[Fact]
+	public async Task MigrationShouldSeedOneExpiredRowAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var rows = await ReadRowsAsync(connection, "SELECT id, status, access_token, refresh_token, client_id, access_expires_at, last_error, updated_at FROM garmin_auth_state");
+
+		// Assert
+		rows.Count.ShouldBe(1);
+		rows[0].ShouldBe([1, "Expired", null, null, null, null, null, null]);
+	}
+
+	[Fact]
+	public async Task LoginShouldStoreCiphertextOnlyAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var host = CreateHost(connection, Start);
+
+		// Act
+		var outcome = await host.Services.GetRequiredService<IGarminSession>().LoginAsync("mock-password", TestContext.Current.CancellationToken);
+
+		// Assert
+		outcome.Status.ShouldBe(GarminAuthStatus.Connected);
+		var rows = await ReadRowsAsync(connection, "SELECT status, access_token, refresh_token, client_id FROM garmin_auth_state");
+		rows[0][0].ShouldBe("Connected");
+		((string)rows[0][1]!).ShouldNotContain(AccessSentinel);
+		((string)rows[0][2]!).ShouldNotContain(RefreshSentinel);
+		((string)rows[0][1]!).ShouldNotBeEmpty();
+		((string)rows[0][2]!).ShouldNotBeEmpty();
+	}
+
+	[Fact]
+	public async Task TokensShouldOpenAfterARestartAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using (var hostA = CreateHost(connection, Start))
+		{
+			await hostA.Services.GetRequiredService<IGarminSession>().LoginAsync("mock-password", TestContext.Current.CancellationToken);
+		}
+
+		// Act
+		await using var hostB = CreateHost(connection, Start.AddMinutes(1));
+		var access = await hostB.Services.GetRequiredService<IGarminSession>().GetAccessAsync(TestContext.Current.CancellationToken);
+
+		// Assert
+		access.ShouldBe(new GarminAccess.Granted(AccessSentinel));
+	}
+
+	[Theory]
+	[InlineData("access_token = 'x'")]
+	[InlineData("refresh_token = 'x'")]
+	[InlineData("client_id = 'x'")]
+	[InlineData("access_expires_at = now()")]
+	public async Task TokensCheckShouldRejectTokensOutsideConnectedAsync(string assignment)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var source = NpgsqlDataSource.Create(connection);
+		await using var command = source.CreateCommand($"UPDATE garmin_auth_state SET {assignment}");
+
+		// Act
+		var error = await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+		// Assert
+		error.SqlState.ShouldBe("23514");
+	}
+
+	[Fact]
+	public async Task AuthClientShouldBeOneInstanceAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+
+		// Act
+		var first = factory.Services.GetRequiredService<IGarminAuthClient>();
+		var second = factory.Services.GetRequiredService<IGarminAuthClient>();
+
+		// Assert
+		second.ShouldBeSameAs(first);
+		first.ShouldBeOfType<GarminAuthClient>();
+	}
+
+	private static async Task<List<object?[]>> ReadRowsAsync(string connection, string sql)
+	{
+		await using var source = NpgsqlDataSource.Create(connection);
+		await using var command = source.CreateCommand(sql);
+		await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+		var rows = new List<object?[]>();
+		while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+		{
+			var row = new object?[reader.FieldCount];
+			for (var i = 0; i < row.Length; i++)
+			{
+				row[i] = await reader.IsDBNullAsync(i, TestContext.Current.CancellationToken) ? null : reader.GetValue(i);
+			}
+
+			rows.Add(row);
+		}
+
+		return rows;
+	}
+
+	private static TestHost CreateHost(string connection, DateTimeOffset now)
+	{
+#pragma warning disable CA2000 // Reason: the returned TestHost owns the parent factory and disposes it.
+		var parent = new AutonomicsWebApplicationFactory(connection, new FakeTimeProvider(now));
+#pragma warning restore CA2000
+		var child = parent.WithWebHostBuilder(builder =>
+		{
+			builder.UseSetting("Garmin:Email", "dev@example.com");
+			builder.ConfigureTestServices(services =>
+			{
+				services.RemoveAll<IGarminAuthClient>();
+				services.AddSingleton<IGarminAuthClient>(new FakeGarminAuthClient(new GarminTokenSet(AccessSentinel, RefreshSentinel, "client-sentinel", Start.AddHours(1))));
+			});
+		});
+		return new TestHost(parent, child);
+	}
+
+	private sealed class TestHost(AutonomicsWebApplicationFactory parent, WebApplicationFactory<Program> child) : IAsyncDisposable
+	{
+		public IServiceProvider Services => child.Services;
+
+		public async ValueTask DisposeAsync()
+		{
+			await child.DisposeAsync();
+			await parent.DisposeAsync();
+		}
+	}
+}
