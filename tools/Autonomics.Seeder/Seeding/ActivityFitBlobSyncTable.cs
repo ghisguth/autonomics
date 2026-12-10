@@ -13,16 +13,16 @@ internal sealed class ActivityFitBlobSyncTable : ISyncTable
 	public string Name => "activity_fit_blobs";
 
 	/// <inheritdoc />
-	public string CountSql => $"SELECT count(*) FROM {Name}";
+	public string CountSql => $"SELECT count(*) FROM {Name} WHERE source <> 'mock'";
 
 	/// <inheritdoc />
-	public string RowsSql => $"SELECT activity_id, zip_bytes FROM {Name} ORDER BY activity_id";
+	public string RowsSql => $"SELECT activity_id, zip_bytes FROM {Name} WHERE source <> 'mock' ORDER BY activity_id";
 
 	/// <inheritdoc />
 	public CommandBehavior Behavior => CommandBehavior.SequentialAccess;
 
 	/// <inheritdoc />
-	public string RefusalSql => $"SELECT 'activity ' || activity_id FROM {Name} WHERE activity_id < 0 ORDER BY activity_id";
+	public string RefusalSql => $"SELECT 'activity ' || activity_id FROM {Name} WHERE source <> 'mock' AND activity_id < 0 ORDER BY activity_id";
 
 	/// <inheritdoc />
 	public async Task<SyncFile> ReadAsync(NpgsqlDataReader reader, SyncContext context, CancellationToken cancellationToken)

@@ -12,10 +12,10 @@ internal sealed class ProfileSyncTable : ISyncTable
 	public string Name => "garmin_profile_raw";
 
 	/// <inheritdoc />
-	public string CountSql => $"SELECT count(*) FROM {Name}";
+	public string CountSql => $"SELECT count(*) FROM {Name} WHERE source <> 'mock'";
 
 	/// <inheritdoc />
-	public string RowsSql => $"SELECT kind, payload::text FROM {Name} ORDER BY kind";
+	public string RowsSql => $"SELECT kind, payload::text FROM {Name} WHERE source <> 'mock' ORDER BY kind";
 
 	/// <inheritdoc />
 	public Task<SyncFile> ReadAsync(NpgsqlDataReader reader, SyncContext context, CancellationToken cancellationToken) =>

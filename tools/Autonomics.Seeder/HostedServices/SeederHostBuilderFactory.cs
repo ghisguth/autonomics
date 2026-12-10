@@ -57,6 +57,9 @@ public static class SeederHostBuilderFactory
 			[new ActivityFitBlobSyncTable()],
 			sp.GetRequiredService<IRichConsole>(),
 			sp.GetRequiredService<IOptions<SeederOptions>>()));
+		builder.Services.AddSingleton<ISeederCommand>(sp => new MockCleanCommand(
+			sp.GetRequiredService<IRichConsole>(),
+			sp.GetRequiredService<IOptions<SeederOptions>>()));
 
 		builder.Services.AddSingleton<SeederHostedService>();
 		builder.Services.AddHostedService(sp => sp.GetRequiredService<SeederHostedService>());

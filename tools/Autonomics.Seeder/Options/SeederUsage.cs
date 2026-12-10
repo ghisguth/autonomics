@@ -19,10 +19,12 @@ public static class SeederUsage
 		console.WriteLine("  blobs-seed                 Load activity FIT zips, with their sha256, into the blob database.");
 		console.WriteLine("  sync                       Write the main database (settings and HR zone profiles included) back into data/ in the canonical format; never deletes.");
 		console.WriteLine("  blobs-sync                 Write the activity FIT zips back into data/ verbatim; never deletes.");
+		console.WriteLine("  mock-clean                 Delete the rows the local mock sync wrote (source 'mock', its sync_runs and FIT blobs) from both databases.");
 		console.WriteLine();
 		console.WriteLine("Options:");
 		console.WriteLine("  --data <path>              The archive root (default: data/ in the repository).");
 		console.WriteLine("  --connection <cs>          Postgres connection string (default: AUTONOMICS_POSTGRES[_BLOBS], then local 5440).");
+		console.WriteLine("  --blobs-connection <cs>    mock-clean only: the blob database (default: AUTONOMICS_POSTGRES_BLOBS, then local 5440).");
 		console.WriteLine("  --dry-run                  Report what would change without writing.");
 		console.WriteLine("  --debug, --verbose         Enable debug logging.");
 		console.WriteLine("  --help, -h                 Print this usage and exit.");

@@ -23,6 +23,18 @@ public sealed class CommandLineArgumentParserTests
 	}
 
 	[Fact]
+	public void ParseShouldReadBothConnectionsOfMockClean()
+	{
+		// Act
+		var values = CommandLineArgumentParser.Parse(["mock-clean", "--connection", "Host=main", "--blobs-connection", "Host=blobs"]);
+
+		// Assert
+		values["Seeder:Command"].ShouldBe("mock-clean");
+		values["Seeder:ConnectionString"].ShouldBe("Host=main");
+		values["Seeder:BlobsConnectionString"].ShouldBe("Host=blobs");
+	}
+
+	[Fact]
 	public void ParseShouldDefaultToSeedAgainstTheLocalDatabase()
 	{
 		// Act

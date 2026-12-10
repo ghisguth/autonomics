@@ -32,6 +32,7 @@ public static class CommandLineArgumentParser
 			["Seeder:Command"] = command,
 			["Seeder:DataRoot"] = GetArgument(args, "--data") ?? FindDataRoot(Directory.GetCurrentDirectory()),
 			["Seeder:ConnectionString"] = connection,
+			["Seeder:BlobsConnectionString"] = GetArgument(args, "--blobs-connection") ?? (blobs ? connection : Environment.GetEnvironmentVariable("AUTONOMICS_POSTGRES_BLOBS") ?? DefaultBlobsConnection),
 			["Seeder:DryRun"] = HasFlag(args, "--dry-run").ToString(CultureInfo.InvariantCulture),
 			["Seeder:Debug"] = (HasFlag(args, "--debug") || HasFlag(args, "--verbose")).ToString(CultureInfo.InvariantCulture),
 		};
