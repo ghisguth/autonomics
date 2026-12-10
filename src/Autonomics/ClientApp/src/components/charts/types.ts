@@ -11,3 +11,11 @@ export interface ChartPoint {
 	readonly date: string;
 	readonly values: Readonly<Record<string, number | null>>;
 }
+
+/** A shaded span of days behind the series; `tone` picks the token (`good`, `bad`, `neutral`), never a colour by sign. */
+export interface ChartBand {
+	readonly from: string;
+	readonly to: string;
+	readonly tone: "good" | "bad" | "neutral";
+	readonly label: string;
+}

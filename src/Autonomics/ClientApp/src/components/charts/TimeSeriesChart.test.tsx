@@ -86,4 +86,47 @@ describe("TimeSeriesChart", () => {
 		expect(container.querySelector(".recharts-line")).not.toBeNull();
 		expect(container.querySelector(".recharts-bar")).not.toBeNull();
 	});
+
+	it("names each band in the sr-only summary, clipped to the dates of the data", () => {
+		render(
+			<TimeSeriesChart
+				title="VO2 max"
+				unit="ml/kg/min"
+				series={series}
+				data={data}
+				bands={[
+					{ from: "2026-07-01", to: "2026-08-20", tone: "good", label: "Improvement" },
+					{ from: "2026-08-20", to: "2026-12-31", tone: "bad", label: "Decline" },
+					{ from: "2026-01-01", to: "2026-02-01", tone: "neutral", label: "Plateau" },
+				]}
+			/>,
+		);
+
+		const bands = screen.getByRole("list", { name: "VO2 max bands" });
+		expect(bands.closest(".sr-only")).not.toBeNull();
+		expect(
+			within(bands)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Improvement: Aug 10–17", "Decline: Aug 24"]);
+	});
+
+	it("renders two sr-only rows for two points of one date without a key warning", () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		render(
+			<TimeSeriesChart
+				title="Weight"
+				unit="kg"
+				series={series}
+				data={[
+					{ date: "2026-08-10", values: { km: 80.1 } },
+					{ date: "2026-08-10", values: { km: 79.9 } },
+				]}
+			/>,
+		);
+
+		expect(within(screen.getByRole("table", { name: "Weight" })).getAllByRole("row")).toHaveLength(3);
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
+	});
 });
