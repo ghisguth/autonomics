@@ -16,7 +16,7 @@ public sealed class RunClassificationSettings
 		new() { Name = "VO2 max", WorkoutType = WorkoutType.Vo2Max, NamePattern = @"(?i)\bvo2" },
 		new() { Name = "Intervals", WorkoutType = WorkoutType.Intervals, NamePattern = @"(?i)\b(intervals?|fartlek)\b|\d+x\d+" },
 		new() { Name = "Threshold", WorkoutType = WorkoutType.Threshold, NamePattern = @"(?i)\bthreshold\b" },
-		new() { Name = "Long run (named)", WorkoutType = WorkoutType.LongZ2, NamePattern = @"(?i)\blong\b" },
+		new() { Name = "Long run (named)", WorkoutType = WorkoutType.LongZ2, NamePattern = @"(?i)\blong[ -]?run\b" },
 		new() { Name = "Base / recovery", WorkoutType = WorkoutType.BaseRecovery, NamePattern = @"(?i)\b(base|recovery)\b" },
 		new() { Name = "Long run (>= 18 km)", WorkoutType = WorkoutType.LongZ2, MinDistanceM = 18000 },
 		new() { Name = "Trail run", WorkoutType = WorkoutType.Trail, TypeKeys = ["trail_running"] },
