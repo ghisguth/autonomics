@@ -2111,3 +2111,20 @@ tasks:
     expose them on /api/wellness under the existing families (load, hrv) with the wire contract and types.ts updated,
     DATA-MODEL.md and ANALYTICS.md. Pick the primary training device''s entry as the existing load columns do. Next batch;
     the SPA charts row depends on it.'
+- id: M1.44
+  milestone: M1
+  title: 'Garmin-style charts: target bands on load balance, acute vs chronic band, HRV dots coloured by status on the
+    baseline band'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.43, M1.38, M1.39]
+  notes: 'Architect, UX review 2026-12-10 (user Q6-Q8 with Garmin Connect screenshots: HRV Status with grey baseline band
+    and green/orange/red points, Acute Training Load line on a green optimal band, Training Status strip). Using M1.43''s
+    columns: (1) Load balance: each of the three lines with its own shaded min-max target band, the feedback phrase as
+    a caption. (2) New chart ''Acute load'' in the load family: daily acute load as a line with points, the chronic optimal
+    band (min-max chronic) shaded, ACWR stays its own chart. (3) HRV: overnight HRV as points coloured by hrvStatus (M1.39''s
+    tones), the 7-day average as a line, the balanced band (balancedLow-balancedUpper) shaded and lowUpper as a dashed
+    line. (4) Training status as a coloured strip like the Throttle strip. TimeSeriesChart grows a per-day band (Area
+    between two series) and a per-point colour accessor; still no direct Recharts outside components/charts. Legends name
+    every band. Vitest per chart; visual baselines (M3.6/M3.7) cover the look once they land. Next batch.'
