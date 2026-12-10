@@ -25,12 +25,7 @@ public static class MockEndpoints
 			var scenario = state.TakeScenario(path.Value ?? string.Empty);
 			if (scenario is not null)
 			{
-				context.Response.StatusCode = scenario.Status;
-				if (scenario.RetryAfterSeconds is { } seconds)
-				{
-					context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-				}
-
+				await ScenarioBodies.WriteAsync(context, scenario).ConfigureAwait(false);
 				return;
 			}
 
@@ -71,9 +66,9 @@ public static class MockEndpoints
 
 		app.MapPost("/mock/scenarios", (Scenario scenario, MockState state) =>
 		{
-			if (string.IsNullOrEmpty(scenario.PathPrefix) || scenario.Status is < 100 or > 599 || scenario.Times < 1 || scenario.RetryAfterSeconds is < 0)
+			if (!ScenarioBodies.IsValid(scenario))
 			{
-				return Results.BadRequest(new { error = "pathPrefix, status 100-599, times >= 1 and retryAfterSeconds >= 0 are required" });
+				return Results.BadRequest(new { error = "pathPrefix, status 100-599 (optional with a body of cloudflare or error-429), times >= 1 and retryAfterSeconds >= 0 are required" });
 			}
 
 			state.AddScenario(scenario);
