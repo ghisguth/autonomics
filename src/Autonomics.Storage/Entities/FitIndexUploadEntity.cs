@@ -22,4 +22,10 @@ public sealed class FitIndexUploadEntity
 
 	/// <summary>Gets or sets when the file was uploaded (UTC, offset zero).</summary>
 	public DateTimeOffset UploadedAt { get; set; }
+
+	/// <summary>Gets or sets the earliest reading of <see cref="RawCsv"/> as written (local, no zone); a cache derived from the CSV, <see langword="null"/> until parsed or for a file with no readings.</summary>
+	public DateTime? FirstReadingLocal { get; set; }
+
+	/// <summary>Gets or sets the latest reading of <see cref="RawCsv"/> as written (local, no zone); a cache derived from the CSV, <see langword="null"/> until parsed or for a file with no readings.</summary>
+	public DateTime? LastReadingLocal { get; set; }
 }

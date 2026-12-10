@@ -117,6 +117,8 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		upload.Property(e => e.RawCsv).HasColumnName("raw_csv");
 		upload.Property(e => e.Sha256).HasColumnName("sha256");
 		upload.Property(e => e.UploadedAt).HasColumnName("uploaded_at");
+		upload.Property(e => e.FirstReadingLocal).HasColumnName("first_reading_local").HasColumnType("timestamp without time zone");
+		upload.Property(e => e.LastReadingLocal).HasColumnName("last_reading_local").HasColumnType("timestamp without time zone");
 
 		var settings = modelBuilder.Entity<AppSettingsEntity>();
 		settings.ToTable("app_settings");
