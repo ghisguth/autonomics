@@ -558,13 +558,14 @@ tasks:
   title: 'Garmin login spike: plain-HTTP C# login vs a login sidecar'
   tier: T2
   kind: infra
-  status: in-progress
+  status: blocked
   depends_on: [M0.2]
   notes: 'GARMIN.md: garminconnect 0.3.3 logs in through five strategies, two with browser TLS fingerprints .NET cannot
     fake. The spike is run ONCE by the user against the real service (agents never call Garmin); the outcome decides M2.3''s
     design. Decision for the user. [2026-12-09 blocked] Real Garmin service: the login spike talks to the real Garmin
     SSO with your account (and MFA). May it run, when, and will you be at the keyboard for the MFA code? See docs/features/briefs/M2.1.md.
-    [2026-12-09 ready] user answered on 2026-12-09; answers in the brief''s Decisions section'
+    [2026-12-09 ready] user answered on 2026-12-09; answers in the brief''s Decisions section [2026-12-09 blocked] waiting
+    for the user''s Garmin probe run (evidence blocks + shared public IP)'
   batch: B001
   startedAt: 2026-12-09T17:56-08:00
   brief: docs/features/briefs/M2.1.md
