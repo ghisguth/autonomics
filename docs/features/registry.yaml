@@ -1605,7 +1605,7 @@ tasks:
   title: 'Mobile shell: at 375 px the nav tabs shrink to 0 px and the page scrolls sideways (range picker on one row)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, measured on the local deployment at 375x812: nav[aria-label=Views] width 0, document
     scrollWidth 488. AppShell.tsx:29 puts the nav (flex-1 min-w-0) and RangePicker (RangePicker.tsx:19, a select and two
@@ -1616,6 +1616,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T08:34-08:00
   brief: docs/features/briefs/M1.28.md
+  doneAt: 2026-12-10T08:41-08:00
+  report: docs/features/reports/M1.28.md
+  commits: [5a97f7dc]
+  falsifierGoSha: 5a97f7dc
 - id: M1.29
   milestone: M1
   title: 'Charts show time honestly: calendar x axis for sparse series, clipped weeks marked in weekly charts'
