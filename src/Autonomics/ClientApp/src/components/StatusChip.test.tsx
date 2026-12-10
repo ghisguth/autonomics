@@ -20,7 +20,8 @@ describe("StatusChip", () => {
 
 		for (const tone of ["good", "caution", "bad"] as const) {
 			rerender(<StatusChip tone={tone}>Balanced</StatusChip>);
-			expect(screen.getByText("Balanced")).not.toHaveClass("border", "border-hairline");
+			expect(screen.getByText("Balanced")).not.toHaveClass("border");
+			expect(screen.getByText("Balanced")).not.toHaveClass("border-hairline");
 		}
 	});
 });
