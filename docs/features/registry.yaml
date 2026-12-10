@@ -2026,7 +2026,7 @@ tasks:
   title: 'Training load readable: load balance drawn as three lines, Wellness and Body charts one per row at full width'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, UX review 2026-12-10 (user: ''Training load is not readable, even on 30 days''). wellnessFamilies.ts:77
     draws loadAerobicLow/High/Anaerobic as three grouped bar series per day, inside WellnessView.tsx:127 ''grid gap-4
@@ -2037,6 +2037,8 @@ tasks:
     bar series; the chart grid has no lg:grid-cols-2. Target bands (Garmin''s optimal ranges) come later with the projection
     row.'
   batch: B001
+  startedAt: 2026-12-10T10:21-08:00
+  brief: docs/features/briefs/M1.38.md
 - id: M1.39
   milestone: M1
   title: 'Status columns as coloured chips: HRV status, training status, fitness trend'
