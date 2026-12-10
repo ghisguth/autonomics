@@ -49,8 +49,24 @@ echo "1/7 restarting MockGarmin for a fresh state..."
 "${K[@]}" rollout status deploy/mock-garmin --timeout=120s
 
 echo "2/7 logging in against the mock..."
-login=$(curl -sk --max-time 30 -X POST -H 'Content-Type: application/json' -d '{"password":"mock-password"}' "${BASE}/api/auth/garmin/login" || true)
-login_status=$(jq -r '.status // empty' <<<"${login}" 2>/dev/null || true)
+login_status=""
+for attempt in 1 2 3 4 5; do
+	login=$(curl -sk --max-time 15 -X POST -H 'Content-Type: application/json' -d '{"password":"mock-password"}' "${BASE}/api/auth/garmin/login" || true)
+	login_status=$(jq -r '.status // empty' <<<"${login}" 2>/dev/null || true)
+	login_type=$(jq -r '.type // empty' <<<"${login}" 2>/dev/null || true)
+	if [[ ${login_status} == connected || ${login_status} == notConfigured || ${login_type} == urn:autonomics:problem:garmin-not-configured ]]; then
+		break
+	fi
+	if [[ ${login_type} == urn:autonomics:problem:garmin-already-connected ]]; then
+		kubectl --context="${KUBE_CONTEXT}" -n autonomics-storage exec deploy/postgres -- \
+			psql -U postgres -d autonomics -c \
+			"UPDATE garmin_auth_state SET status = 'Expired', access_token = NULL, refresh_token = NULL, client_id = NULL, access_expires_at = NULL WHERE id = 1" >/dev/null
+		continue
+	fi
+	if ((attempt < 5)); then
+		sleep "${STEP}"
+	fi
+done
 if [[ ${login_status} != connected ]]; then
 	fail "login answered '${login_status:-nothing}' (not connected); if it is notConfigured run: make garmin-secret-upload"
 fi

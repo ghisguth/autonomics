@@ -303,8 +303,22 @@ class SyncE2EScriptTests(unittest.TestCase):
         if name == "kubectl":
             return ('case "$*" in *" logs "*) printf %s "$FIXTURE_LOG";; *" wait "*) exit "${WAIT_RC:-0}";; esac\n')
         if name == "curl":
-            return ('case "$*" in *auth/garmin/login*) echo \'{"status":"connected"}\';; '
-                    '*sync/runs*) printf %s "$FIXTURE_RUNS";; esac\n')
+            return (
+                'case "$*" in\n'
+                '*auth/garmin/login*)\n'
+                '  if [ -n "${FIXTURE_LOGIN_FILE:-}" ]; then\n'
+                '    if [ ! -s "$FIXTURE_LOGIN_FILE" ]; then exit 28; fi\n'
+                '    IFS= read -r line < "$FIXTURE_LOGIN_FILE"\n'
+                '    tail -n +2 "$FIXTURE_LOGIN_FILE" > "${FIXTURE_LOGIN_FILE}.tmp"'
+                ' && mv "${FIXTURE_LOGIN_FILE}.tmp" "$FIXTURE_LOGIN_FILE"\n'
+                '    if [ -z "$line" ]; then exit 28; fi\n'
+                '    printf "%s\\n" "$line"\n'
+                '  else\n'
+                '    echo \'{"status":"connected"}\'\n'
+                '  fi;;\n'
+                '*sync/runs*) printf %s "$FIXTURE_RUNS";;\n'
+                'esac\n'
+            )
         return ""
 
     def _stub(self, name, body):
@@ -313,9 +327,14 @@ class SyncE2EScriptTests(unittest.TestCase):
             handle.write("#!/bin/sh\n" + body)
         os.chmod(path, 0o755)
 
-    def _run(self, *args, runs="[]", log=LOG, wait_rc="0"):
+    def _run(self, *args, runs="[]", log=LOG, wait_rc="0", login_answers=None):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_local_cluster="1",
                    SYNC_E2E_STEP="0", SYNC_E2E_DEADLINE="0", FIXTURE_RUNS=runs, FIXTURE_LOG=log, WAIT_RC=wait_rc)
+        if login_answers is not None:
+            login_file = os.path.join(self.tmp.name, "login.txt")
+            with open(login_file, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(login_answers) + "\n")
+            env["FIXTURE_LOGIN_FILE"] = login_file
         return subprocess.run(["bash", self.SCRIPT, *args], env=env, capture_output=True, text=True, check=False)
 
     def _calls(self):
@@ -365,6 +384,56 @@ class SyncE2EScriptTests(unittest.TestCase):
         result = self._run("rancher-desktop", wait_rc="1")
         self.assertEqual(1, result.returncode)
         self.assertIn("did not complete", result.stderr)
+
+    def test_retries_transient_login_timeout_until_connected(self):
+        runs = '[{"id":7,"status":"succeeded","dailyUpserts":3,"activitiesAdded":1}]'
+        result = self._run("rancher-desktop", runs=runs, login_answers=("", '{"status":"connected"}'))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("ok    sync run 7 succeeded (3 daily, 1 activities)", result.stdout)
+        login_calls = [c for c in self._calls() if "auth/garmin/login" in c]
+        self.assertEqual(2, len(login_calls))
+        self.assertTrue(all("--max-time 15" in c for c in login_calls), login_calls)
+
+    def test_fails_after_five_transient_login_attempts(self):
+        result = self._run("rancher-desktop", login_answers=("",))
+        self.assertEqual(1, result.returncode)
+        self.assertIn("login answered 'nothing' (not connected)", result.stderr)
+        self.assertIn("make garmin-secret-upload", result.stderr)
+        login_calls = [c for c in self._calls() if "auth/garmin/login" in c]
+        self.assertEqual(5, len(login_calls))
+
+    # passes-at-base: BASE only attempted login once; this guards that retry logic still fails fast on notConfigured
+    def test_fails_fast_on_not_configured_without_retrying(self):
+        result = self._run("rancher-desktop", login_answers=('{"status":"notConfigured"}', '{"status":"connected"}'))
+        self.assertEqual(1, result.returncode)
+        self.assertIn("login answered 'notConfigured' (not connected)", result.stderr)
+        self.assertIn("make garmin-secret-upload", result.stderr)
+        login_calls = [c for c in self._calls() if "auth/garmin/login" in c]
+        self.assertEqual(1, len(login_calls))
+
+    # passes-at-base: BASE only attempted login once; this guards that retry logic still fails fast on ProblemDetails
+    def test_fails_fast_on_not_configured_problem_without_retrying(self):
+        problem = '{"type":"urn:autonomics:problem:garmin-not-configured","status":409}'
+        result = self._run("rancher-desktop", login_answers=(problem, '{"status":"connected"}'))
+        self.assertEqual(1, result.returncode)
+        self.assertIn("login answered '409' (not connected)", result.stderr)
+        self.assertIn("make garmin-secret-upload", result.stderr)
+        login_calls = [c for c in self._calls() if "auth/garmin/login" in c]
+        self.assertEqual(1, len(login_calls))
+
+    def test_resets_already_connected_state_and_retries_login(self):
+        problem = '{"type":"urn:autonomics:problem:garmin-already-connected","status":409}'
+        runs = '[{"id":7,"status":"succeeded","dailyUpserts":3,"activitiesAdded":1}]'
+        result = self._run("rancher-desktop", runs=runs, login_answers=(problem, '{"status":"connected"}'))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("ok    sync run 7 succeeded (3 daily, 1 activities)", result.stdout)
+        calls = self._calls()
+        login_calls = [c for c in calls if "auth/garmin/login" in c]
+        self.assertEqual(2, len(login_calls))
+        reset_calls = [c for c in calls if "autonomics-storage exec deploy/postgres" in c
+                       and "UPDATE garmin_auth_state SET status = 'Expired'" in c
+                       and "access_token = NULL" in c]
+        self.assertEqual(1, len(reset_calls), calls)
 
 
 if __name__ == "__main__":
