@@ -214,9 +214,10 @@ settings (`app_settings`, `hr_zone_profiles`: user input with no raw source, so 
 database), never derived projections (rebuilt by reprocess) or state (`sync_runs`, `garmin_auth_state`).
 
 Precedence: `db-seed` never overwrites a raw row with `source = 'sync'` (it is newer than any archive file). A
-differing archive file is counted as Kept sync in the `Before / Inserted / Updated / Kept sync / Unchanged / After`
-table, an equal one as Unchanged, and `source` and `fetched_at` stay as they were. A row `db-sync` exported and `db-
-seed` reads back is equal, so the fixed point holds. `activity_fit_blobs` has no `source`; its Kept sync is always 0.
+differing archive file is counted as Kept sync in the
+`Before / Inserted / Updated / Kept sync / Unchanged / After` table, an equal one as Unchanged, and `source` and
+`fetched_at` stay as they were. A row `db-sync` exported and `db-seed` reads back is equal, so the fixed point holds.
+`activity_fit_blobs` has no `source`; its Kept sync is always 0.
 
 Canonical JSON in detail: properties in the order `payload::text` prints them (jsonb sorts keys by length, then
 bytewise); containers indented 4 spaces per level, `{}` and `[]` for empty ones; numbers written as the text jsonb
