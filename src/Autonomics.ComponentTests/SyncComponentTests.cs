@@ -502,6 +502,54 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task NoDataAnswerBetweenOutagesShouldResetTheCountAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var calls = 0;
+		harness.Garmin.Session.Daily = (_, _) =>
+		{
+			calls++;
+			return calls switch
+			{
+				5 => new GarminNoData<string>(),
+				<= 9 => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null),
+				_ => null,
+			};
+		};
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe($"8 failures; first: ServerError at {GarminDailyEndpoints.All[0]} 2026-12-09");
+	}
+
+	[Theory]
+	[InlineData("[]")]
+	[InlineData("<not json")]
+	[InlineData(null)]
+	public async Task ProfileAnswerBetweenOutagesShouldResetTheCountAsync(string? answer)
+	{
+		// Arrange: the last four daily calls and the last three profile calls fail; the first profile answers in between.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var lastDay = new DateOnly(2026, 12, 3);
+		var tail = GarminDailyEndpoints.All.Skip(GarminDailyEndpoints.All.Count - 4).ToList();
+		harness.Garmin.Session.Daily = (key, day) => day == lastDay && tail.Contains(key) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+		harness.Garmin.Session.Profile = kind => kind == GarminProfileKinds.All[0]
+			? (answer is null ? new GarminNoData<string>() : new GarminFetched<string>(answer))
+			: new GarminFetchFailed<string>(GarminFetchFailure.Transport, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		harness.Garmin.Session.Requests[^1].ShouldBe($"profile {GarminProfileKinds.All[3]}");
+	}
+
+	[Fact]
 	public async Task OutageStopShouldFollowTheConfiguredLimitAsync()
 	{
 		// Arrange
@@ -568,6 +616,21 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
 		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminNoData<string>() : new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT resume_from IS NULL FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(true);
+	}
+
+	[Fact]
+	public async Task DayWithOnlyEmptyAnswersShouldCountAsCoveredAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetched<string>("{}") : new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null);
 
 		// Act
 		var run = await harness.RunAsync();

@@ -164,7 +164,6 @@ internal sealed class SyncRunner
 				return;
 			}
 
-			Responded();
 			if (result is not GarminFetched<IReadOnlyList<GarminActivityMeta>> fetched)
 			{
 				break;
@@ -245,11 +244,9 @@ internal sealed class SyncRunner
 					switch (await _session.DownloadOriginalAsync(id, cancellationToken).ConfigureAwait(false))
 					{
 						case GarminFetched<byte[]> file:
-							Responded();
 							sha = await _blobs.AddAsync(id, file.Value, cancellationToken).ConfigureAwait(false);
 							break;
 						case GarminNoData<byte[]>:
-							Responded();
 							_state.NoFile++;
 							break;
 						case GarminFetchFailed<byte[]> failed:
