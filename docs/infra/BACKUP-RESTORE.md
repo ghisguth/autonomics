@@ -4,7 +4,8 @@
 The CronJob `postgres-backup` (namespace `autonomics-storage`, `0 3 * * *`, `America/Los_Angeles`,
 `concurrencyPolicy: Forbid`) dumps both databases with `pg_dump -Fc --compress=6 --no-owner --no-acl` into
 `/data/k3s-pv/autonomics-backups` on prodserver's disk:
-1. warn when free space is low; delete leftover `*.partial` files;
+1. warn when free space is low; delete leftover `*.partial` files older than 60 minutes (a younger one may be a
+   backup running now);
 2. dump each database to `<db>-<timestamp>.dump.partial`, verify it with `pg_restore --list`;
 3. publish all dumps together by renaming (`mv`);
 4. delete dumps older than 14 days, always keeping the newest of each database.
@@ -12,6 +13,13 @@ One image (`postgres:17`, the same as the server) is used for the server, the ba
 and restore tools always match the server version.
 
 `make db-backup` runs the CronJob now (`kubectl create job --from=cronjob/postgres-backup`), waits, prints the log.
+It refuses first (`deploy/scripts/backup-guard.sh`, exit 1) while a backup Job is still active, because
+`concurrencyPolicy: Forbid` does not cover a Job created by hand.
+
+**Same-disk risk.** The dumps are written to `/data/k3s-pv/autonomics-backups`, on the same disk as the database
+volume (`/data/k3s-pv/autonomics-postgres`). One disk failure loses the database and every backup together. These
+backups protect against a bad migration or a deleted row, not against losing the disk. The off-host copy (M3.9) is
+the open follow-up.
 
 ## Restore
 `make db-restore` starts a temporary pod with the backup folder mounted:

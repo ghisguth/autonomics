@@ -248,6 +248,41 @@ class LocalMockGarminTests(unittest.TestCase):
             self.assertIn(' -a "$_BUILD_JSON"', line)
 
 
+class BackupSafetyTests(unittest.TestCase):
+    """The backup CronJob never deletes a younger partial; `make db-backup` refuses while a backup Job runs."""
+
+    GUARD = os.path.join(ROOT, "deploy", "scripts", "backup-guard.sh")
+
+    def test_backup_script_deletes_only_partials_older_than_an_hour(self):
+        script = next(c["command"][-1] for _, d in load_documents() if d.get("kind") == "CronJob"
+                      and d["metadata"]["name"] == "postgres-backup" for c in pod_spec(d)["containers"])
+        self.assertRegex(script, r"find \"\$\{BACKUP_DIR\}\"[^\n]*-name '\*\.dump\.partial' -mmin \+60 [^\n]*-delete")
+
+    def _guard(self, jobs):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = os.path.join(tmp, "kubectl")
+            with open(stub, "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\nprintf %s \"$FIXTURE_JOBS\"\n")
+            os.chmod(stub, 0o755)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"], FIXTURE_JOBS=jobs)
+            return subprocess.run(["bash", self.GUARD, "ctx"], env=env, capture_output=True, text=True, check=False)
+
+    def test_guard_refuses_while_a_backup_job_is_active(self):
+        result = self._guard("postgres-backup-29123 1\npostgres-backup-29100 \n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("postgres-backup-29123", result.stderr)
+
+    def test_guard_passes_when_no_backup_job_is_active(self):
+        self.assertEqual(self._guard("postgres-backup-29100 \nother 1\n").returncode, 0)
+        self.assertEqual(self._guard("").returncode, 0)
+
+    def test_make_db_backup_runs_the_guard_before_creating_the_job(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        target = text.split("\ndb-backup:")[1].split("\n\n")[0]
+        self.assertLess(target.index("backup-guard.sh"), target.index("create job"))
+
+
 class SyncE2EScriptTests(unittest.TestCase):
     """deploy/scripts/sync-e2e.sh: refuses every context but the local one, and judges the run it triggered."""
 

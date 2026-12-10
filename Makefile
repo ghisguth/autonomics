@@ -287,6 +287,7 @@ sync-run-prod: ## Trigger the day sync CronJob once on prodserver.Home and show 
 
 db-backup: ## Run the production backup CronJob now and print its log
 	@$(LOCK) prod run $@ bash -c '\
+		bash deploy/scripts/backup-guard.sh $(CTX_PROD) && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage delete job postgres-backup-manual --ignore-not-found && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage create job postgres-backup-manual --from=cronjob/postgres-backup && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=complete --timeout=900s job/postgres-backup-manual && \

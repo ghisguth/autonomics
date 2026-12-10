@@ -79,9 +79,11 @@ spec:
                     echo "         See docs/infra/BACKUP-RESTORE.md." >&2
                   fi
 
-                  # Sweep leftovers from a run that died mid-dump. Only ever *.partial: a file
-                  # under its final name is, by construction, a verified and complete run.
-                  find "${BACKUP_DIR}" -maxdepth 1 -name '*.dump.partial' -type f -print -delete || true
+                  # Sweep leftovers from a run that died mid-dump. Only ever *.partial, and only
+                  # older than an hour: a younger one may belong to a backup running right now (a
+                  # manual Job is not covered by concurrencyPolicy). A file under its final name is,
+                  # by construction, a verified and complete run.
+                  find "${BACKUP_DIR}" -maxdepth 1 -name '*.dump.partial' -mmin +60 -type f -print -delete || true
 
                   # Dump every database to a *.partial name first. A run is published all-or-nothing
                   # (the loop below), so a failure on the second database can never leave a lone
