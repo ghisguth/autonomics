@@ -1541,7 +1541,7 @@ tasks:
 - id: M2.18
   milestone: M2
   title: mock-clean deletes projected mock activities first (FK 23503); blob-seed keeps sync blobs; mock-clean BASE_URL
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
