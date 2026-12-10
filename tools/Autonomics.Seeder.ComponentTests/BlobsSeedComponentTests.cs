@@ -34,6 +34,8 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 0, 2]);
 		run.Output.ShouldNotContain("have no <id>_meta.json");
+		run.Output.ShouldContain("Kept");
+		run.Output.ShouldNotContain("Kept sync");
 		var rows = await QueryAsync(connection, "select activity_id, sha256, zip_bytes, created_at from activity_fit_blobs order by activity_id");
 		rows.Select(r => (long)r[0]!).ShouldBe([41, 42]);
 		foreach (var row in rows)

@@ -17,8 +17,10 @@ namespace Autonomics.Seeder.Seeding;
 
 /// <summary>
 /// <c>app_settings</c>: the one row (<c>id = 1</c>) the first PUT fills in. The file, when the archive has one, wins when
-/// its sections (as jsonb) or <c>updated_at</c> differ; without a file the row is untouched. The instant comes from the
-/// file, never from the run's clock, so a second seed is a fixed point.
+/// its sections (as jsonb) or <c>updated_at</c> differ and the database row has no <c>updated_at</c> or an older one;
+/// a database row saved at the same instant or later is kept (settings are user input, the database is their primary
+/// copy). Without a file the row is untouched. The instant comes from the file, never from the run's clock, so a second
+/// seed is a fixed point.
 /// </summary>
 internal sealed partial class AppSettingsTable : ISeedTable
 {
@@ -37,12 +39,15 @@ internal sealed partial class AppSettingsTable : ISeedTable
 	public string StagingSql => $"CREATE TEMP TABLE {Stage} (id integer, throttle jsonb, run_classification jsonb, targets jsonb, updated_at timestamptz) ON COMMIT DROP";
 
 	/// <inheritdoc />
-	public string ClassifySql => SeedSql.Classify(Name, Stage, ["id"], FileKeys);
+	public string ClassifySql => SeedSql.Classify(Name, Stage, ["id"], FileKeys, "t.updated_at IS NOT NULL AND t.updated_at >= s.updated_at");
 
 	/// <inheritdoc />
 	public string MergeSql =>
 		$"INSERT INTO {Name} (id, {string.Join(", ", FileKeys)}) SELECT id, {string.Join(", ", FileKeys)} FROM {Stage} ON CONFLICT (id) DO UPDATE SET {string.Join(", ", FileKeys.Select(k => $"{k} = excluded.{k}"))}"
-		+ $" WHERE ({string.Join(", ", FileKeys.Select(k => $"{Name}.{k}"))}) IS DISTINCT FROM ({string.Join(", ", FileKeys.Select(k => $"excluded.{k}"))})";
+		+ $" WHERE ({string.Join(", ", FileKeys.Select(k => $"{Name}.{k}"))}) IS DISTINCT FROM ({string.Join(", ", FileKeys.Select(k => $"excluded.{k}"))}) AND ({Name}.updated_at IS NULL OR {Name}.updated_at < excluded.updated_at)";
+
+	/// <inheritdoc />
+	public string KeptReason(long kept) => "database is newer";
 
 	/// <inheritdoc />
 	public int Total(ArchiveListing listing) => listing.AppSettings is null ? 0 : 1;

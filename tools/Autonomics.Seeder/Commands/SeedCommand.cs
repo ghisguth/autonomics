@@ -87,6 +87,11 @@ internal sealed class SeedCommand : ISeederCommand
 
 		Print(results);
 		_console.WriteLine();
+		foreach (var result in results.Where(r => r.Kept > 0))
+		{
+			_console.WriteBadge(StatusBadge.Info, $"{result.Table}: {_tables.Single(t => t.Name == result.Table).KeptReason(result.Kept)}");
+		}
+
 		foreach (var note in _tables.Select(t => t.Note(listing)).OfType<string>())
 		{
 			_console.WriteBadge(StatusBadge.Info, note);
@@ -98,8 +103,8 @@ internal sealed class SeedCommand : ISeederCommand
 		}
 		else
 		{
-			var kept = results.Sum(r => r.KeptSync);
-			var note = kept > 0 ? $", kept {Format.Count(kept)} sync row(s)" : string.Empty;
+			var kept = results.Sum(r => r.Kept);
+			var note = kept > 0 ? $", kept {Format.Count(kept)} row(s)" : string.Empty;
 			_console.WriteBadge(StatusBadge.Success, $"Seeded {Format.Count(results.Sum(r => r.Inserted + r.Updated))} row(s) into {results.Count} tables{note}.");
 		}
 
@@ -160,7 +165,7 @@ internal sealed class SeedCommand : ISeederCommand
 
 		long inserted;
 		long updated;
-		long keptSync;
+		long kept;
 		long unchanged;
 		await using (var classify = new NpgsqlCommand(table.ClassifySql, connection) { CommandTimeout = CommandTimeoutSeconds })
 		await using (var reader = await classify.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -168,7 +173,7 @@ internal sealed class SeedCommand : ISeederCommand
 			await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 			inserted = reader.GetInt64(0);
 			updated = reader.GetInt64(1);
-			keptSync = reader.GetInt64(2);
+			kept = reader.GetInt64(2);
 			unchanged = reader.GetInt64(3);
 		}
 
@@ -179,7 +184,7 @@ internal sealed class SeedCommand : ISeederCommand
 			after = await CountAsync(connection, table.CountSql, cancellationToken).ConfigureAwait(false);
 		}
 
-		return new SeedTableResult(table.Name, before, inserted, updated, keptSync, unchanged, after);
+		return new SeedTableResult(table.Name, before, inserted, updated, kept, unchanged, after);
 	}
 
 	private void ReportInvalid(string message, IReadOnlyList<string> paths)
@@ -194,6 +199,6 @@ internal sealed class SeedCommand : ISeederCommand
 	private void Print(IReadOnlyList<SeedTableResult> results) =>
 		ResultTable.Print(
 			_console,
-			["Before", "Inserted", "Updated", "Kept sync", "Unchanged", "After"],
-			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Before), ResultTable.Delta(r.Inserted), ResultTable.Delta(r.Updated), ResultTable.Count(r.KeptSync), ResultTable.Count(r.Unchanged), ResultTable.Count(r.After)])));
+			["Before", "Inserted", "Updated", "Kept", "Unchanged", "After"],
+			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Before), ResultTable.Delta(r.Inserted), ResultTable.Delta(r.Updated), ResultTable.Count(r.Kept), ResultTable.Count(r.Unchanged), ResultTable.Count(r.After)])));
 }

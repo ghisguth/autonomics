@@ -63,6 +63,9 @@ internal abstract class RawTable : ISeedTable
 	protected string Stage => $"stage_{Name}";
 
 	/// <inheritdoc />
+	public string KeptReason(long kept) => $"{Format.Count(kept)} sync {(kept == 1 ? "row" : "rows")} kept";
+
+	/// <inheritdoc />
 	public abstract int Total(ArchiveListing listing);
 
 	/// <inheritdoc />

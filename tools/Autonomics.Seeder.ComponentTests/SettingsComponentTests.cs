@@ -83,6 +83,47 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		(await QueryAsync(connection, "select targets::text from app_settings"))[0][0].ShouldBe("""{"kept": true}""");
 	}
 
+	[Theory]
+	[InlineData("2026-04-01T00:00:00Z", false)]
+	[InlineData("2026-03-01T08:30:00.123456Z", false)]
+	[InlineData("2026-04-01T00:00:00Z", true)]
+	public async Task SeedShouldKeepSettingsTheDatabaseSavedAtOrAfterTheFileAsync(string savedAt, bool dryRun)
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings();
+		var connection = await postgres.CreateDatabaseAsync();
+		await ExecuteAsync(connection, $"update app_settings set targets = '{{\"kept\": true}}', updated_at = '{savedAt}'");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, dryRun ? ["--dry-run"] : []);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("app_settings").ShouldBe([1, 0, 0, 1, 0, 1]);
+		run.Output.ShouldContain("app_settings: database is newer");
+		run.Output.ShouldContain("Kept");
+		run.Output.ShouldNotContain("Kept sync");
+		(await QueryAsync(connection, "select targets::text from app_settings"))[0][0].ShouldBe("""{"kept": true}""");
+	}
+
+	[Fact]
+	public async Task SeedShouldUpdateSettingsTheDatabaseSavedBeforeTheFileAsync()
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings();
+		var connection = await postgres.CreateDatabaseAsync();
+		await ExecuteAsync(connection, "update app_settings set targets = '{\"old\": true}', updated_at = '2026-02-01T00:00:00Z'");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("app_settings").ShouldBe([1, 0, 1, 0, 0, 1]);
+		run.Output.ShouldNotContain("database is newer");
+		((string)(await QueryAsync(connection, "select targets::text from app_settings"))[0][0]!).ShouldContain("82.50");
+	}
+
 	[Fact]
 	public async Task SeedShouldRefuseAProfileWhoseDateTheDatabaseHoldsWithOtherValuesAsync()
 	{

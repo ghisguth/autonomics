@@ -267,7 +267,12 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 1, 1, 3]);
 		run.Row("garmin_activity_raw").ShouldBe([2, 0, 0, 2, 0, 2]);
 		run.Row("garmin_profile_raw").ShouldBe([2, 0, 1, 1, 0, 2]);
-		run.Output.ShouldContain("kept 4 sync row(s)");
+		run.Output.ShouldContain("kept 4 row(s)");
+		run.Output.ShouldContain("garmin_daily_raw: 1 sync row kept");
+		run.Output.ShouldContain("garmin_profile_raw: 1 sync row kept");
+		run.Output.ShouldContain("garmin_activity_raw: 2 sync rows kept");
+		run.Output.ShouldContain("Kept");
+		run.Output.ShouldNotContain("Kept sync");
 		var after = await SnapshotAsync(connection);
 		after.Where(r => r.Contains("sync", StringComparison.Ordinal)).ShouldBe(before.Where(r => r.Contains("sync", StringComparison.Ordinal)));
 		after.Single(r => r.StartsWith("daily|2026-01-02|sleep", StringComparison.Ordinal)).ShouldContain("archive");
@@ -292,7 +297,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 0, 3, 3]);
-		run.Output.ShouldNotContain("sync row(s)");
+		run.Output.ShouldNotContain("sync row");
 		(await SnapshotAsync(connection)).ShouldBe(before);
 	}
 

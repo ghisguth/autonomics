@@ -77,11 +77,12 @@
   `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
 
 `make db-seed` (M0.5) is real: one transaction, counted progress per table, then one Before / Inserted / Updated /
-Kept sync / Unchanged / After table (6 columns); a run that finds nothing new prints Inserted 0 and Updated 0 and leaves
+Kept / Unchanged / After table (6 columns); a run that finds nothing new prints Inserted 0 and Updated 0 and leaves
 `fetched_at` alone. A row is updated only when its payload differs as jsonb, so reformatted files change nothing. A
-`source = 'sync'` row in a Garmin raw table is never overwritten: when the archive differs it is counted under Kept sync
-(and the final line says how many rows were kept), when it is equal it stays Unchanged; either way `source` and
-`fetched_at` are untouched. FitIndex CSVs are stored
+`source = 'sync'` row in a Garmin raw table is never overwritten: when the archive differs it is counted under Kept,
+when it is equal it stays Unchanged; either way `source` and `fetched_at` are untouched. Every table has the one Kept
+column; the reason for each table that kept rows is printed under the table (`garmin_daily_raw: 12 sync rows kept`,
+`app_settings: database is newer`) and the final line says how many rows were kept. FitIndex CSVs are stored
 once per sha256 under the neutral name `<kind>-<12 hex>.csv`; the file name is never read into the database or printed.
 An unknown endpoint directory, file name, activity id or CSV header refuses the whole archive (exit 1, nothing
 written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing.
@@ -89,8 +90,12 @@ written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing
 The settings (M1.19) live beside `garmin/` and `fitindex/`: `settings/app_settings.json` (the row as an object with
 `throttle`, `run_classification`, `targets` and `updated_at`, a UTC instant such as `2026-03-01T08:30:00.123456Z`) and
 `settings/hr_zone_profiles/<valid_from YYYY-MM-DD>.json` (every column but `id` and `valid_from`; `note` may be null).
-`db-seed` lets the file win for `app_settings` when a section or `updated_at` differs (no file: the row is untouched)
-and inserts profiles by `valid_from`, oldest first; a profile whose date exists in the database with other values, a
+`db-seed` lets the file win for `app_settings` only when a section or `updated_at` differs and the database row's
+`updated_at` is null or older than the file's (no file: the row is untouched). A database row saved at the same instant
+or later is kept and counted under Kept (the database is the primary copy of user input, so settings saved in the SPA
+after the last `db-sync` are never reverted, `TARGET=prod` included); equal sections and equal `updated_at` stay
+Unchanged, so `db-sync` then `db-seed` is a fixed point. `DRY_RUN=1` reports the same counts and reason. It inserts
+profiles by `valid_from`, oldest first; a profile whose date exists in the database with other values, a
 broken floors CHECK, an unknown or missing key, a null or non-object section, an `updated_at` without an offset and any
 other name under `settings/` refuse the run (exit 1, nothing written, the file named; a dry run refuses too). `db-sync`
 writes one file per saved row, never for an `app_settings` row nobody has saved (`updated_at` null), so defaults are
@@ -98,7 +103,7 @@ never seeded back as if they were settings. `data/` is gitignored, so nothing pe
 
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob
 database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row
-(`activity_fit_blobs`), the same counted progress, `DRY_RUN=1` and 6-column table as `db-seed` (Kept sync is always 0:
+(`activity_fit_blobs`), the same counted progress, `DRY_RUN=1` and 6-column table as `db-seed` (Kept is always 0:
 a row whose bytes or `source` differ is rewritten and tagged `archive`, so an equal-bytes `mock` blob is retagged; run
 `make db-sync` and `make blob-sync` before re-seeding an environment that synced new activities, so `data/` holds
 them); a second run prints Inserted 0, Updated 0 and leaves `created_at` alone. A zip whose bytes changed is updated

@@ -31,6 +31,11 @@ internal interface ISeedTable
 	/// <returns>The note, or <see langword="null"/> when there is nothing to say.</returns>
 	string? Note(ArchiveListing listing) => null;
 
+	/// <summary>Gets why the table keeps rows the archive differs on, printed under the table when any were kept.</summary>
+	/// <param name="kept">How many rows were kept.</param>
+	/// <returns>The reason.</returns>
+	string KeptReason(long kept) => $"{kept} row(s) kept";
+
 	/// <summary>Gets how many rows <see cref="StageAsync"/> will stage.</summary>
 	/// <param name="listing">The archive listing.</param>
 	/// <returns>The row count, the progress total.</returns>
