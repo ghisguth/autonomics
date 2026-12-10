@@ -76,6 +76,14 @@ Without a database the routes answer `503`.
   stored FitIndex upload and replaces only the rows dated in the range (the merge across uploads always sees every
   file). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for `from` after `to`;
   `503` without a database. Two runs at the same time are serialised by a table lock.
+- **Atomic across scopes.** One request is one main-database transaction: it locks the requested tables in scope
+  order (`daily_wellness`, `body_measurements`, `activities` with `strength_sets`), runs every requested projection on
+  that transaction and commits once, so every row it writes carries the same `projected_at` and a failure in any scope
+  leaves all four derived tables as they were.
+- `500` `application/problem+json` with `type` `urn:autonomics:problem:reprocess-integrity` and `title`
+  "Reprocess failed." when a stored FitIndex upload cannot be parsed, or an activity's FIT file is missing, does not
+  match its `fit_sha256` or cannot be decoded. The `detail` names the upload or activity id only, never file content or
+  a driver message; nothing is written. Any other failure is an unhandled `500`.
 - A SPA route: no token (`/api/internal/**` stays token-guarded).
 
 ### FitIndex upload contract (exists)
