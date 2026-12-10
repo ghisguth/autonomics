@@ -698,7 +698,10 @@ tasks:
   depends_on: [M1.12, M2.5, M2.7]
   notes: 'F-205. The M1.12 status bar gets the real auth status. [2026-12-09 note] From the M2.5 brief: Garmin:BaseUrls
     (Sso, DiAuth, ConnectApi) default to real Garmin. Before the first login route exists, the local deployment and appsettings.Development.json
-    must point all three at MockGarmin; tests already use .invalid hosts. Whichever of M2.8/M2.9 lands first does it.'
+    must point all three at MockGarmin; tests already use .invalid hosts. Whichever of M2.8/M2.9 lands first does it.
+    [2026-12-09 note] From the M2.7 brief: the manual Sync now route maps AlreadyRunning to 409 (with the running run),
+    Started to 202, Skipped (auth not Connected, or the 30-min CoolingDown after a RateLimited/Blocked stop) to 202 with
+    the skipped run. SyncRunStatus gains Partial (wire contract both sides, StatusBar).'
   batch: B001
 - id: M2.9
   milestone: M2
