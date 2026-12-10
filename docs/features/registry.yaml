@@ -1262,7 +1262,9 @@ tasks:
     tasks. plan_order sort key: position in the open batch (tasks outside it after), then milestone rank, then unblocking
     weight, then registry order. Tests: batch order beats weight; out-of-batch tasks come after; make order agrees with
     make next. Keep ''in run order'' in the registry header. Whether to drop M0.11''s artificial dependencies is for the
-    B001 review.'
+    B001 review. [2026-12-10 note] Landed 2026-12-10 outside the registry workflow on the user''s instruction (lane worktree
+    from 7040122, rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha is c84f4fe5, the tip on which
+    make check-task over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
 - id: M0.20
   milestone: M0
