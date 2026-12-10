@@ -2358,7 +2358,7 @@ tasks:
   title: 'Strength matrix: the Exercise header cell is sticky like its row cells'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found in M1.48 at 375x812 (docs/features/runs/M1.48/strength-matrix-375-scrolled.png); also at BASE. The Exercise
     header cell has left-0 z-10 but no sticky, so on sideways scroll the header scrolls away while the row names stay
@@ -2367,3 +2367,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T11:57-08:00
   brief: docs/features/briefs/M1.50.md
+  doneAt: 2026-12-10T12:07-08:00
+  report: docs/features/reports/M1.50.md
+  commits: [274dc355]
+  falsifierGoSha: 274dc355
