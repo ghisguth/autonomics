@@ -814,10 +814,12 @@ tasks:
   title: Strictness profile full and C# new-tests-fail-at-base
   tier: T2
   kind: process
-  status: ready
+  status: blocked
   depends_on: [M2.11]
-  notes: F-301. tools/check.toml profile = full; check.py runs new C# tests at BASE (xunit MTP method filter); arg-process
-    rules apply (red proof, DECISIONS.md entry).
+  notes: 'F-301. tools/check.toml profile = full; check.py runs new C# tests at BASE (xunit MTP method filter); arg-process
+    rules apply (red proof, DECISIONS.md entry). [2026-12-10 blocked] Brief decisions: (1) at full, tests-changed has
+    no waiver for comment-only/refactor edits (recommended keep); (2) a test project that does not compile at BASE counts
+    all its new tests as failing there (recommended yes)'
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
