@@ -37,6 +37,22 @@ public sealed class GarminTelemetryTests
 		activity.GetTagItem("server.address").ShouldBe("connect.test");
 	}
 
+	[Fact]
+	public void RedactShouldHideTheUnescapedFormToo()
+	{
+		// Arrange
+		using var activity = Started("https://connect.test" + GarminConnectRoutes.Fill("/personalrecord-service/personalrecord/prs/{u}", "SAMPLE NAME", null, null));
+		activity.SetTag("url.path", "/personalrecord-service/personalrecord/prs/SAMPLE NAME");
+		Flatten(activity).ShouldContain("SAMPLE NAME");
+
+		// Act
+		GarminTelemetry.Redact(activity);
+
+		// Assert
+		Flatten(activity).ShouldNotContain("SAMPLE");
+		Flatten(activity).ShouldNotContain("NAME");
+	}
+
 	[Theory]
 	[InlineData("get")]
 	[InlineData("com")]
