@@ -633,7 +633,18 @@ tasks:
     removed M2.2 [2026-12-09 note] MockGarmin split: Connect endpoints and FIT downloads from M2.12; tokens via M2.5 (which
     reaches the SSO mock M2.13 through M2.3). [2026-12-09 note] From M2.12 (brief 42c25af): the display name {u} for six
     daily routes and personal_records comes from GET /userprofile-service/socialProfile; gear is /gear-service/gear/filterGear?userProfilePk=<n>
-    and MockGarmin serves [] (no sample), so store it as an empty payload.'
+    and MockGarmin serves [] (no sample), so store it as an empty payload. [2026-12-09 note] Paths verified vs garminconnect
+    0.3.3 (FitnessHealth/venv; NOT .venv, which is 0.3.22). M2.12 route table matches the source on all 20 daily keys,
+    activity list, FIT download, user_profile, devices, social profile; no route mismatch. Mismatches: (1) GARMIN.md s3
+    still lacks the /{displayName} segment on summary, sleep, heart_rate, rhr_day, personal_records and has no path for
+    steps (dailySummaryChart/{u}?date), blood_pressure (/bloodpressure-service/bloodpressure/range/{d}/{d}?includeAll=true),
+    weigh_ins (/weight-service/weight/dayview/{d}?includeAll=true), intensity_minutes (/wellness-service/wellness/daily/im/{d}),
+    fitnessage (/fitnessage-service/fitnessage/{d}): M2.12 fixes it. (2) M2.12 Diagnosis cites __init__.py:784-785 for
+    the summary URL; the code is at 776-777 (method at 771). (3) Display name: get_heart_rates and get_personal_record
+    use self.display_name unchecked (a None becomes the text None in the URL); the others call _require_display_name.
+    M2.6 must fail early on an empty name. (4) gear userProfilePk is a caller argument, the library never derives it:
+    use socialProfile profileId. (5) Top-level shapes: list = steps, body_battery, max_metrics, training_readiness, devices,
+    personal_records, activity list; hrv may be null; all others objects. Full table in the M2.6 investigation message.'
   batch: B001
 - id: M2.7
   milestone: M2
