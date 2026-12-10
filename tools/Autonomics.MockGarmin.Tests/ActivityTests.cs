@@ -78,6 +78,18 @@ public sealed class ActivityTests
 		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 	}
 
+	[Fact]
+	public async Task DownloadShouldWorkWithARelativeSamplesPathOverrideAsync()
+	{
+		await using var factory = new MockGarminFactory { SamplesPath = Path.GetRelativePath(Environment.CurrentDirectory, GarminSamples.Root) };
+		using var client = factory.CreateAuthorizedClient();
+
+		using var response = await client.GetAsync(new Uri("/download-service/files/activity/" + OlderId, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(await File.ReadAllBytesAsync(Path.Combine(GarminSamples.Root, "activities", OlderId + ".zip"), TestContext.Current.CancellationToken));
+	}
+
 	private static async Task<JsonArray> ListAsync(string query)
 	{
 		await using var factory = new MockGarminFactory();

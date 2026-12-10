@@ -14,6 +14,8 @@ internal sealed class MockGarminFactory : WebApplicationFactory<Program>
 {
 	public const string Token = "test-token";
 
+	public string? SamplesPath { get; init; }
+
 	public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 7, 8, 0, 0, TimeSpan.Zero));
 
 	public HttpClient CreateAuthorizedClient(string token = Token)
@@ -27,6 +29,11 @@ internal sealed class MockGarminFactory : WebApplicationFactory<Program>
 	{
 		ArgumentNullException.ThrowIfNull(builder);
 		builder.UseSetting("MockGarmin:AccessToken", Token);
+		if (SamplesPath is not null)
+		{
+			builder.UseSetting("MockGarmin:SamplesPath", SamplesPath);
+		}
+
 		builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 		builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Time)));
 	}

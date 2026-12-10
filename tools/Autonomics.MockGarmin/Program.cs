@@ -6,7 +6,7 @@ using Autonomics.MockGarmin;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MockState>();
-builder.Services.AddSingleton(provider => new SampleStore(provider.GetRequiredService<IConfiguration>()["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin")));
+builder.Services.AddSingleton(provider => new SampleStore(Path.GetFullPath(provider.GetRequiredService<IConfiguration>()["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin"))));
 var app = builder.Build();
 
 var seeded = app.Configuration["MockGarmin:AccessToken"];
