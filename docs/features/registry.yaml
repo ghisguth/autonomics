@@ -568,6 +568,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T17:56-08:00
   brief: docs/features/briefs/M2.1.md
+  rejections: {work: 1}
 - id: M2.2
   milestone: M2
   title: 'MockGarmin: SSO, OAuth, MFA, Connect endpoints and FIT downloads'
