@@ -2244,3 +2244,17 @@ tasks:
     (an empty tape tab must point Show it at the last tape reading, not a later scale one). Add both tests; they must
     fail on a mutation that drops the kind filter or takes .at(0). Test-only unless a test finds a bug.
   batch: B001
+- id: M4.15
+  milestone: M4
+  title: 'Lane reports cite landed shas: make land rewrites or check_report flags commit ids not on main'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'External review of the first lanes run, verified 2026-12-10: reports/M1.40.md cites 08740ca twice and M1.41
+    cites 0d04a04d; neither is on main (make land rebased the lane, so the report''s Proof and Falsifier lines name pre-rebase
+    commits). Options for /arg-process: (a) check_report (end-task, on main after land) fails on a 7-40 hex token that
+    names a commit not reachable from HEAD, telling the implementer to update the report; (b) make land maps old to new
+    shas (git range-diff or patch-id) and rewrites the report. Recommend (a): simple, and the falsifier file keeps the
+    lane history. Also decide whether evidence screenshots of real data may be committed under docs/features/runs/ (the
+    user''s call, 2026-12-10). Workflow change: /arg-process, plan mode.'
