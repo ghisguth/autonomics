@@ -2489,3 +2489,14 @@ tasks:
     makes sha256 UNIQUE across activities, so two activities with byte-identical zips would fail both AddAsync and ActivityFitBlobSeedTable.
     Fix: INSERT ... ON CONFLICT (activity_id) DO NOTHING then re-read; a dbmate migration replacing the unique index with
     a plain one; component tests on the real blob database.'
+- id: M4.17
+  milestone: M4
+  title: Aerobic decoupling falls back to speed when fewer than 100 records carry both power and HR
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'External code review 2026-12-10, verified: AerobicDecoupling.Compute picks power when any record has power (points.Any),
+    so a file with a few stray power samples and enough speed+HR samples returns null instead of the speed-based value.
+    Use power only when at least MinSamples records have HR > 0 and power. ANALYTICS.md decoupling line updated; report
+    counts the archive activities whose value changes after a reprocess.'
