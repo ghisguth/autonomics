@@ -649,6 +649,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T21:27-08:00
   brief: docs/features/briefs/M2.5.md
+  rejections: {tests: 1}
 - id: M2.6
   milestone: M2
   title: 'Garmin Connect client: 20 daily endpoints, activity list, FIT download, profile'
