@@ -2058,7 +2058,7 @@ tasks:
   title: 'Status columns as coloured chips: HRV status, training status, fitness trend'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: [M1.38]
   notes: 'Architect, UX review 2026-12-10 (user Q7, Garmin''s HRV chart colours points by status). wellnessFamilies.ts:96
     prints hrvStatus raw (''UNBALANCED''); :70-71 print decoded training status and fitness trend as plain text. Fix:
@@ -2068,6 +2068,8 @@ tasks:
     labels.ts). Tokens only (frontend-ux), never colour alone: the text stays. Vitest per mapping and the unknown fallback.
     [2026-12-10 depends] added M1.38; removed -'
   batch: B001
+  startedAt: 2026-12-10T10:45-08:00
+  brief: docs/features/briefs/M1.39.md
 - id: M1.40
   milestone: M1
   title: '''Only days with data'' says what it hides: ''Hide N days without data'', shown only when N > 0'
