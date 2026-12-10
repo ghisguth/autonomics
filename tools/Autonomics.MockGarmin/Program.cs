@@ -2,10 +2,11 @@ using Autonomics.MockGarmin;
 
 // A local stand-in for Garmin Connect (docs/architecture/GARMIN.md §3, §6): every Connect path the client calls, served
 // from the committed samples behind a Bearer-token check, with admin routes to seed tokens and script failures.
-// SSO, OAuth and MFA arrive with M2.13.
+// The mobile SSO login, MFA verify and DI-OAuth2 exchange and refresh issue those tokens (M2.13).
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MockState>();
+builder.Services.AddSingleton<AuthState>();
 builder.Services.AddSingleton(provider => new SampleStore(Path.GetFullPath(provider.GetRequiredService<IConfiguration>()["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin"))));
 var app = builder.Build();
 
@@ -17,6 +18,7 @@ if (!string.IsNullOrEmpty(seeded))
 
 app.UseMockGuards();
 app.MapAdminRoutes();
+app.MapSsoRoutes();
 app.MapConnectRoutes();
 
 await app.RunAsync().ConfigureAwait(false);

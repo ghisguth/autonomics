@@ -34,6 +34,12 @@ public static class MockEndpoints
 				return;
 			}
 
+			if (IsLoginPath(path))
+			{
+				await next(context).ConfigureAwait(false);
+				return;
+			}
+
 			if (AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var header)
 				&& header is { Scheme: "Bearer", Parameter: { } token }
 				&& state.IsValid(token))
@@ -73,6 +79,17 @@ public static class MockEndpoints
 			state.AddScenario(scenario);
 			return Results.NoContent();
 		});
+		app.MapPut("/mock/auth", (AuthPatch patch, AuthState auth) =>
+		{
+			if (!patch.IsValid)
+			{
+				return Results.BadRequest(new { error = "lifetimes must be positive and diClientIds a non-empty list of ids" });
+			}
+
+			auth.Update(patch);
+			return Results.NoContent();
+		});
+
 		app.MapDelete("/mock/scenarios", (MockState state) =>
 		{
 			state.ClearScenarios();
@@ -94,6 +111,8 @@ public static class MockEndpoints
 				? Results.File(path, "application/zip")
 				: Results.NotFound());
 	}
+
+	private static bool IsLoginPath(PathString path) => path.StartsWithSegments("/mobile/api", StringComparison.Ordinal) || path.StartsWithSegments("/di-oauth2-service", StringComparison.Ordinal);
 
 	private static IResult ServeRoute(ConnectRoute route, HttpContext context, SampleStore samples)
 	{
