@@ -88,7 +88,7 @@ describe("TimeSeriesChart", () => {
 	});
 
 	it("names each band in the sr-only summary, clipped to the dates of the data", () => {
-		render(
+		const { container } = render(
 			<TimeSeriesChart
 				title="VO2 max"
 				unit="ml/kg/min"
@@ -98,6 +98,7 @@ describe("TimeSeriesChart", () => {
 					{ from: "2026-07-01", to: "2026-08-20", tone: "good", label: "Improvement" },
 					{ from: "2026-08-20", to: "2026-12-31", tone: "bad", label: "Decline" },
 					{ from: "2026-01-01", to: "2026-02-01", tone: "neutral", label: "Plateau" },
+					{ from: "2026-08-11", to: "2026-08-16", tone: "neutral", label: "Between" },
 				]}
 			/>,
 		);
@@ -109,6 +110,7 @@ describe("TimeSeriesChart", () => {
 				.getAllByRole("listitem")
 				.map((item) => item.textContent),
 		).toEqual(["Improvement: Aug 10–17", "Decline: Aug 24"]);
+		expect([...container.querySelectorAll(".recharts-reference-area-rect")].map((rect) => rect.getAttribute("fill"))).toEqual(["var(--good-subtle)", "var(--bad-subtle)"]);
 	});
 
 	it("renders two sr-only rows for two points of one date without a key warning", () => {

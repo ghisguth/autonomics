@@ -20,6 +20,7 @@ describe("WellnessView", () => {
 		expect(screen.getByRole("button", { name: "Vitals" })).toHaveAttribute("aria-pressed", "false");
 		expect(screen.getByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
 		expect(screen.getByRole("heading", { level: 3, name: "Sleep stages" })).toBeInTheDocument();
+		expect(screen.queryByRole("heading", { level: 3, name: "VO2 max" })).not.toBeInTheDocument();
 		const table = screen.getByRole("table", { name: "Daily wellness" });
 		expect(within(table).getByText("7h 30m")).toBeInTheDocument();
 		expect(within(table).getByText("7h 00m")).toBeInTheDocument();
