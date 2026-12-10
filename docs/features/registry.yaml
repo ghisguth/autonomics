@@ -623,13 +623,15 @@ tasks:
   title: Data Protection key storage and its backup coverage
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M0.9]
   notes: 'Decision for the user in the brief: keys in a Secret/PV or in the database; either way covered by backups and
     the restore drill. [2026-12-09 blocked] D1 in docs/features/briefs/M2.4.md: Data Protection key ring in a table in
     the autonomics database (A, recommended) or a hostPath directory on prodserver with a key tarball in each backup (B). [2026-12-09
     ready] user answered on 2026-12-09; answers in the brief''s Decisions section'
   batch: B001
+  startedAt: 2026-12-09T21:18-08:00
+  brief: docs/features/briefs/M2.4.md
 - id: M2.5
   milestone: M2
   title: Encrypted garmin_auth_state and the auth status machine
