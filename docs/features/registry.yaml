@@ -548,6 +548,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T17:25-08:00
   brief: docs/features/briefs/M1.18.md
+  rejections: {work: 1}
 - id: M2.1
   milestone: M2
   title: 'Garmin login spike: plain-HTTP C# login vs a login sidecar'
