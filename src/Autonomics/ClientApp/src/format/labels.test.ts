@@ -30,6 +30,11 @@ describe("labels", () => {
 		expect(hrvStatusLabel(status)).toBe(label);
 	});
 
+	it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])("reads the prototype key %s as an unknown HRV status", (status) => {
+		expect(hrvStatusTone(status)).toBe("neutral");
+		expect(hrvStatusLabel(status)).toBe(status);
+	});
+
 	it.each([
 		[5, "good"],
 		[6, "good"],

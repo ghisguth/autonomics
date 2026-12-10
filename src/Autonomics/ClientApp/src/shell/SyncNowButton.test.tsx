@@ -40,6 +40,8 @@ describe("SyncNowButton", () => {
 		const status = screen.getByRole("status");
 		expect(status).toBeEmptyDOMElement();
 		expect(status).toHaveClass("max-sm:order-last", "max-sm:basis-full");
+		expect(status).toHaveClass("sm:max-w-56", "sm:truncate");
+		expect(status).not.toHaveClass("max-w-56", "truncate");
 		expect(status.parentElement).toHaveClass("max-sm:contents");
 	});
 

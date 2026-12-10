@@ -24,6 +24,7 @@ describe("formatShortAge", () => {
 		["2026-12-09T09:00:00Z", "5h"],
 		["2026-12-06T14:00:00Z", "3d"],
 		["2026-12-09T15:00:00Z", "now"],
+		["2027-01-01T00:00:00Z", "now"],
 	])("%s is %s", (instant, expected) => {
 		expect(formatShortAge(instant, now)).toBe(expected);
 	});

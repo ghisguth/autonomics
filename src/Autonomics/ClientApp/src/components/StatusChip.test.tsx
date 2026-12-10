@@ -13,4 +13,14 @@ describe("StatusChip", () => {
 
 		expect(screen.getByText("Balanced")).toHaveClass("rounded-full", background, text);
 	});
+
+	it("outlines only the neutral tone, so it stays visible on zebra rows", () => {
+		const { rerender } = render(<StatusChip tone="neutral">Balanced</StatusChip>);
+		expect(screen.getByText("Balanced")).toHaveClass("border", "border-hairline");
+
+		for (const tone of ["good", "caution", "bad"] as const) {
+			rerender(<StatusChip tone={tone}>Balanced</StatusChip>);
+			expect(screen.getByText("Balanced")).not.toHaveClass("border", "border-hairline");
+		}
+	});
 });
