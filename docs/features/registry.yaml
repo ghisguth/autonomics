@@ -28,8 +28,10 @@ milestones:
 - {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without manual
     help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores Connected
     and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: planned}
-- {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green;
-    the sync-health alert fires in a drill., status: planned}
+- {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green.,
+  status: planned, notes: '[2026-12-10 exit] was ''tools/check.toml says profile = "full"; make check-batch runs every
+    suite green; the sync-health alert fires in a drill.'': the sync-health alert drill moved to M4.8 (backlog), user
+    2026-12-09'}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
     reason and the user approves.', status: planned}
 batches:
