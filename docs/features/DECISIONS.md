@@ -65,12 +65,12 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     measured byte-identical claims, the Antigravity timeout rule, the falsifier worktree cleanup, two brief traps).
 
 ## Lanes (2026-12-09, arg-process)
-27. **Up to two lanes: rebase inside `make land`, never merge commits** (user, 2026-12-09). Two tasks may be in flight
+27. **Up to two lanes: rebase inside the `land` command, never merge commits** (user, 2026-12-09). Two tasks may be in flight
     when `caps.lanes` is 2. This amends #10 to "one writer per tree". Only the main checkout writes the registry
-    (under a lock, through one workflow root) and runs `make land`, `make check-task` and `make end-task`, one task at
+    (under a lock, through one workflow root) and runs `land` (M4.11), `make check-task` and `make end-task`, one task at
     a time. A lane implements in its own worktree up to the falsifier stamp. `merge --no-ff` was rejected: the
     history check forbids merges, and every stamp check diffs against HEAD, so the other lane's files would read as
-    "changed since the stamp". `make land` rebases the lane's own unlanded branch, then fast-forwards main. It
+    "changed since the stamp". `land` rebases the lane's own unlanded branch, then fast-forwards main. It
     re-stamps without a new round only when the lane's patch-id is unchanged and the code main brought in is disjoint
     from the brief's Scope. Otherwise the falsifier runs one more round. `make check-task` on main gates the combined
     code. The M0.19 "flaked under concurrency" premise was wrong: the causes were a log line and a random trace id
