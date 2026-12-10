@@ -724,6 +724,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T23:31-08:00
   brief: docs/features/briefs/M2.7.md
+  rejections: {tests: 1}
 - id: M2.8
   milestone: M2
   title: Auth API, re-auth banner, login + MFA modal and Sync now
