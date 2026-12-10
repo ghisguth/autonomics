@@ -2302,3 +2302,44 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T11:46-08:00
   brief: docs/features/briefs/M1.48.md
+- id: M1.49
+  milestone: M1
+  title: 'Throttle: short-sleep signal (any night under 5 h in the last 2) gates intervals on Green days; readiness rule
+    documented, unchanged'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User 2026-12-10, from the fitness check, verbatim decisions. First task of the next batch (before M2.11). Readiness
+    minimum floor (readinessFloorMin) NOT filed: <=7 Red days a year; readiness drops after normal training (Garmin 40-84
+    h recovery), so the extra Red days are mostly the day after a long run or intervals, which the schedule already keeps
+    easy; readiness overlaps HRV and sleep; the condition is HRV-led by design (stress -> sleep -> HRV). The throttle
+    meets its ANALYTICS.md §8 acceptance (September mostly Green, the Oct-Nov trough Red).
+
+    1. New signal shortSleep on ThrottleDayDto (wire change: Models, wireContract.json, SPA types). Input daily_wellness.sleep_s.
+    Settings in app_settings.throttle, validated on PUT: shortSleepHours (default 5.0, range 2-10), shortSleepNights (default
+    2, range 1-7). Window: shortSleepNights days ending on the judged day D, inclusive (a sleep row is dated by its wake-up
+    day). A missing day or null is skipped, never 0. Verdict: fired when any night in the window is < shortSleepHours;
+    clear when every night in the window has a value and none is short; noData when no night has a value. Fields: verdict,
+    shortestSleepS, nightsInWindow.
+
+    2. The condition rule is unchanged: shortSleep never counts toward minimumSignals and never makes a day Red.
+
+    3. Directive: Green with shortSleep fired -> "Threshold and 100% strength cleared; hold intervals (short sleep)."
+    Green otherwise unchanged; Red unchanged.
+
+    4. SPA card: a fourth tile "Short sleep" (the shortest night of the window against the threshold).
+
+    5. ANALYTICS.md §8: the shortSleep rule and directive; a backtest note (Dec 2025-Dec 2026: HRV fired 90, sleep 25,
+    readiness 18, Red 92 of which HRV alone 90; readiness 20th-percentile floor ranges 1-25, median 8.2; HRV-led by design;
+    fixed floor rejected for the reason above).
+
+    6. Tests: fired, clear, noData; null and missing days; a night exactly at the threshold (strict <); settings validation;
+    the Green directive variant; Red unaffected.
+
+    7. Report: backtest the year (days shortSleep fired, split by Green and Red) with Dec 7-10 2026 as a worked example.
+    Architect check on prod (read-only): sleep was Dec 6 7.77 h, Dec 7 3.85, Dec 8 4.22, Dec 9 5.52, Dec 10 6.23, so with
+    2 nights and 5.0 h: Dec 7, 8 and 9 fire, Dec 10 is clear (the user''s note named Dec 8 and 9; Dec 7 fires too).
+
+    Tier: T2, not the T1 the note proposed: it changes the wire contract, settings validation, the calculator, the SPA
+    card and the spec (AGENTS.md: spec items and multi-file logic are T2).'
