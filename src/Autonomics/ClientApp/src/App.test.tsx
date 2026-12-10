@@ -7,6 +7,7 @@ import type { StatusResponse } from "./api/types";
 import { comparisons } from "./runs/testFixtures";
 import { strength } from "./strength/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
+import { wellnessResponse } from "./wellness/testFixtures";
 import { greenDay } from "./throttle/testFixtures";
 
 const status: StatusResponse = {
@@ -35,6 +36,7 @@ describe("App", () => {
 				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks },
 				"/autonomics/api/runs/comparisons": comparisons,
 				"/autonomics/api/strength": strength,
+				"/autonomics/api/wellness": wellnessResponse([]),
 			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
@@ -68,15 +70,26 @@ describe("App", () => {
 		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
 	});
 
-	it.each([
-		["/autonomics/wellness", "Wellness"],
-		["/autonomics/body", "Body"],
-	])("renders %s as a placeholder page inside the shell", (url, heading) => {
-		renderAt(url);
+	it("renders the wellness families on /wellness with the VO2 keys requested", async () => {
+		renderAt("/autonomics/wellness?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { level: 1, name: "Wellness" })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Wellness" })).toHaveAttribute("aria-current", "page");
+		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
+		expect(await screen.findByRole("button", { name: "VO2 and ACWR" })).toHaveAttribute("aria-pressed", "true");
+		expect(await screen.findByRole("heading", { level: 3, name: "VO2 max" })).toBeInTheDocument();
+		const call = vi
+			.mocked(fetch)
+			.mock.calls.map((c) => String(c[0]))
+			.find((url) => url.startsWith("/autonomics/api/wellness?from="));
+		expect(call).toContain("metrics=vo2Max");
+	});
+
+	it("renders /body as a placeholder page inside the shell", () => {
+		renderAt("/autonomics/body");
+
+		expect(screen.getByRole("heading", { level: 1, name: "Body" })).toBeInTheDocument();
 		expect(screen.getByText("Not built yet")).toBeInTheDocument();
-		expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
 	});
 
 	it("renders the run comparisons on /runs with the range queries", async () => {

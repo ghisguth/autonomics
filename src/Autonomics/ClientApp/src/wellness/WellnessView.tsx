@@ -1,0 +1,111 @@
+import { useState } from "react";
+import type { DailyWellnessDto, Vo2PhaseDto, Vo2TrendDto, WellnessResponse } from "../api/types";
+import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
+import { FamilyTabs } from "../components/FamilyTabs";
+import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
+import type { ChartBand, ChartPoint } from "../components/charts/types";
+import { Value } from "../components/Value";
+import { formatDecimal, formatSigned } from "../format/number";
+import { formatLocalDay } from "../format/time";
+import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily } from "./wellnessFamilies";
+
+const tabs = wellnessFamilies.map((family) => ({ id: family.id, label: family.label }));
+const phaseTone = { improvement: "good", decline: "bad", plateau: "neutral" } as const;
+const phaseLabel = { improvement: "Improvement", decline: "Decline", plateau: "Plateau" } as const;
+
+function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[]): ChartPoint[] {
+	return days.map((day) => ({
+		date: day.date,
+		values: Object.fromEntries(
+			spec.series.map((s) => {
+				const value = day[s.source];
+				return [s.key, typeof value === "number" ? value / (s.divisor ?? 1) : null];
+			}),
+		),
+	}));
+}
+
+function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[] {
+	return [
+		{ key: "date", header: "Date", render: (day) => formatLocalDay(day.date) },
+		...family.columns.map((column) => ({
+			key: column.key,
+			header: column.header,
+			numeric: column.text !== true,
+			render: (day: DailyWellnessDto) => {
+				const value = day[column.key];
+				return typeof value === "string" ? value : <Value value={value} format={column.format} />;
+			},
+		})),
+	];
+}
+
+const phaseColumns: DailyTableColumn<Vo2PhaseDto>[] = [
+	{ key: "kind", header: "Phase", render: (phase) => phaseLabel[phase.kind] },
+	{ key: "start", header: "Start", render: (phase) => formatLocalDay(phase.start) },
+	{ key: "end", header: "End", render: (phase) => formatLocalDay(phase.end) },
+	{ key: "days", header: "Days", numeric: true, render: (phase) => phase.days },
+	{ key: "startMean", header: "Start mean (ml/kg/min)", numeric: true, render: (phase) => formatDecimal(phase.startMean) },
+	{ key: "endMean", header: "End mean (ml/kg/min)", numeric: true, render: (phase) => formatDecimal(phase.endMean) },
+	{ key: "change", header: "Change (ml/kg/min)", numeric: true, render: (phase) => formatSigned(phase.change) },
+	{ key: "loadAerobicHighAvg", header: "Aerobic high (load)", numeric: true, render: (phase) => <Value value={phase.loadAerobicHighAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "loadAerobicLowAvg", header: "Aerobic low (load)", numeric: true, render: (phase) => <Value value={phase.loadAerobicLowAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "stressAvg", header: "Stress (score)", numeric: true, render: (phase) => <Value value={phase.stressAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "hrvLastNightMsAvg", header: "HRV (ms)", numeric: true, render: (phase) => <Value value={phase.hrvLastNightMsAvg} format={(v) => formatDecimal(v)} /> },
+];
+
+function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
+	const bands: ChartBand[] = (trend?.phases ?? []).map((phase) => ({ from: phase.start, to: phase.end, tone: phaseTone[phase.kind], label: phaseLabel[phase.kind] }));
+	const points: ChartPoint[] = (trend?.days ?? []).map((day) => ({ date: day.date, values: { vo2Max: day.vo2Max, rollingMean: day.rollingMean } }));
+	return (
+		<>
+			<TimeSeriesChart
+				title="VO2 max"
+				unit="ml/kg/min"
+				series={[
+					{ key: "vo2Max", label: "Measured", color: 2, kind: "bar" },
+					{ key: "rollingMean", label: "Rolling mean", color: 1, kind: "line" },
+				]}
+				data={points}
+				bands={bands}
+			/>
+			{trend !== null &&
+				(trend.phases.length === 0 ? (
+					<p className="text-muted text-sm">No VO2 phases overlap this range</p>
+				) : (
+					<DailyTable label="VO2 phases" columns={phaseColumns} rows={trend.phases} rowKey={(phase) => `${phase.kind}-${phase.start}`} />
+				))}
+		</>
+	);
+}
+
+interface WellnessViewProps {
+	/** The family id from the URL; an unknown one shows the first family. */
+	family: string;
+	onFamilyChange: (id: string) => void;
+	data: WellnessResponse;
+}
+
+/** The family tabs, the charts of the chosen family and its daily table, as the API returned them. */
+export function WellnessView({ family: familyId, onFamilyChange, data }: WellnessViewProps) {
+	const [onlyWithData, setOnlyWithData] = useState(true);
+	const family = familyFor(familyId);
+	const rows = onlyWithData ? data.days.filter((day) => family.columns.some((column) => day[column.key] !== null)) : data.days;
+
+	return (
+		<div className="flex flex-col gap-4">
+			<FamilyTabs label="Wellness family" tabs={tabs} value={family.id} onChange={onFamilyChange} />
+			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
+			<div className="grid gap-4 lg:grid-cols-2">
+				{family.charts.map((chart) => (
+					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, data.days)} />
+				))}
+			</div>
+			<label className="flex h-11 items-center gap-2 text-sm">
+				<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => setOnlyWithData(event.target.checked)} />
+				Only days with data
+			</label>
+			<DailyTable label="Daily wellness" columns={dayColumns(family)} rows={rows} rowKey={(day) => day.date} />
+		</div>
+	);
+}

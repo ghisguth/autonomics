@@ -1,0 +1,69 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { wellnessResponse } from "./testFixtures";
+import { WellnessPage } from "./WellnessPage";
+
+const range = "from=2026-11-10&to=2026-11-12";
+
+function Probe() {
+	const location = useLocation();
+	return <output aria-label="location">{location.search}</output>;
+}
+
+function page(url: string) {
+	return renderWithProviders(
+		<>
+			<WellnessPage />
+			<Probe />
+		</>,
+		url,
+	);
+}
+
+function requested(): URL[] {
+	return vi.mocked(fetch).mock.calls.map((call) => new URL(String(call[0]), "http://localhost"));
+}
+
+describe("WellnessPage", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(wellnessResponse([]))));
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	it("requests only the keys of the VO2 family by default", async () => {
+		page(`/wellness?${range}`);
+
+		expect(await screen.findByRole("button", { name: "VO2 and ACWR" })).toHaveAttribute("aria-pressed", "true");
+		const [url] = requested();
+		expect(url.pathname).toBe("/autonomics/api/wellness");
+		expect(url.searchParams.get("from")).toBe("2026-11-10");
+		expect(url.searchParams.get("metrics")).toBe("vo2Max,fitnessAge,acwr,trainingStatus,fitnessTrend");
+	});
+
+	it("sets family in the URL on a tab click, keeps the range and requests that family", async () => {
+		page(`/wellness?${range}`);
+		await userEvent.setup().click(await screen.findByRole("button", { name: "Sleep" }));
+
+		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
+		expect(screen.getByLabelText("location")).toHaveTextContent(`${range}&family=sleep`);
+		expect(requested().at(-1)?.searchParams.get("metrics")).toBe("sleepScore,sleepS,sleepDeepPercent,sleepRemPercent,sleepStressAvg");
+	});
+
+	it("shows VO2 for an unknown family", async () => {
+		page(`/wellness?${range}&family=nope`);
+
+		expect(await screen.findByRole("button", { name: "VO2 and ACWR" })).toHaveAttribute("aria-pressed", "true");
+	});
+
+	it("shows the problem title when the API answers 400", async () => {
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "One or more validation errors occurred.", status: 400 }), { status: 400 }));
+
+		page(`/wellness?${range}`);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Wellness unavailable: One or more validation errors occurred.");
+	});
+});

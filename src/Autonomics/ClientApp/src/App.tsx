@@ -8,6 +8,7 @@ import { DashboardPage } from "./shell/DashboardPage";
 import { RunsPage } from "./runs/RunsPage";
 import { StrengthPage } from "./strength/StrengthPage";
 import { SummaryPage } from "./summary/SummaryPage";
+import { WellnessPage } from "./wellness/WellnessPage";
 import { NotFoundPage, PlaceholderPage } from "./shell/Pages";
 import { routerBasename, routes, type AppRoute } from "./shell/routes";
 
@@ -21,6 +22,8 @@ function PageFor({ route }: { route: AppRoute }) {
 			return <RunsPage />;
 		case "/strength":
 			return <StrengthPage />;
+		case "/wellness":
+			return <WellnessPage />;
 		case "/settings":
 			return <SettingsPage />;
 		default:
