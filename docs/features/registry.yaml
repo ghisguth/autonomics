@@ -2176,3 +2176,15 @@ tasks:
     line. (4) Training status as a coloured strip like the Throttle strip. TimeSeriesChart grows a per-day band (Area
     between two series) and a per-point colour accessor; still no direct Recharts outside components/charts. Legends name
     every band. Vitest per chart; visual baselines (M3.6/M3.7) cover the look once they land. Next batch.'
+- id: M4.14
+  milestone: M4
+  title: 'Activities read model and export section: every activity (run, strength, swim, other) with its detail, added
+    to the Markdown export'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'From M1.42''s open question 1, user 2026-12-10 accepted leaving it out of M1.42. The POC report listed each
+    activity (export_progress.py:844-1034: run, strength, swim, other blocks); today only like-for-like runs and strength
+    progression have read models. Add GET /api/activities?from=&to= over the activities table, then an Activities section
+    in the Markdown export.'
