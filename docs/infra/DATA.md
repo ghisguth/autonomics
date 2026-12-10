@@ -56,7 +56,7 @@
   activity id or a serial exits 1 and writes nothing. FitIndex CSVs are not sampled.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads,
   FitIndex CSVs, the saved settings and the HR zone profiles / FIT zips, with counted progress and a before/after
-  table per table. Idempotent (upserts).
+  table per table. Idempotent (upserts; HR zone profiles are insert-only).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
   (a fixed point: seeding the written files and syncing again changes nothing).
 - `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
