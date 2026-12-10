@@ -712,13 +712,13 @@ tasks:
   tier: T2
   kind: infra
   status: ready
-  depends_on: [M2.7, M2.8]
+  depends_on: [M2.7, M2.8, M2.16]
   notes: 'Replaces the stub endpoint body; the e2e suite drives a sync against the in-cluster mock. [2026-12-09 note]
     From the M2.5 brief: local CronJobs must hit an app whose Garmin:BaseUrls point at MockGarmin (defaults are real Garmin);
     see the M2.8 note, whichever lands first wires it. [2026-12-09 note] From the M2.7 brief: M2.7 adds no route. M2.9
     maps ISyncService.StartAsync results on POST /api/internal/sync: Started, AlreadyRunning and Skipped all return 202
     with SyncRunDto (AlreadyRunning returns the running run, no new row), and settles API.md body { status: "skipped_auth_expired"
-    } against that. [2026-12-09 depends] added M2.8; removed -'
+    } against that. [2026-12-09 depends] added M2.8; removed - [2026-12-09 depends] added M2.16; removed -'
   batch: B001
 - id: M2.10
   milestone: M2
