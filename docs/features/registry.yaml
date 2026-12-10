@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
     M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
-    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25]
+    M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1986,4 +1986,29 @@ tasks:
     Cache-Control: no-cache; files under assets/ (Vite content-hashed) get public, max-age=31536000, immutable; other
     static files unchanged. Component test asserts both headers through the /autonomics path base, and that an /api 404
     is untouched. Docs: ARCHITECTURE.md hosting line.'
+  batch: B001
+- id: M1.37
+  milestone: M1
+  title: 'Mobile shell v2: one-row header, range behind one button, no page-wide sideways scroll, no blank scroll from
+    sr-only tables'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect, UX review 2026-12-10 (WebKit iPhone 13 and Chromium 375x812 against autonomics.example, the user''s phone
+    screenshots). (1) Header takes ~240 px of 812: name+status+3 icon buttons wrap to two rows, then tabs, then a full-width
+    select and two date inputs (iOS renders them as wide native pills, ''Sep 12, 2026'', the second clipped). Target below
+    sm: row 1 = name, status as icon plus short age (''42m''; full ''Synced · 42 min ago'' and the timestamp stay in title
+    and aria-label), Sync now, upload, theme, all one row; row 2 = the tabs (scrollable, the active tab scrolled into
+    view); range = one compact button showing the current range (''Last 90 days'' or ''Sep 12 – Dec 10'') that opens a
+    panel (Radix Popover or a sheet) with the presets and the From/To dates. Only rows 1-2 are sticky on mobile (about
+    88 px); sm and up keep today''s layout. (2) Page-wide sideways scroll at 375: documentElement.scrollWidth 448 on /summary,
+    489 /wellness, 543 /wellness?family=load, 499 /body (runs and strength are fine): a grid or flex child without min-w-0
+    lets the DailyTable/weekly table (534-1750 px wide) widen the page instead of scrolling inside its overflow-x-auto
+    wrapper. (3) Dashboard at 375 scrolls to 3525 px while main ends at 1359: ThrottleStripView.tsx:80 and TimeSeriesChart.tsx:222
+    put sr-only on a <table>, and a table ignores height:1px, so its 90 rows add blank scroll. Wrap each sr-only table
+    in a sr-only div. (4) Daily tables on mobile: sticky first (date) column. Proof: vitest for the header and range panel;
+    a check at 375 that scrollWidth == clientWidth on every route and scrollHeight stays within main + footer (Playwright
+    in WebKit is fine as a one-off evidence script; M3.6 baselines follow later). Answers the user''s Q1, Q3 and the ''header
+    takes too much space'' note.'
   batch: B001
