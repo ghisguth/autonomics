@@ -57,6 +57,8 @@ public sealed class ArchiveLayoutTests : IDisposable
 		id.ShouldBe(42);
 		layout.ActivityZipPath(42).ShouldBe(Path.Combine(_root, "garmin", "activities", "42.zip"));
 		layout.ProfilePath("devices").ShouldBe(Path.Combine(_root, "garmin", "metrics", "devices.json"));
+		layout.AppSettingsPath.ShouldBe(Path.Combine(_root, "settings", "app_settings.json"));
+		layout.HrZoneProfilePath(new DateOnly(2026, 1, 5)).ShouldBe(Path.Combine(_root, "settings", "hr_zone_profiles", "2026-01-05.json"));
 		layout.FitIndexPath("scale-0123456789ab.csv").ShouldBe(Path.Combine(_root, "fitindex", "scale-0123456789ab.csv"));
 	}
 
@@ -124,6 +126,52 @@ public sealed class ArchiveLayoutTests : IDisposable
 		listing.Profiles.Select(p => p.Kind).ShouldBe(["gear"]);
 		listing.Activities.Select(a => (a.Id, a.ZipPath)).ShouldBe([(7L, null)]);
 		listing.FitIndex.Select(f => f.Kind).ShouldBe(["scale"]);
+	}
+
+	[Fact]
+	public void ListShouldFindTheSettingsFilesAndReportEveryOtherNameUnderSettings()
+	{
+		// Arrange
+		Write("settings/app_settings.json", "{}");
+		Write("settings/hr_zone_profiles/2026-06-01.json", "{}");
+		Write("settings/hr_zone_profiles/2026-01-01.json", "{}");
+		Write("settings/hr_zone_profiles/latest.json", "{}");
+		Write("settings/hr_zone_profiles/2026-02-30.json", "{}");
+		Write("settings/hr_zone_profiles/nested/2026-03-01.json", "{}");
+		Write("settings/other.json", "{}");
+		Write("settings/stray/2026-01-01.json", "{}");
+
+		// Act
+		var listing = new ArchiveLayout(_root).List();
+
+		// Assert
+		listing.AppSettings.ShouldBe(Path.Combine(_root, "settings", "app_settings.json"));
+		listing.HrZoneProfiles.Select(p => p.ValidFrom).ShouldBe([new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 1)]);
+		listing.HrZoneProfiles.Select(p => p.Path).ShouldBe([Path.Combine(_root, "settings", "hr_zone_profiles", "2026-01-01.json"), Path.Combine(_root, "settings", "hr_zone_profiles", "2026-06-01.json")]);
+		listing.Problems.ShouldBe(
+			[
+				"settings/hr_zone_profiles/latest.json",
+				"settings/hr_zone_profiles/2026-02-30.json",
+				"settings/hr_zone_profiles/nested",
+				"settings/other.json",
+				"settings/stray",
+			],
+			ignoreOrder: true);
+	}
+
+	[Fact]
+	public void ListShouldHaveNoSettingsForAnArchiveWithoutThem()
+	{
+		// Arrange
+		Write("garmin/metrics/sleep/2026-01-01.json", "{}");
+
+		// Act
+		var listing = new ArchiveLayout(_root).List();
+
+		// Assert
+		listing.AppSettings.ShouldBeNull();
+		listing.HrZoneProfiles.ShouldBeEmpty();
+		listing.Problems.ShouldBeEmpty();
 	}
 
 	public void Dispose()

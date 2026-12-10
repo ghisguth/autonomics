@@ -22,6 +22,8 @@ public sealed class ArchiveLayout
 	/// <summary>What the listing shows instead of a FitIndex file name, which carries a real name.</summary>
 	public const string WithheldFitIndexName = "fitindex/(name withheld)";
 
+	private const string AppSettingsFileName = "app_settings.json";
+	private const string HrZoneProfilesDirectoryName = "hr_zone_profiles";
 	private const string DateFormat = "yyyy-MM-dd";
 	private const string StartTimeFormat = "yyyy-MM-dd HH:mm:ss";
 	private const string MetaSuffix = "_meta.json";
@@ -54,6 +56,15 @@ public sealed class ArchiveLayout
 
 	/// <summary>Gets the directory of the FitIndex CSV exports.</summary>
 	public string FitIndexDirectory => Path.Combine(_root, "fitindex");
+
+	/// <summary>Gets the directory of the saved settings and HR zone profiles.</summary>
+	public string SettingsDirectory => Path.Combine(_root, "settings");
+
+	/// <summary>Gets the path of the saved settings row.</summary>
+	public string AppSettingsPath => Path.Combine(SettingsDirectory, AppSettingsFileName);
+
+	/// <summary>Gets the directory of the HR zone profiles, one file per <c>valid_from</c>.</summary>
+	public string HrZoneProfilesDirectory => Path.Combine(SettingsDirectory, HrZoneProfilesDirectoryName);
 
 	/// <summary>Parses a daily payload's file name (<c>YYYY-MM-DD.json</c>).</summary>
 	/// <param name="fileName">The file name.</param>
@@ -131,6 +142,11 @@ public sealed class ArchiveLayout
 	/// <param name="activityId">The Garmin activity id.</param>
 	/// <returns>The path.</returns>
 	public string ActivityZipPath(long activityId) => Path.Combine(ActivitiesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}{ZipSuffix}");
+
+	/// <summary>Builds the path of an HR zone profile.</summary>
+	/// <param name="validFrom">The day the profile starts to apply.</param>
+	/// <returns>The path.</returns>
+	public string HrZoneProfilePath(DateOnly validFrom) => Path.Combine(HrZoneProfilesDirectory, $"{validFrom.ToString(DateFormat, CultureInfo.InvariantCulture)}.json");
 
 	/// <summary>Builds the path of a FitIndex CSV.</summary>
 	/// <param name="neutralName">The stored name (<c>&lt;kind&gt;-&lt;12 hex&gt;.csv</c>).</param>
@@ -237,7 +253,8 @@ public sealed class ArchiveLayout
 			}
 		}
 
-		return new ArchiveListing(daily, profiles, activities, fitIndex, ActivityZipFiles(), problems);
+		var (appSettings, hrZoneProfiles) = ListSettings(problems);
+		return new ArchiveListing(daily, profiles, activities, fitIndex, appSettings, hrZoneProfiles, ActivityZipFiles(), problems);
 	}
 
 	// Canonical digits only: "042" would be the same activity as "44" in the database but not the same file on disk.
@@ -261,4 +278,45 @@ public sealed class ArchiveLayout
 
 	private static string[] Files(string directory, string pattern) =>
 		Directory.Exists(directory) ? [.. Directory.GetFiles(directory, pattern).Order(StringComparer.Ordinal)] : [];
+
+	// settings/ holds exactly app_settings.json and hr_zone_profiles/<date>.json; anything else is a problem, never ignored.
+	private (string? AppSettings, List<HrZoneProfileFile> Profiles) ListSettings(List<string> problems)
+	{
+		string? appSettings = null;
+		var profiles = new List<HrZoneProfileFile>();
+		if (!Directory.Exists(SettingsDirectory))
+		{
+			return (appSettings, profiles);
+		}
+
+		foreach (var entry in Directory.GetFileSystemEntries(SettingsDirectory).Order(StringComparer.Ordinal))
+		{
+			var name = Path.GetFileName(entry);
+			if (File.Exists(entry) && string.Equals(name, AppSettingsFileName, StringComparison.Ordinal))
+			{
+				appSettings = entry;
+			}
+			else if (Directory.Exists(entry) && string.Equals(name, HrZoneProfilesDirectoryName, StringComparison.Ordinal))
+			{
+				foreach (var file in Directory.GetFileSystemEntries(entry).Order(StringComparer.Ordinal))
+				{
+					if (File.Exists(file) && TryParseDailyName(Path.GetFileName(file), out var validFrom))
+					{
+						profiles.Add(new HrZoneProfileFile(validFrom, file));
+					}
+					else
+					{
+						problems.Add(Display(file));
+					}
+				}
+			}
+			else
+			{
+				problems.Add(Display(entry));
+			}
+		}
+
+		profiles.Sort((a, b) => a.ValidFrom.CompareTo(b.ValidFrom));
+		return (appSettings, profiles);
+	}
 }
