@@ -1206,10 +1206,10 @@ tasks:
   title: Record the Garmin login spike result and the auth decision (GARMIN.md 1.1)
   tier: T0
   kind: docs
-  status: ready
+  status: cancelled
   depends_on: [M2.1]
   notes: 'The user ran the M2.1 probe on 2026-12-10 (refresh and login GO, same public IP) and chose pure C# DI-OAuth2:
-    no sidecar, no token import.'
+    no sidecar, no token import. [2026-12-09 cancelled] recorded in GARMIN.md 1.1 by M2.1 (00dd3be)'
 - id: M1.25
   milestone: M1
   title: 'POC parity: tape presence gated on waist like the POC; tests for empty L / R cells'
