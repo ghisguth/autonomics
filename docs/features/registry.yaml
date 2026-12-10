@@ -599,7 +599,7 @@ tasks:
   title: 'Garmin auth: SSO + MFA + DI-OAuth2 (per the spike''s decision)'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M2.1, M2.13]
   notes: 'F-202. Against MockGarmin only; status machine Connected | Expired | MfaPending | Failed. [2026-12-09 note]
     M0.15 (5437c93) aligned the docs on DI-OAuth2; the title still says OAuth1 -> OAuth2 and should read DI-OAuth2 (per
@@ -614,6 +614,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T20:38-08:00
   brief: docs/features/briefs/M2.3.md
+  doneAt: 2026-12-09T20:59-08:00
+  report: docs/features/reports/M2.3.md
+  commits: [00a89d5f, 731a270b, b6e845e8, c0d041d9, 6bd7b148]
+  falsifierGoSha: 6bd7b148
 - id: M2.4
   milestone: M2
   title: Data Protection key storage and its backup coverage
