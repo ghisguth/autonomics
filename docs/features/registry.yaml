@@ -840,7 +840,7 @@ tasks:
   tier: T1
   kind: infra
   status: ready
-  depends_on: [M2.8, M2.9, M2.10, M2.20, M2.21, M0.11]
+  depends_on: [M2.8, M2.9, M2.10, M2.20, M2.21, M0.11, M2.22, M2.23]
   notes: 'Needs the user''s go-ahead and the user''s own Garmin login. Evidence for the M2 exit in the report. [2026-12-10
     blocked] Brief decisions: force token expiry with SQL (recommended) vs wait; add M2.20,M2.21 to depends_on; pass =
     every run succeeded or next tick recovered with no day lost; ~9 days in progress, so last task of its batch or its
@@ -848,7 +848,7 @@ tasks:
     by user, deps M2.20/M2.21, pass rule, first task after M0.11 then block for the week [2026-12-10 depends] added M0.11;
     removed - [2026-12-10 note] User 2026-12-10: M1.49 (short-sleep throttle signal) is the first task of the next batch;
     M2.11 follows it. [2026-12-10 note] Update 2026-12-10: the user moved M1.49 into B001, so it no longer opens the next
-    batch; M2.11 is first there again.'
+    batch; M2.11 is first there again. [2026-12-10 depends] added M2.22, M2.23; removed -'
   batch: B002
 - id: M3.1
   milestone: M3
