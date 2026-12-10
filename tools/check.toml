@@ -2,3 +2,7 @@
 #   bootstrap: tests-changed and the C# tests-fail-at-base check are INFO, so working features land fast.
 #   full:      both FAIL. Task M3.1 switches the profile (and implements the C# check).
 profile = "bootstrap"
+
+# Floor commit for cs-suppressions (DECISIONS 28): suppressions already committed before this point in B001
+# are grandfathered so make check-batch stays green; every change after it is strictly gated.
+cs_suppressions_since = "cd0ec441ab47ded11190f273605a28d41f10b09e"

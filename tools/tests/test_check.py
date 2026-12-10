@@ -788,6 +788,92 @@ class PassesAtBaseMarkerTest(unittest.TestCase):
         self.assertFalse(check.passes_at_base_waived(["// passes-at-base:", "public void X()"], 2))
 
 
+class CsSuppressionsTest(CtxCase):
+    def test_editorconfig_new_suppression_fails(self):
+        self.write(".editorconfig", "[*.cs]\ndotnet_diagnostic.CA1068.severity = error\n")
+        self.commit("build: base editorconfig")
+        self.base = self.head()
+        self.write(".editorconfig",
+                   "[*.cs]\ndotnet_diagnostic.CA1068.severity = error\n\n"
+                   "[src/Foo/Bar.cs]\ndotnet_diagnostic.CA1034.severity = none\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual(names(found), ["cs-suppressions"])
+        self.assertIn("ca1034", found[0][4])
+
+    def test_editorconfig_widening_existing_section_fails_and_narrowing_passes(self):
+        self.write(".editorconfig",
+                   "[src/Auth/{A,B}.cs]\ndotnet_diagnostic.CA1034.severity = none\n")
+        self.commit("build: existing suppression")
+        self.base = self.head()
+        # M2.5/M2.6 vector: widen the section header without adding a severity line.
+        self.write(".editorconfig",
+                   "[src/{Auth/{A,B},Connect/{C,D}}.cs]\ndotnet_diagnostic.CA1034.severity = none\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual(len(found), 2)
+        self.assertTrue(all(f[0] == "cs-suppressions" for f in found))
+        # Narrowing or removing the existing suppression (cd0ec44 / M2.17) passes.
+        self.write(".editorconfig", "[src/Auth/A.cs]\ndotnet_diagnostic.CA1034.severity = none\n")
+        self.assertEqual(check.check_cs_suppressions(self.ctx()), [])
+        self.write(".editorconfig", "")
+        self.assertEqual(check.check_cs_suppressions(self.ctx()), [])
+
+    def test_editorconfig_weakening_or_dropping_error_rule_fails_and_tightening_passes(self):
+        self.write(".editorconfig",
+                   "[*.cs]\ndotnet_diagnostic.CA1068.severity = error\n"
+                   "dotnet_diagnostic.CA1848.severity = none\n"
+                   "csharp_prefer_braces = true:error\n")
+        self.commit("build: base rules")
+        self.base = self.head()
+        # Tightening none -> error and adding formatting settings pass.
+        self.write(".editorconfig",
+                   "[*.cs]\ndotnet_diagnostic.CA1068.severity = error\n"
+                   "dotnet_diagnostic.CA1848.severity = error\n"
+                   "csharp_prefer_braces = true:error\n\n[*.sql]\nindent_style = space\n")
+        self.assertEqual(check.check_cs_suppressions(self.ctx()), [])
+        # Weakening error -> warning, weakening style rule, and dropping an error rule all fail.
+        self.write(".editorconfig",
+                   "[*.cs]\ndotnet_diagnostic.CA1848.severity = none\n"
+                   "csharp_prefer_braces = true:suggestion\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual(names(found), ["cs-suppressions", "cs-suppressions"])
+
+    def test_nested_editorconfig_root_or_suppression_fails(self):
+        self.write("src/Sub/.editorconfig", "root = true\n[*.cs]\ndotnet_diagnostic.CA1034.severity = none\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual(names(found), ["cs-suppressions", "cs-suppressions"])
+
+    def test_csharp_pragma_and_suppress_message_fail_while_comments_pass(self):
+        self.write("src/A.cs",
+                   "// mentioning SuppressMessage in a comment is fine\n"
+                   "#pragma warning disable CA2000\n"
+                   "[System.Diagnostics.CodeAnalysis.SuppressMessage(\"Design\", \"CA1034\")]\n"
+                   "public sealed class A {}\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual([(f[0], f[3]) for f in found], [("cs-suppressions", 2), ("cs-suppressions", 3)])
+
+    def test_project_file_suppressions_fail(self):
+        self.write("src/A.csproj",
+                   "<Project><PropertyGroup>\n"
+                   "  <NoWarn>CA1034</NoWarn>\n"
+                   "  <TreatWarningsAsErrors>false</TreatWarningsAsErrors>\n"
+                   "</PropertyGroup></Project>\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual([(f[0], f[3]) for f in found], [("cs-suppressions", 2), ("cs-suppressions", 3)])
+
+    def test_since_floor_grandfathers_earlier_batch_commits_and_catches_new_ones(self):
+        self.write(".editorconfig", "[src/Old.cs]\ndotnet_diagnostic.CA1819.severity = none\n")
+        self.write("src/Old.cs", "#pragma warning disable CA2000\nclass Old {}\n")
+        floor = self.commit("build: pre-rule suppression")
+        self.write("tools/check.toml", 'profile = "bootstrap"\ncs_suppressions_since = "%s"\n' % floor)
+        self.commit("tools: floor")
+        # From batch base (self.base, before floor), grandfathered suppressions pass.
+        self.assertEqual(check.check_cs_suppressions(self.ctx()), [])
+        # A new suppression added after the floor fails even from batch base.
+        self.write("src/New.cs", "#pragma warning disable CA1031\nclass New {}\n")
+        found = check.check_cs_suppressions(self.ctx())
+        self.assertEqual([(f[0], f[2], f[3]) for f in found], [("cs-suppressions", "src/New.cs", 1)])
+
+
 class ReportOutputTest(unittest.TestCase):
     def test_red_run_explains_each_failure(self):
         out = io.StringIO()

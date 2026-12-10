@@ -103,6 +103,24 @@ BUILD_ERROR = re.compile(r"^\s*(?P<path>[^\s(][^(]*?)\((?P<line>\d+),\d+\): erro
 FORMAT_ERROR = re.compile(r"^\s*(?P<path>[^\s(][^(]*?)\((?P<line>\d+),\d+\): error (?P<msg>.*)$")
 PACKAGE_VERSION = re.compile(r"<PackageVersion\s+Include=\"([^\"]+)\"\s+Version=\"([^\"]+)\"")
 INLINE_VERSION = re.compile(r"<PackageReference\b[^>]*\bVersion=")
+SEVERITY_RANK = {"none": 0, "silent": 1, "refactoring": 1, "suggestion": 2, "warning": 3, "default": 3, "error": 4}
+PRAGMA_DISABLE = re.compile(r"^\s*#\s*pragma\s+warning\s+disable\b", re.IGNORECASE)
+SUPPRESS_ATTR = re.compile(r"\[\s*(?:(?:assembly|module)\s*:\s*)?(?:System\.Diagnostics\.CodeAnalysis\.)?"
+                           r"(?:Unconditional)?SuppressMessage(?:Attribute)?\b")
+CS_COMMENT = re.compile(r"//.*$")
+PROJECT_SUPPRESS = re.compile(
+    r"<(?:NoWarn|WarningsNotAsErrors)\b"
+    r"|<(?:TreatWarningsAsErrors|RunAnalyzers(?:DuringBuild|DuringLiveAnalysis)?"
+    r"|EnableNETAnalyzers|EnforceCodeStyleInBuild)>\s*false\b"
+    r"|<AnalysisMode>\s*None\b|\bAction\s*=\s*[\"']None[\"']",
+    re.IGNORECASE,
+)
+EC_SECTION = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+EC_SEVERITY_KEY = re.compile(
+    r"^(?:dotnet_diagnostic\.[^.]+|dotnet_analyzer_diagnostic(?:\.[^.]+)?|dotnet_naming_rule\.[^.]+)\.severity$",
+    re.IGNORECASE,
+)
+EC_STYLE_KEY = re.compile(r"^(?:dotnet_|csharp_)", re.IGNORECASE)
 CS_BUILD_FILES = (".cs", ".csproj", ".props", ".targets", ".slnx", ".editorconfig", ".ruleset", ".rsp")
 CS_BUILD_NAMES = ("global.json", "stylecop.json")
 MARKDOWN_WIDTH = 120
@@ -134,6 +152,8 @@ MEANINGS = {
     "cs-format": ("changed C# files are not formatted", "run make format (dotnet format) and commit"),
     "solution": ("a project or package rule is broken", "list the project in Autonomics.slnx; versions only in "
                  "Directory.Packages.props, never removed"),
+    "cs-suppressions": ("a C# analyzer suppression was added or widened (.editorconfig, #pragma, SuppressMessage, "
+                        "NoWarn)", "fix the code instead of silencing the analyzer"),
     "spa-types": ("the SPA does not type-check", "cd src/Autonomics/ClientApp && npm run typecheck"),
     "spa-lint": ("eslint reports problems in the SPA", "npm run lint (npm run lint:fix for the fixable ones)"),
     "spa-format": ("SPA files are not prettier-formatted", "make format, or npm run prettify in ClientApp"),
@@ -1375,6 +1395,147 @@ def check_solution(ctx):
     return found
 
 
+def split_brace_options(inner):
+    """Top-level comma-separated options inside an .editorconfig '{...}' group."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(inner):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(inner[start:i])
+            start = i + 1
+    parts.append(inner[start:])
+    return parts
+
+
+def expand_braces(pattern):
+    """Expand nested '{a,b}' glob groups in an .editorconfig section header into concrete patterns."""
+    open_idx = pattern.find("{")
+    if open_idx < 0:
+        return [pattern]
+    depth, close_idx = 0, -1
+    for i in range(open_idx, len(pattern)):
+        if pattern[i] == "{":
+            depth += 1
+        elif pattern[i] == "}":
+            depth -= 1
+            if depth == 0:
+                close_idx = i
+                break
+    if close_idx < 0:
+        return [pattern]
+    prefix, suffix = pattern[:open_idx], pattern[close_idx + 1:]
+    out = []
+    for option in split_brace_options(pattern[open_idx + 1:close_idx]):
+        for head in expand_braces(prefix + option):
+            out.extend(expand_braces(head + suffix))
+    return out
+
+
+def editorconfig_severity(key, value):
+    """(rule_key, severity_rank, severity_name) for an .editorconfig diagnostic or style severity entry; else None."""
+    low_key = key.lower()
+    if EC_SEVERITY_KEY.match(low_key):
+        sev = value.lower()
+        return low_key, SEVERITY_RANK.get(sev, 0), sev
+    if EC_STYLE_KEY.match(low_key) and ":" in value:
+        sev = value.rsplit(":", 1)[1].strip().lower()
+        if sev in SEVERITY_RANK:
+            return low_key, SEVERITY_RANK[sev], sev
+    return None
+
+
+def editorconfig_rules(text):
+    """Map (expanded_section, rule_key) -> (severity_rank, severity_name, line_no) for an .editorconfig file."""
+    rules, sections = {}, [""]
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        m = EC_SECTION.match(line)
+        if m:
+            sections = expand_braces(m.group(1).strip())
+            continue
+        if "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        parsed = editorconfig_severity(key, value)
+        if parsed:
+            rule_key, rank, sev = parsed
+            for sec in sections:
+                rules[(sec, rule_key)] = (rank, sev, n)
+    return rules
+
+
+def editorconfig_findings(path, base_text, now_text):
+    """Findings for any diagnostic rule added below 'error', weakened, or dropped from 'error' in .editorconfig."""
+    before, after = editorconfig_rules(base_text), editorconfig_rules(now_text)
+    found = []
+    for (sec, key), (rank, sev, line) in sorted(after.items(), key=lambda item: (item[1][2], item[0])):
+        prev = before.get((sec, key))
+        if prev is None and rank < SEVERITY_RANK["error"]:
+            found.append(fail("cs-suppressions", path, line,
+                              "new .editorconfig suppression %s = %s for [%s]: fix the code instead" %
+                              (key, sev, sec)))
+        elif prev is not None and rank < prev[0]:
+            found.append(fail("cs-suppressions", path, line,
+                              ".editorconfig weakens %s from %s to %s for [%s]" % (key, prev[1], sev, sec)))
+    for (sec, key), (prev_rank, prev_sev, _) in sorted(before.items()):
+        if prev_rank == SEVERITY_RANK["error"] and (sec, key) not in after:
+            found.append(fail("cs-suppressions", path, 0,
+                              ".editorconfig removes error rule %s (%s) from [%s]" % (key, prev_sev, sec)))
+    return found
+
+
+def cs_line_suppression(path, line):
+    """Reason an added line of a C# or MSBuild file is an analyzer suppression; None when clean."""
+    if path.endswith(".cs"):
+        if PRAGMA_DISABLE.search(line):
+            return "#pragma warning disable is forbidden: fix the code instead"
+        if SUPPRESS_ATTR.search(CS_COMMENT.sub("", line)):
+            return "[SuppressMessage] is forbidden: fix the code instead"
+        return None
+    m = PROJECT_SUPPRESS.search(line)
+    if m:
+        return "project analyzer suppression (%s) is forbidden: fix the code instead" % m.group(0).strip()
+    return None
+
+
+def suppressions_base(repo, base):
+    """Effective baseline for cs-suppressions: base, floored at cs_suppressions_since from tools/check.toml."""
+    since = check_config(repo).get("cs_suppressions_since", "")
+    if since and git(repo, "merge-base", "--is-ancestor", since, "HEAD", check=False).returncode == 0 \
+            and git(repo, "merge-base", "--is-ancestor", base, since, check=False).returncode == 0:
+        return since
+    return base
+
+
+def check_cs_suppressions(ctx):
+    """No new or widened C# analyzer suppressions (.editorconfig, #pragma, SuppressMessage, project files)."""
+    base = suppressions_base(ctx.repo, ctx.base)
+    added = ctx.added if base == ctx.base else collect_added(ctx.repo, base)
+    found = []
+    for path in sorted(added):
+        if not os.path.isfile(os.path.join(ctx.repo, path)):
+            continue
+        if os.path.basename(path) == ".editorconfig":
+            base_text = git(ctx.repo, "show", "%s:%s" % (base, path), check=False).stdout
+            now_text = ctx.text(path)
+            found += editorconfig_findings(path, base_text, now_text)
+            if path != ".editorconfig" and re.search(r"^\s*root\s*=\s*true\b", now_text, re.M | re.I):
+                found.append(fail("cs-suppressions", path, 0,
+                                  "nested .editorconfig sets root = true, bypassing the root analyzer config"))
+        elif path.endswith((".cs", ".csproj", ".props", ".targets", ".ruleset")):
+            lines = ctx.lines(path) or []
+            for n in sorted(added[path]):
+                problem = cs_line_suppression(path, lines[n - 1]) if n <= len(lines) else None
+                if problem:
+                    found.append(fail("cs-suppressions", path, n, problem))
+    return found
+
+
 def check_spa(ctx):
     """tsc -b, eslint and prettier --check in the SPA, when a file under ClientApp changed."""
     if not any(p.startswith(CLIENT + "/") for p in ctx.added):
@@ -1411,6 +1572,8 @@ QUICK_CHECKS = (
     (("dotnet-build",), check_dotnet_build, "dotnet build Autonomics.slnx (warnings are errors)"),
     (("cs-format",), check_cs_format, "dotnet format whitespace on the changed .cs files"),
     (("solution",), check_solution, "solution membership and central package rules"),
+    (("cs-suppressions",), check_cs_suppressions,
+     "scanning added C# and .editorconfig changes for analyzer suppressions"),
     (("spa-types", "spa-lint", "spa-format"), check_spa, "npm run typecheck, lint and ispretty in ClientApp"),
 )
 
@@ -1438,13 +1601,15 @@ def run_quick(report, repo, base):
 # ---------------------------------------------------------------- task level
 
 
+def check_config(repo):
+    """Parsed tools/check.toml dict (empty when the file does not exist)."""
+    data = read_bytes(os.path.join(repo, PROFILE_FILE))
+    return tomllib.loads(data.decode("utf-8")) if data else {}
+
+
 def profile(repo):
     """The strictness profile of tools/check.toml: 'bootstrap' or 'full'."""
-    path = os.path.join(repo, PROFILE_FILE)
-    if not os.path.isfile(path):
-        return "full"
-    with open(path, "rb") as f:
-        value = tomllib.load(f).get("profile", "full")
+    value = check_config(repo).get("profile", "full")
     if value not in ("bootstrap", "full"):
         raise UsageError("%s: profile %r is not bootstrap or full" % (PROFILE_FILE, value))
     return value
