@@ -186,11 +186,22 @@ rewritten: a correction is a new profile, then a reprocess.
 Both tables are restored by `make db-seed` from `data/settings/` and written there by `make db-sync` (section 6): the
 database is an emptyDir locally, so a re-initialised cluster gets its zones back without a `POST`.
 
-### `garmin_auth_state` — planned (M2)
-Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), the DI-OAuth2 token set:
-`access_token`, `refresh_token` (both encrypted with ASP.NET Core Data Protection), `access_expires_at`,
-`refresh_expires_at`, `client_id`; an optional legacy OAuth1 pair `oauth1_token`, `oauth1_secret` (encrypted, only if
-the login flow the M2.1 spike picks needs it); `last_error`, `updated_at`.
+### `garmin_auth_state` — exists
+One row (`id = 1`) holds the Garmin session of the one user; the DI-OAuth2 flow is the only one.
+
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `id` | `integer` | PK, `CHECK (id = 1)` |
+| `status` | `text` | `Connected` \| `Expired` \| `MfaPending` \| `Failed` (`NotConfigured` is computed, never stored) |
+| `access_token`, `refresh_token` | `text` null | ASP.NET Core Data Protection ciphertext |
+| `client_id` | `text` null | The client id the tokens were issued to |
+| `access_expires_at` | `timestamptz` null | The access token's expiry; the refresh lifetime is opaque and not stored |
+| `last_error` | `text` null | The failure name that ended the last session (`InvalidCredentials`, `MfaRejected`, ...) |
+| `updated_at` | `timestamptz` null | Null until the first transition |
+
+A CHECK (`garmin_auth_state_tokens_check`) allows token material only while the status is `Connected`: the four token
+columns are all set then and all null otherwise. The migration seeds the row as `Expired` ("no usable session, log
+in"), so a fresh install and a rejected refresh look the same.
 
 ### `data_protection_keys` — exists
 `id` (`serial`, PK), `friendly_name` (`text`, nullable), `xml` (`text`, NOT NULL): the ASP.NET Core Data Protection key
@@ -238,6 +249,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
 `body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6);
 `20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7);
-`20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4); M1 tasks add derived and settings tables;
-M2 adds `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is
-not maintained by hand (it went stale in LetUsCook).
+`20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4);
+`20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5).
+Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

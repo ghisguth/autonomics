@@ -116,6 +116,14 @@ mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public
 Only `Connected` lets a sync contact Garmin. Every other status makes the scheduled sync record a `skipped` run and
 return, so an expired session never turns into repeated logins (which is how an IP gets a Cloudflare block).
 
+`IGarminSession` (in `Autonomics.Garmin.Auth`, implemented in the app) owns the machine: one in-process semaphore
+serializes every login, MFA verify, refresh and write, which is enough because every caller is in this one process (the
+CronJobs call the app's HTTP route and the deployment is one replica with `Recreate`); a second replica would need a
+row lock. The migration seeds the row as `Expired`, so a fresh install reads as "log in"; with no `Garmin:Email` the
+status reads as `NotConfigured` (computed, never stored). Tokens that the Data Protection ring cannot open (a lost ring,
+a foreign dump) turn the row `Expired` with `last_error = TokensUnreadable`. A refreshed set whose save fails is kept in
+memory and saved first on the next call, and the call that refreshed answers `Unavailable(TokenSaveFailed)`.
+
 ## 3. What is fetched
 Daily endpoints (one call per day each; stored per `(date, endpoint)` in `garmin_daily_raw`), with the Connect API
 paths `garminconnect` 0.3.3 requests. `{u}` is the display name (from `socialProfile`), `{d}` a `yyyy-MM-dd` date:
