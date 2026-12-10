@@ -6,7 +6,7 @@ import { createQueryClient } from "../api/queries";
 import type { SyncRunDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { StatusBar, StatusBarView } from "./StatusBar";
-import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
+import { syncRunsRefetchInterval } from "./syncPolling";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -161,33 +161,6 @@ describe("syncRunsRefetchInterval", () => {
 	});
 });
 
-describe("shouldInvalidateSyncResources", () => {
-	it("never invalidates on the first observation", () => {
-		expect(shouldInvalidateSyncResources(undefined, run({ id: 7 }))).toBe(false);
-	});
-
-	it("never invalidates while the newest run is running", () => {
-		expect(shouldInvalidateSyncResources(run({ id: 6 }), run({ id: 7, status: "running", finishedAt: null }))).toBe(false);
-		expect(shouldInvalidateSyncResources(run({ id: 7, status: "running", finishedAt: null }), run({ id: 7, status: "running", finishedAt: null }))).toBe(false);
-	});
-
-	it("invalidates when the run it saw running has finished, with any terminal status", () => {
-		const running = run({ id: 7, status: "running", finishedAt: null });
-		for (const status of ["succeeded", "partial", "failed", "skipped"] as const) {
-			expect(shouldInvalidateSyncResources(running, run({ id: 7, status }))).toBe(true);
-		}
-	});
-
-	it("invalidates when a newer finished run appeared without ever being seen running", () => {
-		expect(shouldInvalidateSyncResources(run({ id: 7 }), run({ id: 8 }))).toBe(true);
-	});
-
-	it("does not invalidate when nothing changed", () => {
-		expect(shouldInvalidateSyncResources(run({ id: 7 }), run({ id: 7 }))).toBe(false);
-		expect(shouldInvalidateSyncResources(run({ id: 7 }), undefined)).toBe(false);
-	});
-});
-
 describe("StatusBar refreshing", () => {
 	afterEach(() => vi.restoreAllMocks());
 
@@ -220,6 +193,35 @@ describe("StatusBar refreshing", () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ id: 7 })])));
 
 		mountWithClient(client);
+
+		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+		expect(invalidate).not.toHaveBeenCalled();
+	});
+
+	it("refreshes once when the first run appears already finished after an empty list", async () => {
+		const client = createQueryClient(false);
+		const invalidate = vi.spyOn(client, "invalidateQueries");
+		let fetchCount = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(fetchCount++ === 0 ? [] : [run({ id: 1 })])));
+
+		mountWithClient(client);
+		expect(await screen.findByText("No sync yet")).toBeInTheDocument();
+		expect(invalidate).not.toHaveBeenCalled();
+		await client.refetchQueries({ queryKey: ["sync-runs"] });
+
+		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+		await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(8));
+	});
+
+	it("does not count a failed read as an empty list", async () => {
+		const client = createQueryClient(false);
+		const invalidate = vi.spyOn(client, "invalidateQueries");
+		let fetchCount = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => (fetchCount++ === 0 ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : new Response(JSON.stringify([run({ id: 1 })]))));
+
+		mountWithClient(client);
+		expect(await screen.findByText("Sync status unavailable")).toBeInTheDocument();
+		await client.refetchQueries({ queryKey: ["sync-runs"] });
 
 		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
 		expect(invalidate).not.toHaveBeenCalled();

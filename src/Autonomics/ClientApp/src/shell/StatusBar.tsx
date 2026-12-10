@@ -77,13 +77,18 @@ function useNow(): Date {
 /** Reads `GET /api/sync/runs?limit=1`, follows a running sync closely, and refreshes the page's data when a run finishes. */
 export function StatusBar() {
 	const queryClient = useQueryClient();
-	const { data, error, isPending } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
+	const { data, error, isPending, isSuccess } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
 	const latest = data?.[0];
 	const now = useNow();
-	const previous = useRef<SyncRunDto | undefined>(undefined);
+	const previous = useRef<SyncRunDto | null | undefined>(undefined);
 
 	useEffect(() => {
 		if (!latest) {
+			// "Read and empty" is only known after a successful read, never while loading or after an error.
+			if (isSuccess) {
+				previous.current = null;
+			}
+
 			return;
 		}
 
@@ -94,7 +99,7 @@ export function StatusBar() {
 		}
 
 		previous.current = latest;
-	}, [latest, queryClient]);
+	}, [latest, isSuccess, queryClient]);
 
 	if (isPending) {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;

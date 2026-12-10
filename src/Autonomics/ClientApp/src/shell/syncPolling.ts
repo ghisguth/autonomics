@@ -8,11 +8,17 @@ export function syncRunsRefetchInterval(latest: SyncRunDto | undefined): number 
 /**
  * Whether the data behind the page has changed since the previous reading of the newest run: the run is finished and it
  * is either the one that was running, or a newer one (a short sync can finish between two reads without ever being seen
- * running). Any terminal status counts: a failed run may have stored and re-projected rows. The first reading never does.
+ * running). Any terminal status counts: a failed run may have stored and re-projected rows. `previous` is `undefined` until
+ * a read succeeded and `null` after one that found no run, so the first run of an empty list counts; a first reading that
+ * already holds a run never does.
  */
-export function shouldInvalidateSyncResources(previous: SyncRunDto | undefined, latest: SyncRunDto | null | undefined): boolean {
-	if (!previous || !latest || latest.status === "running") {
+export function shouldInvalidateSyncResources(previous: SyncRunDto | null | undefined, latest: SyncRunDto | undefined): boolean {
+	if (previous === undefined || !latest || latest.status === "running") {
 		return false;
+	}
+
+	if (previous === null) {
+		return true;
 	}
 
 	return latest.id > previous.id || (latest.id === previous.id && previous.status === "running");
