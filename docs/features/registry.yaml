@@ -41,7 +41,7 @@ batches:
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M1.25, M2.3, M2.4,
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19,
     M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27, M2.18, M2.19,
-    M1.28, M1.29, M1.30]
+    M1.28, M1.29, M1.30, M2.20]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -1652,3 +1652,24 @@ tasks:
   status: ready
   depends_on: [M3.7]
   notes: 'Workflow change: run through /arg-process (Opus, plan mode) from this brief. Brief docs/features/briefs/M3.8.md.'
+- id: M2.20
+  milestone: M2
+  title: 'Sync safety before the real account: stop on repeated 5xx/transport failures, a partial run never skips days,
+    cool-down also after refresh 429/blocks'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Holistic review 2026-12-10, checked in code. (1) GarminConnectSession.cs:290-293 stops a run only on RateLimited/Blocked
+    (or a second 401); SyncRunner.FailCall (:127-134) just counts ServerError/Transport. A Garmin 503 outage or a broken
+    egress makes a 20-day catch-up send about 400 requests at 1/s, each up to the 30 s timeout, holding the sync gate
+    for hours. Stop after N consecutive ServerError/Transport failures (N in options, for example 5) and end the run failed
+    with that kind. (2) SyncRunStore.GetLastSuccessAsync (:124) treats partial as success and SyncWindow.Plan (:27-30)
+    moves the cursor to its window_to, so a partial run that stored nothing for some days makes later windows skip them
+    for good. Cursor rule: the next window starts at the oldest planned day that had no successful daily call (or a partial
+    run counts only when every planned day had one), with tests for a run failing days 1-14 of 20. (3) The cool-down (SyncRunStore.GetLastStopAsync
+    :158) matches only errors starting RateLimited/Blocked, but a refresh 429 or Cloudflare block becomes GarminAccessUnavailable(transient)
+    -> outcome.Fail("Unavailable") (SyncService.cs:228-230), and a failed forced refresh becomes Unauthorized, so Sync
+    now can hit diauth again on every click. Carry the transient kind into the run error (RateLimited at refresh / Blocked
+    at refresh) so the cool-down matches. Component tests against scripted Garmin for all three.'
+  batch: B001
