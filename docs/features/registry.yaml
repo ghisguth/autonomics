@@ -2401,3 +2401,13 @@ tasks:
   report: docs/features/reports/M0.26.md
   commits: [999d41ee]
   falsifierGoSha: 999d41ee
+- id: M1.51
+  milestone: M1
+  title: 'FitIndexController.UploadAsync: map ProjectionIntegrityException to a problem response'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B001 review finding from docs/features/reports/M1.33.md (Found, not fixed): src/Autonomics/Controllers/FitIndexController.cs:98-107
+    catches FitIndexCsvException but lets ProjectionIntegrityException escape unhandled when a stored historical file
+    with no span fails to parse during upload. Map it to a ProblemDetails response consistent with ReprocessController.'
