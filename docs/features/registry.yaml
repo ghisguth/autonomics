@@ -1523,7 +1523,9 @@ tasks:
     the bare never-rebase sentence) and the one-at-a-time orchestrator wording. Pilot after this row (B002): lanes 2;
     pair chosen by rule (ready, briefed, disjoint Scope, no shared implicit file, one T1 and one T2, no process kind),
     recorded in the batch file; Claude Code only; metrics: wall clock vs single-lane sum, landing-mutex wait, re-stamps
-    vs new rounds, land refusals, check-batch.'
+    vs new rounds, land refusals, check-batch. [2026-12-10 note] Landed 2026-12-10 outside the registry workflow on the
+    user''s instruction (lane worktree from 7040122, rebased, ff-only into main at c84f4fe5). No falsifier ran: falsifierGoSha
+    is c84f4fe5, the tip on which make check-task over 7040122..c84f4fe5 was GREEN. startedAt/doneAt are approximate.'
   batch: B001
 - id: M2.17
   milestone: M2
