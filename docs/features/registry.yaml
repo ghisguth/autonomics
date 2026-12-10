@@ -2120,7 +2120,7 @@ tasks:
   title: 'Markdown export of the range for agent chats: GET /api/export/markdown and an Export button (download and copy)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.37]
   notes: 'User 2026-12-10: ''I need export functionality. To generate markdown, similar to what we had in POC. So I can
     import it to agent chat.'' High priority, B001. The POC wrote it with ../FitnessHealth/export_progress.py (sections
@@ -2138,6 +2138,8 @@ tasks:
     .md (tests never write into the repo), section order test, range validation 400; vitest for the button (download and
     clipboard). Docs: API.md route, PROJECT.md F-405 note. [2026-12-10 depends] added M1.37; removed -'
   batch: B001
+  startedAt: 2026-12-10T10:51-08:00
+  brief: docs/features/briefs/M1.42.md
 - id: M1.43
   milestone: M1
   title: 'Project Garmin''s target ranges: load-balance targets, acute and chronic load with the optimal band, HRV baseline
