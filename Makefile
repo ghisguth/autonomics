@@ -23,7 +23,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
-.PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync prod-pf-check
+.PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
@@ -195,6 +195,11 @@ db-sync: ## Write the raw tables, settings and HR zone profiles back into data/ 
 blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+
+mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mock' in the raw tables, sync_runs and FIT blobs), then reprocess
+##  DRY_RUN=1 counts without deleting and skips the reprocess; there is no TARGET=prod form
+	@$(if $(filter prod,$(TARGET)),$(error mock-clean is local only: production never holds mock rows))$(LOCK) local-cluster run $@ $(SEEDER) mock-clean --connection '$(PG_MAIN)' --blobs-connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(if $(DRY_RUN),:,curl -sfk -X POST https://localhost/autonomics/api/reprocess -H 'Content-Type: application/json' -d '{}' >/dev/null && echo "Reprocessed the projections.")
 
 prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441
 	@$(PF_CHECK)
