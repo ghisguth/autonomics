@@ -736,7 +736,7 @@ class TreeSnapshotTest(CtxCase):
 
         self.assertEqual(self.findings(commit), [])
 
-    def test_source_changes_still_fail(self):
+    def test_source_changes_still_fail(self):  # passes-at-base: control, source edits failed before too
         self.write("src/a.cs", "class A {}\n")
         self.commit("api: seed")
 
