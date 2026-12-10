@@ -194,7 +194,7 @@ tasks:
   tier: T1
   kind: infra
   status: ready
-  depends_on: [M0.11]
+  depends_on: []
   notes: 'F-007. Needs the user''s go-ahead (production). make db-backup, make db-restore DUMP=... into the scratch database,
     row counts compared with the live database; evidence in the report; docs/infra/BACKUP-RESTORE.md updated with the
     real timings. [2026-12-09 blocked] Production: may the restore drill run on prodserver into autonomics-restore-check (needs
@@ -204,7 +204,7 @@ tasks:
     every other table; before that, production has no such table and the drill notes its absence. [2026-12-09 depends]
     added M0.11; removed - [2026-12-10 note] [2026-12-10] The user ran the drill before M0.11 (backup 20261210-154530,
     both restores, scratch DB dropped); output in docs/features/runs/M0.10/restore-drill-2026-12-10.log. The restored
-    copies were dropped before the per-table and sha256 comparisons ran.'
+    copies were dropped before the per-table and sha256 comparisons ran. [2026-12-10 depends] added -; removed M0.11'
   batch: B001
 - id: M0.11
   milestone: M0
