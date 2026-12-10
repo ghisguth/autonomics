@@ -932,6 +932,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T16:44-08:00
   brief: docs/features/briefs/M1.21.md
+  rejections: {tests: 1}
 - id: M2.12
   milestone: M2
   title: 'MockGarmin: Connect daily endpoints, activity list, FIT downloads and scriptable failures'
