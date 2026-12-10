@@ -240,3 +240,16 @@ describe("TimeSeriesChart", () => {
 		expect(wideWidth).toBeGreaterThan(widthOf(narrow.container));
 	});
 });
+
+describe("TimeSeriesChart y axis label", () => {
+	it("keeps the rotated unit label inside the chart's left edge", () => {
+		vi.stubGlobal("ResizeObserver", undefined);
+		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
+
+		const label = [...container.querySelectorAll("text")].find((node) => node.textContent === "km");
+		const x = Number(label?.getAttribute("x"));
+		// The label is rotated -90 degrees around its centre line x; the 12 px text then spans x - 6 to x + 6.
+		expect(label).toBeDefined();
+		expect(x - 12 / 2).toBeGreaterThanOrEqual(0);
+	});
+});

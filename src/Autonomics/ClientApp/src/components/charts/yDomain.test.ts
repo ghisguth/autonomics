@@ -17,6 +17,18 @@ describe("yDomain", () => {
 		expect(yDomain([point("vo2"), line("mean")], rows)).toEqual([49, 53]);
 	});
 
+	// passes-at-base: pins the local figures (88 values, 50.2..52.2) the deployed page must hug; the domain was already adaptive
+	it("hugs the local VO2 max range of 50.2 to 52.2 with its rolling mean to [50, 53]", () => {
+		const rows = [
+			{ vo2: 50.2, mean: 51.0 },
+			{ vo2: 52.2, mean: 51.4 },
+			{ vo2: null, mean: 51.6 },
+			{ vo2: 51.1, mean: 51.5 },
+		];
+
+		expect(yDomain([point("vo2"), line("mean")], rows)).toEqual([50, 53]);
+	});
+
 	it("takes every series into account, not only the first", () => {
 		const rows = [
 			{ vo2: 49.6, mean: 54 },

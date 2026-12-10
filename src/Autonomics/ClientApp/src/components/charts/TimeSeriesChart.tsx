@@ -12,7 +12,8 @@ const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
 const dotRadius = 3;
 const labelWidth = 20;
 const tickCharWidth = 7.5;
-const axisLabel = { angle: -90, position: "insideLeft", fill: "var(--text-muted)", fontSize: 12, style: { textAnchor: "middle" } } as const;
+/** `offset` centres the rotated 12 px label 10 px in; the default 5 put its box 2.5 px outside the SVG, cropped. */
+const axisLabel = { angle: -90, position: "insideLeft", offset: 10, fill: "var(--text-muted)", fontSize: 12, style: { textAnchor: "middle" } } as const;
 const noData = "No data in this range";
 
 interface TimeSeriesChartProps {
