@@ -202,7 +202,9 @@ tasks:
     production command [2026-12-09 depends] added -; removed M0.11 [2026-12-09 note] M2.4 (35bdf65) adds the data_protection_keys
     table in autonomics: once production runs that migration (the M0.11 redeploy), the restore drill compares it like
     every other table; before that, production has no such table and the drill notes its absence. [2026-12-09 depends]
-    added M0.11; removed -'
+    added M0.11; removed - [2026-12-10 note] [2026-12-10] The user ran the drill before M0.11 (backup 20261210-154530,
+    both restores, scratch DB dropped); output in docs/features/runs/M0.10/restore-drill-2026-12-10.log. The restored
+    copies were dropped before the per-table and sha256 comparisons ran.'
   batch: B001
 - id: M0.11
   milestone: M0
