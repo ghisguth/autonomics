@@ -2317,7 +2317,7 @@ tasks:
     documented, unchanged'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User 2026-12-10, from the fitness check, verbatim decisions. First task of the next batch (before M2.11). Readiness
     minimum floor (readinessFloorMin) NOT filed: <=7 Red days a year; readiness drops after normal training (Garmin 40-84
@@ -2355,6 +2355,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T12:07-08:00
   brief: docs/features/briefs/M1.49.md
+  doneAt: 2026-12-10T12:23-08:00
+  report: docs/features/reports/M1.49.md
+  commits: [20ba8a87, 5c63f77f, 17c9d5a2]
+  falsifierGoSha: 17c9d5a2
 - id: M1.50
   milestone: M1
   title: 'Strength matrix: the Exercise header cell is sticky like its row cells'
