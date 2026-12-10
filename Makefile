@@ -220,9 +220,9 @@ blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)
 	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mock' in the raw tables, sync_runs and FIT blobs), then reprocess
-##  DRY_RUN=1 counts without deleting and skips the reprocess; there is no TARGET=prod form
+##  DRY_RUN=1 counts without deleting and skips the reprocess; BASE_URL=https://localhost:5201/autonomics targets make dev-server; no TARGET=prod form
 	@$(if $(filter prod,$(TARGET)),$(error mock-clean is local only: production never holds mock rows))$(LOCK) local-cluster run $@ $(SEEDER) mock-clean --connection '$(PG_MAIN)' --blobs-connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
-	@$(if $(DRY_RUN),:,curl -sfk -X POST https://localhost/autonomics/api/reprocess -H 'Content-Type: application/json' -d '{}' >/dev/null && echo "Reprocessed the projections.")
+	@$(if $(DRY_RUN),:,curl -sfk -X POST $(or $(BASE_URL),https://localhost/autonomics)/api/reprocess -H 'Content-Type: application/json' -d '{}' >/dev/null && echo "Reprocessed the projections.")
 
 prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441
 	@$(PF_CHECK)
