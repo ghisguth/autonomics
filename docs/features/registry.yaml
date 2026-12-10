@@ -2077,7 +2077,7 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M1.37]
   notes: 'User 2026-12-10: ''I need export functionality. To generate markdown, similar to what we had in POC. So I can
     import it to agent chat.'' High priority, B001. The POC wrote it with ../FitnessHealth/export_progress.py (sections
     at :661-1215: VO2 and training status, training load, HRV and recovery, sleep daily detail, cardiovascular and vitals,
@@ -2092,7 +2092,7 @@ tasks:
     that downloads the file for the current range and a ''Copy as Markdown'' that writes it to the clipboard. M4.5 (files
     or Google Drive) stays in the backlog for later destinations. Proof: component test with a fixed dataset and a golden
     .md (tests never write into the repo), section order test, range validation 400; vitest for the button (download and
-    clipboard). Docs: API.md route, PROJECT.md F-405 note.'
+    clipboard). Docs: API.md route, PROJECT.md F-405 note. [2026-12-10 depends] added M1.37; removed -'
   batch: B001
 - id: M1.43
   milestone: M1
