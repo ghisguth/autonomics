@@ -1150,3 +1150,12 @@ tasks:
     tick in a 48 px axis, so ticks read "/kg/min"; Measured is a bar series, so the axis starts at 0 and a 49-53 range
     is flat. Follow-up to M1.17 (code from 4a82c63, 9a01b5b).'
   batch: B001
+- id: M2.14
+  milestone: M2
+  title: Record the Garmin login spike result and the auth decision (GARMIN.md 1.1)
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: [M2.1]
+  notes: 'The user ran the M2.1 probe on 2026-12-10 (refresh and login GO, same public IP) and chose pure C# DI-OAuth2:
+    no sidecar, no token import.'
