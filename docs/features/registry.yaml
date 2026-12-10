@@ -718,7 +718,9 @@ tasks:
     detection; short-circuit when auth not Connected; overlapping runs (lock/409/skipped); FIT-blob-before-raw-row ordering
     (M1.6 trap); reprocess of touched days after fetch; precedence vs archive rows (M1.22); activities edited later on
     Garmin (known id never refetched); pacing delay; activity list paging stop when 100 all known; transient 5xx vs 4xx
-    classification. [2026-12-09 depends] added M2.17; removed -'
+    classification. [2026-12-09 depends] added M2.17; removed - [2026-12-09 note] From M2.6 report: three Failed Connect
+    results carry a StepResult whose outcome says Success; the sync service must not trust that outcome field, or fix
+    it.'
   batch: B001
 - id: M2.8
   milestone: M2
