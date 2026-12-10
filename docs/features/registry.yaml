@@ -2477,3 +2477,15 @@ tasks:
     uri.Host as written, so ''https://sso.garmin.com.'' passes the non-Production isolation check. Compare uri.Host.TrimEnd(''.'').
     Red cases in src/Autonomics.Tests/GarminAuth/GarminBaseUrlsValidatorTests.cs for garmin.com. and sso.garmin.com. in
     Development. Pairs with M2.22 as a fix group.'
+- id: M4.16
+  milestone: M4
+  title: FIT blob insert is atomic on activity_id, and sha256 is a plain index, not unique across activities
+  tier: T2
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'External code review 2026-12-10, verified but low risk (self-healing on the next sync run): ActivityFitBlobStore.AddAsync
+    reads then inserts, so a concurrent blob-seed on the same activity_id throws 23505; db/blobs/migrations/20261208000000_init.sql:13
+    makes sha256 UNIQUE across activities, so two activities with byte-identical zips would fail both AddAsync and ActivityFitBlobSeedTable.
+    Fix: INSERT ... ON CONFLICT (activity_id) DO NOTHING then re-read; a dbmate migration replacing the unique index with
+    a plain one; component tests on the real blob database.'
