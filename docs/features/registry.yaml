@@ -520,7 +520,7 @@ tasks:
   title: 'SPA: wellness and body charts with daily tables'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.3, M1.4, M1.12, M1.21, M1.14]
   notes: 'F-110. VO2/ACWR, load balance, HRV/recovery, sleep architecture, vitals, scale and tape progression; accessible
     summaries; arg-review may split it. [2026-12-09 depends] added M1.21; removed - [2026-12-09 note] UI only: GET /api/wellness,
@@ -529,6 +529,8 @@ tasks:
     wrappers M1.14 adds. Charts read the daily series only: no 1 Hz FIT stream charts or downsampling here, that is M4.2.
     [2026-12-09 depends] added M1.14; removed -'
   batch: B001
+  startedAt: 2026-12-09T17:13-08:00
+  brief: docs/features/briefs/M1.17.md
 - id: M1.18
   milestone: M1
   title: POC parity check (Python) for the 2026-08-14 to 2026-11-18 report
