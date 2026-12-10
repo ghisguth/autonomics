@@ -9,8 +9,9 @@ internal static class PocTokenFile
 {
 	/// <summary>Reads garminconnect's token JSON.</summary>
 	/// <param name="json">The file content.</param>
+	/// <param name="now">The current time, the expiry of an access token that has no <c>exp</c> claim.</param>
 	/// <returns>The tokens, or null when the JSON is malformed or has no access token or client id.</returns>
-	public static GarminTokenSet? TryParse(string json)
+	public static GarminTokenSet? TryParse(string json, DateTimeOffset now)
 	{
 		try
 		{
@@ -29,7 +30,7 @@ internal static class PocTokenFile
 
 			var refresh = Read(root, "di_refresh_token");
 			var clientId = Read(root, "di_client_id") ?? Jwt.ReadClientId(access);
-			return clientId is null ? null : new GarminTokenSet(access, refresh, clientId);
+			return clientId is null ? null : new GarminTokenSet(access, refresh, clientId, Jwt.ReadExpiry(access) ?? now);
 		}
 		catch (JsonException)
 		{

@@ -14,6 +14,15 @@ internal static class Jwt
 		return payload is not null && payload.RootElement.TryGetProperty("client_id", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 	}
 
+	/// <summary>The access token's expiry from the <c>exp</c> claim.</summary>
+	/// <param name="token">The token.</param>
+	/// <returns>The expiry, or null when the token is not a JWT or has no <c>exp</c>.</returns>
+	public static DateTimeOffset? ReadExpiry(string token)
+	{
+		using var payload = ReadPayload(token);
+		return payload is not null && payload.RootElement.TryGetProperty("exp", out var exp) && exp.TryGetInt64(out var seconds) && seconds is >= 0 and <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+	}
+
 	/// <summary>The lifetime in seconds as <c>exp - iat</c>, else "opaque".</summary>
 	/// <param name="token">The token.</param>
 	/// <returns>The seconds as text, or "opaque".</returns>

@@ -49,9 +49,9 @@ public sealed class DiTokenClient
 				return Fail(response, step, StepOutcome.RateLimited, tried);
 			}
 
-			if (response.IsSuccess && TryRead(response, out var access, out var refresh))
+			if (response.IsSuccess && TryRead(response, out var access, out var refresh, out var expiresIn))
 			{
-				var tokens = new GarminTokenSet(access, refresh, Jwt.ReadClientId(access) ?? clientId);
+				var tokens = new GarminTokenSet(access, refresh, Jwt.ReadClientId(access) ?? clientId, ExpiryOf(access, expiresIn, _time.GetUtcNow()));
 				var reply = Success(response, step, tokens, tried, refresh is not null);
 				response.Dispose();
 				return reply;
@@ -78,19 +78,20 @@ public sealed class DiTokenClient
 			["refresh_token"] = tokens.RefreshToken ?? string.Empty,
 		};
 		using var response = await PostAsync(clientId, form, "application/json", cancellationToken).ConfigureAwait(false);
-		if (response.IsSuccess && TryRead(response, out var access, out var refresh))
+		if (response.IsSuccess && TryRead(response, out var access, out var refresh, out var expiresIn))
 		{
-			var fresh = new GarminTokenSet(access, refresh ?? tokens.RefreshToken, Jwt.ReadClientId(access) ?? tokens.ClientId);
+			var fresh = new GarminTokenSet(access, refresh ?? tokens.RefreshToken, Jwt.ReadClientId(access) ?? tokens.ClientId, ExpiryOf(access, expiresIn, _time.GetUtcNow()));
 			return Success(response, step, fresh, 1, refresh is not null);
 		}
 
 		return Fail(response, step, response.Failure(), 1);
 	}
 
-	private static bool TryRead(GarminResponse response, out string access, out string? refresh)
+	private static bool TryRead(GarminResponse response, out string access, out string? refresh, out long? expiresIn)
 	{
 		access = string.Empty;
 		refresh = null;
+		expiresIn = null;
 		if (response.Json is not { ValueKind: JsonValueKind.Object } root || !root.TryGetProperty("access_token", out var token) || token.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(token.GetString()))
 		{
 			return false;
@@ -98,7 +99,13 @@ public sealed class DiTokenClient
 
 		access = token.GetString()!;
 		refresh = root.TryGetProperty("refresh_token", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+		expiresIn = root.TryGetProperty("expires_in", out var lifetime) && lifetime.ValueKind == JsonValueKind.Number && lifetime.TryGetInt64(out var seconds) ? seconds : null;
 		return true;
+	}
+
+	private static DateTimeOffset ExpiryOf(string access, long? expiresIn, DateTimeOffset now)
+	{
+		return Jwt.ReadExpiry(access) ?? (expiresIn is >= 0 and <= 315_360_000 ? now.AddSeconds(expiresIn.Value) : now);
 	}
 
 	private static DiReply Success(GarminResponse response, string step, GarminTokenSet tokens, int tried, bool newRefresh)

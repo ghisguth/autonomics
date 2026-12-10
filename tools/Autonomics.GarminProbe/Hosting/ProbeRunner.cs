@@ -104,7 +104,7 @@ public sealed class ProbeRunner
 			return null;
 		}
 
-		var tokens = PocTokenFile.TryParse(json);
+		var tokens = PocTokenFile.TryParse(json, _time.GetUtcNow());
 		if (tokens is null || string.IsNullOrEmpty(tokens.RefreshToken) || string.IsNullOrEmpty(tokens.ClientId))
 		{
 			_console.WriteLine("The token file is not garminconnect token JSON with a refresh token and client id; nothing was sent.");

@@ -178,7 +178,7 @@ public sealed class DiTokenClientTests
 		var fresh = Jwts.Make("GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4", 5000, 5000 + 7200);
 		using var stub = new StubHandler().Enqueue(TokenUrl, 200, $"{{\"access_token\":\"{fresh}\"}}");
 		using var client = new HttpClient(stub);
-		var tokens = new GarminTokenSet("old-access", "OLD-REFRESH", "GARMIN_CONNECT_MOBILE_ANDROID_DI");
+		var tokens = new GarminTokenSet("old-access", "OLD-REFRESH", "GARMIN_CONNECT_MOBILE_ANDROID_DI", DateTimeOffset.UnixEpoch);
 
 		// Act
 		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).RefreshAsync(tokens, TestContext.Current.CancellationToken);
@@ -206,7 +206,7 @@ public sealed class DiTokenClientTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).RefreshAsync(new GarminTokenSet("x", "OLD", "CID"), TestContext.Current.CancellationToken);
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).RefreshAsync(new GarminTokenSet("x", "OLD", "CID", DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Tokens!.RefreshToken.ShouldBe("NEW");
@@ -221,7 +221,7 @@ public sealed class DiTokenClientTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).RefreshAsync(new GarminTokenSet("x", "OLD", "CID"), TestContext.Current.CancellationToken);
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).RefreshAsync(new GarminTokenSet("x", "OLD", "CID", DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
 
 		// Assert
 		reply.Step.Outcome.ShouldBe(StepOutcome.Rejected);
@@ -236,7 +236,7 @@ public sealed class DiTokenClientTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var step = await new ConnectCheck(client, TestEndpoints.Default, new FakeTimeProvider()).GetSocialProfileAsync(new GarminTokenSet("ACCESS", "R", "CID"), TestContext.Current.CancellationToken);
+		var step = await new ConnectCheck(client, TestEndpoints.Default, new FakeTimeProvider()).GetSocialProfileAsync(new GarminTokenSet("ACCESS", "R", "CID", DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
 
 		// Assert
 		var request = stub.Requests.ShouldHaveSingleItem();
@@ -262,7 +262,7 @@ public sealed class DiTokenClientTests
 		using var client = new HttpClient(stub);
 
 		// Act
-		var step = await new ConnectCheck(client, TestEndpoints.Default, new FakeTimeProvider()).GetSocialProfileAsync(new GarminTokenSet("A", null, "CID"), TestContext.Current.CancellationToken);
+		var step = await new ConnectCheck(client, TestEndpoints.Default, new FakeTimeProvider()).GetSocialProfileAsync(new GarminTokenSet("A", null, "CID", DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
 
 		// Assert
 		step.Outcome.ShouldBe(expected);
