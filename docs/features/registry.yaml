@@ -1386,7 +1386,7 @@ tasks:
   title: 'Lanes L2: lane worktrees from start-task, make land (rebase, re-stamp rule, ff-only), landing mutex'
   tier: T2
   kind: process
-  status: backlog
+  status: ready
   depends_on: [M4.10]
   notes: 'Plan: DECISIONS 27. check.brief_scope: backticked tokens on the Touch: lines of ## Scope up to Do not touch:/Reuse:;
     a path has / or an extension; trailing / is a prefix; :line and § suffixes cut. Implicit shared files: Directory.Packages.props,
