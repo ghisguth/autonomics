@@ -10,6 +10,8 @@ using Autonomics.Storage.Entities;
 
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 namespace Autonomics.Storage;
 
 /// <summary>EF Core implementation of <see cref="ISettingsStore"/>.</summary>
@@ -74,29 +76,57 @@ public sealed class SettingsStore : ISettingsStore
 		ArgumentNullException.ThrowIfNull(profile);
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
-		// The unique index only rejects an equal date; the append-only rule (strictly after the newest) is enforced here.
-		var newest = await context.HrZoneProfiles.AsNoTracking().OrderByDescending(e => e.ValidFrom).Select(e => (DateOnly?)e.ValidFrom).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-		if (newest is not null && profile.ValidFrom <= newest)
+		// The unique index is the real guard; the check keeps the in-memory provider (no unique index) and the common case off the exception path.
+		if (await context.HrZoneProfiles.AnyAsync(e => e.ValidFrom == profile.ValidFrom, cancellationToken).ConfigureAwait(false))
 		{
 			return null;
 		}
 
-		var entity = new HrZoneProfileEntity
-		{
-			ValidFrom = profile.ValidFrom,
-			MaxHrBpm = profile.MaxHrBpm,
-			RestingHrBpm = profile.RestingHrBpm,
-			Z1Floor = profile.Z1Floor,
-			Z2Floor = profile.Z2Floor,
-			Z3Floor = profile.Z3Floor,
-			Z4Floor = profile.Z4Floor,
-			Z5Floor = profile.Z5Floor,
-			Method = WireValues.ToText(profile.Method),
-			Note = profile.Note,
-		};
+		var entity = new HrZoneProfileEntity { ValidFrom = profile.ValidFrom, Method = WireValues.ToText(profile.Method) };
+		Apply(entity, profile);
 		context.HrZoneProfiles.Add(entity);
+		try
+		{
+			await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		}
+		catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+		{
+			// Two inserts raced for the same free date; the loser is a conflict like an equal date, never a server error.
+			return null;
+		}
+
+		return ToDto(entity);
+	}
+
+	/// <inheritdoc />
+	public async Task<HrZoneProfileDto?> ReplaceHrZoneProfileAsync(DateOnly validFrom, HrZoneProfileDto profile, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+		// An UPDATE of the tracked row, never a remove and add: activities.zone_profile_id references the id.
+		var entity = await context.HrZoneProfiles.SingleOrDefaultAsync(e => e.ValidFrom == validFrom, cancellationToken).ConfigureAwait(false);
+		if (entity is null)
+		{
+			return null;
+		}
+
+		Apply(entity, profile);
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return ToDto(entity);
+	}
+
+	private static void Apply(HrZoneProfileEntity entity, HrZoneProfileDto profile)
+	{
+		entity.MaxHrBpm = profile.MaxHrBpm;
+		entity.RestingHrBpm = profile.RestingHrBpm;
+		entity.Z1Floor = profile.Z1Floor;
+		entity.Z2Floor = profile.Z2Floor;
+		entity.Z3Floor = profile.Z3Floor;
+		entity.Z4Floor = profile.Z4Floor;
+		entity.Z5Floor = profile.Z5Floor;
+		entity.Method = WireValues.ToText(profile.Method);
+		entity.Note = profile.Note;
 	}
 
 	private static SettingsDto ToDto(AppSettingsEntity row) => new()

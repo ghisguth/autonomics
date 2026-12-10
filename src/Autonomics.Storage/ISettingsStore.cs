@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,9 +26,16 @@ public interface ISettingsStore
 	/// <returns>The profiles.</returns>
 	Task<IReadOnlyList<HrZoneProfileDto>> GetHrZoneProfilesAsync(CancellationToken cancellationToken);
 
-	/// <summary>Appends a profile when its <c>ValidFrom</c> is after the newest one's (history is never rewritten).</summary>
+	/// <summary>Inserts a profile at a <c>ValidFrom</c> no profile has yet: before the oldest, between two, or after the newest.</summary>
 	/// <param name="profile">The validated profile; its <c>Id</c> is ignored.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The stored profile, or <see langword="null"/> when its <c>ValidFrom</c> is not after the newest profile's.</returns>
+	/// <returns>The stored profile, or <see langword="null"/> when a profile already has that <c>ValidFrom</c> (also when a concurrent insert wins the unique index).</returns>
 	Task<HrZoneProfileDto?> AppendHrZoneProfileAsync(HrZoneProfileDto profile, CancellationToken cancellationToken);
+
+	/// <summary>Replaces the values of the profile with the given <c>ValidFrom</c> in place; its <c>Id</c> and <c>ValidFrom</c> stay, so the activities that point at it keep their link.</summary>
+	/// <param name="validFrom">The <c>ValidFrom</c> of the profile to replace.</param>
+	/// <param name="profile">The validated replacement values; its <c>Id</c> and <c>ValidFrom</c> are ignored.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The stored profile, or <see langword="null"/> when no profile has that <c>ValidFrom</c>.</returns>
+	Task<HrZoneProfileDto?> ReplaceHrZoneProfileAsync(DateOnly validFrom, HrZoneProfileDto profile, CancellationToken cancellationToken);
 }

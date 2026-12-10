@@ -339,6 +339,37 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		(await ReadProjectedAtAsync(harness.Main)).ShouldBe(projectedAt);
 	}
 
+	[Fact]
+	public async Task ReplacedProfileShouldChangeZoneSecondsOnReprocessAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		var harness = new FullHarness(main, blobs, factory);
+		using var client = CreateClient(factory);
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await SeedActivityAsync(harness, RunId);
+		const string zonesSql = "SELECT concat_ws(',', zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = 90000000010";
+		using var first = await PostAsync(client, """{"scope":"activities"}""");
+		var before = await ScalarAsync(main, zonesSql);
+		var profileId = await ScalarAsync(main, "SELECT id::text FROM hr_zone_profiles WHERE valid_from = '2000-01-01'");
+		using var replacement = new StringContent("""{"validFrom":"2000-01-01","method":"percentMax","maxHrBpm":150,"restingHrBpm":50}""", Encoding.UTF8, "application/json");
+
+		// Act
+		using var put = await client.PutAsync(new Uri("/autonomics/api/settings/hr-zones/2000-01-01", UriKind.Relative), replacement, TestContext.Current.CancellationToken);
+		using var second = await PostAsync(client, """{"scope":"activities","from":"2000-01-01"}""");
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.OK);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		second.StatusCode.ShouldBe(HttpStatusCode.OK);
+		before.ShouldStartWith(profileId + ",");
+		var after = await ScalarAsync(main, zonesSql);
+		after.ShouldStartWith(profileId + ",");
+		after.ShouldNotBe(before);
+	}
+
 	private static string Scale(string time, string weight) => $"\"{time}\",{weight},24.5,21.0,60.0,--,8,55.0,40.0,30.0,3.0,17.0,1700,35,";
 
 	private static string Tape(string time, string neck) => $"\"{time}\",{neck},--,100.0,85,--,95.5,31,31.5,55,55.5,36,36.5,0.85";

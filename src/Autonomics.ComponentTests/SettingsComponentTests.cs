@@ -3,12 +3,17 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
 using Autonomics.Storage;
 using Autonomics.Storage.Entities;
+using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
 
 using Shouldly;
 
@@ -16,7 +21,7 @@ using Xunit;
 
 namespace Autonomics.ComponentTests;
 
-public sealed class SettingsComponentTests
+public sealed class SettingsComponentTests(PostgresFixture postgres)
 {
 	private const string SettingsPath = "/autonomics/api/settings";
 	private const string HrZonesPath = "/autonomics/api/settings/hr-zones";
@@ -373,10 +378,8 @@ public sealed class SettingsComponentTests
 		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.ShouldBeEmpty();
 	}
 
-	[Theory]
-	[InlineData("2017-01-01")]
-	[InlineData("2016-12-31")]
-	public async Task PostHrZonesOnOrBeforeTheNewestValidFromShouldConflictAsync(string validFrom)
+	[Fact]
+	public async Task PostHrZonesOnAnExistingValidFromShouldConflictAndNameTheReplaceRouteAsync()
 	{
 		// Arrange
 		await using var factory = new AutonomicsWebApplicationFactory();
@@ -384,14 +387,205 @@ public sealed class SettingsComponentTests
 		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
 
 		// Act
-		using var response = await SendPostAsync(client, HrZonesPath, Profile(validFrom, "percentMax", 188, 50));
+		using var response = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 188, 50));
 
 		// Assert
 		first.StatusCode.ShouldBe(HttpStatusCode.Created);
 		response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		(await ReadAsync(response))["title"]!.GetValue<string>().ShouldContain("PUT");
 		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
 		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.Count.ShouldBe(1);
+	}
+
+	[Theory]
+	[InlineData("2016-12-31")]
+	[InlineData("2018-06-01")]
+	[InlineData("2019-01-01")]
+	public async Task PostHrZonesBeforeBetweenOrAfterShouldBeCreatedAsync(string validFrom)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+		using var second = await SendPostAsync(client, HrZonesPath, Profile("2020-06-01", "hrr", 188, 52));
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, Profile(validFrom, "percentMax", 188, 50));
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		second.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var list = await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list!.Select(p => p!["validFrom"]!.GetValue<string>()).ShouldBe(new[] { "2017-01-01", "2020-06-01", validFrom }.OrderByDescending(d => d, StringComparer.Ordinal));
+	}
+
+	[Fact]
+	public async Task PostHrZonesBeforeTheOldestShouldBeCreatedAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await SendPostAsync(client, HrZonesPath, Profile("2016-12-31", "percentMax", 188, 50));
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		var json = await ReadAsync(response);
+		json["validFrom"]!.GetValue<string>().ShouldBe("2016-12-31");
+		json["id"]!.GetValue<long>().ShouldBeGreaterThan(0);
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var list = await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list!.Select(p => p!["validFrom"]!.GetValue<string>()).ShouldBe(["2017-01-01", "2016-12-31"]);
+	}
+
+	[Fact]
+	public async Task PostHrZonesRacingForTheSameFreeValidFromShouldConflictNotFailAsync()
+	{
+		// Arrange: the interceptor inserts the same date on its own connection after the store's check, just before its save.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var source = NpgsqlDataSource.Create(connection);
+		var options = new DbContextOptionsBuilder<AutonomicsDbContext>().UseNpgsql(source).AddInterceptors(new InsertBeforeSaveInterceptor(source)).Options;
+		var store = new SettingsStore(new FixedContextFactory(options), TimeProvider.System);
+		var profile = new HrZoneProfileDto { Id = 0, ValidFrom = new DateOnly(2017, 1, 1), Method = HrZoneMethod.PercentMax, MaxHrBpm = 190, RestingHrBpm = 50, Z1Floor = 95, Z2Floor = 114, Z3Floor = 133, Z4Floor = 152, Z5Floor = 171 };
+
+		// Act
+		var stored = await store.AppendHrZoneProfileAsync(profile, TestContext.Current.CancellationToken);
+
+		// Assert
+		stored.ShouldBeNull();
+		(await store.GetHrZoneProfilesAsync(TestContext.Current.CancellationToken)).Count.ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task PutHrZonesShouldReplaceTheProfileKeepingItsIdAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var older = await SendPostAsync(client, HrZonesPath, Profile("2016-01-01", "percentMax", 185, 55));
+		using var created = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+		var id = (await ReadAsync(created))["id"]!.GetValue<long>();
+		var replacement = Profile("2017-01-01", "hrr", 180, 48);
+		replacement["note"] = "corrected";
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/2017-01-01", replacement);
+
+		// Assert
+		older.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["id"]!.GetValue<long>().ShouldBe(id);
+		json["validFrom"]!.GetValue<string>().ShouldBe("2017-01-01");
+		json["method"]!.GetValue<string>().ShouldBe("hrr");
+		json["maxHrBpm"]!.GetValue<int>().ShouldBe(180);
+		json["note"]!.GetValue<string>().ShouldBe("corrected");
+		FloorKeys.Select(k => json[k]!.GetValue<int>()).ShouldBe([114, 127, 140, 154, 167]);
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var list = await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list!.Count.ShouldBe(2);
+		list[0]!["id"]!.GetValue<long>().ShouldBe(id);
+		list[0]!["maxHrBpm"]!.GetValue<int>().ShouldBe(180);
+		list[1]!["maxHrBpm"]!.GetValue<int>().ShouldBe(185);
+	}
+
+	[Fact]
+	public async Task PutHrZonesForAnUnknownDateShouldBeNotFoundAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/2018-01-01", Profile("2018-01-01", "percentMax", 188, 50));
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		(await ReadAsync(response))["title"]!.GetValue<string>().ShouldContain("2018-01-01");
+	}
+
+	[Fact]
+	public async Task PutHrZonesWithADifferentBodyDateShouldBeABadRequestAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/2017-01-01", Profile("2017-01-02", "percentMax", 188, 50));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var list = await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list!.Single()!["maxHrBpm"]!.GetValue<int>().ShouldBe(190);
+	}
+
+	[Theory]
+	[InlineData("not-a-date")]
+	[InlineData("2017-13-01")]
+	[InlineData("20170101")]
+	public async Task PutHrZonesWithAMalformedRouteDateShouldBeAValidationProblemAsync(string route)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/" + route, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		(await ReadAsync(response))["errors"]!.AsObject().ContainsKey("validFrom").ShouldBeTrue();
+	}
+
+	[Theory]
+	[InlineData("garminWithoutFloors")]
+	[InlineData("floorsNotAscending")]
+	[InlineData("unknownMethod")]
+	public async Task PutHrZonesShouldRejectInvalidProfilesAsync(string defect)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/2017-01-01", DefectiveProfile(defect));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+	}
+
+	[Fact]
+	public async Task PutHrZonesWithoutADatabaseShouldBeUnavailableAsync()
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await SendPutAsync(client, HrZonesPath + "/2017-01-01", Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
 	}
 
 	[Fact]
@@ -599,4 +793,19 @@ public sealed class SettingsComponentTests
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+	private sealed class FixedContextFactory(DbContextOptions<AutonomicsDbContext> options) : IDbContextFactory<AutonomicsDbContext>
+	{
+		public AutonomicsDbContext CreateDbContext() => new(options);
+	}
+
+	private sealed class InsertBeforeSaveInterceptor(NpgsqlDataSource source) : SaveChangesInterceptor
+	{
+		public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+		{
+			await using var command = source.CreateCommand("INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2017-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+			await command.ExecuteNonQueryAsync(cancellationToken);
+			return result;
+		}
+	}
 }
