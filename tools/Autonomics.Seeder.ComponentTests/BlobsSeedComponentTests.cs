@@ -32,7 +32,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 0, 2]);
 		run.Output.ShouldNotContain("have no <id>_meta.json");
 		var rows = await QueryAsync(connection, "select activity_id, sha256, zip_bytes, created_at from activity_fit_blobs order by activity_id");
 		rows.Select(r => (long)r[0]!).ShouldBe([41, 42]);
@@ -61,7 +61,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_fit_blobs").ShouldBe([2, 0, 0, 2, 2]);
+		run.Row("activity_fit_blobs").ShouldBe([2, 0, 0, 0, 2, 2]);
 		(await CreatedAtAsync(connection)).ShouldBe(before);
 	}
 
@@ -83,7 +83,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_fit_blobs").ShouldBe([2, 0, 1, 1, 2]);
+		run.Row("activity_fit_blobs").ShouldBe([2, 0, 1, 0, 1, 2]);
 		var rows = await QueryAsync(connection, "select activity_id, sha256, created_at from activity_fit_blobs order by activity_id");
 		rows[0][1].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/41.zip"))));
 		rows.Select(r => Instant(r[2])).ShouldBe([second, first]);
@@ -103,7 +103,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Output.ShouldContain("DRY RUN");
-		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("activity_fit_blobs").ShouldBe([0, 2, 0, 0, 0, 2]);
 		(await QueryAsync(connection, "select count(*) from activity_fit_blobs"))[0][0].ShouldBe(0L);
 	}
 
@@ -162,8 +162,8 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		var blobAgain = await RunAsync(blobs);
 
 		// Assert
-		seedAgain.Row("garmin_activity_raw").ShouldBe([3, 0, 1, 2, 3]);
-		blobAgain.Row("activity_fit_blobs").ShouldBe([3, 0, 1, 2, 3]);
+		seedAgain.Row("garmin_activity_raw").ShouldBe([3, 0, 1, 0, 2, 3]);
+		blobAgain.Row("activity_fit_blobs").ShouldBe([3, 0, 1, 0, 2, 3]);
 		(await PairsAsync(blobs, "select activity_id, sha256 from activity_fit_blobs where activity_id = 42"))
 			.ShouldBe(await PairsAsync(main, "select activity_id, fit_sha256 from garmin_activity_raw where activity_id = 42"));
 	}

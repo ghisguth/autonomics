@@ -33,10 +33,10 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_daily_raw").ShouldBe([0, 3, 0, 0, 3]);
-		run.Row("garmin_activity_raw").ShouldBe([0, 2, 0, 0, 2]);
-		run.Row("garmin_profile_raw").ShouldBe([0, 2, 0, 0, 2]);
-		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("garmin_daily_raw").ShouldBe([0, 3, 0, 0, 0, 3]);
+		run.Row("garmin_activity_raw").ShouldBe([0, 2, 0, 0, 0, 2]);
+		run.Row("garmin_profile_raw").ShouldBe([0, 2, 0, 0, 0, 2]);
+		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 0, 2]);
 		run.Output.ShouldNotContain("invented-scale-export");
 		run.Output.ShouldNotContain("invented-tape-export");
 
@@ -83,10 +83,10 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		second.ExitCode.ShouldBe(0, second.Output);
-		second.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 3, 3]);
-		second.Row("garmin_activity_raw").ShouldBe([2, 0, 0, 2, 2]);
-		second.Row("garmin_profile_raw").ShouldBe([2, 0, 0, 2, 2]);
-		second.Row("fitindex_uploads").ShouldBe([2, 0, 0, 2, 2]);
+		second.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 0, 3, 3]);
+		second.Row("garmin_activity_raw").ShouldBe([2, 0, 0, 0, 2, 2]);
+		second.Row("garmin_profile_raw").ShouldBe([2, 0, 0, 0, 2, 2]);
+		second.Row("fitindex_uploads").ShouldBe([2, 0, 0, 0, 2, 2]);
 		(await FetchedAtAsync(connection)).ShouldBe(before);
 	}
 
@@ -108,7 +108,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 2, 3]);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 0, 2, 3]);
 		var rows = await QueryAsync(connection, "select endpoint, date::text, fetched_at from garmin_daily_raw order by date, endpoint");
 		rows.Select(r => Instant(r[2])).ShouldBe([second, first, first]);
 	}
@@ -126,10 +126,10 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Output.ShouldContain("DRY RUN");
-		run.Row("garmin_daily_raw").ShouldBe([0, 3, 0, 0, 3]);
-		run.Row("garmin_activity_raw").ShouldBe([0, 2, 0, 0, 2]);
-		run.Row("garmin_profile_raw").ShouldBe([0, 2, 0, 0, 2]);
-		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("garmin_daily_raw").ShouldBe([0, 3, 0, 0, 0, 3]);
+		run.Row("garmin_activity_raw").ShouldBe([0, 2, 0, 0, 0, 2]);
+		run.Row("garmin_profile_raw").ShouldBe([0, 2, 0, 0, 0, 2]);
+		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 0, 2]);
 		(await RowCountsAsync(connection)).ShouldBe([0, 0, 0, 0]);
 	}
 
@@ -149,7 +149,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 2, 3]);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 0, 2, 3]);
 		(await FetchedAtAsync(connection)).ShouldBe(before);
 		(await QueryAsync(connection, "select payload::text from garmin_daily_raw where endpoint = 'sleep' and date = '2026-01-01'"))[0][0].ShouldBe("""{"score": 80, "stages": [1, 2, 3]}""");
 	}
@@ -170,7 +170,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_activity_raw").ShouldBe([2, 0, 2, 0, 2]);
+		run.Row("garmin_activity_raw").ShouldBe([2, 0, 2, 0, 0, 2]);
 		var rows = await QueryAsync(connection, "select fit_sha256 from garmin_activity_raw order by activity_id");
 		rows[0][0].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/42.zip"))));
 		rows[1][0].ShouldBe(Convert.ToHexStringLower(SHA256.HashData(_archive.ReadBytes("garmin/activities/43.zip"))));
@@ -189,7 +189,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("fitindex_uploads").ShouldBe([0, 2, 0, 0, 0, 2]);
 		(await RowCountsAsync(connection)).ShouldBe([3, 2, 2, 2]);
 	}
 
@@ -240,7 +240,109 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		(await RowCountsAsync(connection)).ShouldBe([0, 0, 0, 0]);
 	}
 
+	[Fact]
+	public async Task SeedShouldKeepASyncRowWhoseArchivePayloadDiffersAsync()
+	{
+		// Arrange: every raw table holds a newer sync row next to an archive row, and the archive differs from both.
+		_archive.WithValidContent();
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		const string markSync = """
+			update garmin_daily_raw set source = 'sync', payload = '{"score":91}', fetched_at = '2026-12-08T08:00:00Z' where endpoint = 'sleep' and date = '2026-01-01';
+			update garmin_activity_raw set source = 'sync', meta = meta || '{"extra":1}', fit_sha256 = 'abc', fetched_at = '2026-12-08T08:00:00Z' where activity_id = 42;
+			update garmin_activity_raw set source = 'sync', fit_sha256 = 'zzz', fetched_at = '2026-12-08T08:00:00Z' where activity_id = 43;
+			update garmin_profile_raw set source = 'sync', payload = '{"displayName":"x"}', fetched_at = '2026-12-08T08:00:00Z' where kind = 'user_profile'
+			""";
+		await ExecuteAsync(connection, markSync);
+		var before = await SnapshotAsync(connection);
+		_time.Advance(TimeSpan.FromHours(3));
+		_archive.Write("garmin/metrics/sleep/2026-01-02.json", """{"score": 1}""");
+		_archive.Write("garmin/metrics/devices.json", """[{"deviceId": 9}]""");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 1, 1, 1, 3]);
+		run.Row("garmin_activity_raw").ShouldBe([2, 0, 0, 2, 0, 2]);
+		run.Row("garmin_profile_raw").ShouldBe([2, 0, 1, 1, 0, 2]);
+		run.Output.ShouldContain("kept 4 sync row(s)");
+		var after = await SnapshotAsync(connection);
+		after.Where(r => r.Contains("sync", StringComparison.Ordinal)).ShouldBe(before.Where(r => r.Contains("sync", StringComparison.Ordinal)));
+		after.Single(r => r.StartsWith("daily|2026-01-02|sleep", StringComparison.Ordinal)).ShouldContain("archive");
+		after.Single(r => r.StartsWith("daily|2026-01-02|sleep", StringComparison.Ordinal)).ShouldContain("2026-12-09 13:00:00");
+	}
+
+	[Fact]
+	public async Task SeedShouldCountAnEqualSyncRowAsUnchangedAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		await ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z' where endpoint = 'sleep' and date = '2026-01-01'");
+		var before = await SnapshotAsync(connection);
+		_time.Advance(TimeSpan.FromHours(3));
+		_archive.Write("garmin/metrics/sleep/2026-01-01.json", "{\n  \"stages\": [1, 2, 3],\n  \"score\": 80\n}");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 0, 3, 3]);
+		run.Output.ShouldNotContain("sync row(s)");
+		(await SnapshotAsync(connection)).ShouldBe(before);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task DryRunShouldReportKeptSyncRowsAndWriteNothingAsync(bool equal)
+	{
+		// Arrange
+		_archive.WithValidContent();
+		var connection = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		await ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z'");
+		if (!equal)
+		{
+			await ExecuteAsync(connection, "update garmin_daily_raw set payload = '{\"score\":91}' where endpoint = 'sleep' and date = '2026-01-01'");
+		}
+
+		var before = await SnapshotAsync(connection);
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, "--dry-run");
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe(equal ? [3, 0, 0, 0, 3, 3] : [3, 0, 0, 1, 2, 3]);
+		(await SnapshotAsync(connection)).ShouldBe(before);
+	}
+
 	public void Dispose() => _archive.Dispose();
+
+	private static async Task ExecuteAsync(string connection, string sql)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand(sql, source);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<string[]> SnapshotAsync(string connection)
+	{
+		const string sql = """
+			select concat_ws('|', 'daily', date, endpoint, payload, fetched_at, source) from garmin_daily_raw
+			union all select concat_ws('|', 'activity', activity_id, meta, fit_sha256, start_time_local, fetched_at, source) from garmin_activity_raw
+			union all select concat_ws('|', 'profile', kind, payload, fetched_at, source) from garmin_profile_raw
+			order by 1
+			""";
+		var rows = await QueryAsync(connection, sql);
+		return [.. rows.Select(r => (string)r[0]!)];
+	}
 
 	private static DateTimeOffset Instant(object? timestamptz) => new(DateTime.SpecifyKind((DateTime)timestamptz!, DateTimeKind.Utc));
 

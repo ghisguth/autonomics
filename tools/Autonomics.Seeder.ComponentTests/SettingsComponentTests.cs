@@ -33,8 +33,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("app_settings").ShouldBe([1, 0, 1, 0, 1]);
-		run.Row("hr_zone_profiles").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("app_settings").ShouldBe([1, 0, 1, 0, 0, 1]);
+		run.Row("hr_zone_profiles").ShouldBe([0, 2, 0, 0, 0, 2]);
 		run.Output.ShouldNotContain("invented note");
 		run.Output.ShouldNotContain("82.50");
 		var settings = (await QueryAsync(connection, "select throttle::text, run_classification::text, targets::text, updated_at from app_settings"))[0];
@@ -45,8 +45,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		var profiles = await QueryAsync(connection, "select valid_from::text, max_hr_bpm, resting_hr_bpm, z1_floor, z5_floor, method, note from hr_zone_profiles order by id");
 		profiles.Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]} {r[4]} {r[5]} {(r[6] is DBNull ? "<null>" : r[6])}").ShouldBe(["2026-01-01 190 50 100 175 percent_max <null>", "2026-06-01 188 52 100 175 hrr invented note"]);
 		again.ExitCode.ShouldBe(0, again.Output);
-		again.Row("app_settings").ShouldBe([1, 0, 0, 1, 1]);
-		again.Row("hr_zone_profiles").ShouldBe([2, 0, 0, 2, 2]);
+		again.Row("app_settings").ShouldBe([1, 0, 0, 0, 1, 1]);
+		again.Row("hr_zone_profiles").ShouldBe([2, 0, 0, 0, 2, 2]);
 	}
 
 	[Fact]
@@ -61,8 +61,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("app_settings").ShouldBe([1, 0, 1, 0, 1]);
-		run.Row("hr_zone_profiles").ShouldBe([0, 2, 0, 0, 2]);
+		run.Row("app_settings").ShouldBe([1, 0, 1, 0, 0, 1]);
+		run.Row("hr_zone_profiles").ShouldBe([0, 2, 0, 0, 0, 2]);
 		await AssertUntouchedAsync(connection);
 	}
 
@@ -79,7 +79,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("app_settings").ShouldBe([1, 0, 0, 0, 1]);
+		run.Row("app_settings").ShouldBe([1, 0, 0, 0, 0, 1]);
 		(await QueryAsync(connection, "select targets::text from app_settings"))[0][0].ShouldBe("""{"kept": true}""");
 	}
 

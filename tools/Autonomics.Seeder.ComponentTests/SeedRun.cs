@@ -38,7 +38,7 @@ public sealed partial record SeedRun(int ExitCode, string Output)
 		return new SeedRun(service.ExitCode, Ansi().Replace(output.ToString(), string.Empty));
 	}
 
-	/// <summary>Reads one row of the before/after table: Before, Inserted, Updated, Unchanged, After.</summary>
+	/// <summary>Reads one row of the before/after table: Before, Inserted, Updated, KeptSync, Unchanged, After.</summary>
 	public long[] Row(string table)
 	{
 		var line = Output.Split('\n').Single(l => l.Contains($"│ {table}", StringComparison.Ordinal));

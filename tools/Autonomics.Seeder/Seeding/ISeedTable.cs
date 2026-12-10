@@ -20,7 +20,7 @@ internal interface ISeedTable
 	/// <summary>Gets the SQL that creates the staging table (dropped when the transaction ends).</summary>
 	string StagingSql { get; }
 
-	/// <summary>Gets the SQL that counts what the merge would do to the staged rows: inserted, updated, unchanged.</summary>
+	/// <summary>Gets the SQL that counts what the merge would do to the staged rows: inserted, updated, kept, unchanged.</summary>
 	string ClassifySql { get; }
 
 	/// <summary>Gets the SQL that merges the staged rows into the table; it takes the instant as <c>@now</c>.</summary>

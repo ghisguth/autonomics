@@ -98,7 +98,9 @@ internal sealed class SeedCommand : ISeederCommand
 		}
 		else
 		{
-			_console.WriteBadge(StatusBadge.Success, $"Seeded {Format.Count(results.Sum(r => r.Inserted + r.Updated))} row(s) into {results.Count} tables.");
+			var kept = results.Sum(r => r.KeptSync);
+			var note = kept > 0 ? $", kept {Format.Count(kept)} sync row(s)" : string.Empty;
+			_console.WriteBadge(StatusBadge.Success, $"Seeded {Format.Count(results.Sum(r => r.Inserted + r.Updated))} row(s) into {results.Count} tables{note}.");
 		}
 
 		return 0;
@@ -158,6 +160,7 @@ internal sealed class SeedCommand : ISeederCommand
 
 		long inserted;
 		long updated;
+		long keptSync;
 		long unchanged;
 		await using (var classify = new NpgsqlCommand(table.ClassifySql, connection) { CommandTimeout = CommandTimeoutSeconds })
 		await using (var reader = await classify.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -165,7 +168,8 @@ internal sealed class SeedCommand : ISeederCommand
 			await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 			inserted = reader.GetInt64(0);
 			updated = reader.GetInt64(1);
-			unchanged = reader.GetInt64(2);
+			keptSync = reader.GetInt64(2);
+			unchanged = reader.GetInt64(3);
 		}
 
 		var after = before + inserted;
@@ -175,7 +179,7 @@ internal sealed class SeedCommand : ISeederCommand
 			after = await CountAsync(connection, table.CountSql, cancellationToken).ConfigureAwait(false);
 		}
 
-		return new SeedTableResult(table.Name, before, inserted, updated, unchanged, after);
+		return new SeedTableResult(table.Name, before, inserted, updated, keptSync, unchanged, after);
 	}
 
 	private void ReportInvalid(string message, IReadOnlyList<string> paths)
@@ -190,6 +194,6 @@ internal sealed class SeedCommand : ISeederCommand
 	private void Print(IReadOnlyList<SeedTableResult> results) =>
 		ResultTable.Print(
 			_console,
-			["Before", "Inserted", "Updated", "Unchanged", "After"],
-			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Before), ResultTable.Delta(r.Inserted), ResultTable.Delta(r.Updated), ResultTable.Count(r.Unchanged), ResultTable.Count(r.After)])));
+			["Before", "Inserted", "Updated", "Kept sync", "Unchanged", "After"],
+			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Before), ResultTable.Delta(r.Inserted), ResultTable.Delta(r.Updated), ResultTable.Count(r.KeptSync), ResultTable.Count(r.Unchanged), ResultTable.Count(r.After)])));
 }

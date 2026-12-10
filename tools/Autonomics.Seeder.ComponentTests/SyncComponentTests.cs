@@ -100,6 +100,35 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SeedShouldTreatAnExportedSyncRowAsAFixedPointAsync()
+	{
+		// Arrange: a sync row exported to a data tree.
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
+		await using (var source = new NpgsqlConnection(main))
+		{
+			await source.OpenAsync(TestContext.Current.CancellationToken);
+			await using var update = new NpgsqlCommand("update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z' where endpoint = 'sleep' and date = '2026-01-01'", source);
+			await update.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+		}
+
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).ExitCode.ShouldBe(0);
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(main, target, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("garmin_daily_raw").ShouldBe([3, 0, 0, 0, 3, 3]);
+		await using var check = new NpgsqlConnection(main);
+		await check.OpenAsync(TestContext.Current.CancellationToken);
+		await using var query = new NpgsqlCommand("select source from garmin_daily_raw where endpoint = 'sleep' and date = '2026-01-01'", check);
+		(await query.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ShouldBe("sync");
+	}
+
+	[Fact]
 	public async Task SyncShouldRewriteAFileWhoseBytesDifferAndLeaveNoTemporaryFileAsync()
 	{
 		// Arrange: a synced archive, then one file in the old formatting and one with a same-length change.
