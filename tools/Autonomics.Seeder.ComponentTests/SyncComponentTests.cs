@@ -26,7 +26,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		// Arrange: archive A with the awkward content, loaded into the first pair of databases.
 		AddRoundTripContent();
 		var treeA = Tree(_archive.Root);
-		treeA.Count.ShouldBe(16);
+		treeA.Count.ShouldBe(19);
 		var (main1, blobs1) = await NewDatabasesAsync();
 		(await SeedRun.ExecuteCommandAsync("seed", main1, _archive.Root, _time)).ExitCode.ShouldBe(0);
 		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs1, _archive.Root, _time)).ExitCode.ShouldBe(0);
@@ -51,9 +51,14 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		syncB.Row("garmin_activity_raw").ShouldBe([3, 3, 0]);
 		syncB.Row("garmin_profile_raw").ShouldBe([2, 2, 0]);
 		syncB.Row("fitindex_uploads").ShouldBe([4, 4, 0]);
+		syncB.Row("app_settings").ShouldBe([1, 1, 0]);
+		syncB.Row("hr_zone_profiles").ShouldBe([2, 2, 0]);
 		blobSyncB.Row("activity_fit_blobs").ShouldBe([2, 2, 0]);
 		var treeB = Tree(b);
-		treeB.Count.ShouldBe(16);
+		treeB.Count.ShouldBe(19);
+		treeB.Keys.ShouldContain("settings/app_settings.json");
+		treeB.Keys.ShouldContain("settings/hr_zone_profiles/2026-01-01.json");
+		treeB.Keys.ShouldContain("settings/hr_zone_profiles/2026-06-01.json");
 		var treeC = Tree(c);
 		treeC.Keys.Order(StringComparer.Ordinal).ShouldBe(treeB.Keys.Order(StringComparer.Ordinal));
 		foreach (var (path, bytes) in treeB)
@@ -63,6 +68,8 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 
 		again.Row("garmin_daily_raw").ShouldBe([5, 0, 5]);
 		again.Row("fitindex_uploads").ShouldBe([4, 0, 4]);
+		again.Row("app_settings").ShouldBe([1, 0, 1]);
+		again.Row("hr_zone_profiles").ShouldBe([2, 0, 2]);
 		blobAgain.Row("activity_fit_blobs").ShouldBe([2, 0, 2]);
 		foreach (var zip in treeA.Where(t => t.Key.EndsWith(".zip", StringComparison.Ordinal)))
 		{
@@ -274,7 +281,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	/// <summary>Adds the content jsonb and the byte-exact tables have to round-trip, on top of the small valid archive.</summary>
 	private void AddRoundTripContent()
 	{
-		_archive.WithValidContent();
+		_archive.WithValidContent().WithSettings();
 		var steps = "{\"zeta\": 1, \"a\": 2, \"a_rather_longer_key_name\": {\"price\": 1.50, \"e\": 1e2, \"n\": -0, \"p\": 0.1, \"big\": 123456789012345678},"
 			+ " \"s\": \"é 😀 \\\" \\t <&>\", \"o\": {}, \"l\": []}";
 		_archive.Write("garmin/metrics/steps/2026-01-03.json", steps);

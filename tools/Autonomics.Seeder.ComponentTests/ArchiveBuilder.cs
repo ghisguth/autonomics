@@ -16,6 +16,9 @@ public sealed class ArchiveBuilder : IDisposable
 
 	public string Root { get; }
 
+	public static string ProfileJson(int maxHr, int resting, string method, string note) =>
+		$$"""{"max_hr_bpm": {{maxHr}}, "resting_hr_bpm": {{resting}}, "z1_floor": 100, "z2_floor": 120, "z3_floor": 140, "z4_floor": 160, "z5_floor": 175, "method": "{{method}}", "note": {{note}}}""";
+
 	/// <summary>Writes a small, valid archive: 3 daily files, 2 profile files, 2 activities (one without a zip), 2 CSVs.</summary>
 	/// <returns>The builder.</returns>
 	public ArchiveBuilder WithValidContent()
@@ -30,6 +33,24 @@ public sealed class ArchiveBuilder : IDisposable
 		Write("garmin/activities/43_meta.json", """{"activityId": 43, "startTimeLocal": "2026-01-06 18:00:00"}""");
 		WriteBytes("fitindex/invented-scale-export.csv", Bom($"{ScaleHeader}\n01/05/2026, 07:00:00,80.5,24.1,12.0\n"));
 		WriteBytes("fitindex/invented-tape-export.csv", Bom($"{TapeHeader}\n01/05/2026, 07:00:00,38.0,120.0,100.0\n"));
+		return this;
+	}
+
+	/// <summary>Adds the saved settings and two HR zone profiles (invented values; keys out of jsonb order, a rules array, a trailing zero).</summary>
+	/// <returns>The builder.</returns>
+	public ArchiveBuilder WithSettings()
+	{
+		const string appSettings = """
+			{
+			  "updated_at": "2026-03-01T08:30:00.123456Z",
+			  "run_classification": {"rules": [{"name": "easy", "maxHr": 150}, {"name": "tempo", "maxHr": 170}]},
+			  "targets": {"weightKg": 82.50, "alpha": 1},
+			  "throttle": {"zeta": 1, "a": 2}
+			}
+			""";
+		Write("settings/app_settings.json", appSettings);
+		Write("settings/hr_zone_profiles/2026-01-01.json", ProfileJson(190, 50, "percent_max", "null"));
+		Write("settings/hr_zone_profiles/2026-06-01.json", ProfileJson(188, 52, "hrr", "\"invented note\""));
 		return this;
 	}
 
