@@ -72,8 +72,11 @@
   `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
 
 `make db-seed` (M0.5) is real: one transaction, counted progress per table, then one Before / Inserted / Updated /
-Unchanged / After table; a run that finds nothing new prints Inserted 0 and Updated 0 and leaves `fetched_at` alone.
-A row is updated only when its payload differs as jsonb, so reformatted files change nothing. FitIndex CSVs are stored
+Kept sync / Unchanged / After table (6 columns); a run that finds nothing new prints Inserted 0 and Updated 0 and leaves
+`fetched_at` alone. A row is updated only when its payload differs as jsonb, so reformatted files change nothing. A
+`source = 'sync'` row in a Garmin raw table is never overwritten: when the archive differs it is counted under Kept sync
+(and the final line says how many rows were kept), when it is equal it stays Unchanged; either way `source` and
+`fetched_at` are untouched. FitIndex CSVs are stored
 once per sha256 under the neutral name `<kind>-<12 hex>.csv`; the file name is never read into the database or printed.
 An unknown endpoint directory, file name, activity id or CSV header refuses the whole archive (exit 1, nothing
 written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing.
@@ -90,7 +93,9 @@ never seeded back as if they were settings. `data/` is gitignored, so nothing pe
 
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob database
 with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row (`activity_fit_blobs`), the
-same counted progress and `DRY_RUN=1` as `db-seed`; a second run prints Inserted 0, Updated 0 and leaves `created_at`
+same counted progress, `DRY_RUN=1` and 6-column table as `db-seed` (Kept sync is always 0: `activity_fit_blobs` has no
+`source`; run `make db-sync` and `make blob-sync` before re-seeding an environment that synced new activities, so
+`data/` holds them); a second run prints Inserted 0, Updated 0 and leaves `created_at`
 alone. A zip whose bytes changed is updated and its `created_at` moves to that run. A name other than `<id>.zip`, an
 empty zip or two zips with identical bytes refuse the run (exit 1, nothing written, the paths listed). A zip without
 its `<id>_meta.json` is loaded and reported in one INFO line.
