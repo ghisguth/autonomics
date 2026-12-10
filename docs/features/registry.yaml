@@ -734,7 +734,7 @@ tasks:
   title: Auth API, re-auth banner, login + MFA modal and Sync now
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.12, M2.5, M2.7, M2.16]
   notes: 'F-205. The M1.12 status bar gets the real auth status. [2026-12-09 note] From the M2.5 brief: Garmin:BaseUrls
     (Sso, DiAuth, ConnectApi) default to real Garmin. Before the first login route exists, the local deployment and appsettings.Development.json
@@ -748,6 +748,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T00:58-08:00
   brief: docs/features/briefs/M2.8.md
+  doneAt: 2026-12-10T07:28-08:00
+  report: docs/features/reports/M2.8.md
+  commits: [8bd3ccca, 571c8573, a5255664, c7ca6994, c3c92caa, f6d50f41]
+  falsifierGoSha: f6d50f41
 - id: M2.9
   milestone: M2
   title: CronJobs call the real internal sync (locally against MockGarmin)
