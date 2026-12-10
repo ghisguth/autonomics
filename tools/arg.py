@@ -1484,11 +1484,12 @@ def rebase_lane(repo, lane, unit, onto):
 
 
 def restamp_problem(repo, lane, ids, old, new):
-    """Why the rebased lane needs a new round, or None: its patch-id changed (or is empty), or main brought in code
-    inside the unit's scope or an implicitly shared file. old and new are (base, stamped head) pairs."""
-    before = patch_id(lane, *old)
-    if not before or before != patch_id(lane, *new):
-        return "the lane's patch-id changed in the rebase onto %s" % new[0][:8]
+    """Why the rebased lane needs a new round, or None: its patch-id changed (except a zero-commit lane), or main
+    brought in code inside the unit's scope or an implicitly shared file. old and new are (base, head) pairs."""
+    if not (old[0] == old[1] and new[0] == new[1]):
+        before = patch_id(lane, *old)
+        if not before or before != patch_id(lane, *new):
+            return "the lane's patch-id changed in the rebase onto %s" % new[0][:8]
     scope = unit_scope(repo, ids)
     moved = [p for p in check.git(repo, "diff", "--name-only", old[0], new[0]).stdout.split() if check.is_code(p)]
     clash = [p for p in moved if check.is_shared(p) or any(check.scope_covers(s, p) for s in scope)]
