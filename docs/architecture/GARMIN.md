@@ -93,8 +93,9 @@ mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public
   expiry is the JWT `exp`, else the time of the exchange plus `expires_in`, else that time (so the next sync
   refreshes). `mfa_token` and `mfa_expiration_timestamp(_millis)` are not kept: nothing reads them, and a re-login gets
   new ones. The flow is DI-OAuth2 only; there is no OAuth1 pair.
-  Where the Data Protection key ring lives (k8s Secret/PV vs. the database) and whether backups include it is an M2
-  decision: tokens without keys are useless after a restore, which is acceptable (re-auth) but must be documented.
+  The key ring is the table `data_protection_keys` in `autonomics`, beside `garmin_auth_state`, so one dump restores
+  both; a new key every 90 days (the framework default) is a new row. The key XML is stored unencrypted (no XML
+  encryptor), so a dump or database access opens the tokens.
 - **Refresh**: before each sync, refresh when the access token expires within 5 minutes
   (`GarminTokenSet.NeedsRefresh`). The refresh token **rotates** on every refresh and a used one is rejected: the set a
   refresh returns is the only valid one, so it is stored before any Connect call, and a lost set means the next refresh

@@ -22,5 +22,6 @@ and restore tools always match the server version.
   `ALLOW_LIVE_RESTORE=1`, and only with the user's go-ahead.
 
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
-the live database. Garmin tokens in a restored database are useless without the Data Protection key ring (see
-[SECRETS.md](SECRETS.md)); after such a restore the user re-authenticates.
+the live database, including `data_protection_keys` like any table. The `autonomics` dump carries the Data Protection
+key ring (see [SECRETS.md](SECRETS.md)), so restored Garmin tokens decrypt again. A restore over the live database costs
+at most one re-auth: the running pod may hold a newer key than the dump.

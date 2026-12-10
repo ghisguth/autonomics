@@ -14,7 +14,7 @@ or generate the value; the app reads them key-per-file from `/etc/secrets` (a pr
   CronJobs to pick up the new value — they read it at each run).
 - **The Garmin password is never stored**: not in a Secret, not in the database, not in logs. It is typed into the
   re-auth modal when tokens expire and used once to obtain new tokens.
-- **Garmin tokens** are stored in `garmin_auth_state`, encrypted with ASP.NET Core Data Protection. Where the key ring
-  lives (a Secret/PV or the database) is decided in M2; until then nothing is stored.
-- **Postgres** still uses `postgres/postgres` inside the cluster (as LetUsCook does); task M0.9 moves the password into
-  a Secret.
+- **Garmin tokens** are stored in `garmin_auth_state`, encrypted with ASP.NET Core Data Protection. The key ring is the
+  table `data_protection_keys` in `autonomics` (unencrypted XML, so a dump opens the tokens), covered by the nightly
+  dump.
+- **Postgres** still uses `postgres/postgres` inside the cluster (as LetUsCook does).

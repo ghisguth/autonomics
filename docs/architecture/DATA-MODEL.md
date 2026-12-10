@@ -192,6 +192,11 @@ Single row: `status` (`Connected` | `Expired` | `MfaPending` | `Failed`), the DI
 `refresh_expires_at`, `client_id`; an optional legacy OAuth1 pair `oauth1_token`, `oauth1_secret` (encrypted, only if
 the login flow the M2.1 spike picks needs it); `last_error`, `updated_at`.
 
+### `data_protection_keys` — exists
+`id` (`serial`, PK), `friendly_name` (`text`, nullable), `xml` (`text`, NOT NULL): the ASP.NET Core Data Protection key
+ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protection; never touched by reprocess,
+`db-sync` or the archive. The XML is stored unencrypted.
+
 ### `sync_runs` — exists (final shape; written by the stub today)
 | Column | Type | Notes |
 | :-- | :-- | :-- |
@@ -232,6 +237,7 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261208000000_init.sql` creates `sync_runs`; `blobs/20261208000000_init.sql` creates `activity_fit_blobs`.
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
 `body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6);
-`20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7); M1 tasks add
-derived and settings tables; M2 adds `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is
+`20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7);
+`20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4); M1 tasks add derived and settings tables;
+M2 adds `garmin_auth_state`. Every migration has a working `down`, and `db/schema.sql` is
 not maintained by hand (it went stale in LetUsCook).

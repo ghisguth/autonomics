@@ -94,7 +94,8 @@ in the browser.
   (`ApiTokenOptions`, `GarminOptions`, `SyncOptions`, ...).
 - Connection strings `ConnectionStrings:Postgres` and `ConnectionStrings:PostgresBlobs`, falling back to the
   `AUTONOMICS_POSTGRES` / `AUTONOMICS_POSTGRES_BLOBS` environment variables (tools, local runs).
-- Data Protection keys (M2) protect the stored Garmin tokens; where they live is an M2 decision.
+- Data Protection keys protect the stored Garmin tokens; the ring is the table `data_protection_keys` in `autonomics`,
+  unencrypted, in the nightly dump.
 - See [../infra/SECRETS.md](../infra/SECRETS.md).
 
 ## 5. Observability
