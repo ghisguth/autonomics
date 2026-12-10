@@ -57,6 +57,36 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		readiness["verdict"]!.GetValue<string>().ShouldBe("clear");
 		readiness["previousValue"]!.GetValue<double>().ShouldBe(80);
 		readiness["lowStatusDays"].ShouldBeNull();
+		var shortSleep = json["shortSleep"]!;
+		shortSleep["verdict"]!.GetValue<string>().ShouldBe("noData");
+		shortSleep["shortestSleepS"].ShouldBeNull();
+		shortSleep["nightsInWindow"]!.GetValue<int>().ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task GetThrottleShouldReturnShortSleepAndHoldIntervalsOnGreenAfterAShortNightAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var rows = Steady(30);
+		rows[^2].SleepS = 25200;
+		rows[^1].SleepS = 17000;
+		await RollupSeed.AddWellnessAsync(factory, rows);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["condition"]!.GetValue<string>().ShouldBe("green");
+		json["directive"]!.GetValue<string>().ShouldBe("Threshold and 100% strength cleared; hold intervals (short sleep).");
+		var shortSleep = json["shortSleep"]!;
+		shortSleep["verdict"]!.GetValue<string>().ShouldBe("fired");
+		shortSleep["shortestSleepS"]!.GetValue<int>().ShouldBe(17000);
+		shortSleep["nightsInWindow"]!.GetValue<int>().ShouldBe(2);
 	}
 
 	[Fact]

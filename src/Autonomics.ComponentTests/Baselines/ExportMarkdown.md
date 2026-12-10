@@ -12,6 +12,7 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 **Condition:** unknown
 **Directive:** —
+**Short sleep:** noData, shortest night —, 0 nights with data
 
 | Signal | Verdict | Value | Baseline | Threshold | Baseline days |
 | :-- | :-- | ---: | ---: | ---: | ---: |
@@ -21,15 +22,15 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 ### Per day
 
-| Date | Condition | HRV ms | HRV verdict | Sleep score | Sleep verdict | Readiness | Readiness verdict |
-| :-- | :-- | ---: | :-- | ---: | :-- | ---: | :-- |
-| 2026-12-07 | unknown | 61.0 | noData | 78.0 | noData | 82.0 | noData |
-| 2026-12-08 | unknown | 58.0 | noData | 71.0 | noData | 71.5 | noData |
-| 2026-12-09 | unknown | 59.7 | noData | 74.3 | noData | 77.7 | noData |
-| 2026-12-10 | unknown | 59.7 | noData | 72.5 | noData | 75.5 | noData |
-| 2026-12-11 | unknown | 59.7 | noData | 81.0 | noData | 90.0 | noData |
-| 2026-12-12 | unknown | 59.3 | noData | 70.0 | noData | 74.0 | noData |
-| 2026-12-13 | unknown | 59.3 | noData | 70.0 | noData | 74.0 | noData |
+| Date | Condition | HRV ms | HRV verdict | Sleep score | Sleep verdict | Readiness | Readiness verdict | Short sleep |
+| :-- | :-- | ---: | :-- | ---: | :-- | ---: | :-- | :-- |
+| 2026-12-07 | unknown | 61.0 | noData | 78.0 | noData | 82.0 | noData | noData |
+| 2026-12-08 | unknown | 58.0 | noData | 71.0 | noData | 71.5 | noData | clear |
+| 2026-12-09 | unknown | 59.7 | noData | 74.3 | noData | 77.7 | noData | noData |
+| 2026-12-10 | unknown | 59.7 | noData | 72.5 | noData | 75.5 | noData | noData |
+| 2026-12-11 | unknown | 59.7 | noData | 81.0 | noData | 90.0 | noData | noData |
+| 2026-12-12 | unknown | 59.3 | noData | 70.0 | noData | 74.0 | noData | noData |
+| 2026-12-13 | unknown | 59.3 | noData | 70.0 | noData | 74.0 | noData | noData |
 
 ## Executive Summary
 

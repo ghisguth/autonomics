@@ -314,7 +314,8 @@
       "directive": "string | null",
       "hrv": "ThrottleSignalDto",
       "sleep": "ThrottleSignalDto",
-      "readiness": "ThrottleSignalDto"
+      "readiness": "ThrottleSignalDto",
+      "shortSleep": "ThrottleShortSleepDto"
     },
     "ThrottleSettings": {
       "minimumSignals": "number",
@@ -327,7 +328,14 @@
       "sleepAverageDays": "number",
       "sleepFloorPercentile": "number",
       "readinessAverageDays": "number",
-      "readinessFloorPercentile": "number"
+      "readinessFloorPercentile": "number",
+      "shortSleepHours": "number",
+      "shortSleepNights": "number"
+    },
+    "ThrottleShortSleepDto": {
+      "verdict": "ThrottleVerdict",
+      "shortestSleepS": "number | null",
+      "nightsInWindow": "number"
     },
     "ThrottleSignalDto": {
       "verdict": "ThrottleVerdict",

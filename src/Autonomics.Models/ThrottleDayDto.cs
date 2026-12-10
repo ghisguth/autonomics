@@ -2,7 +2,7 @@ using System;
 
 namespace Autonomics.Models;
 
-/// <summary>The Readiness Throttle for one calendar day: the condition, its directive and the three signals behind it.</summary>
+/// <summary>The Readiness Throttle for one calendar day: the condition, its directive, the three voting signals and the short-sleep signal.</summary>
 public sealed class ThrottleDayDto
 {
 	/// <summary>Gets the local day.</summary>
@@ -22,4 +22,7 @@ public sealed class ThrottleDayDto
 
 	/// <summary>Gets the readiness signal.</summary>
 	public required ThrottleSignalDto Readiness { get; init; }
+
+	/// <summary>Gets the non-voting short-sleep signal.</summary>
+	public required ThrottleShortSleepDto ShortSleep { get; init; }
 }

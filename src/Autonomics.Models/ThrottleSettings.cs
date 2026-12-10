@@ -38,4 +38,10 @@ public sealed class ThrottleSettings
 
 	/// <summary>Gets the percentile (strictly between 0 and 100) of the baseline readiness scores the average must not fall below.</summary>
 	public double ReadinessFloorPercentile { get; init; } = 20;
+
+	/// <summary>Gets the sleep duration threshold in hours (2 to 10) strictly below which a night counts as short.</summary>
+	public double ShortSleepHours { get; init; } = 5.0;
+
+	/// <summary>Gets how many recent nights (1 to 7, ending on the judged day) the short-sleep rule inspects.</summary>
+	public int ShortSleepNights { get; init; } = 2;
 }

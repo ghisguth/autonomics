@@ -36,6 +36,8 @@ public sealed class SettingsComponentTests
 		("sleepFloorPercentile", 20),
 		("readinessAverageDays", 3),
 		("readinessFloorPercentile", 20),
+		("shortSleepHours", 5),
+		("shortSleepNights", 2),
 	];
 
 	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
@@ -134,7 +136,7 @@ public sealed class SettingsComponentTests
 		await using var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken);
 		var row = await context.AppSettings.SingleAsync(TestContext.Current.CancellationToken);
 		row.Id.ShouldBe(1);
-		row.Throttle.ShouldBe("""{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20}""");
+		row.Throttle.ShouldBe("""{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20,"shortSleepHours":5,"shortSleepNights":2}""");
 		JsonNode.Parse(row.Targets)!["leanMassFloorKg"]!.GetValue<double>().ShouldBe(55);
 		JsonNode.Parse(row.RunClassification)!["rules"]![0]!["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
 		row.UpdatedAt.ShouldNotBeNull();
@@ -160,6 +162,36 @@ public sealed class SettingsComponentTests
 		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(1);
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task PreChangeThrottleJsonShouldReadShortSleepDefaultsAndServeThrottleAsync()
+	{
+		// Arrange: store the exact 11-key pre-change throttle JSON without shortSleepHours or shortSleepNights.
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
+		{
+			context.AppSettings.Add(new AppSettingsEntity
+			{
+				Throttle = """{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20}""",
+				RunClassification = "{}",
+				Targets = "{}",
+			});
+			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+		}
+
+		// Act
+		using var settings = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		using var throttle = await client.GetAsync(new Uri("/autonomics/api/throttle?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		settings.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(settings);
+		json["throttle"]!["shortSleepHours"]!.GetValue<double>().ShouldBe(5);
+		json["throttle"]!["shortSleepNights"]!.GetValue<int>().ShouldBe(2);
+		throttle.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	[Theory]
@@ -195,6 +227,10 @@ public sealed class SettingsComponentTests
 	[InlineData("throttle:sleepFloorPercentile=100")]
 	[InlineData("throttle:readinessFloorPercentile=0")]
 	[InlineData("throttle:readinessFloorPercentile=100")]
+	[InlineData("throttle:shortSleepHours=1.9")]
+	[InlineData("throttle:shortSleepHours=10.5")]
+	[InlineData("throttle:shortSleepNights=0")]
+	[InlineData("throttle:shortSleepNights=8")]
 	public async Task PutSettingsShouldRejectInvalidBodiesAsync(string defect)
 	{
 		// Arrange
@@ -221,6 +257,10 @@ public sealed class SettingsComponentTests
 	[InlineData("hrvSdMultiplier", 5)]
 	[InlineData("sleepFloorPercentile", 0.5)]
 	[InlineData("readinessFloorPercentile", 99.5)]
+	[InlineData("shortSleepHours", 2)]
+	[InlineData("shortSleepHours", 10)]
+	[InlineData("shortSleepNights", 1)]
+	[InlineData("shortSleepNights", 7)]
 	public async Task PutSettingsShouldAcceptTheBoundsOfTheThrottleRulesAsync(string key, double value)
 	{
 		// Arrange

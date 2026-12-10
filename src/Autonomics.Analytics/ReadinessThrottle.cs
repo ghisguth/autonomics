@@ -14,6 +14,7 @@ namespace Autonomics.Analytics;
 public sealed class ReadinessThrottle
 {
 	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
+	private const string GreenShortSleepDirective = "Threshold and 100% strength cleared; hold intervals (short sleep).";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 
 	/// <summary>A standard deviation needs two values, whatever the configured minimum says.</summary>
@@ -97,6 +98,7 @@ public sealed class ReadinessThrottle
 		var hrv = Hrv(byDate, date);
 		var sleep = Floor(byDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
 		var readiness = Floor(byDate, date, d => d.ReadinessScore, _settings.ReadinessAverageDays, _settings.ReadinessFloorPercentile, falling: true);
+		var shortSleep = ShortSleep(byDate, date);
 
 		var evaluable = new[] { hrv, sleep, readiness }.Count(s => s.Verdict != ThrottleVerdict.NoData);
 		var condition = evaluable < _settings.MinimumSignals
@@ -106,13 +108,28 @@ public sealed class ReadinessThrottle
 				: ThrottleCondition.Green;
 		var directive = condition switch
 		{
-			ThrottleCondition.Green => GreenDirective,
+			ThrottleCondition.Green => shortSleep.Verdict == ThrottleVerdict.Fired ? GreenShortSleepDirective : GreenDirective,
 			ThrottleCondition.Red => RedDirective,
 			ThrottleCondition.Unknown => null,
 			_ => null,
 		};
 
-		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness };
+		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep };
+	}
+
+	private ThrottleShortSleepDto ShortSleep(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	{
+		var nights = Window(byDate, date, _settings.ShortSleepNights, d => d.SleepS);
+		var nightsInWindow = nights.Count;
+		int? shortestSleepS = nightsInWindow == 0 ? null : (int)nights.Min();
+		var fired = shortestSleepS is { } shortest && shortest < _settings.ShortSleepHours * 3600.0;
+		var evaluable = nightsInWindow == _settings.ShortSleepNights;
+		return new ThrottleShortSleepDto
+		{
+			Verdict = Judge(evaluable, fired),
+			ShortestSleepS = shortestSleepS,
+			NightsInWindow = nightsInWindow,
+		};
 	}
 
 	private bool HasBaseline(int count) => count >= Math.Max(_settings.MinimumBaselineDays, LeastBaselineValues);

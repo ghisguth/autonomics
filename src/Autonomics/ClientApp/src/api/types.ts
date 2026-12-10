@@ -94,6 +94,14 @@ export interface ThrottleSettings {
 	sleepFloorPercentile: number;
 	readinessAverageDays: number;
 	readinessFloorPercentile: number;
+	shortSleepHours: number;
+	shortSleepNights: number;
+}
+
+export interface ThrottleShortSleepDto {
+	verdict: ThrottleVerdict;
+	shortestSleepS: number | null;
+	nightsInWindow: number;
 }
 
 export interface ThrottleSignalDto {
@@ -113,6 +121,7 @@ export interface ThrottleDayDto {
 	hrv: ThrottleSignalDto;
 	sleep: ThrottleSignalDto;
 	readiness: ThrottleSignalDto;
+	shortSleep: ThrottleShortSleepDto;
 }
 
 export interface RunClassificationRule {

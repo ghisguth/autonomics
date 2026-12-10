@@ -10,7 +10,7 @@ public enum ThrottleCondition
 	[JsonStringEnumMemberName("unknown")]
 	Unknown,
 
-	/// <summary>Z4/Z5 work cleared, full strength volume.</summary>
+	/// <summary>Z4/Z5 work cleared, full strength volume (holds intervals after a short night).</summary>
 	[JsonStringEnumMemberName("green")]
 	Green,
 

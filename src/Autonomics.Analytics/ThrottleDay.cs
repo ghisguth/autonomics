@@ -8,4 +8,5 @@ namespace Autonomics.Analytics;
 /// <param name="HrvStatus">Garmin's HRV status text (<c>BALANCED</c>, <c>LOW</c>, <c>UNBALANCED</c>, <c>POOR</c>, <c>NONE</c>).</param>
 /// <param name="SleepScore">The sleep score.</param>
 /// <param name="ReadinessScore">The training readiness score.</param>
-public sealed record ThrottleDay(DateOnly Date, double? HrvLastNightMs = null, string? HrvStatus = null, double? SleepScore = null, double? ReadinessScore = null);
+/// <param name="SleepS">Last night's total sleep duration in seconds.</param>
+public sealed record ThrottleDay(DateOnly Date, double? HrvLastNightMs = null, string? HrvStatus = null, double? SleepScore = null, double? ReadinessScore = null, int? SleepS = null);

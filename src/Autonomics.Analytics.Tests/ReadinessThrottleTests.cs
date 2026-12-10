@@ -9,6 +9,7 @@ namespace Autonomics.Analytics.Tests;
 public sealed class ReadinessThrottleTests
 {
 	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
+	private const string GreenShortSleepDirective = "Threshold and 100% strength cleared; hold intervals (short sleep).";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 
 	private static readonly DateOnly Today = new(2026, 3, 10);
@@ -357,6 +358,182 @@ public sealed class ReadinessThrottleTests
 		Should.Throw<ArgumentException>(() => throttle.Evaluate([], Today, Today.AddDays(-1)));
 	}
 
+	[Fact]
+	public void ShortSleepShouldFireOnAShortNightAndGateIntervalsOnGreenDays()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [25200, 16200]);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenShortSleepDirective);
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.ShortSleep.ShortestSleepS.ShouldBe(16200);
+		day.ShortSleep.NightsInWindow.ShouldBe(2);
+	}
+
+	[Fact]
+	public void ShortSleepShouldBeClearWhenAllNightsInWindowMeetTheThreshold()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [25200, 21600]);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenDirective);
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.ShortSleep.ShortestSleepS.ShouldBe(21600);
+		day.ShortSleep.NightsInWindow.ShouldBe(2);
+	}
+
+	[Fact]
+	public void ShortSleepShouldBeNoDataWhenNoSleepDurationExists()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenDirective);
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		day.ShortSleep.ShortestSleepS.ShouldBeNull();
+		day.ShortSleep.NightsInWindow.ShouldBe(0);
+	}
+
+	[Fact]
+	public void ShortSleepShouldSkipNullCellsAndMissingDays()
+	{
+		// Arrange: yesterday has a null sleep duration; in the second series yesterday has no row at all.
+		var withNull = new List<ThrottleDay>
+		{
+			new(Today.AddDays(-1), SleepS: null),
+			new(Today, SleepS: 25200),
+		};
+		var withMissingDay = new List<ThrottleDay>
+		{
+			new(Today, SleepS: 25200),
+		};
+
+		// Act
+		var nullDay = Evaluate(withNull, Settings());
+		var missingDay = Evaluate(withMissingDay, Settings());
+
+		// Assert
+		nullDay.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		nullDay.ShortSleep.ShortestSleepS.ShouldBe(25200);
+		nullDay.ShortSleep.NightsInWindow.ShouldBe(1);
+		missingDay.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		missingDay.ShortSleep.ShortestSleepS.ShouldBe(25200);
+		missingDay.ShortSleep.NightsInWindow.ShouldBe(1);
+	}
+
+	[Theory]
+	[InlineData(18000, ThrottleVerdict.Clear)]
+	[InlineData(17999, ThrottleVerdict.Fired)]
+	public void ShortSleepShouldFireOnlyStrictlyBelowTheThreshold(int latestSleepS, ThrottleVerdict expected)
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [25200, latestSleepS]);
+
+		// Act
+		var day = Evaluate(days, Settings(shortSleepHours: 5.0, shortSleepNights: 2));
+
+		// Assert
+		day.ShortSleep.Verdict.ShouldBe(expected);
+		day.ShortSleep.ShortestSleepS.ShouldBe(latestSleepS);
+		day.ShortSleep.NightsInWindow.ShouldBe(2);
+	}
+
+	[Fact]
+	public void ShortSleepNightsShouldWidenTheWindow()
+	{
+		// Arrange: the short night is two days ago, outside a 2-night window and inside a 3-night window.
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [15000, 25200, 25200]);
+
+		// Act
+		var twoNights = Evaluate(days, Settings(shortSleepNights: 2));
+		var threeNights = Evaluate(days, Settings(shortSleepNights: 3));
+
+		// Assert
+		twoNights.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		twoNights.ShortSleep.ShortestSleepS.ShouldBe(25200);
+		twoNights.ShortSleep.NightsInWindow.ShouldBe(2);
+		threeNights.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		threeNights.ShortSleep.ShortestSleepS.ShouldBe(15000);
+		threeNights.ShortSleep.NightsInWindow.ShouldBe(3);
+	}
+
+	[Fact]
+	public void ShortSleepOnARedDayShouldKeepRedAndRedDirective()
+	{
+		// Arrange
+		var days = Series(Today, hrv: [50, 50, 50, 50, 10], sleep: Flat, readiness: Flat, sleepS: [25200, 15000]);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+		day.Directive.ShouldBe(RedDirective);
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.ShortSleep.ShortestSleepS.ShouldBe(15000);
+	}
+
+	[Fact]
+	public void ShortSleepAloneShouldStayUnknownAndNeverCountTowardMinimumSignals()
+	{
+		// Arrange: only sleep duration exists, even with minimumSignals set to 1.
+		var days = Series(Today, sleepS: [25200, 15000]);
+
+		// Act
+		var day = Evaluate(days, Settings(minimumSignals: 1));
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Unknown);
+		day.Directive.ShouldBeNull();
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.ShortSleep.ShortestSleepS.ShouldBe(15000);
+		day.ShortSleep.NightsInWindow.ShouldBe(2);
+	}
+
+	[Fact]
+	public void ShortSleepWorkedExampleShouldMatchExpectedVerdictsOverFiveDays()
+	{
+		// Arrange: 2026-12-06..10 with 7.77, 3.85, 4.22, 5.52, 6.23 h (whole seconds); Dec 5 is absent.
+		var from = new DateOnly(2026, 12, 6);
+		var to = new DateOnly(2026, 12, 10);
+		var days = new List<ThrottleDay>
+		{
+			new(new DateOnly(2026, 12, 6), SleepS: 27972),
+			new(new DateOnly(2026, 12, 7), SleepS: 13860),
+			new(new DateOnly(2026, 12, 8), SleepS: 15192),
+			new(new DateOnly(2026, 12, 9), SleepS: 19872),
+			new(new DateOnly(2026, 12, 10), SleepS: 22428),
+		};
+
+		// Act
+		var range = new ReadinessThrottle(new ThrottleSettings()).Evaluate(days, from, to);
+
+		// Assert
+		range.Select(d => (d.Date, d.ShortSleep.Verdict, d.ShortSleep.ShortestSleepS, d.ShortSleep.NightsInWindow)).ShouldBe(
+		[
+			(new DateOnly(2026, 12, 6), ThrottleVerdict.NoData, 27972, 1),
+			(new DateOnly(2026, 12, 7), ThrottleVerdict.Fired, 13860, 2),
+			(new DateOnly(2026, 12, 8), ThrottleVerdict.Fired, 13860, 2),
+			(new DateOnly(2026, 12, 9), ThrottleVerdict.Fired, 15192, 2),
+			(new DateOnly(2026, 12, 10), ThrottleVerdict.Clear, 19872, 2),
+		]);
+	}
+
 	private static void Near(double? actual, double expected)
 	{
 		actual.ShouldNotBeNull();
@@ -373,7 +550,9 @@ public sealed class ReadinessThrottleTests
 		double hrvSdMultiplier = 1,
 		int sleepAverageDays = 1,
 		int readinessAverageDays = 1,
-		int minimumSignals = 2) => new()
+		int minimumSignals = 2,
+		double shortSleepHours = 5.0,
+		int shortSleepNights = 2) => new()
 		{
 			MinimumSignals = minimumSignals,
 			BaselineDays = baselineDays,
@@ -382,23 +561,27 @@ public sealed class ReadinessThrottleTests
 			HrvSdMultiplier = hrvSdMultiplier,
 			SleepAverageDays = sleepAverageDays,
 			ReadinessAverageDays = readinessAverageDays,
+			ShortSleepHours = shortSleepHours,
+			ShortSleepNights = shortSleepNights,
 		};
 
 	/// <summary>Builds consecutive days ending on <paramref name="end"/>; every array is aligned to the end and may be shorter or null.</summary>
-	private static List<ThrottleDay> Series(DateOnly end, double?[]? hrv = null, string?[]? status = null, double?[]? sleep = null, double?[]? readiness = null)
+	private static List<ThrottleDay> Series(DateOnly end, double?[]? hrv = null, string?[]? status = null, double?[]? sleep = null, double?[]? readiness = null, int?[]? sleepS = null)
 	{
-		var length = new[] { hrv?.Length ?? 0, status?.Length ?? 0, sleep?.Length ?? 0, readiness?.Length ?? 0 }.Max();
+		var length = new[] { hrv?.Length ?? 0, status?.Length ?? 0, sleep?.Length ?? 0, readiness?.Length ?? 0, sleepS?.Length ?? 0 }.Max();
 		var days = new List<ThrottleDay>();
 		for (var i = 0; i < length; i++)
 		{
 			var fromEnd = length - 1 - i;
-			days.Add(new ThrottleDay(end.AddDays(-fromEnd), At(hrv, fromEnd), AtStatus(status, fromEnd), At(sleep, fromEnd), At(readiness, fromEnd)));
+			days.Add(new ThrottleDay(end.AddDays(-fromEnd), At(hrv, fromEnd), AtStatus(status, fromEnd), At(sleep, fromEnd), At(readiness, fromEnd), AtInt(sleepS, fromEnd)));
 		}
 
 		return days;
 	}
 
 	private static double? At(double?[]? values, int fromEnd) => values is not null && fromEnd < values.Length ? values[values.Length - 1 - fromEnd] : null;
+
+	private static int? AtInt(int?[]? values, int fromEnd) => values is not null && fromEnd < values.Length ? values[values.Length - 1 - fromEnd] : null;
 
 	private static string? AtStatus(string?[]? values, int fromEnd) => values is not null && fromEnd < values.Length ? values[values.Length - 1 - fromEnd] : null;
 }

@@ -18,6 +18,9 @@ internal static class SettingsValidator
 	private const int MaxBaselineDays = 365;
 	private const int LeastBaselineValues = 2;
 	private const double MaxSdMultiplier = 5;
+	private const double MinShortSleepHours = 2;
+	private const double MaxShortSleepHours = 10;
+	private const int MaxShortSleepNights = 7;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -123,6 +126,13 @@ internal static class SettingsValidator
 
 		CheckPercentile(throttle.SleepFloorPercentile, "sleepFloorPercentile", errors);
 		CheckPercentile(throttle.ReadinessFloorPercentile, "readinessFloorPercentile", errors);
+
+		if (throttle.ShortSleepHours is not (>= MinShortSleepHours and <= MaxShortSleepHours))
+		{
+			errors.Add("throttle.shortSleepHours", $"Must be between {MinShortSleepHours} and {MaxShortSleepHours}.");
+		}
+
+		CheckWindow(throttle.ShortSleepNights, 1, MaxShortSleepNights, "shortSleepNights", errors);
 	}
 
 	private static void CheckWindow(int days, int least, int most, string field, Errors errors)

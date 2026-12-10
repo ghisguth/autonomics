@@ -80,6 +80,7 @@ public static class MarkdownReport
 		Line(output);
 		Line(output, $"**Condition:** {Name(today.Condition)}");
 		Line(output, $"**Directive:** {Text(today.Directive)}");
+		Line(output, $"**Short sleep:** {Name(today.ShortSleep.Verdict)}, shortest night {Duration(today.ShortSleep.ShortestSleepS)}, {Number(today.ShortSleep.NightsInWindow)} nights with data");
 		Line(output);
 		Table(
 			output,
@@ -89,8 +90,8 @@ public static class MarkdownReport
 		Line(output);
 		Table(
 			output,
-			["Date", "Condition", "HRV ms", "HRV verdict", "Sleep score", "Sleep verdict", "Readiness", "Readiness verdict"],
-			data.ThrottleDays.Select(d => new[] { Day(d.Date), Name(d.Condition), Number(d.Hrv.Value), Name(d.Hrv.Verdict), Number(d.Sleep.Value), Name(d.Sleep.Verdict), Number(d.Readiness.Value), Name(d.Readiness.Verdict) }));
+			["Date", "Condition", "HRV ms", "HRV verdict", "Sleep score", "Sleep verdict", "Readiness", "Readiness verdict", "Short sleep"],
+			data.ThrottleDays.Select(d => new[] { Day(d.Date), Name(d.Condition), Number(d.Hrv.Value), Name(d.Hrv.Verdict), Number(d.Sleep.Value), Name(d.Sleep.Verdict), Number(d.Readiness.Value), Name(d.Readiness.Verdict), Name(d.ShortSleep.Verdict) }));
 	}
 
 	private static string[] Signal(string name, ThrottleSignalDto signal) =>
@@ -409,7 +410,7 @@ public static class MarkdownReport
 
 	private static void Table(StringBuilder output, IReadOnlyList<string> header, IEnumerable<string[]> rows) => Table(output, header, rows.Select(r => (IReadOnlyList<string>)r));
 
-	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Week (Mon)" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict");
+	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Week (Mon)" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict" or "Short sleep");
 
 	private static void Line(StringBuilder output, string text = "") => output.Append(text).Append('\n');
 

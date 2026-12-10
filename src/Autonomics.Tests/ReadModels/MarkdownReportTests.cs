@@ -212,7 +212,8 @@ public sealed class MarkdownReportTests
 	private static ExportData Data()
 	{
 		var signal = new ThrottleSignalDto { Verdict = ThrottleVerdict.NoData, BaselineCount = 0 };
-		var day = new ThrottleDayDto { Date = To, Condition = ThrottleCondition.Unknown, Hrv = signal, Sleep = signal, Readiness = signal };
+		var shortSleep = new ThrottleShortSleepDto { Verdict = ThrottleVerdict.NoData, NightsInWindow = 0 };
+		var day = new ThrottleDayDto { Date = To, Condition = ThrottleCondition.Unknown, Hrv = signal, Sleep = signal, Readiness = signal, ShortSleep = shortSleep };
 		return new ExportData(
 			From,
 			To,

@@ -1,4 +1,4 @@
-import type { ThrottleDayDto, ThrottleSettings, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
+import type { ThrottleDayDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
 
 /** Invented numbers shared by the throttle tests; never the calibration or local data. */
 export const throttleSettings: ThrottleSettings = {
@@ -13,10 +13,16 @@ export const throttleSettings: ThrottleSettings = {
 	sleepFloorPercentile: 20,
 	readinessAverageDays: 3,
 	readinessFloorPercentile: 20,
+	shortSleepHours: 5,
+	shortSleepNights: 2,
 };
 
 export function signal(verdict: ThrottleVerdict, overrides: Partial<ThrottleSignalDto> = {}): ThrottleSignalDto {
 	return { verdict, value: null, baseline: null, threshold: null, baselineCount: 0, previousValue: null, lowStatusDays: null, ...overrides };
+}
+
+export function shortSleep(verdict: ThrottleVerdict, overrides: Partial<ThrottleShortSleepDto> = {}): ThrottleShortSleepDto {
+	return { verdict, shortestSleepS: null, nightsInWindow: 0, ...overrides };
 }
 
 /** All three signals clear, with values and thresholds. */
@@ -27,6 +33,7 @@ export const greenDay: ThrottleDayDto = {
 	hrv: signal("clear", { value: 52.34, baseline: 50.12, threshold: 44.56, baselineCount: 58, lowStatusDays: 1 }),
 	sleep: signal("clear", { value: 81.6, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
 	readiness: signal("clear", { value: 64.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 62.18 }),
+	shortSleep: shortSleep("clear", { shortestSleepS: 23400, nightsInWindow: 2 }),
 };
 
 /** Red because HRV fired alone; the sleep and readiness values are above nothing that fired. */
@@ -37,6 +44,7 @@ export const redDay: ThrottleDayDto = {
 	hrv: signal("fired", { value: 40.04, baseline: 50.12, threshold: 44.56, baselineCount: 58, lowStatusDays: 4 }),
 	sleep: signal("clear", { value: 79.5, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
 	readiness: signal("clear", { value: 61.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 60.15 }),
+	shortSleep: shortSleep("clear", { shortestSleepS: 22800, nightsInWindow: 2 }),
 };
 
 /** Nothing to judge: every signal without data. */
@@ -47,4 +55,5 @@ export const unknownDay: ThrottleDayDto = {
 	hrv: signal("noData"),
 	sleep: signal("noData"),
 	readiness: signal("noData"),
+	shortSleep: shortSleep("noData"),
 };

@@ -51,6 +51,7 @@ import {
 	type ThrottleCondition,
 	type ThrottleDayDto,
 	type ThrottleSettings,
+	type ThrottleShortSleepDto,
 	type ThrottleSignalDto,
 	type ThrottleVerdict,
 	type Vo2PhaseKind,
@@ -151,9 +152,11 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																						? "StrengthRoutineDto"
 																																						: [T] extends [ThrottleSignalDto]
 																																							? "ThrottleSignalDto"
-																																							: [T] extends [ThrottleDayDto]
-																																								? "ThrottleDayDto"
-																																								: never;
+																																							: [T] extends [ThrottleShortSleepDto]
+																																								? "ThrottleShortSleepDto"
+																																								: [T] extends [ThrottleDayDto]
+																																									? "ThrottleDayDto"
+																																									: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -228,6 +231,14 @@ const throttleSettings: Descriptor<ThrottleSettings> = {
 	sleepFloorPercentile: "number",
 	readinessAverageDays: "number",
 	readinessFloorPercentile: "number",
+	shortSleepHours: "number",
+	shortSleepNights: "number",
+};
+
+const throttleShortSleepDto: Descriptor<ThrottleShortSleepDto> = {
+	verdict: "ThrottleVerdict",
+	shortestSleepS: "number | null",
+	nightsInWindow: "number",
 };
 
 const throttleSignalDto: Descriptor<ThrottleSignalDto> = {
@@ -247,6 +258,7 @@ const throttleDayDto: Descriptor<ThrottleDayDto> = {
 	hrv: "ThrottleSignalDto",
 	sleep: "ThrottleSignalDto",
 	readiness: "ThrottleSignalDto",
+	shortSleep: "ThrottleShortSleepDto",
 };
 
 const runClassificationRule: Descriptor<RunClassificationRule> = {
@@ -672,6 +684,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	TargetSettings: targetSettings,
 	ThrottleDayDto: throttleDayDto,
 	ThrottleSettings: throttleSettings,
+	ThrottleShortSleepDto: throttleShortSleepDto,
 	ThrottleSignalDto: throttleSignalDto,
 	Vo2PhaseDto: vo2PhaseDto,
 	Vo2RangeDto: vo2RangeDto,
