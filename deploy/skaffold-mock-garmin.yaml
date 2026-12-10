@@ -1,0 +1,37 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: autonomics-mock-garmin
+# Local only (Rancher Desktop). The prod profile empties the build and the manifests, so even a stray
+# `-p prod,mock-garmin` neither builds nor applies the mock to production.
+build:
+  tagPolicy:
+    sha256: {}
+  local:
+    useBuildkit: true
+    push: false
+  artifacts:
+    - image: autonomics.example/autonomics-mock-garmin
+      context: ../
+      docker:
+        dockerfile: tools/Autonomics.MockGarmin/Dockerfile
+manifests:
+  rawYaml:
+    - manifests/autonomics/mock-garmin-deployment-local.yaml
+    - manifests/autonomics/mock-garmin-service-local.yaml
+deploy:
+  kubectl:
+    defaultNamespace: autonomics
+profiles:
+  - name: prod
+    activation:
+      - kubeContext: production
+    patches:
+      - op: replace
+        path: /build/artifacts
+        value: []
+      - op: replace
+        path: /manifests/rawYaml
+        value: []
+    deploy:
+      kubeContext: production

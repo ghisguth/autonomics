@@ -46,3 +46,9 @@ profiles:
         path: /requires
         value:
           - path: deploy/skaffold-verify.yaml
+  - name: mock-garmin
+    patches:
+      - op: replace
+        path: /requires
+        value:
+          - path: deploy/skaffold-mock-garmin.yaml

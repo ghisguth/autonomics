@@ -1,0 +1,13 @@
+# Local only: the origin that Garmin__BaseUrls__* in deployment-local.yaml points at.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-garmin
+  namespace: autonomics
+spec:
+  selector:
+    app: mock-garmin
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080

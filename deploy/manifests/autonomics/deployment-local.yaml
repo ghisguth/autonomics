@@ -61,6 +61,9 @@ spec:
               value: "http://mock-garmin.autonomics.svc.cluster.local"
             - name: Garmin__BaseUrls__ConnectApi
               value: "http://mock-garmin.autonomics.svc.cluster.local"
+            # Local only: a 60-day window (about 1,250 requests) against the mock stays under a minute. Production keeps 1 s.
+            - name: Sync__RequestDelay
+              value: "00:00:00.020"
           volumeMounts:
             - name: config
               mountPath: /etc/autonomics

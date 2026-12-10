@@ -1,0 +1,49 @@
+# Local only (Rancher Desktop): the stand-in for Garmin that the local app and CronJobs call. Never part of production.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-garmin
+  namespace: autonomics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-garmin
+  template:
+    metadata:
+      labels:
+        app: mock-garmin
+    spec:
+      containers:
+        - name: mock-garmin
+          image: autonomics.example/autonomics-mock-garmin
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Development"
+            # The mock accepts the e-mail the local app sends, so no address is written into git.
+            - name: MockGarmin__Auth__Username
+              valueFrom:
+                secretKeyRef:
+                  name: garmin-identity
+                  key: Garmin__Email
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15

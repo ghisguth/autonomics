@@ -17,14 +17,22 @@ cd "$(dirname "$0")/../.."
 _BUILD_APP=$(mktemp)
 _BUILD_E2E=$(mktemp)
 _BUILD_JSON=$(mktemp)
+_BUILD_MOCK=$(mktemp)
 _KUBECONFIG=$(mktemp)
-trap 'rm -f "$_BUILD_APP" "$_BUILD_E2E" "$_BUILD_JSON" "$_KUBECONFIG"' EXIT
+trap 'rm -f "$_BUILD_APP" "$_BUILD_E2E" "$_BUILD_MOCK" "$_BUILD_JSON" "$_BUILD_JSON.merged" "$_KUBECONFIG"' EXIT
 
 echo "🔨 Building the app image for [${KUBE_CONTEXT}]..."
 skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p "${PROFILE_PREFIX}autonomics" -q > "$_BUILD_APP"
 echo "🔨 Building the end-to-end test image..."
 skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p "${PROFILE_PREFIX}verify" -q > "$_BUILD_E2E"
 jq -s '.[0].builds += .[1].builds | .[0]' "$_BUILD_APP" "$_BUILD_E2E" > "$_BUILD_JSON"
+# MockGarmin exists on the local cluster only (the stand-in the local app and CronJobs call): never built for prod.
+if [ -z "$PROFILE_PREFIX" ]; then
+	echo "🔨 Building the MockGarmin image..."
+	skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p mock-garmin -q > "$_BUILD_MOCK"
+	jq -s '.[0].builds += .[1].builds | .[0]' "$_BUILD_JSON" "$_BUILD_MOCK" > "$_BUILD_JSON.merged"
+	mv "$_BUILD_JSON.merged" "$_BUILD_JSON"
+fi
 
 echo "🧪 Running unit and component tests..."
 dotnet test Autonomics.slnx -c Release -p:SkipClientApp=true
@@ -35,6 +43,10 @@ bash deploy/scripts/migrate.sh "${KUBE_CONTEXT}"
 echo "🚀 Deploying to [${KUBE_CONTEXT}]..."
 skaffold deploy --kube-context="${KUBE_CONTEXT}" -p "${PROFILE_PREFIX}autonomics" -a "$_BUILD_JSON"
 kubectl --context="${KUBE_CONTEXT}" -n autonomics rollout status deploy/autonomics --timeout=300s
+if [ -z "$PROFILE_PREFIX" ]; then
+	skaffold deploy --kube-context="${KUBE_CONTEXT}" -p mock-garmin -a "$_BUILD_JSON"
+	kubectl --context="${KUBE_CONTEXT}" -n autonomics rollout status deploy/mock-garmin --timeout=300s
+fi
 
 echo "🔬 Running end-to-end tests in-cluster..."
 kubectl --context="${KUBE_CONTEXT}" -n autonomics delete job autonomics-e2e --ignore-not-found
