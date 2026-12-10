@@ -1,5 +1,6 @@
 using Autonomics.Storage.Entities;
 
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Autonomics.Storage;
@@ -8,7 +9,7 @@ namespace Autonomics.Storage;
 /// EF Core mapping of the main database (<c>autonomics</c>). The schema is owned by dbmate (<c>db/migrations</c>);
 /// this context maps existing tables and is never used to create or migrate them.
 /// </summary>
-public sealed class AutonomicsDbContext : DbContext
+public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 {
 	/// <summary>Initializes a new instance of the <see cref="AutonomicsDbContext"/> class.</summary>
 	/// <param name="options">The context options (provider and connection).</param>
@@ -49,6 +50,9 @@ public sealed class AutonomicsDbContext : DbContext
 
 	/// <summary>Gets the projected strength sets.</summary>
 	public DbSet<StrengthSetEntity> StrengthSets => Set<StrengthSetEntity>();
+
+	/// <summary>Gets the Data Protection key ring.</summary>
+	public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
 	/// <inheritdoc />
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -267,5 +271,12 @@ public sealed class AutonomicsDbContext : DbContext
 		sets.Property(e => e.VolumeKg).HasColumnName("volume_kg").HasColumnType("numeric");
 		sets.Property(e => e.ProjectorVersion).HasColumnName("projector_version");
 		sets.Property(e => e.ProjectedAt).HasColumnName("projected_at");
+
+		var keys = modelBuilder.Entity<DataProtectionKey>();
+		keys.ToTable("data_protection_keys");
+		keys.HasKey(e => e.Id);
+		keys.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+		keys.Property(e => e.FriendlyName).HasColumnName("friendly_name");
+		keys.Property(e => e.Xml).HasColumnName("xml").IsRequired();
 	}
 }
