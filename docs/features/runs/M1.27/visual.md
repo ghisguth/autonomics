@@ -1,10 +1,10 @@
 # M1.27 visual check
 
-Not a browser screenshot: no browser was driven in this run. Checked in jsdom with the real Recharts render
-(`TimeSeriesChart.test.tsx`, "TimeSeriesChart y ticks"):
+Rendered in headless Chrome for Testing (Playwright's cached build) against a Vite dev server, with a throwaway page
+(deleted afterwards, not committed) drawing three real `TimeSeriesChart`s: VO2 max line (values 50.2..52.2), Steps
+bars (8 000..14 650) and Active kcal bars (400..780). Screenshots: `vo2-steps-kcal-375.png` and
+`vo2-steps-kcal-1280.png` (window 375 and 1280 px wide; at 375 px the page is clipped at the right edge by the
+screenshot window, the left axis is fully visible).
 
-- VO2 values 50.2..52.2: left ticks are 50, 51, 52, 53 (before: 50, 50.75, 51.5, 52.25, 53).
-- Span 1.31..1.72: ticks 1.2 to 1.8 in 0.1 steps.
-- Steps (bar, 14 500): tick width unchanged at 88 px; Active kcal style bar charts keep `[0, "auto"]`.
-- The axis width is at least 20 px label + widest drawn tick chars x 7.5 px (the width is the same at 375 px and 1280 px:
-  it depends on the labels, not the viewport).
+- VO2: left ticks 50, 51, 52, 53 at both widths (before: 50, 50.75, 51.5, 52.25, 53); the rotated unit label clears them.
+- Steps (5 digits, 16000) and Active kcal (3 digits): ticks unchanged, the rotated unit label clears the widest tick.
