@@ -40,7 +40,7 @@ batches:
   tasks: [M0.3, M0.4, M0.9, M1.1, M0.12, M0.13, M0.14, M0.16, M0.15, M0.5, M0.6, M0.7, M0.8, M1.2, M1.3, M1.4, M1.5, M1.6,
     M1.7, M1.8, M1.9, M1.10, M1.11, M1.12, M1.13, M1.14, M1.15, M1.16, M1.17, M1.18, M2.1, M2.2, M0.23, M2.3, M2.4, M2.5,
     M2.6, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22, M0.18, M0.19, M0.20, M0.21,
-    M0.22, M1.24, M1.23, M1.25]
+    M0.22, M1.24, M1.23, M1.25, M0.10]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -200,6 +200,7 @@ tasks:
     real timings. [2026-12-09 blocked] Production: may the restore drill run on prodserver into autonomics-restore-check (needs
     M0.11 and a prod backup first)? [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user runs every
     production command [2026-12-09 depends] added -; removed M0.11'
+  batch: B001
 - id: M0.11
   milestone: M0
   title: Production redeploy and verify after B001 (first deploy and seed done by hand 2026-12-09)
