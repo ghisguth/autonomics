@@ -1075,7 +1075,7 @@ tasks:
   title: 'MockGarmin: SSO login, MFA and DI-OAuth2 token exchange and refresh'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M2.1, M2.12]
   notes: 'F-201, split from M2.2 (auth half). Mocks the login flow the M2.1 spike settled on (GARMIN.md 1.1 and the spike
     follow-up row): mobile SSO login, MFA challenge, DI-OAuth2 exchange and refresh, issuing the access tokens the M2.12
@@ -1086,6 +1086,8 @@ tasks:
     opaque; access token about 21-28 h. The MFA DI exchange response adds mfa_token, mfa_expiration_timestamp and mfa_expiration_timestamp_millis:
     mock them.'
   batch: B001
+  startedAt: 2026-12-09T20:21-08:00
+  brief: docs/features/briefs/M2.13.md
 - id: M1.22
   milestone: M1
   title: 'Seeder: db-seed never overwrites a source=sync raw row with archive data'
