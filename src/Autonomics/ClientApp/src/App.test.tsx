@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
+import { readings } from "./body/testFixtures";
 import { comparisons } from "./runs/testFixtures";
 import { strength } from "./strength/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
@@ -37,6 +38,7 @@ describe("App", () => {
 				"/autonomics/api/runs/comparisons": comparisons,
 				"/autonomics/api/strength": strength,
 				"/autonomics/api/wellness": wellnessResponse([]),
+				"/autonomics/api/body": readings,
 			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
@@ -85,11 +87,14 @@ describe("App", () => {
 		expect(call).toContain("metrics=vo2Max");
 	});
 
-	it("renders /body as a placeholder page inside the shell", () => {
-		renderAt("/autonomics/body");
+	it("renders the body readings on /body with the range query", async () => {
+		renderAt("/autonomics/body?range=30d");
 
 		expect(screen.getByRole("heading", { level: 1, name: "Body" })).toBeInTheDocument();
-		expect(screen.getByText("Not built yet")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Body" })).toHaveAttribute("aria-current", "page");
+		expect(await screen.findByRole("button", { name: "Scale" })).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByRole("table", { name: "Daily body measurements" })).toBeInTheDocument();
+		expect(vi.mocked(fetch).mock.calls.some((call) => String(call[0]).startsWith("/autonomics/api/body?from="))).toBe(true);
 	});
 
 	it("renders the run comparisons on /runs with the range queries", async () => {

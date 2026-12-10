@@ -1,0 +1,73 @@
+import { useState } from "react";
+import type { BodyMeasurementDto } from "../api/types";
+import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
+import { FamilyTabs } from "../components/FamilyTabs";
+import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
+import type { ChartPoint } from "../components/charts/types";
+import { Value } from "../components/Value";
+import { formatLocalDay } from "../format/time";
+import { bodyFamilies, bodyFamilyFor, type BodyChartSpec, type BodyFamily } from "./bodyFamilies";
+
+const tabs = bodyFamilies.map((family) => ({ id: family.id, label: family.label }));
+
+/** The `HH:MM` of a `measuredLocal` as written (no offset), never parsed as an instant. */
+function timeOf(measuredLocal: string): string {
+	return /(\d{2}:\d{2})/.exec(measuredLocal)?.[1] ?? measuredLocal;
+}
+
+/** The last reading of each date, in API order (ANALYTICS.md §2: daily views take the last reading of the day). */
+function lastPerDate(rows: readonly BodyMeasurementDto[]): BodyMeasurementDto[] {
+	const byDate = new Map<string, BodyMeasurementDto>();
+	for (const row of rows) {
+		byDate.set(row.date, row);
+	}
+
+	return [...byDate.values()];
+}
+
+function chartPoints(spec: BodyChartSpec, rows: readonly BodyMeasurementDto[]): ChartPoint[] {
+	return rows.map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, row[s.source]])) }));
+}
+
+function columnsOf(family: BodyFamily, everyReading: boolean): DailyTableColumn<BodyMeasurementDto>[] {
+	return [
+		{ key: "date", header: everyReading ? "Measured" : "Date", render: (row) => (everyReading ? `${formatLocalDay(row.date)} ${timeOf(row.measuredLocal)}` : formatLocalDay(row.date)) },
+		...family.columns.map((column) => ({
+			key: column.key,
+			header: column.header,
+			numeric: true,
+			render: (row: BodyMeasurementDto) => <Value value={row[column.key]} format={column.format} />,
+		})),
+	];
+}
+
+interface BodyViewProps {
+	/** The tab id from the URL; an unknown one shows the scale. */
+	family: string;
+	onFamilyChange: (id: string) => void;
+	readings: readonly BodyMeasurementDto[];
+}
+
+/** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
+export function BodyView({ family: familyId, onFamilyChange, readings }: BodyViewProps) {
+	const [lastOnly, setLastOnly] = useState(true);
+	const family = bodyFamilyFor(familyId);
+	const ofKind = readings.filter((reading) => reading.kind === family.kind);
+	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
+
+	return (
+		<div className="flex flex-col gap-4">
+			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
+			<div className="grid gap-4 lg:grid-cols-2">
+				{family.charts.map((chart) => (
+					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, ofKind)} />
+				))}
+			</div>
+			<label className="flex h-11 items-center gap-2 text-sm">
+				<input type="checkbox" className="accent-[var(--brand)]" checked={lastOnly} onChange={(event) => setLastOnly(event.target.checked)} />
+				Last reading of the day
+			</label>
+			<DailyTable label="Daily body measurements" columns={columnsOf(family, !lastOnly)} rows={rows} rowKey={(row) => `${row.measuredLocal}-${row.seq}`} />
+		</div>
+	);
+}

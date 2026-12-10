@@ -9,7 +9,8 @@ import { RunsPage } from "./runs/RunsPage";
 import { StrengthPage } from "./strength/StrengthPage";
 import { SummaryPage } from "./summary/SummaryPage";
 import { WellnessPage } from "./wellness/WellnessPage";
-import { NotFoundPage, PlaceholderPage } from "./shell/Pages";
+import { BodyPage } from "./body/BodyPage";
+import { NotFoundPage } from "./shell/Pages";
 import { routerBasename, routes, type AppRoute } from "./shell/routes";
 
 function PageFor({ route }: { route: AppRoute }) {
@@ -24,10 +25,12 @@ function PageFor({ route }: { route: AppRoute }) {
 			return <StrengthPage />;
 		case "/wellness":
 			return <WellnessPage />;
+		case "/body":
+			return <BodyPage />;
 		case "/settings":
 			return <SettingsPage />;
 		default:
-			return <PlaceholderPage route={route} />;
+			return <NotFoundPage />;
 	}
 }
 

@@ -1,4 +1,4 @@
-/** One entry per M1 view. M1.13 to M1.17 replace the placeholder page of their route; nothing else changes. */
+/** One entry per M1 view. */
 export interface AppRoute {
 	/** Path below the base path; `/` is the dashboard. */
 	readonly path: string;
