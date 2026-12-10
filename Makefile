@@ -23,7 +23,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
-.PHONY: data-import data-export samples db-seed blob-seed db-sync blob-sync prod-pf-check
+.PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
@@ -171,6 +171,10 @@ data-import: ## Copy the POC archive's source files into data/, printing counts 
 data-export: ## Copy data/ back into the POC folder (refuses changed files and a dirty git tree there)
 ##  TO=../FitnessHealth/data  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
 	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
+
+parity: ## Compare the POC report with the local API, every difference with its cause (exit 1 if unexplained)
+##  BASE_URL=https://localhost/autonomics  REPORT=../FitnessHealth/data/progress_report_2026-11-18.md
+	@$(PYTHON) tools/poc_parity.py $(if $(BASE_URL),--base-url '$(BASE_URL)') $(if $(REPORT),--report '$(REPORT)')
 
 samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, ids replaced; the check refuses the rest)
 ##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=../FitnessHealth/data DATE=2026-12-06
