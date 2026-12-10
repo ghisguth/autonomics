@@ -388,6 +388,15 @@ def git(repo, *args, check=True, env=None):
     return proc
 
 
+def workflow_root(repo):
+    """The main worktree, where the workflow files (registry, briefs, reports, runs, batches) live: git worktree list
+    names it first from the main worktree, a linked one, or a subdirectory of either."""
+    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
+        if line.startswith("worktree "):
+            return line[len("worktree "):]
+    raise GitError("git worktree list named no worktree in %s" % repo)
+
+
 def arg_file(repo, name):
     """Path of a file in the per-worktree arg folder (git rev-parse --git-path works in linked worktrees)."""
     folder = git(repo, "rev-parse", "--git-path", "arg").stdout.strip()
@@ -1018,10 +1027,16 @@ def email_problem(line):
 
 
 def redact_rules(repo):
-    """[(pattern, replacement)] of the gitignored resources/redact.json; empty when it does not exist."""
+    """[(pattern, replacement)] of the gitignored resources/redact.json: this tree's, else the main worktree's (a linked
+    worktree has no copy); empty when there is none (or repo is no git tree)."""
     path = os.path.join(repo, "resources", "redact.json")
     if not os.path.isfile(path):
-        return []
+        try:
+            path = os.path.join(workflow_root(repo), "resources", "redact.json")
+        except GitError:
+            return []
+        if not os.path.isfile(path):
+            return []
     with open(path, encoding="utf-8") as f:
         return [(re.compile(p), r) for p, r in json.load(f)]
 
@@ -1269,7 +1284,7 @@ def check_agents_size(ctx):
 
 def check_registry(ctx):
     """tools/arg.py check on the registry (a note while there is no registry yet)."""
-    if not os.path.isfile(os.path.join(ctx.repo, REGISTRY)):
+    if not os.path.isfile(os.path.join(workflow_root(ctx.repo), REGISTRY)):
         return [info("registry", "%s does not exist yet" % REGISTRY)]
     proc = run_cmd([ctx.python, os.path.join("tools", "arg.py"), "check"], ctx.repo)
     problems = [line[len("problem: "):] for line in proc.stdout.splitlines() if line.startswith("problem: ")]
@@ -1678,8 +1693,8 @@ def snapshot_findings(name, before, after, what):
 
 
 def work_dir(repo, folder):
-    """/tmp/autonomics/<checkout>/<folder>, created."""
-    path = os.path.join(WORK_ROOT, os.path.basename(repo), folder)
+    """/tmp/autonomics/<checkout>/<folder>, created (the main worktree's name, shared by its lanes)."""
+    path = os.path.join(WORK_ROOT, os.path.basename(workflow_root(repo)), folder)
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -1866,8 +1881,8 @@ def read_text(path):
 
 
 def load_registry(repo):
-    """The registry as a dict, or None when it does not exist."""
-    path = os.path.join(repo, REGISTRY)
+    """The registry (in the main worktree) as a dict, or None when it does not exist."""
+    path = os.path.join(workflow_root(repo), REGISTRY)
     return yaml.safe_load(read_text(path)) or {} if os.path.isfile(path) else None
 
 
@@ -1932,7 +1947,7 @@ def verdict_problems(text, tier, ids):
 
 
 def check_stamp(repo, ids):
-    """Findings for a falsifier stamp of HEAD; writes falsifier-go when there are none."""
+    """Findings for a falsifier stamp of HEAD; writes falsifier-go (this worktree's) when there are none."""
     rows = task_rows(repo, ids)
     tier = group_tier(rows)
     if tier == "T0":
@@ -1941,7 +1956,7 @@ def check_stamp(repo, ids):
     if dirty:
         return [fail("stamp", p, 0, "uncommitted: commit first, the stamp is for HEAD") for p in dirty[:10]]
     path = os.path.join(run_dir(ids), "falsifier.md")
-    problems = verdict_problems(read_text(os.path.join(repo, path)), tier, ids)
+    problems = verdict_problems(read_text(os.path.join(workflow_root(repo), path)), tier, ids)
     if problems:
         return [fail("stamp", path, 0, p) for p in problems]
     write_arg(repo, "falsifier-go", head_sha(repo))
@@ -1966,7 +1981,8 @@ def falsifier_findings(repo, ids):
                   for p in changed_since(repo, stamp, is_code)]
     path = os.path.join(run_dir(ids), "falsifier.md")
     tier = group_tier(task_rows(repo, ids))
-    found += [fail("report", path, 0, p) for p in verdict_problems(read_text(os.path.join(repo, path)), tier, ids)]
+    text = read_text(os.path.join(workflow_root(repo), path))
+    found += [fail("report", path, 0, p) for p in verdict_problems(text, tier, ids)]
     return found
 
 
@@ -1989,10 +2005,11 @@ def check_report(repo, ids):
     tier = group_tier(task_rows(repo, ids))
     if tier != "T0":
         found += falsifier_findings(repo, ids)
-    evidence = normalise_space(read_text(os.path.join(repo, run_dir(ids), "falsifier.md")))
+    root = workflow_root(repo)
+    evidence = normalise_space(read_text(os.path.join(root, run_dir(ids), "falsifier.md")))
     for task_id in ids:
         path = "docs/features/reports/%s.md" % task_id
-        body = read_text(os.path.join(repo, path))
+        body = read_text(os.path.join(root, path))
         if not body.strip():
             found.append(fail("report", path, 0, "report is missing or empty"))
             continue

@@ -3,13 +3,15 @@ import contextlib
 import io
 import os
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 import yaml
 
-from helpers import RepoCase, arg, check, sh
+from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, sh
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
@@ -62,22 +64,22 @@ class ArgCase(RepoCase):
             self.fail("%s differs; if the change is intended: cp %s %s\n%s" %
                       (name, actual, os.path.join(GOLDEN_DIR, name), text))
 
-    def run_arg(self, *argv):
-        """(exit code, stdout, stderr) of arg.py in the repository."""
+    def run_arg(self, *argv, cwd=None):
+        """(exit code, stdout, stderr) of arg.py in the repository (or in cwd)."""
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.chdir(self.repo), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with contextlib.chdir(cwd or self.repo), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = arg.main(list(argv))
         return code, out.getvalue(), err.getvalue()
 
-    def ok(self, *argv):
+    def ok(self, *argv, cwd=None):
         """stdout of a command that must succeed."""
-        code, out, err = self.run_arg(*argv)
+        code, out, err = self.run_arg(*argv, cwd=cwd)
         self.assertEqual(code, 0, out + err)
         return out
 
-    def refused(self, *argv):
+    def refused(self, *argv, cwd=None):
         """stderr of a command that must be refused (exit 1)."""
-        code, out, err = self.run_arg(*argv)
+        code, out, err = self.run_arg(*argv, cwd=cwd)
         self.assertEqual(code, 1, out + err)
         return err
 
@@ -966,3 +968,65 @@ class SaveBriefTest(ArgCase):
     def test_save_brief_refuses_personal_data(self):
         self.write("docs/features/briefs/M0.2.md", "# M0.2\nask alice" + "@" + "corp.com\n")
         self.assertIn("e-mail address", self.refused("save-brief", "M0.2"))
+
+
+class LaneTest(ArgCase):
+    """arg.py run in a linked worktree reads and commits in the main worktree, every write under one registry lock."""
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.add_worktree()
+
+    def test_read_and_write_commands_in_a_lane_land_in_main(self):
+        lane_head = sh(self.wt, "rev-parse", "HEAD")
+        out = self.ok("add", "--milestone", "M0", "--title", "from a lane", "--tier", "T1", "--kind", "fix",
+                      cwd=self.wt)
+        self.assertEqual(out.splitlines()[-1], "M0.6")
+        self.assertEqual(self.subject(), "task(M0.6): added")
+        self.assertIn("title: from a lane", self.ok("show", "M0.6", cwd=self.wt))
+        self.write("docs/features/briefs/M0.6.md", "# M0.6\nbrief\n")
+        self.ok("save-brief", "M0.6", cwd=self.wt)
+        self.assertEqual(self.subject(), "task(M0.6): brief")
+        for ident in ("M0.6", "docs/features/briefs/M0.6.md"):
+            self.assertEqual(self.ok("brief", ident, "--cat", cwd=self.wt), "# M0.6\nbrief\n")
+        self.assertIn("registry: ok", self.ok("check", cwd=self.wt))
+        self.assertEqual(sh(self.wt, "rev-parse", "HEAD"), lane_head)
+        self.assertEqual(sh(self.wt, "status", "--porcelain"), "")
+
+    def test_parallel_rejects_from_main_and_a_lane_all_count(self):
+        reg = self.reg()
+        reg["caps"]["workNoGo"] = 99
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: a high cap")
+        env = dict(os.environ, **GIT_ENV)
+        command = [sys.executable, os.path.join(TOOLS, "arg.py"), "reject", "M0.2", "--class", "work"]
+        procs = [subprocess.Popen(command, cwd=where, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True) for where in (self.repo, self.wt) * 3]
+        results = [(p.communicate(), p.returncode) for p in procs]
+        self.assertEqual([code for _, code in results], [0] * 6, results)
+        self.assertEqual(self.row("M0.2")["rejections"], {"work": 6})
+        subjects = sh(self.repo, "log", "--format=%s").splitlines()
+        self.assertEqual(subjects.count("task(M0.2): falsifier NO-GO (work)"), 6)
+
+    def test_a_reader_never_sees_a_half_written_registry(self):
+        seen, real_open = [], open
+
+        def spy_open(path, mode="r", *args, **kwargs):
+            """open() for arg.py: every write is split in two, and the registry is read between the halves."""
+            handle = real_open(path, mode, *args, **kwargs)
+            if "w" in mode:
+                write = handle.write
+
+                def halves(text):
+                    write(text[:len(text) // 2])
+                    handle.flush()
+                    seen.append(check.load_registry(self.repo))
+                    return write(text[len(text) // 2:])
+                handle.write = halves
+            return handle
+        before = self.reg()
+        with mock.patch("arg.open", spy_open, create=True):
+            self.ok("note", "M0.2", "written while someone reads")
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0], before)
+        self.assertIn("written while someone reads", self.row("M0.2")["notes"])

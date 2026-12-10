@@ -68,3 +68,11 @@ class RepoCase(unittest.TestCase):
     def head(self):
         """HEAD's sha."""
         return sh(self.repo, "rev-parse", "HEAD").strip()
+
+    def add_worktree(self, branch="lane"):
+        """Path of a linked worktree of the repository on a new branch, outside it (its path holds a space)."""
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)  # cleanups run after tearDown has removed the main worktree
+        path = os.path.join(os.path.realpath(holder.name), "lane one")
+        sh(self.repo, "worktree", "add", "-q", "-b", branch, path)
+        return path

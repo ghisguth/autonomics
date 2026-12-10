@@ -33,12 +33,15 @@ The registry's leading comment block is kept on every save. Colors only on a ter
 --color[=always|never|auto] and --no-color decide otherwise, anywhere on the command line.
 """
 import argparse
+import contextlib
 import datetime
+import fcntl
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 
 import yaml
@@ -68,6 +71,9 @@ COLOR_OFF = ("never", "no", "0")
 COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), --no-color; auto is a terminal with "
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
+WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
+          "batch-add", "batch-remove", "unblock", "note", "retitle", "save-brief", "depends")
+LOCKS = {}  # realpath of a registry.lock -> [open file holding the flock, nesting depth] (flock is per open file)
 
 
 class RefusedError(Exception):
@@ -78,8 +84,34 @@ class RefusedError(Exception):
 
 
 def registry_path(repo):
-    """Absolute path of the registry."""
-    return os.path.join(repo, check.REGISTRY)
+    """Absolute path of the registry (in the main worktree)."""
+    return os.path.join(check.workflow_root(repo), check.REGISTRY)
+
+
+@contextlib.contextmanager
+def registry_lock(repo):
+    """Hold the exclusive flock on <main git-path arg>/registry.lock; re-entrant within the process, so a write command
+    that holds it can call save and commit_paths, which take it too."""
+    path = os.path.realpath(check.arg_file(check.workflow_root(repo), "registry.lock"))
+    held = LOCKS.get(path)
+    if held is None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        handle = open(path, "a", encoding="utf-8")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except BaseException:
+            handle.close()
+            raise
+        held = LOCKS[path] = [handle, 0]
+    held[1] += 1
+    try:
+        yield
+    finally:
+        held[1] -= 1
+        if held[1] == 0:
+            del LOCKS[path]
+            fcntl.flock(held[0], fcntl.LOCK_UN)
+            held[0].close()
 
 
 def load(repo):
@@ -94,26 +126,41 @@ def load(repo):
 
 
 def save(repo, reg):
-    """Rewrite the registry, keeping its leading comment block."""
-    header = []
-    for line in check.read_text(registry_path(repo)).splitlines(keepends=True):
-        if line.startswith("#") or not line.strip():
-            header.append(line)
-        else:
-            break
-    body = yaml.safe_dump(reg, sort_keys=False, allow_unicode=True, width=116, default_flow_style=None)
-    with open(registry_path(repo), "w", encoding="utf-8") as f:
-        f.write("".join(header) + body)
+    """Rewrite the registry under the lock, keeping its leading comment block: a temp file beside it replaces it, so a
+    reader never sees it half written."""
+    path = registry_path(repo)
+    with registry_lock(repo):
+        header = []
+        for line in check.read_text(path).splitlines(keepends=True):
+            if line.startswith("#") or not line.strip():
+                header.append(line)
+            else:
+                break
+        body = yaml.safe_dump(reg, sort_keys=False, allow_unicode=True, width=116, default_flow_style=None)
+        fd, temp = tempfile.mkstemp(prefix=".registry.", suffix=".tmp", dir=os.path.dirname(path))
+        os.close(fd)
+        try:
+            with open(temp, "w", encoding="utf-8") as f:
+                f.write("".join(header) + body)
+            if os.path.isfile(path):
+                shutil.copymode(path, temp)
+            os.replace(temp, path)
+        finally:
+            if os.path.exists(temp):
+                os.remove(temp)
 
 
 def commit_paths(repo, paths, message):
-    """Commit exactly these paths (untracked ones added first); nothing else that is staged goes along."""
-    check.git(repo, "add", "--", *paths)
-    proc = check.git(repo, "commit", "-q", "--only", "-m", message, "--", *paths, check=False)
-    if proc.returncode != 0:
-        raise RefusedError("git commit failed, the files are written; commit them by hand: %s" %
-                      (proc.stdout + proc.stderr).strip()[-300:])
-    sys.stdout.write("committed %s: %s\n" % (check.head_sha(repo)[:8], message))
+    """Commit exactly these paths in the main worktree, under the lock (untracked ones added first); nothing else
+    that is staged goes along."""
+    root = check.workflow_root(repo)
+    with registry_lock(root):
+        check.git(root, "add", "--", *paths)
+        proc = check.git(root, "commit", "-q", "--only", "-m", message, "--", *paths, check=False)
+        if proc.returncode != 0:
+            raise RefusedError("git commit failed, the files are written; commit them by hand: %s" %
+                               (proc.stdout + proc.stderr).strip()[-300:])
+        sys.stdout.write("committed %s: %s\n" % (check.head_sha(root)[:8], message))
 
 
 def now():
@@ -732,7 +779,7 @@ def render_markdown(repo, path, plain):
 def find_document(repo, reg, ident, kind):
     """The file of `arg.py brief|report ID`: a file path, a task's registered or conventional file; RefusedError
     when there is none."""
-    for candidate in (ident, os.path.join(repo, ident)):
+    for candidate in (os.path.join(repo, ident), ident):
         if os.path.isfile(candidate):
             return candidate
     folder, on_disk_of = (BRIEFS, brief_on_disk) if kind == "brief" else (REPORTS, report_on_disk)
@@ -1491,7 +1538,8 @@ def cmd_batch_end(repo, args):
     batch = open_batch(reg)
     if batch is None:
         raise RefusedError("no batch is open")
-    review = os.path.relpath(os.path.abspath(args.review), repo).replace(os.sep, "/")
+    review = os.path.relpath(os.path.realpath(os.path.join(repo, args.review)), os.path.realpath(repo))
+    review = review.replace(os.sep, "/")
     if not exists(repo, review):
         raise RefusedError("%s does not exist" % review)
     verdict, proposal = parse_review(check.read_text(os.path.join(repo, review)))
@@ -1595,8 +1643,9 @@ def main(argv=None):
     args = build_parser().parse_args(rest)
     apply_color(choice)
     try:
-        repo = check.git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip()
-        return COMMANDS[args.command](repo, args)
+        repo = check.workflow_root(os.getcwd())
+        with registry_lock(repo) if args.command in WRITES else contextlib.nullcontext():
+            return COMMANDS[args.command](repo, args)
     except RefusedError as exc:
         sys.stderr.write("refused: %s\n" % exc)
         return 1

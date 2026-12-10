@@ -4,12 +4,14 @@ import json
 import os
 import struct
 import subprocess
+import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 from fitdata import SERIAL, invented
 
-from helpers import ROOT, RepoCase, check, fit
+from helpers import ROOT, RepoCase, check, fit, sh
 
 PYTHON = os.path.join(ROOT, ".venv", "bin", "python")
 RUFF = os.path.join(ROOT, ".venv", "bin", "ruff")
@@ -684,6 +686,46 @@ class ReportTest(FalsifierTest):
         check.write_arg(self.repo, "check-task.pass", sha)
         self.write("docs/features/reports/M1.4.md", "# M1.4 — GO\nCommit(s): %s docs: x\n" % sha[:8])
         self.assertEqual(check.check_report(self.repo, ["M1.4"]), [])
+
+
+class WorkflowRootTest(RepoCase):
+    """A linked worktree reads workflow files in the main worktree; its stamps stay in its own arg folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(check.REGISTRY, REGISTRY.replace("M1.1", "M1.9"))  # the lane's copy never learns of M1.1
+        self.commit("docs: registry")
+        self.wt = self.add_worktree()
+        self.write(check.REGISTRY, REGISTRY)
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
+
+    def test_workflow_root_is_the_main_worktree_from_anywhere(self):
+        for where in (self.repo, os.path.join(self.repo, "docs", "features"), self.wt,
+                      os.path.join(self.wt, "docs", "features")):
+            self.assertEqual(check.workflow_root(where), self.repo, where)
+        self.assertEqual([t["id"] for t in check.load_registry(self.wt)["tasks"]][0], "M1.1")
+
+    def test_a_stamp_in_a_lane_reads_main_and_writes_the_lanes_own_marker(self):
+        self.assertEqual(names(check.check_stamp(self.wt, ["M1.1"])), [])
+        head = sh(self.wt, "rev-parse", "HEAD").strip()
+        self.assertEqual(check.read_arg(self.wt, "falsifier-go"), head)
+        self.assertNotEqual(check.arg_file(self.wt, "falsifier-go"), check.arg_file(self.repo, "falsifier-go"))
+        self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
+        check.write_arg(self.wt, "check-task.pass", head)
+        quote = "I reverted the fix hunk again; I expected the new test to fail; it failed with 401 != 202."
+        self.write("docs/features/reports/M1.1.md", '# M1.1 — GO\nCommit(s): %s (HEAD)\n> **Experiment:** *"%s"*\n'
+                   % (head[:8], quote))
+        self.assertEqual(check.check_report(self.wt, ["M1.1"]), [])
+
+    def test_redaction_rules_and_the_work_dir_follow_the_main_worktree(self):
+        self.write("resources/redact.json", json.dumps([["main-secret", "x"]]))
+        self.assertEqual([p.pattern for p, _ in check.redact_rules(self.wt)], ["main-secret"])
+        os.makedirs(os.path.join(self.wt, "resources"))
+        with open(os.path.join(self.wt, "resources", "redact.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps([["lane-secret", "y"]]))
+        self.assertEqual([p.pattern for p, _ in check.redact_rules(self.wt)], ["lane-secret"])
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(check, "WORK_ROOT", work):
+            self.assertEqual(check.work_dir(self.wt, "logs"), os.path.join(work, os.path.basename(self.repo), "logs"))
 
 
 class DeployGateTest(RepoCase):
