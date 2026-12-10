@@ -29,7 +29,7 @@ export function DailyTable<T>({ label, columns, rows, rowKey }: DailyTableProps<
 	const zebra = rows.length > ZEBRA_ABOVE_ROWS;
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
-			<table aria-label={label} className="w-full text-sm">
+			<table aria-label={label} className="w-full text-sm [&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:bg-inherit [&_th:first-child]:sticky [&_th:first-child]:left-0">
 				<thead>
 					<tr>
 						{columns.map((column) => (
@@ -41,7 +41,7 @@ export function DailyTable<T>({ label, columns, rows, rowKey }: DailyTableProps<
 				</thead>
 				<tbody>
 					{rows.map((row, index) => (
-						<tr key={rowKey(row, index)} className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
+						<tr key={rowKey(row, index)} className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 							{columns.map((column) => (
 								<td key={column.key} className={`px-3 py-2 whitespace-nowrap ${column.numeric ? "text-right tabular-nums" : "text-left"}`}>
 									{column.render(row)}

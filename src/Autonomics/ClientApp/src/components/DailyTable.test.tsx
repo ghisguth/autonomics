@@ -19,6 +19,19 @@ function rows(count: number): Row[] {
 }
 
 describe("DailyTable", () => {
+	// Class only: jsdom has no layout; the browser evidence of M1.37 is the proof.
+	it("pins the date column with an opaque background that follows the zebra", () => {
+		render(<DailyTable label="Days" columns={columns} rows={rows(12)} rowKey={rowKey} />);
+
+		const table = screen.getByRole("table", { name: "Days" });
+		expect(table).toHaveClass("[&_th:first-child]:sticky", "[&_th:first-child]:left-0", "[&_td:first-child]:sticky", "[&_td:first-child]:left-0", "[&_td:first-child]:bg-inherit");
+		const body = within(table).getAllByRole("row").slice(1);
+		for (const row of body) {
+			expect(row).toHaveClass("bg-surface");
+		}
+		expect(body[1]).toHaveClass("even:bg-surface-muted");
+	});
+
 	it("shows headers, right-aligned numerals and a dash with a tooltip for null", () => {
 		render(<DailyTable label="Daily" columns={columns} rows={rows(2)} rowKey={rowKey} />);
 
