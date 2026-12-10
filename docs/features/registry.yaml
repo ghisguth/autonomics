@@ -846,9 +846,12 @@ tasks:
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M3.2]
-  notes: F-302. capture -> mutate -> verify -> restore contract (csharp-testing skill).
+  notes: 'F-302. capture -> mutate -> verify -> restore contract (csharp-testing skill). [2026-12-10 blocked] Brief decisions:
+    D1 skip settings round-trip when never saved (rec) vs restore saves defaults; D2 reprocess one fixed past week and
+    check read models unchanged (rec yes); D3 no local-only mutations HTTP cannot undo (rec); D4 check.py enforces the
+    e2e summary (rec)'
 - id: M3.5
   milestone: M3
   title: OTEL sync metrics, Grafana dashboard and alerts
