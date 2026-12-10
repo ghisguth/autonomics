@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { BodyPage } from "./BodyPage";
-import { readings } from "./testFixtures";
+import { emptyReading, readings } from "./testFixtures";
 
 const range = "from=2026-11-10&to=2026-11-12";
 
@@ -73,6 +73,28 @@ describe("BodyPage", () => {
 			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
 			expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${empty}`, `/autonomics/api/body?${before}`]);
+		});
+
+		// passes-at-base: pins that the newest of several older readings is named
+		it("names the newest of several older readings", async () => {
+			answer([emptyReading("scale", "2026-10-20 07:00:00"), readings[0]]);
+
+			page(`/body?${empty}`);
+
+			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
+			const target = new URLSearchParams(screen.getByRole("link", { name: "Show it" }).getAttribute("href")?.split("?")[1]);
+			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
+		});
+
+		// passes-at-base: pins that the last reading is of the shown kind
+		it("points an empty tape tab at the last tape reading, not a later scale one", async () => {
+			answer([emptyReading("tape", "2026-10-20 08:00:00"), readings[0]]);
+
+			page(`/body?${empty}&family=tape`);
+
+			expect(await screen.findByText("No readings in this range. Last reading Tue, Oct 20.")).toBeInTheDocument();
+			const target = new URLSearchParams(screen.getByRole("link", { name: "Show it" }).getAttribute("href")?.split("?")[1]);
+			expect([target.get("from"), target.get("to")]).toEqual(["2026-09-21", "2026-10-20"]);
 		});
 
 		it("says No readings yet when there is no reading at all", async () => {
