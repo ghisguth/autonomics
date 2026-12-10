@@ -1461,7 +1461,7 @@ tasks:
   title: Remove M2.3/M2.5 Garmin analyzer suppressions (CA1034, CA2000, CA1054/CA1056 and CA2000 pragmas)
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M2.6]
   notes: 'User 2026-12-10: no analyzer exemptions. Added by b6e845e (M2.3: GarminLoginResult, GarminRefreshResult) and
     9618445 (M2.5: GarminAccess); M2.6 removes its own Connect entries itself. [2026-12-09 retitle] was ''Remove the CA1034
@@ -1471,3 +1471,7 @@ tasks:
   startedAt: 2026-12-09T23:17-08:00
   brief: docs/features/briefs/M2.17.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T23:31-08:00
+  report: docs/features/reports/M2.17.md
+  commits: [999a3452, c3c60d6e, 9cded257, 285fcb48, a325cbbf]
+  falsifierGoSha: 1b02b1e1
