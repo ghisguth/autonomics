@@ -21,7 +21,9 @@ result decides between pure C# (blueprint), a login sidecar and a manual token i
 ### 1.1 Login spike (M2.1)
 `tools/Autonomics.GarminProbe` is a kept diagnostic: re-run it whenever Garmin's login changes. It is run by the user
 in their own terminal, never by an agent or a test (tests use an in-process stub; MockGarmin speaks the same protocol,
-proven by a parity test that runs the probe's protocol classes against it in-process). It runs
+proven by a parity test that runs the library's protocol classes against it in-process). The probe calls the
+production classes in `Autonomics.Garmin.Auth` (it owns no protocol code of its own), so the diagnostic and the app
+cannot drift apart. It runs
 in `mcr.microsoft.com/dotnet/aspnet:11.0`, the app's base image, because .NET's TLS ClientHello depends on the OS and
 only a Linux run is evidence for production. A run directly on a Mac is not evidence.
 
@@ -68,8 +70,8 @@ mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public
 - The refresh token rotates on every refresh (`new-refresh=yes`): the new set must be saved in the same transaction, and
   a lost rotated token forces a re-login. Its lifetime is opaque, so a rejected refresh means Expired.
 - The access lifetime is about 21 to 28 hours (`access-lifetime-s` 77120 to 102307); the refresh before each sync stays.
-- The exchange response after MFA adds `mfa_token` and `mfa_expiration_timestamp(_millis)`; M2.13 mocks it, M2.3
-  decides.
+- The exchange response after MFA adds `mfa_token` and `mfa_expiration_timestamp(_millis)`; M2.13 mocks it; M2.3 does
+  not keep them (see Tokens in section 2).
 - **Decision (user, 2026-12-10):** pure C# (the blueprint), the DI-OAuth2 flow, no sidecar and no token import. The
   POC's stored refresh token may now be stale: accepted, the POC is retiring. Follow-up row: M2.14 (T0 docs).
 
@@ -79,14 +81,27 @@ mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public
   stored, logged or echoed in an error. Request bodies of `/api/auth/garmin/**` are never logged (no HTTP body
   logging, no password or MFA code in traces or spans), and those routes are served on `websecure` only, with no
   plain-HTTP route.
-- **MFA**: when Garmin asks for a code, the in-flight SSO state (cookies, CSRF, ticket context) is parked in an
-  in-memory cache for 5 minutes under a random `challengeId`; `POST /api/auth/garmin/mfa` resumes it. One replica with
-  the `Recreate` strategy keeps that cache valid.
-- **Tokens**: the token set (DI OAuth2 access + refresh, expiries, client id; plus any legacy OAuth1 pair if the
-  chosen flow needs it) is stored in the single-row `garmin_auth_state`, encrypted with ASP.NET Core Data Protection.
+- **MFA**: when Garmin asks for a code, the login's whole session (its cookie jar and the MFA method) is parked in an
+  in-memory store (`MfaChallengeStore` in `Autonomics.Garmin.Auth`) for 5 minutes under a random `challengeId` (32
+  random bytes, base64url); `POST /api/auth/garmin/mfa` resumes it. A challenge is expired when
+  `now >= createdAt + 5 min`. It allows **one attempt**: the verify takes the challenge out of the store, so a wrong
+  code ends it (status Failed) and the user logs in again. The store never holds the e-mail or the password. One replica
+  with the `Recreate` strategy keeps that cache valid; after a pod restart the challenge is gone and the verify answers
+  `MfaExpired`.
+- **Tokens**: the token set (`GarminTokenSet`: DI-OAuth2 access token, refresh token, client id, and the access
+  token's expiry) is stored in the single-row `garmin_auth_state`, encrypted with ASP.NET Core Data Protection. The
+  expiry is the JWT `exp`, else the time of the exchange plus `expires_in`, else that time (so the next sync
+  refreshes). `mfa_token` and `mfa_expiration_timestamp(_millis)` are not kept: nothing reads them, and a re-login gets
+  new ones. The flow is DI-OAuth2 only; there is no OAuth1 pair.
   Where the Data Protection key ring lives (k8s Secret/PV vs. the database) and whether backups include it is an M2
   decision: tokens without keys are useless after a restore, which is acceptable (re-auth) but must be documented.
-- **Refresh**: before each sync, refresh when the access token expires within 5 minutes.
+- **Refresh**: before each sync, refresh when the access token expires within 5 minutes
+  (`GarminTokenSet.NeedsRefresh`). The refresh token **rotates** on every refresh and a used one is rejected: the set a
+  refresh returns is the only valid one, so it is stored before any Connect call, and a lost set means the next refresh
+  is rejected and the user logs in again. Refreshes of one set must be serialized (the second would be rejected and
+  wrongly mark the session Expired). `Autonomics.Garmin.Auth` returns `Refreshed` (store), `Rejected` (400
+  `invalid_grant`, 401 `invalid_client`, a 403 JSON: status Expired) or `Transient` (429, a block page, 5xx, transport
+  error, a garbled reply: status unchanged, the next tick retries).
 
 ### Status machine
 ```
