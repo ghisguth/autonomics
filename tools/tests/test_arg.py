@@ -1054,3 +1054,352 @@ class LaneTest(ArgCase):
         self.assertEqual(len(seen), 1)
         self.assertEqual(seen[0], before)
         self.assertIn("written while someone reads", self.row("M0.2")["notes"])
+
+
+GO_T1 = ("# falsifier\n\n## Round 1 — abc (first pass)\n**TASK:** GO\n"
+         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n")
+
+
+class LanesCase(ArgCase):
+    """caps.lanes 2, lane worktrees under a temporary WORK_ROOT, a main .venv and node_modules to link."""
+
+    def setUp(self):
+        super().setUp()
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)  # after tearDown removed the repository; a lane is a plain directory then
+        self.work = os.path.realpath(work.name)
+        root = mock.patch.object(check, "WORK_ROOT", self.work)
+        root.start()
+        self.addCleanup(root.stop)
+        reg = self.reg()
+        reg["caps"]["lanes"] = 2
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.write(".gitignore", ".venv/\nnode_modules/\n")
+        self.write(".venv/bin/python", "#!/bin/sh\n")
+        self.write("src/Autonomics/ClientApp/node_modules/pkg/index.js", "export {};\n")
+        self.commit("workflow: two lanes")
+
+    def brief(self, task_id, *paths):
+        """Write a brief whose Scope touches the paths."""
+        touch = ", ".join("`%s`" % p for p in paths)
+        self.write("docs/features/briefs/%s.md" % task_id, "# %s\n\n## Scope\nTouch: %s.\n" % (task_id, touch))
+
+    def lane(self, unit):
+        """The lane worktree of a unit."""
+        return os.path.join(self.work, os.path.basename(self.repo), "lanes", unit)
+
+    def lane_commit(self, unit, path, text, message="tools: lane work"):
+        """Write and commit a file in a lane; returns the sha."""
+        full = os.path.join(self.lane(unit), path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+        sh(self.lane(unit), "add", path)
+        sh(self.lane(unit), "commit", "-q", "-m", message)
+        return sh(self.lane(unit), "rev-parse", "HEAD").strip()
+
+    def stamped(self, unit, path="src/a/one.cs", text="class One {}\n"):
+        """A lane commit with the falsifier stamp at it; returns the sha."""
+        sha = self.lane_commit(unit, path, text)
+        check.write_arg(self.lane(unit), "falsifier-go", sha)
+        return sha
+
+    def started(self, ids="M0.2,M0.5", scopes=(("src/a/",), ("src/b/",))):
+        """A batch of the ids, each briefed with its scope and started in its lane."""
+        self.ok("batch-start", "--ids", ids)
+        for task_id, scope in zip(ids.split(","), scopes, strict=True):
+            self.brief(task_id, *scope)
+        return [self.ok("start", task_id) for task_id in ids.split(",")]
+
+    def land(self, ids):
+        """(exit code, stdout, stderr) of arg.py land."""
+        return self.run_arg("land", ids)
+
+    def lanes_log(self, unit):
+        """The lanes.log of a unit's run dir."""
+        return self.read("docs/features/runs/%s/lanes.log" % unit)
+
+
+class LaneStartTest(LanesCase):
+    def test_start_makes_a_lane_worktree_and_leaves_mains_markers_alone(self):
+        check.write_arg(self.repo, "base", self.base)
+        check.write_arg(self.repo, "falsifier-go", self.base)
+        out = self.started("M0.2", (("src/a/",),))[0]
+        head = self.head()
+        self.assertEqual(self.subject(), "task(M0.2): started")
+        lane = self.lane("M0.2")
+        self.assertIn("LANE=%s\n" % lane, out)
+        self.assertIn("R=%s\n" % os.path.join(self.repo, "docs/features/runs/M0.2"), out)
+        self.assertTrue(os.path.isdir(os.path.join(self.repo, "docs/features/runs/M0.2")))
+        self.assertEqual(sh(lane, "rev-parse", "--abbrev-ref", "HEAD").strip(), "lane/M0.2")
+        self.assertEqual(sh(lane, "rev-parse", "HEAD").strip(), head)
+        self.assertEqual(check.read_arg(lane, "base"), head)
+        self.assertEqual((check.read_arg(self.repo, "base"), check.read_arg(self.repo, "falsifier-go")),
+                         (self.base, self.base))
+        for rel in (".venv", "src/Autonomics/ClientApp/node_modules"):
+            self.assertEqual(os.readlink(os.path.join(lane, rel)), os.path.join(self.repo, rel))
+        self.assertEqual(check.dirty_paths(lane), [])
+        self.assertEqual(check.dirty_paths(self.repo), [])
+
+    def test_hard_overlap_implicit_shared_and_soft_docs(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/", "docs/architecture/API.md")
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/a/x.cs:12-20")
+        self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5"))
+        self.brief("M0.5", "src/b/", "Makefile")
+        self.assertIn("Makefile (implicitly shared)", self.refused("start", "M0.5"))
+        self.brief("M0.5", "src/b/", "wireContract.json")
+        self.assertIn("implicitly shared", self.refused("start", "M0.5"))
+        self.write("docs/architecture/API.md", "# API\n")
+        self.commit("docs: api")
+        self.brief("M0.5", "src/b/", "API.md §2")
+        out = self.ok("start", "M0.5")
+        self.assertIn("info: M0.5 and M0.2 both touch docs/architecture/API.md", out)
+        self.assertEqual(self.row("M0.5")["status"], "in-progress")
+
+    def test_empty_scope_and_manifests_refuse(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.write("docs/features/briefs/M0.2.md", "# M0.2\nno scope section\n")
+        self.assertIn("names no file", self.refused("start", "M0.2"))
+        for manifest in ("package.json", "src/Autonomics/ClientApp/package-lock.json", "pyproject.toml"):
+            self.brief("M0.2", "src/a/", manifest)
+            self.assertIn("symlinked", self.refused("start", "M0.2"))
+        self.brief("M0.2", "src/a/")
+        self.ok("start", "M0.2")
+
+    def test_one_lane_still_refuses_a_second_task_and_makes_no_worktree(self):
+        self.ok("cap", "lanes", "1")
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.brief("M0.5", "src/a/")
+        out = self.ok("start", "M0.2")
+        self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.5"))
+        self.assertIn("R=docs/features/runs/M0.2\n", out)
+        self.assertNotIn("LANE=", out)
+        self.assertFalse(os.path.exists(self.lane("M0.2")))
+        self.assertEqual(check.read_arg(self.repo, "base"), self.head())
+
+
+class LandTest(LanesCase):
+    def test_a_clean_land_restamps_and_fast_forwards_main(self):
+        self.started()
+        self.stamped("M0.2")
+        self.write("src/c/other.cs", "class Other {}\n")
+        main_head = self.commit("tools: disjoint work on main", "src/c/other.cs")
+        check.write_arg(self.repo, "check-task.pass", main_head)
+        code, out, err = self.land("M0.2")
+        self.assertEqual(code, 0, out + err)
+        lane = self.lane("M0.2")
+        new_head = sh(lane, "rev-parse", "HEAD").strip()
+        self.assertEqual(self.head(), new_head)
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD~1").strip(), main_head)
+        self.assertEqual(check.read_arg(self.repo, "landing"), "M0.2")
+        self.assertEqual(check.read_arg(self.repo, "base"), main_head)
+        self.assertEqual(check.read_arg(self.repo, "falsifier-go"), new_head)
+        self.assertEqual((check.read_arg(lane, "base"), check.read_arg(lane, "falsifier-go")), (main_head, new_head))
+        self.assertIsNone(check.read_arg(self.repo, "check-task.pass"))
+        self.assertIn("landed", self.lanes_log("M0.2"))
+
+    def test_a_t0_lands_without_a_stamp(self):
+        self.started("M0.4", (("src/d/",),))
+        self.lane_commit("M0.4", "src/d/doc.cs", "class D {}\n")
+        self.assertEqual(self.land("M0.4")[0], 0)
+        self.assertEqual(self.head(), sh(self.lane("M0.4"), "rev-parse", "HEAD").strip())
+
+    def test_main_code_inside_the_scope_needs_a_new_round(self):
+        self.started()
+        self.stamped("M0.2")
+        self.write("src/a/two.cs", "class Two {}\n")
+        main_head = self.commit("tools: main work inside the scope", "src/a/two.cs")
+        code, out, err = self.land("M0.2")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("NEW ROUND: ", out)
+        self.assertIn("src/a/two.cs", out)
+        self.assertEqual(self.head(), main_head)
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertIsNone(check.read_arg(self.lane("M0.2"), "falsifier-go"))
+        self.assertEqual(check.read_arg(self.lane("M0.2"), "base"), main_head)
+        self.assertIn("NEW ROUND", self.lanes_log("M0.2"))
+        check.write_arg(self.lane("M0.2"), "falsifier-go", sh(self.lane("M0.2"), "rev-parse", "HEAD").strip())
+        self.assertEqual(self.land("M0.2")[0], 0)  # the next round's stamp lands
+
+    def test_main_touching_an_implicit_shared_file_needs_a_new_round(self):
+        self.started()
+        self.stamped("M0.2")
+        self.write("Makefile", "check:\n\t@false\n")
+        self.commit("build: makefile", "Makefile")
+        code, out, _ = self.land("M0.2")
+        self.assertEqual(code, 3)
+        self.assertIn("Makefile", out)
+
+    def test_a_changed_or_empty_patch_id_needs_a_new_round(self):
+        self.started()
+        self.lane_commit("M0.2", "src/shared.cs", "class Shared {}\n")
+        self.stamped("M0.2")
+        self.write("src/shared.cs", "class Shared {}\n")
+        self.commit("tools: the same shared file on main", "src/shared.cs")
+        code, out, _ = self.land("M0.2")
+        self.assertEqual(code, 3)
+        self.assertIn("patch-id", out)
+        self.stamped("M0.5", "src/b/one.cs", "class B {}\n")
+        self.write("src/b/one.cs", "class B {}\n")
+        self.commit("tools: the whole lane change on main", "src/b/one.cs")
+        code, out, _ = self.land("M0.5")
+        self.assertEqual(code, 3)
+        self.assertIn("patch-id", out)
+
+    def test_a_conflicting_rebase_is_aborted_and_refused(self):
+        self.started()
+        lane_head = self.stamped("M0.2", "src/a/one.cs", "class One { int A; }\n")
+        self.write("src/a/one.cs", "class One { int B; }\n")
+        main_head = self.commit("tools: conflicting work", "src/a/one.cs")
+        err = self.refused("land", "M0.2")
+        self.assertIn("does not rebase cleanly", err)
+        self.assertEqual(sh(self.lane("M0.2"), "rev-parse", "HEAD").strip(), lane_head)
+        self.assertEqual(sh(self.lane("M0.2"), "status", "--porcelain"), "")
+        self.assertEqual(self.head(), main_head)
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertIn("rebase", self.lanes_log("M0.2"))
+
+    def test_refusals_inert_paths_stamp_dirty_trees_and_the_landing_mutex(self):
+        self.started()
+        self.assertIn("falsifier-go", self.refused("land", "M0.2"))
+        self.stamped("M0.2")
+        check.write_arg(self.repo, "landing", "M0.5")
+        self.assertIn("M0.5 holds the landing", self.refused("land", "M0.2"))
+        self.assertIn("M0.5", self.lanes_log("M0.2"))
+        check.remove_arg(self.repo, "landing")
+        self.write("src/x.cs", "class X {}\n")
+        self.assertIn("uncommitted", self.refused("land", "M0.2"))
+        os.remove(os.path.join(self.repo, "src/x.cs"))
+        sha = self.lane_commit("M0.2", "docs/features/runs/M0.2/notes.md", "# notes\n")
+        check.write_arg(self.lane("M0.2"), "falsifier-go", sha)
+        self.assertIn("docs/features/runs/M0.2/notes.md", self.refused("land", "M0.2"))
+        self.assertIn("not in-progress", self.refused("land", "M0.3"))
+        sh(self.repo, "checkout", "-q", "-b", "side")
+        self.assertIn("not on branch main", self.refused("land", "M0.5"))
+
+
+class LaneSettleTest(LanesCase):
+    def ended(self):
+        """M0.2 landed, check-task green on main, report written; returns the landed head."""
+        self.started()
+        self.stamped("M0.2")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        head = self.head()
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2)
+        check.write_arg(self.repo, "check-task.pass", head)
+        self.write("docs/features/reports/M0.2.md", '# M0.2: schema — GO\nCommit(s): %s (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (head[:8], head[:8], QUOTE))
+        return head
+
+    def test_end_refuses_an_unlanded_lane(self):
+        self.started()
+        self.stamped("M0.2")
+        check.write_arg(self.repo, "check-task.pass", self.head())
+        self.assertIn("has not landed", self.refused("end", "M0.2"))
+
+    def test_end_removes_the_lane_and_its_merged_branch_and_keeps_mains_shared_dirs(self):
+        head = self.ended()
+        self.ok("end", "M0.2")
+        self.assertEqual(self.row("M0.2")["commits"], [head[:8]])
+        self.assertFalse(os.path.exists(self.lane("M0.2")))
+        self.assertEqual(sh(self.repo, "branch", "--list", "lane/M0.2"), "")
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".venv/bin/python")))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "src/Autonomics/ClientApp/node_modules/pkg/index.js")))
+        self.assertNotIn(self.lane("M0.2"), sh(self.repo, "worktree", "list"))
+
+    def test_block_keeps_the_lane_and_a_restart_resumes_it(self):
+        self.started()
+        sha = self.stamped("M0.2")
+        base = check.read_arg(self.lane("M0.2"), "base")
+        check.write_arg(self.repo, "landing", "M0.2")
+        self.ok("block", "M0.2", "--why", "a question")
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertTrue(os.path.isdir(self.lane("M0.2")))
+        self.ok("unblock", "M0.2", "--why", "answered")
+        out = self.ok("start", "M0.2")
+        self.assertIn("LANE=%s\n" % self.lane("M0.2"), out)
+        self.assertEqual(check.read_arg(self.lane("M0.2"), "base"), base)
+        self.assertEqual(sh(self.lane("M0.2"), "rev-parse", "HEAD").strip(), sha)
+
+    def test_fail_and_cancel_remove_the_lane_but_keep_its_branch(self):
+        self.started()
+        self.stamped("M0.2")
+        check.write_arg(self.repo, "landing", "M0.2")
+        out = self.ok("fail", "M0.2", "--why", "it does not work")
+        self.assertIn("git branch -D lane/M0.2", out)
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertFalse(os.path.exists(self.lane("M0.2")))
+        self.assertTrue(sh(self.repo, "branch", "--list", "lane/M0.2").strip())
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".venv/bin/python")))
+        check.write_arg(self.repo, "landing", "M0.5")
+        out = self.ok("cancel", "M0.5", "--why", "not needed")
+        self.assertIsNone(check.read_arg(self.repo, "landing"))
+        self.assertIn("lane/M0.5", out)
+        reg = self.reg()
+        reg["tasks"][4]["status"] = "ready"
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: M0.5 ready again")
+        self.assertIn("git branch -D lane/M0.5", self.refused("start", "M0.5"))
+
+
+class CapTest(ArgCase):
+    def test_cap_commits_the_registry_and_task_commits_skip_it(self):
+        start = self.head()
+        out = self.ok("cap", "lanes", "2")
+        self.assertIn("workflow: caps.lanes 1 -> 2", out)
+        self.assertEqual(self.subject(), "workflow: caps.lanes 1 -> 2")
+        self.assertEqual(self.reg()["caps"]["lanes"], 2)
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
+        self.ok("cap", "batchTasks", "6")
+        self.write("src/x.cs", "class X {}\n")
+        work = self.commit("workflow: a process task's own commit", "src/x.cs")
+        self.assertEqual(arg.task_commits(self.repo, start), [work[:8]])
+
+    def test_cap_refusals(self):
+        self.assertIn("1 or 2", self.refused("cap", "lanes", "3"))
+        self.assertIn("at least 1", self.refused("cap", "groupMax", "0"))
+        self.assertIn("already 1", self.refused("cap", "lanes", "1"))
+        with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
+            arg.main(["cap", "nope", "1"])
+        self.assertEqual(raised.exception.code, 2)
+        self.ok("cap", "lanes", "2")
+        reg = self.reg()
+        reg["tasks"][1].update(status="in-progress")
+        reg["tasks"][4].update(status="in-progress")
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: two running")
+        self.assertIn("in progress", self.refused("cap", "lanes", "1"))
+
+    def test_lint_refuses_more_than_two_lanes(self):
+        reg = self.reg()
+        reg["caps"]["lanes"] = 3
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual(code, 1)
+        self.assertIn("caps.lanes is 3", out)
+
+
+class LaneReadTest(LanesCase):
+    def test_order_pairs_tasks_whose_scopes_do_not_overlap(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.brief("M0.4", "src/a/x.cs")
+        self.brief("M0.5", "src/b/")
+        out = self.ok("--no-color", "order")
+        self.assertIn(os.path.join(self.work, os.path.basename(self.repo), "lanes"), out)
+        steps = re.findall(r"^ *(\d+)?\.? +lane (\d) +(M\d\.\d)", out, re.MULTILINE)
+        self.assertEqual([(lane, tid) for _, lane, tid in steps][:2], [("1", "M0.2"), ("2", "M0.5")])
+
+    def test_next_shows_lane_rows_and_the_land_stage(self):
+        self.started()
+        out = self.ok("--no-color", "next")
+        self.assertIn("LAND", out)
+        self.assertIn("make land ID=M0.2", out)
+        self.assertIn(self.lane("M0.2"), out)
+        self.assertIn(self.lane("M0.5"), out)
+        self.stamped("M0.2")
+        self.assertRegex(self.ok("--no-color", "next"), r"lane 1 +M0\.2 +LAND")

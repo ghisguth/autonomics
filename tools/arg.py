@@ -1,6 +1,6 @@
 """The registry tool: docs/features/registry.yaml is the single source of sequence (milestones, batches, tasks).
 
-Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error)
+Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error, 3 NEW ROUND)
   next                        the next step: a runbook with [x] per stage done, <- YOU ARE HERE and the exact command
   status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
   order                       open tasks in dependency order, the open batch's run order first
@@ -20,6 +20,9 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
+  land ID[,ID]                make land (caps.lanes 2): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
+                              fast-forward main and hold the landing until end-task
+  cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
   batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
   batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone)
   batch-add IDS [--next]      move existing ready/backlog tasks into the open batch, in dependency order (--next: before
@@ -72,12 +75,19 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "unblock", "note", "retitle", "save-brief", "depends")
+          "batch-add", "batch-remove", "unblock", "note", "retitle", "save-brief", "depends", "land", "cap")
+LANE_CAPS = (1, 2)
+LANE_BRANCH = "lane/%s"
+LANE_LINKS = (".venv", check.CLIENT + "/node_modules")  # linked from the main worktree into a lane, never copied
 LOCKS = {}  # realpath of a registry.lock -> [open file holding the flock, nesting depth] (flock is per open file)
 
 
 class RefusedError(Exception):
     """A command that cannot run in the current state (exit 1, with the reason)."""
+
+
+class NewRoundError(Exception):
+    """land: the rebased lane needs one more falsifier round before it lands (exit 3)."""
 
 
 # ---------------------------------------------------------------- registry io
@@ -313,6 +323,8 @@ def lint_state(reg, repo):
     """Problems with the state of tasks: caps, briefs, reports, stamps."""
     problems = ["caps.%s is missing" % c for c in CAPS if c not in reg["caps"]]
     units = in_progress_units(reg)
+    if reg["caps"].get("lanes") is not None and reg["caps"]["lanes"] not in LANE_CAPS:
+        problems.append("caps.lanes is %s: 1 or 2" % reg["caps"]["lanes"])
     if reg["caps"].get("lanes") is not None and len(units) > cap(reg, "lanes"):
         problems.append("%d tasks in progress (cap %d): %s" % (len(units), cap(reg, "lanes"),
                                                                ", ".join(sorted(units))))
@@ -661,11 +673,22 @@ def place_step(chosen, lane_of, lanes):
     return sorted(placed, key=lambda p: p[0])
 
 
-def plan_order(reg, lanes):
+def fill_step(chosen, ready, lanes, clash):
+    """Add ready tasks to a step until it holds `lanes` tasks, skipping one that clashes with a task already in it."""
+    for task in ready:
+        if len(chosen) >= lanes:
+            break
+        if clash is None or not any(clash(task, other) for other in chosen):
+            chosen.append(task)
+    return chosen
+
+
+def plan_order(reg, lanes, clash=None):
     """Every unfinished task of the open milestone and batch in steps of at most `lanes` tasks. A task enters a step
     once its dependencies finished in an earlier step (done and cancelled count as finished); among those the open
     batch's run order goes first (tasks outside the batch after), then the older milestone, then the one that
-    unblocks the most work, then registry order. Running tasks fill step 1.
+    unblocks the most work, then registry order; clash(a, b), when given, keeps two tasks out of one step. Running
+    tasks fill step 1.
     Returns the steps as (lane, task) lists and the tasks that wait on something nothing open will finish."""
     pending = order_scope(reg)
     index = {t["id"]: n for n, t in enumerate(reg["tasks"])}
@@ -682,7 +705,7 @@ def plan_order(reg, lanes):
                         and all(d in finished for d in t.get("depends_on") or [])),
                        key=lambda t: (run.get(t["id"], len(run)), rank.get(t.get("milestone"), 99), -weight(t["id"]),
                                       index[t["id"]]))
-        chosen += ready[:max(0, lanes - len(chosen))]
+        chosen = fill_step(chosen, ready, lanes, clash)
         if not chosen:
             break
         steps.append(place_step(chosen, lane_of, lanes))
@@ -730,17 +753,39 @@ def stuck_row(reg, task):
                                                                    ", ".join(waits))
 
 
+def scope_clasher(repo):
+    """clash(a, b) for plan_order at caps.lanes 2: both briefs name a Scope and the scopes overlap (a task without a
+    brief yet pairs with anything; start-task refuses it later if it must)."""
+    scopes = {}
+
+    def scope(task):
+        if task["id"] not in scopes:
+            scopes[task["id"]] = unit_scope(repo, [task["id"]])
+        return scopes[task["id"]]
+
+    def clash(first, second):
+        return bool(scope(first) and scope(second) and scope_clash(scope(first), scope(second))[0])
+    return clash
+
+
+def order_subtitle(repo, lanes):
+    """The line under the order title: where each lane runs."""
+    if lanes == 1:
+        return "  lane 1 = this checkout"
+    return "  each lane = a worktree %s/<ID> (make start-task); main lands them: make land ID=<ID>" % \
+        os.path.dirname(lane_dir(repo, "x"))
+
+
 def cmd_order(repo, _args):
     """arg.py order."""
     reg = load(repo)
     lanes = max(1, cap(reg, "lanes"))
-    steps, stuck = plan_order(reg, lanes)
+    steps, stuck = plan_order(reg, lanes, scope_clasher(repo) if lanes > 1 else None)
     current, batch = current_milestone(reg), open_batch(reg)
     scope = ["milestone %s" % current["id"]] if current else []
     scope += ["batch %s" % batch["id"]] if batch else []
     title = "%s — %d lane(s) over %s" % (paint(Clr.BBLU, "Autonomics order"), lanes, " and ".join(scope) or "(nothing)")
-    lines = [title,
-             paint(Clr.DIM, "  " + "   ".join("lane %d = this checkout" % n for n in range(1, lanes + 1))), ""]
+    lines = [title, paint(Clr.DIM, order_subtitle(repo, lanes)), ""]
     for n, step in enumerate(steps, 1):
         lines += [order_row(reg, "%3d." % n if i == 0 else "    ", lane, task) for i, (lane, task) in enumerate(step)]
     if not steps:
@@ -974,6 +1019,62 @@ def task_stages(repo, batch, tasks):
                          "   when no task in %s is left to run:" % batch["id"])
 
 
+def lane_stage(repo, ids, tier):
+    """Where a unit in a lane is: IMPLEMENT, LAND, CHECK-TASK or END."""
+    if landing_unit(repo) == ids[0]:
+        return "END" if check.marker_problem(repo, "check-task.pass", "") is None else "CHECK-TASK"
+    lane = lane_dir(repo, ids[0])
+    if os.path.isdir(lane) and (tier == "T0" or check.marker_problem(lane, "falsifier-go", "") is None):
+        return "LAND"
+    return "IMPLEMENT"
+
+
+def lane_rows(repo, reg, batch):
+    """At caps.lanes 2: a row per lane: the unit in it, its stage and worktree; a free lane gets the next ready task
+    of the batch whose scope does not clash."""
+    rows = {t["id"]: t for t in reg["tasks"]}
+    units = sorted(in_progress_units(reg), key=lambda u: id_key(check.split_ids(u)[0]))
+    lines = ["%s   caps.lanes %d; main lands each lane (make land), then make check-task and make end-task" %
+             (paint(Clr.BLD, "LANES"), cap(reg, "lanes"))]
+    for n, unit in enumerate(units, 1):
+        ids = check.split_ids(unit)
+        stage_name = lane_stage(repo, ids, check.group_tier([rows[i] for i in ids]))
+        lines.append("  lane %d  %-9s %-10s %s" % (n, unit, stage_name, lane_dir(repo, ids[0])))
+    clash, running = scope_clasher(repo), [rows[check.split_ids(u)[0]] for u in units]
+    ready = [rows[i] for i in batch.get("tasks") or [] if i in rows and rows[i].get("status") == "ready"
+             and not unmet(reg, rows[i])]
+    free = fill_step(list(running), ready, cap(reg, "lanes"), clash)[len(running):]
+    lines += ["  lane %d  %-9s %-10s make start-task ID=%s" % (len(units) + n, t["id"], "ready", t["id"])
+              for n, t in enumerate(free, 1)]
+    return lines + [""]
+
+
+def lane_task_stages(repo, batch, tasks):
+    """The seven stages of a task or fix group in a lane (caps.lanes 2): LAND sits between IMPLEMENT and CHECK-TASK."""
+    ids = ",".join(t["id"] for t in tasks)
+    tier, unit = check.group_tier(tasks), tasks[0]["id"]
+    started = tasks[0].get("status") == "in-progress"
+    implemented = started and lane_stage(repo, [unit], tier) != "IMPLEMENT"
+    landed = started and landing_unit(repo) == unit
+    passed = landed and check.marker_problem(repo, "check-task.pass", "") is None
+    briefed = all(brief_on_disk(repo, t) for t in tasks)
+    here = [briefed, started, implemented, landed, passed, False].index(False)
+    lines = stage(1, "BRIEF", briefed, here == 0, brief_stage(repo, tasks, tier))
+    lines += stage(2, "START", started, here == 1, start_stage(tasks, ids))
+    lines += stage(3, "IMPLEMENT", implemented, here == 2, lanes(ids, tier),
+                   "   pick ONE harness, in the lane worktree " + lane_dir(repo, unit))
+    lines += stage(4, "LAND", landed, here == 3, detail("make land ID=%s" % ids, Clr.CYN)
+                   + detail("in main: rebase onto main, re-stamp or exit 3 NEW ROUND (one more falsifier round in "
+                            "the lane), fast-forward main", Clr.DIM))
+    lines += stage(5, "CHECK-TASK", passed, here == 4, detail("make check-task", Clr.CYN)
+                   + detail("in main, queued on the tests lock; run it once in the background", Clr.DIM))
+    lines += stage(6, "END", False, here == 5, detail("make end-task ID=%s" % ids, Clr.CYN)
+                   + detail("report first: %s" % report_path(tasks[0]["id"]), Clr.DIM))
+    return lines + stage(7, "BATCH END", False, False, detail("make check-batch, /arg-review %s, make end-batch" %
+                                                              batch["id"], Clr.CYN),
+                         "   when no task in %s is left to run:" % batch["id"])
+
+
 def notes_lines(tasks):
     """The tasks' notes collapsed to one paragraph, cut at 400 characters, with the pointer to the rest."""
     lines = []
@@ -1066,8 +1167,9 @@ def cmd_next(repo, _args):
     tasks = next_in_batch(reg, batch) if batch else []
     if tasks:
         lines += next_head(tasks, next_why(tasks, batch)) + [""]
+        lines += lane_rows(repo, reg, batch) if lanes_on(reg) else []
         lines += runbook_head()
-        lines += task_stages(repo, batch, tasks)
+        lines += lane_task_stages(repo, batch, tasks) if lanes_on(reg) else task_stages(repo, batch, tasks)
     elif batch:
         lines += [nothing_to_run("every task is settled in batch %s" % batch["id"]), ""]
         lines += batch_end_runbook(repo, batch)
@@ -1160,7 +1262,9 @@ def cmd_retier(repo, args):
 def cmd_settle(repo, args):
     """arg.py block, fail and cancel: the status, with the reason appended to the notes."""
     status = {"block": "blocked", "fail": "failed", "cancel": "cancelled"}[args.command]
-    return transition(repo, args.id, OPEN, status, status, args.why)
+    transition(repo, args.id, OPEN, status, status, args.why)
+    settle_lane(repo, args.id, status)
+    return 0
 
 
 def cmd_reject(repo, args):
@@ -1177,6 +1281,280 @@ def cmd_reject(repo, args):
         sys.stdout.write("CAP: %d %s NO-GOs on %s (cap %d): %s\n" % (count, args.cls, args.id, limit, what))
         return 1
     sys.stdout.write("%s: %d %s NO-GOs (cap %d)\n" % (args.id, count, args.cls, limit))
+    return 0
+
+
+# ---------------------------------------------------------------- lanes (caps.lanes 2, DECISIONS.md #27)
+
+
+def lanes_on(reg):
+    """True when two tasks may run at once, each in its own lane worktree."""
+    return cap(reg, "lanes") > 1
+
+
+def lane_dir(repo, unit):
+    """/tmp/autonomics/<checkout>/lanes/<unit>: the lane worktree of a unit (its first id); not created here."""
+    return os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "lanes", unit)
+
+
+def branch_exists(repo, branch):
+    """True when a local branch exists."""
+    return check.git(repo, "show-ref", "--verify", "--quiet", "refs/heads/" + branch, check=False).returncode == 0
+
+
+def unit_scope(repo, ids):
+    """The union of the briefs' Scope paths of a unit; a bare <DOC>.md under docs/architecture/ is named in full."""
+    found = []
+    for task_id in ids:
+        for token in check.brief_scope(check.read_text(os.path.join(repo, brief_path(task_id)))):
+            doc = "docs/architecture/" + token
+            path = doc if "/" not in token and token.endswith(".md") and exists(repo, doc) else token
+            if path not in found:
+                found.append(path)
+    return found
+
+
+def scope_clash(mine, theirs):
+    """(hard, soft) overlaps of two scopes: overlapping tokens (soft when both are docs/architecture/*.md), and
+    every implicitly shared file either names (hard)."""
+    hard, soft = [], []
+    for first in mine:
+        for second in theirs:
+            if check.patterns_overlap(first, second):
+                name = first if first == second else "%s ~ %s" % (first, second)
+                (soft if check.is_soft(first) and check.is_soft(second) else hard).append(name)
+    shared = ["%s (implicitly shared)" % t for t in mine + theirs if check.is_shared(t)]
+    return hard + list(dict.fromkeys(shared)), soft
+
+
+def lane_problems(repo, reg, ids):
+    """(problems, info notes) of starting a unit in a lane beside the units in progress (caps.lanes 2)."""
+    unit, scope = ",".join(ids), unit_scope(repo, ids)
+    problems = [] if scope else ["%s: the brief's ## Scope names no file on its Touch: line (a lane needs one)" % unit]
+    problems += ["%s: Scope names %s; .venv and node_modules are symlinked into lanes, so a manifest change runs "
+                 "alone (make set-cap LANES=1)" % (unit, t) for t in scope if check.is_manifest(t)]
+    notes = []
+    for other in sorted(in_progress_units(reg)):
+        hard, soft = scope_clash(scope, unit_scope(repo, check.split_ids(other)))
+        if hard:
+            problems.append("%s overlaps %s, in progress: %s" % (unit, other, ", ".join(hard)))
+        elif soft:
+            notes.append("%s and %s both touch %s (docs/architecture: allowed)" % (unit, other, ", ".join(soft)))
+    branch = LANE_BRANCH % ids[0]
+    if branch_exists(repo, branch) and not os.path.isdir(lane_dir(repo, ids[0])):
+        problems.append("%s is left from a run that did not land; keep it or delete it (your call): git branch -D %s"
+                        % (branch, branch))
+    return problems, notes
+
+
+def link_shared_dirs(repo, lane):
+    """Symlink the main worktree's .venv and node_modules into a lane, and keep the links out of git status."""
+    exclude = check.git(repo, "rev-parse", "--git-path", "info/exclude").stdout.strip()
+    exclude = exclude if os.path.isabs(exclude) else os.path.join(repo, exclude)
+    for rel in LANE_LINKS:
+        source, target = os.path.join(repo, rel), os.path.join(lane, rel)
+        if os.path.isdir(source) and not os.path.lexists(target):
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.symlink(source, target)
+        line = "/%s\n" % rel
+        if line not in check.read_text(exclude).splitlines(keepends=True):
+            os.makedirs(os.path.dirname(exclude), exist_ok=True)
+            with open(exclude, "a", encoding="utf-8") as f:
+                f.write(line)
+
+
+def start_lane(repo, ids, ident):
+    """The lane half of start-task: a worktree on lane/<unit> at main's HEAD with its own BASE (a parked lane
+    resumes as it was); main's arg markers are left alone. Prints LANE= and R=."""
+    unit, head = ids[0], check.head_sha(repo)
+    lane = lane_dir(repo, unit)
+    if os.path.isdir(lane):
+        sys.stdout.write("lane %s resumes; its BASE stays %s\n" % (LANE_BRANCH % unit, check.read_arg(lane, "base")))
+    else:
+        os.makedirs(os.path.dirname(lane), exist_ok=True)
+        check.git(repo, "worktree", "add", "-q", "-b", LANE_BRANCH % unit, lane, head)
+        check.write_arg(lane, "base", head)
+        for marker in check.TASK_MARKERS:
+            check.remove_arg(lane, marker)
+        link_shared_dirs(repo, lane)
+        sys.stdout.write("BASE recorded as %s in %s\n" % (head, LANE_BRANCH % unit))
+    run = os.path.join(repo, check.run_dir(ids))
+    os.makedirs(run, exist_ok=True)
+    sys.stdout.write("LANE=%s\nR=%s\n" % (lane, run))
+    sys.stdout.write("next: in $LANE red test, implement, make check, commit, falsifier, tools/check.py stamp "
+                     "--task %s; then here: make land ID=%s, make check-task, report, make end-task ID=%s\n" %
+                     (ident, ident, ident))
+    return 0
+
+
+def remove_lane(repo, unit):
+    """Remove a unit's lane worktree (the symlinked .venv and node_modules are unlinked, never followed)."""
+    lane = lane_dir(repo, unit)
+    if os.path.isdir(lane):
+        check.git(repo, "worktree", "remove", "--force", lane, check=False)
+        shutil.rmtree(lane, ignore_errors=True)
+    check.git(repo, "worktree", "prune", check=False)
+
+
+def landing_unit(repo):
+    """The unit named by <main arg>/landing (it landed and holds main until its end-task), or None."""
+    held = check.read_arg(repo, "landing")
+    return check.split_ids(held)[0] if held else None
+
+
+def clear_landing(repo, unit):
+    """Delete <main arg>/landing when it names this unit."""
+    if landing_unit(repo) == unit:
+        check.remove_arg(repo, "landing")
+
+
+def lanes_log(repo, unit, text):
+    """Append a timestamped line to docs/features/runs/<unit>/lanes.log (gitignored)."""
+    path = os.path.join(repo, check.run_dir([unit]), "lanes.log")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("%s %s\n" % (now(), text))
+
+
+def patch_id(repo, first, second):
+    """git patch-id --stable of the diff first..second; '' for an empty diff."""
+    diff = check.git(repo, "diff", "--binary", first, second).stdout
+    if not diff:
+        return ""
+    proc = subprocess.run(["git", "patch-id", "--stable"], cwd=repo, input=diff, capture_output=True, text=True,
+                          check=False)
+    return (proc.stdout.split() or [""])[0]
+
+
+def land_problems(repo, tasks, lane):
+    """Every reason a unit cannot land now."""
+    ids = ",".join(t["id"] for t in tasks)
+    problems = ["%s is %s, not in-progress" % (t["id"], t.get("status")) for t in tasks
+                if t.get("status") != "in-progress"]
+    if check.git(repo, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip() != "main":
+        problems.append("the main worktree is not on branch main")
+    dirty = check.dirty_paths(repo)
+    problems += ["main has uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5])] if dirty else []
+    if not os.path.isdir(lane):
+        return problems + ["no lane worktree at %s (make start-task makes it at caps.lanes 2)" % lane]
+    dirty = check.dirty_paths(lane)
+    problems += ["the lane has uncommitted work: %s" % ", ".join(dirty[:5])] if dirty else []
+    base = check.read_arg(lane, "base")
+    if not base:
+        return problems + ["the lane has no arg/base"]
+    if check.group_tier(tasks) != "T0":
+        stamp = check.marker_problem(lane, "falsifier-go", "falsifier round, then tools/check.py stamp --task %s "
+                                     "in the lane" % ids)
+        problems += [stamp] if stamp else []
+    inert = [p for p in check.git(lane, "log", "--format=", "--name-only", "%s..HEAD" % base).stdout.split()
+             if check.is_inert(p)]
+    problems += ["the lane commits workflow files (they are written in main): %s" % ", ".join(sorted(set(inert))[:5])
+                 ] if inert else []
+    return problems
+
+
+def rebase_lane(repo, lane, unit, onto):
+    """Rebase the lane's branch onto main's HEAD; on a conflict abort, log and refuse."""
+    proc = check.git(lane, "rebase", "-q", onto, check=False)
+    if proc.returncode != 0:
+        check.git(lane, "rebase", "--abort", check=False)
+        why = " ".join((proc.stdout + proc.stderr).split())[-200:]
+        lanes_log(repo, unit, "rebase onto %s failed, aborted: %s" % (onto[:8], why))
+        raise RefusedError("%s does not rebase cleanly onto main %s (aborted): rebase it in the lane, then a new "
+                           "falsifier round" % (LANE_BRANCH % unit, onto[:8]))
+
+
+def restamp_problem(repo, lane, ids, old, new):
+    """Why the rebased lane needs a new round, or None: its patch-id changed (or is empty), or main brought in code
+    inside the unit's scope or an implicitly shared file. old and new are (base, stamped head) pairs."""
+    before = patch_id(lane, *old)
+    if not before or before != patch_id(lane, *new):
+        return "the lane's patch-id changed in the rebase onto %s" % new[0][:8]
+    scope = unit_scope(repo, ids)
+    moved = [p for p in check.git(repo, "diff", "--name-only", old[0], new[0]).stdout.split() if check.is_code(p)]
+    clash = [p for p in moved if check.is_shared(p) or any(check.scope_covers(s, p) for s in scope)]
+    if clash:
+        return "main brought in code inside the scope of %s: %s" % (",".join(ids), ", ".join(clash[:5]))
+    return None
+
+
+def fast_forward(repo, lane, ids, tier, base):
+    """Fast-forward main to the rebased lane, claim the landing, move BASE and the stamp into main's arg."""
+    unit, head = ids[0], check.head_sha(lane)
+    proc = check.git(repo, "merge", "--ff-only", "-q", head, check=False)
+    if proc.returncode != 0:
+        raise check.GitError("git merge --ff-only %s: %s" % (head[:8], (proc.stdout + proc.stderr).strip()))
+    check.write_arg(repo, "landing", ",".join(ids))
+    for where in (lane, repo):
+        check.write_arg(where, "base", base)
+        if tier == "T0":
+            check.remove_arg(where, "falsifier-go")
+        else:
+            check.write_arg(where, "falsifier-go", head)
+    check.remove_arg(repo, "check-task.pass")
+    lanes_log(repo, unit, "landed %s on main (base %s)" % (head[:8], base[:8]))
+    sys.stdout.write("landed %s: main is %s, base %s\nnext: make check-task, report, make end-task ID=%s\n" %
+                     (LANE_BRANCH % unit, head[:8], base[:8], ",".join(ids)))
+
+
+def cmd_land(repo, args):
+    """arg.py land ID[,ID] (make land), under the registry lock: rebase, re-stamp or NEW ROUND, fast-forward."""
+    ids = check.split_ids(args.id)
+    unit = ids[0]
+    tasks = [task_of(load(repo), i) for i in ids]
+    held = landing_unit(repo)
+    if held and held != unit:
+        lanes_log(repo, unit, "waiting: %s holds the landing" % held)
+        raise RefusedError("%s holds the landing (until its make end-task); land %s after it" % (held, args.id))
+    lane = lane_dir(repo, unit)
+    problems = land_problems(repo, tasks, lane)
+    if problems:
+        raise RefusedError("cannot land %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    tier = check.group_tier(tasks)
+    old = (check.read_arg(lane, "base"), check.read_arg(lane, "falsifier-go"))
+    base = check.head_sha(repo)
+    rebase_lane(repo, lane, unit, base)
+    if tier != "T0":
+        reason = restamp_problem(repo, lane, ids, old, (base, check.head_sha(lane)))
+        if reason:
+            check.remove_arg(lane, "falsifier-go")
+            check.write_arg(lane, "base", base)  # the lane is rebased: the next round is judged from here
+            lanes_log(repo, unit, "NEW ROUND: %s" % reason)
+            raise NewRoundError(reason)
+    fast_forward(repo, lane, ids, tier, base)
+    return 0
+
+
+def settle_lane(repo, task_id, status):
+    """After block, fail or cancel: free the landing; fail and cancel remove the lane but keep its branch."""
+    task = task_of(load(repo), task_id)
+    unit = check.split_ids(task.get("group") or task_id)[0]
+    clear_landing(repo, unit)
+    branch = LANE_BRANCH % unit
+    if status != "blocked" and os.path.isdir(lane_dir(repo, unit)):
+        remove_lane(repo, unit)
+    if status != "blocked" and branch_exists(repo, branch):
+        sys.stdout.write("kept %s (its work is not on main); delete it when you decide: git branch -D %s\n" %
+                         (branch, branch))
+
+
+def cmd_cap(repo, args):
+    """arg.py cap NAME VALUE (make set-cap): change a cap, commit the registry as workflow: caps.<name>."""
+    reg = load(repo)
+    old, value = reg["caps"].get(args.name), args.value
+    problems = [] if value >= 1 else ["caps.%s must be at least 1" % args.name]
+    if args.name == "lanes" and value not in LANE_CAPS:
+        problems.append("caps.lanes is 1 or 2")
+    units = in_progress_units(reg)
+    if args.name == "lanes" and value < len(units):
+        problems.append("%d units are in progress: %s" % (len(units), ", ".join(sorted(units))))
+    if old is not None and int(old) == value:
+        problems.append("caps.%s is already %d" % (args.name, value))
+    if problems:
+        raise RefusedError("cannot set caps.%s:\n  - %s" % (args.name, "\n  - ".join(problems)))
+    reg["caps"][args.name] = value
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "workflow: caps.%s %s -> %d" % (args.name, old, value))
     return 0
 
 
@@ -1229,9 +1607,13 @@ def cmd_start(repo, args):
     ids = check.split_ids(args.id)
     reg = load(repo)
     tasks = [task_of(reg, i) for i in ids]
-    problems = start_problems(repo, reg, tasks)
+    problems, notes = start_problems(repo, reg, tasks), []
+    if lanes_on(reg):
+        more, notes = lane_problems(repo, reg, ids)
+        problems += more
     if problems:
         raise RefusedError("cannot start %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    sys.stdout.write("".join("info: %s\n" % note for note in notes))
     stamp = now()
     for task in tasks:
         task.update({"status": "in-progress", "startedAt": stamp, "brief": brief_path(task["id"])})
@@ -1239,6 +1621,8 @@ def cmd_start(repo, args):
             task["group"] = args.id
     save(repo, reg)
     commit_paths(repo, [check.REGISTRY] + [brief_path(i) for i in ids], "task(%s): started" % args.id)
+    if lanes_on(reg):
+        return start_lane(repo, ids, args.id)
     base = check.head_sha(repo)
     check.write_arg(repo, "base", base)
     cleared = [m for m in check.TASK_MARKERS if check.remove_arg(repo, m)]
@@ -1285,7 +1669,7 @@ def refuse_findings(what, findings):
 def task_commits(repo, base):
     """Short shas of the work commits since a task's BASE (registry commits left out)."""
     return [sha[:8] for sha, subject in check.commits_since(repo, base)
-            if not subject.startswith(("task(", "batch("))]
+            if not subject.startswith(("task(", "batch(", "workflow: caps."))]
 
 
 def cmd_end(repo, args):
@@ -1298,6 +1682,10 @@ def cmd_end(repo, args):
     dirty = check.dirty_paths(repo)
     if dirty:
         problems.append("uncommitted work outside docs/features/: %s" % ", ".join(dirty[:5]))
+    unit = ids[0]
+    lane = os.path.isdir(lane_dir(repo, unit)) or branch_exists(repo, LANE_BRANCH % unit)
+    if lane and landing_unit(repo) != unit:
+        problems.append("%s has a lane that has not landed: make land ID=%s first" % (args.id, args.id))
     if problems:
         raise RefusedError("cannot end %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
     refuse_findings("the report check failed", check.check_report(repo, ids))
@@ -1312,6 +1700,10 @@ def cmd_end(repo, args):
             task["falsifierGoSha"] = stamp[:8]
     save(repo, reg)
     commit_paths(repo, [check.REGISTRY] + files, "task(%s): done" % args.id)
+    if lane:
+        remove_lane(repo, unit)
+        check.git(repo, "branch", "-q", "-d", LANE_BRANCH % unit, check=False)
+        clear_landing(repo, unit)
     return 0
 
 
@@ -1579,7 +1971,7 @@ def build_parser():
         sub.add_parser(name)
     sub.add_parser("status").set_defaults(short=False)
     sub.add_parser("status-short").set_defaults(short=True)
-    for name in ("show", "promote", "start", "end", "batch-facts"):
+    for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
     for name in ("brief", "report"):
         view = sub.add_parser(name, help="show a task's %s (a task id or a file) through mdcat" % name)
@@ -1625,6 +2017,9 @@ def build_parser():
     depends.add_argument("--add")
     depends.add_argument("--remove")
     sub.add_parser("batch-end").add_argument("--review", required=True)
+    cap_parser = sub.add_parser("cap", help="change a registry cap (committed as workflow: caps.<name>)")
+    cap_parser.add_argument("name", choices=CAPS)
+    cap_parser.add_argument("value", type=int)
     return parser
 
 
@@ -1634,7 +2029,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
             "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle, "save-brief": cmd_save_brief,
-            "depends": cmd_depends}
+            "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
 
 
 def main(argv=None):
@@ -1649,6 +2044,9 @@ def main(argv=None):
     except RefusedError as exc:
         sys.stderr.write("refused: %s\n" % exc)
         return 1
+    except NewRoundError as exc:
+        sys.stdout.write("NEW ROUND: %s\n" % exc)
+        return 3
     except (check.UsageError, check.GitError, OSError, yaml.YAMLError) as exc:
         sys.stderr.write("error: %s\n" % exc)
         return 2

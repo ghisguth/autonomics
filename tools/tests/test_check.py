@@ -935,6 +935,53 @@ class ReportOutputTest(unittest.TestCase):
         self.assertIn("check: GREEN", out.getvalue())
 
 
+SCOPE_BRIEF = ("# M9.1: x\n\n## Goal\nTouch: `not/this.py` (outside Scope)\n\n## Scope\n"
+               "Touch: `tools/check.py:93`, `tools/arg.py:1153-1173`, `docs/infra/LOCKS.md §2`, `Makefile`,\n"
+               "`src/api/`, `src/*.cs`, `make check`, `-v`, `noext`, `a b.py`, `README.md`, `Makefile`.\n"
+               "Do not touch: `AGENTS.md`, `.claude/`.\nReuse: `tools/helpers.py`.\n"
+               "Existing tests on this path: `tools/tests/test_x.py`.\n\n## Contracts\n`other/file.py`\n")
+
+
+class BriefScopeTest(unittest.TestCase):
+    def test_touch_tokens_are_cut_and_filtered_up_to_do_not_touch(self):
+        self.assertEqual(check.brief_scope(SCOPE_BRIEF),
+                         ["tools/check.py", "tools/arg.py", "docs/infra/LOCKS.md", "Makefile", "src/api/", "src/*.cs",
+                          "README.md"])
+
+    def test_several_touch_lines_and_the_ends_of_the_section(self):
+        text = ("## Scope\n- Touch: `a/x.py`\n- Existing tests: `t/y.py`\nTouch: `b/z.ts`\n## Next\n"
+                "Touch: `c/w.py`\n")
+        self.assertEqual(check.brief_scope(text), ["a/x.py", "b/z.ts"])
+
+    def test_a_brief_without_scope_or_touch_has_an_empty_scope(self):
+        self.assertEqual(check.brief_scope("# M9.1\nTouch: `a/x.py`\n"), [])
+        self.assertEqual(check.brief_scope("## Scope\nReuse: `a/x.py`\n"), [])
+        self.assertEqual(check.brief_scope(""), [])
+
+    def test_patterns_cover_files_directories_and_globs(self):
+        self.assertTrue(check.scope_covers("src/api/", "src/api/types.ts"))
+        self.assertFalse(check.scope_covers("src/api/", "src/apix/types.ts"))
+        self.assertTrue(check.scope_covers("src/*.cs", "src/A.cs"))
+        self.assertTrue(check.scope_covers("tools/arg.py", "tools/arg.py"))
+        self.assertFalse(check.scope_covers("tools/arg.py", "tools/arg.pyc"))
+        self.assertTrue(check.patterns_overlap("src/", "src/*.cs"))
+        self.assertTrue(check.patterns_overlap("src/a.cs", "src/"))
+        self.assertFalse(check.patterns_overlap("src/a.cs", "src/b.cs"))
+
+    def test_implicit_shared_files_soft_docs_and_manifests(self):
+        for token in ("Makefile", "AGENTS.md", "Directory.Packages.props", "Autonomics.slnx", "wireContract.json",
+                      "src/Autonomics/ClientApp/src/api/wireContract.json", "api/types.ts",
+                      "src/Autonomics/ClientApp/src/api/types.ts", "src/Autonomics/ClientApp/src/api/"):
+            self.assertTrue(check.is_shared(token), token)
+        for token in ("tools/Makefile", "src/types.ts", "docs/AGENTS.md.bak", "tools/arg.py"):
+            self.assertFalse(check.is_shared(token), token)
+        self.assertTrue(check.is_soft("docs/architecture/DATA-MODEL.md"))
+        self.assertFalse(check.is_soft("docs/infra/DATA.md"))
+        self.assertEqual([t for t in ("package.json", "src/Autonomics/ClientApp/package-lock.json", "pyproject.toml",
+                                      "package.jsonx", "tools/arg.py") if check.is_manifest(t)],
+                         ["package.json", "src/Autonomics/ClientApp/package-lock.json", "pyproject.toml"])
+
+
 class ResourceLockTest(unittest.TestCase):
     def test_tests_is_a_lock_resource(self):
         with tempfile.TemporaryDirectory() as root:

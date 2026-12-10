@@ -23,6 +23,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server mock-garmin locks
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
+.PHONY: land set-cap
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
@@ -157,9 +158,17 @@ start-task: ## Start a task or fix group: checks, in-progress, commit brief + re
 ##  ID=M1.4  (a fix group: ID=M1.7,M1.8)
 	@$(PYTHON) tools/arg.py start '$(ID)'
 
+land: ## Land a lane (caps.lanes 2): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND, fast-forward main
+##  ID=M1.4
+	@$(PYTHON) tools/arg.py land '$(ID)'
+
 end-task: ## Finish a task or fix group: markers, stamp, report, lint the workflow files, done, commit
 ##  ID=M1.4
 	@$(PYTHON) tools/arg.py end '$(ID)'
+
+set-cap: ## Change a registry cap and commit it (workflow: caps.<name> <old> -> <new>)
+##  LANES=1|2  or  CAP=batchTasks VALUE=6
+	@$(PYTHON) tools/arg.py cap $(if $(LANES),lanes '$(LANES)','$(CAP)' '$(VALUE)')
 
 start-batch: ## Open a batch from the last review's proposal, or from IDS
 ##  IDS=M1.1,M1.2

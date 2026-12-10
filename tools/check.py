@@ -25,6 +25,7 @@ import argparse
 import ast
 import contextlib
 import difflib
+import fnmatch
 import hashlib
 import json
 import os
@@ -91,6 +92,17 @@ VERBATIM = ("docs/ideas/",)  # the user's own documents, kept word for word: no 
 URL = re.compile(r"https?://\S+")
 REF_LINK = re.compile(r"\[([^\]\n]+)\]\[([^\]\n]*)\]")
 CODE_SPAN = re.compile(r"`([^`]*)`")
+SCOPE_HEAD = re.compile(r"^## Scope\b.*$", re.MULTILINE)
+SCOPE_TOUCH = re.compile(r"^\s*(?:[-*]\s+)?Touch:", re.MULTILINE)
+SCOPE_END = re.compile(r"^\s*(?:[-*]\s+)?(?:Do not touch:|Reuse:|Existing tests)|^## ", re.MULTILINE)
+SCOPE_SECTION = re.compile(r"\s*§.*$")
+SCOPE_LINES = re.compile(r":\d+(?:-\d+)?$")
+FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]+$")
+SHARED_FILES = (PACKAGES, SOLUTION, "Makefile", "AGENTS.md", CLIENT + "/src/api/wireContract.json",
+                CLIENT + "/src/api/types.ts")  # in every lane's scope: two lanes never change them at once
+SHARED_TAILS = ("wireContract.json", "api/types.ts")  # how a brief may name the last two of them
+MANIFESTS = ("package.json", "package-lock.json", "pyproject.toml")  # .venv and node_modules are symlinked into lanes
+SOFT_SCOPE = "docs/architecture/*.md"  # two lanes may both touch these: an overlap is only an INFO note
 MAKE_IN_SPAN = re.compile(r"\bmake ([a-z][a-z0-9-]*)")
 MAKE_IN_FENCE = re.compile(r"^\s*(?:\$\s*)?make ([a-z][a-z0-9-]*)")
 MAKE_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_-]*)\s*:(?!=)")
@@ -448,6 +460,58 @@ def is_code(path):
     if is_inert(path):
         return False
     return not path.endswith(".md") or path.startswith(HARNESS_DIRS)
+
+
+def brief_scope(text):
+    """The paths a brief's `## Scope` names on its Touch: line(s), in order, without duplicates: backticked tokens
+    up to Do not touch: / Reuse: / Existing tests: / the next heading, with a § section or :line suffix cut; a token is
+    a path when it has no whitespace, does not start with -, and holds a / or a file extension or is Makefile (a
+    trailing / is a directory, * a glob)."""
+    head = SCOPE_HEAD.search(text)
+    if not head:
+        return []
+    section = text[head.end():]
+    end = re.search(r"^## ", section, re.MULTILINE)
+    section = section[:end.start()] if end else section
+    found = []
+    for touch in SCOPE_TOUCH.finditer(section):
+        stop = SCOPE_END.search(section, touch.end())
+        for span in CODE_SPAN.findall(section[touch.end():stop.start() if stop else len(section)]):
+            token = SCOPE_LINES.sub("", SCOPE_SECTION.sub("", span.strip()))
+            if (token and not re.search(r"\s", token) and not token.startswith("-") and token not in found
+                    and ("/" in token or FILE_EXTENSION.search(token) or token == "Makefile")):
+                found.append(token)
+    return found
+
+
+def scope_covers(pattern, path):
+    """True when a Scope token covers a path: a directory (trailing /) by prefix, a glob by fnmatch, else equality."""
+    if pattern.endswith("/"):
+        return path.startswith(pattern) or path + "/" == pattern
+    if any(c in pattern for c in "*?["):
+        return fnmatch.fnmatchcase(path, pattern)
+    return path == pattern
+
+
+def patterns_overlap(first, second):
+    """True when two Scope tokens may name the same file."""
+    return scope_covers(first, second) or scope_covers(second, first)
+
+
+def is_shared(token):
+    """True when a Scope token or a path names an implicitly shared file (in every lane's scope)."""
+    return (any(scope_covers(token, shared) for shared in SHARED_FILES)
+            or any(token == tail or token.endswith("/" + tail) for tail in SHARED_TAILS))
+
+
+def is_soft(token):
+    """True for a docs/architecture/*.md token: two lanes touching it is an INFO note, not an overlap."""
+    return fnmatch.fnmatchcase(token, SOFT_SCOPE)
+
+
+def is_manifest(token):
+    """True for a dependency manifest (lanes symlink .venv and node_modules, so a manifest change runs alone)."""
+    return os.path.basename(token.rstrip("/")) in MANIFESTS
 
 
 def dirty_paths(repo):
