@@ -49,12 +49,14 @@ isolation): a lane is the worktree `tools/arg.py` makes.
                       make deploy-prod (user's go-ahead; needs check-batch.pass)
 ```
 
-### Two lanes (`caps.lanes` 2)
-`caps.lanes` is how many tasks may be in flight (decision 27). It is `1` unless the user runs `make set-cap LANES=2`
-(back with `make set-cap LANES=1`), with no task in progress. At `2`:
+### Lanes (`caps.lanes` 2 or 3)
+`caps.lanes` is how many tasks may be in flight (decisions 27 and 29): `1`, `2` or `3`, set by the user with
+`make set-cap LANES=2` or `LANES=3` (back with `make set-cap LANES=1`). Raising it is allowed with a task in progress;
+lowering it below the units in progress is refused. Above `1`:
 - `make start-task ID=<ID>` (on main) makes the lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` on branch
-  `lane/<ID>` with its own BASE, and prints `LANE=` and `R=`. It refuses a unit whose Scope overlaps the one in progress
-  (or names a manifest); the orchestrator then runs one lane until the other ends.
+  `lane/<ID>` with its own BASE, and prints `LANE=` and `R=`. It refuses a unit whose Scope overlaps any unit in
+  progress (or names a manifest); the orchestrator then tries the next ready unit and retries the refused one when a
+  lane frees.
 - The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
   `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there.
 - Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
@@ -83,8 +85,8 @@ sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`
 | `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
 | `make start-batch [IDS=M1.1,M1.2]` | open a batch (from the approved review proposal, or the given ids) |
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
-| `make land ID=…` | `caps.lanes` 2: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
-| `make set-cap LANES=1\|2` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
+| `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
+| `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
@@ -106,7 +108,7 @@ sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`
 ## 6. Session hygiene
 - Opus where the input is small (briefs, diffs, reviews); Sonnet for long implementation. The committed file is the
   cache: a cold session reading a brief is cheaper than a warm one carrying a transcript.
-- One writer per tree: main, and at `caps.lanes` 2 each lane worktree; a second agent in a tree only for read-only
+- One writer per tree: main, and above `caps.lanes` 1 each lane worktree; a second agent in a tree only for read-only
   work. Main alone writes the registry and lands, gates and ends tasks, one at a time.
 - Nothing polls: long commands run in the background and the harness wakes the session.
 - On a diagnostic turn: "explain first, change nothing — including reverting — until I say so".

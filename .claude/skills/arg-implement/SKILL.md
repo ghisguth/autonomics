@@ -36,7 +36,7 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
   and `R=`). It refuses a dirty tree (stop: someone else's work is in the tree; workflow files under `docs/features/`
   do not count), checks the brief and the dependencies, marks the task in-progress and commits the brief with the
   registry. At `caps.lanes` 1 it records the new HEAD as BASE, clears the previous task's markers and prints the run
-  dir as its `R=` line (`docs/features/runs/<ID>`). At `caps.lanes` 2 it makes the lane worktree
+  dir as its `R=` line (`docs/features/runs/<ID>`). At `caps.lanes` 2 or 3 it makes the lane worktree
   `/tmp/autonomics/<checkout>/lanes/<ID>` on branch `lane/<ID>` with its own BASE and prints `LANE=` and `R=`
   (absolute). Use them as `$LANE` and `$R`; a `LANE=` line, given or printed, puts you in **lane mode** (section 0a).
 - `.venv/bin/python` must exist (`make bootstrap` otherwise). Never run bare `python3` for the tools.

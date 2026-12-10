@@ -78,6 +78,15 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     `make next` and `batch-add --next` already do. The rows are M4.7 and M4.9 (M3 exit, `milestone-exit`) in B001, then
     M4.10–M4.12 (L1–L3, backlog for B002), then a pilot whose task pair is chosen by rule.
 
+## Three lanes (2026-12-10)
+29. **Up to three lanes** (user, 2026-12-10). `caps.lanes` takes `1`, `2` or `3`, superseding the two-lane limit of
+    #27; everything else in #27 holds: one writer per tree, main alone lands, gates and ends tasks one at a time, and
+    `make check-task` queues on the `tests` lock. The Scope overlap rule holds pairwise across every running lane, and
+    `make order` fills a step with up to three tasks whose Scopes are disjoint. The cap may be raised with a task in
+    progress (a task started at `1` finishes in main; no lane lands while main has its uncommitted work); lowering it
+    below the units in progress is refused. OMP may run lanes too (`.omp/config.yml`). The B002 pilot rule of #27 is
+    no longer a precondition for lanes in B001.
+
 ## Analyzer suppressions and brief amendments (2026-12-09, arg-process)
 28. **Mechanical ban on new C# analyzer suppressions (`cs-suppressions`), plus mid-batch brief amendments** (user,
     2026-12-09). M2.3, M2.5 and M2.6 each extended a `CA1034 = none` section in `.editorconfig` (M2.5 and M2.6 only

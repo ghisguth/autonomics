@@ -99,7 +99,7 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
 - **Loop**: `arg-review` proposes a batch → the user approves → `make start-batch` → `/arg-orchestrate` runs each task:
   brief (`arg-brief`), `make start-task ID=…`, implement, falsifier until GO, `make check-task`, report,
   `make end-task ID=…` → `make check-batch` → `arg-review` → `make end-batch REVIEW=…`.
-- **Lanes**: up to `caps.lanes` tasks in flight (`1` unless the user runs `make set-cap LANES=2`). At 2,
+- **Lanes**: up to `caps.lanes` tasks in flight (1 to 3, set by the user with `make set-cap LANES=…`). Above 1,
   `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
   implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back
   `READY-TO-LAND <ID> <sha>`. Main alone writes the registry and, one unit at a time, runs `make land` (exit 3
