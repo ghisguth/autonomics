@@ -113,6 +113,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IGarminSession>();
 				services.RemoveAll<IGarminConnectClient>();
 				services.RemoveAll<IGarminRawStore>();
+				services.RemoveAll<ISyncRunStore>();
 				services.RemoveAll<ISyncService>();
 				services.RemoveAll<ThrottleService>();
 				services.RemoveAll<ReprocessService>();

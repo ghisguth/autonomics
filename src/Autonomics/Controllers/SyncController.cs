@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
 using Autonomics.Models;
 using Autonomics.Storage;
+using Autonomics.Sync;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,15 +22,18 @@ namespace Autonomics.Controllers;
 public sealed partial class SyncController : ControllerBase
 {
 	private readonly ISyncRunStore? _store;
+	private readonly ISyncService? _sync;
 	private readonly ILogger<SyncController> _logger;
 
 	/// <summary>Initializes a new instance of the <see cref="SyncController"/> class.</summary>
 	/// <param name="logger">The logger.</param>
 	/// <param name="store">The sync history, or <see langword="null"/> when no database is configured.</param>
-	public SyncController(ILogger<SyncController> logger, ISyncRunStore? store = null)
+	/// <param name="sync">The sync service, or <see langword="null"/> when no database is configured.</param>
+	public SyncController(ILogger<SyncController> logger, ISyncRunStore? store = null, ISyncService? sync = null)
 	{
 		_logger = logger;
 		_store = store;
+		_sync = sync;
 	}
 
 	/// <summary>The CronJob entry point (token-guarded by <c>ApiTokenMiddleware</c>).</summary>
@@ -47,6 +52,30 @@ public sealed partial class SyncController : ControllerBase
 
 		var run = await _store.AddStubRunAsync(SyncTrigger.Schedule, cancellationToken).ConfigureAwait(false);
 		return Accepted(run);
+	}
+
+	/// <summary>"Sync now": starts a manual run in the background.</summary>
+	/// <param name="cancellationToken">The request's token; it ends only this call, never the run.</param>
+	/// <returns><c>202</c> with the running run, <c>202</c> with the skipped run (not connected, or cooling down), <c>409</c> with the running run when one is already in progress, or <c>503</c> without a database.</returns>
+	[HttpPost("sync/garmin")]
+	[ProducesResponseType<SyncRunDto>(StatusCodes.Status202Accepted)]
+	[ProducesResponseType<SyncRunDto>(StatusCodes.Status409Conflict)]
+	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+	public async Task<IActionResult> StartAsync(CancellationToken cancellationToken)
+	{
+		if (_sync is null)
+		{
+			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+
+		var start = await _sync.StartAsync(SyncTrigger.Manual, cancellationToken).ConfigureAwait(false);
+		return start switch
+		{
+			SyncStarted started => Accepted(started.Run),
+			SyncAlreadyRunning running => Conflict(running.Run),
+			SyncSkipped skipped => Accepted(skipped.Run),
+			_ => throw new InvalidOperationException($"Unknown sync start result {start.GetType().Name}."),
+		};
 	}
 
 	/// <summary>Returns the most recent sync runs, newest first.</summary>
