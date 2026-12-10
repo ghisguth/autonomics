@@ -63,8 +63,15 @@ repository), asks the local API for the report's own `**Period:**` (`BASE_URL=`,
 - **Compared**: Executive Summary against `GET /api/summary`, Weekly Summary against `GET /api/weekly` (by week start),
   Run Workout Comparison against `GET /api/runs/comparisons` (by date across all groups; group, deltas and verdict
   as values of their own) and Strength Progression against `GET /api/strength` (by routine, session position and
-  exercise). Every other report section is printed as `not compared: <section> (<reason>)`: the daily tables wait for
-  M1.23 (`GET /api/wellness`, `GET /api/body`), the per-activity details have no read route.
+  exercise). The seven daily tables compare by date against `GET /api/wellness` (VO2 and Training Status, Training
+  Load, HRV and Recovery, Sleep, Cardiovascular, Energy) and `GET /api/body` (Smart Scale, Tape). A report date the API
+  lacks reads as all null (a dash row matches); a date only the API has is one `presence` line. A day with several
+  body readings compares the **last** one (greatest `measuredLocal`, then `seq`, ANALYTICS.md §2), and the scale table's
+  Fitness Age comes from `/api/wellness`. Two kinds parse the POC's own rounding: `recovery` (the POC prints Garmin's
+  minutes as hours, so the report value / 60 rounded to 0.1 is compared) and `acwr` (the POC rounds to 0.1 and prints
+  two decimals). A column with no API field prints as `not compared: <section> / <column> (<reason>)`, and every
+  other report section (the per-activity details) as `not compared: <section> (<reason>)`. A report with weights and
+  an API with no scale reading in the period is exit 2 (`make db-seed`, then `POST /api/reprocess`).
 - **Outcomes**: `match` (the API value rounded half away from zero to the report's precision, or truncated for a pace
   and a `0h 24m` duration, equals it) is not printed. `rounding`: the values are within half a report unit plus half
   an API unit. `explained`: a rule in `tools/poc_parity.yaml` covers it, and the line ends with `<kind>: <why>`.
