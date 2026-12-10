@@ -19,20 +19,22 @@ check levels, falsifier contract) with LetUsCook's checked-in registry, briefs, 
 
 | Role | Skill | Runs on | Reads | Writes | Never |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| Orchestrator | `arg-orchestrate` | main session | registry, hand-backs | fix rows and fix briefs | code, commits of its own |
+| Orchestrator | `arg-orchestrate` | main session, in the main checkout | registry, hand-backs | fix rows and fix briefs; lands lanes | code, commits of its own |
 | Architect | `arg-brief` | Opus subagent | the task row, the code | one brief | implements |
-| Implementer | `arg-implement` | Sonnet subagent | its brief + named files | code, tests, commits, report | reviews itself |
+| Implementer | `arg-implement` | Sonnet subagent, in its lane worktree at `caps.lanes` 2 | its brief + named files | code, tests, commits, report | reviews itself |
 | Falsifier | `arg-falsify` | Opus subagent, spawned and resumed by the implementer | brief, diff, claim | `falsifier.md` rounds | fixes, commits |
 | Reviewer | `arg-review` | Opus subagent at the batch end | the whole batch | review file, new rows | closes the batch |
 | Process owner | `arg-process` | the user's Opus session, plan mode | skills, checks | workflow changes | changes in the session of the failure |
 
 The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/agents/`) and Oh My Pi (`.omp/agents/`).
+No harness makes worktrees of its own (Claude Code `isolation="worktree"`, Antigravity `Workspace="branch"`, OMP
+isolation): a lane is the worktree `tools/arg.py` makes.
 
 ## 3. The loop
 ```
   arg-review proposal ──user approves──▶ make start-batch            (batch(<B>): opened)
         ▲                                       │
-        │                    ┌──── per task, strictly in order ─────────────────────────────┐
+        │                    ┌──── per task, in batch order ────────────────────────────────┐
         │                    │ arg-brief (T2 without a brief) → docs/features/briefs/<ID>.md │
         │                    │ make start-task ID=<ID>          (task(<ID>): started)       │
         │                    │ red test → implement → make check → commit                   │
@@ -47,6 +49,29 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
                       make deploy-prod (user's go-ahead; needs check-batch.pass)
 ```
 
+### Two lanes (`caps.lanes` 2)
+`caps.lanes` is how many tasks may be in flight (decision 27). It is `1` unless the user runs `make set-cap LANES=2`
+(back with `make set-cap LANES=1`), with no task in progress. At `2`:
+- `make start-task ID=<ID>` (on main) makes the lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` on branch
+  `lane/<ID>` with its own BASE, and prints `LANE=` and `R=`. It refuses a unit whose Scope overlaps the one in progress
+  (or names a manifest); the orchestrator then runs one lane until the other ends.
+- The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
+  `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there.
+- Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
+  re-stamps (patch-id unchanged, nothing new in the Scope) or exits `3` with `NEW ROUND` (one more falsifier round in
+  the lane, then land again); exit `1` (a conflict, a dirty tree, workflow files committed in the lane) stops that lane
+  for the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`: `make check-task`
+  (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red `make check-task` is
+  fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings go to
+  `runs/<ID>/lanes.log`.
+- Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
+
+**The B002 pilot** (this rule is for the `B002` pilot only; later batches may pair `T2 + T2`): `caps.lanes: 2` on
+Claude Code only. The pair is chosen by rule and recorded in `docs/features/batches/B002.md`: both `ready` and briefed,
+disjoint `Scope`, no implicitly shared file, one `T1` and one `T2`, no `process` kind. Measured: wall clock against the
+sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`), re-stamps against NEW ROUNDs,
+`make land` refusals, and `make check-batch`.
+
 ## 4. Commands
 | Command | Does |
 | :-- | :-- |
@@ -58,6 +83,8 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 | `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
 | `make start-batch [IDS=M1.1,M1.2]` | open a batch (from the approved review proposal, or the given ids) |
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
+| `make land ID=…` | `caps.lanes` 2: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
+| `make set-cap LANES=1\|2` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
@@ -78,6 +105,7 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 ## 6. Session hygiene
 - Opus where the input is small (briefs, diffs, reviews); Sonnet for long implementation. The committed file is the
   cache: a cold session reading a brief is cheaper than a warm one carrying a transcript.
-- One writer at a time in a checkout; a second agent only for read-only work.
+- One writer per tree: main, and at `caps.lanes` 2 each lane worktree; a second agent in a tree only for read-only
+  work. Main alone writes the registry and lands, gates and ends tasks, one at a time.
 - Nothing polls: long commands run in the background and the harness wakes the session.
 - On a diagnostic turn: "explain first, change nothing — including reverting — until I say so".

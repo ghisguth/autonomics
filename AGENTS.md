@@ -28,7 +28,7 @@ Load one skill, the most specific one; each names the others where they are need
 | `arg-brief` | Architect: write the one-page brief for ONE registry task |
 | `arg-implement` | Implement ONE task (or a fix group) from its brief, proven by the gates and the falsifier |
 | `arg-falsify` | Reviewer: CODE and TASK passes that try to break the implementer's claim |
-| `arg-orchestrate` | Run the open batch from the registry, one task at a time |
+| `arg-orchestrate` | Run the open batch: up to `caps.lanes` tasks, landed and gated one at a time on `main` |
 | `arg-review` | Batch boundary: review the batch, propose the next one, milestone verdict |
 | `arg-process` | Change the workflow itself (skills, checks, tiers, registry shape). Opus, plan mode |
 | `csharp-style` | Any C#: naming, analyzers, formatting, idioms, `.csproj` and central package rules |
@@ -58,16 +58,17 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
 - Small commits, subject `area: subject` with an area from
   `api spa models garmin analytics storage console seeder mock db deploy tools tests workflow build docs data chore`;
   registry commits are `task(<ID>): …` and `batch(<B>): …` (made by `tools/arg.py`). `make check` enforces it.
-- **Never amend, rebase, squash, reset or force anything; never push.** A fix to committed work is a new commit on top.
-  Stage with `git add <paths>`, never `-A` or `commit -a`.
+- **Never amend, squash, reset or force anything; never push; never `git rebase` by hand** — the only rebase is inside
+  `make land` on an unlanded lane branch. A fix to committed work is a new commit on top. Stage with `git add <paths>`,
+  never `-A` or `commit -a`.
 - **No personal data in git**: no e-mail addresses, tokens, passwords, home paths, real names or GPS traces. The Garmin
   e-mail lives in a k8s Secret (`make garmin-secret-upload`); the Garmin password is never stored anywhere. `data/` is
   gitignored; samples under `resources/samples/` are scrubbed. `make check` scans added lines.
 - **Never call the real Garmin API from development or tests**: use `tools/Autonomics.MockGarmin`. Never deploy to
   production (`production`) or touch its database without the user's go-ahead in this session.
-- Heavy shared work (deploys, end-to-end runs, `make check-batch`) goes through `tools/resource-lock.sh`; the make
-  targets already do. Never poll or `sleep` in a loop: run long commands once in the background and wait for the
-  completion notice.
+- Heavy shared work (deploys, end-to-end runs, `make check-batch`, `make check-task` on the `tests` lock) goes through
+  `tools/resource-lock.sh`; the make targets already do. Never poll or `sleep` in a loop: run long commands once in
+  the background and wait for the completion notice.
 - To look at an old commit use `git worktree add /tmp/autonomics/<checkout>/worktrees/<name> <rev>` and remove it
   after; never `git checkout <rev>` over work in this tree. A failure is "pre-existing" only if you reproduced it there.
 - macOS: BSD grep has no `-P` (a `-P` check always reports clean); the shell is zsh, which does not word-split
@@ -98,6 +99,12 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
 - **Loop**: `arg-review` proposes a batch → the user approves → `make start-batch` → `/arg-orchestrate` runs each task:
   brief (`arg-brief`), `make start-task ID=…`, implement, falsifier until GO, `make check-task`, report,
   `make end-task ID=…` → `make check-batch` → `arg-review` → `make end-batch REVIEW=…`.
+- **Lanes**: up to `caps.lanes` tasks in flight (`1` unless the user runs `make set-cap LANES=2`). At 2,
+  `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
+  implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back
+  `READY-TO-LAND <ID> <sha>`. Main alone writes the registry and, one unit at a time, runs `make land` (exit 3
+  `NEW ROUND`: one more falsifier round in the lane; exit 1: stop that lane and ask), `make check-task` and
+  `make end-task`. Scratch worktrees are per task (`worktrees/falsify-<ID>`). Runbook: `docs/features/README.md` §3.
 - **Tiers**: T0 prose docs/comments only (no code, nothing under `.agents/ .claude/ .omp/`, no config): no falsifier.
   T1 small fix or small mechanical harness edit: falsifier TASK pass. T2 spec items, workflow or invariant changes,
   multi-file logic: CODE + TASK passes. The tier is checked by the gates, never taken lower than given.
@@ -105,7 +112,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   (`tools/check.py stamp --task <ID>`), then runs `make check-task`. Production code changed after the stamp needs a
   new round. Re-checks resume the same falsifier (its verdict file `docs/features/runs/<ID>/falsifier.md` keeps every
   round), never a cold one. The stamp reads only the newest `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a
-  fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line.
+  fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line, never its sha: stamp only a fresh
+  round that names HEAD, so after a fix or a `NEW ROUND` an old GO is never stamped again.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
   `cancel`, `note`, `retitle`, `depends`, `batch-add`, `batch-remove`, and the make targets); each commits only its own
   files as `task(<ID>): …` or `batch(<B>): …`. The user's word on scope is the approval: carry it out with these
