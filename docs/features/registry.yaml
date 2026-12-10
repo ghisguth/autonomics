@@ -1816,7 +1816,7 @@ tasks:
   title: 'HR zone profiles can be corrected: insert before the oldest, replace a profile, then reprocess activities'
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'Holistic review 2026-12-10. SettingsStore.cs:79 accepts only a profile strictly after the newest (409 otherwise)
     and there is no update or delete route, so a first profile dated today leaves all earlier activities without zones
@@ -1825,4 +1825,5 @@ tasks:
     followed by an activities reprocess for the affected dates (or a prompt to run it); keep history visible in Settings.
     Wire and API.md change; SPA Settings form gets edit; db-sync/seed round trip still holds (M1.19). [2026-12-10 blocked]
     Brief has 5 decisions: POST at any free date; SPA or server runs the reprocess; db-seed keeps refusing a stale profile
-    file; delete out of scope (replace = UPDATE keeping id); split the SPA edit form into its own T2 row'
+    file; delete out of scope (replace = UPDATE keeping id); split the SPA edit form into its own T2 row [2026-12-10 ready]
+    user answered all 5 decisions on 2026-12-10 (all as recommended)'
