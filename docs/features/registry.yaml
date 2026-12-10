@@ -1752,7 +1752,7 @@ tasks:
   tier: T2
   kind: infra
   status: ready
-  depends_on: []
+  depends_on: [M0.24]
   notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
     a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
     holds data the archive cannot rebuild. Decision for the user before the brief: the target (the Mac over rsync/ssh,
@@ -1765,7 +1765,7 @@ tasks:
     what it copied and pruned. Trap: the dumps are root-owned with mode 600 (see the db-backup output), so a plain scp
     as the ssh user cannot read them; the brief picks sudo over ssh or a kubectl cp from a temporary pod that mounts the
     backup hostPath (the db-restore pattern). The M0.10 drill and BACKUP-RESTORE.md gain a restore-from-the-Mac-copy line.
-    No personal paths or host names beyond autonomics.example in git.'
+    No personal paths or host names beyond autonomics.example in git. [2026-12-10 depends] added M0.24; removed -'
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
