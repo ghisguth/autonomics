@@ -1258,3 +1258,15 @@ tasks:
     the tree dirty for a gate. Fix: filter inert paths in tree_snapshot (or snapshot_findings); red test: an untracked
     and a committed brief between the two snapshots give no finding, a source file still does.'
   batch: B001
+- id: M4.8
+  milestone: M4
+  title: Sync metrics, Grafana dashboard and alerts (moved from M3.5)
+  tier: T2
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'User 2026-12-09: alerts go to the deep backlog; observability stays as for LetUsCook (OTLP to the shared observability
+    stack: Grafana, Prometheus, Loki, Tempo; no Alertmanager, no alert rules, no dashboard provisioning). Findings for
+    when it is picked up: the M3.5 notes (fd015ec): instruments on the Autonomics meter, options A (Grafana-managed alerts
+    and dashboard configmaps) vs B (Prometheus rule_files plus a new Alertmanager), a notification channel, backup-age
+    signal from the app or the backup job.'
