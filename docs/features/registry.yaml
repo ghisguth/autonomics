@@ -1616,7 +1616,7 @@ tasks:
   title: mock-clean deletes projected mock activities first (FK 23503); blob-seed keeps sync blobs; mock-clean BASE_URL
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'From external review of M2.16, checked against code 2026-12-10. (1) activities.activity_id REFERENCES garmin_activity_raw
     without ON DELETE CASCADE (20261209000300_activities.sql:7) and the sync re-projects what it stores, so MockCleanCommand''s
@@ -1639,6 +1639,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T11:21-08:00
   brief: docs/features/briefs/M2.18.md
+  doneAt: 2026-12-10T11:32-08:00
+  report: docs/features/reports/M2.18.md
+  commits: [23f08a17, '59403395', c98cf210]
+  falsifierGoSha: c98cf210
 - id: M2.19
   milestone: M2
   title: First sync on an empty sync_runs list refreshes the pages; make dev-server starts MockGarmin without a cold-build
