@@ -26,7 +26,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | Method | Route | Status | Purpose |
 | :-- | :-- | :-- | :-- |
 | GET | `/api/status` | exists | app name, version, environment, UTC time, database reachability (`StatusResponse`) |
-| POST | `/api/internal/sync/garmin` | exists (stub) | CronJob entry: today logs and records a `sync_runs` row with status `stub`; M2: runs the sync, `202` with the run id; when Garmin auth is not `Connected` it answers `202 { status: "skipped_auth_expired" }` and records a `skipped` run, so expired tokens never fail the CronJob Jobs; `401` stays for a missing or wrong internal token |
+| POST | `/api/internal/sync/garmin` | exists | CronJob entry (`trigger = schedule`): starts the real sync in the background and answers at once. `202` with the `SyncRunDto` for every outcome: the new `running` run, the already `running` run (no new row), or the `skipped` run when auth is not `Connected` or the cool-down holds (the auth state stays in `sync_runs.auth_status`, not on the wire), so an expired login never fails a CronJob Job; `401` (empty body) for a missing or wrong internal token, or an unset one in Production; `503` without a database |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`) |
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
 

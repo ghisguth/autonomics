@@ -319,5 +319,8 @@ from the JWT `exp` and classify SSO replies by `responseStatus.type` whatever th
 
 No code names a Garmin host: `Garmin:BaseUrls:{Sso,DiAuth,ConnectApi}` has no default. Development
 (`appsettings.Development.json`) and the local deployment (`deployment-local.yaml`) point all three at the mock; the
-real hosts live only in `appsettings.Production.json`. The app refuses to start when an origin is missing, or when a
+real hosts live only in `appsettings.Production.json`. The mock runs in the local cluster as Service
+`mock-garmin` (port 80, local manifests only); `deployment-local.yaml` also sets `Sync__RequestDelay` to 20 ms so a
+60-day window stays under a minute. Mock writes are tagged `source = 'mock'` and removed by `make mock-clean`
+(DATA.md). The app refuses to start when an origin is missing, or when a
 `garmin.com` host is configured outside Production or on `CLUSTER=rancher-desktop`.

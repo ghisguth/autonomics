@@ -63,6 +63,7 @@
 - `make mock-clean` — local only (no `TARGET=prod`): deletes the `mock` rows of the three raw tables, `sync_runs` and
   `activity_fit_blobs` (a before/after table per table; `DRY_RUN=1` counts only), then calls `POST /api/reprocess` on
   the local deployment to rebuild the projections. Archive and real `sync` rows are never touched.
+  Every local `make deploy` (its sync proof) and every local CronJob tick writes mock rows; run it to clear them.
 - `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
   The same source-file filter applies, so `settings/` is never copied to the POC folder (it counts as skipped);
   nothing is deleted. A JSON file whose parsed content equals the destination's is
