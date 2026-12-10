@@ -932,6 +932,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-09T17:45-08:00
   brief: docs/features/briefs/M1.20.md
+  rejections: {tests: 1}
 - id: M1.21
   milestone: M1
   title: 'Wellness and body read APIs: GET /api/wellness, GET /api/body, VO2 max trend phases'
