@@ -1169,7 +1169,7 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M1.23]
   notes: External review of M1.23 (2026-12-10). Scale gate already matches the POC (weight, fitness age or lean); setup
-    shortcut moot.
+    shortcut moot. [2026-12-09 depends] added M1.23; removed -
   batch: B001
