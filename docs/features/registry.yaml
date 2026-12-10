@@ -2023,7 +2023,9 @@ tasks:
     in a sr-only div. (4) Daily tables on mobile: sticky first (date) column. Proof: vitest for the header and range panel;
     a check at 375 that scrollWidth == clientWidth on every route and scrollHeight stays within main + footer (Playwright
     in WebKit is fine as a one-off evidence script; M3.6 baselines follow later). Answers the user''s Q1, Q3 and the ''header
-    takes too much space'' note.'
+    takes too much space'' note. [2026-12-10 note] Correction to item (2) above, verified by the brief writer and the
+    architect at 375 px on prod: the sideways scroll comes from the same sr-only tables as item (3), not a missing min-w-0.
+    Wrapping them in a sr-only div brings /wellness?family=load from 542 to 375. The brief (ec89559) is authoritative.'
   batch: B001
   startedAt: 2026-12-10T10:28-08:00
   brief: docs/features/briefs/M1.37.md
