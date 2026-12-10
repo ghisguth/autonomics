@@ -1,0 +1,106 @@
+11:36:52 tests: Autonomics:check-task holds the lock (waited 0 min)
+BASE: f5e4f660602dd7c99d2d6b1161a7ad0566f4659f (arg/base marker)
+> ruff: ruff check .
+ruff               ok         0  0.1s
+> ruff-strict: ruff check --config tools/ruff-strict.toml on the changed .py files
+ruff-strict        ok         0  0.0s
+> noqa: scanning added lines for noqa comments
+noqa               ok         0  0.0s
+> arg-allow: scanning added lines for arg-allow comments
+arg-allow          ok         0  0.0s
+> alias: parsing changed tools for one-name aliases
+alias              ok         0  0.0s
+> test-only: looking for new names that only tests use
+test-only          ok         0  0.0s
+> dup-func: comparing new or changed functions with every tool function
+dup-func           ok         0  0.0s
+> getattr-default: parsing changed tools for getattr with a default
+getattr-default    ok         0  0.0s
+> markdown: scanning added lines of changed .md files
+markdown           ok         0  0.0s
+> history: git log BASE..HEAD: subjects and merges
+history            ok         0  0.0s
+> paths: scanning added lines for personal data
+paths              ok         0  0.0s
+email              ok         0  0.0s
+redact             ok         0  0.0s
+> samples: every file under resources/samples/ against the personal-data rules
+samples            ok         0  0.2s
+> agents-size: size of AGENTS.md against the rule loaders' limit
+agents-size        ok         0  0.0s
+> registry: tools/arg.py check
+registry           ok         0  0.2s
+> make-targets: make targets named in Markdown against the Makefile
+make-targets       ok         0  0.0s
+> dotnet-build: dotnet build Autonomics.slnx (warnings are errors)
+dotnet-build       INFO       1  0.0s
+  info: skipped: no C# or build file changed since BASE
+> cs-format: dotnet format whitespace on the changed .cs files
+cs-format          ok         0  0.0s
+> solution: solution membership and central package rules
+solution           ok         0  0.0s
+> cs-suppressions: scanning added C# and .editorconfig changes for analyzer suppressions
+cs-suppressions    ok         0  0.0s
+> spa-types: npm run typecheck, lint and ispretty in ClientApp
+spa-types          ok         0  5.3s
+spa-lint           ok         0  0.0s
+spa-format         ok         0  0.0s
+> cs-format-full: dotnet format Autonomics.slnx --verify-no-changes
+cs-format-full     INFO       1  24.0s
+  info: passed
+> tests-cs: make test (C# unit and component tests)
+tests-cs           INFO       3  42.9s
+  info: Test run summary: Passed!
+  info: total: 1420
+  info: succeeded: 1420
+> tests-py: python -m unittest discover -s tools/tests
+tests-py           INFO       1  83.7s
+  info: 393 tests
+> tests-client: vitest run
+tests-client       INFO       2  9.2s
+  info: Test Files  53 passed (53)
+  info: Tests  530 passed (530)
+> tree-unchanged: git status and file hashes against the start of the tests
+tree-unchanged     ok         0  0.0s
+> tests-fail-at-base: new Python tests against a BASE worktree
+tests-fail-at-base INFO       2  0.0s
+  info: no new Python tests
+  info: C# new-tests-fail-at-base is not implemented yet (task M3.1)
+> tests-changed: code changes against test changes
+tests-changed      ok         0  0.0s
+note: wrote <repo>/.git/arg/check-task.pass
+
+check              status count  time
+ruff               ok         0  0.1s
+ruff-strict        ok         0  0.0s
+noqa               ok         0  0.0s
+arg-allow          ok         0  0.0s
+alias              ok         0  0.0s
+test-only          ok         0  0.0s
+dup-func           ok         0  0.0s
+getattr-default    ok         0  0.0s
+markdown           ok         0  0.0s
+history            ok         0  0.0s
+paths              ok         0  0.0s
+email              ok         0  0.0s
+redact             ok         0  0.0s
+samples            ok         0  0.2s
+agents-size        ok         0  0.0s
+registry           ok         0  0.2s
+make-targets       ok         0  0.0s
+dotnet-build       INFO       1  0.0s
+cs-format          ok         0  0.0s
+solution           ok         0  0.0s
+cs-suppressions    ok         0  0.0s
+spa-types          ok         0  5.3s
+spa-lint           ok         0  0.0s
+spa-format         ok         0  0.0s
+cs-format-full     INFO       1  24.0s
+tests-cs           INFO       3  42.9s
+tests-py           INFO       1  83.7s
+tests-client       INFO       2  9.2s
+tree-unchanged     ok         0  0.0s
+tests-fail-at-base INFO       2  0.0s
+tests-changed      ok         0  0.0s
+check: GREEN
+11:39:37 tests: Autonomics:check-task: command exited 0

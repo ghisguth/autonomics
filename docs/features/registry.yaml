@@ -1649,7 +1649,7 @@ tasks:
     timeout
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: From external review of M2.8, checked against code 2026-12-10. (1) StatusBar returns early while the runs list
     is empty, so previous stays undefined; when the first run (a fast one, never seen running) appears, shouldInvalidateSyncResources(undefined,
@@ -1662,6 +1662,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T11:32-08:00
   brief: docs/features/briefs/M2.19.md
+  doneAt: 2026-12-10T11:40-08:00
+  report: docs/features/reports/M2.19.md
+  commits: [ba19dde6, f6917da4, 2958f410]
+  falsifierGoSha: 2958f410
 - id: M1.28
   milestone: M1
   title: 'Mobile shell: at 375 px the nav tabs shrink to 0 px and the page scrolls sideways (range picker on one row)'
