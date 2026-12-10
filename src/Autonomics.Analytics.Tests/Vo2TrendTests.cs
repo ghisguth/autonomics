@@ -117,7 +117,7 @@ public sealed class Vo2TrendTests
 	}
 
 	[Fact]
-	public void CalculateShouldAbsorbAFourDayPhaseIntoItsLeftNeighbourOnATie()
+	public void CalculateShouldAbsorbAThreeDayPhaseIntoItsLeftNeighbourOnATie()
 	{
 		// Arrange: before absorption the series splits plateau 0-6, decline 7-13, plateau 14-16 (3 days), improvement 17-23.
 		var readings = GoldenBInput.Select((v, i) => new Vo2Reading { Date = Start.AddDays(i), Vo2Max = (decimal)v, StressAvg = 30m + i }).ToList();
@@ -141,6 +141,50 @@ public sealed class Vo2TrendTests
 		((double)result.Phases[1].StressAvg!.Value).ShouldBe(41.5, Tolerance);
 		((double)result.Phases[2].EndMean).ShouldBe(50.395833333333336, Tolerance);
 		result.Phases[2].LoadAerobicHighAvg.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldAbsorbAFourDayPhaseIntoItsLeftNeighbourOnATie()
+	{
+		// Arrange: before absorption the series splits plateau 0-7, improvement 8-16, plateau 17-20 (4 days), decline 21-29; the neighbours are 9 days each.
+		double[] values = [49.5, 50.5, 50.0, 50.0, 49.5, 50.5, 49.5, 49.5, 50.0, 50.5, 51.5, 50.5, 51.5, 51.5, 51.5, 51.0, 51.0, 50.0, 50.5, 50.0, 50.5, 50.0, 50.0, 49.0, 48.0, 47.5, 47.0, 46.0, 46.0, 47.0];
+		var readings = values.Select((v, i) => new Vo2Reading { Date = Start.AddDays(i), Vo2Max = (decimal)v }).ToList();
+
+		// Act
+		var phases = Vo2Trend.Calculate(readings)!.Phases;
+
+		// Assert
+		phases.Select(p => (p.Kind, p.Start, p.End)).ToList().ShouldBe(
+		[
+			(Vo2PhaseKind.Plateau, Start, Start.AddDays(7)),
+			(Vo2PhaseKind.Improvement, Start.AddDays(8), Start.AddDays(20)),
+			(Vo2PhaseKind.Decline, Start.AddDays(21), Start.AddDays(29)),
+		]);
+		((double)phases[1].StartMean).ShouldBe(49.888888888888886, Tolerance);
+		((double)phases[1].EndMean).ShouldBe(50.42857142857143, Tolerance);
+		((double)phases[2].StartMean).ShouldBe(50.40909090909091, Tolerance);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepAFiveDayPhaseBetweenUnequalNeighbours()
+	{
+		// Arrange: plateau 0-5, improvement 6-16, plateau 17-21 (5 days, not absorbed), decline 22-29.
+		double[] values = [50.0, 50.5, 50.5, 49.5, 50.0, 49.5, 50.5, 50.5, 51.5, 51.0, 52.0, 52.0, 52.0, 52.0, 52.5, 52.0, 51.5, 51.0, 50.5, 51.5, 50.5, 51.0, 50.0, 49.0, 48.0, 48.0, 47.0, 46.5, 45.5, 46.0];
+		var readings = values.Select((v, i) => new Vo2Reading { Date = Start.AddDays(i), Vo2Max = (decimal)v }).ToList();
+
+		// Act
+		var phases = Vo2Trend.Calculate(readings)!.Phases;
+
+		// Assert
+		phases.Select(p => (p.Kind, p.Start, p.End)).ToList().ShouldBe(
+		[
+			(Vo2PhaseKind.Plateau, Start, Start.AddDays(5)),
+			(Vo2PhaseKind.Improvement, Start.AddDays(6), Start.AddDays(16)),
+			(Vo2PhaseKind.Plateau, Start.AddDays(17), Start.AddDays(21)),
+			(Vo2PhaseKind.Decline, Start.AddDays(22), Start.AddDays(29)),
+		]);
+		((double)phases[2].StartMean).ShouldBe(51.02777777777778, Tolerance);
+		((double)phases[3].EndMean).ShouldBe(50.05357142857143, Tolerance);
 	}
 
 	[Theory]
