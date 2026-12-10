@@ -826,7 +826,8 @@ tasks:
     every run succeeded or next tick recovered with no day lost; ~9 days in progress, so last task of its batch or its
     own batch [2026-12-10 depends] added M2.20, M2.21; removed - [2026-12-10 ready] user answered 2026-12-10: expiry SQL
     by user, deps M2.20/M2.21, pass rule, first task after M0.11 then block for the week [2026-12-10 depends] added M0.11;
-    removed -'
+    removed - [2026-12-10 note] User 2026-12-10: M1.49 (short-sleep throttle signal) is the first task of the next batch;
+    M2.11 follows it.'
 - id: M3.1
   milestone: M3
   title: Strictness profile full and C# new-tests-fail-at-base
