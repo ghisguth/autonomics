@@ -63,12 +63,24 @@ trends use all of them.
 - **Key**: `(kind, measured_local, seq)` with `measured_local` the timestamp *as written* (no conversion).
   Within one file, rows equal in every cell collapse into one; different readings that share a second are all kept,
   numbered `seq` 0, 1, ... in file order.
-- **Overlapping uploads** (`BodyMeasurementProjector`, `Version = 1`): exports usually hold the whole history, so files
-  overlap. Per kind, each file has a *span* (its first to its last reading). The newest file (by `uploaded_at`, then
-  `id`) whose span covers a reading decides it: present there, the reading is projected with that file's values and
-  `upload_id` (the whole row, no cell merge, so a newer `--` is a `null`); absent there, it is dropped (a reading
-  deleted in FitIndex disappears). A reading outside the span of every newer file comes from the newest older file that
-  covers it, so a partial export cannot delete older data. The raw CSVs always stay stored.
+- **Overlapping uploads** (`BodyMeasurementProjector`, `Version = 2`): exports usually hold the whole history, so files
+  overlap. Per kind, each file has a *span* (its first to its last reading). Files are ranked by their last reading,
+  later first, then by `sha256` (ordinal), greater first; `uploaded_at` and `id` depend on insertion order and take no
+  part, so the same stored files always give the same rows (API upload, db-seed after db-sync, a restore). The
+  highest-ranked file whose span covers a reading decides it: present there, the reading is projected with that file's
+  values and `upload_id` (the whole row, no cell merge, so a newer `--` is a `null`); absent there, it is dropped (a
+  reading deleted in FitIndex disappears). A reading outside the span of every higher-ranked file comes from the
+  highest-ranked older file that covers it, so a partial export cannot delete older data. The raw CSVs always stay
+  stored.
+  - *Consequence*: a file that ends later wins, whatever it was exported or inserted when. A deletion of the newest
+    reading, or any deletion exported before a newer weigh-in, is undone by an older export that still holds it, until
+    an export with a later reading arrives (it self-heals at the next normal export; equal last readings fall to the
+    hash, arbitrarily). A partial export of an older range no longer overrides a later-ending full export.
+  - *Spans*: the intervals of higher-ranked files are merged into disjoint closed intervals (merged only when they
+    overlap or touch at the same instant, never across a gap). `fitindex_uploads.first_reading_local` and
+    `last_reading_local` cache each file's span, so a projection reads and parses only the files whose span is not
+    inside one merged interval of the higher-ranked spans, plus any file whose span is still `NULL` (it is parsed once
+    and the columns are backfilled).
 - Output is sorted by (kind, `measured_local`, `seq`); `date` is the date part; the result is a pure function of the
   stored uploads.
 

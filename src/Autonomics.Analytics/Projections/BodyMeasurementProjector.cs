@@ -13,10 +13,11 @@ namespace Autonomics.Analytics.Projections;
 public static class BodyMeasurementProjector
 {
 	/// <summary>The projector version stored in <c>body_measurements.projector_version</c>.</summary>
-	public const int Version = 1;
+	public const int Version = 2;
 
 	/// <summary>
-	/// Projects the uploads. Per kind, the newest upload (by <c>uploaded_at</c>, then id) whose time span covers a reading decides it: the reading is
+	/// Projects the uploads. Per kind, the highest-ranked upload (the later last reading, then the greater sha256; never <c>uploaded_at</c> or the id, which
+	/// depend on insertion order) whose time span covers a reading decides it: the reading is
 	/// projected with that upload's values when the upload holds it and dropped when it does not; readings outside that span come from older uploads.
 	/// Within a file, rows equal in every cell collapse and different readings of one second get <see cref="BodyMeasurementRow.Seq"/> in file order.
 	/// </summary>
@@ -26,23 +27,22 @@ public static class BodyMeasurementProjector
 	{
 		ArgumentNullException.ThrowIfNull(uploads);
 		var rows = new List<BodyMeasurementRow>();
+		var all = uploads.ToList();
 		foreach (var kind in Enum.GetValues<FitIndexKind>())
 		{
-			var spans = new List<(DateTime First, DateTime Last)>();
-			foreach (var upload in uploads.Where(u => u.Kind == kind).OrderByDescending(u => u.UploadedAt).ThenByDescending(u => u.Id))
+			var covered = new FitIndexSpanSet();
+			var ranked = FitIndexSpanPlanner.Rank(all.Where(u => u.Kind == kind).Select(u => new FitIndexUploadSpan(u.Id, kind, u.Sha256, FitIndexSpan.Of(u.Readings))));
+			var byId = all.Where(u => u.Kind == kind).ToDictionary(u => u.Id);
+			foreach (var rank in ranked)
 			{
+				var upload = byId[rank.Id];
 				var readings = Collapse(upload.Readings);
-				if (readings.Count == 0)
-				{
-					continue;
-				}
-
 				var seqs = new Dictionary<DateTime, int>();
 				foreach (var reading in readings)
 				{
 					var seq = seqs.GetValueOrDefault(reading.MeasuredLocal);
 					seqs[reading.MeasuredLocal] = seq + 1;
-					if (!spans.Exists(s => s.First <= reading.MeasuredLocal && reading.MeasuredLocal <= s.Last))
+					if (!covered.Contains(reading.MeasuredLocal))
 					{
 						rows.Add(new BodyMeasurementRow(reading)
 						{
@@ -54,7 +54,7 @@ public static class BodyMeasurementProjector
 					}
 				}
 
-				spans.Add((readings.Min(r => r.MeasuredLocal), readings.Max(r => r.MeasuredLocal)));
+				covered.Add(rank.Span!.Value);
 			}
 		}
 

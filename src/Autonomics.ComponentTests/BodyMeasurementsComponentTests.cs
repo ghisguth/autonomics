@@ -79,7 +79,7 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		rows.Select(r => r.Date).ShouldBe([new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 2), new DateOnly(2026, 3, 3)]);
 		rows.Select(r => r.WeightKg).ShouldBe([82m, 81.5m, 80.0m, 79.5m]);
 		rows.Select(r => r.BodyFatPercent).ShouldBe([21.5m, null, 21.0m, 21.0m]);
-		rows.ShouldAllBe(r => r.Kind == "scale" && r.Seq == 0 && r.UploadId == upload.Id && r.ProjectorVersion == 1 && r.ProjectedAt == _time.GetUtcNow() && r.NeckCm == null);
+		rows.ShouldAllBe(r => r.Kind == "scale" && r.Seq == 0 && r.UploadId == upload.Id && r.ProjectorVersion == 2 && r.ProjectedAt == _time.GetUtcNow() && r.NeckCm == null);
 	}
 
 	[Fact]
@@ -163,16 +163,16 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		using var older = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R3, "80"), Scale(R2, "81"), Scale(R1, "82"))));
 		_time.Advance(TimeSpan.FromDays(1));
 
-		// Act: the newer full export lacks R2, which lies inside its span.
-		using var newer = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R3, "80.5"), Scale(R1, "82.5"))));
+		// Act: the newer full export lacks R2, which lies inside its span, and ends later (the rank is the last reading).
+		using var newer = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R3, "80.5"), Scale(R1, "82.5"))));
 
 		// Assert
 		newer.StatusCode.ShouldBe(HttpStatusCode.Created);
 		var newerJson = await ReadAsync(newer);
 		var newerId = newerJson["uploadId"]!.GetValue<long>();
-		newerJson["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(2);
+		newerJson["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(3);
 		var rows = await ReadRowsAsync(connection);
-		rows.Select(r => (r.MeasuredLocal, r.WeightKg, r.UploadId)).ShouldBe([(At(2026, 3, 1, 7, 10), 82.5m, newerId), (At(2026, 3, 2, 7, 5), 80.5m, newerId)]);
+		rows.Select(r => (r.MeasuredLocal, r.WeightKg, r.UploadId)).ShouldBe([(At(2026, 3, 1, 7, 10), 82.5m, newerId), (At(2026, 3, 2, 7, 5), 80.5m, newerId), (At(2026, 3, 3, 7, 15), 79m, newerId)]);
 		(await ReadUploadsAsync(connection)).Count.ShouldBe(2);
 	}
 
@@ -475,6 +475,83 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task TheSameStoredFilesShouldProjectTheSameRowsWhateverOrderTheyWereInsertedInAsync()
+	{
+		// Arrange: two exports with one uploaded_at, as the seeder writes them; B lacks R2 (deleted in FitIndex) and adds R4.
+		var a = Csv(ScaleHeader, Scale(R3, "80", "20.0"), Scale(R2, "81", "21.0"), Scale(R1, "82", "22.0"));
+		var b = Csv(ScaleHeader, Scale(R4, "79", "19.0"), Scale(R3, "80.5", "20.5"), Scale(R1, "82.5", "22.5"));
+		var first = await postgres.CreateDatabaseAsync();
+		var second = await postgres.CreateDatabaseAsync();
+		await InsertUploadAsync(first, "scale", a, Sha(a));
+		await InsertUploadAsync(first, "scale", b, Sha(b));
+		await InsertUploadAsync(second, "scale", b, Sha(b));
+		await InsertUploadAsync(second, "scale", a, Sha(a));
+
+		// Act
+		var firstRows = await ReprocessAndDescribeAsync(first, _time);
+		var secondRows = await ReprocessAndDescribeAsync(second, _time);
+
+		// Assert
+		secondRows.ShouldBe(firstRows);
+		firstRows.Count.ShouldBe(3);
+		firstRows.ShouldAllBe(row => row.Contains(Sha(b), StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task ReprocessBodyShouldBackfillTheSpanOfARowStoredWithoutOneAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		var csv = Csv(ScaleHeader, Scale(R3, "80"), Scale(R2, "81"), Scale(R1, "82"));
+		await InsertUploadAsync(connection, "scale", csv, Sha(csv));
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"body"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadSpansAsync(connection)).ShouldBe([(At(2026, 3, 1, 7, 10), At(2026, 3, 2, 7, 5))]);
+		(await ReadRowsAsync(connection)).Count.ShouldBe(3);
+	}
+
+	[Fact]
+	public async Task UploadShouldStoreTheSpanOfTheFileAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R1, "82"), Scale(R2, "81"))));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		(await ReadSpansAsync(connection)).ShouldBe([(At(2026, 3, 1, 7, 10), At(2026, 3, 3, 7, 15))]);
+	}
+
+	[Fact]
+	public async Task ReprocessBodyShouldSkipAFileWhoseStoredSpanANewerFileCoversAsync()
+	{
+		// Arrange: the older file's stored span lies inside the newer export's, so its (broken) text is never read.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await InsertUploadAsync(connection, "scale", "not a csv", "covered", At(2026, 3, 1, 18, 30), At(2026, 3, 2, 7, 5));
+		using var upload = await UploadAsync(client, Utf8WithBom(Csv(ScaleHeader, Scale(R4, "79"), Scale(R3, "80"), Scale(R2, "81"), Scale(R1, "82"))));
+
+		// Act
+		using var response = await PostAsync(client, """{"scope":"body"}""");
+
+		// Assert
+		upload.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(response))["bodyMeasurementRows"]!.GetValue<int>().ShouldBe(4);
+	}
+
+	[Fact]
 	public async Task UploadWithoutADatabaseShouldReturn503Async()
 	{
 		// Arrange
@@ -553,17 +630,62 @@ public sealed class BodyMeasurementsComponentTests(PostgresFixture postgres)
 		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 	}
 
-	private static async Task InsertUploadAsync(string connection, string kind, string csv, string sha)
+	private static async Task InsertUploadAsync(string connection, string kind, string csv, string sha, DateTime? first = null, DateTime? last = null)
 	{
 		var token = TestContext.Current.CancellationToken;
 		await using var source = new NpgsqlConnection(connection);
 		await source.OpenAsync(token);
-		await using var command = new NpgsqlCommand("INSERT INTO fitindex_uploads (kind, filename, raw_csv, sha256, uploaded_at) VALUES (@kind, 'x.csv', @csv, @sha, @at)", source);
+		await using var command = new NpgsqlCommand(
+			"INSERT INTO fitindex_uploads (kind, filename, raw_csv, sha256, uploaded_at, first_reading_local, last_reading_local) VALUES (@kind, 'x.csv', @csv, @sha, @at, @first, @last)",
+			source);
 		command.Parameters.AddWithValue("kind", kind);
 		command.Parameters.AddWithValue("csv", csv);
 		command.Parameters.AddWithValue("sha", sha);
 		command.Parameters.AddWithValue("at", new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
+		command.Parameters.Add(new NpgsqlParameter<DateTime?>("first", first) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Timestamp });
+		command.Parameters.Add(new NpgsqlParameter<DateTime?>("last", last) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Timestamp });
 		await command.ExecuteNonQueryAsync(token);
+	}
+
+	private static string Sha(string csv) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(csv)));
+
+	// Every projected row as text with the columns that depend on insertion order (projected_at, upload_id) replaced by the sha256 of its upload.
+	private static async Task<List<string>> ReprocessAndDescribeAsync(string connection, FakeTimeProvider time)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var factory = new AutonomicsWebApplicationFactory(connection, time);
+		using var client = CreateClient(factory);
+		using var response = await PostAsync(client, """{"scope":"body"}""");
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand(
+			"SELECT ((to_jsonb(b) - 'projected_at' - 'upload_id') || jsonb_build_object('sha256', u.sha256))::text FROM body_measurements b JOIN fitindex_uploads u ON u.id = b.upload_id ORDER BY b.kind, b.measured_local, b.seq",
+			source);
+		await using var reader = await command.ExecuteReaderAsync(token);
+		var rows = new List<string>();
+		while (await reader.ReadAsync(token))
+		{
+			rows.Add(await reader.GetFieldValueAsync<string>(0, token));
+		}
+
+		return rows;
+	}
+
+	private static async Task<List<(DateTime First, DateTime Last)>> ReadSpansAsync(string connection)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(token);
+		await using var command = new NpgsqlCommand("SELECT first_reading_local, last_reading_local FROM fitindex_uploads ORDER BY id", source);
+		await using var reader = await command.ExecuteReaderAsync(token);
+		var spans = new List<(DateTime, DateTime)>();
+		while (await reader.ReadAsync(token))
+		{
+			spans.Add((await reader.GetFieldValueAsync<DateTime>(0, token), await reader.GetFieldValueAsync<DateTime>(1, token)));
+		}
+
+		return spans;
 	}
 
 	private static async Task<string> HashRowsAsync(string connection)

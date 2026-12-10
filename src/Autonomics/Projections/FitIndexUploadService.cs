@@ -11,6 +11,10 @@ using Autonomics.Storage;
 
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
+using NpgsqlTypes;
+
 namespace Autonomics.Projections;
 
 /// <summary>
@@ -66,8 +70,11 @@ public sealed class FitIndexUploadService
 		{
 			var kind = WireValues.ToText(file.Kind);
 			var uploadedAt = _timeProvider.GetUtcNow();
+			var span = FitIndexSpan.Of(file.Readings);
+			var first = LocalTimestamp(span?.First);
+			var last = LocalTimestamp(span?.Last);
 			var inserted = await context.Database.ExecuteSqlAsync(
-				$"INSERT INTO fitindex_uploads (kind, filename, raw_csv, sha256, uploaded_at) VALUES ({kind}, {filename}, {text}, {sha256}, {uploadedAt}) ON CONFLICT (sha256) DO NOTHING",
+				$"INSERT INTO fitindex_uploads (kind, filename, raw_csv, sha256, uploaded_at, first_reading_local, last_reading_local) VALUES ({kind}, {filename}, {text}, {sha256}, {uploadedAt}, {first}, {last}) ON CONFLICT (sha256) DO NOTHING",
 				cancellationToken).ConfigureAwait(false);
 			added = inserted == 1;
 			id = await context.FitIndexUploads.Where(u => u.Sha256 == sha256).Select(u => u.Id).SingleAsync(cancellationToken).ConfigureAwait(false);
@@ -85,4 +92,9 @@ public sealed class FitIndexUploadService
 			BodyMeasurementRows = projected.BodyMeasurementRows ?? 0,
 		};
 	}
+
+	/// <summary>Wraps a local reading time as a <c>timestamp</c> (no zone) parameter: Npgsql binds a plain <see cref="DateTime"/> of unspecified kind as <c>timestamptz</c> and refuses it.</summary>
+	/// <param name="value">The time, or <see langword="null"/>.</param>
+	/// <returns>The parameter.</returns>
+	internal static NpgsqlParameter<DateTime?> LocalTimestamp(DateTime? value) => new() { TypedValue = value, NpgsqlDbType = NpgsqlDbType.Timestamp };
 }

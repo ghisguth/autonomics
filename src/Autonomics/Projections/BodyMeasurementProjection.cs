@@ -79,36 +79,72 @@ public sealed class BodyMeasurementProjection : IProjection
 		ProjectedAt = projectedAt,
 	};
 
-	// A stored file that no longer parses fails the whole run: skipping it would silently drop its readings.
+	// A stored file that is read and no longer parses fails the whole run: skipping it would silently drop its readings. A file whose cached span lies
+	// inside the merged spans of the higher-ranked files cannot contribute a reading and is neither read nor parsed.
 	private static async Task<List<FitIndexUploadInput>> ReadUploadsAsync(AutonomicsDbContext context, CancellationToken cancellationToken)
 	{
 		var stored = await context.FitIndexUploads.AsNoTracking()
 			.OrderBy(u => u.Id)
-			.Select(u => new { u.Id, u.Kind, u.UploadedAt, u.RawCsv })
+			.Select(u => new { u.Id, u.Kind, u.Sha256, u.FirstReadingLocal, u.LastReadingLocal })
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 
-		var uploads = new List<FitIndexUploadInput>(stored.Count);
+		// Every file without a span is parsed once: that backfills its span, so a newer file whose span is still unknown covers older ones in this pass.
+		var parsed = new Dictionary<long, FitIndexFile>();
+		var spans = new List<FitIndexUploadSpan>(stored.Count);
 		foreach (var upload in stored)
 		{
-			FitIndexFile file;
-			try
+			if (upload.FirstReadingLocal is { } first && upload.LastReadingLocal is { } last)
 			{
-				file = FitIndexCsvParser.Parse(upload.RawCsv);
-			}
-			catch (FitIndexCsvException ex)
-			{
-				throw new ProjectionIntegrityException($"Stored FitIndex upload {upload.Id} cannot be parsed.", ex);
+				spans.Add(new FitIndexUploadSpan(upload.Id, WireValues.ParseFitIndexKind(upload.Kind), upload.Sha256, new FitIndexSpan(first, last)));
+				continue;
 			}
 
-			if (file.Kind != WireValues.ParseFitIndexKind(upload.Kind))
+			var file = await ParseAsync(context, upload.Id, upload.Kind, cancellationToken).ConfigureAwait(false);
+			parsed[upload.Id] = file;
+			var span = FitIndexSpan.Of(BodyMeasurementProjector.Collapse(file.Readings));
+			if (span is { } found)
 			{
-				throw new ProjectionIntegrityException($"Stored FitIndex upload {upload.Id} is stored as a different kind than its header says.");
+				await context.Database.ExecuteSqlAsync($"UPDATE fitindex_uploads SET first_reading_local = {FitIndexUploadService.LocalTimestamp(found.First)}, last_reading_local = {FitIndexUploadService.LocalTimestamp(found.Last)} WHERE id = {upload.Id}", cancellationToken)
+					.ConfigureAwait(false);
 			}
 
-			uploads.Add(new FitIndexUploadInput(upload.Id, upload.UploadedAt, file.Kind, file.Readings));
+			spans.Add(new FitIndexUploadSpan(upload.Id, file.Kind, upload.Sha256, span));
+		}
+
+		var byId = stored.ToDictionary(u => u.Id);
+		var uploads = new List<FitIndexUploadInput>();
+		foreach (var id in FitIndexSpanPlanner.NeededIds(spans))
+		{
+			if (!parsed.TryGetValue(id, out var file))
+			{
+				file = await ParseAsync(context, id, byId[id].Kind, cancellationToken).ConfigureAwait(false);
+			}
+
+			uploads.Add(new FitIndexUploadInput(id, byId[id].Sha256, file.Kind, file.Readings));
 		}
 
 		return uploads;
+	}
+
+	private static async Task<FitIndexFile> ParseAsync(AutonomicsDbContext context, long id, string storedKind, CancellationToken cancellationToken)
+	{
+		var rawCsv = await context.FitIndexUploads.AsNoTracking().Where(u => u.Id == id).Select(u => u.RawCsv).SingleAsync(cancellationToken).ConfigureAwait(false);
+		FitIndexFile file;
+		try
+		{
+			file = FitIndexCsvParser.Parse(rawCsv);
+		}
+		catch (FitIndexCsvException ex)
+		{
+			throw new ProjectionIntegrityException($"Stored FitIndex upload {id} cannot be parsed.", ex);
+		}
+
+		if (file.Kind != WireValues.ParseFitIndexKind(storedKind))
+		{
+			throw new ProjectionIntegrityException($"Stored FitIndex upload {id} is stored as a different kind than its header says.");
+		}
+
+		return file;
 	}
 }

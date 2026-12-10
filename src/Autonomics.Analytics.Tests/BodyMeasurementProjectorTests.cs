@@ -9,13 +9,11 @@ namespace Autonomics.Analytics.Tests;
 
 public sealed class BodyMeasurementProjectorTests
 {
-	private static readonly DateTimeOffset Day1 = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
-
 	[Fact]
-	public void VersionShouldBeOne()
+	public void VersionShouldBeTwo()
 	{
 		// Arrange / Act / Assert
-		BodyMeasurementProjector.Version.ShouldBe(1);
+		BodyMeasurementProjector.Version.ShouldBe(2);
 	}
 
 	[Fact]
@@ -25,7 +23,7 @@ public sealed class BodyMeasurementProjectorTests
 		var reading = Scale(At(3, 1, 7, 10), 82m, 21.5m);
 
 		// Act
-		var row = BodyMeasurementProjector.Project([Upload(7, Day1, FitIndexKind.Scale, reading)]).ShouldHaveSingleItem();
+		var row = BodyMeasurementProjector.Project([Upload(7, "07", FitIndexKind.Scale, reading)]).ShouldHaveSingleItem();
 
 		// Assert
 		row.Kind.ShouldBe(FitIndexKind.Scale);
@@ -39,56 +37,115 @@ public sealed class BodyMeasurementProjectorTests
 	}
 
 	[Fact]
-	public void ProjectShouldTakeTheNewestUploadByUploadedAtThenIdInsideItsSpan()
+	public void ProjectShouldRankByLastReadingThenSha256NeverByIdInsideItsSpan()
 	{
-		// Arrange: ids are the reverse of the upload times, then two uploads share one time and the higher id is newer.
-		var older = Upload(9, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 80m));
-		var newer = Upload(1, Day1.AddDays(1), FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 81m), Scale(At(3, 2, 7, 0), 81m));
-		var tieLow = Upload(2, Day1.AddDays(2), FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 82m), Scale(At(3, 2, 7, 0), 82m));
-		var tieHigh = Upload(3, Day1.AddDays(2), FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 83m), Scale(At(3, 2, 7, 0), 83m));
+		// Arrange: the ids are the reverse of the ranks; the files that end on 3/3 beat the one that ends on 3/2, and of those the greater sha256 wins.
+		var older = Upload(1, "ff", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 80m));
+		var newer = Upload(9, "00", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 81m), Scale(At(3, 3, 7, 0), 81m));
+		var tieLow = Upload(8, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 82m), Scale(At(3, 3, 7, 0), 82m));
+		var tieHigh = Upload(2, "02", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 83m), Scale(At(3, 3, 7, 0), 83m));
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([older, tieHigh, newer, tieLow]);
 
+		// Assert: 3/2 lies inside the winners' span and is absent from them, so it is dropped.
+		rows.Select(r => (r.WeightKg, r.UploadId)).ShouldBe([(83m, 2L), (83m, 2L)]);
+		BodyMeasurementProjector.Project([older, newer]).Select(r => r.UploadId).ShouldBe([9L, 9L]);
+	}
+
+	[Fact]
+	public void ProjectShouldGiveTheSameRowsWhateverTheOrderAndTheIdsOfTheInput()
+	{
+		// Arrange
+		var first = new[]
+		{
+			("aa", Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m), Scale(At(3, 3, 7, 0), 82m)),
+			("bb", Scale(At(3, 1, 7, 0), 80.5m), Scale(At(3, 3, 7, 0), 82.5m), Scale(At(3, 4, 7, 0), 83m)),
+			("cc", Scale(At(3, 3, 7, 0), 82.7m), Scale(At(3, 4, 7, 0), 83.2m), Scale(At(3, 5, 7, 0), 84m)),
+		};
+		var ascending = first.Select((f, i) => Upload(i + 1, f.Item1, FitIndexKind.Scale, f.Item2, f.Item3, f.Item4)).ToList();
+		var renumbered = first.Reverse().Select((f, i) => Upload((i + 1) * 100, f.Item1, FitIndexKind.Scale, f.Item2, f.Item3, f.Item4)).ToList();
+
+		// Act
+		var one = BodyMeasurementProjector.Project(ascending);
+		var other = BodyMeasurementProjector.Project(renumbered);
+
 		// Assert
-		rows.Select(r => (r.WeightKg, r.UploadId)).ShouldBe([(83m, 3L), (83m, 3L)]);
-		BodyMeasurementProjector.Project([older, newer]).Select(r => r.UploadId).ShouldBe([1L, 1L]);
+		other.Select(r => r with { UploadId = 0 }).ShouldBe(one.Select(r => r with { UploadId = 0 }));
+		one.Count.ShouldBe(4);
 	}
 
 	[Fact]
 	public void ProjectShouldDropAReadingTheNewestUploadLacksInsideItsSpan()
 	{
 		// Arrange
-		var older = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m), Scale(At(3, 3, 7, 0), 82m));
-		var newer = Upload(2, Day1.AddDays(1), FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80.5m), Scale(At(3, 3, 7, 0), 82.5m));
+		var older = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m), Scale(At(3, 3, 7, 0), 82m));
+		var newer = Upload(2, "02", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80.5m), Scale(At(3, 3, 7, 0), 82.5m), Scale(At(3, 4, 7, 0), 83.5m));
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([older, newer]);
 
 		// Assert
-		rows.Select(r => (r.MeasuredLocal.Day, r.WeightKg, r.UploadId)).ShouldBe([(1, 80.5m, 2L), (3, 82.5m, 2L)]);
+		rows.Select(r => (r.MeasuredLocal.Day, r.WeightKg, r.UploadId)).ShouldBe([(1, 80.5m, 2L), (3, 82.5m, 2L), (4, 83.5m, 2L)]);
 	}
 
 	[Fact]
 	public void ProjectShouldKeepAnOlderReadingOutsideAPartialUploadsSpan()
 	{
-		// Arrange
-		var older = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m), Scale(At(3, 3, 7, 0), 82m), Scale(At(3, 4, 7, 0), 83m));
-		var partial = Upload(2, Day1.AddDays(1), FitIndexKind.Scale, Scale(At(3, 2, 7, 0), 81.5m), Scale(At(3, 3, 7, 0), 82.5m));
+		// Arrange: the partial export ends after the older one.
+		var older = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m), Scale(At(3, 3, 7, 0), 82m));
+		var partial = Upload(2, "02", FitIndexKind.Scale, Scale(At(3, 3, 7, 0), 82.5m), Scale(At(3, 4, 7, 0), 83m));
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([partial, older]);
 
 		// Assert
-		rows.Select(r => (r.MeasuredLocal.Day, r.WeightKg, r.UploadId)).ShouldBe([(1, 80m, 1L), (2, 81.5m, 2L), (3, 82.5m, 2L), (4, 83m, 1L)]);
+		rows.Select(r => (r.MeasuredLocal.Day, r.WeightKg, r.UploadId)).ShouldBe([(1, 80m, 1L), (2, 81m, 1L), (3, 82.5m, 2L), (4, 83m, 2L)]);
+	}
+
+	[Fact]
+	public void ProjectShouldKeepAReadingOneMicrosecondOutsideASpan()
+	{
+		// Arrange
+		var edge = At(3, 3, 7, 0);
+		var older = Upload(1, "01", FitIndexKind.Scale, Scale(edge.AddTicks(-10), 80m));
+		var newer = Upload(2, "02", FitIndexKind.Scale, Scale(edge, 81m), Scale(At(3, 4, 7, 0), 82m));
+
+		// Act
+		var rows = BodyMeasurementProjector.Project([older, newer]);
+
+		// Assert
+		rows.Select(r => (r.WeightKg, r.UploadId)).ShouldBe([(80m, 1L), (81m, 2L), (82m, 2L)]);
+	}
+
+	[Fact]
+	public void ProjectShouldProjectTheSameRowsFromOnlyTheFilesThePlannerNeeds()
+	{
+		// Arrange: 1 and 2 lie inside the spans of 3 and 4; 5 holds a reading in the gap between them, so it and both of them are needed.
+		var uploads = new[]
+		{
+			Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 12, 0), 80m), Scale(At(3, 2, 12, 0), 80m)),
+			Upload(2, "02", FitIndexKind.Scale, Scale(At(3, 3, 12, 0), 81m), Scale(At(3, 4, 12, 0), 81m)),
+			Upload(3, "03", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 82m), Scale(At(3, 3, 7, 0), 82m)),
+			Upload(4, "04", FitIndexKind.Scale, Scale(At(3, 3, 8, 0), 83m), Scale(At(3, 5, 7, 0), 83m)),
+			Upload(5, "05", FitIndexKind.Scale, Scale(At(3, 3, 7, 30), 84m)),
+		};
+		var spans = uploads.Select(u => new FitIndexUploadSpan(u.Id, u.Kind, u.Sha256, FitIndexSpan.Of(u.Readings))).ToList();
+
+		// Act
+		var needed = FitIndexSpanPlanner.NeededIds(spans);
+
+		// Assert
+		BodyMeasurementProjector.Project(uploads.Where(u => needed.Contains(u.Id)).ToList()).ShouldBe(BodyMeasurementProjector.Project(uploads));
+		needed.ShouldBe([3L, 4L, 5L]);
 	}
 
 	[Fact]
 	public void ProjectShouldDecideTheSpanPerKind()
 	{
 		// Arrange: a newer tape upload must not cover scale readings.
-		var scale = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m));
-		var tape = Upload(2, Day1.AddDays(1), FitIndexKind.Tape, Tape(At(3, 1, 7, 0), 38m), Tape(At(3, 3, 7, 0), 38.5m));
+		var scale = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m), Scale(At(3, 2, 7, 0), 81m));
+		var tape = Upload(2, "02", FitIndexKind.Tape, Tape(At(3, 1, 7, 0), 38m), Tape(At(3, 3, 7, 0), 38.5m));
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([tape, scale]);
@@ -101,8 +158,8 @@ public sealed class BodyMeasurementProjectorTests
 	public void ProjectShouldWinWholeRowsWithoutMergingCells()
 	{
 		// Arrange
-		var older = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m, 20m));
-		var newer = Upload(2, Day1.AddDays(1), FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 81m, null));
+		var older = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m, 20m));
+		var newer = Upload(2, "02", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 81m, null));
 
 		// Act
 		var row = BodyMeasurementProjector.Project([older, newer]).ShouldHaveSingleItem();
@@ -121,7 +178,7 @@ public sealed class BodyMeasurementProjectorTests
 		var other = Scale(At(3, 1, 18, 0), 80m);
 
 		// Act
-		var rows = BodyMeasurementProjector.Project([Upload(1, Day1, FitIndexKind.Scale, other, b, a, a)]);
+		var rows = BodyMeasurementProjector.Project([Upload(1, "01", FitIndexKind.Scale, other, b, a, a)]);
 
 		// Assert
 		rows.Select(r => (r.MeasuredLocal.Hour, r.Seq, r.WeightKg)).ShouldBe([(7, 0, 81.5m), (7, 1, 82m), (18, 0, 80m)]);
@@ -131,8 +188,8 @@ public sealed class BodyMeasurementProjectorTests
 	public void ProjectShouldSortByKindThenTimeThenSeqAndSetTheDateFromTheLocalTimestamp()
 	{
 		// Arrange
-		var upload = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 2, 23, 59), 80m), Scale(At(3, 1, 0, 1), 81m));
-		var tape = Upload(2, Day1, FitIndexKind.Tape, Tape(At(3, 1, 7, 0), 38m));
+		var upload = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 2, 23, 59), 80m), Scale(At(3, 1, 0, 1), 81m));
+		var tape = Upload(2, "02", FitIndexKind.Tape, Tape(At(3, 1, 7, 0), 38m));
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([tape, upload]);
@@ -146,8 +203,8 @@ public sealed class BodyMeasurementProjectorTests
 	public void ProjectShouldIgnoreAnUploadWithNoReadings()
 	{
 		// Arrange
-		var older = Upload(1, Day1, FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m));
-		var empty = Upload(2, Day1.AddDays(1), FitIndexKind.Scale);
+		var older = Upload(1, "01", FitIndexKind.Scale, Scale(At(3, 1, 7, 0), 80m));
+		var empty = Upload(2, "02", FitIndexKind.Scale);
 
 		// Act
 		var rows = BodyMeasurementProjector.Project([older, empty]);
@@ -172,7 +229,7 @@ public sealed class BodyMeasurementProjectorTests
 
 	private static DateTime At(int month, int day, int hour, int minute) => new(2026, month, day, hour, minute, 0, DateTimeKind.Unspecified);
 
-	private static FitIndexUploadInput Upload(long id, DateTimeOffset uploadedAt, FitIndexKind kind, params FitIndexReading[] readings) => new(id, uploadedAt, kind, readings);
+	private static FitIndexUploadInput Upload(long id, string sha, FitIndexKind kind, params FitIndexReading[] readings) => new(id, sha, kind, readings);
 
 	private static FitIndexReading Scale(DateTime time, decimal weight, decimal? bodyFat = 21m) => new() { Kind = FitIndexKind.Scale, MeasuredLocal = time, WeightKg = weight, BodyFatPercent = bodyFat };
 
