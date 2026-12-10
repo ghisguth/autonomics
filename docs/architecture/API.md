@@ -75,7 +75,8 @@ Without a database the routes answer `503`.
   the projected rows of its range with ones rebuilt from the raw rows, so a day whose raw rows are gone loses its row
   and a repeat run gives identical rows (`projected_at` aside). Scope `body` rebuilds `body_measurements` from every
   stored FitIndex upload and replaces only the rows dated in the range (the merge across uploads always sees every
-  file). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope` and for `from` after `to`;
+  file). `400` (`application/problem+json`) for an unknown or numeric-out-of-range `scope`, for `from` after `to` and
+  for a `from` or `to` year outside 1900-2200 (both inclusive, as the throttle routes; nothing is rewritten);
   `503` without a database. Two runs at the same time are serialised by a table lock.
 - **Atomic across scopes.** One request is one main-database transaction: it locks the requested tables in scope
   order (`daily_wellness`, `body_measurements`, `activities` with `strength_sets`), runs every requested projection on
@@ -191,9 +192,10 @@ Without a database the routes answer `503`.
 - `GET /api/strength` takes the same required `from` / `to` range as the summary route (`400` for a missing, bad,
   reversed or over-3660-day range, `503` without a database; a SPA route, no token). It returns `from`, `to`,
   `sessions`, `spanDays` (first to last session day, both counted; 0 without a session), `sessionsPerWeek`
-  (`sessions / (spanDays / 7)`, 1 decimal, `null` without a session), `totalTonnageKg` (summed unrounded, 1 decimal,
-  `null` without a positive volume) and `routines`, sorted ordinally by name. A range without sessions is `200` with
-  `routines: []`. A strength session is `ActivityKinds.Of(...) == Strength`.
+  (`sessions / (days from..to / 7)`, the requested range's days both counted, not clipped to the data and not
+  `spanDays`, so one session in 90 days is 0.1; 1 decimal, `null` without a session), `totalTonnageKg`
+  (summed unrounded, 1 decimal, `null` without a positive volume) and `routines`, sorted ordinally by name. A range
+  without sessions is `200` with `routines: []`. A strength session is `ActivityKinds.Of(...) == Strength`.
 - A routine is the trimmed activity name (`Strength` when it has none): `routine`, `sessions` (by start time, then
   activity id) and `exercises` (sorted ordinally). A session has `activityId`, `date`, `durationS`, `movingS` (whole
   seconds), `sets`, `reps` and `tonnageKg` (summed over **every** stored exercise entry, `UNKNOWN`, `CARDIO` and `REST`

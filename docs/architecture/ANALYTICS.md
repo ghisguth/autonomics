@@ -129,6 +129,8 @@ the rest on steady state.
   Threshold, Long run (named), Base / recovery, then `longZ2` from 18 km and `trail` for `trail_running`. Name rules
   come first because 166 of the 173 runs the POC labelled carry a structured-workout name; distance and type follow.
   Name patterns are word-bounded (`\bthreshold\b`, `intervals?`) so place names and words like "baseline" do not match.
+  Long run (named) needs the words "long run" (`\blong[ -]?run\b`: "Long Run", "long-run"), so an auto-name such as
+  "Long Beach Running" is not a long run by name.
 - **Rule changes**: the classification is part of the projection (`ActivityProjector.Version` 2). A saved rule change
   takes effect at the next activities reprocess (`POST /api/reprocess`), like an HR zone profile change; saving the
   settings does not reproject.
