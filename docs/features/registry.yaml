@@ -1885,7 +1885,7 @@ tasks:
     every stored file'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. (1) BodyMeasurementProjector.cs:32 orders files by uploaded_at
     then id, and readings inside a newer file''s span but missing from it are dropped (:45). uploaded_at is the insert
@@ -1902,6 +1902,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T09:44-08:00
   brief: docs/features/briefs/M1.33.md
+  doneAt: 2026-12-10T10:13-08:00
+  report: docs/features/reports/M1.33.md
+  commits: [4c991870, 0faccd1a, 5ad54d31, 1dbb162c, dea1d3ef]
+  falsifierGoSha: dea1d3ef
 - id: M1.34
   milestone: M1
   title: 'Analytics edges: sessions per week over the range, reprocess rejects out-of-range dates, the named long-run
