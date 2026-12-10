@@ -165,6 +165,67 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ActivityPagingShouldStopAfterAPageWithAKnownIdAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		var known = new GarminActivityMeta(StrengthId, await File.ReadAllTextAsync(GarminSamples.Path($"{StrengthId}_meta.json"), TestContext.Current.CancellationToken));
+		harness.Garmin.Session.Activities.AddRange(Enumerable.Range(0, 99).Select(i => SyncHarness.Meta(91000000100 - i, "2026-12-07 08:00:00")));
+		harness.Garmin.Session.Activities.Add(known);
+		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(91000000001, "2026-12-01 08:00:00"));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(99);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("activities ", StringComparison.Ordinal)).ShouldBe(["activities 0"]);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_activity_raw WHERE activity_id = 91000000001")).ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task ActivityPagingShouldContinueWhileNoIdIsKnownAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.SeedKnownActivityAsync(StrengthId);
+		var known = new GarminActivityMeta(StrengthId, await File.ReadAllTextAsync(GarminSamples.Path($"{StrengthId}_meta.json"), TestContext.Current.CancellationToken));
+		harness.Garmin.Session.Activities.AddRange(Enumerable.Range(0, 100).Select(i => SyncHarness.Meta(91000000100 - i, "2026-12-07 08:00:00")));
+		harness.Garmin.Session.Activities.Add(known);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(100);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("activities ", StringComparison.Ordinal)).ShouldBe(["activities 0", "activities 100"]);
+	}
+
+	[Fact]
+	public async Task NoActivityRowsShouldStopAtTheWindowStartAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Activities.AddRange([
+			new GarminActivityMeta(StrengthId, await File.ReadAllTextAsync(GarminSamples.Path($"{StrengthId}_meta.json"), TestContext.Current.CancellationToken)),
+			new GarminActivityMeta(RunId, await File.ReadAllTextAsync(GarminSamples.Path($"{RunId}_meta.json"), TestContext.Current.CancellationToken)),
+		]);
+		harness.Garmin.Session.Download = id => new GarminFetched<byte[]>(GarminSamples.Bytes($"{id}.zip"));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.ActivitiesAdded.ShouldBe(1);
+		(await harness.ReadAllAsync("SELECT activity_id FROM garmin_activity_raw")).Select(r => (long)r[0]).ShouldBe([StrengthId]);
+		harness.Garmin.Session.Requests.ShouldNotContain($"download {RunId}");
+	}
+
+	[Fact]
 	public async Task BlobWriteFailureShouldLeaveNoRawRowAsync()
 	{
 		// Arrange
