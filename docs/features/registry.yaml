@@ -193,7 +193,7 @@ tasks:
   title: Restore drill on prodserver into autonomics-restore-check
   tier: T1
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'F-007. Needs the user''s go-ahead (production). make db-backup, make db-restore DUMP=... into the scratch database,
     row counts compared with the live database; evidence in the report; docs/infra/BACKUP-RESTORE.md updated with the
@@ -208,6 +208,10 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T07:53-08:00
   brief: docs/features/briefs/M0.10.md
+  doneAt: 2026-12-10T08:05-08:00
+  report: docs/features/reports/M0.10.md
+  commits: [ac8f8c40, d91fa898]
+  falsifierGoSha: d91fa898
 - id: M0.11
   milestone: M0
   title: Production redeploy and verify after B001 (first deploy and seed done by hand 2026-12-09)
