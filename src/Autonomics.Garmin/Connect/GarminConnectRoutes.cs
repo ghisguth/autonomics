@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Autonomics.Garmin.Connect;
 
@@ -52,6 +53,9 @@ internal static class GarminConnectRoutes
 	public static string ProfileTemplate(string kind) => Profiles.TryGetValue(kind, out var template)
 		? template
 		: throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a profile kind.");
+
+	/// <summary>Gets every daily and profile template that carries the display name as <c>{u}</c>.</summary>
+	public static IEnumerable<string> DisplayNameTemplates() => Daily.Values.Concat(Profiles.Values).Where(template => template.Contains("{u}", StringComparison.Ordinal));
 
 	public static string Fill(string template, string? displayName, DateOnly? day, long? profileId)
 	{

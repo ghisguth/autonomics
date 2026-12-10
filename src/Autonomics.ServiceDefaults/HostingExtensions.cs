@@ -104,7 +104,8 @@ public static class HostingExtensions
 				tracing.SetSampler(new AlwaysOnSampler());
 
 				tracing.AddAspNetCoreInstrumentation()
-					.AddHttpClientInstrumentation();
+					.AddHttpClientInstrumentation()
+					.AddProcessor(sp => new SpanRedactionProcessor(sp.GetServices<ISpanRedactor>()));
 
 				Npgsql.TracerProviderBuilderExtensions.AddNpgsql(tracing);
 			});

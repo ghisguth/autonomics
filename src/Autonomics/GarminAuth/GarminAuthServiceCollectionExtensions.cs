@@ -3,6 +3,7 @@ using System;
 using Autonomics.Garmin.Auth;
 using Autonomics.Garmin.Connect;
 using Autonomics.Options;
+using Autonomics.ServiceDefaults;
 using Autonomics.Storage;
 
 using Microsoft.Extensions.Configuration;
@@ -35,6 +36,7 @@ public static class GarminAuthServiceCollectionExtensions
 
 		// A factory, so the container owns the client and disposes it (and every parked MFA handler) at shutdown.
 		services.AddSingleton<IGarminAuthClient>(sp => new GarminAuthClient(sp.GetRequiredService<GarminBaseUrls>(), () => GarminHttpHandlerFactory.Create(), sp.GetRequiredService<TimeProvider>()));
+		services.AddSingleton<ISpanRedactor, GarminSpanRedactor>();
 		if (StorageServiceCollectionExtensions.ResolveConnectionString(configuration, StorageServiceCollectionExtensions.MainConnectionName, "AUTONOMICS_POSTGRES") is not null)
 		{
 			services.AddSingleton<IGarminSession, GarminSessionService>();
