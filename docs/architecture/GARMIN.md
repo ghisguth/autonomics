@@ -260,6 +260,6 @@ The access token is an unsigned JWT, `base64url(header).base64url(payload).base6
 from the JWT `exp` and classify SSO replies by `responseStatus.type` whatever the HTTP status.
 
 No code names a Garmin host: `Garmin:BaseUrls:{Sso,DiAuth,ConnectApi}` has no default. Development
-(`appsettings.Development.json`) and the local deployment (`deployment-local.yaml`) point all three at the mock; the real
-hosts live only in `appsettings.Production.json`. The app refuses to start when an origin is missing, or when a
+(`appsettings.Development.json`) and the local deployment (`deployment-local.yaml`) point all three at the mock; the
+real hosts live only in `appsettings.Production.json`. The app refuses to start when an origin is missing, or when a
 `garmin.com` host is configured outside Production or on `CLUSTER=rancher-desktop`.
