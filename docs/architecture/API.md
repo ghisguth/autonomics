@@ -112,6 +112,7 @@ Without a database the routes answer `503`.
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
+| GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) appends one, never rewrites |
 
@@ -126,6 +127,19 @@ Without a database the routes answer `503`.
   `threshold` (`null` when not available), `baselineCount` (the values the baseline window held), `previousValue`
   (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. The history has one entry per calendar day,
   ascending; a day with nothing to judge is `unknown`, never absent.
+
+### Export contract (exists)
+- `GET /api/export/markdown?from=&to=` takes the required inclusive range of the other read routes and answers `200`
+  `text/markdown; charset=utf-8` as an attachment named `autonomics-<from>-<to>.md`: UTF-8 without BOM, LF line endings,
+  one trailing newline. A missing, bad, reversed or over-3660-day range, or a year outside 1900 to 2200, is `400` with
+  field errors on `from` or `to`; `503` without a database. A SPA route: no token. Nothing is stored.
+- The report only formats what the read routes return (the same store calls and calculators, in `ExportService`), so
+  every number is the one the pages show. It opens with the range, the generation time (America/Los_Angeles), the
+  version and a legend, then twelve sections in a fixed order, each heading always present (`_No data in range._`
+  when empty): Readiness Throttle, Executive Summary, Weekly Summary, VO2 Max and Training Status, Training Load,
+  HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run Workout Comparison, Strength.
+- Cells print numbers as the wire does, a missing value as `—`, paces as `m:ss`, durations as `h:mm`, and enums by their
+  wire names. Swim and other activities, per-activity detail and the columns with no projected field are not part of it.
 
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default

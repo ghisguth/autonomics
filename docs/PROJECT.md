@@ -103,7 +103,8 @@ Feature ids are stable; the registry tasks that build them name them in their no
 - **F-403 Hypothesis engine** — a C# port of `analyze_hypotheses.py` (first-differencing, Newey-West HAC, effective
   sample size, Benjamini-Hochberg FDR).
 - **F-404 Goal and cut tracker** — weight trend against the target band and the lean-mass floor.
-- **F-405 Export** — files or Google Drive.
+- **F-405 Export** — files or Google Drive. The Markdown download and copy of the range exist (header button,
+  `GET /api/export/markdown`); F-405 is the later destinations (M4.5).
 
 ## 5. Cross-cutting requirements
 - **Time**: all day boundaries are the user's local calendar days as Garmin reports them; schedules run in
