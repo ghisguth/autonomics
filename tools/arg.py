@@ -3,7 +3,7 @@
 Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error)
   next                        the next step: a runbook with [x] per stage done, <- YOU ARE HERE and the exact command
   status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
-  order                       open tasks in dependency order
+  order                       open tasks in dependency order, the open batch's run order first
   show ID                     one task row, and whether its brief and report exist
   brief|report ID [--cat]     a task's brief or report (an id or a file path) through mdcat; --cat: plain text
   check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
@@ -616,11 +616,14 @@ def place_step(chosen, lane_of, lanes):
 
 def plan_order(reg, lanes):
     """Every unfinished task of the open milestone and batch in steps of at most `lanes` tasks. A task enters a step
-    once its dependencies finished in an earlier step (done and cancelled count as finished); among those the one
-    that unblocks the most work goes first, then the older milestone, then registry order. Running tasks fill step 1.
+    once its dependencies finished in an earlier step (done and cancelled count as finished); among those the open
+    batch's run order goes first (tasks outside the batch after), then the older milestone, then the one that
+    unblocks the most work, then registry order. Running tasks fill step 1.
     Returns the steps as (lane, task) lists and the tasks that wait on something nothing open will finish."""
     pending = order_scope(reg)
     index = {t["id"]: n for n, t in enumerate(reg["tasks"])}
+    batch = open_batch(reg)
+    run = {tid: n for n, tid in enumerate((batch.get("tasks") or []) if batch else [])}
     rank = {m["id"]: n for n, m in enumerate(reg["milestones"])}
     finished = {t["id"] for t in reg["tasks"] if t.get("status") in MET}
     weight = order_weight(pending)
@@ -630,7 +633,8 @@ def plan_order(reg, lanes):
         chosen = list(running) if not steps else []
         ready = sorted((t for t in pending.values() if t not in chosen
                         and all(d in finished for d in t.get("depends_on") or [])),
-                       key=lambda t: (rank.get(t.get("milestone"), 99), -weight(t["id"]), index[t["id"]]))
+                       key=lambda t: (run.get(t["id"], len(run)), rank.get(t.get("milestone"), 99), -weight(t["id"]),
+                                      index[t["id"]]))
         chosen += ready[:max(0, lanes - len(chosen))]
         if not chosen:
             break

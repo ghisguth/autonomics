@@ -486,6 +486,17 @@ class OrderTest(ArgCase):
         self.set_tasks(M0_3=["M0.2"], M0_4=[])
         self.assertEqual(self.planned(), ["M0.2", "M0.3", "M0.4", "M0.5"])  # M0.2 unblocks one: first; the rest by row
 
+    def test_the_batch_run_order_beats_weight_and_tasks_outside_the_batch_come_after(self):
+        self.set_tasks(M0_3=["M0.4"])
+        self.ok("batch-start", "--ids", "M0.5,M0.4")
+        self.assertEqual(self.planned(), ["M0.5", "M0.4", "M0.2", "M0.3"])  # M0.4 unblocks two, M0.5 runs first
+
+    def test_order_agrees_with_next_on_the_first_batch_task(self):
+        self.set_tasks(M0_3=["M0.4"])
+        self.open_batch("M0.5,M0.4")
+        self.assertEqual(self.planned()[0], "M0.5")
+        self.assertIn("NEXT    M0.5", self.ok("next"))
+
     def test_a_running_task_fills_step_one(self):
         self.open_batch("M0.4,M0.2")
         self.ok("start", "M0.4")

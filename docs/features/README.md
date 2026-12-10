@@ -52,7 +52,7 @@ The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/ag
 | :-- | :-- |
 | `make status-short` / `make status` | milestones and tasks, current batch |
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
-| `make order` | open tasks in dependency order |
+| `make order` | open tasks in dependency order, the open batch's run order first (the order `make next` runs) |
 | `make show ID=M1.4` | one task row |
 | `make brief ID=M1.4` / `make report ID=M1.4` | the brief or report through mdcat (`ARGS=--cat`: plain text) |
 | `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
