@@ -44,7 +44,7 @@ batches:
     M2.5, M2.6, M2.17, M2.7, M2.8, M2.9, M2.10, M0.17, M1.19, M2.20, M2.21, M0.11, M1.20, M1.21, M2.12, M2.13, M1.22,
     M0.18, M0.19, M0.20, M0.21, M0.22, M1.24, M1.23, M0.10, M2.15, M2.16, M1.26, M4.7, M4.9, M4.10, M4.11, M4.12, M1.27,
     M1.42, M2.18, M2.19, M1.28, M1.29, M1.30, M1.31, M0.24, M1.32, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41,
-    M1.46, M1.47, M1.48, M1.49, M1.50]
+    M1.46, M1.47, M1.48, M1.49, M1.50, M0.26]
   openedAt: 2026-12-08T22:23-08:00
 tasks:
 - id: M0.1
@@ -2377,3 +2377,14 @@ tasks:
   report: docs/features/reports/M1.50.md
   commits: [274dc355]
   falsifierGoSha: 274dc355
+- id: M0.26
+  milestone: M0
+  title: 'sync-e2e.sh: wait for old mock-garmin pod to terminate and retry transient login timeout'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Found in B001 make check-batch (and M1.49 make deploy): deploy/scripts/sync-e2e.sh step 2 fails with ''login
+    answered nothing'' right after rollout restart deploy/mock-garmin because curl --max-time 30 hits the terminating
+    pod or stale kube-proxy endpoint and hangs for 30s (subsequent login completes in 88ms).'
+  batch: B001
