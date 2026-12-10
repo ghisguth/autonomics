@@ -1827,3 +1827,13 @@ tasks:
     Brief has 5 decisions: POST at any free date; SPA or server runs the reprocess; db-seed keeps refusing a stale profile
     file; delete out of scope (replace = UPDATE keeping id); split the SPA edit form into its own T2 row [2026-12-10 ready]
     user answered all 5 decisions on 2026-12-10 (all as recommended)'
+- id: M1.36
+  milestone: M1
+  title: 'HR zone profiles: SPA edit form (add at any free date, replace) with its vitest, split from M1.35'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M1.35]
+  notes: 'Split from M1.35 by the user on 2026-12-10. The SPA side of zone profile corrections: the edit form, then POST
+    /api/reprocess with scope activities over the affected range and the count shown; a failed reprocess leaves the profile
+    saved and offers a retry. See docs/features/briefs/M1.35.md.'
