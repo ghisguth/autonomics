@@ -1744,6 +1744,7 @@ tasks:
   batch: B001
   startedAt: 2026-12-10T08:41-08:00
   brief: docs/features/briefs/M2.20.md
+  rejections: {tests: 1}
 - id: M2.21
   milestone: M2
   title: 'Auth state safety: a login attempt never wipes a Connected token set; a transient decrypt failure never deletes
