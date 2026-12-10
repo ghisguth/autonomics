@@ -41,9 +41,8 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 			var reply = await session.Sso.LoginAsync(email, password, cancellationToken).ConfigureAwait(false);
 			if (reply.Step.Outcome == StepOutcome.MfaRequired)
 			{
-				var toPark = session;
+				var (challengeId, expiresAt) = _challenges.Park(session, reply.MfaMethod ?? "email");
 				session = null;
-				var (challengeId, expiresAt) = _challenges.Park(toPark, reply.MfaMethod ?? "email");
 				return new GarminLoginMfaRequired(challengeId, expiresAt);
 			}
 

@@ -70,6 +70,22 @@ public sealed class GarminAuthClientTests
 		rig.Stub.DisposeCount.ShouldBe(0);
 	}
 
+	[Fact]
+	public async Task LoginShouldDisposeTheSessionWhenParkingItFailsAsync()
+	{
+		// Arrange
+		using var rig = new Rig();
+		rig.Stub.Enqueue(LoginUrl, 200, LoginMfa);
+		rig.Client.Dispose();
+
+		// Act
+		var act = async () => await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+
+		// Assert
+		await act.ShouldThrowAsync<ObjectDisposedException>();
+		rig.Stub.DisposeCount.ShouldBe(1);
+	}
+
 	[Theory]
 	[InlineData("invalid-credentials", GarminAuthFailure.InvalidCredentials)]
 	[InlineData("http-429", GarminAuthFailure.RateLimited)]
