@@ -11,6 +11,7 @@ import {
 	SYNC_TRIGGERS,
 	THROTTLE_CONDITIONS,
 	THROTTLE_VERDICTS,
+	VO2_PHASE_KINDS,
 	WORKOUT_TYPES,
 	type DependencyStatus,
 	type FitIndexKind,
@@ -46,7 +47,14 @@ import {
 	type ThrottleSettings,
 	type ThrottleSignalDto,
 	type ThrottleVerdict,
+	type Vo2PhaseKind,
 	type WorkoutType,
+	type BodyMeasurementDto,
+	type DailyWellnessDto,
+	type Vo2PhaseDto,
+	type Vo2TrendDayDto,
+	type Vo2TrendDto,
+	type WellnessResponse,
 	type Vo2RangeDto,
 	type WeeklyBodyDto,
 	type WeeklyResponse,
@@ -61,71 +69,83 @@ import wireContract from "./wireContract.json";
 // siblings may be assignable to it).
 type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 	? `${BaseWireType<U>}[]`
-	: [T] extends [DependencyStatus]
-		? "DependencyStatus"
-		: [T] extends [FitIndexKind]
-			? "FitIndexKind"
-			: [T] extends [HrZoneMethod]
-				? "HrZoneMethod"
-				: [T] extends [ReprocessScope]
-					? "ReprocessScope"
-					: [T] extends [RunComparisonBasis]
-						? "RunComparisonBasis"
-						: [T] extends [RunComparisonVerdict]
-							? "RunComparisonVerdict"
-							: [T] extends [SyncRunStatus]
-								? "SyncRunStatus"
-								: [T] extends [SyncTrigger]
-									? "SyncTrigger"
-									: [T] extends [ThrottleCondition]
-										? "ThrottleCondition"
-										: [T] extends [ThrottleVerdict]
-											? "ThrottleVerdict"
-											: [T] extends [WorkoutType]
-												? "WorkoutType"
-												: [T] extends [string]
-													? "string"
-													: [T] extends [number]
-														? "number"
-														: [T] extends [boolean]
-															? "boolean"
-															: [T] extends [ThrottleSettings]
-																? "ThrottleSettings"
-																: [T] extends [RunClassificationSettings]
-																	? "RunClassificationSettings"
-																	: [T] extends [TargetSettings]
-																		? "TargetSettings"
-																		: [T] extends [RunClassificationRule]
-																			? "RunClassificationRule"
-																			: [T] extends [Vo2RangeDto]
-																				? "Vo2RangeDto"
-																				: [T] extends [WeeklyWellnessDto]
-																					? "WeeklyWellnessDto"
-																					: [T] extends [WeeklyTrainingDto]
-																						? "WeeklyTrainingDto"
-																						: [T] extends [WeeklyBodyDto]
-																							? "WeeklyBodyDto"
-																							: [T] extends [WeeklyRollupDto]
-																								? "WeeklyRollupDto"
-																								: [T] extends [RunComparisonSessionDto]
-																									? "RunComparisonSessionDto"
-																									: [T] extends [RunComparisonDeltaDto]
-																										? "RunComparisonDeltaDto"
-																										: [T] extends [RunWorkoutGroupDto]
-																											? "RunWorkoutGroupDto"
-																											: [T] extends [StrengthSessionDto]
-																												? "StrengthSessionDto"
-																												: [T] extends [StrengthCellDto]
-																													? "StrengthCellDto"
-																													: [T] extends [StrengthExerciseDto]
-																														? "StrengthExerciseDto"
-																														: [T] extends [StrengthRoutineDto]
-																															? "StrengthRoutineDto"
-																															: [T] extends [ThrottleSignalDto]
-																																? "ThrottleSignalDto"
-																																: [T] extends [ThrottleDayDto]
-																																	? "ThrottleDayDto"
-																																	: never;
+	: [T] extends [Vo2PhaseKind]
+		? "Vo2PhaseKind"
+		: [T] extends [BodyMeasurementDto]
+			? "BodyMeasurementDto"
+			: [T] extends [DailyWellnessDto]
+				? "DailyWellnessDto"
+				: [T] extends [Vo2PhaseDto]
+					? "Vo2PhaseDto"
+					: [T] extends [Vo2TrendDayDto]
+						? "Vo2TrendDayDto"
+						: [T] extends [Vo2TrendDto]
+							? "Vo2TrendDto"
+							: [T] extends [DependencyStatus]
+								? "DependencyStatus"
+								: [T] extends [FitIndexKind]
+									? "FitIndexKind"
+									: [T] extends [HrZoneMethod]
+										? "HrZoneMethod"
+										: [T] extends [ReprocessScope]
+											? "ReprocessScope"
+											: [T] extends [RunComparisonBasis]
+												? "RunComparisonBasis"
+												: [T] extends [RunComparisonVerdict]
+													? "RunComparisonVerdict"
+													: [T] extends [SyncRunStatus]
+														? "SyncRunStatus"
+														: [T] extends [SyncTrigger]
+															? "SyncTrigger"
+															: [T] extends [ThrottleCondition]
+																? "ThrottleCondition"
+																: [T] extends [ThrottleVerdict]
+																	? "ThrottleVerdict"
+																	: [T] extends [WorkoutType]
+																		? "WorkoutType"
+																		: [T] extends [string]
+																			? "string"
+																			: [T] extends [number]
+																				? "number"
+																				: [T] extends [boolean]
+																					? "boolean"
+																					: [T] extends [ThrottleSettings]
+																						? "ThrottleSettings"
+																						: [T] extends [RunClassificationSettings]
+																							? "RunClassificationSettings"
+																							: [T] extends [TargetSettings]
+																								? "TargetSettings"
+																								: [T] extends [RunClassificationRule]
+																									? "RunClassificationRule"
+																									: [T] extends [Vo2RangeDto]
+																										? "Vo2RangeDto"
+																										: [T] extends [WeeklyWellnessDto]
+																											? "WeeklyWellnessDto"
+																											: [T] extends [WeeklyTrainingDto]
+																												? "WeeklyTrainingDto"
+																												: [T] extends [WeeklyBodyDto]
+																													? "WeeklyBodyDto"
+																													: [T] extends [WeeklyRollupDto]
+																														? "WeeklyRollupDto"
+																														: [T] extends [RunComparisonSessionDto]
+																															? "RunComparisonSessionDto"
+																															: [T] extends [RunComparisonDeltaDto]
+																																? "RunComparisonDeltaDto"
+																																: [T] extends [RunWorkoutGroupDto]
+																																	? "RunWorkoutGroupDto"
+																																	: [T] extends [StrengthSessionDto]
+																																		? "StrengthSessionDto"
+																																		: [T] extends [StrengthCellDto]
+																																			? "StrengthCellDto"
+																																			: [T] extends [StrengthExerciseDto]
+																																				? "StrengthExerciseDto"
+																																				: [T] extends [StrengthRoutineDto]
+																																					? "StrengthRoutineDto"
+																																					: [T] extends [ThrottleSignalDto]
+																																						? "ThrottleSignalDto"
+																																						: [T] extends [ThrottleDayDto]
+																																							? "ThrottleDayDto"
+																																							: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -142,6 +162,7 @@ const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 	SyncTrigger: SYNC_TRIGGERS,
 	ThrottleCondition: THROTTLE_CONDITIONS,
 	ThrottleVerdict: THROTTLE_VERDICTS,
+	Vo2PhaseKind: VO2_PHASE_KINDS,
 	WorkoutType: WORKOUT_TYPES,
 };
 
@@ -482,7 +503,118 @@ const strengthResponse: Descriptor<StrengthResponse> = {
 	routines: "StrengthRoutineDto[]",
 };
 
+const bodyMeasurementDto: Descriptor<BodyMeasurementDto> = {
+	kind: "FitIndexKind",
+	measuredLocal: "string",
+	seq: "number",
+	date: "string",
+	weightKg: "number | null",
+	bmi: "number | null",
+	bodyFatPercent: "number | null",
+	fatFreeKg: "number | null",
+	subcutaneousFatPercent: "number | null",
+	visceralFat: "number | null",
+	bodyWaterPercent: "number | null",
+	skeletalMusclePercent: "number | null",
+	muscleMassKg: "number | null",
+	boneMassKg: "number | null",
+	proteinPercent: "number | null",
+	bmrKcal: "number | null",
+	metabolicAge: "number | null",
+	neckCm: "number | null",
+	shoulderCm: "number | null",
+	chestCm: "number | null",
+	waistCm: "number | null",
+	abdomenCm: "number | null",
+	hipCm: "number | null",
+	bicepsLeftCm: "number | null",
+	bicepsRightCm: "number | null",
+	thighLeftCm: "number | null",
+	thighRightCm: "number | null",
+	calfLeftCm: "number | null",
+	calfRightCm: "number | null",
+	waistHipRatio: "number | null",
+};
+
+const dailyWellnessDto: Descriptor<DailyWellnessDto> = {
+	date: "string",
+	bpSystolic: "number | null",
+	bpDiastolic: "number | null",
+	restingHrBpm: "number | null",
+	maxHrBpm: "number | null",
+	spo2AvgPercent: "number | null",
+	spo2LowestPercent: "number | null",
+	spo2SleepAvgPercent: "number | null",
+	respirationWakingAvg: "number | null",
+	respirationSleepAvg: "number | null",
+	readinessScore: "number | null",
+	recoveryTimeH: "number | null",
+	hrvLastNightMs: "number | null",
+	hrv7dAvgMs: "number | null",
+	hrvStatus: "string | null",
+	sleepScore: "number | null",
+	sleepS: "number | null",
+	sleepDeepPercent: "number | null",
+	sleepRemPercent: "number | null",
+	sleepStressAvg: "number | null",
+	stressAvg: "number | null",
+	bodyBatteryCharged: "number | null",
+	bodyBatteryDrained: "number | null",
+	vo2Max: "number | null",
+	fitnessAge: "number | null",
+	heatAcclimationPercent: "number | null",
+	altitudeAcclimationPercent: "number | null",
+	loadAerobicLow: "number | null",
+	loadAerobicHigh: "number | null",
+	loadAnaerobic: "number | null",
+	acwr: "number | null",
+	trainingStatus: "number | null",
+	fitnessTrend: "number | null",
+	steps: "number | null",
+	vigorousMinutes: "number | null",
+	activeKcal: "number | null",
+	bmrKcal: "number | null",
+	hydrationMl: "number | null",
+	sweatLossMl: "number | null",
+};
+
+const vo2PhaseDto: Descriptor<Vo2PhaseDto> = {
+	kind: "Vo2PhaseKind",
+	start: "string",
+	end: "string",
+	days: "number",
+	startMean: "number",
+	endMean: "number",
+	change: "number",
+	loadAerobicHighAvg: "number | null",
+	loadAerobicLowAvg: "number | null",
+	stressAvg: "number | null",
+	hrvLastNightMsAvg: "number | null",
+};
+
+const vo2TrendDayDto: Descriptor<Vo2TrendDayDto> = {
+	date: "string",
+	vo2Max: "number | null",
+	rollingMean: "number",
+	slope: "number",
+};
+
+const vo2TrendDto: Descriptor<Vo2TrendDto> = {
+	days: "Vo2TrendDayDto[]",
+	phases: "Vo2PhaseDto[]",
+};
+
+const wellnessResponse: Descriptor<WellnessResponse> = {
+	from: "string",
+	to: "string",
+	metrics: "string[]",
+	days: "DailyWellnessDto[]",
+	vo2Trend: "Vo2TrendDto | null",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
+	BodyMeasurementDto: bodyMeasurementDto,
+	DailyWellnessDto: dailyWellnessDto,
 	FitIndexUploadResponse: fitIndexUploadResponse,
 	HrZoneProfileDto: hrZoneProfileDto,
 	NewHrZoneProfile: newHrZoneProfile,
@@ -507,12 +639,16 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	ThrottleDayDto: throttleDayDto,
 	ThrottleSettings: throttleSettings,
 	ThrottleSignalDto: throttleSignalDto,
+	Vo2PhaseDto: vo2PhaseDto,
 	Vo2RangeDto: vo2RangeDto,
+	Vo2TrendDayDto: vo2TrendDayDto,
+	Vo2TrendDto: vo2TrendDto,
 	WeeklyBodyDto: weeklyBodyDto,
 	WeeklyResponse: weeklyResponse,
 	WeeklyRollupDto: weeklyRollupDto,
 	WeeklyTrainingDto: weeklyTrainingDto,
 	WeeklyWellnessDto: weeklyWellnessDto,
+	WellnessResponse: wellnessResponse,
 };
 
 describe("wire contract", () => {

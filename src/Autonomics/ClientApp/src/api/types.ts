@@ -32,6 +32,9 @@ export type ThrottleCondition = (typeof THROTTLE_CONDITIONS)[number];
 export const THROTTLE_VERDICTS = ["fired", "clear", "noData"] as const;
 export type ThrottleVerdict = (typeof THROTTLE_VERDICTS)[number];
 
+export const VO2_PHASE_KINDS = ["improvement", "decline", "plateau"] as const;
+export type Vo2PhaseKind = (typeof VO2_PHASE_KINDS)[number];
+
 export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
@@ -372,4 +375,113 @@ export interface StrengthResponse {
 	sessionsPerWeek: number | null;
 	totalTonnageKg: number | null;
 	routines: StrengthRoutineDto[];
+}
+
+export interface DailyWellnessDto {
+	date: string;
+	bpSystolic: number | null;
+	bpDiastolic: number | null;
+	restingHrBpm: number | null;
+	maxHrBpm: number | null;
+	spo2AvgPercent: number | null;
+	spo2LowestPercent: number | null;
+	spo2SleepAvgPercent: number | null;
+	respirationWakingAvg: number | null;
+	respirationSleepAvg: number | null;
+	readinessScore: number | null;
+	recoveryTimeH: number | null;
+	hrvLastNightMs: number | null;
+	hrv7dAvgMs: number | null;
+	hrvStatus: string | null;
+	sleepScore: number | null;
+	sleepS: number | null;
+	sleepDeepPercent: number | null;
+	sleepRemPercent: number | null;
+	sleepStressAvg: number | null;
+	stressAvg: number | null;
+	bodyBatteryCharged: number | null;
+	bodyBatteryDrained: number | null;
+	vo2Max: number | null;
+	fitnessAge: number | null;
+	heatAcclimationPercent: number | null;
+	altitudeAcclimationPercent: number | null;
+	loadAerobicLow: number | null;
+	loadAerobicHigh: number | null;
+	loadAnaerobic: number | null;
+	acwr: number | null;
+	trainingStatus: number | null;
+	fitnessTrend: number | null;
+	steps: number | null;
+	vigorousMinutes: number | null;
+	activeKcal: number | null;
+	bmrKcal: number | null;
+	hydrationMl: number | null;
+	sweatLossMl: number | null;
+}
+
+export interface WellnessResponse {
+	from: string;
+	to: string;
+	metrics: string[];
+	days: DailyWellnessDto[];
+	vo2Trend: Vo2TrendDto | null;
+}
+
+export interface Vo2TrendDto {
+	days: Vo2TrendDayDto[];
+	phases: Vo2PhaseDto[];
+}
+
+export interface Vo2TrendDayDto {
+	date: string;
+	vo2Max: number | null;
+	rollingMean: number;
+	slope: number;
+}
+
+export interface Vo2PhaseDto {
+	kind: Vo2PhaseKind;
+	start: string;
+	end: string;
+	days: number;
+	startMean: number;
+	endMean: number;
+	change: number;
+	loadAerobicHighAvg: number | null;
+	loadAerobicLowAvg: number | null;
+	stressAvg: number | null;
+	hrvLastNightMsAvg: number | null;
+}
+
+export interface BodyMeasurementDto {
+	kind: FitIndexKind;
+	measuredLocal: string;
+	seq: number;
+	date: string;
+	weightKg: number | null;
+	bmi: number | null;
+	bodyFatPercent: number | null;
+	fatFreeKg: number | null;
+	subcutaneousFatPercent: number | null;
+	visceralFat: number | null;
+	bodyWaterPercent: number | null;
+	skeletalMusclePercent: number | null;
+	muscleMassKg: number | null;
+	boneMassKg: number | null;
+	proteinPercent: number | null;
+	bmrKcal: number | null;
+	metabolicAge: number | null;
+	neckCm: number | null;
+	shoulderCm: number | null;
+	chestCm: number | null;
+	waistCm: number | null;
+	abdomenCm: number | null;
+	hipCm: number | null;
+	bicepsLeftCm: number | null;
+	bicepsRightCm: number | null;
+	thighLeftCm: number | null;
+	thighRightCm: number | null;
+	calfLeftCm: number | null;
+	calfRightCm: number | null;
+	waistHipRatio: number | null;
 }

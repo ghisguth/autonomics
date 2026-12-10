@@ -134,7 +134,7 @@ public sealed class WireContractTests
 
 	private static string WireName(Type type)
 	{
-		if (type == typeof(string) || type == typeof(DateTimeOffset) || type == typeof(DateOnly))
+		if (type == typeof(string) || type == typeof(DateTimeOffset) || type == typeof(DateTime) || type == typeof(DateOnly))
 		{
 			return "string";
 		}
