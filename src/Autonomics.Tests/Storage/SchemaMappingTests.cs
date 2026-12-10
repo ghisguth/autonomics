@@ -42,7 +42,7 @@ public sealed partial class SchemaMappingTests
 		var tables = context.GetService<IDesignTimeModel>().Model.GetEntityTypes().Select(e => e.GetTableName()).Order(StringComparer.Ordinal).ToArray();
 
 		// Assert
-		tables.ShouldBe(["activities", "app_settings", "body_measurements", "daily_wellness", "data_protection_keys", "fitindex_uploads", "garmin_activity_raw", "garmin_daily_raw", "garmin_profile_raw", "hr_zone_profiles", "strength_sets", "sync_runs"]);
+		tables.ShouldBe(["activities", "app_settings", "body_measurements", "daily_wellness", "data_protection_keys", "fitindex_uploads", "garmin_activity_raw", "garmin_auth_state", "garmin_daily_raw", "garmin_profile_raw", "hr_zone_profiles", "strength_sets", "sync_runs"]);
 	}
 
 	[Fact]

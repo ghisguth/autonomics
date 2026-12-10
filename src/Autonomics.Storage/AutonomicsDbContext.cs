@@ -36,6 +36,9 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 	/// <summary>Gets the single row of tunable settings.</summary>
 	public DbSet<AppSettingsEntity> AppSettings => Set<AppSettingsEntity>();
 
+	/// <summary>Gets the single row of the Garmin session (tokens as ciphertext).</summary>
+	public DbSet<GarminAuthStateEntity> GarminAuthState => Set<GarminAuthStateEntity>();
+
 	/// <summary>Gets the versioned HR zone profiles.</summary>
 	public DbSet<HrZoneProfileEntity> HrZoneProfiles => Set<HrZoneProfileEntity>();
 
@@ -119,6 +122,18 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		settings.Property(e => e.RunClassification).HasColumnName("run_classification").HasColumnType("jsonb");
 		settings.Property(e => e.Targets).HasColumnName("targets").HasColumnType("jsonb");
 		settings.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+
+		var authState = modelBuilder.Entity<GarminAuthStateEntity>();
+		authState.ToTable("garmin_auth_state");
+		authState.HasKey(e => e.Id);
+		authState.Property(e => e.Id).HasColumnName("id").ValueGeneratedNever();
+		authState.Property(e => e.Status).HasColumnName("status");
+		authState.Property(e => e.AccessToken).HasColumnName("access_token");
+		authState.Property(e => e.RefreshToken).HasColumnName("refresh_token");
+		authState.Property(e => e.ClientId).HasColumnName("client_id");
+		authState.Property(e => e.AccessExpiresAt).HasColumnName("access_expires_at");
+		authState.Property(e => e.LastError).HasColumnName("last_error");
+		authState.Property(e => e.UpdatedAt).HasColumnName("updated_at");
 
 		var zones = modelBuilder.Entity<HrZoneProfileEntity>();
 		zones.ToTable("hr_zone_profiles");

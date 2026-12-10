@@ -64,6 +64,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddDbContextFactory<AutonomicsDbContext>((sp, options) => options.UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>()));
 			services.AddSingleton<ISyncRunStore, SyncRunStore>();
 			services.AddSingleton<ISettingsStore, SettingsStore>();
+			services.AddSingleton<IGarminAuthStore, GarminAuthStore>();
 			services.AddSingleton<IRollupStore, RollupStore>();
 			services.AddSingleton<IWellnessStore, WellnessStore>();
 			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
