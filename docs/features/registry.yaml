@@ -2300,13 +2300,17 @@ tasks:
   title: Tables list the newest date first on every page; charts stay oldest to newest
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M1.47]
   notes: 'User 2026-12-10: ''default sorting should be from now to older date; currently the top of the table is the oldest
     date'', on Wellness ''and maybe the whole site''. Brief committed with this row.'
   batch: B001
   startedAt: 2026-12-10T11:46-08:00
   brief: docs/features/briefs/M1.48.md
+  doneAt: 2026-12-10T11:57-08:00
+  report: docs/features/reports/M1.48.md
+  commits: [62808d9d, dd129200]
+  falsifierGoSha: 62808d9d
 - id: M1.49
   milestone: M1
   title: 'Throttle: short-sleep signal (any night under 5 h in the last 2) gates intervals on Green days; readiness rule
