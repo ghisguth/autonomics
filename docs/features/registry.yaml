@@ -1741,7 +1741,7 @@ tasks:
   title: 'Backup: a manual backup never deletes a running nightly dump; BACKUP-RESTORE.md states the same-disk risk'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Holistic review 2026-12-10, checked in code. postgres-backup-cronjob.yaml:84 starts every run with find ...
     -name ''*.dump.partial'' -delete; concurrencyPolicy Forbid does not cover the Job make db-backup creates with kubectl
@@ -1751,6 +1751,8 @@ tasks:
     so one disk failure loses both; state this plainly in docs/infra/BACKUP-RESTORE.md with the off-host copy as the open
     follow-up (see the M3 row). Test in tools/tests/test_manifests.py.'
   batch: B001
+  startedAt: 2026-12-10T08:31-08:00
+  brief: docs/features/briefs/M0.24.md
 - id: M3.9
   milestone: M3
   title: Off-host copy of the nightly backups (prodserver's dumps share the database disk)
