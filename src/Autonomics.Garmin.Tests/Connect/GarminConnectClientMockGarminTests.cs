@@ -236,13 +236,13 @@ public sealed class GarminConnectClientMockGarminTests
 			var factory = new MockGarminAuthFactory();
 			var recorder = new RecordingHandler(factory.Server.CreateHandler());
 			var access = Substitute.For<IGarminSession>();
-			access.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccess.Granted(MockGarminAuthFactory.SeededAccessToken));
+			access.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccessGranted(MockGarminAuthFactory.SeededAccessToken));
 			access.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(async _ =>
 			{
 				using var admin = factory.CreateClient();
 				using var response = await admin.PostAsJsonAsync(new Uri("/mock/tokens", UriKind.Relative), new { accessToken = RefreshedToken }, TestContext.Current.CancellationToken);
 				response.EnsureSuccessStatusCode();
-				return (GarminAccess)new GarminAccess.Granted(RefreshedToken);
+				return (GarminAccess)new GarminAccessGranted(RefreshedToken);
 			});
 			var client = new GarminConnectClient(factory.BaseUrls(), recorder, access, factory.Time);
 			var open = await client.OpenAsync(TestContext.Current.CancellationToken);

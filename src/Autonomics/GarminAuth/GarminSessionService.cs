@@ -164,13 +164,13 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 			_pending = null;
 			switch (result)
 			{
-				case GarminLoginResult.Connected connected:
+				case GarminLoginConnected connected:
 					await WriteAsync(GarminAuthStatus.Connected, connected.Tokens, null).ConfigureAwait(false);
 					return new GarminLoginOutcome(GarminAuthStatus.Connected, null, null, null);
-				case GarminLoginResult.MfaRequired mfa:
+				case GarminLoginMfaRequired mfa:
 					await WriteAsync(GarminAuthStatus.MfaPending, null, null).ConfigureAwait(false);
 					return new GarminLoginOutcome(GarminAuthStatus.MfaPending, mfa.ChallengeId, mfa.ExpiresAt, null);
-				case GarminLoginResult.Failed failed:
+				case GarminLoginFailed failed:
 					await WriteAsync(GarminAuthStatus.Failed, null, failed.Failure.ToString()).ConfigureAwait(false);
 					return new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, failed.Failure);
 				default:
@@ -190,7 +190,7 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		{
 			if (_pending is not null && !await TrySavePendingAsync().ConfigureAwait(false))
 			{
-				return new GarminAccess.Unavailable(TokenSaveFailed);
+				return new GarminAccessUnavailable(TokenSaveFailed);
 			}
 
 			// Read under the gate: a waiter that queued behind a refresh sees the rotated set and does not refresh again.
@@ -198,19 +198,19 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 			var status = EffectiveStatus(row);
 			if (row is null || status != GarminAuthStatus.Connected)
 			{
-				return new GarminAccess.Denied(status);
+				return new GarminAccessDenied(status);
 			}
 
 			if (!TryOpen(row, out var tokens))
 			{
 				await WriteAsync(GarminAuthStatus.Expired, null, TokensUnreadable).ConfigureAwait(false);
-				return new GarminAccess.Denied(GarminAuthStatus.Expired);
+				return new GarminAccessDenied(GarminAuthStatus.Expired);
 			}
 
 			// After a 401 the stored token decides: a newer one than the rejected token is what the caller needs; the same one is refreshed even when it is not due.
 			if (rejectedAccessToken is not null ? tokens.AccessToken != rejectedAccessToken : !tokens.NeedsRefresh(_time.GetUtcNow()))
 			{
-				return new GarminAccess.Granted(tokens.AccessToken);
+				return new GarminAccessGranted(tokens.AccessToken);
 			}
 
 			return await RefreshAsync(tokens).ConfigureAwait(false);
@@ -227,20 +227,20 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		var result = await _client.RefreshAsync(tokens, CancellationToken.None).ConfigureAwait(false);
 		switch (result)
 		{
-			case GarminRefreshResult.Refreshed refreshed:
+			case GarminRefreshRefreshed refreshed:
 				if (!await TrySaveAsync(refreshed.Tokens).ConfigureAwait(false))
 				{
 					_pending = refreshed.Tokens;
-					return new GarminAccess.Unavailable(TokenSaveFailed);
+					return new GarminAccessUnavailable(TokenSaveFailed);
 				}
 
-				return new GarminAccess.Granted(refreshed.Tokens.AccessToken);
-			case GarminRefreshResult.Rejected rejected:
+				return new GarminAccessGranted(refreshed.Tokens.AccessToken);
+			case GarminRefreshRejected rejected:
 				await WriteAsync(GarminAuthStatus.Expired, null, RejectedReason).ConfigureAwait(false);
 				LogRefreshRejected(_logger, rejected.Diagnostics);
-				return new GarminAccess.Denied(GarminAuthStatus.Expired);
-			case GarminRefreshResult.Transient transient:
-				return new GarminAccess.Unavailable(transient.Failure.ToString());
+				return new GarminAccessDenied(GarminAuthStatus.Expired);
+			case GarminRefreshTransient transient:
+				return new GarminAccessUnavailable(transient.Failure.ToString());
 			default:
 				throw new InvalidOperationException("Unknown refresh result.");
 		}

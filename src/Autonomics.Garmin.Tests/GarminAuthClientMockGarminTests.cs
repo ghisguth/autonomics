@@ -25,7 +25,7 @@ public sealed class GarminAuthClientMockGarminTests
 		var result = await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Assert
-		var tokens = result.ShouldBeOfType<GarminLoginResult.Connected>().Tokens;
+		var tokens = result.ShouldBeOfType<GarminLoginConnected>().Tokens;
 		tokens.RefreshToken.ShouldNotBeNullOrEmpty();
 		tokens.AccessExpiresAt.ShouldBe(factory.Time.GetUtcNow().AddHours(24));
 		tokens.NeedsRefresh(factory.Time.GetUtcNow()).ShouldBeFalse();
@@ -44,13 +44,13 @@ public sealed class GarminAuthClientMockGarminTests
 
 		// Act
 		var pending = await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
-		var challenge = pending.ShouldBeOfType<GarminLoginResult.MfaRequired>();
+		var challenge = pending.ShouldBeOfType<GarminLoginMfaRequired>();
 		var verified = await client.VerifyMfaAsync(challenge.ChallengeId, "123456", TestContext.Current.CancellationToken);
 		var again = await client.VerifyMfaAsync(challenge.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		verified.ShouldBeOfType<GarminLoginResult.Connected>().Tokens.RefreshToken.ShouldNotBeNullOrEmpty();
-		again.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		verified.ShouldBeOfType<GarminLoginConnected>().Tokens.RefreshToken.ShouldNotBeNullOrEmpty();
+		again.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
 	}
 
 	[Fact]
@@ -59,19 +59,19 @@ public sealed class GarminAuthClientMockGarminTests
 		// Arrange
 		await using var factory = new MockGarminAuthFactory();
 		using var client = factory.CreateAuthClient();
-		var first = ((GarminLoginResult.Connected)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken)).Tokens;
+		var first = ((GarminLoginConnected)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken)).Tokens;
 
 		// Act
 		var rotated = await client.RefreshAsync(first, TestContext.Current.CancellationToken);
 		var reused = await client.RefreshAsync(first, TestContext.Current.CancellationToken);
-		var second = rotated.ShouldBeOfType<GarminRefreshResult.Refreshed>().Tokens;
+		var second = rotated.ShouldBeOfType<GarminRefreshRefreshed>().Tokens;
 		var next = await client.RefreshAsync(second, TestContext.Current.CancellationToken);
 
 		// Assert
 		second.RefreshToken.ShouldNotBe(first.RefreshToken);
 		second.AccessToken.ShouldNotBe(first.AccessToken);
-		reused.ShouldBeOfType<GarminRefreshResult.Rejected>().Diagnostics.Status.ShouldBe(400);
-		next.ShouldBeOfType<GarminRefreshResult.Refreshed>();
+		reused.ShouldBeOfType<GarminRefreshRejected>().Diagnostics.Status.ShouldBe(400);
+		next.ShouldBeOfType<GarminRefreshRefreshed>();
 	}
 
 	[Fact]
@@ -84,12 +84,12 @@ public sealed class GarminAuthClientMockGarminTests
 
 		// Act
 		var wrongPassword = await client.LoginAsync(Email, "wrong-password", TestContext.Current.CancellationToken);
-		var pending = (GarminLoginResult.MfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		var wrongCode = await client.VerifyMfaAsync(pending.ChallengeId, "000000", TestContext.Current.CancellationToken);
 
 		// Assert
-		wrongPassword.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.InvalidCredentials);
-		wrongCode.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaRejected);
+		wrongPassword.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.InvalidCredentials);
+		wrongCode.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaRejected);
 	}
 
 	[Fact]
@@ -107,7 +107,7 @@ public sealed class GarminAuthClientMockGarminTests
 		var result = await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.RateLimited);
+		result.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.RateLimited);
 	}
 
 	private static async Task SetAuthAsync(MockGarminAuthFactory factory, object patch)

@@ -304,7 +304,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 
 			_refreshUsed = true;
 			var access = await _access.RefreshRejectedAsync(_token, cancellationToken).ConfigureAwait(false);
-			if (access is not GarminAccess.Granted granted)
+			if (access is not GarminAccessGranted granted)
 			{
 				Stopped = new GarminConnectStop(GarminFetchFailure.Unauthorized, access);
 				return new GarminConnectExchange(step, response, failure);

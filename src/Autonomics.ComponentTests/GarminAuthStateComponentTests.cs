@@ -76,7 +76,7 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 		var access = await hostB.Services.GetRequiredService<IGarminSession>().GetAccessAsync(TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Granted(AccessSentinel));
+		access.ShouldBe(new GarminAccessGranted(AccessSentinel));
 	}
 
 	[Theory]

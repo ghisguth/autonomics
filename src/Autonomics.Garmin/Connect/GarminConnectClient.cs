@@ -44,9 +44,9 @@ public sealed class GarminConnectClient : IGarminConnectClient, IDisposable
 		var access = await _session.GetAccessAsync(cancellationToken).ConfigureAwait(false);
 		return access switch
 		{
-			GarminAccess.Granted granted => await new GarminConnectSession(_http, _origin, _session, _time, granted.AccessToken).OpenAsync(cancellationToken).ConfigureAwait(false),
-			GarminAccess.Denied denied => new GarminConnectDenied(denied.Status),
-			GarminAccess.Unavailable unavailable => new GarminConnectUnavailable(unavailable.Reason),
+			GarminAccessGranted granted => await new GarminConnectSession(_http, _origin, _session, _time, granted.AccessToken).OpenAsync(cancellationToken).ConfigureAwait(false),
+			GarminAccessDenied denied => new GarminConnectDenied(denied.Status),
+			GarminAccessUnavailable unavailable => new GarminConnectUnavailable(unavailable.Reason),
 			_ => throw new InvalidOperationException("Unknown access."),
 		};
 	}

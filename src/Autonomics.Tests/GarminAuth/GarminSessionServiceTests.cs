@@ -108,9 +108,9 @@ public sealed class GarminSessionServiceTests
 
 		// Assert
 		fixture.Client.RefreshRequests.ShouldBe(1);
-		results.ShouldAllBe(r => r is GarminAccess.Granted);
-		((GarminAccess.Granted)results[0]).AccessToken.ShouldBe("access-1");
-		((GarminAccess.Granted)results[1]).AccessToken.ShouldBe("access-1");
+		results.ShouldAllBe(r => r is GarminAccessGranted);
+		((GarminAccessGranted)results[0]).AccessToken.ShouldBe("access-1");
+		((GarminAccessGranted)results[1]).AccessToken.ShouldBe("access-1");
 		fixture.Store.Row.ShouldNotBeNull().Status.ShouldBe("Connected");
 	}
 
@@ -122,13 +122,13 @@ public sealed class GarminSessionServiceTests
 		fixture.SeedConnected("access-0", "refresh-0", Start.AddMinutes(1));
 		var before = fixture.Store.Row.ShouldNotBeNull().UpdatedAt;
 		fixture.Time.Advance(TimeSpan.FromSeconds(30));
-		fixture.Client.RefreshOverride = new GarminRefreshResult.Transient(GarminAuthFailure.RateLimited, RejectedStep);
+		fixture.Client.RefreshOverride = new GarminRefreshTransient(GarminAuthFailure.RateLimited, RejectedStep);
 
 		// Act
 		var access = await fixture.Service.GetAccessAsync(TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Unavailable("RateLimited"));
+		access.ShouldBe(new GarminAccessUnavailable("RateLimited"));
 		fixture.Store.Row.ShouldNotBeNull().UpdatedAt.ShouldBe(before);
 		fixture.Store.Writes.ShouldBe(0);
 	}
@@ -146,8 +146,8 @@ public sealed class GarminSessionServiceTests
 		var second = await fixture.Service.GetAccessAsync(TestContext.Current.CancellationToken);
 
 		// Assert
-		first.ShouldBe(new GarminAccess.Unavailable("TokenSaveFailed"));
-		second.ShouldBe(new GarminAccess.Granted("access-1"));
+		first.ShouldBe(new GarminAccessUnavailable("TokenSaveFailed"));
+		second.ShouldBe(new GarminAccessGranted("access-1"));
 		fixture.Client.RefreshTokensSent.ShouldBe(["refresh-0"]);
 		fixture.Store.Row.ShouldNotBeNull().Status.ShouldBe("Connected");
 		fixture.Logger.Lines.ShouldContain(l => l.StartsWith("Error", StringComparison.Ordinal));
@@ -170,7 +170,7 @@ public sealed class GarminSessionServiceTests
 		var access = await call;
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Granted("access-1"));
+		access.ShouldBe(new GarminAccessGranted("access-1"));
 		var (access1, refresh1) = fixture.Open(fixture.Store.Row.ShouldNotBeNull());
 		access1.ShouldBe("access-1");
 		refresh1.ShouldBe("refresh-1");
@@ -187,7 +187,7 @@ public sealed class GarminSessionServiceTests
 		var access = await fixture.Service.GetAccessAsync(TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		access.ShouldBe(new GarminAccessDenied(GarminAuthStatus.Expired));
 		var row = fixture.Store.Row.ShouldNotBeNull();
 		row.Status.ShouldBe("Expired");
 		row.AccessToken.ShouldBeNull();
@@ -215,7 +215,7 @@ public sealed class GarminSessionServiceTests
 		// Assert
 		state.Status.ToString().ShouldBe(expected);
 		state.LastError.ShouldBe(lastError);
-		access.ShouldBe(new GarminAccess.Denied(Enum.Parse<GarminAuthStatus>(expected)));
+		access.ShouldBe(new GarminAccessDenied(Enum.Parse<GarminAuthStatus>(expected)));
 		viaState.Store.Row.ShouldNotBeNull().Status.ShouldBe(expected);
 		viaAccess.Store.Row.ShouldNotBeNull().Status.ShouldBe(expected);
 		viaAccess.Store.Row.LastError.ShouldBe(lastError);
@@ -229,8 +229,8 @@ public sealed class GarminSessionServiceTests
 		fixture.SeedConnected("access-0", "refresh-0", Start.AddMinutes(1));
 		fixture.Store.FailNextWrite = true;
 		var token = TestContext.Current.CancellationToken;
-		(await fixture.Service.GetAccessAsync(token)).ShouldBe(new GarminAccess.Unavailable("TokenSaveFailed"));
-		fixture.Client.LoginResult = new GarminLoginResult.Connected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
+		(await fixture.Service.GetAccessAsync(token)).ShouldBe(new GarminAccessUnavailable("TokenSaveFailed"));
+		fixture.Client.LoginResult = new GarminLoginConnected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
 
 		// Act
 		var outcome = await fixture.Service.LoginAsync(PasswordSentinel, token);
@@ -238,7 +238,7 @@ public sealed class GarminSessionServiceTests
 
 		// Assert
 		outcome.Status.ShouldBe(GarminAuthStatus.Connected);
-		access.ShouldBe(new GarminAccess.Granted("login-access"));
+		access.ShouldBe(new GarminAccessGranted("login-access"));
 		fixture.Client.RefreshRequests.ShouldBe(1);
 		fixture.Open(fixture.Store.Row.ShouldNotBeNull()).access.ShouldBe("login-access");
 	}
@@ -259,9 +259,9 @@ public sealed class GarminSessionServiceTests
 
 		// Assert
 		state.ShouldBe(new GarminSessionState(GarminAuthStatus.Expired, null, null));
-		access.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		access.ShouldBe(new GarminAccessDenied(GarminAuthStatus.Expired));
 		unconfiguredState.Status.ShouldBe(GarminAuthStatus.NotConfigured);
-		unconfiguredAccess.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.NotConfigured));
+		unconfiguredAccess.ShouldBe(new GarminAccessDenied(GarminAuthStatus.NotConfigured));
 	}
 
 	[Fact]
@@ -294,7 +294,7 @@ public sealed class GarminSessionServiceTests
 		var access = await fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Granted("access-1"));
+		access.ShouldBe(new GarminAccessGranted("access-1"));
 		fixture.Client.RefreshRequests.ShouldBe(1);
 		fixture.Open(fixture.Store.Row.ShouldNotBeNull()).access.ShouldBe("access-1");
 	}
@@ -310,7 +310,7 @@ public sealed class GarminSessionServiceTests
 		var access = await fixture.Service.RefreshRejectedAsync("some-older-access", TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Granted("access-0"));
+		access.ShouldBe(new GarminAccessGranted("access-0"));
 		fixture.Client.RefreshRequests.ShouldBe(0);
 		fixture.Store.Writes.ShouldBe(0);
 	}
@@ -332,7 +332,7 @@ public sealed class GarminSessionServiceTests
 
 		// Assert
 		fixture.Client.RefreshRequests.ShouldBe(1);
-		results.ShouldAllBe(r => r.Equals(new GarminAccess.Granted("access-1")));
+		results.ShouldAllBe(r => r.Equals(new GarminAccessGranted("access-1")));
 	}
 
 	[Fact]
@@ -341,13 +341,13 @@ public sealed class GarminSessionServiceTests
 		// Arrange
 		var fixture = new Fixture(Email);
 		fixture.SeedConnected("access-0", "refresh-0", Start.AddHours(1));
-		fixture.Client.RefreshOverride = new GarminRefreshResult.Rejected(RejectedStep);
+		fixture.Client.RefreshOverride = new GarminRefreshRejected(RejectedStep);
 
 		// Act
 		var access = await fixture.Service.RefreshRejectedAsync("access-0", TestContext.Current.CancellationToken);
 
 		// Assert
-		access.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		access.ShouldBe(new GarminAccessDenied(GarminAuthStatus.Expired));
 		var row = fixture.Store.Row.ShouldNotBeNull();
 		row.Status.ShouldBe("Expired");
 		row.AccessToken.ShouldBeNull();
@@ -360,9 +360,9 @@ public sealed class GarminSessionServiceTests
 		// Arrange
 		var fixture = new Fixture(Email);
 		var token = TestContext.Current.CancellationToken;
-		fixture.Client.LoginResult = new GarminLoginResult.MfaRequired(ChallengeSentinel, Start.AddMinutes(5));
-		fixture.Client.VerifyResult = new GarminLoginResult.Connected(new GarminTokenSet("ACCESS-SENTINEL", "REFRESH-SENTINEL", ClientId, Start.AddMinutes(1)));
-		fixture.Client.RefreshOverride = new GarminRefreshResult.Rejected(RejectedStep);
+		fixture.Client.LoginResult = new GarminLoginMfaRequired(ChallengeSentinel, Start.AddMinutes(5));
+		fixture.Client.VerifyResult = new GarminLoginConnected(new GarminTokenSet("ACCESS-SENTINEL", "REFRESH-SENTINEL", ClientId, Start.AddMinutes(1)));
+		fixture.Client.RefreshOverride = new GarminRefreshRejected(RejectedStep);
 
 		// Act
 		var login = await fixture.Service.LoginAsync(PasswordSentinel, token);
@@ -376,8 +376,8 @@ public sealed class GarminSessionServiceTests
 		fixture.Client.SeenCodes.ShouldBe([CodeSentinel]);
 		fixture.Client.SeenChallengeIds.ShouldBe([ChallengeSentinel]);
 		fixture.Client.RefreshTokensSent.ShouldBe(["REFRESH-SENTINEL"]);
-		granted.ShouldBe(new GarminAccess.Granted("ACCESS-SENTINEL"));
-		access.ShouldBe(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		granted.ShouldBe(new GarminAccessGranted("ACCESS-SENTINEL"));
+		access.ShouldBe(new GarminAccessDenied(GarminAuthStatus.Expired));
 		var row = fixture.Store.Row.ShouldNotBeNull();
 		List<string> surfaces =
 		[
@@ -421,22 +421,22 @@ public sealed class GarminSessionServiceTests
 		switch (scenario)
 		{
 			case Scenario.LoginConnected:
-				client.LoginResult = new GarminLoginResult.Connected(NewSet("new-access"));
+				client.LoginResult = new GarminLoginConnected(NewSet("new-access"));
 				return (await fixture.Service.LoginAsync(PasswordSentinel, token)).Status;
 			case Scenario.LoginMfaRequired:
-				client.LoginResult = new GarminLoginResult.MfaRequired(ChallengeSentinel, Start.AddMinutes(5));
+				client.LoginResult = new GarminLoginMfaRequired(ChallengeSentinel, Start.AddMinutes(5));
 				return (await fixture.Service.LoginAsync(PasswordSentinel, token)).Status;
 			case Scenario.LoginFailed:
-				client.LoginResult = new GarminLoginResult.Failed(GarminAuthFailure.InvalidCredentials, RejectedStep);
+				client.LoginResult = new GarminLoginFailed(GarminAuthFailure.InvalidCredentials, RejectedStep);
 				return (await fixture.Service.LoginAsync(PasswordSentinel, token)).Status;
 			case Scenario.VerifyConnected:
-				client.VerifyResult = new GarminLoginResult.Connected(NewSet("new-access"));
+				client.VerifyResult = new GarminLoginConnected(NewSet("new-access"));
 				return (await fixture.Service.VerifyMfaAsync(ChallengeSentinel, CodeSentinel, token)).Status;
 			case Scenario.VerifyRejected:
-				client.VerifyResult = new GarminLoginResult.Failed(GarminAuthFailure.MfaRejected, RejectedStep);
+				client.VerifyResult = new GarminLoginFailed(GarminAuthFailure.MfaRejected, RejectedStep);
 				return (await fixture.Service.VerifyMfaAsync(ChallengeSentinel, CodeSentinel, token)).Status;
 			case Scenario.VerifyExpired:
-				client.VerifyResult = new GarminLoginResult.Failed(GarminAuthFailure.MfaExpired, RejectedStep);
+				client.VerifyResult = new GarminLoginFailed(GarminAuthFailure.MfaExpired, RejectedStep);
 				return (await fixture.Service.VerifyMfaAsync(ChallengeSentinel, CodeSentinel, token)).Status;
 			case Scenario.NoEmail:
 				return (await fixture.Service.LoginAsync(PasswordSentinel, token)).Status;
@@ -456,22 +456,22 @@ public sealed class GarminSessionServiceTests
 		fixture.Client.ValidRefreshToken = "refresh-0";
 		if (scenario == Scenario.RefreshRejected)
 		{
-			fixture.Client.RefreshOverride = new GarminRefreshResult.Rejected(RejectedStep);
+			fixture.Client.RefreshOverride = new GarminRefreshRejected(RejectedStep);
 		}
 		else if (scenario == Scenario.RefreshTransient)
 		{
-			fixture.Client.RefreshOverride = new GarminRefreshResult.Transient(GarminAuthFailure.RateLimited, RejectedStep);
+			fixture.Client.RefreshOverride = new GarminRefreshTransient(GarminAuthFailure.RateLimited, RejectedStep);
 		}
 		else if (scenario == Scenario.RefreshWithoutAccessToken)
 		{
-			fixture.Client.RefreshOverride = new GarminRefreshResult.Transient(GarminAuthFailure.Unexpected, RejectedStep);
+			fixture.Client.RefreshOverride = new GarminRefreshTransient(GarminAuthFailure.Unexpected, RejectedStep);
 		}
 
 		var access = await fixture.Service.GetAccessAsync(token);
 		return access switch
 		{
-			GarminAccess.Granted or GarminAccess.Unavailable => GarminAuthStatus.Connected,
-			GarminAccess.Denied denied => denied.Status,
+			GarminAccessGranted or GarminAccessUnavailable => GarminAuthStatus.Connected,
+			GarminAccessDenied denied => denied.Status,
 			_ => throw new InvalidOperationException("Unknown access."),
 		};
 	}

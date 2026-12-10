@@ -45,12 +45,12 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 			{
 				var (challengeId, expiresAt) = _challenges.Park(session, reply.MfaMethod ?? "email");
 				parked = true;
-				return new GarminLoginResult.MfaRequired(challengeId, expiresAt);
+				return new GarminLoginMfaRequired(challengeId, expiresAt);
 			}
 
 			if (reply.Step.Outcome != StepOutcome.Success || reply.Ticket is null)
 			{
-				return new GarminLoginResult.Failed(MapLogin(reply.Step), reply.Step);
+				return new GarminLoginFailed(MapLogin(reply.Step), reply.Step);
 			}
 
 			return await ExchangeAsync(session, reply.Ticket, cancellationToken).ConfigureAwait(false);
@@ -70,7 +70,7 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 		ArgumentException.ThrowIfNullOrEmpty(code);
 		if (_challenges.Take(challengeId) is not var (session, method))
 		{
-			return new GarminLoginResult.Failed(GarminAuthFailure.MfaExpired, NoRequest(VerifyStep, StepOutcome.Rejected));
+			return new GarminLoginFailed(GarminAuthFailure.MfaExpired, NoRequest(VerifyStep, StepOutcome.Rejected));
 		}
 
 		using (session)
@@ -78,7 +78,7 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 			var reply = await session.Sso.VerifyMfaAsync(method, code, cancellationToken).ConfigureAwait(false);
 			if (reply.Step.Outcome != StepOutcome.Success || reply.Ticket is null)
 			{
-				return new GarminLoginResult.Failed(MapVerify(reply.Step), reply.Step);
+				return new GarminLoginFailed(MapVerify(reply.Step), reply.Step);
 			}
 
 			return await ExchangeAsync(session, reply.Ticket, cancellationToken).ConfigureAwait(false);
@@ -90,19 +90,19 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 		ArgumentNullException.ThrowIfNull(tokens);
 		if (string.IsNullOrEmpty(tokens.RefreshToken))
 		{
-			return new GarminRefreshResult.Rejected(NoRequest(RefreshStep, StepOutcome.Rejected));
+			return new GarminRefreshRejected(NoRequest(RefreshStep, StepOutcome.Rejected));
 		}
 
 		using var session = NewSession();
 		var reply = await session.Di.RefreshAsync(tokens, cancellationToken).ConfigureAwait(false);
 		if (reply.Step.Outcome == StepOutcome.Success && reply.Tokens is not null)
 		{
-			return new GarminRefreshResult.Refreshed(reply.Tokens);
+			return new GarminRefreshRefreshed(reply.Tokens);
 		}
 
 		return IsRefusal(reply.Step)
-			? new GarminRefreshResult.Rejected(reply.Step)
-			: new GarminRefreshResult.Transient(MapShared(reply.Step.Outcome), reply.Step);
+			? new GarminRefreshRejected(reply.Step)
+			: new GarminRefreshTransient(MapShared(reply.Step.Outcome), reply.Step);
 	}
 
 	public void Dispose() => _challenges.Dispose();
@@ -139,13 +139,13 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 		if (reply.Step.Outcome != StepOutcome.Success || reply.Tokens is null)
 		{
 			var failure = IsRefusal(reply.Step) ? GarminAuthFailure.Rejected : MapShared(reply.Step.Outcome);
-			return new GarminLoginResult.Failed(failure, reply.Step);
+			return new GarminLoginFailed(failure, reply.Step);
 		}
 
 		// A session that cannot refresh would force a new login within a day.
 		return string.IsNullOrEmpty(reply.Tokens.RefreshToken)
-			? new GarminLoginResult.Failed(GarminAuthFailure.Unexpected, reply.Step)
-			: new GarminLoginResult.Connected(reply.Tokens);
+			? new GarminLoginFailed(GarminAuthFailure.Unexpected, reply.Step)
+			: new GarminLoginConnected(reply.Tokens);
 	}
 
 	private AuthSession NewSession() => new(_createHandler(), _endpoints, _time);

@@ -6,7 +6,7 @@ namespace Autonomics.ComponentTests;
 internal sealed class FakeGarminAuthClient(GarminTokenSet tokens) : IGarminAuthClient
 {
 	public Task<GarminLoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken) =>
-		Task.FromResult<GarminLoginResult>(new GarminLoginResult.Connected(tokens));
+		Task.FromResult<GarminLoginResult>(new GarminLoginConnected(tokens));
 
 	public Task<GarminLoginResult> VerifyMfaAsync(string challengeId, string code, CancellationToken cancellationToken) =>
 		throw new NotSupportedException("The component tests never verify an MFA code.");

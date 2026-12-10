@@ -14,7 +14,7 @@ public interface IGarminAuthClient
 	Task<GarminLoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken);
 
 	/// <summary>Answers an MFA challenge once. A wrong code ends the challenge; the user logs in again.</summary>
-	/// <param name="challengeId">The id from <see cref="GarminLoginResult.MfaRequired"/>.</param>
+	/// <param name="challengeId">The id from <see cref="GarminLoginMfaRequired"/>.</param>
 	/// <param name="code">The code the user typed.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>Connected with the tokens, or Failed (MfaExpired when the challenge is unknown, used or expired).</returns>

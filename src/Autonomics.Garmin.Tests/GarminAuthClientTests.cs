@@ -39,7 +39,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Assert
-		var connected = result.ShouldBeOfType<GarminLoginResult.Connected>();
+		var connected = result.ShouldBeOfType<GarminLoginConnected>();
 		connected.Tokens.AccessToken.ShouldBe(Access);
 		connected.Tokens.RefreshToken.ShouldBe("REFRESH-SENTINEL");
 		connected.Tokens.ClientId.ShouldBe(ClientId);
@@ -61,7 +61,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Assert
-		var pending = result.ShouldBeOfType<GarminLoginResult.MfaRequired>();
+		var pending = result.ShouldBeOfType<GarminLoginMfaRequired>();
 		pending.ExpiresAt.ShouldBe(Now + GarminAuthClient.MfaChallengeLifetime);
 		GarminAuthClient.MfaChallengeLifetime.ShouldBe(TimeSpan.FromMinutes(5));
 		pending.ChallengeId.Length.ShouldBe(43);
@@ -126,7 +126,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Assert
-		var failed = result.ShouldBeOfType<GarminLoginResult.Failed>();
+		var failed = result.ShouldBeOfType<GarminLoginFailed>();
 		failed.Failure.ShouldBe(expected);
 		rig.Stub.DisposeCount.ShouldBe(1);
 	}
@@ -139,13 +139,13 @@ public sealed class GarminAuthClientTests
 		rig.Stub.Enqueue(LoginUrl, 200, LoginMfa);
 		rig.Stub.Enqueue(VerifyUrl, 200, LoginOk);
 		rig.Stub.Enqueue(TokenUrl, 200, TokenBody(Access, "REFRESH-SENTINEL"));
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Act
 		var result = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Connected>().Tokens.RefreshToken.ShouldBe("REFRESH-SENTINEL");
+		result.ShouldBeOfType<GarminLoginConnected>().Tokens.RefreshToken.ShouldBe("REFRESH-SENTINEL");
 		rig.Created.ShouldBe(1);
 		rig.Stub.Requests.Select(r => r.Url).ShouldBe([LoginUrl, VerifyUrl, TokenUrl]);
 		var body = JsonNode.Parse(rig.Stub.Requests[1].Body)!.AsObject();
@@ -162,14 +162,14 @@ public sealed class GarminAuthClientTests
 		// Arrange
 		using var rig = new Rig();
 		rig.Stub.Enqueue(LoginUrl, 200, LoginMfa);
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		rig.Time.Advance(GarminAuthClient.MfaChallengeLifetime);
 
 		// Act
 		var result = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		result.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
 		rig.Stub.Requests.Count.ShouldBe(1);
 		rig.Stub.DisposeCount.ShouldBe(1);
 	}
@@ -182,14 +182,14 @@ public sealed class GarminAuthClientTests
 		rig.Stub.Enqueue(LoginUrl, 200, LoginMfa);
 		rig.Stub.Enqueue(VerifyUrl, 200, LoginOk);
 		rig.Stub.Enqueue(TokenUrl, 200, TokenBody(Access, "R"));
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		rig.Time.Advance(GarminAuthClient.MfaChallengeLifetime - TimeSpan.FromSeconds(1));
 
 		// Act
 		var result = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Connected>();
+		result.ShouldBeOfType<GarminLoginConnected>();
 	}
 
 	[Fact]
@@ -221,15 +221,15 @@ public sealed class GarminAuthClientTests
 		using var rig = new Rig();
 		rig.Stub.Enqueue(LoginUrl, 200, LoginMfa);
 		rig.Stub.Enqueue(VerifyUrl, 401, """{"responseStatus":{"type":"INVALID_MFA_CODE"}}""");
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Act
 		var wrong = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "000000", TestContext.Current.CancellationToken);
 		var again = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		wrong.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaRejected);
-		again.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		wrong.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaRejected);
+		again.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
 		rig.Stub.Requests.Count.ShouldBe(2);
 		rig.Stub.DisposeCount.ShouldBe(1);
 	}
@@ -244,7 +244,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.VerifyMfaAsync("never-issued", "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		result.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
 		rig.Created.ShouldBe(0);
 		rig.Stub.Requests.ShouldBeEmpty();
 	}
@@ -287,13 +287,13 @@ public sealed class GarminAuthClientTests
 				break;
 		}
 
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Act
 		var result = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "123456", TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(expected);
+		result.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(expected);
 		rig.Stub.DisposeCount.ShouldBe(1);
 	}
 
@@ -307,8 +307,8 @@ public sealed class GarminAuthClientTests
 		second.Enqueue(LoginUrl, 200, LoginMfa);
 		var handlers = new Queue<StubHandler>([first, second]);
 		var client = new GarminAuthClient(TestEndpoints.BaseUrls, () => handlers.Dequeue(), new FakeTimeProvider(Now));
-		var one = (GarminLoginResult.MfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
-		var two = (GarminLoginResult.MfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var one = (GarminLoginMfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var two = (GarminLoginMfaRequired)await client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 
 		// Act
 		client.Dispose();
@@ -318,8 +318,8 @@ public sealed class GarminAuthClientTests
 		// Assert
 		first.DisposeCount.ShouldBe(1);
 		second.DisposeCount.ShouldBe(1);
-		afterOne.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
-		afterTwo.ShouldBeOfType<GarminLoginResult.Failed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		afterOne.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
+		afterTwo.ShouldBeOfType<GarminLoginFailed>().Failure.ShouldBe(GarminAuthFailure.MfaExpired);
 		first.Requests.Count.ShouldBe(1);
 		second.Requests.Count.ShouldBe(1);
 	}
@@ -337,7 +337,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.RefreshAsync(old, TestContext.Current.CancellationToken);
 
 		// Assert
-		var refreshed = result.ShouldBeOfType<GarminRefreshResult.Refreshed>();
+		var refreshed = result.ShouldBeOfType<GarminRefreshRefreshed>();
 		refreshed.Tokens.AccessToken.ShouldBe(fresh);
 		refreshed.Tokens.RefreshToken.ShouldBe("NEW-REFRESH-SENTINEL");
 		refreshed.Tokens.AccessExpiresAt.ShouldBe(Now.AddHours(25));
@@ -359,7 +359,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.RefreshAsync(new GarminTokenSet("old", "OLD-REFRESH-SENTINEL", ClientId, Now), TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminRefreshResult.Refreshed>().Tokens.RefreshToken.ShouldBe("OLD-REFRESH-SENTINEL");
+		result.ShouldBeOfType<GarminRefreshRefreshed>().Tokens.RefreshToken.ShouldBe("OLD-REFRESH-SENTINEL");
 	}
 
 	[Theory]
@@ -376,7 +376,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.RefreshAsync(new GarminTokenSet("old", "OLD", ClientId, Now), TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminRefreshResult.Rejected>().Diagnostics.Status.ShouldBe(status);
+		result.ShouldBeOfType<GarminRefreshRejected>().Diagnostics.Status.ShouldBe(status);
 	}
 
 	[Theory]
@@ -420,7 +420,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.RefreshAsync(new GarminTokenSet("old", "OLD", ClientId, Now), TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminRefreshResult.Transient>().Failure.ShouldBe(expected);
+		result.ShouldBeOfType<GarminRefreshTransient>().Failure.ShouldBe(expected);
 	}
 
 	[Theory]
@@ -435,7 +435,7 @@ public sealed class GarminAuthClientTests
 		var result = await rig.Client.RefreshAsync(new GarminTokenSet("old", refreshToken, ClientId, Now), TestContext.Current.CancellationToken);
 
 		// Assert
-		result.ShouldBeOfType<GarminRefreshResult.Rejected>();
+		result.ShouldBeOfType<GarminRefreshRejected>();
 		rig.Created.ShouldBe(0);
 		rig.Stub.Requests.ShouldBeEmpty();
 	}
@@ -453,9 +453,9 @@ public sealed class GarminAuthClientTests
 		rig.Stub.Enqueue(LoginUrl, 401, """{"responseStatus":{"type":"INVALID_USERNAME_PASSWORD"}}""");
 
 		// Act
-		var pending = (GarminLoginResult.MfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
+		var pending = (GarminLoginMfaRequired)await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 		var connected = await rig.Client.VerifyMfaAsync(pending.ChallengeId, "MFA-CODE-SENTINEL", TestContext.Current.CancellationToken);
-		var tokens = ((GarminLoginResult.Connected)connected).Tokens;
+		var tokens = ((GarminLoginConnected)connected).Tokens;
 		var refreshed = await rig.Client.RefreshAsync(tokens, TestContext.Current.CancellationToken);
 		var failed = await rig.Client.LoginAsync(Email, Password, TestContext.Current.CancellationToken);
 

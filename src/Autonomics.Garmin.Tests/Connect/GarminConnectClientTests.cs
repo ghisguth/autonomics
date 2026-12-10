@@ -145,7 +145,7 @@ public sealed class GarminConnectClientTests
 		// Arrange
 		using var stub = new StubHandler();
 		var session = Substitute.For<IGarminSession>();
-		session.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccess.Denied(GarminAuthStatus.Expired), new GarminAccess.Unavailable("RateLimited"));
+		session.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccessDenied(GarminAuthStatus.Expired), new GarminAccessUnavailable("RateLimited"));
 		using var client = NewClient(stub, session);
 
 		// Act
@@ -684,7 +684,7 @@ public sealed class GarminConnectClientTests
 		// Arrange
 		using var stub = new StubHandler();
 		stub.Enqueue(SummaryUrl, 401, "{}");
-		GarminAccess answer = unavailable ? new GarminAccess.Unavailable("TokenSaveFailed") : new GarminAccess.Denied(GarminAuthStatus.Expired);
+		GarminAccess answer = unavailable ? new GarminAccessUnavailable("TokenSaveFailed") : new GarminAccessDenied(GarminAuthStatus.Expired);
 		var access = GrantingSession();
 		access.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(answer);
 		using var fixture = await OpenAsync(stub, access);
@@ -732,7 +732,7 @@ public sealed class GarminConnectClientTests
 		using var stub = new StubHandler();
 		stub.Enqueue(SocialProfileUrl, 401, "{}");
 		var access = GrantingSession();
-		access.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new GarminAccess.Denied(GarminAuthStatus.Expired));
+		access.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new GarminAccessDenied(GarminAuthStatus.Expired));
 		using var client = NewClient(stub, access);
 
 		// Act
@@ -758,7 +758,7 @@ public sealed class GarminConnectClientTests
 			.Enqueue(Api + "/activitylist-service/activities/search/activities", 200, """[{"activityId":5,"secret":"BODY-SENTINEL"}]""")
 			.Enqueue(Api + "/download-service/files/activity/5", 429, body);
 		var access = Substitute.For<IGarminSession>();
-		access.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccess.Granted(token));
+		access.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccessGranted(token));
 		using var client = NewClient(stub, access);
 		var open = await client.OpenAsync(TestContext.Current.CancellationToken);
 		var session = Opened(open);
@@ -809,8 +809,8 @@ public sealed class GarminConnectClientTests
 	private static IGarminSession GrantingSession()
 	{
 		var session = Substitute.For<IGarminSession>();
-		session.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccess.Granted("token-1"));
-		session.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new GarminAccess.Granted("token-2"));
+		session.GetAccessAsync(Arg.Any<CancellationToken>()).Returns(new GarminAccessGranted("token-1"));
+		session.RefreshRejectedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new GarminAccessGranted("token-2"));
 		return session;
 	}
 

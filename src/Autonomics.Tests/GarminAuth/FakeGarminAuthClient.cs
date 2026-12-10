@@ -67,7 +67,7 @@ internal sealed class FakeGarminAuthClient : IGarminAuthClient
 		ArgumentNullException.ThrowIfNull(tokens);
 		if (string.IsNullOrEmpty(tokens.RefreshToken))
 		{
-			return new GarminRefreshResult.Rejected(Step with { Outcome = StepOutcome.Rejected, Status = 0 });
+			return new GarminRefreshRejected(Step with { Outcome = StepOutcome.Rejected, Status = 0 });
 		}
 
 		RefreshRequests++;
@@ -89,11 +89,11 @@ internal sealed class FakeGarminAuthClient : IGarminAuthClient
 
 		if (tokens.RefreshToken != ValidRefreshToken)
 		{
-			return new GarminRefreshResult.Rejected(Step with { Outcome = StepOutcome.Rejected, Status = 400 });
+			return new GarminRefreshRejected(Step with { Outcome = StepOutcome.Rejected, Status = 400 });
 		}
 
 		_rotations++;
 		ValidRefreshToken = $"refresh-{_rotations}";
-		return new GarminRefreshResult.Refreshed(new GarminTokenSet($"access-{_rotations}", ValidRefreshToken, tokens.ClientId, _time.GetUtcNow().AddHours(1)));
+		return new GarminRefreshRefreshed(new GarminTokenSet($"access-{_rotations}", ValidRefreshToken, tokens.ClientId, _time.GetUtcNow().AddHours(1)));
 	}
 }
