@@ -25,6 +25,8 @@ id; no two lanes share one). Create it with `git -C <tree> worktree add --detach
 otherwise `git -C … checkout --detach <sha>`; keep it between rounds so builds stay warm. `<checkout>` is the basename
 of `<repo>`, the first `worktree ` line of `git -C <tree> worktree list --porcelain` (never `--show-toplevel`, which in
 a lane names the lane).
+Build and test there only from the physical path (`cd "$(realpath /tmp/autonomics)/<checkout>/worktrees/falsify-<ID>"`,
+`/private/tmp/...` on macOS): under the `/tmp` link `dotnet build` loses the `.editorconfig` sections (CS1591).
 
 ## 2. CODE pass (T2): is the code right and clean?
 `make check` already passed; do not redo what it checks. Look for what it cannot see:
