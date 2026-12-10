@@ -58,7 +58,11 @@
   FitIndex CSVs, the saved settings and the HR zone profiles / FIT zips, with counted progress and a before/after
   table per table. Idempotent (upserts; HR zone profiles are insert-only).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
-  (a fixed point: seeding the written files and syncing again changes nothing).
+  (a fixed point: seeding the written files and syncing again changes nothing). Rows tagged `source = 'mock'` (written
+  by a sync in the local Development app) are skipped and not counted.
+- `make mock-clean` — local only (no `TARGET=prod`): deletes the `mock` rows of the three raw tables, `sync_runs` and
+  `activity_fit_blobs` (a before/after table per table; `DRY_RUN=1` counts only), then calls `POST /api/reprocess` on
+  the local deployment to rebuild the projections. Archive and real `sync` rows are never touched.
 - `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
   The same source-file filter applies, so `settings/` is never copied to the POC folder (it counts as skipped);
   nothing is deleted. A JSON file whose parsed content equals the destination's is
@@ -91,14 +95,15 @@ other name under `settings/` refuse the run (exit 1, nothing written, the file n
 writes one file per saved row, never for an `app_settings` row nobody has saved (`updated_at` null), so defaults are
 never seeded back as if they were settings. `data/` is gitignored, so nothing personal enters git.
 
-`make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob database
-with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row (`activity_fit_blobs`), the
-same counted progress, `DRY_RUN=1` and 6-column table as `db-seed` (Kept sync is always 0: `activity_fit_blobs` has no
-`source`; run `make db-sync` and `make blob-sync` before re-seeding an environment that synced new activities, so
-`data/` holds them); a second run prints Inserted 0, Updated 0 and leaves `created_at`
-alone. A zip whose bytes changed is updated and its `created_at` moves to that run. A name other than `<id>.zip`, an
-empty zip or two zips with identical bytes refuse the run (exit 1, nothing written, the paths listed). A zip without
-its `<id>_meta.json` is loaded and reported in one INFO line.
+`make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob
+database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row
+(`activity_fit_blobs`), the same counted progress, `DRY_RUN=1` and 6-column table as `db-seed` (Kept sync is always 0:
+a row whose bytes or `source` differ is rewritten and tagged `archive`, so an equal-bytes `mock` blob is retagged; run
+`make db-sync` and `make blob-sync` before re-seeding an environment that synced new activities, so `data/` holds
+them); a second run prints Inserted 0, Updated 0 and leaves `created_at` alone. A zip whose bytes changed is updated
+and its `created_at` moves to that run. A name other than `<id>.zip`, an empty zip or two zips with identical bytes
+refuse the run (exit 1, nothing written, the paths listed). A zip without its `<id>_meta.json` is loaded and reported
+in one INFO line.
 
 `make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,

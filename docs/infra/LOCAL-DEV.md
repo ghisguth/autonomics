@@ -27,3 +27,8 @@ make test          # C# unit + component tests
 ## Local data
 `make data-import FROM=../FitnessHealth/data` copies the POC archive into the gitignored `data/` (once), then
 `make db-seed` and `make blob-seed` load it into the local Postgres. See [DATA.md](DATA.md).
+
+A sync run locally (`make dev-server`, or the Rancher Desktop deployment) reaches only MockGarmin and writes
+`source = 'mock'` (`Sync:Source` in `appsettings.Development.json`). It never replaces a seeded `archive` row, so
+seeded days keep their real payloads; days the archive lacks hold mock data. `make db-sync` and `make blob-sync` skip
+mock rows, and `make mock-clean` removes them (and their `sync_runs`) and reprocesses.

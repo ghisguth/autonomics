@@ -13,6 +13,10 @@ Status of each table: **exists** (migrated today) or **planned** (the milestone 
 2. **Derived layer — recomputable projections.** Built only from the raw layer by versioned projectors in
    `Autonomics.Analytics`; each row carries `projector_version` and its source key. Dropping and rebuilding a derived
    table (`POST /api/reprocess`) must give identical rows.
+   The raw tables carry one of three sources: `archive` (seeded from files), `sync` (the real Garmin sync) and `mock`
+   (a sync in Development, which reaches only MockGarmin; the app refuses `mock` anywhere else). A mock write never
+   replaces an `archive` or `sync` row: its upsert updates a conflicting row only when that row is itself `mock`.
+   `db-sync` and `blob-sync` skip `mock` rows, `db-seed` replaces them, and `make mock-clean` deletes them.
 3. **Settings and state** — single-row configuration, versioned HR zone profiles, Garmin auth state, sync history.
 4. **Dates** are the user's local calendar dates as Garmin reports them (`date`); instants are `timestamptz` in UTC.
 5. **Units** are SI and named in the column (`_kg`, `_m`, `_s`, `_ms`, `_bpm`, `_w`, `_kcal`, `_percent`).
@@ -26,7 +30,7 @@ Status of each table: **exists** (migrated today) or **planned** (the milestone 
 | `endpoint` | `text` | one of the 20 daily endpoints in [GARMIN.md](GARMIN.md) (`sleep`, `hrv`, `stats_and_body`, ...); PK part |
 | `payload` | `jsonb` | the response body, verbatim |
 | `fetched_at` | `timestamptz` | last fetch (upsert updates it) |
-| `source` | `text` | `archive` (seeded from files) or `sync` |
+| `source` | `text` | `archive` (seeded from files), `sync` or `mock` (§1) |
 
 ### `garmin_activity_raw` — exists
 | Column | Type | Notes |
@@ -64,6 +68,7 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | `sha256` | `text` | of `zip_bytes`; matches `garmin_activity_raw.fit_sha256` |
 | `zip_bytes` | `bytea` | the ORIGINAL download (a zip holding the `.fit`) |
 | `created_at` | `timestamptz` | |
+| `source` | `text` | `archive` (default: seeded from files), `sync` or `mock` (§1); `blob-sync` skips `mock`, `blob-seed` retags a row `archive` |
 
 No 1 Hz time series is stored in Postgres: FIT files are decoded in memory when projecting.
 
@@ -220,6 +225,7 @@ ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protecti
 | `daily_upserts`, `activities_added` | `integer` | counts |
 | `failures` | `integer` | failed calls and stores of the run, default 0 |
 | `counts` | `jsonb` | numbers only, never a body, default `{}`: `{"requests":n,"daily":{"<key>":{"stored":n,"empty":n,"noData":n,"failed":n}},"profile":{"<kind>":{…}},"activities":{"listed":n,"added":n,"updated":n,"noFile":n,"failed":n}}` |
+| `source` | `text` | `sync` (default) or `mock`: which Garmin the run read. The cursor (last success) and the cool-down read only runs of the configured source, so mock runs never move a real cursor, and the other way round |
 | `error` | `text` null | why the run did not succeed (`<n> failures; first: <Failure> at <step>`, `<Failure> at <step>` for a stop, an exception type name, `Cancelled`, `Abandoned`, `CoolingDown`), never containing a payload, tokens or the password |
 
 ## 6. Archive round-trip (fixed point)
@@ -235,7 +241,9 @@ Precedence: `db-seed` never overwrites a raw row with `source = 'sync'` (it is n
 differing archive file is counted as Kept sync in the
 `Before / Inserted / Updated / Kept sync / Unchanged / After` table, an equal one as Unchanged, and `source` and
 `fetched_at` stay as they were. A row `db-sync` exported and `db-seed` reads back is equal, so the fixed point holds.
-`activity_fit_blobs` has no `source`; its Kept sync is always 0.
+`activity_fit_blobs` has a `source` of its own, but `blob-seed` rewrites any row whose bytes or source differ, so its
+Kept sync is always 0. `db-seed` replaces a `mock` row like any non-`sync` one, and `db-sync` and `blob-sync` never
+write a `mock` row to `data/`.
 
 Canonical JSON in detail: properties in the order `payload::text` prints them (jsonb sorts keys by length, then
 bytewise); containers indented 4 spaces per level, `{}` and `[]` for empty ones; numbers written as the text jsonb

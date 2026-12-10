@@ -231,6 +231,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   hosted guard keeps the host open until it has. Known gap: a hard kill (SIGKILL, OOM) between a store and its
   projection leaves rows unprojected until `POST /api/reprocess`; the next run marks the row `Abandoned`.
 
+The source of every write is `Sync:Source`: `sync` for the real Garmin, `mock` in Development (the app refuses any
+other pairing). A mock sync updates only rows that are already `mock`, and its runs never move the real cursor or
+cool-down ([DATA-MODEL.md](DATA-MODEL.md) section 1).
+
 ## 5. FIT extraction
 `Autonomics.Garmin.Fit.FitScalarExtractor.Extract(zipBytes, zoneProfile)` decodes the original zip's `.fit` in memory
 with the official Garmin FIT SDK (NuGet `Garmin.FIT.Sdk`, namespace `Dynastream.Fit`) and returns a
