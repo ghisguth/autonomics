@@ -1053,7 +1053,7 @@ tasks:
   title: 'MockGarmin: Connect daily endpoints, activity list, FIT downloads and scriptable failures'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M0.8, M0.17]
   notes: 'F-201, split from M2.2 (Connect half): serves the scrubbed samples under resources/samples/ for the 20 daily
     endpoints, the activity list, profile payloads and FIT zip downloads; scriptable failures for tests (expired or revoked
@@ -1066,6 +1066,10 @@ tasks:
   startedAt: 2026-12-09T20:08-08:00
   brief: docs/features/briefs/M2.12.md
   rejections: {work: 1}
+  doneAt: 2026-12-09T20:20-08:00
+  report: docs/features/reports/M2.12.md
+  commits: [37c0ef77, 8966dd63, 79bdfdae]
+  falsifierGoSha: 8f37fc46
 - id: M2.13
   milestone: M2
   title: 'MockGarmin: SSO login, MFA and DI-OAuth2 token exchange and refresh'
