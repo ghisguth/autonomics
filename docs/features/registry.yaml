@@ -2094,3 +2094,20 @@ tasks:
     .md (tests never write into the repo), section order test, range validation 400; vitest for the button (download and
     clipboard). Docs: API.md route, PROJECT.md F-405 note.'
   batch: B001
+- id: M1.43
+  milestone: M1
+  title: 'Project Garmin''s target ranges: load-balance targets, acute and chronic load with the optimal band, HRV baseline
+    band'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'Architect, UX review 2026-12-10 (user Q8, Garmin Connect''s Training Status page). The raw training_status payload
+    already holds, per day: mostRecentTrainingLoadBalance...monthlyLoad{AerobicLow,AerobicHigh,Anaerobic}Target{Min,Max}
+    and trainingBalanceFeedbackPhrase; mostRecentTrainingStatus...acuteTrainingLoadDTO.{dailyTrainingLoadAcute, dailyTrainingLoadChronic,
+    minTrainingLoadChronic, maxTrainingLoadChronic, acwrStatus}. The raw hrv payload holds hrvSummary.baseline.{lowUpper,
+    balancedLow, balancedUpper}. None is projected (daily_wellness has load_aerobic_low/high/anaerobic, acwr, hrv_* only).
+    Add nullable daily_wellness columns (dbmate migration), project them from raw (projector version bump, reprocess),
+    expose them on /api/wellness under the existing families (load, hrv) with the wire contract and types.ts updated,
+    DATA-MODEL.md and ANALYTICS.md. Pick the primary training device''s entry as the existing load columns do. Next batch;
+    the SPA charts row depends on it.'
