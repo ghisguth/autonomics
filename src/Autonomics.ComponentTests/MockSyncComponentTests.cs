@@ -139,6 +139,35 @@ public sealed class MockSyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task MockRateLimitShouldNotCoolDownTheRealSyncAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await harness.ExecuteAsync("INSERT INTO sync_runs (trigger, status, started_at, finished_at, error, source) VALUES ('manual', 'failed', '2026-12-09T09:50:00Z', '2026-12-09T09:55:00Z', 'RateLimited at steps 2026-12-09', 'mock')");
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.Error.ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task RealRateLimitShouldNotCoolDownTheMockSyncAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, mock: true);
+		await harness.ExecuteAsync("INSERT INTO sync_runs (trigger, status, started_at, finished_at, error, source) VALUES ('manual', 'failed', '2026-12-09T09:50:00Z', '2026-12-09T09:55:00Z', 'RateLimited at steps 2026-12-09', 'sync')");
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+	}
+
+	[Fact]
 	public async Task SyncRunsShouldNotMoveTheMockCursorAsync()
 	{
 		// Arrange
