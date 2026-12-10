@@ -653,6 +653,12 @@ dotnet_diagnostic.CA1819.severity = none
 # boundary that Enqueue returns the very handler `using var` disposes. The stub itself holds no resource.
 dotnet_diagnostic.CA2000.severity = none
 
+[src/Autonomics.Garmin/Auth/{GarminLoginResult,GarminRefreshResult}.cs]
+
+# CA1034: the results are closed unions (Connected | MfaRequired | Failed, Refreshed | Rejected | Transient); the cases are
+# nested in their base record so they read as `GarminLoginResult.Connected` and cannot be confused with other types.
+dotnet_diagnostic.CA1034.severity = none
+
 [{tools/Autonomics.Seeder*/**.cs,src/Autonomics.Testing/PostgresFixture.cs}]
 
 # CA2100: SQL built from strings. The seeder's SQL is assembled from compile-time table definitions (fixed table and
