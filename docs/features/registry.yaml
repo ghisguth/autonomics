@@ -2207,7 +2207,7 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M1.38]
+  depends_on: [M1.38, M1.44]
   notes: 'Architect, UX review 2026-12-10 (user: ''why dots? lines with dots may be better? stacked charts?''). Why dots
     today: bodyFamilies.ts:49-50 are line series, but scale readings are about weekly and the calendar x axis (M1.29)
     breaks a line at every day without a reading (connectNulls false, TimeSeriesChart.tsx:196/207), so every reading is
@@ -2225,7 +2225,7 @@ tasks:
     above the charts: latest value and change over the range for weight, body fat %, fat-free kg. Proof: vitest per chart
     shape, unit tests for the trend, component test for the new field, screenshots at 1280 and 375 in the report (local
     only). Next batch, after M1.38''s one-chart-per-row layout. [2026-12-10 note] User 2026-12-10: next batch, with M1.43
-    and M1.44 (chart work) and M3.6-M3.8 (visual baselines).'
+    and M1.44 (chart work) and M3.6-M3.8 (visual baselines). [2026-12-10 depends] added M1.44; removed -'
 - id: M1.46
   milestone: M1
   title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
