@@ -16,6 +16,8 @@ namespace Autonomics.Controllers;
 [Route("api/reprocess")]
 public sealed class ReprocessController : ControllerBase
 {
+	private const string IntegrityProblemType = "urn:autonomics:problem:reprocess-integrity";
+
 	private readonly ReprocessService? _service;
 
 	/// <summary>Initializes a new instance of the <see cref="ReprocessController"/> class.</summary>
@@ -28,10 +30,11 @@ public sealed class ReprocessController : ControllerBase
 	/// <summary>Rebuilds the requested projections over the requested range; replaces what was there and gives identical rows for unchanged raw data.</summary>
 	/// <param name="request">The scope and range; an empty body or <c>{}</c> rebuilds everything.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The range and the rows written, <c>400</c> for an unknown scope or a range that ends before it starts, or <c>503</c> without a database.</returns>
+	/// <returns>The range and the rows written, <c>400</c> for an unknown scope or a range that ends before it starts, <c>500</c> naming the upload or activity whose stored file cannot be used (nothing is written), or <c>503</c> without a database.</returns>
 	[HttpPost]
 	[ProducesResponseType<ReprocessResponse>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 	public async Task<IActionResult> PostAsync([FromBody] ReprocessRequest? request, CancellationToken cancellationToken)
 	{
@@ -47,7 +50,15 @@ public sealed class ReprocessController : ControllerBase
 			return ValidationProblem(new ValidationProblemDetails(errors));
 		}
 
-		return Ok(await _service.RunAsync(request, cancellationToken).ConfigureAwait(false));
+		try
+		{
+			return Ok(await _service.RunAsync(request, cancellationToken).ConfigureAwait(false));
+		}
+		catch (ProjectionIntegrityException ex)
+		{
+			// The message names the upload or activity id only; the inner cause (file content, driver text) stays in the log of the unhandled path.
+			return Problem(type: IntegrityProblemType, title: "Reprocess failed.", detail: ex.Message, statusCode: StatusCodes.Status500InternalServerError);
+		}
 	}
 
 	private static Dictionary<string, string[]> Validate(ReprocessRequest request)

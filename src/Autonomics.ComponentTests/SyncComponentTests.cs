@@ -9,6 +9,7 @@ using Autonomics.Storage;
 using Autonomics.Sync;
 using Autonomics.Testing;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -562,7 +563,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		await using var harness = await SyncHarness.CreateAsync(postgres, configure: services =>
 		{
 			services.RemoveAll<ReprocessService>();
-			services.AddSingleton(new ReprocessService([new ThrowingProjection()]));
+			services.AddSingleton(sp => new ReprocessService(sp.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>(), sp.GetRequiredService<TimeProvider>(), [new ThrowingProjection()]));
 		});
 
 		// Act
@@ -642,6 +643,6 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	{
 		public ReprocessScope Scope => ReprocessScope.Daily;
 
-		public Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken) => throw new InvalidOperationException("projection-secret");
+		public Task<int> ReprocessAsync(AutonomicsDbContext context, DateOnly? fromDate, DateOnly? toDate, DateTimeOffset projectedAt, CancellationToken cancellationToken) => throw new InvalidOperationException("projection-secret");
 	}
 }

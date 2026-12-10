@@ -16,31 +16,15 @@ namespace Autonomics.Projections;
 /// <summary>Rebuilds <c>body_measurements</c> from every stored <c>fitindex_uploads</c> row with <see cref="BodyMeasurementProjector"/>.</summary>
 public sealed class BodyMeasurementProjection : IProjection
 {
-	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
-	private readonly TimeProvider _timeProvider;
-
-	/// <summary>Initializes a new instance of the <see cref="BodyMeasurementProjection"/> class.</summary>
-	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
-	/// <param name="timeProvider">The clock that stamps <c>projected_at</c>.</param>
-	public BodyMeasurementProjection(IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider)
-	{
-		_contextFactory = contextFactory;
-		_timeProvider = timeProvider;
-	}
-
 	/// <inheritdoc />
 	public ReprocessScope Scope => ReprocessScope.Body;
 
 	/// <inheritdoc />
-	public async Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
+	public async Task<int> ReprocessAsync(AutonomicsDbContext context, DateOnly? fromDate, DateOnly? toDate, DateTimeOffset projectedAt, CancellationToken cancellationToken)
 	{
-		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+		ArgumentNullException.ThrowIfNull(context);
 
-		// The merge needs every upload, so the lock comes first: two concurrent runs (an upload each) would otherwise each project without the other's file.
-		await context.Database.ExecuteSqlRawAsync("LOCK TABLE body_measurements IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
-
-		var projectedAt = _timeProvider.GetUtcNow();
+		// The merge needs every upload; ReprocessService took the table lock first, so a concurrent run (an upload each) cannot project without the other's file.
 		var uploads = await ReadUploadsAsync(context, cancellationToken).ConfigureAwait(false);
 		var rows = BodyMeasurementProjector.Project(uploads)
 			.Where(r => (fromDate is null || r.Date >= fromDate) && (toDate is null || r.Date <= toDate))
@@ -51,7 +35,6 @@ public sealed class BodyMeasurementProjection : IProjection
 		await existing.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 		context.BodyMeasurements.AddRange(rows);
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 		return rows.Count;
 	}
 
@@ -115,12 +98,12 @@ public sealed class BodyMeasurementProjection : IProjection
 			}
 			catch (FitIndexCsvException ex)
 			{
-				throw new InvalidOperationException($"Stored FitIndex upload {upload.Id} cannot be parsed: {ex.Message}", ex);
+				throw new ProjectionIntegrityException($"Stored FitIndex upload {upload.Id} cannot be parsed.", ex);
 			}
 
 			if (file.Kind != WireValues.ParseFitIndexKind(upload.Kind))
 			{
-				throw new InvalidOperationException($"Stored FitIndex upload {upload.Id} is stored as a different kind than its header says.");
+				throw new ProjectionIntegrityException($"Stored FitIndex upload {upload.Id} is stored as a different kind than its header says.");
 			}
 
 			uploads.Add(new FitIndexUploadInput(upload.Id, upload.UploadedAt, file.Kind, file.Readings));

@@ -32,7 +32,7 @@ public sealed class SyncRegistrationTests
 		services.AddSingleton(Substitute.For<IActivityFitBlobStore>());
 		services.AddSingleton(Substitute.For<IHostApplicationLifetime>());
 		services.AddSingleton(TimeProvider.System);
-		services.AddSingleton(new ReprocessService([]));
+		services.AddSingleton(new ReprocessService(Substitute.For<Microsoft.EntityFrameworkCore.IDbContextFactory<AutonomicsDbContext>>(), TimeProvider.System, []));
 		using var provider = services.BuildServiceProvider();
 
 		// Act

@@ -21,21 +21,15 @@ namespace Autonomics.Projections;
 /// </summary>
 public sealed class ActivityProjection : IProjection
 {
-	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly IDbContextFactory<BlobDbContext>? _blobContextFactory;
 	private readonly ISettingsStore _settings;
-	private readonly TimeProvider _timeProvider;
 
 	/// <summary>Initializes a new instance of the <see cref="ActivityProjection"/> class.</summary>
-	/// <param name="contextFactory">Creates contexts over the main database.</param>
 	/// <param name="settings">Reads the HR zone profiles.</param>
-	/// <param name="timeProvider">The clock that stamps <c>projected_at</c>.</param>
 	/// <param name="blobContextFactory">Creates contexts over the blob database, or <see langword="null"/> when none is configured.</param>
-	public ActivityProjection(IDbContextFactory<AutonomicsDbContext> contextFactory, ISettingsStore settings, TimeProvider timeProvider, IDbContextFactory<BlobDbContext>? blobContextFactory = null)
+	public ActivityProjection(ISettingsStore settings, IDbContextFactory<BlobDbContext>? blobContextFactory = null)
 	{
-		_contextFactory = contextFactory;
 		_settings = settings;
-		_timeProvider = timeProvider;
 		_blobContextFactory = blobContextFactory;
 	}
 
@@ -43,17 +37,13 @@ public sealed class ActivityProjection : IProjection
 	public ReprocessScope Scope => ReprocessScope.Activities;
 
 	/// <inheritdoc />
-	public async Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
+	public async Task<int> ReprocessAsync(AutonomicsDbContext context, DateOnly? fromDate, DateOnly? toDate, DateTimeOffset projectedAt, CancellationToken cancellationToken)
 	{
+		ArgumentNullException.ThrowIfNull(context);
+
+		// The settings come through their own connections, so no two commands overlap on the shared one (Npgsql has no MARS).
 		var profiles = await _settings.GetHrZoneProfilesAsync(cancellationToken).ConfigureAwait(false);
 		var rules = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification.Rules;
-		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-
-		// Two concurrent runs would otherwise both insert the same activities; the second waits for the first to commit.
-		await context.Database.ExecuteSqlRawAsync("LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
-
-		var projectedAt = _timeProvider.GetUtcNow();
 		var rows = await ProjectAsync(context, profiles, rules, fromDate, toDate, cancellationToken).ConfigureAwait(false);
 
 		// The raw stream is finished (Npgsql has no MARS), so the range can be replaced; an activity whose start moved across the edge is replaced too, by its id.
@@ -64,7 +54,6 @@ public sealed class ActivityProjection : IProjection
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		context.StrengthSets.AddRange(rows.SelectMany(r => r.Sets.Select(s => ToEntity(r.ActivityId, s, projectedAt))));
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 		return rows.Count;
 	}
 
@@ -158,11 +147,11 @@ public sealed class ActivityProjection : IProjection
 	private static async Task<FitActivityScalars?> ExtractAsync(BlobDbContext? blobs, long activityId, string sha256, HrZoneProfileDto? profile, CancellationToken cancellationToken)
 	{
 		var blob = (blobs is null ? null : await blobs.ActivityFitBlobs.AsNoTracking().FirstOrDefaultAsync(b => b.ActivityId == activityId, cancellationToken).ConfigureAwait(false))
-			?? throw new InvalidOperationException($"Activity {activityId} has no stored FIT file.");
+			?? throw new ProjectionIntegrityException($"Activity {activityId} has no stored FIT file.");
 
 		if (!string.Equals(blob.Sha256, sha256, StringComparison.Ordinal))
 		{
-			throw new InvalidOperationException($"The stored FIT file of activity {activityId} does not match the hash of its raw row.");
+			throw new ProjectionIntegrityException($"The stored FIT file of activity {activityId} does not match the hash of its raw row.");
 		}
 
 		try
@@ -171,7 +160,7 @@ public sealed class ActivityProjection : IProjection
 		}
 		catch (FitDecodeException ex)
 		{
-			throw new InvalidOperationException($"The stored FIT file of activity {activityId} cannot be decoded: {ex.Message}", ex);
+			throw new ProjectionIntegrityException($"The stored FIT file of activity {activityId} cannot be decoded.", ex);
 		}
 	}
 

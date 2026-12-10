@@ -16,31 +16,13 @@ namespace Autonomics.Projections;
 /// <summary>Rebuilds <c>daily_wellness</c> from <c>garmin_daily_raw</c> with <see cref="DailyWellnessProjector"/>.</summary>
 public sealed class DailyWellnessProjection : IProjection
 {
-	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
-	private readonly TimeProvider _timeProvider;
-
-	/// <summary>Initializes a new instance of the <see cref="DailyWellnessProjection"/> class.</summary>
-	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
-	/// <param name="timeProvider">The clock that stamps <c>projected_at</c>.</param>
-	public DailyWellnessProjection(IDbContextFactory<AutonomicsDbContext> contextFactory, TimeProvider timeProvider)
-	{
-		_contextFactory = contextFactory;
-		_timeProvider = timeProvider;
-	}
-
 	/// <inheritdoc />
 	public ReprocessScope Scope => ReprocessScope.Daily;
 
 	/// <inheritdoc />
-	public async Task<int> ReprocessAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
+	public async Task<int> ReprocessAsync(AutonomicsDbContext context, DateOnly? fromDate, DateOnly? toDate, DateTimeOffset projectedAt, CancellationToken cancellationToken)
 	{
-		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-
-		// Two concurrent runs would otherwise both insert the same dates; the second waits for the first to commit.
-		await context.Database.ExecuteSqlRawAsync("LOCK TABLE daily_wellness IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
-
-		var projectedAt = _timeProvider.GetUtcNow();
+		ArgumentNullException.ThrowIfNull(context);
 		var rows = await ProjectAsync(context, fromDate, toDate, projectedAt, cancellationToken).ConfigureAwait(false);
 
 		// The raw stream is finished (Npgsql has no MARS), so the range can be replaced: a day whose raw rows are gone loses its row.
@@ -48,7 +30,6 @@ public sealed class DailyWellnessProjection : IProjection
 		await existing.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 		context.DailyWellness.AddRange(rows);
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 		return rows.Count;
 	}
 
