@@ -990,7 +990,11 @@ tasks:
   notes: 'F-201, split from M2.2 (auth half). Mocks the login flow the M2.1 spike settled on (GARMIN.md 1.1 and the spike
     follow-up row): mobile SSO login, MFA challenge, DI-OAuth2 exchange and refresh, issuing the access tokens the M2.12
     Connect mock accepts. Scriptable: MFA required, wrong MFA code, bad credentials, refresh token expired, 429 on login.
-    If the decision is a login sidecar or manual token import, mock only what that path talks to.'
+    If the decision is a login sidecar or manual token import, mock only what that path talks to. [2026-12-09 note] M2.1
+    probe (2026-12-10, user''s decision: pure C#, no sidecar, no token import): mock client GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2
+    (worked first try for exchange and refresh); the refresh rotates the refresh token on every call; refresh-token lifetime
+    opaque; access token about 21-28 h. The MFA DI exchange response adds mfa_token, mfa_expiration_timestamp and mfa_expiration_timestamp_millis:
+    mock them.'
   batch: B001
 - id: M1.22
   milestone: M1
