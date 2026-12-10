@@ -1252,7 +1252,7 @@ tasks:
   title: 'POC parity: tape presence gated on waist like the POC; tests for empty L / R cells'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M1.23]
   notes: External review of M1.23 (2026-12-10). Scale gate already matches the POC (weight, fitness age or lean); setup
     shortcut moot. [2026-12-09 depends] added M1.23; removed -
@@ -1260,12 +1260,16 @@ tasks:
   startedAt: 2026-12-09T20:00-08:00
   brief: docs/features/briefs/M1.25.md
   group: M0.23,M1.25
+  doneAt: 2026-12-09T20:08-08:00
+  report: docs/features/reports/M1.25.md
+  commits: [e796e101, 34e8a137, 1649ca64]
+  falsifierGoSha: 1649ca64
 - id: M0.23
   milestone: M0
   title: check-task clean-tree snapshot ignores inert workflow files, like dirty_paths
   tier: T1
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found 2026-12-09: M2.1 check-task failed only its clean-tree check because a brief (docs/features/briefs/M2.5.md)
     was written and committed by the architect session during the run. tools/check.py tree_snapshot (git status --porcelain
@@ -1276,6 +1280,10 @@ tasks:
   startedAt: 2026-12-09T20:00-08:00
   brief: docs/features/briefs/M0.23.md
   group: M0.23,M1.25
+  doneAt: 2026-12-09T20:08-08:00
+  report: docs/features/reports/M0.23.md
+  commits: [e796e101, 34e8a137, 1649ca64]
+  falsifierGoSha: 1649ca64
 - id: M4.8
   milestone: M4
   title: Sync metrics, Grafana dashboard and alerts (moved from M3.5)
