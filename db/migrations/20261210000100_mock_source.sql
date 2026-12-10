@@ -13,10 +13,12 @@ ALTER TABLE sync_runs ADD COLUMN source text NOT NULL DEFAULT 'sync' CHECK (sour
 
 -- migrate:down
 
+DELETE FROM sync_runs WHERE source = 'mock';
 ALTER TABLE sync_runs DROP COLUMN source;
 DELETE FROM garmin_profile_raw WHERE source = 'mock';
 ALTER TABLE garmin_profile_raw DROP CONSTRAINT garmin_profile_raw_source_check;
 ALTER TABLE garmin_profile_raw ADD CONSTRAINT garmin_profile_raw_source_check CHECK (source IN ('archive', 'sync'));
+DELETE FROM activities WHERE activity_id IN (SELECT activity_id FROM garmin_activity_raw WHERE source = 'mock');
 DELETE FROM garmin_activity_raw WHERE source = 'mock';
 ALTER TABLE garmin_activity_raw DROP CONSTRAINT garmin_activity_raw_source_check;
 ALTER TABLE garmin_activity_raw ADD CONSTRAINT garmin_activity_raw_source_check CHECK (source IN ('archive', 'sync'));
