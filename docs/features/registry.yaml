@@ -1023,7 +1023,10 @@ tasks:
   notes: 'F-201, split from M2.2 (Connect half): serves the scrubbed samples under resources/samples/ for the 20 daily
     endpoints, the activity list, profile payloads and FIT zip downloads; scriptable failures for tests (expired or revoked
     access token -> 401, 429 with Retry-After, 5xx). Bearer-token check against a token the test seeds, so it works before
-    the SSO mock exists. Does not wait on the M2.1 spike: the Connect API shape is independent of how login is done.'
+    the SSO mock exists. Does not wait on the M2.1 spike: the Connect API shape is independent of how login is done. [2026-12-09
+    note] From the M2.6 brief: garminconnect 0.3.3 sends includeAll=True (capital T) on blood_pressure and weigh_ins (requests
+    prepare().url, pinned venv); M2.6 sends the same. If the mock checks includeAll, accept True case-insensitively; the
+    M2.6 mock-backed tests fail on a mismatch. M2.12 brief cites __init__.py:784-785 for the summary URL; it is :776-777.'
   batch: B001
 - id: M2.13
   milestone: M2
