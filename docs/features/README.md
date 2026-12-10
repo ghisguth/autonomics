@@ -60,10 +60,10 @@ isolation): a lane is the worktree `tools/arg.py` makes.
 - Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
   re-stamps (patch-id unchanged, nothing new in the Scope) or exits `3` with `NEW ROUND` (one more falsifier round in
   the lane, then land again); exit `1` (a conflict, a dirty tree, workflow files committed in the lane) stops that lane
-  for the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`: `make check-task`
-  (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red `make check-task` is
-  fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings go to
-  `runs/<ID>/lanes.log`.
+  for the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`:
+  `make check-task` (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red
+  `make check-task` is fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings
+  go to `runs/<ID>/lanes.log`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
 
 **The B002 pilot** (this rule is for the `B002` pilot only; later batches may pair `T2 + T2`): `caps.lanes: 2` on
