@@ -2344,3 +2344,14 @@ tasks:
 
     Tier: T2, not the T1 the note proposed: it changes the wire contract, settings validation, the calculator, the SPA
     card and the spec (AGENTS.md: spec items and multi-file logic are T2).'
+- id: M1.50
+  milestone: M1
+  title: 'Strength matrix: the Exercise header cell is sticky like its row cells'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Found in M1.48 at 375x812 (docs/features/runs/M1.48/strength-matrix-375-scrolled.png); also at BASE. The Exercise
+    header cell has left-0 z-10 but no sticky, so on sideways scroll the header scrolls away while the row names stay
+    pinned. Add sticky (and an opaque background) to the header cell; Delta kg stays non-sticky and scrolls under Exercise
+    by the user decision of 2026-12-10 (option a). Test: the header cell carries sticky left-0.'
