@@ -935,5 +935,22 @@ class ReportOutputTest(unittest.TestCase):
         self.assertIn("check: GREEN", out.getvalue())
 
 
+class ResourceLockTest(unittest.TestCase):
+    def test_tests_is_a_lock_resource(self):
+        with tempfile.TemporaryDirectory() as root:
+            env = dict(os.environ, LOCK_ROOT=root)
+            script = os.path.join(ROOT, "tools", "resource-lock.sh")
+            proc = subprocess.run(["bash", script, "tests", "status"], env=env, capture_output=True, text=True,
+                                  check=False)
+            self.assertEqual((proc.returncode, proc.stdout), (0, "tests: free\n"), proc.stderr)
+            proc = subprocess.run(["bash", script, "tests", "run", "probe", "true"], env=env, capture_output=True,
+                                  text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = subprocess.run(["bash", script, "nope", "status"], env=env, capture_output=True, text=True,
+                                  check=False)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("tests", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

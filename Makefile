@@ -119,9 +119,9 @@ check: ## Quick checks (about a minute): Python, Markdown, history, personal dat
 ##  BASE=sha  (default: the one make start-task recorded, else the root commit)   V=1  every finding
 	$(PYTHON) tools/check.py quick $(if $(BASE),--base $(BASE)) $(if $(V),-v)
 
-check-task: ## Everything a task needs (minutes): check, dotnet format, C#/Python/vitest suites, clean tree; writes the marker
+check-task: ## Everything a task needs (minutes): check, dotnet format, C#/Python/vitest suites, clean tree; writes the marker (queued on the tests lock)
 ##  BASE=sha  V=1
-	$(PYTHON) tools/check.py task $(if $(BASE),--base $(BASE)) $(if $(V),-v)
+	@$(LOCK) tests run $@ $(PYTHON) tools/check.py task $(if $(BASE),--base $(BASE)) $(if $(V),-v)
 
 check-batch: ## Before a production deploy (about 10 minutes): check-task from the batch base, make deploy, smoke via Traefik
 ##  BASE=sha  (default: the batch base make start-batch recorded)   V=1

@@ -13,6 +13,7 @@ API access.
 | `local-cluster` | `make deploy`, `make migrate`, `make initialize-rancher`, `make e2e`, `make check-batch`, `db-seed`/`blob-seed`/`db-sync`/`blob-sync` against the local database |
 | `prod` | `make deploy-prod`, `make migrate-prod`, `make initialize-prod`, `make e2e-prod`, `make db-backup`, `make db-restore`, data targets against the production forward |
 | `dev-server` | `make dev-server` (held while it runs) |
+| `tests` | `make check-task` (one task gate at a time, so two lanes never run the suites together) |
 
 Usage: `bash tools/resource-lock.sh <res> run <label> <cmd...>` (queue, run, release); for a multi-step hold
 `hold <slug> 2h`, `renew <slug>`, `release <slug>`; `make locks` shows holders, ages and queues. The lock root is
