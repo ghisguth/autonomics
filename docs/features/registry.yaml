@@ -2258,7 +2258,7 @@ tasks:
   title: 'Body empty-range notice: pin newest-of-several and per-kind filter with tests'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: External review of M1.41, verified 2026-12-10. BodyPage.tsx:27 filters the fallback readings by the tab's kind
     and takes .at(-1) (relies on /api/body ascending order); BodyPage.test.tsx (:65-95) covers one older reading, none,
@@ -2266,6 +2266,8 @@ tasks:
     (an empty tape tab must point Show it at the last tape reading, not a later scale one). Add both tests; they must
     fail on a mutation that drops the kind filter or takes .at(0). Test-only unless a test finds a bug.
   batch: B001
+  startedAt: 2026-12-10T11:40-08:00
+  brief: docs/features/briefs/M1.47.md
 - id: M4.15
   milestone: M4
   title: 'Lane reports cite landed shas: make land rewrites or check_report flags commit ids not on main'
