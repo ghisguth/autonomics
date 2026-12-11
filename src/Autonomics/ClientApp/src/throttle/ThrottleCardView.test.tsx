@@ -125,6 +125,25 @@ describe("ThrottleCardView", () => {
 		expect(within(gate("Short sleep")).getByText("0/2 nights")).toBeInTheDocument();
 	});
 
+	it("keeps a dash with its reason for an HRV status count that is null", () => {
+		const day = { ...greenDay, hrv: { ...greenDay.hrv, lowStatusDays: null } };
+
+		render(<ThrottleCardView day={day} settings={throttleSettings} />);
+
+		const dash = within(gate("HRV")).getByText("—");
+		expect(dash).toHaveAttribute("title", "No night in the window has an HRV status");
+		expect(gate("HRV")).toHaveTextContent("60d base 50.1 · —/5 low");
+	});
+
+	it("rounds the short sleep margin the way the hero value rounds, down to the minute", () => {
+		const day = { ...greenDay, shortSleep: shortSleep("clear", { shortestSleepS: 18_040, nightsInWindow: 2 }) };
+
+		render(<ThrottleCardView day={day} settings={throttleSettings} />);
+
+		expect(within(gate("Short sleep")).getByText("5h 00m")).toBeInTheDocument();
+		expect(within(gate("Short sleep")).getByText("0m vs 5h")).toBeInTheDocument();
+	});
+
 	it("leaves the margin out when the threshold is null, and keeps the bar", () => {
 		const day = { ...greenDay, hrv: { ...greenDay.hrv, threshold: null } };
 

@@ -104,7 +104,7 @@ function ShortSleepGate({ shortSleep, settings }: { shortSleep: ThrottleShortSle
 	const thresholdS = settings === null ? null : settings.shortSleepHours * 3600;
 	const title = settings === null ? "shortest night vs threshold" : `shortest of the last ${settings.shortSleepNights} nights vs ${formatDurationCompact(thresholdS!)}`;
 	const value = shortSleep.shortestSleepS;
-	const margin = value === null || thresholdS === null ? null : `${formatSignedDuration(value - thresholdS)} vs ${formatDurationCompact(thresholdS)}`;
+	const margin = value === null || thresholdS === null ? null : `${formatSignedDuration((Math.floor(value / 60) - Math.floor(thresholdS / 60)) * 60)} vs ${formatDurationCompact(thresholdS)}`;
 	return (
 		<Gate
 			name="Short sleep"
@@ -143,7 +143,12 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 					meta={
 						<>
 							{baseText(day.hrv.baseline, settings)}
-							{settings !== null && day.hrv.lowStatusDays !== null && ` · ${day.hrv.lowStatusDays}/${settings.hrvStatusDays} low`}
+							{settings !== null && (
+								<>
+									{" · "}
+									<Value value={day.hrv.lowStatusDays} format={String} why="No night in the window has an HRV status" />/{settings.hrvStatusDays} low
+								</>
+							)}
 						</>
 					}
 				/>
