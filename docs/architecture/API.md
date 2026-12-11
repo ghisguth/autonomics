@@ -288,7 +288,12 @@ Without a database the routes answer `503`.
 2. **`wireContract.json`** (in the SPA source) lists every wire enum and **every DTO shape**; a C# unit test reflects
    `Autonomics.Models` and a vitest test plus `tsc` check the TypeScript side against the same file. To regenerate
    after a model change, run the `cp` command the failing C# test prints, then `make format`.
-3. Golden payload snapshots for the read models arrive in M3 (`BaselineFile.Verify`).
+3. **Golden payload snapshots** pin the `200` body of every read model byte for byte
+   (`src/Autonomics.ComponentTests/ApiGoldenSnapshotTests.cs`, files in
+   `src/Autonomics.ComponentTests/Baselines/Api/api-<route>.json`), from one made-up dataset built from raw input and
+   `POST /api/reprocess`. A drift in shape, key order, rounding or null handling fails `make test` with the first
+   differing line and a printed `cp` command. To accept a deliberate change, run that `cp`, read the `git diff` of the
+   baseline and commit it with the code change; there is no update flag and no baseline is ever created by a test run.
 4. Read endpoints never call Garmin; mutating SPA routes are idempotent where they can be (uploads by sha256, settings
    by full replacement).
 5. Missing data is `null` with the reason available (`"noData"`, `"notSynced"`), never `0`.
