@@ -675,6 +675,29 @@ class VisualTest(RepoCase):
         self.assertEqual(len(calls), 1)
 
 
+class VisualWiringTest(unittest.TestCase):
+    """check-task runs the visual check when the SPA changed, check-batch always; make check lists visual-baselines."""
+
+    def gate(self, level):
+        """Run run_task or run_batch with every other check stubbed; the visual check's `always` argument."""
+        seen = []
+        quiet = {name: mock.Mock(return_value=[]) for name in (
+            "check_command", "check_python_suite", "check_tests_fail_at_base", "check_cs_fail_at_base",
+            "check_tests_changed", "check_deploy", "check_smoke")}
+        with (mock.patch.multiple(check, run_quick=mock.Mock(return_value=mock.Mock(python="py")),
+                                  profile=mock.Mock(return_value="bootstrap"), tree_snapshot=mock.Mock(),
+                                  snapshot_findings=mock.Mock(return_value=[]), **quiet),
+              mock.patch.object(check, "check_visual", lambda repo, base, always=False: seen.append(always) or [])):
+            getattr(check, level)(check.Report(out=io.StringIO()), "/repo", "base")
+        return seen
+
+    def test_task_passes_always_false_and_batch_true(self):
+        self.assertEqual((self.gate("run_task"), self.gate("run_batch")), ([False], [True]))
+
+    def test_the_quick_level_checks_baselines(self):
+        self.assertIn(("visual-baselines",), [names for names, _, _ in check.QUICK_CHECKS])
+
+
 class VisualBaselinesTest(CtxCase):
     PNG = check.CLIENT + "/visual/baselines/pages.spec.ts/runs-mobile-light.png"
 
