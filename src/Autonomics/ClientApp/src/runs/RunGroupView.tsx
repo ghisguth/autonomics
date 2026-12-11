@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import { useId } from "react";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
 import { Value } from "../components/Value";
@@ -24,19 +25,21 @@ interface DeltaMetric {
 	better: "lower" | "higher";
 	/** The basis that judges on this metric, so it is the only one that colours it. */
 	basis: RunComparisonBasis | null;
+	/** Decides the verdict of its basis (the rest is context); see ANALYTICS.md, runs verdict rules. */
+	judged: boolean;
 }
 
 const deltaMetrics: readonly DeltaMetric[] = [
-	{ key: "fastest1kS", label: "Fastest 1 km", unit: " s", digits: 1, better: "lower", basis: "peak" },
-	{ key: "fastest5kS", label: "Fastest 5 km", unit: " s", digits: 1, better: "lower", basis: "peak" },
-	{ key: "maxHrBpm", label: "Max HR", unit: " bpm", digits: 1, better: "lower", basis: "peak" },
-	{ key: "avgPaceSPerKm", label: "Avg pace", unit: " s/km", digits: 1, better: "lower", basis: "steadyState" },
-	{ key: "avgHrBpm", label: "Avg HR", unit: " bpm", digits: 1, better: "lower", basis: "steadyState" },
-	{ key: "avgRespiration", label: "Respiration", unit: " brpm", digits: 1, better: "lower", basis: "steadyState" },
-	{ key: "avgPowerW", label: "Avg power", unit: " W", digits: 1, better: "higher", basis: "steadyState" },
-	{ key: "wPerBpm", label: "W/bpm", unit: "", digits: 2, better: "higher", basis: "steadyState" },
-	{ key: "z4Min", label: "Z4 time", unit: " min", digits: 1, better: "higher", basis: null },
-	{ key: "trainingLoad", label: "Load", unit: "", digits: 1, better: "higher", basis: null },
+	{ key: "fastest1kS", label: "Fastest 1 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: true },
+	{ key: "fastest5kS", label: "Fastest 5 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: false },
+	{ key: "maxHrBpm", label: "Max HR", unit: " bpm", digits: 1, better: "lower", basis: "peak", judged: true },
+	{ key: "avgPaceSPerKm", label: "Avg pace", unit: " s/km", digits: 1, better: "lower", basis: "steadyState", judged: true },
+	{ key: "avgHrBpm", label: "Avg HR", unit: " bpm", digits: 1, better: "lower", basis: "steadyState", judged: true },
+	{ key: "avgRespiration", label: "Respiration", unit: " brpm", digits: 1, better: "lower", basis: "steadyState", judged: true },
+	{ key: "avgPowerW", label: "Avg power", unit: " W", digits: 1, better: "higher", basis: "steadyState", judged: false },
+	{ key: "wPerBpm", label: "W/bpm", unit: "", digits: 2, better: "higher", basis: "steadyState", judged: false },
+	{ key: "z4Min", label: "Z4 time", unit: " min", digits: 1, better: "higher", basis: null, judged: false },
+	{ key: "trainingLoad", label: "Load", unit: "", digits: 1, better: "higher", basis: null, judged: false },
 ];
 
 /** The colour of a change: by direction for the basis metrics, from the value as shown (a zero is neutral); neutral for the rest. */
@@ -49,25 +52,44 @@ function deltaTone(metric: DeltaMetric, value: number, basis: RunComparisonBasis
 	return shown > 0 === (metric.better === "higher") ? "text-good" : "text-bad";
 }
 
-function ChangeStrip({ deltas, basis, sessionCount }: { deltas: RunComparisonDeltaDto; basis: RunComparisonBasis; sessionCount: number }) {
+/** Whether a metric is one the group's verdict is decided on (ANALYTICS.md, runs verdict rules). */
+function isJudged(metric: DeltaMetric, basis: RunComparisonBasis): boolean {
+	return metric.judged && metric.basis === basis;
+}
+
+function DeltaItem({ metric, deltas, basis, strong }: { metric: DeltaMetric; deltas: RunComparisonDeltaDto; basis: RunComparisonBasis; strong: boolean }) {
+	const value = deltas[metric.key];
 	return (
-		<div className="flex flex-col gap-2">
-			<p className="text-muted text-xs">
-				<span>{`first ${deltas.windowSize} vs last ${deltas.windowSize} of ${sessionCount}`}</span> · <span>{`${formatDayRange(deltas.firstFrom, deltas.firstTo)} → ${formatDayRange(deltas.lastFrom, deltas.lastTo)}`}</span>
-			</p>
-			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-				{deltaMetrics.map((metric) => {
-					const value = deltas[metric.key];
-					return (
-						<div key={metric.key} role="group" aria-label={metric.label} className="border-hairline bg-surface rounded-lg border px-3 py-2">
-							<div className="text-muted text-xs">{metric.label}</div>
-							<div className={`text-base font-medium tabular-nums ${value === null ? "text-muted" : deltaTone(metric, value, basis)}`}>
-								<Value value={value} format={(v) => `${formatSigned(v, metric.digits)}${metric.unit}`} missing="No value in a window" />
-							</div>
-						</div>
-					);
-				})}
+		<div role="group" aria-label={metric.label} className="flex items-baseline gap-1.5 whitespace-nowrap">
+			<span className="text-muted text-xs">{metric.label}</span>
+			<span className={`tabular-nums ${strong ? "font-semibold" : "font-medium"} ${value === null ? "text-muted" : deltaTone(metric, value, basis)}`}>
+				<Value value={value} format={(v) => `${formatSigned(v, metric.digits)}${metric.unit}`} missing="No value in a window" />
+			</span>
+		</div>
+	);
+}
+
+function Changes({ deltas, basis, sessionCount }: { deltas: RunComparisonDeltaDto; basis: RunComparisonBasis; sessionCount: number }) {
+	const judged = deltaMetrics.filter((metric) => isJudged(metric, basis));
+	const rest = deltaMetrics.filter((metric) => !isJudged(metric, basis));
+	return (
+		<div className="flex flex-col gap-1">
+			<div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+				<p className="text-muted text-xs">
+					<span>{`first ${deltas.windowSize} vs last ${deltas.windowSize} of ${sessionCount}`}</span> · <span>{`${formatDayRange(deltas.firstFrom, deltas.firstTo)} → ${formatDayRange(deltas.lastFrom, deltas.lastTo)}`}</span>
+				</p>
+				{judged.map((metric) => (
+					<DeltaItem key={metric.key} metric={metric} deltas={deltas} basis={basis} strong />
+				))}
 			</div>
+			<details>
+				<summary className="text-muted hover:text-primary focus-visible:outline-brand w-fit cursor-pointer text-xs outline-none focus-visible:outline-2">{`More deltas (${rest.length})`}</summary>
+				<div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+					{rest.map((metric) => (
+						<DeltaItem key={metric.key} metric={metric} deltas={deltas} basis={basis} strong={false} />
+					))}
+				</div>
+			</details>
 		</div>
 	);
 }
@@ -175,15 +197,23 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 			<h2 id={headingId} className="text-lg font-semibold">
 				{label} <span className="text-muted text-sm font-normal">{plural(group.sessions.length, "session", "sessions")}</span>
 			</h2>
-			<p className="text-muted text-xs">{basisLines[group.basis]}</p>
-			<p className="flex flex-wrap items-center gap-2 text-sm">
+			<div className="relative flex flex-wrap items-center gap-x-2 text-sm">
 				<span className={`inline-flex items-center gap-1 font-medium ${tone}`}>
 					<Icon aria-hidden="true" className="h-4 w-4" />
 					{verdictLabel}
 				</span>
+				<details>
+					<summary
+						aria-label="How this type is judged"
+						className="text-muted hover:text-primary focus-visible:outline-brand flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full outline-none focus-visible:outline-2 sm:h-8 sm:w-8 [&::-webkit-details-marker]:hidden"
+					>
+						<Info aria-hidden="true" className="h-4 w-4" />
+					</summary>
+					<p className="border-hairline bg-surface text-secondary absolute top-full left-0 z-50 mt-2 w-full max-w-sm rounded-lg border p-3 text-xs shadow-lg">{basisLines[group.basis]}</p>
+				</details>
 				<span className="text-secondary">{group.verdictSummary ?? noSummary(group)}</span>
-			</p>
-			{group.deltas !== null && <ChangeStrip deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
+			</div>
+			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
 			<SessionTable label={label} basis={group.basis} sessions={group.sessions} />
 		</section>
 	);

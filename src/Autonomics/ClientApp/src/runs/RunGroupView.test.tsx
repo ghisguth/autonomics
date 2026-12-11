@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RunComparisonVerdict, WorkoutType } from "../api/types";
 import { RunGroupView } from "./RunGroupView";
@@ -30,16 +31,29 @@ describe("RunGroupView heading and basis", () => {
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("1 session");
 	});
 
-	it("says a peak group is judged on the peak and the averages are context", () => {
+	it("says a peak group is judged on the peak and the averages are context, behind the info popover", async () => {
 		render(<RunGroupView group={group({ basis: "peak" })} />);
+		const sentence = "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).";
 
-		expect(screen.getByText("Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).")).toBeInTheDocument();
+		const info = screen.getByLabelText("How this type is judged");
+		expect(info.closest("details")).not.toHaveAttribute("open");
+		expect(screen.getByText(sentence).closest("details")).toBe(info.closest("details"));
+		await userEvent.click(info);
+
+		expect(info.closest("details")).toHaveAttribute("open");
+		expect(screen.getByText(sentence)).toBeVisible();
 	});
 
 	it("says a steady-state group is judged on steady-state pace, HR and respiration", () => {
 		render(<RunGroupView group={group({ basis: "steadyState" })} />);
 
-		expect(screen.getByText("Judged on steady-state pace, HR and respiration.")).toBeInTheDocument();
+		expect(screen.getByText("Judged on steady-state pace, HR and respiration.").closest("details")).not.toHaveAttribute("open");
+	});
+
+	it("gives the section a stable id for the strip", () => {
+		render(<RunGroupView group={group({ workoutType: "longZ2" })} />);
+
+		expect(screen.getByRole("heading", { level: 2 }).closest("section")).toHaveAttribute("id", "runs-longZ2");
 	});
 });
 
@@ -81,7 +95,15 @@ describe("RunGroupView verdict", () => {
 		expect(screen.getByText(text)).toBeInTheDocument();
 	});
 
-	it("still shows the change strip when the verdict is insufficient data", () => {
+	it("shows neither window nor deltas nor disclosure without deltas", () => {
+		render(<RunGroupView group={group({ deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
+
+		expect(screen.queryByText(/More deltas/)).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Fastest 1 km" })).not.toBeInTheDocument();
+		expect(screen.queryByText(/first \d+ vs last/)).not.toBeInTheDocument();
+	});
+
+	it("still shows the deltas when the verdict is insufficient data", () => {
 		render(<RunGroupView group={group({ verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.getByText("Not enough data")).toBeInTheDocument();
@@ -89,12 +111,35 @@ describe("RunGroupView verdict", () => {
 	});
 });
 
-describe("RunGroupView change strip", () => {
+describe("RunGroupView verdict header deltas", () => {
 	it("names the windows and their dates", () => {
 		render(<RunGroupView group={group()} />);
 
 		expect(screen.getByText("first 2 vs last 2 of 4")).toBeInTheDocument();
 		expect(screen.getByText("Sep 5–12 → Oct 17–24")).toBeInTheDocument();
+	});
+
+	it.each([
+		["peak" as const, ["Fastest 1 km", "Max HR"], ["Fastest 5 km", "Avg pace", "Avg HR", "Respiration", "Avg power", "W/bpm", "Z4 time", "Load"], "More deltas (8)"],
+		["steadyState" as const, ["Avg pace", "Avg HR", "Respiration"], ["Fastest 1 km", "Fastest 5 km", "Max HR", "Avg power", "W/bpm", "Z4 time", "Load"], "More deltas (7)"],
+	])("shows the judging deltas of a %s group inline and the rest inside the disclosure", async (basis, judged, rest, summary) => {
+		render(<RunGroupView group={group({ basis })} />);
+
+		const disclosure = screen.getByText(summary, { selector: "summary" }).closest("details") as HTMLElement;
+		expect(disclosure).not.toHaveAttribute("open");
+		for (const name of judged) {
+			expect(metric(name).closest("details")).toBeNull();
+			expect(metric(name).querySelector(".font-semibold")).not.toBeNull();
+		}
+
+		for (const name of rest) {
+			expect(metric(name).closest("details")).toBe(disclosure);
+		}
+
+		await userEvent.click(screen.getByText(summary));
+		for (const name of rest) {
+			expect(metric(name)).toBeVisible();
+		}
 	});
 
 	it("shows each delta signed with its unit", () => {
