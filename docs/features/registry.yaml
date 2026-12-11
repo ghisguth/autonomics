@@ -3593,3 +3593,11 @@ tasks:
   kind: feature
   status: ready
   depends_on: []
+- id: M2.27
+  milestone: M2
+  title: 'Sync details show when the next scheduled run is due: one source for the CronJob times, locked by a test to
+    both manifests'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
