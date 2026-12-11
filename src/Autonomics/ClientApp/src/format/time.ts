@@ -71,6 +71,28 @@ export function formatDurationHm(seconds: number): string {
 	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
+/** Seconds as whole hours and minutes without empty parts, `5h`, `1h 30m`, `31m`; a minute count of zero is `0m`. */
+export function formatDurationCompact(seconds: number): string {
+	const minutes = Math.floor(seconds / MINUTE_S);
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	if (hours === 0) {
+		return `${rest}m`;
+	}
+
+	return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+/** A duration difference with an explicit sign (`+1h 30m`, `-45m`), rounded to whole minutes; zero minutes is `0m`. */
+export function formatSignedDuration(seconds: number): string {
+	const minutes = Math.round(seconds / MINUTE_S);
+	if (minutes === 0) {
+		return "0m";
+	}
+
+	return `${minutes > 0 ? "+" : "-"}${formatDurationCompact(Math.abs(minutes) * MINUTE_S)}`;
+}
+
 /** A `YYYY-MM-DD` day as `Aug 14`, read from its parts. */
 export function formatShortDay(day: string): string {
 	const { month, date } = dayParts(day);

@@ -1,8 +1,9 @@
 import { CircleCheck, CircleHelp, OctagonAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ThrottleCondition, ThrottleDayDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
-import { formatDecimal, formatMs } from "../format/number";
-import { formatDurationHm, formatLocalDay } from "../format/time";
+import { formatDecimal, formatMs, formatSigned } from "../format/number";
+import { formatDurationCompact, formatDurationHm, formatLocalDay, formatSignedDuration } from "../format/time";
+import { gateScale, type GateScale } from "./gateScale";
 
 const conditions: Record<ThrottleCondition, { label: string; icon: LucideIcon; tone: string }> = {
 	green: { label: "Green", icon: CircleCheck, tone: "bg-good-subtle text-good" },
@@ -18,64 +19,102 @@ const verdicts: Record<ThrottleVerdict, { label: string; tone: string }> = {
 
 const noValue = "No value: the baseline window has too few days with data";
 
+const barFills: Record<ThrottleVerdict, string> = { fired: "bg-bad", clear: "bg-good", noData: "bg-muted" };
+
 /** A number, or `—` with a tooltip saying why there is none. */
 function Value({ value, format, why = noValue }: { value: number | null; format: (value: number) => string; why?: string }) {
 	return value === null ? <span title={why}>—</span> : <>{format(value)}</>;
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-	return (
-		<>
-			<dt className="text-muted">{label}</dt>
-			<dd className="text-right tabular-nums">{children}</dd>
-		</>
-	);
-}
+/** The value as a fill on a thin track, with a mark for each threshold or baseline; none when there is no value. */
+function GateBar({ verdict, scale }: { verdict: ThrottleVerdict; scale: GateScale | null }) {
+	if (scale === null) {
+		return null;
+	}
 
-function SignalTile({ name, verdict, window, children }: { name: string; verdict: ThrottleVerdict; window: string; children: ReactNode }) {
-	const tone = verdicts[verdict];
 	return (
-		<div role="group" aria-label={name} className="border-hairline rounded-lg border p-4">
-			<div className="flex items-baseline justify-between gap-2">
-				<h3 className="font-medium">{name}</h3>
-				<span className={`text-sm font-medium ${tone.tone}`}>{tone.label}</span>
-			</div>
-			<p className="text-muted mt-1 text-xs">{window}</p>
-			<dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">{children}</dl>
+		<div data-testid="gate-bar" aria-hidden="true" className="bg-surface-muted relative mt-2 h-1 w-full rounded-full">
+			<div data-testid="gate-fill" className={`absolute inset-y-0 left-0 rounded-full ${barFills[verdict]}`} style={{ width: `${scale.value}%` }} />
+			{scale.marks.map((mark, index) => (mark === null ? null : <div key={index} data-testid="gate-mark" className="bg-secondary absolute -top-1 h-3 w-px" style={{ left: `${mark}%` }} />))}
 		</div>
 	);
 }
 
-function SignalPanel({ name, window, signal, valueFormat, thresholdLabel, children }: { name: string; window: string; signal: ThrottleSignalDto; valueFormat: (value: number) => string; thresholdLabel: string; children?: ReactNode }) {
+interface GateProps {
+	name: string;
+	title: string;
+	verdict: ThrottleVerdict;
+	value: ReactNode;
+	margin: string | null;
+	scale: GateScale | null;
+	meta: ReactNode;
+}
+
+function Gate({ name, title, verdict, value, margin, scale, meta }: GateProps) {
+	const tone = verdicts[verdict];
 	return (
-		<SignalTile name={name} verdict={signal.verdict} window={window}>
-			<Row label="Value">
-				<Value value={signal.value} format={valueFormat} />
-			</Row>
-			<Row label={thresholdLabel}>
-				<Value value={signal.threshold} format={valueFormat} />
-			</Row>
-			<Row label="Baseline">
-				<Value value={signal.baseline} format={valueFormat} /> from {signal.baselineCount} days
-			</Row>
-			{children}
-		</SignalTile>
+		<div role="group" aria-label={name} title={title} className="min-w-0">
+			<div className="flex items-baseline justify-between gap-2">
+				<h3 className="text-sm font-medium whitespace-nowrap">{name}</h3>
+				<span className={`text-sm font-medium whitespace-nowrap ${tone.tone}`}>{tone.label}</span>
+			</div>
+			<p className="mt-1 text-2xl font-semibold whitespace-nowrap tabular-nums">{value}</p>
+			{margin !== null && <p className={`text-sm whitespace-nowrap tabular-nums ${tone.tone}`}>{margin}</p>}
+			<GateBar verdict={verdict} scale={scale} />
+			<p className="text-muted mt-2 text-xs whitespace-nowrap tabular-nums">{meta}</p>
+		</div>
 	);
 }
 
-function ShortSleepPanel({ shortSleep, settings }: { shortSleep: ThrottleShortSleepDto; settings: ThrottleSettings | null }) {
-	const thresholdS = settings === null ? null : settings.shortSleepHours * 3600;
-	const window = settings === null ? "shortest night vs threshold" : `shortest of the last ${settings.shortSleepNights} nights vs ${formatDurationHm(thresholdS!)}`;
+/** `60d base 50.1`, or `base 50.1` without settings; the number is `—` with a reason when the baseline has too few days. */
+function baseText(baseline: number | null, settings: ThrottleSettings | null): ReactNode {
 	return (
-		<SignalTile name="Short sleep" verdict={shortSleep.verdict} window={window}>
-			<Row label="Shortest night">
-				<Value value={shortSleep.shortestSleepS} format={formatDurationHm} why="No night in the window has sleep data" />
-			</Row>
-			<Row label="Threshold">
-				<Value value={thresholdS} format={formatDurationHm} why="Settings have not loaded" />
-			</Row>
-			<Row label="Nights with data">{settings === null ? shortSleep.nightsInWindow : `${shortSleep.nightsInWindow} of ${settings.shortSleepNights}`}</Row>
-		</SignalTile>
+		<>
+			{settings === null ? "base " : `${settings.baselineDays}d base `}
+			<Value value={baseline} format={formatDecimal} />
+		</>
+	);
+}
+
+/** The hover text of a gate: the averaging window and how many days the baseline rests on. */
+function gateTitle(window: string, signal: ThrottleSignalDto): string {
+	return `${window}, from ${signal.baselineCount} days`;
+}
+
+/** The margin to the threshold, `+7.8 vs floor`; left out when either number is missing. */
+function marginText(value: number | null, threshold: number | null): string | null {
+	return value === null || threshold === null ? null : `${formatSigned(value - threshold)} vs floor`;
+}
+
+function SignalGate({ name, title, signal, valueFormat, meta }: { name: string; title: string; signal: ThrottleSignalDto; valueFormat: (value: number) => string; meta: ReactNode }) {
+	return (
+		<Gate
+			name={name}
+			title={title}
+			verdict={signal.verdict}
+			value={<Value value={signal.value} format={valueFormat} />}
+			margin={marginText(signal.value, signal.threshold)}
+			scale={gateScale(signal.value, [signal.threshold, signal.baseline])}
+			meta={meta}
+		/>
+	);
+}
+
+function ShortSleepGate({ shortSleep, settings }: { shortSleep: ThrottleShortSleepDto; settings: ThrottleSettings | null }) {
+	const thresholdS = settings === null ? null : settings.shortSleepHours * 3600;
+	const title = settings === null ? "shortest night vs threshold" : `shortest of the last ${settings.shortSleepNights} nights vs ${formatDurationCompact(thresholdS!)}`;
+	const value = shortSleep.shortestSleepS;
+	const margin = value === null || thresholdS === null ? null : `${formatSignedDuration(value - thresholdS)} vs ${formatDurationCompact(thresholdS)}`;
+	return (
+		<Gate
+			name="Short sleep"
+			title={title}
+			verdict={shortSleep.verdict}
+			value={<Value value={value} format={formatDurationHm} why="No night in the window has sleep data" />}
+			margin={margin}
+			scale={gateScale(value, [thresholdS])}
+			meta={settings === null ? `${shortSleep.nightsInWindow} nights` : `${shortSleep.nightsInWindow}/${settings.shortSleepNights} nights`}
+		/>
 	);
 }
 
@@ -95,19 +134,32 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 				<span className="text-secondary ml-auto text-sm">{formatLocalDay(day.date)}</span>
 				{directive !== null && <p className="text-primary w-full text-sm">{directive}</p>}
 			</div>
-			<div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
-				<SignalPanel name="HRV" window={windowText(settings?.hrvAverageDays)} signal={day.hrv} valueFormat={formatMs} thresholdLabel="Threshold">
-					<Row label="LOW, UNBALANCED or POOR">
-						<Value value={day.hrv.lowStatusDays} format={String} why="No night in the window has an HRV status" /> {settings === null ? "days" : `of ${settings.hrvStatusDays} days`}
-					</Row>
-				</SignalPanel>
-				<SignalPanel name="Sleep" window={windowText(settings?.sleepAverageDays)} signal={day.sleep} valueFormat={formatDecimal} thresholdLabel="Floor" />
-				<SignalPanel name="Readiness" window={windowText(settings?.readinessAverageDays)} signal={day.readiness} valueFormat={formatDecimal} thresholdLabel="Floor">
-					<Row label={settings === null ? "Previous average" : `Previous ${settings.readinessAverageDays}-day average`}>
-						<Value value={day.readiness.previousValue} format={formatDecimal} why="No previous average: the day before has no data" />
-					</Row>
-				</SignalPanel>
-				<ShortSleepPanel shortSleep={day.shortSleep} settings={settings} />
+			<div data-testid="gate-strip" className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:grid-cols-4">
+				<SignalGate
+					name="HRV"
+					title={gateTitle(windowText(settings?.hrvAverageDays), day.hrv)}
+					signal={day.hrv}
+					valueFormat={formatMs}
+					meta={
+						<>
+							{baseText(day.hrv.baseline, settings)}
+							{settings !== null && day.hrv.lowStatusDays !== null && ` · ${day.hrv.lowStatusDays}/${settings.hrvStatusDays} low`}
+						</>
+					}
+				/>
+				<SignalGate name="Sleep" title={gateTitle(windowText(settings?.sleepAverageDays), day.sleep)} signal={day.sleep} valueFormat={formatDecimal} meta={baseText(day.sleep.baseline, settings)} />
+				<SignalGate
+					name="Readiness"
+					title={gateTitle(windowText(settings?.readinessAverageDays), day.readiness)}
+					signal={day.readiness}
+					valueFormat={formatDecimal}
+					meta={
+						<>
+							{baseText(day.readiness.baseline, settings)} · prev <Value value={day.readiness.previousValue} format={formatDecimal} why="No previous average: the day before has no data" />
+						</>
+					}
+				/>
+				<ShortSleepGate shortSleep={day.shortSleep} settings={settings} />
 			</div>
 		</section>
 	);

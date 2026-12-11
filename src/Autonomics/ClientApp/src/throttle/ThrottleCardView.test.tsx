@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { ThrottleCardView } from "./ThrottleCardView";
 import { greenDay, redDay, shortSleep, throttleSettings, unknownDay } from "./testFixtures";
 
-function section(name: string): HTMLElement {
+function gate(name: string): HTMLElement {
 	return screen.getByRole("group", { name });
 }
 
 describe("ThrottleCardView", () => {
-	it("shows a green day with its directive, date and per-signal numbers", () => {
+	it("shows a green day with its directive, date and the four gates in one strip", () => {
 		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
 
 		expect(screen.getByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
@@ -16,61 +16,97 @@ describe("ThrottleCardView", () => {
 		expect(screen.getByText("Thu, Oct 15")).toBeInTheDocument();
 		expect(screen.getByTestId("condition")).toHaveClass("bg-good-subtle");
 
-		const hrv = section("HRV");
-		expect(within(hrv).getByText("7-day average vs 60-day baseline")).toBeInTheDocument();
+		const strip = screen.getByTestId("gate-strip");
+		expect(strip).toHaveClass("grid-cols-2", "sm:grid-cols-4");
+		expect(screen.getByRole("region", { name: "Readiness Throttle" })).toContainElement(strip);
+		expect(
+			within(strip)
+				.getAllByRole("group")
+				.map((group) => group.getAttribute("aria-label")),
+		).toEqual(["HRV", "Sleep", "Readiness", "Short sleep"]);
+	});
+
+	it("leads each gate with its hero value, then its margin and meta line", () => {
+		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
+
+		const hrv = gate("HRV");
 		expect(within(hrv).getByText("Clear")).toHaveClass("text-good");
-		expect(within(hrv).getByText("52.3 ms")).toBeInTheDocument();
-		expect(within(hrv).getByText("Threshold").nextElementSibling).toHaveTextContent("44.6 ms");
-		expect(within(hrv).getByText("Baseline").nextElementSibling).toHaveTextContent("50.1 ms from 58 days");
-		expect(within(hrv).getByText("LOW, UNBALANCED or POOR").nextElementSibling).toHaveTextContent("1 of 5 days");
+		expect(within(hrv).getByText("52.3 ms")).toHaveClass("text-2xl", "font-semibold", "tabular-nums");
+		expect(within(hrv).getByText("+7.8 vs floor")).toHaveClass("text-good");
+		expect(within(hrv).getByText("60d base 50.1 · 1/5 low")).toHaveClass("text-muted", "text-xs");
+		expect(hrv).toHaveAttribute("title", "7-day average vs 60-day baseline, from 58 days");
 
-		const sleep = section("Sleep");
-		expect(within(sleep).getByText("3-day average vs 60-day baseline")).toBeInTheDocument();
-		expect(within(sleep).getByText("Floor").nextElementSibling).toHaveTextContent("70.2");
+		const sleep = gate("Sleep");
+		expect(within(sleep).getByText("81.6")).toHaveClass("text-2xl");
+		expect(within(sleep).getByText("+11.4 vs floor")).toHaveClass("text-good");
+		expect(within(sleep).getByText("60d base 78.3")).toBeInTheDocument();
+		expect(sleep).toHaveAttribute("title", "3-day average vs 60-day baseline, from 60 days");
 
-		const readiness = section("Readiness");
-		expect(within(readiness).getByText("Previous 3-day average").nextElementSibling).toHaveTextContent("62.2");
-		expect(within(readiness).getByText("Floor").nextElementSibling).toHaveTextContent("48.8");
+		const readiness = gate("Readiness");
+		expect(within(readiness).getByText("64.5")).toBeInTheDocument();
+		expect(within(readiness).getByText("+15.7 vs floor")).toBeInTheDocument();
+		expect(within(readiness).getByText("60d base 60.0 · prev 62.2")).toBeInTheDocument();
 
-		const shortSleepTile = section("Short sleep");
-		expect(within(shortSleepTile).getByText("shortest of the last 2 nights vs 5h 00m")).toBeInTheDocument();
-		expect(within(shortSleepTile).getByText("Clear")).toHaveClass("text-good");
-		expect(within(shortSleepTile).getByText("Shortest night").nextElementSibling).toHaveTextContent("6h 30m");
-		expect(within(shortSleepTile).getByText("Threshold").nextElementSibling).toHaveTextContent("5h 00m");
-		expect(within(shortSleepTile).getByText("Nights with data").nextElementSibling).toHaveTextContent("2 of 2");
+		const short = gate("Short sleep");
+		expect(within(short).getByText("6h 30m")).toHaveClass("text-2xl");
+		expect(within(short).getByText("+1h 30m vs 5h")).toHaveClass("text-good");
+		expect(within(short).getByText("2/2 nights")).toBeInTheDocument();
+		expect(short).toHaveAttribute("title", "shortest of the last 2 nights vs 5h");
+
+		const text = hrv.textContent!;
+		expect(text.indexOf("52.3 ms")).toBeLessThan(text.indexOf("+7.8 vs floor"));
+		expect(text.indexOf("+7.8 vs floor")).toBeLessThan(text.indexOf("60d base"));
 	});
 
-	it("shows the short-sleep tile when fired on a green day", () => {
-		const day = {
-			...greenDay,
-			directive: "Threshold and 100% strength cleared; hold intervals (short sleep).",
-			shortSleep: shortSleep("fired", { shortestSleepS: 15000, nightsInWindow: 2 }),
-		};
+	it("draws a thin bar with a fill in the verdict tone and a mark for the floor and the baseline", () => {
+		render(<ThrottleCardView day={redDay} settings={throttleSettings} />);
 
-		render(<ThrottleCardView day={day} settings={throttleSettings} />);
-
-		const tile = section("Short sleep");
-		expect(within(tile).getByText("Fired")).toHaveClass("text-bad");
-		expect(within(tile).getByText("shortest of the last 2 nights vs 5h 00m")).toBeInTheDocument();
-		expect(within(tile).getByText("Shortest night").nextElementSibling).toHaveTextContent("4h 10m");
-		expect(within(tile).getByText("Threshold").nextElementSibling).toHaveTextContent("5h 00m");
-		expect(within(tile).getByText("Nights with data").nextElementSibling).toHaveTextContent("2 of 2");
+		const hrvBar = within(gate("HRV")).getByTestId("gate-bar");
+		expect(hrvBar).toHaveAttribute("aria-hidden", "true");
+		expect(hrvBar).toHaveClass("bg-surface-muted", "h-1");
+		expect(within(hrvBar).getByTestId("gate-fill")).toHaveClass("bg-bad");
+		expect(within(hrvBar).getAllByTestId("gate-mark")).toHaveLength(2);
+		expect(within(within(gate("Sleep")).getByTestId("gate-bar")).getByTestId("gate-fill")).toHaveClass("bg-good");
+		expect(within(within(gate("Short sleep")).getByTestId("gate-bar")).getAllByTestId("gate-mark")).toHaveLength(1);
 	});
 
-	it("shows a red day with only HRV fired", () => {
+	it("shows a red day with only HRV fired, its margin in the red tone", () => {
 		render(<ThrottleCardView day={redDay} settings={throttleSettings} />);
 
 		expect(screen.getByRole("heading", { name: "Condition Red" })).toBeInTheDocument();
 		expect(screen.getByTestId("condition")).toHaveClass("bg-bad-subtle");
-		expect(screen.getByText("Directive for a red day, as the API words it.")).toBeInTheDocument();
-		expect(within(section("HRV")).getByText("Fired")).toHaveClass("text-bad");
-		expect(within(section("HRV")).getByText("LOW, UNBALANCED or POOR").nextElementSibling).toHaveTextContent("4 of 5 days");
-		expect(within(section("Sleep")).getByText("Clear")).toHaveClass("text-good");
-		expect(within(section("Readiness")).getByText("Clear")).toHaveClass("text-good");
+		expect(within(gate("HRV")).getByText("Fired")).toHaveClass("text-bad");
+		expect(within(gate("HRV")).getByText("40.0 ms")).toBeInTheDocument();
+		expect(within(gate("HRV")).getByText("-4.5 vs floor")).toHaveClass("text-bad");
+		expect(within(gate("HRV")).getByText("60d base 50.1 · 4/5 low")).toBeInTheDocument();
+		expect(within(gate("Sleep")).getByText("Clear")).toHaveClass("text-good");
+		expect(within(gate("Sleep")).getByText("+9.3 vs floor")).toHaveClass("text-good");
 		expect(screen.getAllByText("Fired")).toHaveLength(1);
 	});
 
-	it("shows an unknown day with dashes that say why", () => {
+	it("takes the tone from the API verdict even when a fired value is above its threshold", () => {
+		const day = { ...redDay, sleep: { ...redDay.sleep, verdict: "fired" as const, value: 90, threshold: 70 } };
+
+		render(<ThrottleCardView day={day} settings={throttleSettings} />);
+
+		expect(within(gate("Sleep")).getByText("Fired")).toHaveClass("text-bad");
+		expect(within(gate("Sleep")).getByText("+20.0 vs floor")).toHaveClass("text-bad");
+		expect(within(within(gate("Sleep")).getByTestId("gate-bar")).getByTestId("gate-fill")).toHaveClass("bg-bad");
+	});
+
+	it("shows the short sleep margin in hours and in minutes", () => {
+		const fired = { ...greenDay, shortSleep: shortSleep("clear", { shortestSleepS: 19_860, nightsInWindow: 2 }) };
+		const below = { ...greenDay, shortSleep: shortSleep("fired", { shortestSleepS: 15_000, nightsInWindow: 2 }) };
+
+		const { rerender } = render(<ThrottleCardView day={fired} settings={throttleSettings} />);
+		expect(within(gate("Short sleep")).getByText("+31m vs 5h")).toBeInTheDocument();
+
+		rerender(<ThrottleCardView day={below} settings={throttleSettings} />);
+		expect(within(gate("Short sleep")).getByText("4h 10m")).toBeInTheDocument();
+		expect(within(gate("Short sleep")).getByText("-50m vs 5h")).toHaveClass("text-bad");
+	});
+
+	it("shows an unknown day with dashes that say why, and no margin or bar", () => {
 		render(<ThrottleCardView day={unknownDay} settings={throttleSettings} />);
 
 		expect(screen.getByRole("heading", { name: "Condition Unknown" })).toBeInTheDocument();
@@ -78,41 +114,53 @@ describe("ThrottleCardView", () => {
 		expect(screen.getByText("Not enough signals have data for a verdict (at least 2 needed)")).toBeInTheDocument();
 		expect(screen.getAllByText("No data")).toHaveLength(4);
 		expect(screen.getAllByText("No data")[0]).toHaveClass("text-muted");
+		expect(screen.queryByTestId("gate-bar")).not.toBeInTheDocument();
+		expect(screen.queryByText(/ vs /)).not.toBeInTheDocument();
 
-		const hrv = section("HRV");
-		const dashes = within(hrv).getAllByText("—");
-		expect(dashes.length).toBeGreaterThanOrEqual(4);
-		for (const dash of dashes) {
-			expect(dash).toHaveAttribute("title");
-			expect(dash.getAttribute("title")).not.toBe("");
+		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep"]) {
+			const dash = within(gate(name)).getAllByText("—")[0];
+			expect(dash.getAttribute("title")).toBeTruthy();
 		}
-		expect(within(hrv).getByText("LOW, UNBALANCED or POOR").nextElementSibling).toHaveTextContent("— of 5 days");
-
-		const shortSleepTile = section("Short sleep");
-		expect(within(shortSleepTile).getByText("No data")).toHaveClass("text-muted");
-		const shortestDash = within(shortSleepTile).getByText("—");
-		expect(shortestDash).toHaveAttribute("title", "No night in the window has sleep data");
-		expect(within(shortSleepTile).getByText("Nights with data").nextElementSibling).toHaveTextContent("0 of 2");
+		expect(within(gate("Short sleep")).getAllByText("—")[0]).toHaveAttribute("title", "No night in the window has sleep data");
+		expect(within(gate("Short sleep")).getByText("0/2 nights")).toBeInTheDocument();
 	});
 
-	it("names no numbers without settings", () => {
-		render(<ThrottleCardView day={unknownDay} settings={null} />);
-
-		expect(screen.getByText("Not enough signals have data for a verdict")).toBeInTheDocument();
-		expect(within(section("HRV")).getByText("average vs baseline")).toBeInTheDocument();
-		expect(within(section("HRV")).getByText("LOW, UNBALANCED or POOR").nextElementSibling).toHaveTextContent("—");
-		expect(within(section("Readiness")).getByText("Previous average")).toBeInTheDocument();
-		const shortSleepTile = section("Short sleep");
-		expect(within(shortSleepTile).getByText("shortest night vs threshold")).toBeInTheDocument();
-		expect(within(shortSleepTile).getByText("Threshold").nextElementSibling).toHaveTextContent("—");
-		expect(within(shortSleepTile).getByText("Nights with data").nextElementSibling).toHaveTextContent("0");
-	});
-
-	it("draws a fired verdict from the API even when the value is above its threshold", () => {
-		const day = { ...redDay, sleep: { ...redDay.sleep, verdict: "fired" as const, value: 90, threshold: 70 } };
+	it("leaves the margin out when the threshold is null, and keeps the bar", () => {
+		const day = { ...greenDay, hrv: { ...greenDay.hrv, threshold: null } };
 
 		render(<ThrottleCardView day={day} settings={throttleSettings} />);
 
-		expect(within(section("Sleep")).getByText("Fired")).toHaveClass("text-bad");
+		expect(within(gate("HRV")).queryByText(/ vs floor/)).not.toBeInTheDocument();
+		expect(within(gate("HRV")).getByTestId("gate-bar")).toBeInTheDocument();
+		expect(within(gate("Sleep")).getByText("+11.4 vs floor")).toBeInTheDocument();
+	});
+
+	it("words the meta lines and titles without settings", () => {
+		render(<ThrottleCardView day={greenDay} settings={null} />);
+
+		expect(screen.getByText("Directive for a green day, as the API words it.")).toBeInTheDocument();
+		expect(within(gate("HRV")).getByText("base 50.1")).toBeInTheDocument();
+		expect(gate("HRV")).toHaveAttribute("title", "average vs baseline, from 58 days");
+		expect(within(gate("Readiness")).getByText("base 60.0 · prev 62.2")).toBeInTheDocument();
+		expect(within(gate("Short sleep")).getByText("2 nights")).toBeInTheDocument();
+		expect(gate("Short sleep")).toHaveAttribute("title", "shortest night vs threshold");
+		expect(within(gate("Short sleep")).queryByText(/ vs 5h/)).not.toBeInTheDocument();
+	});
+
+	it("says there are no numbers without settings on an unknown day", () => {
+		render(<ThrottleCardView day={unknownDay} settings={null} />);
+
+		expect(screen.getByText("Not enough signals have data for a verdict")).toBeInTheDocument();
+		expect(within(gate("Short sleep")).getByText("0 nights")).toBeInTheDocument();
+	});
+
+	it("draws no border or rounded box around any gate", () => {
+		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
+
+		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep"]) {
+			const classes = Array.from(gate(name).classList);
+			expect(classes.filter((c) => c === "border" || c.startsWith("border-") || c.startsWith("rounded"))).toEqual([]);
+		}
+		expect(screen.getByTestId("gate-strip").className).not.toMatch(/\bborder\b/);
 	});
 });

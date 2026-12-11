@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatAge, formatClock, formatDayRange, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay } from "./time";
+import { formatAge, formatClock, formatDayRange, formatDurationCompact, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay, formatSignedDuration } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -63,6 +63,21 @@ describe("duration and day labels", () => {
 		expect(formatDurationHm(3_660)).toBe("1h 01m");
 		expect(formatDurationHm(0)).toBe("0h 00m");
 		expect(formatDurationHm(3_599)).toBe("0h 59m");
+	});
+
+	it("shows seconds as compact hours and minutes without empty parts", () => {
+		expect(formatDurationCompact(18_000)).toBe("5h");
+		expect(formatDurationCompact(5_400)).toBe("1h 30m");
+		expect(formatDurationCompact(1_860)).toBe("31m");
+		expect(formatDurationCompact(0)).toBe("0m");
+	});
+
+	it("shows a duration difference with an explicit sign", () => {
+		expect(formatSignedDuration(5_400)).toBe("+1h 30m");
+		expect(formatSignedDuration(1_860)).toBe("+31m");
+		expect(formatSignedDuration(-2_700)).toBe("-45m");
+		expect(formatSignedDuration(-7_200)).toBe("-2h");
+		expect(formatSignedDuration(20)).toBe("0m");
 	});
 
 	it("labels a column day as month-day from its parts", () => {

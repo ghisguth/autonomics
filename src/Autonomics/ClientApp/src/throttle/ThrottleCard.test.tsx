@@ -25,7 +25,8 @@ describe("ThrottleCard", () => {
 
 		expect(screen.getByText(/Loading the Readiness Throttle/)).toBeInTheDocument();
 		expect(await screen.findByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
-		expect(await screen.findAllByText("3-day average vs 60-day baseline")).toHaveLength(2);
+		expect(screen.getByRole("group", { name: "Sleep" })).toHaveAttribute("title", expect.stringContaining("3-day average vs 60-day baseline"));
+		expect(screen.getByRole("group", { name: "Readiness" })).toHaveAttribute("title", expect.stringContaining("3-day average vs 60-day baseline"));
 		expect(
 			vi
 				.mocked(fetch)
