@@ -3170,7 +3170,7 @@ tasks:
   milestone: M4
   title: 'SPA leftovers from the B003 polish: strength Sessions disclosure without a triangle, tooltip decimals, throttle
     fixture misses an HRV-only Red, stale test text'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
