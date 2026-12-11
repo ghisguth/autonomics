@@ -7,7 +7,8 @@ import { Value } from "../components/Value";
 import { clippedLabel, weeklyCharts } from "./weeklyCharts";
 
 const ZEBRA_ABOVE_WEEKS = 10;
-const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", "Swim", "Total Load", "Weight (kg)"];
+const swimHeading = "Swim";
+const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", swimHeading, "Total Load", "Weight (kg)"];
 
 function isEmpty(week: WeeklyRollupDto): boolean {
 	const t = week.training;
@@ -23,7 +24,7 @@ function Sub({ children }: { children: ReactNode }) {
 	);
 }
 
-function Row({ week, zebra }: { week: WeeklyRollupDto; zebra: boolean }) {
+function Row({ week, zebra, swim }: { week: WeeklyRollupDto; zebra: boolean; swim: boolean }) {
 	const { wellness: w, training: t, body: b } = week;
 	return (
 		<tr className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
@@ -55,9 +56,11 @@ function Row({ week, zebra }: { week: WeeklyRollupDto; zebra: boolean }) {
 				<Sub>{plural(t.runSessions, "run", "runs")}</Sub>
 			</Cell>
 			<Cell>{formatWhole(t.strengthSessions)}</Cell>
-			<Cell>
-				{formatWhole(t.swimDistanceM)} m<Sub>{plural(t.swimSessions, "swim", "swims")}</Sub>
-			</Cell>
+			{swim && (
+				<Cell>
+					{formatWhole(t.swimDistanceM)} m<Sub>{plural(t.swimSessions, "swim", "swims")}</Sub>
+				</Cell>
+			)}
 			<Cell>{formatDecimal(t.totalLoad)}</Cell>
 			<Cell>
 				<Value value={b.weightKg} format={(v) => `${formatDecimal(v)} kg`} />
@@ -77,6 +80,8 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 	}
 
 	const zebra = weeks.length > ZEBRA_ABOVE_WEEKS;
+	const swim = weeks.some((week) => week.training.swimSessions > 0);
+	const shown = swim ? headings : headings.filter((heading) => heading !== swimHeading);
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="grid gap-4 lg:grid-cols-2">
@@ -88,7 +93,7 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 				<table aria-label="Weekly rollups" className="w-full text-sm">
 					<thead>
 						<tr>
-							{headings.map((heading, index) => (
+							{shown.map((heading, index) => (
 								<th key={heading} scope="col" className={`bg-surface text-muted px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
 									{heading}
 								</th>
@@ -97,7 +102,7 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 					</thead>
 					<tbody>
 						{[...weeks].reverse().map((week) => (
-							<Row key={week.weekStart} week={week} zebra={zebra} />
+							<Row key={week.weekStart} week={week} zebra={zebra} swim={swim} />
 						))}
 					</tbody>
 				</table>

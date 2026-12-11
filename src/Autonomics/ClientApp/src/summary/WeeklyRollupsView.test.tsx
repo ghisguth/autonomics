@@ -27,8 +27,19 @@ describe("WeeklyRollupsView", () => {
 		const row = rows()[1];
 		expect(cells(row).slice(1, 7)).toEqual(["—", "—", "—", "—", "—", "—"]);
 		expect(cells(row)[7]).toBe("0.0 km 0 runs");
-		expect(cells(row)[11]).toBe("—");
+		expect(cells(row)[10]).toBe("—");
 		expect(within(row).getAllByTitle("No data in this range").length).toBeGreaterThan(0);
+	});
+
+	it("hides the Swim column when no week swam and keeps it when one did", () => {
+		const { rerender } = render(<WeeklyRollupsView weeks={[weeks[0], weeks[2]]} />);
+		expect(screen.queryByRole("columnheader", { name: "Swim" })).not.toBeInTheDocument();
+		expect(within(rows()[1]).getAllByRole("cell")).toHaveLength(11);
+
+		rerender(<WeeklyRollupsView weeks={weeks} />);
+		expect(screen.getByRole("columnheader", { name: "Swim" })).toBeInTheDocument();
+		expect(within(rows()[1]).getAllByRole("cell")).toHaveLength(12);
+		expect(cells(rows()[2])[9]).toBe("800 m 1 swim");
 	});
 
 	it("zebra-stripes only a table of more than ten weeks", () => {
