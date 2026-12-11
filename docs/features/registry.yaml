@@ -2761,7 +2761,7 @@ tasks:
     a scroll cue; Overnight HRV legend icon matches no status dot'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B002 review. visual/baselines/pages.spec.ts/strength-mobile-*.png are 568 px wide (sips pixelWidth; every other
     mobile shot 375): page-wide sideways scroll that M1.28/M1.37 forbade, baselined as is (M3.7 report, Found not fixed).
@@ -2769,6 +2769,8 @@ tasks:
     fixture text is shorter). M3.7 report: mobile nav tabs cut off at the right edge. M1.44 report: Overnight HRV legend
     icon is teal, no dot has that colour. Fix lists the changed baselines (M3.8 visual-baselines).'
   batch: B003
+  startedAt: 2026-12-10T22:20-08:00
+  brief: docs/features/briefs/M1.52.md
 - id: M3.14
   milestone: M3
   title: 'visual-baselines check: pin the section scope and the / name boundary with tests; on main read only the report
