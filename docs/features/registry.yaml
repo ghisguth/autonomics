@@ -66,7 +66,7 @@ batches:
   milestone: M1
   status: open
   base: 5f97ddb08da23259b70fae997acb0baa3012d666
-  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53]
+  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17]
   openedAt: 2026-12-10T22:18-08:00
 tasks:
 - id: M0.1
@@ -2848,4 +2848,12 @@ tasks:
     added M1.52; removed - [2026-12-10 note] Done 2026-12-10: production deploy of b879fc66 and a full reprocess. Remaining:
     make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration); then a read-only
     check of every route on autonomics.example.'
+  batch: B003
+- id: M3.17
+  milestone: M3
+  title: 'check.py crashes with KeyError when visual-baselines fails: MEANINGS has no visual-baselines entry'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
   batch: B003
