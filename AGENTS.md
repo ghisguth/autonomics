@@ -117,7 +117,7 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line, never its sha: stamp only a fresh
   round that names HEAD, so after a fix or a `NEW ROUND` an old GO is never stamped again.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
-  `cancel`, `note`, `retitle`, `milestone-exit`, `depends`, `batch-add`, `batch-remove`,
+  `cancel`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
   `batch-move`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. The
   user's word on scope is the approval: carry it out with these commands. A dependency that is done or cancelled no
   longer holds a task back.
