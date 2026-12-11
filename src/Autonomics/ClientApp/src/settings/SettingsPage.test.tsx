@@ -612,6 +612,41 @@ describe("SettingsPage", () => {
 			expect(reprocessBodies()).toEqual([{ from: null, to: null, scope: "activities" }]);
 		});
 
+		it("clears the earlier reprocess result when the rules are saved again", async () => {
+			const { user } = await open();
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+			await user.click((await screen.findAllByRole("button", { name: "Reprocess activities" }))[0]);
+			await screen.findByText("Reprocessed 42 activities");
+
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			await screen.findByText("Run rules apply after a reprocess");
+			expect(screen.queryByText(/^Reprocessed \d+ activities/)).not.toBeInTheDocument();
+		});
+
+		it("Discard restores the rules and clears the field errors and the form error", async () => {
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT"
+					? new Response(JSON.stringify({ title: "Invalid", errors: { "$.runClassification.rules[0].namePattern": ["Not a valid regex."], "bogus.key": ["Nope."] } }), { status: 400 })
+					: new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules)),
+			);
+			const { user } = await open();
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+			expect(await screen.findByRole("alert")).toHaveTextContent("Save failed: bogus.key: Nope.");
+			expect(screen.getByLabelText("Name regex (rule 1)")).toHaveAccessibleDescription("Not a valid regex.");
+
+			await user.click(screen.getByRole("button", { name: "Discard" }));
+
+			expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+			expect(screen.getByRole("heading", { level: 3, name: "Rule 1 · Easy run · baseRecovery" })).toBeInTheDocument();
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+			expect(screen.queryByText("Not a valid regex.")).not.toBeInTheDocument();
+		});
+
 		it("says why the reprocess failed", async () => {
 			const { user } = await open();
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
