@@ -81,7 +81,7 @@ batches:
   milestone: M2
   status: open
   base: 4631eda689c04a59c461af7143171232cfcb3af2
-  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.1]
+  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22]
   openedAt: 2026-12-11T10:29-08:00
 tasks:
 - id: M0.1
@@ -894,7 +894,6 @@ tasks:
     no waiver for comment-only/refactor edits (recommended keep); (2) a test project that does not compile at BASE counts
     all its new tests as failing there (recommended yes) [2026-12-10 ready] user answered 2026-12-10: (a) B comment-only
     edits do not count as code, (b) A'
-  batch: B004
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
