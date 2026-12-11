@@ -131,7 +131,7 @@ function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" 
 		runsLine = pending;
 	} else if (runs.state === "error") {
 		runsLine = failed("Runs", runs.message);
-	} else if (runCount !== null && !nothing) {
+	} else if (runCount !== null) {
 		runsLine = (
 			<p className="text-sm whitespace-nowrap tabular-nums">
 				{plural(runCount.count, "run", "runs")}
@@ -145,7 +145,7 @@ function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" 
 		liftLine = pending;
 	} else if (strength.state === "error") {
 		liftLine = failed("Strength", strength.message);
-	} else if (liftCount !== null && !nothing) {
+	} else if (liftCount !== null) {
 		liftLine = (
 			<p className="text-sm whitespace-nowrap tabular-nums">
 				{plural(liftCount.count, "session", "sessions")}
