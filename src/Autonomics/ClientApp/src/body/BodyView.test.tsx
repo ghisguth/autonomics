@@ -200,6 +200,17 @@ describe("BodyView", () => {
 		expect(screen.getByRole("table", { name: "Tape change" })).toBeInTheDocument();
 	});
 
+	it("shows the charts for three readings on two days although the last-of-day rows are two", () => {
+		const { container } = renderTape([
+			{ ...emptyReading("tape", "2026-11-10 07:00:00"), waistCm: 84 },
+			{ ...emptyReading("tape", "2026-11-10 19:00:00", 1), waistCm: 83.5 },
+			{ ...emptyReading("tape", "2026-11-11 07:00:00"), waistCm: 83 },
+		]);
+
+		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
+		expect(container.querySelectorAll("figure")).toHaveLength(10);
+	});
+
 	it("shows neither the table nor the toggle with three tape readings, nor on the Scale tab", () => {
 		renderTape(threeTapes);
 		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
