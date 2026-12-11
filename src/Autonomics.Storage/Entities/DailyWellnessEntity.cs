@@ -50,6 +50,15 @@ public sealed class DailyWellnessEntity
 	/// <summary>Gets or sets the Garmin's HRV status text.</summary>
 	public string? HrvStatus { get; set; }
 
+	/// <summary>Gets or sets the upper end of the HRV baseline's low band, milliseconds.</summary>
+	public int? HrvBaselineLowUpperMs { get; set; }
+
+	/// <summary>Gets or sets the lower end of the HRV baseline's balanced band, milliseconds.</summary>
+	public int? HrvBaselineBalancedLowMs { get; set; }
+
+	/// <summary>Gets or sets the upper end of the HRV baseline's balanced band, milliseconds.</summary>
+	public int? HrvBaselineBalancedUpperMs { get; set; }
+
 	/// <summary>Gets or sets the overall sleep score.</summary>
 	public int? SleepScore { get; set; }
 
@@ -95,8 +104,44 @@ public sealed class DailyWellnessEntity
 	/// <summary>Gets or sets the monthly anaerobic load of the training device.</summary>
 	public decimal? LoadAnaerobic { get; set; }
 
+	/// <summary>Gets or sets the lower bound of the monthly low aerobic load target.</summary>
+	public decimal? LoadAerobicLowTargetMin { get; set; }
+
+	/// <summary>Gets or sets the upper bound of the monthly low aerobic load target.</summary>
+	public decimal? LoadAerobicLowTargetMax { get; set; }
+
+	/// <summary>Gets or sets the lower bound of the monthly high aerobic load target.</summary>
+	public decimal? LoadAerobicHighTargetMin { get; set; }
+
+	/// <summary>Gets or sets the upper bound of the monthly high aerobic load target.</summary>
+	public decimal? LoadAerobicHighTargetMax { get; set; }
+
+	/// <summary>Gets or sets the lower bound of the monthly anaerobic load target.</summary>
+	public decimal? LoadAnaerobicTargetMin { get; set; }
+
+	/// <summary>Gets or sets the upper bound of the monthly anaerobic load target.</summary>
+	public decimal? LoadAnaerobicTargetMax { get; set; }
+
+	/// <summary>Gets or sets the Garmin's load balance feedback code, as delivered.</summary>
+	public string? LoadBalanceFeedback { get; set; }
+
 	/// <summary>Gets or sets the acute to chronic workload ratio of the training device.</summary>
 	public decimal? Acwr { get; set; }
+
+	/// <summary>Gets or sets the acute training load.</summary>
+	public decimal? AcuteLoad { get; set; }
+
+	/// <summary>Gets or sets the chronic training load.</summary>
+	public decimal? ChronicLoad { get; set; }
+
+	/// <summary>Gets or sets the lower bound of the optimal acute load band.</summary>
+	public decimal? AcuteLoadOptimalMin { get; set; }
+
+	/// <summary>Gets or sets the upper bound of the optimal acute load band.</summary>
+	public decimal? AcuteLoadOptimalMax { get; set; }
+
+	/// <summary>Gets or sets the Garmin's acute to chronic workload status code, as delivered.</summary>
+	public string? AcwrStatus { get; set; }
 
 	/// <summary>Gets or sets the Garmin training status code (0 to 9).</summary>
 	public int? TrainingStatus { get; set; }

@@ -73,7 +73,7 @@ public sealed class WellnessComponentTests(PostgresFixture postgres)
 		var empty = await GetJsonAsync(client, "?from=2026-12-07&to=2026-12-07&metrics=");
 
 		// Assert
-		expected.Count.ShouldBe(38);
+		expected.Count.ShouldBe(53);
 		plain["metrics"]!.AsArray().Select(n => n!.GetValue<string>()).ToList().ShouldBe(expected);
 		empty["metrics"]!.AsArray().Select(n => n!.GetValue<string>()).ToList().ShouldBe(expected);
 		plain["days"]![0]!.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal).ToList().ShouldBe([.. expected.Append("date").Order(StringComparer.Ordinal)]);
@@ -256,7 +256,7 @@ public sealed class WellnessComponentTests(PostgresFixture postgres)
 		{
 			var key = char.ToLowerInvariant(names[i][0]) + names[i][1..];
 			var value = entry[key]!;
-			if (names[i] == nameof(DailyWellnessDto.HrvStatus))
+			if (typeof(DailyWellnessDto).GetProperty(names[i])!.PropertyType == typeof(string))
 			{
 				value.GetValue<string>().ShouldBe(((i + 1) * 3).ToString(System.Globalization.CultureInfo.InvariantCulture), key);
 			}

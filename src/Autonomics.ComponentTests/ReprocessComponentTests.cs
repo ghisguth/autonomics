@@ -85,7 +85,60 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		rows[1].HydrationMl.ShouldBe(1500m);
 		rows[1].RestingHr.ShouldBeNull();
 		rows[2].SleepS.ShouldBe(27000);
-		rows.ShouldAllBe(r => r.ProjectorVersion == 1 && r.ProjectedAt == _time.GetUtcNow());
+		rows.ShouldAllBe(r => r.ProjectorVersion == 2 && r.ProjectedAt == _time.GetUtcNow());
+	}
+
+	[Fact]
+	public async Task ReprocessDailyShouldServeTheSampleTargetRangesOnTheWellnessApiAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		var date = new DateOnly(2026, 12, 6);
+		var status = JsonNode.Parse(GarminSamples.Text("metrics", "training_status", "2026-12-06.json"))!;
+		var hrv = JsonNode.Parse(GarminSamples.Text("metrics", "hrv", "2026-12-06.json"))!;
+		await UpsertRawAsync(connection, date, "training_status", status.ToJsonString());
+		await UpsertRawAsync(connection, date, "hrv", hrv.ToJsonString());
+		var loads = status["mostRecentTrainingLoadBalance"]!["metricsTrainingLoadBalanceDTOMap"]!.AsObject().Single().Value!;
+		var acute = status["mostRecentTrainingStatus"]!["latestTrainingStatusData"]!.AsObject().Single().Value!["acuteTrainingLoadDTO"]!;
+		var baseline = hrv["hrvSummary"]!["baseline"]!;
+		var expected = new SortedDictionary<string, JsonNode?>(StringComparer.Ordinal)
+		{
+			["loadAerobicLowTargetMin"] = loads["monthlyLoadAerobicLowTargetMin"],
+			["loadAerobicLowTargetMax"] = loads["monthlyLoadAerobicLowTargetMax"],
+			["loadAerobicHighTargetMin"] = loads["monthlyLoadAerobicHighTargetMin"],
+			["loadAerobicHighTargetMax"] = loads["monthlyLoadAerobicHighTargetMax"],
+			["loadAnaerobicTargetMin"] = loads["monthlyLoadAnaerobicTargetMin"],
+			["loadAnaerobicTargetMax"] = loads["monthlyLoadAnaerobicTargetMax"],
+			["loadBalanceFeedback"] = loads["trainingBalanceFeedbackPhrase"],
+			["acuteLoad"] = acute["dailyTrainingLoadAcute"],
+			["chronicLoad"] = acute["dailyTrainingLoadChronic"],
+			["acuteLoadOptimalMin"] = acute["minTrainingLoadChronic"],
+			["acuteLoadOptimalMax"] = acute["maxTrainingLoadChronic"],
+			["acwrStatus"] = acute["acwrStatus"],
+			["hrvBaselineLowUpperMs"] = baseline["lowUpper"],
+			["hrvBaselineBalancedLowMs"] = baseline["balancedLow"],
+			["hrvBaselineBalancedUpperMs"] = baseline["balancedUpper"],
+		};
+		expected.Values.ShouldAllBe(v => v != null);
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		using var reprocess = await PostAsync(client, """{"scope":"daily"}""");
+		reprocess.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/autonomics/api/wellness?from=2026-12-06&to=2026-12-06&metrics=" + string.Join(',', expected.Keys), UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["metrics"]!.AsArray().Select(n => n!.GetValue<string>()).ToList().ShouldBe([.. expected.Keys]);
+		var served = json["days"]![0]!.AsObject();
+		foreach (var (key, value) in expected)
+		{
+			JsonNode.DeepEquals(served[key], value).ShouldBeTrue(key);
+		}
+
+		served["acwr"].ShouldBeNull();
 	}
 
 	[Fact]
