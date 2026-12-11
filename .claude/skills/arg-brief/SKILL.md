@@ -52,6 +52,8 @@ Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
 ## Done when
 - [ ] <command> prints <expected>              (every spec "Done when" item, literally)
 - [ ] a test that fails on Base and passes after (named, with its project)
+- [ ] SPA brief: `make visual` green, and the expected baseline changes named (which PNGs and why; "none" if none)
+      instead of a manual "check at 375 and 1280 px"
 - [ ] `make check` then `make check-task` green
 
 ## Scope

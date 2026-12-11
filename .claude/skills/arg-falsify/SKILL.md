@@ -48,6 +48,10 @@ Build and test there only from the physical path (`cd "$(realpath /tmp/autonomic
   compare with the claim. An item with no command, or whose output does not show what it promises, is not done.
 - Write the strongest other reading of the brief and test it: if a reasonable reader would expect more than was built
   (all 20 endpoints, not one; both the scale and the tape CSV), the TASK verdict is NO-GO.
+- Baselines: if `git diff <BASE> --stat` shows PNGs under `ClientApp/visual/baselines/`, open each changed PNG (and its
+  old version from `git show <BASE>:<path>`, or the diff in `make visual-report`) and compare it with the report's
+  `## Visual baselines` line for it. A changed baseline the report does not explain, or one the brief did not ask for
+  (a layout shift beside the intended one), is NO-GO. A baseline accept mixed into a code commit is NO-GO.
 - Check the brief's Scope and Contracts against `git diff --stat`: work outside the scope, or a Done-when item quietly
   dropped, is NO-GO.
 

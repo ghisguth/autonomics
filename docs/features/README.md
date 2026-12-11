@@ -94,6 +94,7 @@ sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`
 | `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
 | `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates |
+| `make visual` / `make visual-accept` | visual baselines: run by `check-task` when the SPA changed and always by `check-batch` (the `visual` lock); an intended change is accepted in its own commit and listed under `## Visual baselines` in the report (`docs/features/visual-testing.md`) |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |

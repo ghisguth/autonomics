@@ -92,6 +92,11 @@ rule, never add a `# noqa` without codes and a specific reason. A real exception
 `[SuppressMessage]`, or `<NoWarn>` (see `csharp-style`); fix the code instead. Every FAIL prints
 `means:` and `do:`; `make check V=1` shows all findings. Markdown lines stay within 120 columns. Run `make format`
 before committing C# or SPA changes.
+Any change under `ClientApp/src/`, `ClientApp/visual/`, `index.html`, `vite.config.ts` or `package*.json` also runs
+`make visual` (the gate does it too, on the `visual` lock). An intended baseline change is `make visual-accept` in its
+own commit `tests: accept visual baselines for <why>`, never mixed with code; the report then lists every added,
+changed or deleted PNG with its reason under `## Visual baselines` (`make end-task` fails an unlisted or wrongly
+listed one) and states the `make visual` runtime. Never run `make visual-accept` to get a gate green.
 Then `git add <paths>` (never `-A`, never `commit -a`) and commit `<area>: <subject>` as the brief's plan names. A
 later correction in this run is a new commit, made only after `make check` is green again. Never amend, reset, squash
 or push, and never `git rebase` by hand.

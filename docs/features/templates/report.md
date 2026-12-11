@@ -17,5 +17,9 @@ Commit(s): <sha subject> (HEAD <sha>)
 > **Verdict:** <CODE: GO,> TASK: GO (round <n>)
 > **Experiment:** *"<copied verbatim from falsifier.md>"*
 
+## Visual baselines
+<optional: only when a PNG under ClientApp/visual/baselines/ was added, changed or deleted; one line per PNG with the
+reason, e.g. `runs-mobile-light.png`: nav wraps under the tabs at 375 px (M1.28). `make visual` runtime: <n> s>
+
 ## Found, not fixed
 <none | one line each>

@@ -133,11 +133,12 @@ Check levels (`tools/check.py`; style and content checks look at lines added sin
   `dotnet build` (warnings are errors), whitespace format of changed C#, solution and package rules, SPA type check,
   eslint, prettier.
 - `make check-task` (minutes, before a task is done): `check`, full `dotnet format` verify, C# unit and component tests,
-  Python and vitest suites, a clean tree after the tests, new Python tests failing at BASE.
-  Writes `check-task.pass`.
-- `make check-batch` (before a deploy, about 10 minutes): `check-task` from the batch base, a deploy to Rancher Desktop
-  with the end-to-end suite, and smoke requests through Traefik. Writes `check-batch.pass`; `make deploy-prod` refuses
-  without it (`WHY='…'` overrides, only on the user's word).
+  Python and vitest suites, `make visual` when the SPA or its baselines changed, a clean tree after the tests, new
+  Python tests failing at BASE. Writes `check-task.pass`. `make check` also holds `visual-baselines`: a changed
+  baseline PNG is listed under `## Visual baselines` in the report (`make end-task` enforces it).
+- `make check-batch` (before a deploy, about 10 minutes): `check-task` from the batch base (`make visual` always), a
+  deploy to Rancher Desktop with the end-to-end suite, and smoke requests through Traefik. Writes
+  `check-batch.pass`; `make deploy-prod` refuses without it (`WHY='…'` overrides, only on the user's word).
 
 There are no warnings: a finding fails or is an INFO note, and an old problem on a line you touch is yours.
 `tools/check.toml` holds the strictness profile (`bootstrap` until M3.1 turns it `full`). A `# noqa: CODE` needs a

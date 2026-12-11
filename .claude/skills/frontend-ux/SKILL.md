@@ -63,7 +63,12 @@ system is wrong — fix the token.
 3. **Orphan hex:** `grep -En '#[0-9a-fA-F]{3,}' <changed-tsx>` → empty.
 4. **Token resolution confirmed** in both `:root` and `.dark`.
 5. **Backend unbroken:** `make build` + `make test` when DTOs or routes moved; the wire-contract tests pass.
-6. **Design judgment calls surfaced:** any ambiguous visible layout decision is raised as an explicit question before
+6. **Visual baselines:** any SPA change runs `make visual` (needs Rancher Desktop; `docs/features/visual-testing.md`).
+   An intended pixel change is taken with `make visual-accept` in its **own** commit
+   `tests: accept visual baselines for <why>`, never mixed with code, and every PNG it adds, changes or deletes is
+   listed with its reason under `## Visual baselines` in the task report. Never accept a diff you did not look at
+   (`make visual-report`). `make check-task` runs `make visual` when the SPA changed, `make check-batch` always.
+7. **Design judgment calls surfaced:** any ambiguous visible layout decision is raised as an explicit question before
    committing — never buried in a closing note.
 
 ## 6. Anti-patterns — rejected, by name
