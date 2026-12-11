@@ -2777,38 +2777,47 @@ tasks:
     of the unit being landed'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B002 review. runs/M3.8/falsifier.md round 1 Observations 1-2: surviving mutants (PNG_NAME.findall over the whole
     report; endswith(name) without "/"), so a PNG named under ## Proof, or light.png, counts as listed. Observation 5:
     a PNG in a line reason counts as listed. M3.8 report: with caps.lanes above 1 visual-baselines on main reads every
     in-progress report (tools/check.py ~1699-1731). Latent while caps.lanes is 1.'
   batch: B003
+  startedAt: 2026-12-10T22:20-08:00
+  brief: docs/features/briefs/M3.14.md
+  group: M3.14,M3.15,M3.16
 - id: M3.15
   milestone: M3
   title: 'Visual throttle fixture test checks the Red rule against its own isRed: assert against an independent table
     from ANALYTICS.md'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: B002 review. ClientApp/visual/fixtures/fixtures.test.ts:12,164 imports isRed from ./throttle (throttle.ts:21)
     and compares the fixture with it, so a wrong rule in throttle.ts stays green as long as both agree (M3.7 report Found
     not fixed; M3.7 falsifier round 2 note). The round-1 defect (Green with HRV and Readiness fired) was exactly this
     kind.
   batch: B003
+  startedAt: 2026-12-10T22:20-08:00
+  brief: docs/features/briefs/M3.15.md
+  group: M3.14,M3.15,M3.16
 - id: M3.16
   milestone: M3
   title: 'db-restore: the nightly backup CronJob cannot start during a restore (suspend it for the restore, resume on
     every exit path)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B002 review. M3.10 report Found not fixed: deploy/scripts/db-restore.sh:72 runs backup-guard.sh once at the
     start, so the 03:00 backup CronJob can start during a long restore and dump a half-restored database into the retention
     set. Needs a red test in tools/tests/test_manifests.py beside the M3.10 restore tests.'
   batch: B003
+  startedAt: 2026-12-10T22:20-08:00
+  brief: docs/features/briefs/M3.16.md
+  group: M3.14,M3.15,M3.16
 - id: M1.53
   milestone: M1
   title: 'M1 exit evidence: make parity at HEAD locally, and every M1 view on both clusters after the production deploy
