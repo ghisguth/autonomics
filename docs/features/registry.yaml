@@ -2930,3 +2930,22 @@ tasks:
     days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks along the axis and
     a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens). Keep: the Condition
     headline and action line, the 5-row matrix.'
+- id: M4.23
+  milestone: M4
+  title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.20, M4.21]
+  notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
+    re-accepted and listed. Phone 375 px and desktop, both themes. Also depends on the gate-strip task (same page). User
+    asked for nice coloured charts on the Dashboard; Garmin Connect references (At a Glance: Load Focus bars with dashed
+    optimal range, Training Load 343/385 · 0.8, VO2 max) taken as ideas, no arc gauges. A secondary row below Readiness
+    Throttle by day, never above the verdict: (1) VO2 max: latest value, phase badge coloured like the VO2 bands, a coloured
+    90-day sparkline; links to Wellness VO2. (2) Load focus: feedback label (Anaerobic shortage) and three short horizontal
+    bars (aerobic low, aerobic high, anaerobic) each with its Garmin target range drawn dashed, coloured by inside/outside;
+    links to Load balance. (3) Acute:chronic: acute/chronic loads, ACWR and Garmin''s acwrStatus tone, a small 28-day
+    acute line over the optimal band; links to Load balance. (4) Last 7 days: run distance and count, strength sessions
+    and sets, today''s activities by name if synced; links to Runs/Strength. Data from the existing read endpoints the
+    SPA already has (wellness, runs, strength) for the current range; the brief decides whether one small read is cheaper,
+    wire contract rules apply if so. Each tile has an empty state.'
