@@ -3033,7 +3033,7 @@ tasks:
   title: 'UX polish: Strength matrix first, sets per week, weight x reps cells'
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: strength/*, plus a wire change. Keep newest-first
@@ -3045,7 +3045,8 @@ tasks:
     has MaxWeightKg but no reps, so add the reps of the max-weight set (Models, StrengthStore/analytics, wireContract.json
     and the SPA type locked by tests). [2026-12-10 blocked] (1) Cell x-reps: A (recommended) add Sets/Reps to StrengthCellDto
     and show round(reps/sets), or B true reps of the heaviest set via a new Garmin exercise-sets raw source as its own
-    row first. (2) Work minutes/week: MovingS only (recommended) or movingS ?? durationS.'
+    row first. (2) Work minutes/week: MovingS only (recommended) or movingS ?? durationS. [2026-12-11 ready] user: 1A
+    reps/sets; 2 MovingS only (recommended, taken by orchestrator)'
   batch: B003
 - id: M4.27
   milestone: M4
