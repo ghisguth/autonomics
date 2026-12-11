@@ -3057,6 +3057,7 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T09:00-08:00
   brief: docs/features/briefs/M4.26.md
+  rejections: {tests: 1}
 - id: M4.27
   milestone: M4
   title: 'UX polish: Body scale mass chart and sparse tape view'
