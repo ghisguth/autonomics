@@ -2777,7 +2777,7 @@ tasks:
     of the unit being landed'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B002 review. runs/M3.8/falsifier.md round 1 Observations 1-2: surviving mutants (PNG_NAME.findall over the whole
     report; endswith(name) without "/"), so a PNG named under ## Proof, or light.png, counts as listed. Observation 5:
@@ -2788,13 +2788,17 @@ tasks:
   brief: docs/features/briefs/M3.14.md
   group: M3.14,M3.15,M3.16
   rejections: {tests: 1}
+  doneAt: 2026-12-10T22:37-08:00
+  report: docs/features/reports/M3.14.md
+  commits: [7211fc5a, 90777dec, 5e954d57, f34f11b8, a2c266f9]
+  falsifierGoSha: a2c266f9
 - id: M3.15
   milestone: M3
   title: 'Visual throttle fixture test checks the Red rule against its own isRed: assert against an independent table
     from ANALYTICS.md'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: B002 review. ClientApp/visual/fixtures/fixtures.test.ts:12,164 imports isRed from ./throttle (throttle.ts:21)
     and compares the fixture with it, so a wrong rule in throttle.ts stays green as long as both agree (M3.7 report Found
@@ -2804,13 +2808,17 @@ tasks:
   startedAt: 2026-12-10T22:20-08:00
   brief: docs/features/briefs/M3.15.md
   group: M3.14,M3.15,M3.16
+  doneAt: 2026-12-10T22:37-08:00
+  report: docs/features/reports/M3.15.md
+  commits: [7211fc5a, 90777dec, 5e954d57, f34f11b8, a2c266f9]
+  falsifierGoSha: a2c266f9
 - id: M3.16
   milestone: M3
   title: 'db-restore: the nightly backup CronJob cannot start during a restore (suspend it for the restore, resume on
     every exit path)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B002 review. M3.10 report Found not fixed: deploy/scripts/db-restore.sh:72 runs backup-guard.sh once at the
     start, so the 03:00 backup CronJob can start during a long restore and dump a half-restored database into the retention
@@ -2820,6 +2828,10 @@ tasks:
   brief: docs/features/briefs/M3.16.md
   group: M3.14,M3.15,M3.16
   rejections: {tests: 1}
+  doneAt: 2026-12-10T22:37-08:00
+  report: docs/features/reports/M3.16.md
+  commits: [7211fc5a, 90777dec, 5e954d57, f34f11b8, a2c266f9]
+  falsifierGoSha: a2c266f9
 - id: M1.53
   milestone: M1
   title: 'M1 exit evidence: make parity at HEAD locally, and every M1 view on both clusters after the production deploy
