@@ -2756,3 +2756,15 @@ tasks:
     M1.45 report: footer status row makes every page 391 px at 375 px with real version/environment values (the visual
     fixture text is shorter). M3.7 report: mobile nav tabs cut off at the right edge. M1.44 report: Overnight HRV legend
     icon is teal, no dot has that colour. Fix lists the changed baselines (M3.8 visual-baselines).'
+- id: M3.14
+  milestone: M3
+  title: 'visual-baselines check: pin the section scope and the / name boundary with tests; on main read only the report
+    of the unit being landed'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B002 review. runs/M3.8/falsifier.md round 1 Observations 1-2: surviving mutants (PNG_NAME.findall over the whole
+    report; endswith(name) without "/"), so a PNG named under ## Proof, or light.png, counts as listed. Observation 5:
+    a PNG in a line reason counts as listed. M3.8 report: with caps.lanes above 1 visual-baselines on main reads every
+    in-progress report (tools/check.py ~1699-1731). Latent while caps.lanes is 1.'
