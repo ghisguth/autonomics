@@ -3146,6 +3146,8 @@ tasks:
     misses it'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   batch: B003
+  startedAt: 2026-12-11T09:40-08:00
+  brief: docs/features/briefs/M3.18.md
