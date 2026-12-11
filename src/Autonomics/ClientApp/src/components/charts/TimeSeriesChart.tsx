@@ -38,7 +38,8 @@ const toneColor = { good: "var(--good)", caution: "var(--caution)", bad: "var(--
 const toneSwatch = { good: "bg-good", caution: "bg-caution", bad: "bg-bad", neutral: "bg-muted" } as const;
 const toneOrder = ["good", "caution", "bad", "neutral"] as const;
 
-const bandFill = { good: "var(--good-subtle)", bad: "var(--bad-subtle)", neutral: "var(--surface-muted)" } as const;
+/** The translucent band token of a tone, so the grid and neighbouring bands show through in both themes. */
+const bandFill = { good: "var(--chart-band-positive)", bad: "var(--chart-band-negative)", neutral: "var(--chart-band-neutral)" } as const;
 
 /** The band clipped to the first and last day of the data; `null` when none of it is left. Dates are `YYYY-MM-DD`, so they compare as text. */
 function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | null {

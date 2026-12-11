@@ -111,7 +111,7 @@ describe("TimeSeriesChart", () => {
 				.getAllByRole("listitem")
 				.map((item) => item.textContent),
 		).toEqual(["Improvement: Aug 10–20", "Decline: Aug 20–24", "Between: Aug 11–16"]);
-		expect([...container.querySelectorAll(".recharts-reference-area-rect")].map((rect) => rect.getAttribute("fill"))).toEqual(["var(--good-subtle)", "var(--bad-subtle)", "var(--surface-muted)"]);
+		expect([...container.querySelectorAll(".recharts-reference-area-rect")].map((rect) => rect.getAttribute("fill"))).toEqual(["var(--chart-band-positive)", "var(--chart-band-negative)", "var(--chart-band-neutral)"]);
 	});
 
 	it("places readings on the calendar: 1 day, 35 days, and one position for two readings of a day", () => {
@@ -448,7 +448,7 @@ describe("TimeSeriesChart ranges", () => {
 
 		const areas = container.querySelectorAll(".recharts-area-area");
 		expect(areas).toHaveLength(1);
-		expect(areas[0].getAttribute("fill")).toBe("var(--surface-muted)");
+		expect(areas[0].getAttribute("fill")).toBe("var(--chart-band-neutral)");
 		// Aug 10-11, Aug 13-14 and Sep 20-21: three separate shapes, never one through the missing day or the empty month.
 		expect((areas[0].getAttribute("d") ?? "").match(/M/g)).toHaveLength(3);
 	});

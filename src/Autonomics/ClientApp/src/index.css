@@ -30,6 +30,9 @@
 	--chart-4: oklch(52% 0.2 305);
 	--chart-5: oklch(58% 0.17 140);
 	--chart-6: oklch(56% 0.2 355);
+	--chart-band-positive: color-mix(in oklch, var(--good) 12%, transparent);
+	--chart-band-negative: color-mix(in oklch, var(--bad) 12%, transparent);
+	--chart-band-neutral: color-mix(in oklch, var(--text-muted) 12%, transparent);
 }
 
 .dark {
@@ -56,6 +59,9 @@
 	--chart-4: oklch(74% 0.16 305);
 	--chart-5: oklch(80% 0.17 142);
 	--chart-6: oklch(75% 0.16 355);
+	--chart-band-positive: color-mix(in oklch, var(--good) 16%, transparent);
+	--chart-band-negative: color-mix(in oklch, var(--bad) 16%, transparent);
+	--chart-band-neutral: color-mix(in oklch, var(--text-muted) 16%, transparent);
 }
 
 @theme inline {
@@ -82,6 +88,9 @@
 	--color-chart-4: var(--chart-4);
 	--color-chart-5: var(--chart-5);
 	--color-chart-6: var(--chart-6);
+	--color-chart-band-positive: var(--chart-band-positive);
+	--color-chart-band-negative: var(--chart-band-negative);
+	--color-chart-band-neutral: var(--chart-band-neutral);
 }
 
 body {
