@@ -3507,3 +3507,17 @@ tasks:
     is a button opening a popover/sheet with status, started/finished, window, the error in plain words, the failed steps
     (endpoint, date, kind, HTTP status), the cool-down if one applies, and when the next run is due. Wire contract change
     (DTO + wireContract.json + TS type). No personal data in the payload. Proposed for the next batch (B005).'
+- id: M2.25
+  milestone: M2
+  title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Prod run 31, 2026-12-11 23:01 UTC: three endpoints timed out with HTTP 504 (JSON, about 10 s each), then stats_and_body
+    returned HTTP 503 with an HTML body in 59 ms and no cf-mitigated header. GarminResponse.Failure (src/Autonomics.Garmin/Auth/GarminResponse.cs:89)
+    maps any HTML status >= 400 to Blocked, so the run reads ''Blocked at stats_and_body'', which suggests a Cloudflare/WAF
+    block when it was most likely Garmin being down. Stopping the run and the 30-minute cool-down (SyncRunStore matches
+    error LIKE ''Blocked%'' or ''RateLimited%'') stay: they are the safe reaction either way. Only the name and message
+    change, and the cool-down query must still match the new prefix. The brief decides the name and whether a 403 HTML
+    stays Blocked. Proposed for the next batch (B005); the M2.11 live week has already spanned several builds.'
