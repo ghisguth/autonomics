@@ -33,7 +33,7 @@ make test          # C# unit + component tests
 `kubectl --context=rancher-desktop -n autonomics logs deploy/autonomics`.
 
 ## Local data
-`make data-import FROM=../FitnessHealth/data` copies the POC archive into the gitignored `data/` (once), then
+`make data-import POC_DIR=<POC checkout>` copies the POC archive into the gitignored `data/` (once), then
 `make db-seed` and `make blob-seed` load it into the local Postgres. See [DATA.md](DATA.md).
 
 A sync run locally (`make dev-server`, or the Rancher Desktop deployment) reaches only MockGarmin and writes

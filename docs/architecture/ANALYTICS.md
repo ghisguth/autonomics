@@ -2,7 +2,7 @@
 
 What `Autonomics.Analytics` computes and from which fields. Calculators are pure: rows in, rows out, no I/O, time from
 `TimeProvider`. Every rule that a person might tune is data in `app_settings` or `hr_zone_profiles`, not code. The POC
-behaviour each piece replaces is cited (`script.py:line` in `../FitnessHealth`); see also
+behaviour each piece replaces is cited (`script.py:line` in the POC checkout); see also
 [POC-PORTING.md](POC-PORTING.md).
 
 ## 1. Daily wellness projection (`garmin_daily_raw` → `daily_wellness`)

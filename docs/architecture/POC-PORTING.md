@@ -1,8 +1,8 @@
 # Autonomics — Porting the FitnessHealth POC
 
-`../FitnessHealth` is a flat folder of Python scripts (about 5,500 lines, no tests) run by `update.sh`. This page maps
-each script to its Autonomics home and lists the POC defects the port must not carry. Read the POC source when a brief
-ports behaviour; cite `script.py:line`.
+The POC checkout (`POC_DIR`) is a flat folder of Python scripts (about 5,500 lines, no tests) run by `update.sh`. This
+page maps each script to its Autonomics home and lists the POC defects the port must not carry. Read the POC source
+when a brief ports behaviour; cite `script.py:line`.
 
 ## 1. The POC pipeline (`update.sh`)
 1. `export_garmin.py` — log in (`garminconnect` 0.3.3, MFA prompt, token cache), download activity meta + ORIGINAL
@@ -50,15 +50,15 @@ ports behaviour; cite `script.py:line`.
 | Derived CSVs next to raw files (450 MB of the 1 GB archive) | `convert_garmin.py` | decode FIT in memory, store no time series |
 
 ## 4. The archive
-`../FitnessHealth/data/garmin/`: `metrics/<endpoint>/<YYYY-MM-DD>.json` (20 endpoints × 3,438 days, 2017-06-21 →
+`$POC_DIR/data/garmin/`: `metrics/<endpoint>/<YYYY-MM-DD>.json` (20 endpoints × 3,438 days, 2017-06-21 →
 2026-11-18, ~453 MB), `metrics/{user_profile,devices,personal_records,gear}.json`,
 `activities/<id>.zip` + `<id>_meta.json` (~1,490 activities, ~114 MB) and derived `<id>.csv` (not imported);
 `data/fitindex/*.csv` (scale and tape). Import and export rules: [../infra/DATA.md](../infra/DATA.md).
 
 ## 5. Parity check
 `make parity` (`tools/poc_parity.py`) is the M1 exit's "parity check passes": it reads the POC report for the same
-period (`REPORT=`, default `../FitnessHealth/data/progress_report_2026-11-18.md`; personal data, never copied into the
-repository), asks the local API for the report's own `**Period:**` (`BASE_URL=`, default
+period (`REPORT=`, or `POC_DIR=` for `$POC_DIR/data/progress_report_2026-11-18.md`; no default; personal data, never
+copied into the repository), asks the local API for the report's own `**Period:**` (`BASE_URL=`, default
 `https://localhost/autonomics`, loopback hosts only, GET only) and prints every value that differs.
 - **Compared**: Executive Summary against `GET /api/summary`, Weekly Summary against `GET /api/weekly` (by week start),
   Run Workout Comparison against `GET /api/runs/comparisons` (by date across all groups; group, deltas and verdict

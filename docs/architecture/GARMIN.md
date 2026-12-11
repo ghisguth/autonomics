@@ -4,7 +4,7 @@ How `Autonomics.Garmin` authenticates, what it fetches, how the sync behaves, an
 the mock (`tools/Autonomics.MockGarmin`) is what development and tests talk to.
 
 ## 1. What the POC proves works today
-The POC (`../FitnessHealth/export_garmin.py`) uses the Python package **`garminconnect` 0.3.3**. That version no longer
+The POC (`$POC_DIR/export_garmin.py`) uses the Python package **`garminconnect` 0.3.3**. That version no longer
 depends on `garth`: its own `client.py` logs in through a **cascade of five strategies** (iOS mobile SSO API with and
 without a browser-TLS fingerprint via `curl_cffi`, the SSO embed widget, the Connect portal) and turns the resulting
 service ticket into tokens from Garmin's **DI OAuth2 service**
@@ -34,7 +34,7 @@ is usually expired): `sso-login` (the iOS mobile login,
 client ids), `api-get` (GET `socialProfile`), `di-refresh`, `api-get`.
 
 ```bash
-make MODE=refresh TOKENS=../FitnessHealth/data/garmin/tokens/garmin_tokens.json garmin-probe
+make MODE=refresh TOKENS=<POC checkout>/data/garmin/tokens/garmin_tokens.json garmin-probe
 make MODE=login garmin-probe
 ```
 

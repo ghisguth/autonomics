@@ -126,4 +126,4 @@ tracking (LetUsCook covers food), medical advice.
 - **Readiness Throttle** — the daily Green/Red training directive from baseline-relative rules.
 - **ACWR** — acute:chronic workload ratio, from Garmin training status.
 - **Effort-matched peak** — comparing hard sessions on their hardest comparable portion, not the session average.
-- **POC** — `../FitnessHealth`, the Python proof of concept this project replaces.
+- **POC** — the Python proof of concept this project replaces; its checkout is `POC_DIR`.

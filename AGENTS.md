@@ -4,7 +4,7 @@ Autonomics is a private, single-user health and fitness system: Garmin Connect a
 Postgres, get projected into daily, activity and body-composition tables, and feed an interactive report (Readiness
 Throttle, weekly rollups, like-for-like runs, strength progression). .NET 11 API + React 19 SPA on k3s: Rancher Desktop
 locally (`https://localhost/autonomics/`), prodserver.Home in production (`https://autonomics.example/autonomics/`). It replaces the
-Python proof of concept in `../FitnessHealth`. User documentation starts at `README.md`.
+Python proof of concept (the POC checkout, `POC_DIR`). User documentation starts at `README.md`.
 
 ## Where the knowledge lives
 | Question | Read |

@@ -1,10 +1,11 @@
 # Data: archive, import, export, seed, sync
 
 ## Where data lives
-- **The POC archive** — `../FitnessHealth/data/` (its own git repository). Source files only are used:
-  `garmin/metrics/<endpoint>/<YYYY-MM-DD>.json`, `garmin/metrics/{user_profile,devices,personal_records,gear}.json`,
-  `garmin/activities/<id>.zip` + `<id>_meta.json`, `fitindex/*.csv`. The per-activity `<id>.csv` files (450 MB) are
-  derived and never imported; `garmin/tokens/` is never touched.
+- **The POC archive** — `$POC_DIR/data/` (`POC_DIR` is the POC checkout; its own git repository). Source files only
+  are used: `garmin/metrics/<endpoint>/<YYYY-MM-DD>.json`,
+  `garmin/metrics/{user_profile,devices,personal_records,gear}.json`, `garmin/activities/<id>.zip` + `<id>_meta.json`,
+  `fitindex/*.csv`. The per-activity `<id>.csv` files (450 MB) are derived and never imported; `garmin/tokens/` is
+  never touched.
 - **`data/`** in this repository — the same layout, **gitignored**, the local working copy of the archive. It also
   holds `settings/` (below), which the POC archive never had: it is written by `make db-sync` only.
 - **Postgres** — the raw layer ([../architecture/DATA-MODEL.md](../architecture/DATA-MODEL.md)); the source of truth
@@ -15,10 +16,10 @@
 
 ## The flows
 ```
-../FitnessHealth/data ──make data-import FROM=…──▶ data/ ──make db-seed / blob-seed──▶ Postgres (local or prod)
-../FitnessHealth/data ◀─make data-export TO=…──── data/ ◀─make db-sync / blob-sync─── Postgres
+$POC_DIR/data ──make data-import FROM=…──▶ data/ ──make db-seed / blob-seed──▶ Postgres (local or prod)
+$POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync / blob-sync─── Postgres
 ```
-- `make data-import FROM=../FitnessHealth/data` — copy the source files into `data/` (once), printing counts per kind
+- `make data-import POC_DIR=<POC checkout>` — copy the source files into `data/` (once), printing counts per kind
   (`tools/data_archive.py`). A non-empty `data/` (ignoring `.DS_Store`) is refused (exit 2) without `FORCE=1`; `FORCE=1`
   overlays, deletes nothing and prints how many files in `data/` no longer exist in the source. Import writes
   `data/.import-manifest.json`, the sha256 of every file it copied.
@@ -29,8 +30,8 @@
   and no `.gpx`, which `tools/fit.py` reads and which has no developer field) and their two FIT zips
   `<synthetic id>.zip` (27 files). It prints the day, a count per kind (`activity zips` included) and the synthetic
   activity ids; a second run is byte-identical on one machine (the zips use fixed metadata and deflate level 9).
-  **The committed samples are 2026-12-06 from `../FitnessHealth/data`** (M0.17). Rebuild or verify them only with
-  `make samples FROM=../FitnessHealth/data DATE=2026-12-06`, which leaves `git status` clean; without both, the
+  **The committed samples are 2026-12-06 from `$POC_DIR/data`** (M0.17). Rebuild or verify them only with
+  `make samples FROM=<POC checkout>/data DATE=2026-12-06`, which leaves `git status` clean; without both, the
   newest complete day of whichever archive is read is sampled (local `data/` holds an older import, the POC folder
   keeps growing) and the golden tests break. Moving to another day is a deliberate change of this line and the tests.
   The FIT is scrubbed by a keep-list, not a denylist (`tools/fit.py` `KEEP`): the bytes of the training fields
@@ -64,7 +65,7 @@
   `activity_fit_blobs` (a before/after table per table; `DRY_RUN=1` counts only), then calls `POST /api/reprocess` on
   the local deployment to rebuild the projections. Archive and real `sync` rows are never touched.
   Every local `make deploy` (its sync proof) and every local CronJob tick writes mock rows; run it to clear them.
-- `make data-export TO=../FitnessHealth/data` — copy `data/` back into the POC folder, where the user may commit it.
+- `make data-export POC_DIR=<POC checkout>` — copy `data/` back into the POC folder, where the user may commit it.
   The same source-file filter applies, so `settings/` is never copied to the POC folder (it counts as skipped);
   nothing is deleted. A JSON file whose parsed content equals the destination's is
   skipped, other files compare by bytes (mtimes play no part). Export refuses (writes nothing, exit 1) when a
