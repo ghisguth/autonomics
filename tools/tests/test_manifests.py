@@ -644,5 +644,79 @@ class DbRestoreScriptTests(unittest.TestCase):
         self.assertNotIn("kubectl", recipe)
 
 
+class ProdModeFromContextTests(unittest.TestCase):
+    """deploy.sh and e2e.sh derive production from the kube context and refuse a disagreeing second argument."""
+
+    PROD, LOCAL = "production", "rancher-desktop"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        # Every external command only logs; skaffold then fails, so a run stops at its first build.
+        for name in ("skaffold", "kubectl", "jq", "dotnet", "mktemp"):
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n')
+                if name == "skaffold":
+                    handle.write("exit 7\n")
+                if name == "mktemp":
+                    handle.write(f'echo "{self.tmp.name}/tmpfile"\n')
+            os.chmod(path, 0o755)
+
+    def _run(self, script, *args):
+        # The lock variables are preset so resource-lock.sh is never reached (no real lock on either cluster).
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1",
+                   AUT_LOCK_local_cluster="1")
+        result = subprocess.run(["bash", os.path.join(ROOT, "deploy", "scripts", script), *args], env=env,
+                                capture_output=True, text=True, check=False)
+        calls = []
+        if os.path.exists(self.calls):
+            with open(self.calls, encoding="utf-8") as handle:
+                calls = handle.read().splitlines()
+        return result, calls
+
+    def test_prod_context_alone_selects_the_prod_profiles(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, self.PROD)
+                self.assertEqual(7, result.returncode, result.stderr)
+                self.assertTrue(any("-p prod," in call for call in calls), calls)
+
+    def test_local_context_alone_stays_local(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, self.LOCAL)
+                self.assertEqual(7, result.returncode, result.stderr)
+                self.assertTrue(any(call.startswith("skaffold") for call in calls), calls)
+                self.assertFalse(any("prod," in call for call in calls), calls)
+
+    def test_prod_argument_with_a_local_context_is_refused_before_any_call(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, self.LOCAL, "prod")
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn("prod", result.stderr)
+                self.assertEqual([], calls)
+
+    def test_non_prod_argument_with_the_prod_context_is_refused_before_any_call(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, self.PROD, "local")
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn(self.PROD, result.stderr)
+                self.assertEqual([], calls)
+
+    def test_make_targets_pass_forms_the_scripts_accept(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            makefile = handle.read()
+        self.assertIn("deploy/scripts/deploy.sh $(CTX_LOCAL)\n", makefile)
+        self.assertIn("deploy/scripts/deploy.sh $(CTX_PROD) prod\n", makefile)
+        self.assertIn("deploy/scripts/e2e.sh $(CTX_LOCAL)\n", makefile)
+        self.assertIn("deploy/scripts/e2e.sh $(CTX_PROD) prod\n", makefile)
+
+
 if __name__ == "__main__":
     unittest.main()
