@@ -29,6 +29,9 @@ list", and the POC tries both shapes where Garmin returns either.
 | `fitness_age` | `fitnessage` | `fitnessAge` | 1 decimal |
 | `heat_acclimation_percent`, `altitude_acclimation_percent` | `max_metrics` | `[0].heatAltitudeAcclimation.heatAcclimationPercentage`, `.acclimationPercentage` | |
 | `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic` | `training_status` | `mostRecentTrainingLoadBalance.metricsTrainingLoadBalanceDTOMap.<device>.monthlyLoad…` | see device rule |
+| `load_aerobic_low_target_min`, `_max`, `load_aerobic_high_target_min`, `_max`, `load_anaerobic_target_min`, `_max`, `load_balance_feedback` | `training_status` | `mostRecentTrainingLoadBalance.metricsTrainingLoadBalanceDTOMap.<device>.monthlyLoadAerobicLowTargetMin`, `…Max`, `monthlyLoadAerobicHighTarget…`, `monthlyLoadAnaerobicTarget…`, `trainingBalanceFeedbackPhrase` | Garmin's monthly load-focus target range per load type; the phrase is kept as delivered (text); see device rule |
+| `acute_load`, `chronic_load`, `acute_load_optimal_min`, `_max`, `acwr_status` | `training_status` | `mostRecentTrainingStatus.latestTrainingStatusData.<device>.acuteTrainingLoadDTO.dailyTrainingLoadAcute`, `.dailyTrainingLoadChronic`, `.minTrainingLoadChronic`, `.maxTrainingLoadChronic`, `.acwrStatus` | the acute-load optimal band is `[min, max]`; Garmin sends min = 0.8 and max = 1.5 times the chronic load and `acwrStatus` is `OPTIMAL` when the acute load lies inside. The stored values are used, never recomputed |
+| `hrv_baseline_low_upper_ms`, `hrv_baseline_balanced_low_ms`, `hrv_baseline_balanced_upper_ms` | `hrv` | `hrvSummary.baseline.lowUpper`, `.balancedLow`, `.balancedUpper` | integer ms, rounded like the other integers; the gauge `markerValue` is not projected |
 | `acwr`, `training_status`, `fitness_trend` | `training_status` | `mostRecentTrainingStatus.latestTrainingStatusData.<device>.acuteTrainingLoadDTO.dailyAcuteChronicWorkloadRatio`, `.trainingStatus`, `.fitnessTrend` | status codes 0–9, trend 1–3 (labels in `export_progress.py:24-43`) |
 | `steps`, `vigorous_minutes`, `active_kcal`, `bmr_kcal` | `stats_and_body` | `totalSteps`, `vigorousIntensityMinutes`, `activeKilocalories`, `bmrKilocalories` | |
 | `hydration_ml`, `sweat_loss_ml` | `hydration` | `valueInML`, `sweatLossInML` | |
@@ -37,6 +40,12 @@ list", and the POC tries both shapes where Garmin returns either.
   answer depends on JSON order (and `jsonb` sorts keys). Autonomics picks one device per day for both maps: the entry
   flagged `primaryTrainingDevice`, else the one with the latest `calendarDate`, else the smallest id (among several
   flagged entries the same two tie-breaks apply), and records it in `training_device_id`.
+- **Target ranges**: each field is read on its own and is `null` when its endpoint has no row, an object on the path is
+  `null` or absent, the key is absent or the value is of the wrong JSON kind; a partial `hrvSummary.baseline` keeps the
+  keys it has, an inverted band is stored as delivered. Devices before February 2024 have no load-balance map and no
+  `acuteTrainingLoadDTO` (the twelve `training_status` range fields are `null`, status and trend still project); their
+  weekly `loadTunnelMin`, `loadTunnelMax` and `weeklyTrainingLoad` are a different metric and not projected. The HRV
+  baseline is `null` for the first days of an HRV history (baseline being established).
 - **Numbers**: integer columns round half away from zero (Garmin sends `52.0` for whole values); a value of the wrong
   JSON kind or out of range is `null`, and a real 0 stays 0 (the POC turned a 0 into missing).
 - **Missing values stay `null`**; a day exists when any endpoint has data for it (the POC keyed days on

@@ -242,7 +242,9 @@ Without a database the routes answer `503`.
   (never zero-filled) and a column without data is `null`, never `0`. This is contract rule 5 by structure: there is
   no per-cell reason field, a missing day has no row, and `notSynced` is M2 sync state. A `DailyWellnessDto` has
   `date` plus the value columns of `daily_wellness` in camelCase, without `trainingDeviceId`, `sourceEndpoints`,
-  `projectorVersion` and `projectedAt`. ACWR is Garmin's own ratio; load balance target bands are not projected yet.
+  `projectorVersion` and `projectedAt`. ACWR is Garmin's own ratio; the load balance targets, the acute load with its
+  optimal band and the HRV baseline band are Garmin's stored ranges (`null` before February 2024 and while an HRV
+  baseline is being established).
 - `metrics` takes exactly the camelCase field names (ordinal, case-sensitive), comma separated and/or repeated; absent
   or empty means all. An unknown key (`date` is one: it is always returned) is `400` with `errors.metrics` naming the
   keys. An unselected field is `null`, and the response `metrics` echoes the effective keys (sorted, all of them when
@@ -251,8 +253,13 @@ Without a database the routes answer `503`.
   | Family | Keys |
   | :-- | :-- |
   | VO2 and ACWR | `vo2Max`, `fitnessAge`, `acwr`, `trainingStatus`, `fitnessTrend` |
-  | Load balance | `loadAerobicLow`, `loadAerobicHigh`, `loadAnaerobic` |
+  | Load balance | `loadAerobicLow`, `loadAerobicHigh`, `loadAnaerobic`, `loadBalanceFeedback` |
+  | Load balance targets | `loadAerobicLowTargetMin`, `loadAerobicLowTargetMax` |
+  | Load balance targets (continued) | `loadAerobicHighTargetMin`, `loadAerobicHighTargetMax` |
+  | Load balance targets (anaerobic) | `loadAnaerobicTargetMin`, `loadAnaerobicTargetMax` |
+  | Acute load | `acuteLoad`, `chronicLoad`, `acuteLoadOptimalMin`, `acuteLoadOptimalMax`, `acwrStatus` |
   | HRV and recovery | `hrvLastNightMs`, `hrv7dAvgMs`, `hrvStatus`, `readinessScore`, `recoveryTimeH`, `restingHrBpm` |
+  | HRV baseline | `hrvBaselineLowUpperMs`, `hrvBaselineBalancedLowMs`, `hrvBaselineBalancedUpperMs` |
   | Body battery | `bodyBatteryCharged`, `bodyBatteryDrained` |
   | Sleep | `sleepScore`, `sleepS`, `sleepDeepPercent`, `sleepRemPercent`, `sleepStressAvg` |
   | Vitals | `bpSystolic`, `bpDiastolic`, `maxHrBpm`, `spo2AvgPercent`, `spo2LowestPercent` |

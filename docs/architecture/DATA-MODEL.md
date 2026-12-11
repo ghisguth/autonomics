@@ -85,11 +85,12 @@ the raw day does not carry it, and a stored 0 stays 0.
 | :-- | :-- |
 | `bp_systolic`, `bp_diastolic`, `resting_hr_bpm`, `max_hr_bpm`, `spo2_lowest_percent`, `readiness_score`, `hrv_last_night_ms`, `hrv_7d_avg_ms`, `sleep_score`, `sleep_s`, `sleep_deep_percent`, `sleep_rem_percent`, `stress_avg`, `body_battery_charged`, `body_battery_drained`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `training_status`, `fitness_trend`, `steps`, `vigorous_minutes` | `integer` (a fractionless JSON number such as `52.0` is accepted; midpoints round away from zero) |
 | `recovery_time_h`, `vo2_max`, `fitness_age` | `numeric(4,1)` (`recovery_time_h` = Garmin's minutes / 60, one decimal) |
-| `spo2_avg_percent`, `spo2_sleep_avg_percent`, `respiration_waking_avg`, `respiration_sleep_avg`, `sleep_stress_avg`, `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic`, `acwr`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml` | `numeric`, as delivered |
-| `hrv_status` | `text` |
+| `spo2_avg_percent`, `spo2_sleep_avg_percent`, `respiration_waking_avg`, `respiration_sleep_avg`, `sleep_stress_avg`, `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic`, `load_aerobic_low_target_min`, `load_aerobic_low_target_max`, `load_aerobic_high_target_min`, `load_aerobic_high_target_max`, `load_anaerobic_target_min`, `load_anaerobic_target_max`, `acwr`, `acute_load`, `chronic_load`, `acute_load_optimal_min`, `acute_load_optimal_max`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml` | `numeric`, as delivered |
+| `hrv_baseline_low_upper_ms`, `hrv_baseline_balanced_low_ms`, `hrv_baseline_balanced_upper_ms` | `integer` (Garmin's HRV baseline band) |
+| `hrv_status`, `load_balance_feedback`, `acwr_status` | `text`, as delivered (Garmin's codes) |
 | `training_device_id` | `bigint` null: the device the load, `acwr`, status and trend values were read from |
 | `source_endpoints` | `text[]` not null: the endpoints that had a raw row for the day, sorted; lets read models tell `notSynced` from `noData` |
-| `projector_version` | `integer` not null (1) |
+| `projector_version` | `integer` not null (2) |
 | `projected_at` | `timestamptz` not null: when the run projected the row; the only column two runs over the same raw data may differ in |
 
 `POST /api/reprocess` replaces the rows of its range inside one transaction under a table lock; see
@@ -270,5 +271,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5);
 `20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7);
 `20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20);
-`20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33).
+`20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33);
+`20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).
