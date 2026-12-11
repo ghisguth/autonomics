@@ -40,6 +40,19 @@ describe("AppShell", () => {
 		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
 	});
 
+	it("draws the focus ring on keyboard focus only, for the nav links and the header buttons", () => {
+		renderWithProviders(<AppShell />, "/runs");
+
+		for (const control of [
+			screen.getByRole("link", { name: "Runs" }),
+			screen.getByRole("button", { name: "Sync now" }),
+			screen.getByRole("button", { name: "Upload FitIndex CSV" }),
+			screen.getByRole("button", { name: "Export as Markdown" }),
+		]) {
+			expect(control).toHaveClass("outline-none", "focus-visible:outline-2", "focus-visible:outline-brand");
+		}
+	});
+
 	it("has no footer on any page", () => {
 		renderWithProviders(<AppShell />, "/runs");
 

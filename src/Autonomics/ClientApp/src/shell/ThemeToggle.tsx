@@ -13,7 +13,7 @@ export function ThemeToggle() {
 			type="button"
 			aria-label={label}
 			title={label}
-			className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 items-center justify-center rounded-md sm:h-9 sm:w-9"
+			className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2 sm:h-9 sm:w-9"
 			onClick={() => {
 				applyTheme(!dark);
 				setDark(!dark);

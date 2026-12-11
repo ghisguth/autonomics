@@ -28,7 +28,7 @@ export function BodyPage() {
 
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Body</h1>
+			<h1 className="sr-only">Body</h1>
 			{body.error ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Body measurements unavailable: {describeError(body.error)}

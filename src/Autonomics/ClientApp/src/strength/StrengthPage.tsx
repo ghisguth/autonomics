@@ -12,7 +12,7 @@ export function StrengthPage() {
 
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Strength</h1>
+			<h1 className="sr-only">Strength</h1>
 			{strength.error ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Strength progression unavailable: {describeError(strength.error)}

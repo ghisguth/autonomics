@@ -42,7 +42,7 @@ export function AppShell() {
 									to={{ pathname: route.path, search: carried }}
 									end={route.path === "/"}
 									className={({ isActive }) =>
-										`inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
+										`focus-visible:outline-brand inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
 									}
 								>
 									{route.label}

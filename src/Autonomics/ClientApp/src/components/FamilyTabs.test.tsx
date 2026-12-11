@@ -24,6 +24,12 @@ describe("FamilyTabs", () => {
 		expect(screen.getByRole("button", { name: "Sleep" })).toHaveClass("h-11", "shrink-0", "whitespace-nowrap");
 	});
 
+	it("draws its focus ring on keyboard focus only", () => {
+		renderTabs("load");
+
+		expect(screen.getByRole("button", { name: "Sleep" })).toHaveClass("outline-none", "focus-visible:outline-2", "focus-visible:outline-brand");
+	});
+
 	it("scrolls the pressed tab into view on mount and when the value changes", () => {
 		const view = renderTabs("sleep");
 		const scroll = vi.mocked(Element.prototype.scrollIntoView);

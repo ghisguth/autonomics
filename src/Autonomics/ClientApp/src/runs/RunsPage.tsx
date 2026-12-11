@@ -12,7 +12,7 @@ export function RunsPage() {
 
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Runs</h1>
+			<h1 className="sr-only">Runs</h1>
 			{comparisons.error ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Run comparisons unavailable: {describeError(comparisons.error)}

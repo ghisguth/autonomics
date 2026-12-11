@@ -5,7 +5,7 @@ import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
 
 const CUSTOM = "custom";
-const control = "border-hairline-strong bg-surface text-primary h-11 sm:h-9 rounded-md border px-2 text-sm";
+const control = "border-hairline-strong bg-surface text-primary h-11 sm:h-9 rounded-md border px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-brand";
 
 interface RangePickerViewProps {
 	range: DateRange;

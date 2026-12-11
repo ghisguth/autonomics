@@ -59,7 +59,7 @@ export function ReauthBannerView({ auth, onLogin }: ReauthBannerViewProps) {
 				<Icon className={`h-4 w-4 shrink-0 ${look.tone}`} aria-hidden />
 				<span className="text-secondary mr-auto">{look.text}</span>
 				{look.login && (
-					<button type="button" className="bg-brand text-background inline-flex h-11 items-center rounded-md px-3 text-sm font-medium sm:h-9" onClick={onLogin}>
+					<button type="button" className="bg-brand text-background focus-visible:outline-brand inline-flex h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:outline-2 sm:h-9" onClick={onLogin}>
 						Log in
 					</button>
 				)}

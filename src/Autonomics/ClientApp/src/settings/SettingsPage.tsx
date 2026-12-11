@@ -41,7 +41,7 @@ export function SettingsPage() {
 		},
 	});
 
-	const heading = <h1 className="text-2xl font-semibold">Settings</h1>;
+	const heading = <h1 className="sr-only">Settings</h1>;
 	if (settings.isPending) {
 		return (
 			<section className="flex flex-col gap-6">

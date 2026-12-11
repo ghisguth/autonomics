@@ -63,6 +63,14 @@ describe("RangePicker and useDateRange", () => {
 		expect(screen.getByRole("button", { name: "Previous period" })).toBeEnabled();
 	});
 
+	it("draws the focus ring on keyboard focus only, for the select, the dates and the steppers", () => {
+		renderPicker("/runs?range=30d");
+
+		for (const control of [screen.getByRole("combobox", { name: "Date range" }), screen.getByLabelText("From"), screen.getByRole("button", { name: "Previous period" })]) {
+			expect(control).toHaveClass("outline-none", "focus-visible:outline-2", "focus-visible:outline-brand");
+		}
+	});
+
 	it("pushes a preset into the URL", async () => {
 		renderPicker("/runs?range=30d&tab=a");
 

@@ -69,6 +69,12 @@ describe("RangeSheet", () => {
 		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?range=30d");
 	});
 
+	it("draws the focus ring on keyboard focus only on the trigger", () => {
+		renderSheet("/runs?range=30d");
+
+		expect(trigger(/^Change date range/)).toHaveClass("outline-none", "focus-visible:outline-2", "focus-visible:outline-brand");
+	});
+
 	it("pushes a tapped preset into the URL and closes", async () => {
 		renderSheet("/runs?range=90d&tab=a");
 		await userEvent.click(trigger(/^Change date range/));

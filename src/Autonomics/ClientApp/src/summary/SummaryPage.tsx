@@ -14,7 +14,7 @@ export function SummaryPage() {
 
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Summary</h1>
+			<h1 className="sr-only">Summary</h1>
 			{failed ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Summary unavailable: {describeError(failed)}

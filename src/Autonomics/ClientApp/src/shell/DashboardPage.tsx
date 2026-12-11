@@ -5,7 +5,7 @@ import { ThrottleStrip } from "../throttle/ThrottleStrip";
 export function DashboardPage() {
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Dashboard</h1>
+			<h1 className="sr-only">Dashboard</h1>
 			<ThrottleCard />
 			<ThrottleStrip />
 		</section>

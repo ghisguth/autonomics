@@ -14,7 +14,7 @@ export function WellnessPage() {
 
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-2xl font-semibold">Wellness</h1>
+			<h1 className="sr-only">Wellness</h1>
 			<WellnessView
 				family={family.id}
 				onFamilyChange={(id) =>

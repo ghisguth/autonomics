@@ -67,6 +67,21 @@ describe("App", () => {
 		expect(fetch).not.toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
 	});
 
+	it.each([
+		["/autonomics/", "Dashboard"],
+		["/autonomics/summary", "Summary"],
+		["/autonomics/runs", "Runs"],
+		["/autonomics/strength", "Strength"],
+		["/autonomics/wellness", "Wellness"],
+		["/autonomics/body", "Body"],
+		["/autonomics/settings", "Settings"],
+	])("keeps the %s page title for screen readers only (%s)", async (url, title) => {
+		renderAt(url);
+
+		const heading = await screen.findByRole("heading", { level: 1, name: title });
+		expect(heading).toHaveAttribute("class", "sr-only");
+	});
+
 	it("shows the sync status and the shell controls in the header", async () => {
 		renderAt("/autonomics/");
 

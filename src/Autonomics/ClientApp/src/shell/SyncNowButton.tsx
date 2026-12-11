@@ -41,7 +41,7 @@ export function SyncNowButton() {
 				aria-label="Sync now"
 				title={title}
 				disabled={!connected || running || start.isPending}
-				className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50 sm:h-9 sm:w-9"
+				className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:opacity-50 sm:h-9 sm:w-9"
 				onClick={() => start.mutate()}
 			>
 				<RefreshCw className={`h-4 w-4 ${running || start.isPending ? "animate-spin" : ""}`} aria-hidden />

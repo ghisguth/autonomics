@@ -28,7 +28,7 @@ export function FamilyTabs({ label, tabs, value, onChange }: FamilyTabsProps) {
 						type="button"
 						aria-pressed={tab.id === value}
 						onClick={() => onChange(tab.id)}
-						className={`h-11 shrink-0 rounded-md border px-4 text-sm font-medium whitespace-nowrap sm:rounded-none sm:border-0 sm:border-b-2 sm:bg-transparent sm:px-3 ${tab.id === value ? "border-brand bg-brand text-background sm:border-brand sm:text-primary" : "border-hairline bg-surface text-secondary hover:bg-surface-muted sm:text-muted sm:hover:text-primary sm:border-transparent"}`}
+						className={`focus-visible:outline-brand h-11 shrink-0 rounded-md border px-4 text-sm font-medium whitespace-nowrap outline-none focus-visible:outline-2 sm:rounded-none sm:border-0 sm:border-b-2 sm:bg-transparent sm:px-3 ${tab.id === value ? "border-brand bg-brand text-background sm:border-brand sm:text-primary" : "border-hairline bg-surface text-secondary hover:bg-surface-muted sm:text-muted sm:hover:text-primary sm:border-transparent"}`}
 					>
 						{tab.label}
 					</button>
