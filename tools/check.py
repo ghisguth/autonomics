@@ -1694,10 +1694,10 @@ def check_visual(repo, base, always=False):
 
 
 def listed_baselines(report_text):
-    """The PNG names the '## Visual baselines' section of a report lists: the first PNG of each line; one named only in
-    a line's reason text does not count."""
+    """The PNG names the '## Visual baselines' section of a report lists: the first PNG of each entry line; one named
+    only in a reason (on the entry line or an indented continuation line) does not count."""
     found = VISUAL_SECTION.search(report_text)
-    lines = found.group(1).splitlines() if found else []
+    lines = [line for line in found.group(1).splitlines() if not line[:1].isspace()] if found else []
     return [m.group(0) for m in (PNG_NAME.search(line) for line in lines) if m]
 
 

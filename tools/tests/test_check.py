@@ -753,6 +753,13 @@ class VisualBaselinesTest(CtxCase):
         found = check.check_visual_baselines(self.ctx())
         self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
 
+    def test_a_png_named_on_a_wrapped_reason_line_does_not_count(self):
+        self.write(self.PNG, "png")
+        self.report("\n## Visual baselines\n- `other-desktop-light.png`: nav wraps, the same fix as in\n"
+                    "  runs-mobile-light.png two tasks ago\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
+
     def test_main_reads_only_the_landing_units_report(self):
         self.write(self.PNG, "png")
         self.write("docs/features/reports/M1.4.md", "# M1.4\n\n## Visual baselines\n- `runs-mobile-light.png`: x\n")
