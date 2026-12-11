@@ -28,9 +28,9 @@ most. Do not commit it: the orchestrator commits it with `tools/arg.py save-brie
 2. Find what already exists: `git grep` for helpers, DTOs, constants, formatters and test fixtures the task needs. Name
    them in the brief ("reuse `Format.Duration`, do not write a new formatter").
 3. List every existing test on the changed code path (`git grep -l <type or method> -- '*Tests*'`).
-4. For behaviour ported from the POC, open the POC source (`../FitnessHealth/<script>.py:<line>`) and the matching
-   section of `docs/architecture/POC-PORTING.md`; quote the line that defines the behaviour and name the POC defect the
-   port must not carry.
+4. For behaviour ported from the POC, open the POC source (`$POC_DIR/<script>.py:<line>`, the POC checkout; ask the
+   user where it is when unset) and the matching section of `docs/architecture/POC-PORTING.md`; quote the line that
+   defines the behaviour and name the POC defect the port must not carry.
 5. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
    the needed sentence in.
 
