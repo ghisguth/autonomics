@@ -3289,3 +3289,24 @@ tasks:
     fixture. CronJob schedules keep timeZone per deployment (documented next to the setting). PROJECT.md §5 ''Pacific
     days'' becomes ''days in the configured zone''. No change in behaviour for this deployment: the golden snapshots and
     parity stay green.'
+- id: M5.3
+  milestone: M5
+  title: 'docker compose: app, Postgres with both databases, dbmate migrations and an optional MockGarmin, as an alternative
+    to k3s'
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
+    future clean public export closer). Architect scan of tracked files the same day. User asked for docker-compose.yml
+    so the app runs with docker instead of local k3s. Existing images: src/Autonomics/Dockerfile, db/Dockerfile (dbmate
+    migrations), tools/Autonomics.MockGarmin/Dockerfile. Do: docker-compose.yml at the root with postgres:17 (creates
+    autonomics and autonomics-blobs, a named volume), one-shot migration services for both schemas that the app waits
+    for, the app on http://localhost:8080/autonomics with a healthcheck on /autonomics/readyz, a profile ''mock'' that
+    adds MockGarmin and points Garmin base URLs at it, and a profile or sidecar for scheduled sync (a tiny curl or cron
+    container calling /api/internal/sync/garmin with X-Autonomics-Token at GARMIN.md §4 times). Settings come from a committed
+    .env.example (Postgres password, API token, Garmin e-mail, time zone once that task lands, Data Protection keys on
+    a volume); .env is gitignored. make compose-up / compose-down / compose-seed (seeder against the compose database).
+    docs/infra/DOCKER.md. Proof: a script that brings the stack up with the mock profile, waits for readyz, runs one sync
+    against MockGarmin and tears down; run once in the report (not in check-batch). k3s stays the production path; nothing
+    under deploy/ changes.'
