@@ -2810,4 +2810,6 @@ tasks:
     M1.45. Steps: make mock-clean then make parity locally (exit 0, every difference explained); the user runs make db-backup
     and make deploy-prod, then POST /api/reprocess; read-only check of every route on autonomics.example. Needs the user go-ahead
     for production; timing against the M2.11 live week is the user decision in B002.review.md section 7. [2026-12-10 depends]
-    added M1.52; removed -'
+    added M1.52; removed - [2026-12-10 note] Done 2026-12-10: production deploy of b879fc66 and a full reprocess. Remaining:
+    make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration); then a read-only
+    check of every route on autonomics.example.'
