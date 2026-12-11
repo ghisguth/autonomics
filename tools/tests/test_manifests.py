@@ -685,13 +685,30 @@ class ProdModeFromContextTests(unittest.TestCase):
                 self.assertEqual(7, result.returncode, result.stderr)
                 self.assertTrue(any("-p prod," in call for call in calls), calls)
 
-    def test_local_context_alone_stays_local(self):
+    def test_local_context_stays_local_and_the_make_targets_pass_accepted_forms(self):
         for script in ("deploy.sh", "e2e.sh"):
             with self.subTest(script=script):
                 result, calls = self._run(script, self.LOCAL)
                 self.assertEqual(7, result.returncode, result.stderr)
                 self.assertTrue(any(call.startswith("skaffold") for call in calls), calls)
                 self.assertFalse(any("prod," in call for call in calls), calls)
+                # The refusal must exist for the accepted forms below to mean anything.
+                refused, _ = self._run(script, self.LOCAL, "prod")
+                self.assertEqual(2, refused.returncode, refused.stderr)
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            makefile = handle.read()
+        self.assertIn("deploy/scripts/deploy.sh $(CTX_LOCAL)\n", makefile)
+        self.assertIn("deploy/scripts/deploy.sh $(CTX_PROD) prod\n", makefile)
+        self.assertIn("deploy/scripts/e2e.sh $(CTX_LOCAL)\n", makefile)
+        self.assertIn("deploy/scripts/e2e.sh $(CTX_PROD) prod\n", makefile)
+
+    def test_the_guard_runs_before_the_lock_lines(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                with open(os.path.join(ROOT, "deploy", "scripts", script), encoding="utf-8") as handle:
+                    text = handle.read()
+                self.assertIn("exit 2", text)
+                self.assertLess(text.index("exit 2"), text.index("resource-lock.sh"))
 
     def test_prod_argument_with_a_local_context_is_refused_before_any_call(self):
         for script in ("deploy.sh", "e2e.sh"):
@@ -708,14 +725,6 @@ class ProdModeFromContextTests(unittest.TestCase):
                 self.assertEqual(2, result.returncode, result.stderr)
                 self.assertIn(self.PROD, result.stderr)
                 self.assertEqual([], calls)
-
-    def test_make_targets_pass_forms_the_scripts_accept(self):
-        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
-            makefile = handle.read()
-        self.assertIn("deploy/scripts/deploy.sh $(CTX_LOCAL)\n", makefile)
-        self.assertIn("deploy/scripts/deploy.sh $(CTX_PROD) prod\n", makefile)
-        self.assertIn("deploy/scripts/e2e.sh $(CTX_LOCAL)\n", makefile)
-        self.assertIn("deploy/scripts/e2e.sh $(CTX_PROD) prod\n", makefile)
 
 
 if __name__ == "__main__":
