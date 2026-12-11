@@ -3172,7 +3172,7 @@ tasks:
     fixture misses an HRV-only Red, stale test text'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B003 review, from Found-not-fixed lines. (1) M4.26: the Sessions (n) summary hides its disclosure marker (flex),
     so it reads as plain text; one baseline re-accept. (2) M4.20: chart tooltips still use formatDecimal (1 decimal),
@@ -3186,6 +3186,8 @@ tasks:
     table. With 0 readings in range, show the notice alone: no per-site cards, no empty table. Pin it in BodyPage tests
     and the tape visual baseline.'
   batch: B004
+  startedAt: 2026-12-11T10:32-08:00
+  brief: docs/features/briefs/M4.30.md
 - id: M3.19
   milestone: M3
   title: 'tests-fail-at-base: a test-only fix to a tools/tests helper can never fail at BASE (changed tools/tests files
