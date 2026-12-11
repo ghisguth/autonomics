@@ -2898,7 +2898,7 @@ tasks:
     Settings)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
     the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
@@ -2913,6 +2913,8 @@ tasks:
     chip stays. (4) Interactive controls use :focus-visible, no ring after a mouse or tap. The page tasks that follow
     depend on this one because it edits every page''s title line.'
   batch: B003
+  startedAt: 2026-12-10T23:16-08:00
+  brief: docs/features/briefs/M4.21.md
 - id: M4.22
   milestone: M4
   title: 'UX polish: Dashboard gate strip and throttle strip legibility'
