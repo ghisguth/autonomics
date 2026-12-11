@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { HrZoneProfileDto } from "../api/types";
@@ -99,6 +99,7 @@ describe("HrZonesSectionView", () => {
 		expect(date).not.toBeDisabled();
 		expect(date).toHaveValue("2026-06-01");
 		await userEvent.type(date, "2");
+		fireEvent.change(date, { target: { value: "2026-07-01" } });
 		expect(onChange).not.toHaveBeenCalledWith("validFrom", expect.anything());
 		expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 		expect(screen.queryByRole("button", { name: "Add profile" })).not.toBeInTheDocument();

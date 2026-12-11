@@ -361,6 +361,23 @@ describe("SettingsPage", () => {
 			expect(posts("/settings/hr-zones")).toHaveLength(0);
 		});
 
+		it("refreshes what reads activities once the reprocess succeeds", async () => {
+			serve();
+			const { client, user } = await open();
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				client.setQueryData([key, "a", "b"], {});
+			}
+
+			await screen.findByRole("table");
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			await screen.findByText(/Profile saved; reprocessed 7 activities/);
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
+			}
+		});
+
 		it("cancels an edit back to the empty Add form", async () => {
 			serve();
 			const { user } = await open();
