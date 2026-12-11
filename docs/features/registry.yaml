@@ -53,11 +53,15 @@ batches:
     M3.7, M3.8, M3.9, M3.1]
 - id: B002
   milestone: M1
-  status: open
+  status: closed
   base: 09a0c0f3517bea6eff7b3516848a29b8b44853cd
   tasks: [M2.22, M2.23, M3.10, M1.43, M4.19, M1.44, M1.45, M3.11, M3.12, M1.51, M1.35, M1.36, M3.2, M3.3, M3.4, M3.6,
     M3.7, M3.8, M3.9, M4.18, M3.13]
   openedAt: 2026-12-10T14:33-08:00
+  closedAt: 2026-12-10T22:18-08:00
+  review: docs/features/batches/B002.review.md
+  verdict: ASK
+  proposal: [M1.52, M3.14, M3.15, M3.16, M1.53]
 tasks:
 - id: M0.1
   milestone: M0
