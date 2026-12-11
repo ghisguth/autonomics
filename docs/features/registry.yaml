@@ -3394,3 +3394,15 @@ tasks:
     note] External review 2026-12-11, checked by the architect. The gitignored resources/redact.json already exists and
     check.py reads it (redact_rules, check ''redact'', this tree''s else the main worktree''s): extend that rather than
     adding a second local PII file.'
+- id: M5.8
+  milestone: M5
+  title: 'Sample FIT files carry no elevation profile: scrub altitude, ascent and descent from resources/samples activity
+    zips'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: External review 2026-12-11, checked by the architect. M0.17 kept altitude, ascent and descent in the scrubbed
+    sample FIT files with a note to revisit if the repo may go public. An elevation trace can locate a route even without
+    GPS. Scrub them with the existing sample-scrub tooling (M0.17), keep the FIT files decodable, update any test or golden
+    snapshot that reads those fields, and say in the report which values changed.
