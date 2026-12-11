@@ -114,8 +114,8 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
 1. **Fill the lanes**: for each free lane, the next ready unit in batch order (briefed as in section 1 step 1): run
    `make start-task ID=<ID>` on main and keep its `LANE=` and `R=` lines. Refused (exit 1) because its Scope overlaps
    a unit in progress (a hard Scope clash, an implicitly shared file or a manifest): do not fail or block it; try the
-   next ready unit for that lane, and try the refused one again when a lane frees. Only the user lifts a clash made
-   of implicitly shared files alone: on their word, `tools/arg.py start <ID> --shared-ok '<why, whose word>'`.
+   next ready unit for that lane, and try the refused one again when a lane frees. Never force on your own judgment:
+   only on the user's word in this session, `tools/arg.py start <ID> --force '<why, whose word>'` (decision 30).
 2. **Spawn** one background `arg-implement` per started unit with `<repo>`, `LANE=<lane>`, `R=<run dir>`, the id(s),
    tier, brief path and batch id, and "lane mode: work only in LANE, stop at READY-TO-LAND". Claude Code: `Agent(...)`
    in the background (the completion notice wakes you); Antigravity: one `invoke_subagent` per lane, then end the turn

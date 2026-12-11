@@ -56,12 +56,11 @@ lowering it below the units in progress is refused. Above `1`:
 - `make start-task ID=<ID>` (on main) makes the lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` on branch
   `lane/<ID>` with its own BASE, and prints `LANE=` and `R=`. It refuses a unit whose Scope overlaps any unit in
   progress (or names a manifest); the orchestrator then tries the next ready unit and retries the refused one when a
-  lane frees. An implicitly shared file (`Makefile`, `AGENTS.md`, the package and solution files, the wire contract,
-  `types.ts`) named by one side clashes with every unit; when that is the only clash and the user says the two cannot
-  interfere, `tools/arg.py start <ID> --shared-ok '<reason, whose word>'` starts it anyway (decision 30). A path both
-  Scopes name, a manifest, a dependency or the cap stay refused; the reason is printed, noted on the task in the
-  `started` commit and logged to `runs/<ID>/lanes.log`. The lane that lands second gets its `NEW ROUND` from
-  `make land` as before.
+  lane frees. On the user's word that the two cannot interfere, `tools/arg.py start <ID> --force '<why, whose word>'`
+  starts it beside them anyway, a shared file or a real path overlap alike (decision 30). Still refused: no Scope, a
+  manifest, a dependency, the cap, a blank reason. The reason is printed, noted on the task in the `started` commit
+  and logged to `runs/<ID>/lanes.log`. `make land` decides as always: the second to land gets a `NEW ROUND` (or
+  exit `1` on a conflict).
 - The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
   `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there.
 - Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
