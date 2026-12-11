@@ -1,35 +1,16 @@
-import { ArrowLeftRight, CircleHelp, Turtle, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { useId } from "react";
-import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunComparisonVerdict, RunWorkoutGroupDto, WorkoutType } from "../api/types";
+import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatClock, formatDayRange, formatPace, formatShortDay } from "../format/time";
+import { verdicts, workoutLabels } from "./verdicts";
 
 const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
 
-const workoutLabels: Record<WorkoutType, string> = {
-	threshold: "Threshold",
-	intervals: "Intervals",
-	vo2max: "VO2 max",
-	sprint: "Sprint",
-	longZ2: "Long run Z2",
-	baseRecovery: "Base / recovery",
-	trail: "Trail",
-	other: "Other",
-};
-
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",
 	steadyState: "Judged on steady-state pace, HR and respiration.",
-};
-
-const verdicts: Record<RunComparisonVerdict, { label: string; tone: string; Icon: LucideIcon }> = {
-	improving: { label: "Improving", tone: "text-good", Icon: TrendingUp },
-	regressing: { label: "Regressing", tone: "text-bad", Icon: TrendingDown },
-	mixed: { label: "Mixed signal", tone: "text-caution", Icon: ArrowLeftRight },
-	easierAtSlowerPace: { label: "Easier at a slower pace", tone: "text-secondary", Icon: Turtle },
-	insufficientData: { label: "Not enough data", tone: "text-muted", Icon: CircleHelp },
 };
 
 type DeltaKey = Exclude<keyof RunComparisonDeltaDto, "windowSize" | "firstFrom" | "firstTo" | "lastFrom" | "lastTo">;
