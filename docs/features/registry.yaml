@@ -1936,6 +1936,7 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T17:34-08:00
   brief: docs/features/briefs/M3.9.md
+  rejections: {work: 1}
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
