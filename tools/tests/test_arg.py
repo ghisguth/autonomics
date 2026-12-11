@@ -1601,6 +1601,93 @@ class LandTest(LanesCase):
         self.assertIn("not on branch main", self.refused("land", "M0.5"))
 
 
+SPA = "src/Autonomics/ClientApp/src/"
+SHOT = check.BASELINES + "runs-mobile-light.png"
+
+
+class SpaLanesTest(LanesCase):
+    """Two SPA lanes share visual/baselines/ (M3.21): they start together and land settles the baselines."""
+
+    def setUp(self):
+        super().setUp()
+        visual = mock.patch.object(check, "check_visual", return_value=[])
+        self.visual = visual.start()
+        self.addCleanup(visual.stop)
+
+    def spa_lanes(self):
+        """M0.2 and M0.5 started on disjoint SPA files, both naming the baselines directory."""
+        notes = self.started(scopes=((SPA + "a.tsx", check.BASELINES), (SPA + "b.tsx", check.BASELINES)))
+        self.assertIn("visual baselines: allowed", notes[1])
+
+    def spa_work(self, unit, source, shot_text):
+        """A lane commit of one SPA source and the shared shot, stamped."""
+        self.lane_commit(unit, source, "export const x = 1;\n")
+        return self.stamped(unit, SHOT, shot_text)
+
+    def test_two_spa_lanes_start_together(self):
+        self.spa_lanes()
+        self.assertTrue(os.path.isdir(self.lane("M0.5")))
+
+    def test_the_same_shot_in_both_lanes_takes_mains_and_asks_a_new_round(self):
+        self.spa_lanes()
+        self.spa_work("M0.2", SPA + "a.tsx", "png from M0.2\n")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        check.remove_arg(self.repo, "landing")
+        self.spa_work("M0.5", SPA + "b.tsx", "png from M0.5\n")
+        code, out, err = self.land("M0.5")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("baseline conflict on runs-mobile-light.png", out)
+        lane = self.lane("M0.5")
+        self.assertEqual(sh(lane, "status", "--porcelain"), "")
+        self.assertEqual(sh(lane, "show", "HEAD:" + SHOT), "png from M0.2\n")
+        self.assertEqual(sh(lane, "merge-base", "HEAD", "main").strip(), self.head())
+        self.assertTrue(os.path.isfile(os.path.join(lane, SPA + "b.tsx")))
+        self.assertEqual(check.read_arg(lane, "base"), self.head())
+
+    def test_a_source_conflict_beside_a_shot_conflict_still_stops_the_lane(self):
+        self.spa_lanes()
+        self.spa_work("M0.2", SPA + "a.tsx", "png from M0.2\n")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        check.remove_arg(self.repo, "landing")
+        self.lane_commit("M0.5", SPA + "a.tsx", "export const y = 2;\n")
+        lane_head = self.stamped("M0.5", SHOT, "png from M0.5\n")
+        err = self.refused("land", "M0.5")
+        self.assertIn("relane M0.5", err)
+        self.assertEqual(sh(self.lane("M0.5"), "rev-parse", "HEAD").strip(), lane_head)
+
+    def test_make_visual_runs_in_the_lane_only_when_both_sides_changed_the_spa(self):
+        self.spa_lanes()
+        self.spa_work("M0.2", SPA + "a.tsx", "png from M0.2\n")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        self.visual.assert_not_called()  # main brought nothing since the lane's base
+        check.remove_arg(self.repo, "landing")
+        self.visual.return_value = [check.fail("visual", "", 0, "make visual exited 1: the SPA differs"),
+                                    check.fail("visual", "", 0, "1) [mobile-light] > runs.spec.ts > runs")]
+        self.stamped("M0.5", SPA + "b.tsx", "export const b = 1;\n")
+        code, out, err = self.land("M0.5")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("make visual red after the rebase", out)
+        self.assertIn("runs.spec.ts", out)
+        self.assertEqual(self.visual.call_args.args[0], self.lane("M0.5"))
+
+    def test_docker_down_refuses_the_land(self):
+        self.spa_lanes()
+        self.spa_work("M0.2", SPA + "a.tsx", "png from M0.2\n")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        check.remove_arg(self.repo, "landing")
+        self.visual.return_value = [check.fail("visual", "", 0, "docker is not running: start Rancher Desktop")]
+        self.stamped("M0.5", SPA + "b.tsx", "export const b = 1;\n")
+        self.assertIn("docker is not running", self.refused("land", "M0.5"))
+
+    def test_main_changing_only_other_code_skips_make_visual(self):
+        self.spa_lanes()
+        self.write("src/c/other.cs", "class Other {}\n")
+        self.commit("tools: disjoint work on main", "src/c/other.cs")
+        self.stamped("M0.5", SPA + "b.tsx", "export const b = 1;\n")
+        self.assertEqual(self.land("M0.5")[0], 0)
+        self.visual.assert_not_called()
+
+
 class LaneSettleTest(LanesCase):
     def ended(self):
         """M0.2 landed, check-task green on main, report written; returns the landed head."""

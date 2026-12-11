@@ -523,8 +523,9 @@ def is_shared(token):
 
 
 def is_soft(token):
-    """True for a docs/architecture/*.md token: lanes touching it is an INFO note, not an overlap."""
-    return fnmatch.fnmatchcase(token, SOFT_SCOPE)
+    """True for a docs/architecture/*.md token or a visual baseline (the directory, a PNG or a glob in it): lanes
+    touching it is an INFO note, not an overlap; make land settles baselines (DECISIONS.md #33)."""
+    return fnmatch.fnmatchcase(token, SOFT_SCOPE) or token.startswith(BASELINES)
 
 
 def is_manifest(token):

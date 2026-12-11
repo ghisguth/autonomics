@@ -1374,7 +1374,8 @@ def lane_problems(repo, reg, ids, force=None):
             problems.append("%s overlaps %s, in progress: %s (only on the user's word: tools/arg.py start %s --force "
                             "'<why, whose word>')" % (unit, other, ", ".join(hard), unit))
         elif soft:
-            notes.append("%s and %s both touch %s (docs/architecture: allowed)" % (unit, other, ", ".join(soft)))
+            notes.append("%s and %s both touch %s (docs/architecture and visual baselines: allowed)" %
+                         (unit, other, ", ".join(soft)))
     branch = LANE_BRANCH % ids[0]
     if branch_exists(repo, branch) and not os.path.isdir(lane_dir(repo, ids[0])):
         problems.append("%s is left from a run that did not land; keep it or delete it (your call): git branch -D %s"
@@ -1485,15 +1486,50 @@ def land_problems(repo, tasks, lane):
     return problems
 
 
+def unmerged_paths(lane):
+    """The paths a stopped rebase left in conflict."""
+    return check.git(lane, "diff", "--name-only", "--diff-filter=U").stdout.split()
+
+
 def rebase_lane(repo, lane, unit, onto):
-    """Rebase the lane's branch onto main's HEAD; on a conflict abort, log and refuse."""
+    """Rebase the lane's branch onto main's HEAD; returns the visual baselines whose conflict took main's version (a
+    lane re-accepts them in a NEW ROUND). Any other conflict: abort, log and refuse."""
+    env = dict(os.environ, GIT_EDITOR="true")
     proc = check.git(lane, "rebase", "-q", onto, check=False)
-    if proc.returncode != 0:
-        check.git(lane, "rebase", "--abort", check=False)
-        why = " ".join((proc.stdout + proc.stderr).split())[-200:]
-        lanes_log(repo, unit, "rebase onto %s failed, aborted: %s" % (onto[:8], why))
-        raise RefusedError("%s does not rebase cleanly onto main %s (aborted): rebase it in the lane, then a new "
-                           "falsifier round" % (LANE_BRANCH % unit, onto[:8]))
+    taken = []
+    while proc.returncode != 0:
+        conflicted = unmerged_paths(lane)
+        if not conflicted or not all(p.startswith(check.BASELINES) for p in conflicted):
+            check.git(lane, "rebase", "--abort", check=False)
+            why = " ".join((proc.stdout + proc.stderr).split())[-200:]
+            lanes_log(repo, unit, "rebase onto %s failed, aborted: %s" % (onto[:8], why))
+            raise RefusedError("%s does not rebase cleanly onto main %s (aborted): tools/arg.py relane %s --why '...' "
+                               "makes a fresh lane from main to cherry-pick the work into" %
+                               (LANE_BRANCH % unit, onto[:8], unit))
+        check.git(lane, "checkout", "--ours", "--", *conflicted)  # in a rebase, ours is main
+        check.git(lane, "add", "--", *conflicted)
+        taken += [p for p in conflicted if p not in taken]
+        staged = check.git(lane, "diff", "--cached", "--quiet", check=False).returncode != 0
+        proc = subprocess.run(["git", "rebase", "--continue" if staged else "--skip"], cwd=lane, env=env,
+                              capture_output=True, text=True, check=False)
+    return taken
+
+
+def visual_problem(repo, lane, ids, old_base, new_base):
+    """Why the rebased lane needs a new round for its screenshots, or None: when main's new commits and the lane both
+    touch the SPA, make visual runs in the lane; docker down is a refusal."""
+    brought = check.git(repo, "diff", "--name-only", old_base, new_base).stdout.split()
+    mine = check.git(lane, "diff", "--name-only", new_base, "HEAD").stdout.split()
+    if old_base == new_base or not any(map(check.visual_input, brought)) or not any(map(check.visual_input, mine)):
+        return None
+    lanes_log(repo, ids[0], "make visual in the lane: main and the lane both changed the SPA")
+    found = [f for f in check.check_visual(lane, new_base, always=True) if f[1] == "FAIL"]
+    if found and found[0][4].startswith("docker is not running"):
+        raise RefusedError("cannot land %s: %s" % (",".join(ids), found[0][4]))
+    if found:
+        return "make visual red after the rebase onto %s (%s): make visual-accept in the lane if intended, commit, " \
+               "falsifier round" % (new_base[:8], "; ".join(f[4] for f in found[1:4]) or found[0][4][:120])
+    return None
 
 
 def restamp_problem(repo, lane, ids, old, new):
@@ -1505,7 +1541,8 @@ def restamp_problem(repo, lane, ids, old, new):
             return "the lane's patch-id changed in the rebase onto %s" % new[0][:8]
     scope = unit_scope(repo, ids)
     moved = [p for p in check.git(repo, "diff", "--name-only", old[0], new[0]).stdout.split() if check.is_code(p)]
-    clash = [p for p in moved if check.is_shared(p) or any(check.scope_covers(s, p) for s in scope)]
+    clash = [p for p in moved if not check.is_soft(p)
+             and (check.is_shared(p) or any(check.scope_covers(s, p) for s in scope))]
     if clash:
         return "main brought in code inside the scope of %s: %s" % (",".join(ids), ", ".join(clash[:5]))
     return None
@@ -1546,9 +1583,12 @@ def cmd_land(repo, args):
     tier = check.group_tier(tasks)
     old = (check.read_arg(lane, "base"), check.read_arg(lane, "falsifier-go"))
     base = check.head_sha(repo)
-    rebase_lane(repo, lane, unit, base)
+    taken = rebase_lane(repo, lane, unit, base)
     if tier != "T0":
-        reason = restamp_problem(repo, lane, ids, old, (base, check.head_sha(lane)))
+        reason = ("baseline conflict on %s: took main's; make visual-accept in the lane, commit, falsifier round" %
+                  ", ".join(os.path.basename(p) for p in taken)) if taken else None
+        reason = reason or visual_problem(repo, lane, ids, old[0], base) or \
+            restamp_problem(repo, lane, ids, old, (base, check.head_sha(lane)))
         if reason:
             check.remove_arg(lane, "falsifier-go")
             check.write_arg(lane, "base", base)  # the lane is rebased: the next round is judged from here
