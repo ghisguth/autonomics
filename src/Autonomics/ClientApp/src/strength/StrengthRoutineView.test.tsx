@@ -13,6 +13,14 @@ function row(name: string) {
 }
 
 describe("StrengthRoutineView", () => {
+	it("gives the Sessions disclosure its own chevron instead of the native marker", () => {
+		render(<StrengthRoutineView index={0} routine={routine()} />);
+
+		const summary = screen.getByText("Sessions (3)").closest("summary") as HTMLElement;
+		expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		expect(summary).toHaveClass("list-none");
+	});
+
 	it("names the routine with its session count", () => {
 		render(<StrengthRoutineView index={0} routine={routine()} />);
 

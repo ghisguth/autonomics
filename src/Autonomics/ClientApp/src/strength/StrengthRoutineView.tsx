@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
 import { Value } from "../components/Value";
@@ -206,8 +206,11 @@ export function StrengthRoutineView({ routine, index }: { routine: StrengthRouti
 				{routine.routine} <span className="text-muted text-sm font-normal">{plural(routine.sessions.length, "session", "sessions")}</span>
 			</h2>
 			<ExerciseMatrix routine={routine} />
-			<details>
-				<summary className={`text-secondary hover:text-primary flex min-h-11 cursor-pointer items-center text-sm font-medium ${focus}`}>Sessions ({routine.sessions.length})</summary>
+			<details className="group">
+				<summary className={`text-secondary hover:text-primary flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden ${focus}`}>
+					<ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-90" />
+					Sessions ({routine.sessions.length})
+				</summary>
 				<div className="mt-2">
 					<SessionTable routine={routine} />
 				</div>
