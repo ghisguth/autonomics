@@ -2858,8 +2858,12 @@ tasks:
   title: 'check.py crashes with KeyError when visual-baselines fails: MEANINGS has no visual-baselines entry'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   batch: B003
   startedAt: 2026-12-10T22:38-08:00
   brief: docs/features/briefs/M3.17.md
+  doneAt: 2026-12-10T22:48-08:00
+  report: docs/features/reports/M3.17.md
+  commits: [d2427fbb]
+  falsifierGoSha: d2427fbb
