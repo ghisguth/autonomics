@@ -37,13 +37,24 @@ for live in ${LIVE_DATABASES}; do
 	fi
 done
 
+# Validate the archive before anything destructive: an unreadable or empty dump must never reach DROP DATABASE.
+toc="$(pg_restore --list "${DUMP_PATH}")" || {
+	echo "FATAL: pg_restore --list cannot read ${DUMP_PATH}; nothing was dropped." >&2
+	exit 1
+}
+entries="$(printf '%s\n' "${toc}" | grep -c -E '^[0-9]+;' || true)"
+if [ "${entries}" -eq 0 ]; then
+	echo "FATAL: ${DUMP_PATH} lists 0 entries; nothing was dropped." >&2
+	exit 1
+fi
+
 if [ "${ALLOW_LIVE}" = "1" ]; then
 	echo "⚠️  DESTRUCTIVE: dropping and recreating LIVE database '${TARGET_DB}'."
 fi
 
 echo "==> verifying archive ${DUMP_PATH}"
 ls -lh "${DUMP_PATH}"
-echo "    table of contents entries: $(pg_restore --list "${DUMP_PATH}" | grep -c ';' || true)"
+echo "    table of contents entries: ${entries}"
 
 echo "==> (re)creating target database ${TARGET_DB}"
 psql -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"${TARGET_DB}\" WITH (FORCE);"
