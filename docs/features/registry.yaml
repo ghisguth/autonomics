@@ -3169,7 +3169,11 @@ tasks:
     lets an HRV-only isRed mutation survive: no fixture day has sleep and readiness fired without HRV (add one, or assert
     the -FF row). (4) M4.21: visual/pages.spec.ts:6 comment still says the footer wraps (the footer is gone). (5) M4.23:
     TrainingSnapshotView.test.tsx test title "and says when nothing was logged" is stale. (6) M1.52: the 375 px sideways-scroll
-    assertion covers the seven pages only, not the wellness and body family shots.'
+    assertion covers the seven pages only, not the wellness and body family shots. [2026-12-11 note] Architect production
+    walk 2026-12-11 (1129883, 375 px): Body > Tape with no reading in the range shows the M1.41 notice (''No readings
+    in this range. Last reading Tue, Aug 25. Show it'') and then 10 cards saying ''No data in this range'' plus an empty
+    table. With 0 readings in range, show the notice alone: no per-site cards, no empty table. Pin it in BodyPage tests
+    and the tape visual baseline.'
 - id: M3.19
   milestone: M3
   title: 'tests-fail-at-base: a test-only fix to a tools/tests helper can never fail at BASE (changed tools/tests files
