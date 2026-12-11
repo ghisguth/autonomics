@@ -11,7 +11,7 @@ from unittest import mock
 
 import yaml
 
-from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, sh
+from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, normalise_registry_diff, sh
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
@@ -833,11 +833,6 @@ LANE_CYCLE_DIFF = (" -29 +29 @@ tasks:\n-  status: ready\n+  status: done\n@@ -3
                    "+  startedAt: TS\n+  brief: docs/features/briefs/M0.2.md\n+  doneAt: TS\n"
                    "+  report: docs/features/reports/M0.2.md\n+  commits: [SHA]\n+  falsifierGoSha: SHA\n")
 # made by the inProgress-era arg.py: at lanes: 1 a start -> end cycle writes the same rows
-
-
-def normalise_registry_diff(diff):
-    """Return the diff with timestamps as TS and shas as SHA, quoted or not (YAML quotes an all-digit sha)."""
-    return re.sub(r"'?\b[0-9a-f]{8,40}\b'?", "SHA", re.sub(r"\d{4}-\d\d-\d\dT[\d:+-]+", "TS", diff))
 
 
 class NormaliseRegistryDiffTest(unittest.TestCase):

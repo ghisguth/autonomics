@@ -1,5 +1,6 @@
 """Shared helpers for the tool tests: throwaway git repositories (tests never touch the real one)."""
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,11 @@ def sh(repo, *args):
     env = dict(os.environ, **GIT_ENV)
     return subprocess.run(["git", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"] + list(args),
                           cwd=repo, env=env, capture_output=True, text=True, check=True).stdout
+
+
+def normalise_registry_diff(diff):
+    """Return the diff with timestamps as TS and shas as SHA, quoted or not (YAML quotes an all-digit sha)."""
+    return re.sub(r"'?\b[0-9a-f]{8,40}\b'?", "SHA", re.sub(r"\d{4}-\d\d-\d\dT[\d:+-]+", "TS", diff))
 
 
 class RepoCase(unittest.TestCase):
