@@ -9,8 +9,10 @@ import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { formatDecimal, formatSigned, plural } from "../format/number";
 import { formatLocalDay } from "../format/time";
-import { phaseBands, phaseLabel } from "./phaseBands";
-import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily, type WellnessKey } from "./wellnessFamilies";
+import { addDays } from "../dateRange/range";
+import { LoadFocusBars } from "./LoadFocusBars";
+import { phaseBands, phaseLabel, phaseTone } from "./phaseBands";
+import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily, type WellnessKey, type WellnessSeries } from "./wellnessFamilies";
 
 const tabs = wellnessFamilies.map((family) => ({ id: family.id, label: family.label }));
 
@@ -26,11 +28,21 @@ function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[])
 			date: day.date,
 			values: {
 				...Object.fromEntries((spec.ranges ?? []).flatMap((r) => [r.low, r.high]).map((key) => [key, numberOf(day, key)])),
-				...Object.fromEntries(spec.series.map((s) => [s.key, numberOf(day, s.source, s.divisor)])),
+				...Object.fromEntries(spec.series.map((s) => [s.key, s.trailingMean === undefined ? numberOf(day, s.source, s.divisor) : trailingMean(days, day.date, s)])),
 			},
 			status: Object.keys(status).length === 0 ? undefined : status,
 		};
 	});
+}
+
+/** The fewest readings in the window for a trailing mean to be drawn. */
+const MIN_MEAN_READINGS = 4;
+
+/** The mean of the series' column over the calendar days `date - (n - 1)` to `date` that are in the fetched range and have a value; `null` with fewer than `MIN_MEAN_READINGS`. */
+function trailingMean(days: readonly DailyWellnessDto[], date: string, s: WellnessSeries): number | null {
+	const from = addDays(date, 1 - (s.trailingMean ?? 1));
+	const values = days.filter((day) => day.date >= from && day.date <= date).flatMap((day) => numberOf(day, s.source, s.divisor) ?? []);
+	return values.length < MIN_MEAN_READINGS ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 function numberOf(day: DailyWellnessDto, key: WellnessKey, divisor = 1): number | null {
@@ -44,6 +56,8 @@ function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[
 		...family.columns.map((column) => ({
 			key: column.key,
 			header: column.header,
+			unit: column.unit,
+			value: (day: DailyWellnessDto) => day[column.key],
 			numeric: column.text !== true,
 			render: (day: DailyWellnessDto) => {
 				const value = day[column.key];
@@ -59,18 +73,20 @@ function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[
 	];
 }
 
+const phaseToneClass = { good: "text-good", bad: "text-bad", neutral: "text-muted" } as const;
+
 const phaseColumns: DailyTableColumn<Vo2PhaseDto>[] = [
-	{ key: "kind", header: "Phase", render: (phase) => phaseLabel(phase.kind) },
+	{ key: "kind", header: "Phase", render: (phase) => <span className={phaseToneClass[phaseTone(phase.kind)]}>{phaseLabel(phase.kind)}</span> },
 	{ key: "start", header: "Start", render: (phase) => formatLocalDay(phase.start) },
 	{ key: "end", header: "End", render: (phase) => formatLocalDay(phase.end) },
 	{ key: "days", header: "Days", numeric: true, render: (phase) => phase.days },
-	{ key: "startMean", header: "Start mean (ml/kg/min)", numeric: true, render: (phase) => formatDecimal(phase.startMean) },
-	{ key: "endMean", header: "End mean (ml/kg/min)", numeric: true, render: (phase) => formatDecimal(phase.endMean) },
-	{ key: "change", header: "Change (ml/kg/min)", numeric: true, render: (phase) => formatSigned(phase.change) },
-	{ key: "loadAerobicHighAvg", header: "Aerobic high (load)", numeric: true, render: (phase) => <Value value={phase.loadAerobicHighAvg} format={(v) => formatDecimal(v)} /> },
-	{ key: "loadAerobicLowAvg", header: "Aerobic low (load)", numeric: true, render: (phase) => <Value value={phase.loadAerobicLowAvg} format={(v) => formatDecimal(v)} /> },
-	{ key: "stressAvg", header: "Stress (score)", numeric: true, render: (phase) => <Value value={phase.stressAvg} format={(v) => formatDecimal(v)} /> },
-	{ key: "hrvLastNightMsAvg", header: "HRV (ms)", numeric: true, render: (phase) => <Value value={phase.hrvLastNightMsAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "startMean", header: "Start VO2", unit: "ml/kg/min", numeric: true, render: (phase) => formatDecimal(phase.startMean) },
+	{ key: "endMean", header: "End VO2", unit: "ml/kg/min", numeric: true, render: (phase) => formatDecimal(phase.endMean) },
+	{ key: "change", header: "Change", unit: "ml/kg/min", numeric: true, render: (phase) => formatSigned(phase.change) },
+	{ key: "loadAerobicHighAvg", header: "Aer high", unit: "load", numeric: true, render: (phase) => <Value value={phase.loadAerobicHighAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "loadAerobicLowAvg", header: "Aer low", unit: "load", numeric: true, render: (phase) => <Value value={phase.loadAerobicLowAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "stressAvg", header: "Stress", unit: "score", numeric: true, render: (phase) => <Value value={phase.stressAvg} format={(v) => formatDecimal(v)} /> },
+	{ key: "hrvLastNightMsAvg", header: "HRV", unit: "ms", numeric: true, render: (phase) => <Value value={phase.hrvLastNightMsAvg} format={(v) => formatDecimal(v)} /> },
 ];
 
 function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
@@ -105,13 +121,16 @@ interface WellnessViewProps {
 	data: WellnessResponse | undefined;
 	/** Why the family could not be read, or `null`. */
 	error?: unknown;
+	/** The settings' short sleep threshold in hours, or `null` / `undefined` when it is not known: the Sleep duration chart then has no line. */
+	shortSleepHours?: number | null;
 }
 
 /** The family tabs (always mounted, so focus survives a family change), then the charts of the chosen family and its daily table, or the loading or error state. */
-export function WellnessView({ family: familyId, onFamilyChange, data, error = null }: WellnessViewProps) {
+export function WellnessView({ family: familyId, onFamilyChange, data, error = null, shortSleepHours = null }: WellnessViewProps) {
 	const [onlyWithData, setOnlyWithData] = useState(true);
 	const family = familyFor(familyId);
-	const withData = data === undefined ? [] : data.days.filter((day) => family.columns.some((column) => day[column.key] !== null));
+	const hasValue = (value: unknown) => value !== null && !(family.zeroIsEmpty === true && value === 0);
+	const withData = data === undefined ? [] : data.days.filter((day) => family.columns.some((column) => hasValue(day[column.key])));
 	const hiddenCount = data === undefined ? 0 : data.days.length - withData.length;
 	const rows = data === undefined ? [] : onlyWithData ? withData : data.days;
 
@@ -127,33 +146,64 @@ export function WellnessView({ family: familyId, onFamilyChange, data, error = n
 					<p className="text-muted text-sm">Loading the wellness data…</p>
 				)
 			) : (
-				<WellnessBody family={family} data={data} rows={rows} hiddenCount={hiddenCount} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
+				<WellnessBody family={family} data={data} rows={rows} shortSleepHours={shortSleepHours} hiddenCount={hiddenCount} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
 			)}
 		</div>
 	);
+}
+
+function hasData(chart: WellnessChartSpec, days: readonly DailyWellnessDto[]): boolean {
+	return chart.series.some((s) => days.some((day) => numberOf(day, s.source) !== null));
+}
+
+/** The charts without a series whose values are all 0 or missing (`hideWhenZero`), split into those with a value in the range and the empty ones; when none has a value every chart is drawn. */
+function visibleCharts(family: WellnessFamily, days: readonly DailyWellnessDto[]): { shown: WellnessChartSpec[]; empty: WellnessChartSpec[] } {
+	const trimmed = family.charts.map((chart) => ({ ...chart, series: chart.series.filter((s) => s.hideWhenZero !== true || days.some((day) => (numberOf(day, s.source) ?? 0) !== 0)) }));
+	const shown = trimmed.filter((chart) => hasData(chart, days));
+	return shown.length === 0 ? { shown: [...family.charts], empty: [] } : { shown, empty: trimmed.filter((chart) => !shown.includes(chart)) };
 }
 
 interface WellnessBodyProps {
 	family: WellnessFamily;
 	data: WellnessResponse;
 	rows: readonly DailyWellnessDto[];
+	shortSleepHours: number | null;
 	/** The days without a value in this family: the checkbox only exists when there are some. */
 	hiddenCount: number;
 	onlyWithData: boolean;
 	onOnlyWithDataChange: (value: boolean) => void;
 }
 
-function WellnessBody({ family, data, rows, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
+function WellnessBody({ family, data, rows, shortSleepHours, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
 	const caption = family.caption?.(data.days) ?? null;
+	const { shown, empty } = visibleCharts(family, data.days);
+	const lastNarrow = shown.map((chart) => chart.wide === true).lastIndexOf(false);
+	const odd = shown.filter((chart) => chart.wide !== true).length % 2 === 1;
 	return (
 		<>
-			{caption !== null && <p className="text-secondary text-sm">{caption}</p>}
+			{(caption !== null || family.id === "load") && (
+				<div className="flex flex-wrap items-center gap-3">
+					{caption !== null && <p className="text-secondary text-sm">{caption}</p>}
+					{family.id === "load" && <LoadFocusBars days={data.days} />}
+				</div>
+			)}
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
-			<div className="grid gap-4">
-				{family.charts.map((chart) => (
-					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} ranges={chart.ranges} data={chartPoints(chart, data.days)} />
+			<div className="grid gap-4 lg:grid-cols-2">
+				{shown.map((chart, index) => (
+					<div key={chart.title} className={chart.wide === true || (odd && index === lastNarrow) ? "lg:col-span-2" : undefined}>
+						<TimeSeriesChart
+							title={chart.title}
+							unit={chart.unit}
+							series={chart.series}
+							ranges={chart.ranges}
+							references={chart.references?.({ shortSleepHours })}
+							note={chart.note?.(data.days) ?? undefined}
+							data={chartPoints(chart, data.days)}
+						/>
+					</div>
 				))}
 			</div>
+			{empty.length > 0 && <p className="text-muted text-sm">No data in this range: {empty.map((chart) => chart.title).join(", ")}</p>}
 			{hiddenCount > 0 && (
 				<label className="flex h-11 items-center gap-2 text-sm">
 					<input type="checkbox" className="accent-[var(--brand)]" checked={onlyWithData} onChange={(event) => onOnlyWithDataChange(event.target.checked)} />

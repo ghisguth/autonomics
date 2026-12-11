@@ -1,11 +1,22 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DailyWellnessDto } from "../api/types";
 import { emptyDay, wellnessResponse } from "./testFixtures";
 import { WellnessView } from "./WellnessView";
 
 function renderView(family: string, withTrend = true) {
 	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={wellnessResponse([], withTrend)} />);
+}
+
+function renderWith(family: string, days: DailyWellnessDto[], extra: { shortSleepHours?: number | null } = {}) {
+	const base = wellnessResponse([]);
+	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={{ ...base, days }} shortSleepHours={extra.shortSleepHours} />);
+}
+
+/** Whether the grid cell of a chart spans both columns. */
+function span(title: string): boolean {
+	return screen.getByRole("heading", { level: 3, name: title }).closest("figure")?.parentElement?.classList.contains("lg:col-span-2") ?? false;
 }
 
 describe("WellnessView", () => {
@@ -139,10 +150,164 @@ describe("WellnessView", () => {
 		expect(screen.queryByRole("table", { name: "VO2 phases" })).not.toBeInTheDocument();
 	});
 
-	it("stacks the charts one per row at the page width", () => {
+	it("lays the charts out in two columns from the large breakpoint, the odd last one across both", () => {
 		const { container } = renderView("sleep");
 
-		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
+		expect(container.querySelector(".grid.gap-4.lg\\:grid-cols-2")).not.toBeNull();
+		expect(span("Sleep duration")).toBe(false);
+		expect(span("Sleep score")).toBe(false);
+		expect(span("Sleep stages")).toBe(true);
+	});
+
+	it("spans the wide HRV chart and leaves an even rest of charts in pairs", () => {
+		const days = [{ ...emptyDay("2026-11-10"), hrvLastNightMs: 50, restingHrBpm: 50, readinessScore: 70 }];
+		renderWith("recovery", days);
+
+		expect(span("Heart rate variability")).toBe(true);
+		expect(span("Resting heart rate")).toBe(false);
+		expect(span("Readiness")).toBe(false);
+	});
+
+	it("spans the last of an odd rest of charts after the wide one", () => {
+		const days = [{ ...emptyDay("2026-11-10"), hrvLastNightMs: 50, restingHrBpm: 50, readinessScore: 70, bodyBatteryCharged: 80 }];
+		renderWith("recovery", days);
+
+		expect(span("Heart rate variability")).toBe(true);
+		expect(span("Resting heart rate")).toBe(false);
+		expect(span("Readiness")).toBe(false);
+		expect(span("Body battery")).toBe(true);
+	});
+
+	it("leaves the VO2 max chart outside the grid at full width", () => {
+		const { container } = renderView("vo2");
+
+		const vo2 = screen.getByRole("heading", { level: 3, name: "VO2 max" }).closest("figure");
+		expect(vo2?.parentElement?.classList.contains("grid")).toBe(false);
+		expect(container.querySelector(".grid")?.contains(vo2 ?? null)).toBe(false);
+	});
+
+	it("leaves out a chart without any value in the range and names it in one muted line", () => {
+		const days = [{ ...emptyDay("2026-11-10"), maxHrBpm: 150, stressAvg: 30 }];
+		renderWith("vitals", days);
+
+		expect(screen.queryByRole("heading", { level: 3, name: "Blood pressure" })).not.toBeInTheDocument();
+		expect(screen.getByRole("heading", { level: 3, name: "Maximum heart rate" })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { level: 3, name: "Stress" })).toBeInTheDocument();
+		expect(screen.getByText("No data in this range: Blood pressure, Blood oxygen, Respiration")).toHaveClass("text-sm", "text-muted");
+	});
+
+	it("draws every chart as before when no chart of the family has data", () => {
+		renderWith("vitals", [emptyDay("2026-11-10")]);
+
+		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Blood pressure", "Maximum heart rate", "Blood oxygen", "Respiration", "Stress"]);
+		expect(screen.queryByText(/^No data in this range: /)).not.toBeInTheDocument();
+	});
+
+	it("drops the Hydration series when every value is zero, and the Fluids chart when Sweat loss is empty too", () => {
+		const zero = [
+			{ ...emptyDay("2026-11-10"), hydrationMl: 0, sweatLossMl: 400 },
+			{ ...emptyDay("2026-11-11"), hydrationMl: null, sweatLossMl: 300 },
+		];
+		const { unmount } = renderWith("activity", zero);
+
+		expect(
+			within(screen.getByRole("table", { name: "Fluids" }))
+				.getAllByRole("columnheader")
+				.map((c) => c.textContent),
+		).toEqual(["Date", "Sweat loss (ml)"]);
+		unmount();
+
+		const used = [
+			{ ...emptyDay("2026-11-10"), hydrationMl: 0, sweatLossMl: 400 },
+			{ ...emptyDay("2026-11-11"), hydrationMl: 2000, sweatLossMl: null },
+		];
+		renderWith("activity", used);
+		expect(
+			within(screen.getByRole("table", { name: "Fluids" }))
+				.getAllByRole("columnheader")
+				.map((c) => c.textContent),
+		).toEqual(["Date", "Hydration (ml)", "Sweat loss (ml)"]);
+	});
+
+	it("leaves the Fluids chart out when Hydration is all zero and Sweat loss is empty", () => {
+		renderWith("activity", [{ ...emptyDay("2026-11-10"), hydrationMl: 0, steps: 5000 }]);
+
+		expect(screen.queryByRole("heading", { level: 3, name: "Fluids" })).not.toBeInTheDocument();
+		expect(screen.getByText(/^No data in this range: .*Fluids/)).toBeInTheDocument();
+	});
+
+	it("draws the short sleep line at the threshold, and none when it is unknown", () => {
+		const { unmount } = renderWith("sleep", wellnessResponse([]).days, { shortSleepHours: 6 });
+
+		expect(within(screen.getByRole("list", { name: "Sleep duration references" })).getByText("Short sleep: 6.0 h")).toBeInTheDocument();
+		unmount();
+
+		renderWith("sleep", wellnessResponse([]).days, { shortSleepHours: null });
+		expect(screen.queryByRole("list", { name: "Sleep duration references" })).not.toBeInTheDocument();
+	});
+
+	it("draws the ACWR optimal band", () => {
+		renderView("vo2");
+
+		expect(within(screen.getByRole("list", { name: "Acute:chronic workload ratio references" })).getByText("Optimal: 0.80\u20131.50 ratio")).toBeInTheDocument();
+	});
+
+	it("takes the steps 7-day mean over calendar days, null with fewer than 4 readings in the window", () => {
+		const days = [
+			["2026-11-01", 1000],
+			["2026-11-02", 2000],
+			["2026-11-03", 3000],
+			["2026-11-04", 4000],
+			["2026-11-20", 9000],
+		].map(([date, steps]) => ({ ...emptyDay(String(date)), steps: Number(steps) }));
+		renderWith("activity", days);
+
+		const rows = within(screen.getByRole("table", { name: "Steps" })).getAllByRole("row");
+		const cells = (row: HTMLElement) =>
+			within(row)
+				.getAllByRole("cell")
+				.map((cell) => cell.textContent);
+		expect(
+			within(rows[0])
+				.getAllByRole("columnheader")
+				.map((c) => c.textContent),
+		).toEqual(["Date", "Steps (steps)", "7-day mean (steps)"]);
+		expect(cells(rows[3])).toEqual(["Tue, Nov 3", "3000.0", "\u2014"]);
+		expect(cells(rows[4])).toEqual(["Wed, Nov 4", "4000.0", "2500.0"]);
+		expect(cells(rows[5])).toEqual(["Fri, Nov 20", "9000.0", "\u2014"]);
+	});
+
+	it("notes the median of the basal energy in the Energy header", () => {
+		const days = [1700, 1712, 1900].map((bmrKcal, index) => ({ ...emptyDay(`2026-11-1${index}`), bmrKcal, activeKcal: 500 }));
+		renderWith("activity", days);
+
+		const figure = screen.getByRole("heading", { level: 3, name: "Energy" }).closest("figure");
+		expect(within(figure as HTMLElement).getByText("Basal median 1,712 kcal")).toHaveClass("text-muted");
+	});
+
+	it("colours the Phase cell like its band and keeps the text", () => {
+		renderView("vo2");
+
+		const phases = screen.getByRole("table", { name: "VO2 phases" });
+		expect(within(phases).getByText("Improvement")).toHaveClass("text-good");
+		expect(within(phases).getByText("Decline")).toHaveClass("text-bad");
+	});
+
+	it("puts the unit under a short header", () => {
+		renderView("sleep");
+
+		const header = within(screen.getByRole("table", { name: "Daily wellness" })).getByRole("columnheader", { name: /^Deep/ });
+		expect(header).toHaveTextContent("Deep%");
+	});
+
+	it("hides the days whose acclimation is zero or empty, and counts them on the checkbox", () => {
+		const days = [{ ...emptyDay("2026-11-10"), heatAcclimationPercent: 12 }, { ...emptyDay("2026-11-11"), heatAcclimationPercent: 0, altitudeAcclimationPercent: 0 }, emptyDay("2026-11-12")];
+		renderWith("acclimation", days);
+
+		expect(screen.getByRole("checkbox", { name: "Hide 2 days without data" })).toBeChecked();
+		const table = screen.getByRole("table", { name: "Daily wellness" });
+		expect(within(table).getByText("Tue, Nov 10")).toBeInTheDocument();
+		expect(within(table).queryByText("Wed, Nov 11")).not.toBeInTheDocument();
 	});
 
 	it("captions the load balance with the latest day that has a load focus, through the label map", () => {
@@ -161,7 +326,17 @@ describe("WellnessView", () => {
 
 	it("draws the four load charts, each band named in the sr table, and chips the ACWR status", () => {
 		const base = wellnessResponse([]);
-		const full = { loadAerobicLow: 310, loadAerobicLowTargetMin: 250.5, loadAerobicLowTargetMax: 400, acuteLoad: 640, acuteLoadOptimalMin: 500, acuteLoadOptimalMax: 700, acwrStatus: "VERY_HIGH" };
+		const full = {
+			loadAerobicLow: 310,
+			loadAerobicHigh: 200,
+			loadAnaerobic: 40,
+			loadAerobicLowTargetMin: 250.5,
+			loadAerobicLowTargetMax: 400,
+			acuteLoad: 640,
+			acuteLoadOptimalMin: 500,
+			acuteLoadOptimalMax: 700,
+			acwrStatus: "VERY_HIGH",
+		};
 		const days = [
 			{ ...emptyDay("2026-11-10"), ...full },
 			{ ...emptyDay("2026-11-11"), ...full },
@@ -172,7 +347,7 @@ describe("WellnessView", () => {
 		const low = within(screen.getByRole("table", { name: "Aerobic low" }));
 		expect(low.getAllByText("250.5–400.0")[0]).toBeInTheDocument();
 		expect(within(screen.getByRole("table", { name: "Acute load" })).getAllByText("500.0–700.0")[0]).toBeInTheDocument();
-		expect(container.querySelectorAll(".recharts-area-area")).toHaveLength(2);
+		expect([...container.querySelectorAll(".recharts-area-area")].filter((area) => (area.getAttribute("d") ?? "") !== "")).toHaveLength(2);
 		expect(within(screen.getByRole("table", { name: "Daily wellness" })).getAllByText("Very high")[0]).toHaveClass("rounded-full", "text-bad");
 	});
 

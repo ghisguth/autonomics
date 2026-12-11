@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { wellnessQuery } from "../api/queries";
+import { settingsQuery, wellnessQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
 import { WellnessView } from "./WellnessView";
 import { familyFor, metricsOf } from "./wellnessFamilies";
+
+/** The short sleep threshold of the settings when it is a finite number, else `null` (loading, failed, or not the settings): never a guessed value. */
+function shortSleepHoursOf(settings: unknown): number | null {
+	const hours = (settings as { throttle?: { shortSleepHours?: unknown } } | undefined)?.throttle?.shortSleepHours;
+	return typeof hours === "number" && Number.isFinite(hours) ? hours : null;
+}
 
 /** The wellness chart families and daily table for the date range and `family` in the URL. */
 export function WellnessPage() {
@@ -11,6 +17,8 @@ export function WellnessPage() {
 	const [params, setParams] = useSearchParams();
 	const family = familyFor(params.get("family"));
 	const wellness = useQuery(wellnessQuery(from, to, family.id, metricsOf(family)));
+
+	const settings = useQuery({ ...settingsQuery(), enabled: family.id === "sleep" });
 
 	return (
 		<section className="flex flex-col gap-6">
@@ -26,6 +34,7 @@ export function WellnessPage() {
 				}
 				data={wellness.data}
 				error={wellness.error}
+				shortSleepHours={shortSleepHoursOf(settings.data)}
 			/>
 		</section>
 	);

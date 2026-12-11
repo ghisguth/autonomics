@@ -4,6 +4,11 @@ import type { ChartBand } from "../components/charts/types";
 const tone = { improvement: "good", decline: "bad", plateau: "neutral" } as const;
 const label = { improvement: "Improvement", decline: "Decline", plateau: "Plateau" } as const;
 
+/** The tone of a phase kind, shared by the chart bands and the phase table. */
+export function phaseTone(kind: Vo2PhaseDto["kind"]): ChartBand["tone"] {
+	return tone[kind];
+}
+
 /** The name of a phase kind. */
 export function phaseLabel(kind: Vo2PhaseDto["kind"]): string {
 	return label[kind];

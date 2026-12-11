@@ -426,6 +426,20 @@ describe("TimeSeriesChart header", () => {
 		expect(header(container)).toBe("Resting heart rate42 bpm · avg 44.0");
 	});
 
+	it("adds the note as a muted span after the header value", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={days([46, 44, 42, null])} note="Basal median 1,712 kcal" />);
+
+		expect(header(container)).toBe("Resting heart rate42 bpm · avg 44.0Basal median 1,712 kcal");
+		expect(screen.getByText("Basal median 1,712 kcal")).toHaveClass("text-muted");
+		expect(screen.getByText("42 bpm · avg 44.0").tagName).toBe("SPAN");
+	});
+
+	it("shows no note on an empty chart", () => {
+		render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={days([null, null])} note="Basal median 1,712 kcal" />);
+
+		expect(screen.queryByText("Basal median 1,712 kcal")).not.toBeInTheDocument();
+	});
+
 	it("names the lead series when there are two or more, and skips a dashed one", () => {
 		const two: ChartSeries[] = [
 			{ key: "low", label: "Floor", color: 3, kind: "line", dashed: true },

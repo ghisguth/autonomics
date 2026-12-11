@@ -50,7 +50,12 @@ describe("WellnessPage", () => {
 
 		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
 		expect(screen.getByLabelText("location")).toHaveTextContent(`${range}&family=sleep`);
-		expect(requested().at(-1)?.searchParams.get("metrics")).toBe("sleepScore,sleepS,sleepDeepPercent,sleepRemPercent,sleepStressAvg");
+		expect(
+			requested()
+				.filter((url) => url.pathname.endsWith("/wellness"))
+				.at(-1)
+				?.searchParams.get("metrics"),
+		).toBe("sleepScore,sleepS,sleepDeepPercent,sleepRemPercent,sleepStressAvg");
 	});
 
 	it("shows VO2 for an unknown family", async () => {
@@ -71,8 +76,8 @@ describe("WellnessPage", () => {
 		page(`/wellness?${range}`);
 		const user = userEvent.setup();
 		await screen.findByRole("heading", { level: 3, name: "VO2 max" });
-		let release: (response: Response) => void = () => undefined;
-		vi.mocked(fetch).mockImplementation(() => new Promise<Response>((resolve) => (release = resolve)));
+		const releases: ((response: Response) => void)[] = [];
+		vi.mocked(fetch).mockImplementation(() => new Promise<Response>((resolve) => releases.push(resolve)));
 
 		const sleep = screen.getByRole("button", { name: "Sleep" });
 		await user.click(sleep);
@@ -82,7 +87,9 @@ describe("WellnessPage", () => {
 		expect(sleep).toHaveFocus();
 		expect(sleep).toHaveAttribute("aria-pressed", "true");
 
-		release(new Response(JSON.stringify(wellnessResponse([]))));
+		for (const release of releases) {
+			release(new Response(JSON.stringify(wellnessResponse([]))));
+		}
 		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Sleep" })).toBe(sleep);
 	});
@@ -93,5 +100,25 @@ describe("WellnessPage", () => {
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("Wellness unavailable: Boom.");
 		expect(screen.getByRole("button", { name: "Sleep" })).toBeInTheDocument();
+	});
+
+	it("asks for the settings only on the sleep family and draws the short sleep line from them", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/settings") ? { throttle: { shortSleepHours: 6 } } : wellnessResponse([]))));
+		page(`/wellness?${range}`);
+		await screen.findByRole("heading", { level: 3, name: "VO2 max" });
+		expect(requested().some((url) => url.pathname.endsWith("/settings"))).toBe(false);
+
+		await userEvent.setup().click(screen.getByRole("button", { name: "Sleep" }));
+
+		expect(await screen.findByText("Short sleep: 6.0 h")).toBeInTheDocument();
+		expect(requested().filter((url) => url.pathname.endsWith("/settings"))).toHaveLength(1);
+	});
+
+	it("draws no short sleep line when the settings are not a number", async () => {
+		page(`/wellness?${range}&family=sleep`);
+
+		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
+		expect(requested().some((url) => url.pathname.endsWith("/settings"))).toBe(true);
+		expect(screen.queryByText(/^Short sleep:/)).not.toBeInTheDocument();
 	});
 });

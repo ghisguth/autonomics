@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phaseBands } from "./phaseBands";
+import { phaseBands, phaseTone } from "./phaseBands";
 import { vo2Trend } from "./testFixtures";
 
 describe("phaseBands", () => {
@@ -14,5 +14,9 @@ describe("phaseBands", () => {
 			["Plateau", "neutral"],
 		]);
 		expect(bands[0]).toMatchObject({ from: "2026-10-20", to: "2026-11-11" });
+	});
+
+	it("exposes the tone of a kind, the one map the bands and the phase table share", () => {
+		expect([phaseTone("improvement"), phaseTone("decline"), phaseTone("plateau")]).toEqual(["good", "bad", "neutral"]);
 	});
 });

@@ -1,5 +1,5 @@
 import type { DailyWellnessDto } from "../api/types";
-import type { ChartRange, ChartSeries } from "../components/charts/types";
+import type { ChartRange, ChartReference, ChartSeries } from "../components/charts/types";
 import { acwrStatusLabel, acwrStatusTone, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone, type Tone } from "../format/labels";
 import { formatDecimal, formatGrouped, formatWhole } from "../format/number";
 import { formatDurationHm, formatLocalDay } from "../format/time";
@@ -11,6 +11,10 @@ export type WellnessKey = Exclude<keyof DailyWellnessDto, "date">;
 export interface WellnessSeries extends ChartSeries {
 	readonly source: WellnessKey;
 	readonly divisor?: number;
+	/** The mean of `source` over the trailing calendar days (7 for a week) ending on each day, `null` with fewer than 4 readings in that window. */
+	readonly trailingMean?: number;
+	/** The series is left out of the chart when every value of the range is 0 or missing. */
+	readonly hideWhenZero?: boolean;
 	/** Colours each point by a text column of its day (`hrvStatus`); the tone and the label are read from that text. */
 	readonly status?: { readonly source: WellnessKey; readonly tone: (value: string) => Tone; readonly label: (value: string) => string };
 }
@@ -21,18 +25,32 @@ export interface WellnessRange extends ChartRange {
 	readonly high: WellnessKey;
 }
 
+/** What a chart's references may depend on besides the days. */
+export interface WellnessContext {
+	/** The settings' short sleep threshold, or `null` while it is not known (loading, failed or not a number). */
+	readonly shortSleepHours: number | null;
+}
+
 export interface WellnessChartSpec {
 	readonly title: string;
 	/** The one unit of the y axis; every series is in it. */
 	readonly unit: string;
 	readonly series: readonly WellnessSeries[];
 	readonly ranges?: readonly WellnessRange[];
+	/** Fixed references on the y axis (the ACWR optimal band, the short sleep line). */
+	readonly references?: (context: WellnessContext) => readonly ChartReference[];
+	/** A muted note after the header value, from the days (`Basal median 1,712 kcal`), or `null`. */
+	readonly note?: (days: readonly DailyWellnessDto[]) => string | null;
+	/** The chart takes both columns of the grid. */
+	readonly wide?: boolean;
 }
 
 export interface WellnessColumn {
 	readonly key: WellnessKey;
-	/** The header text with its unit in brackets. */
+	/** The short header text; the unit goes in `unit`. */
 	readonly header: string;
+	/** The unit, drawn under the header. */
+	readonly unit?: string;
 	readonly format: (value: number | string) => string;
 	/** Numbers are right aligned; the decoded status labels and `hrvStatus` are text. */
 	readonly text?: boolean;
@@ -47,6 +65,8 @@ export interface WellnessFamily {
 	readonly columns: readonly WellnessColumn[];
 	/** A line of text above the charts from the days, or `null` when there is nothing to say. */
 	readonly caption?: (days: readonly DailyWellnessDto[]) => string | null;
+	/** A zero is no reading: the hide-days filter treats it like a missing value (acclimation reports 0 when nothing is tracked). */
+	readonly zeroIsEmpty?: boolean;
 }
 
 function num(format: (value: number) => string): (value: number | string) => string {
@@ -94,6 +114,30 @@ function loadFocusCaption(days: readonly DailyWellnessDto[]): string | null {
 	return latest?.loadBalanceFeedback == null ? null : `Load focus, ${formatLocalDay(latest.date)}: ${loadBalanceFeedbackLabel(latest.loadBalanceFeedback)}`;
 }
 
+/** The median of the readings of a column, `null` without any. */
+function median(days: readonly DailyWellnessDto[], key: WellnessKey): number | null {
+	const values = days
+		.map((day) => day[key])
+		.filter((value): value is number => typeof value === "number")
+		.sort((a, b) => a - b);
+	if (values.length === 0) {
+		return null;
+	}
+
+	const middle = Math.floor(values.length / 2);
+	return values.length % 2 === 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+}
+
+function basalNote(days: readonly DailyWellnessDto[]): string | null {
+	const value = median(days, "bmrKcal");
+	return value === null ? null : `Basal median ${formatGrouped(value, 0)} kcal`;
+}
+
+/** The calendar-day mean of `source` over the 7 days ending on each day (`trailingMean: 7`), on a key of its own. */
+function trailingLine(key: string, source: WellnessKey, label: string, color: ChartSeries["color"], days: number): WellnessSeries {
+	return { key, source, label, color, kind: "line", trailingMean: days };
+}
+
 function bar(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
 	return { key: source, source, label, color, kind: "bar" };
 }
@@ -105,13 +149,13 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 	{
 		id: "vo2",
 		label: "VO2 and ACWR",
-		charts: [{ title: "Acute:chronic workload ratio", unit: "ratio", series: [line("acwr", "ACWR", 3)] }],
+		charts: [{ title: "Acute:chronic workload ratio", unit: "ratio", series: [line("acwr", "ACWR", 3)], references: () => [{ kind: "band", from: 0.8, to: 1.5, label: "Optimal", tone: "good" }] }],
 		columns: [
-			{ key: "vo2Max", header: "VO2 max (ml/kg/min)", format: decimal },
-			{ key: "fitnessAge", header: "Fitness age (years)", format: whole },
-			{ key: "acwr", header: "ACWR (ratio)", format: two },
-			{ key: "trainingStatus", header: "Training status", format: num(trainingStatusLabel), text: true, tone: toneOfCode(trainingStatusTone) },
-			{ key: "fitnessTrend", header: "Fitness trend", format: num(fitnessTrendLabel), text: true, tone: toneOfCode(fitnessTrendTone) },
+			{ key: "vo2Max", header: "VO2 max", unit: "ml/kg/min", format: decimal },
+			{ key: "fitnessAge", header: "Fitness age", unit: "years", format: whole },
+			{ key: "acwr", header: "ACWR", unit: "ratio", format: two },
+			{ key: "trainingStatus", header: "Status", format: num(trainingStatusLabel), text: true, tone: toneOfCode(trainingStatusTone) },
+			{ key: "fitnessTrend", header: "Trend", format: num(fitnessTrendLabel), text: true, tone: toneOfCode(fitnessTrendTone) },
 		],
 	},
 	{
@@ -125,13 +169,13 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		],
 		caption: loadFocusCaption,
 		columns: [
-			{ key: "loadAerobicLow", header: "Aerobic low (load)", format: decimal },
-			{ key: "loadAerobicHigh", header: "Aerobic high (load)", format: decimal },
-			{ key: "loadAnaerobic", header: "Anaerobic (load)", format: decimal },
-			{ key: "loadBalanceFeedback", header: "Load focus", format: text(loadBalanceFeedbackLabel), text: true },
-			{ key: "acuteLoad", header: "Acute load (load)", format: decimal },
-			{ key: "chronicLoad", header: "Chronic load (load)", format: decimal },
-			{ key: "acwrStatus", header: "ACWR status", format: text(acwrStatusLabel), text: true, tone: (value) => acwrStatusTone(String(value)) },
+			{ key: "loadAerobicLow", header: "Aer low", unit: "load", format: decimal },
+			{ key: "loadAerobicHigh", header: "Aer high", unit: "load", format: decimal },
+			{ key: "loadAnaerobic", header: "Anaer", unit: "load", format: decimal },
+			{ key: "loadBalanceFeedback", header: "Focus", format: text(loadBalanceFeedbackLabel), text: true },
+			{ key: "acuteLoad", header: "Acute", unit: "load", format: decimal },
+			{ key: "chronicLoad", header: "Chronic", unit: "load", format: decimal },
+			{ key: "acwrStatus", header: "ACWR", format: text(acwrStatusLabel), text: true, tone: (value) => acwrStatusTone(String(value)) },
 		],
 	},
 	{
@@ -141,6 +185,7 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 			{
 				title: "Heart rate variability",
 				unit: "ms",
+				wide: true,
 				series: [
 					statusPoint("hrvLastNightMs", "Overnight HRV", 2, { source: "hrvStatus", tone: hrvStatusTone, label: hrvStatusLabel }),
 					line("hrv7dAvgMs", "7-day average", 4),
@@ -150,33 +195,38 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 			},
 			{ title: "Resting heart rate", unit: "bpm", series: [line("restingHrBpm", "Resting HR", 1)] },
 			{ title: "Readiness", unit: "score", series: [line("readinessScore", "Readiness", 3)] },
-			{ title: "Body battery", unit: "points", series: [line("bodyBatteryCharged", "Charged", 2), line("bodyBatteryDrained", "Drained", 5)] },
+			{ title: "Body battery", unit: "points", series: [line("bodyBatteryCharged", "Charged", 2), line("bodyBatteryDrained", "Drained", 3)] },
 		],
 		columns: [
-			{ key: "hrvLastNightMs", header: "HRV (ms)", format: decimal },
-			{ key: "hrv7dAvgMs", header: "HRV 7-day (ms)", format: decimal },
+			{ key: "hrvLastNightMs", header: "HRV", unit: "ms", format: decimal },
+			{ key: "hrv7dAvgMs", header: "7d avg", unit: "ms", format: decimal },
 			{ key: "hrvStatus", header: "HRV status", format: hrvStatus, text: true, tone: (value) => hrvStatusTone(String(value)) },
-			{ key: "readinessScore", header: "Readiness (score)", format: whole },
-			{ key: "recoveryTimeH", header: "Recovery time (h)", format: decimal },
-			{ key: "restingHrBpm", header: "Resting HR (bpm)", format: whole },
-			{ key: "bodyBatteryCharged", header: "Battery charged (points)", format: whole },
-			{ key: "bodyBatteryDrained", header: "Battery drained (points)", format: whole },
+			{ key: "readinessScore", header: "Readiness", unit: "score", format: whole },
+			{ key: "recoveryTimeH", header: "Recovery", unit: "h", format: decimal },
+			{ key: "restingHrBpm", header: "RHR", unit: "bpm", format: whole },
+			{ key: "bodyBatteryCharged", header: "Batt +", unit: "points", format: whole },
+			{ key: "bodyBatteryDrained", header: "Batt −", unit: "points", format: whole },
 		],
 	},
 	{
 		id: "sleep",
 		label: "Sleep",
 		charts: [
-			{ title: "Sleep duration", unit: "h", series: [line("sleepS", "Sleep", 2, SECONDS_PER_HOUR)] },
+			{
+				title: "Sleep duration",
+				unit: "h",
+				series: [line("sleepS", "Sleep", 2, SECONDS_PER_HOUR)],
+				references: ({ shortSleepHours }) => (shortSleepHours === null ? [] : [{ kind: "line", value: shortSleepHours, label: "Short sleep" }]),
+			},
 			{ title: "Sleep score", unit: "score", series: [line("sleepScore", "Sleep score", 1)] },
 			{ title: "Sleep stages", unit: "%", series: [line("sleepDeepPercent", "Deep", 4), line("sleepRemPercent", "REM", 3)] },
 		],
 		columns: [
-			{ key: "sleepScore", header: "Sleep score (score)", format: whole },
-			{ key: "sleepS", header: "Sleep (h m)", format: duration },
-			{ key: "sleepDeepPercent", header: "Deep (%)", format: decimal },
-			{ key: "sleepRemPercent", header: "REM (%)", format: decimal },
-			{ key: "sleepStressAvg", header: "Sleep stress (score)", format: decimal },
+			{ key: "sleepScore", header: "Score", unit: "score", format: whole },
+			{ key: "sleepS", header: "Sleep", unit: "h m", format: duration },
+			{ key: "sleepDeepPercent", header: "Deep", unit: "%", format: decimal },
+			{ key: "sleepRemPercent", header: "REM", unit: "%", format: decimal },
+			{ key: "sleepStressAvg", header: "Stress", unit: "score", format: decimal },
 		],
 	},
 	{
@@ -184,48 +234,49 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		label: "Vitals",
 		charts: [
 			{ title: "Blood pressure", unit: "mmHg", series: [line("bpSystolic", "Systolic", 1), line("bpDiastolic", "Diastolic", 2)] },
-			{ title: "Maximum heart rate", unit: "bpm", series: [line("maxHrBpm", "Max HR", 5)] },
+			{ title: "Maximum heart rate", unit: "bpm", series: [bar("maxHrBpm", "Max HR", 5)] },
 			{ title: "Blood oxygen", unit: "%", series: [line("spo2AvgPercent", "Average", 1), line("spo2LowestPercent", "Lowest", 5), line("spo2SleepAvgPercent", "Sleep average", 4)] },
 			{ title: "Respiration", unit: "brpm", series: [line("respirationWakingAvg", "Waking", 3), line("respirationSleepAvg", "Sleep", 2)] },
 			{ title: "Stress", unit: "score", series: [line("stressAvg", "Stress", 6)] },
 		],
 		columns: [
-			{ key: "bpSystolic", header: "Systolic (mmHg)", format: whole },
-			{ key: "bpDiastolic", header: "Diastolic (mmHg)", format: whole },
-			{ key: "maxHrBpm", header: "Max HR (bpm)", format: whole },
-			{ key: "spo2AvgPercent", header: "SpO2 avg (%)", format: decimal },
-			{ key: "spo2LowestPercent", header: "SpO2 lowest (%)", format: decimal },
-			{ key: "spo2SleepAvgPercent", header: "SpO2 sleep (%)", format: decimal },
-			{ key: "respirationWakingAvg", header: "Respiration waking (brpm)", format: decimal },
-			{ key: "respirationSleepAvg", header: "Respiration sleep (brpm)", format: decimal },
-			{ key: "stressAvg", header: "Stress (score)", format: decimal },
+			{ key: "bpSystolic", header: "Sys", unit: "mmHg", format: whole },
+			{ key: "bpDiastolic", header: "Dia", unit: "mmHg", format: whole },
+			{ key: "maxHrBpm", header: "Max HR", unit: "bpm", format: whole },
+			{ key: "spo2AvgPercent", header: "SpO2 avg", unit: "%", format: decimal },
+			{ key: "spo2LowestPercent", header: "SpO2 low", unit: "%", format: decimal },
+			{ key: "spo2SleepAvgPercent", header: "SpO2 sleep", unit: "%", format: decimal },
+			{ key: "respirationWakingAvg", header: "Resp wake", unit: "brpm", format: decimal },
+			{ key: "respirationSleepAvg", header: "Resp sleep", unit: "brpm", format: decimal },
+			{ key: "stressAvg", header: "Stress", unit: "score", format: decimal },
 		],
 	},
 	{
 		id: "acclimation",
 		label: "Acclimation",
-		charts: [{ title: "Acclimation", unit: "%", series: [line("heatAcclimationPercent", "Heat", 5), line("altitudeAcclimationPercent", "Altitude", 1)] }],
+		charts: [{ title: "Acclimation", unit: "%", series: [bar("heatAcclimationPercent", "Heat", 5), bar("altitudeAcclimationPercent", "Altitude", 1)] }],
+		zeroIsEmpty: true,
 		columns: [
-			{ key: "heatAcclimationPercent", header: "Heat (%)", format: decimal },
-			{ key: "altitudeAcclimationPercent", header: "Altitude (%)", format: decimal },
+			{ key: "heatAcclimationPercent", header: "Heat", unit: "%", format: decimal },
+			{ key: "altitudeAcclimationPercent", header: "Altitude", unit: "%", format: decimal },
 		],
 	},
 	{
 		id: "activity",
 		label: "Activity and energy",
 		charts: [
-			{ title: "Steps", unit: "steps", series: [bar("steps", "Steps", 1)] },
+			{ title: "Steps", unit: "steps", series: [bar("steps", "Steps", 1), trailingLine("stepsMean7", "steps", "7-day mean", 4, 7)] },
 			{ title: "Vigorous minutes", unit: "min", series: [bar("vigorousMinutes", "Vigorous", 2)] },
-			{ title: "Energy", unit: "kcal", series: [line("activeKcal", "Active", 5), line("bmrKcal", "Basal", 4)] },
-			{ title: "Fluids", unit: "ml", series: [line("hydrationMl", "Hydration", 1), line("sweatLossMl", "Sweat loss", 5)] },
+			{ title: "Energy", unit: "kcal", series: [line("activeKcal", "Active", 5)], note: basalNote },
+			{ title: "Fluids", unit: "ml", series: [{ ...line("hydrationMl", "Hydration", 1), hideWhenZero: true }, bar("sweatLossMl", "Sweat loss", 5)] },
 		],
 		columns: [
-			{ key: "steps", header: "Steps (steps)", format: grouped },
-			{ key: "vigorousMinutes", header: "Vigorous (min)", format: whole },
-			{ key: "activeKcal", header: "Active energy (kcal)", format: grouped },
-			{ key: "bmrKcal", header: "Basal energy (kcal)", format: grouped },
-			{ key: "hydrationMl", header: "Hydration (ml)", format: grouped },
-			{ key: "sweatLossMl", header: "Sweat loss (ml)", format: grouped },
+			{ key: "steps", header: "Steps", unit: "steps", format: grouped },
+			{ key: "vigorousMinutes", header: "Vigorous", unit: "min", format: whole },
+			{ key: "activeKcal", header: "Active", unit: "kcal", format: grouped },
+			{ key: "bmrKcal", header: "Basal", unit: "kcal", format: grouped },
+			{ key: "hydrationMl", header: "Hydration", unit: "ml", format: grouped },
+			{ key: "sweatLossMl", header: "Sweat", unit: "ml", format: grouped },
 		],
 	},
 ];

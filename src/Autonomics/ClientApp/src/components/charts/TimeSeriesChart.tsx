@@ -27,6 +27,8 @@ interface TimeSeriesChartProps {
 	ranges?: readonly ChartRange[];
 	/** Fixed references on the y axis (a constant band, a dashed threshold line); they extend the y domain, are no legend entry and are listed for the screen reader. */
 	references?: readonly ChartReference[];
+	/** A muted note after the header value (`Basal median 1,712 kcal`); not shown on an empty chart. */
+	note?: string;
 	/** Calendar days between consecutive readings of a regular series (7 for weekly); readings further apart break the line. Default 1. */
 	stepDays?: number;
 	/** The plot height in px, also of the empty state. Default 240. */
@@ -235,7 +237,7 @@ function rangeText(point: ChartPoint, range: ChartRange): string {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], note, stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
@@ -263,7 +265,12 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 		<figure className="border-hairline bg-surface rounded-lg border p-4">
 			<figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
 				<h3 className="text-sm font-medium">{title}</h3>
-				{headline !== null && <p className="text-secondary text-sm tabular-nums">{headline}</p>}
+				{(headline !== null || (!empty && note !== undefined)) && (
+					<p className="text-secondary text-sm tabular-nums">
+						{headline !== null && <span>{headline}</span>}
+						{!empty && note !== undefined && <span className={headline === null ? "text-muted" : "text-muted ml-3"}>{note}</span>}
+					</p>
+				)}
 			</figcaption>
 			{empty ? (
 				<p className="text-muted flex items-center justify-center text-sm" style={{ height }}>

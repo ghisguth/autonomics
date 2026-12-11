@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyDay } from "./testFixtures";
 import { familyFor, metricsOf, wellnessFamilies } from "./wellnessFamilies";
 
 describe("wellnessFamilies", () => {
@@ -51,5 +52,86 @@ describe("wellnessFamilies", () => {
 		expect(new Set(load).size).toBe(load.length);
 		expect(metricsOf(familyFor("recovery"))).toEqual(expect.arrayContaining(["hrvStatus", "hrvBaselineLowUpperMs", "hrvBaselineBalancedLowMs", "hrvBaselineBalancedUpperMs"]));
 		expect(metricsOf(familyFor("vo2"))).toEqual(["vo2Max", "fitnessAge", "acwr", "trainingStatus", "fitnessTrend"]);
+	});
+
+	it("draws the ACWR optimal band from 0.8 to 1.5, Garmin's thresholds, never 1.3", () => {
+		const chart = familyFor("vo2").charts[0];
+
+		expect(chart.references?.({ shortSleepHours: null })).toEqual([{ kind: "band", from: 0.8, to: 1.5, label: "Optimal", tone: "good" }]);
+	});
+
+	it("draws the short sleep line only with a known threshold", () => {
+		const chart = familyFor("sleep").charts[0];
+
+		expect(chart.references?.({ shortSleepHours: 6 })).toEqual([{ kind: "line", value: 6, label: "Short sleep" }]);
+		expect(chart.references?.({ shortSleepHours: null })).toEqual([]);
+	});
+
+	it("draws discrete days as bars, side by side", () => {
+		const kinds = (family: string, title: string) =>
+			familyFor(family)
+				.charts.find((chart) => chart.title === title)
+				?.series.map((s) => [s.key, s.kind, s.stack]);
+
+		expect(kinds("vitals", "Maximum heart rate")).toEqual([["maxHrBpm", "bar", undefined]]);
+		expect(kinds("acclimation", "Acclimation")).toEqual([
+			["heatAcclimationPercent", "bar", undefined],
+			["altitudeAcclimationPercent", "bar", undefined],
+		]);
+		expect(kinds("activity", "Fluids")).toEqual([
+			["hydrationMl", "line", undefined],
+			["sweatLossMl", "bar", undefined],
+		]);
+	});
+
+	it("moves the Drained body battery series off the green next to the teal Charged", () => {
+		const battery = familyFor("recovery").charts.find((chart) => chart.title === "Body battery");
+
+		expect(battery?.series.map((s) => [s.label, s.color])).toEqual([
+			["Charged", 2],
+			["Drained", 3],
+		]);
+	});
+
+	it("plots Active energy alone, with the basal median as a note, and a steps 7-day mean from the steps column", () => {
+		const charts = familyFor("activity").charts;
+		const energy = charts.find((chart) => chart.title === "Energy");
+		const steps = charts.find((chart) => chart.title === "Steps");
+
+		expect(energy?.series.map((s) => s.key)).toEqual(["activeKcal"]);
+		const days = [1700, null, 1900, 1712].map((bmrKcal, index) => ({ ...emptyDay(`2026-11-1${index}`), bmrKcal }));
+		expect(energy?.note?.(days)).toBe("Basal median 1,712 kcal");
+		expect(energy?.note?.([emptyDay("2026-11-10")])).toBeNull();
+		expect(steps?.series.map((s) => [s.key, s.source, s.kind, s.color, s.trailingMean, s.label])).toEqual([
+			["steps", "steps", "bar", 1, undefined, "Steps"],
+			["stepsMean7", "steps", "line", 4, 7, "7-day mean"],
+		]);
+		expect(metricsOf(familyFor("activity")).filter((key) => key.startsWith("steps"))).toEqual(["steps"]);
+		expect(metricsOf(familyFor("activity"))).toContain("bmrKcal");
+	});
+
+	it("gives the Hydration series hideWhenZero and the HRV chart the full width", () => {
+		expect(
+			familyFor("activity")
+				.charts.find((chart) => chart.title === "Fluids")
+				?.series.map((s) => [s.key, s.hideWhenZero ?? false]),
+		).toEqual([
+			["hydrationMl", true],
+			["sweatLossMl", false],
+		]);
+		expect(wellnessFamilies.flatMap((family) => family.charts.filter((chart) => chart.wide === true).map((chart) => chart.title))).toEqual(["Heart rate variability"]);
+		expect(familyFor("acclimation").zeroIsEmpty).toBe(true);
+	});
+
+	it("gives every table column a short header and the unit apart from it", () => {
+		const columns = (id: string) => familyFor(id).columns.map((column) => `${column.header}|${column.unit ?? ""}`);
+
+		expect(columns("vo2")).toEqual(["VO2 max|ml/kg/min", "Fitness age|years", "ACWR|ratio", "Status|", "Trend|"]);
+		expect(columns("load")).toEqual(["Aer low|load", "Aer high|load", "Anaer|load", "Focus|", "Acute|load", "Chronic|load", "ACWR|"]);
+		expect(columns("recovery")).toEqual(["HRV|ms", "7d avg|ms", "HRV status|", "Readiness|score", "Recovery|h", "RHR|bpm", "Batt +|points", "Batt \u2212|points"]);
+		expect(columns("sleep")).toEqual(["Score|score", "Sleep|h m", "Deep|%", "REM|%", "Stress|score"]);
+		expect(columns("vitals")).toEqual(["Sys|mmHg", "Dia|mmHg", "Max HR|bpm", "SpO2 avg|%", "SpO2 low|%", "SpO2 sleep|%", "Resp wake|brpm", "Resp sleep|brpm", "Stress|score"]);
+		expect(columns("acclimation")).toEqual(["Heat|%", "Altitude|%"]);
+		expect(columns("activity")).toEqual(["Steps|steps", "Vigorous|min", "Active|kcal", "Basal|kcal", "Hydration|ml", "Sweat|ml"]);
 	});
 });
