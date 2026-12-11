@@ -811,7 +811,8 @@ class FalsifierTest(RepoCase):
         self.write(path, ROUND_GO + "### Findings\n1. run `make\ncheck` again\n")
         found = check.check_verdict(self.repo, ["M1.1"])
         lines = len(ROUND_GO.splitlines())
-        self.assertEqual([(f[0], f[2], f[3]) for f in found], [("verdict", path, lines + 2), ("verdict", path, lines + 3)])
+        self.assertEqual([(f[0], f[2], f[3]) for f in found],
+                         [("verdict", path, lines + 2), ("verdict", path, lines + 3)])
         self.assertTrue(all("odd number of backticks" in f[4] for f in found))
         self.assertEqual(set(names(check.check_stamp(self.repo, ["M1.1"]))), {"stamp"})
         self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
