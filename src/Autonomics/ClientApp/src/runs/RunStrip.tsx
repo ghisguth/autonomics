@@ -18,7 +18,7 @@ export function RunStrip({ groups }: { groups: readonly RunWorkoutGroupDto[] }) 
 							key={group.workoutType}
 							type="button"
 							onClick={() => document.getElementById(sectionId(group.workoutType))?.scrollIntoView({ block: "start" })}
-							className="border-hairline bg-surface text-secondary hover:text-primary focus-visible:outline-brand inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 sm:h-9"
+							className="border-hairline bg-surface text-secondary hover:text-primary focus-visible:outline-brand relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 sm:h-9"
 						>
 							<span className={tone}>
 								<span aria-hidden="true" className="block h-2.5 w-2.5 rounded-full bg-current" />

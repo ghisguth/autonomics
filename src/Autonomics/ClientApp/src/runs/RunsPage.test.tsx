@@ -50,6 +50,11 @@ describe("RunsPage", () => {
 		expect(within(strip).getByRole("button", { name: /^Improving Threshold 4 runs$/ })).toBeInTheDocument();
 		expect(pills[0].querySelector(".text-good > .bg-current")).not.toBeNull();
 
+		// Class only: jsdom has no layout. A positioned pill keeps its sr-only verdict inside the scroller, so a phone page never widens.
+		for (const pill of pills) {
+			expect(pill).toHaveClass("relative");
+		}
+
 		const section = document.getElementById("runs-threshold") as HTMLElement;
 		expect(section).toBe(screen.getByRole("heading", { name: /^Threshold/ }).closest("section"));
 		await userEvent.click(pills[0]);
