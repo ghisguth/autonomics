@@ -3436,4 +3436,5 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M5.2]
+  notes: '[2026-12-11 depends] added M5.2; removed -'
