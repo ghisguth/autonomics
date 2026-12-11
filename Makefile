@@ -312,15 +312,7 @@ RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/d
 TARGET_DB ?= autonomics-restore-check
 db-restore: ## List production dumps, or restore DUMP into TARGET_DB (a scratch database by default)
 ##  DUMP=autonomics-20261209-030000.dump  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
-	@_POD=aut-pg-restore-$$$$; \
-	trap 'kubectl --context=$(CTX_PROD) -n autonomics-storage delete pod "$$_POD" --ignore-not-found --wait=false >/dev/null 2>&1' EXIT; \
-	kubectl --context=$(CTX_PROD) -n autonomics-storage run "$$_POD" --image=postgres:17 --restart=Never --overrides='$(RESTORE_OVERRIDES)' >/dev/null; \
-	kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=ready pod/"$$_POD" --timeout=180s >/dev/null; \
-	if [ -z "$(DUMP)" ]; then \
-		kubectl --context=$(CTX_PROD) -n autonomics-storage exec "$$_POD" -- ls -lht /backups; \
-	else \
-		kubectl --context=$(CTX_PROD) -n autonomics-storage exec -i "$$_POD" -- bash -s -- "$(DUMP)" "$(TARGET_DB)" "$(or $(ALLOW_LIVE_RESTORE),0)" < deploy/scripts/pg-restore.sh; \
-	fi
+	@DUMP='$(DUMP)' TARGET_DB='$(TARGET_DB)' ALLOW_LIVE_RESTORE='$(or $(ALLOW_LIVE_RESTORE),0)' RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)' bash deploy/scripts/db-restore.sh $(CTX_PROD)
 
 ##@ 🔐 Secrets (docs/infra/SECRETS.md; nothing secret or personal is ever committed)
 api-token-secret-upload: ## Create the local API token secret with a random value (skips if it exists)
