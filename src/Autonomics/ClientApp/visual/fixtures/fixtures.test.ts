@@ -1,8 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import wireContract from "../../src/api/wireContract.json";
-import { answerApi, UnmappedRequestError } from "./routes";
+import { addDays } from "../../src/dateRange/range";
+import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
+import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
+import { answerApi, API_PREFIX, routes, UnmappedRequestError } from "./routes";
+import { FAILING_PATHS, SCENARIOS, type Scenario } from "./scenarios";
 import { defaultRange } from "./throttle";
+import { wellnessDays } from "./wellness";
 
 const types: Record<string, Record<string, string>> = wireContract.types;
 const enums: Record<string, string[]> = wireContract.enums;
@@ -40,19 +47,158 @@ function problems(spec: string, value: unknown, path: string): string[] {
 	return [...keyProblems, ...Object.entries(shape).flatMap(([key, fieldSpec]) => problems(fieldSpec, (value as Record<string, unknown>)[key], `${path}.${key}`))];
 }
 
+const api = (pathAndQuery: string) => new URL(`http://autonomics.visual${API_PREFIX}${pathAndQuery}`);
+const rangeQuery = `from=${defaultRange.from}&to=${defaultRange.to}`;
+const ask = (pathAndQuery: string, scenario: Scenario = "normal") => answerApi("GET", api(pathAndQuery), scenario);
+
+/** The GET paths `src/api/client.ts` reads (`getJson<T>("path"`), the endpoints every page can send. */
+function clientGetPaths(): string[] {
+	const source = fs.readFileSync(path.join(__dirname, "../../src/api/client.ts"), "utf8");
+	return [...new Set([...source.matchAll(/getJson<[^>]*>\(\s*"([^"]+)"/g)].map((match) => match[1]))].sort();
+}
+
 describe("visual fixtures", () => {
-	it("has fixtures for the dashboard", () => {
-		expect(new Set(catalog.map((entry) => entry.dto))).toEqual(new Set(["StatusResponse", "GarminAuthStatusResponse", "SyncRunDto", "SettingsDto", "ThrottleDayDto"]));
+	it("has a generator for every endpoint the client reads", () => {
+		expect(clientGetPaths()).toHaveLength(13);
+		expect([...new Set(routes.map((route) => route.path))].sort()).toEqual(clientGetPaths());
 	});
 
-	it("matches wireContract.json key for key and type for type", () => {
-		const found = catalog.flatMap((entry, index) => problems(entry.dto, entry.value, `${entry.dto}#${index}`));
+	it("covers every DTO the endpoints answer with", () => {
+		expect(new Set(catalog.map((entry) => entry.dto))).toEqual(
+			new Set([
+				"StatusResponse",
+				"GarminAuthStatusResponse",
+				"SyncRunDto[]",
+				"SettingsDto",
+				"HrZoneProfileDto[]",
+				"ThrottleDayDto",
+				"ThrottleDayDto[]",
+				"SummaryResponse",
+				"WeeklyResponse",
+				"RunComparisonsResponse",
+				"StrengthResponse",
+				"WellnessResponse",
+				"BodyMeasurementDto[]",
+			]),
+		);
+	});
+
+	it("matches wireContract.json key for key and type for type, in every scenario", () => {
+		const found = catalog.flatMap((entry, index) => problems(entry.dto, entry.value, `${entry.label}#${index}`));
 		expect(found).toEqual([]);
 	});
 
 	it("covers the 90 default days with one throttle day each", () => {
-		const days = answerApi("GET", new URL(`http://autonomics.visual/autonomics/api/throttle/history?from=${defaultRange.from}&to=${defaultRange.to}`)).body as unknown[];
-		expect(days).toHaveLength(90);
+		expect(ask(`throttle/history?${rangeQuery}`).body as unknown[]).toHaveLength(90);
+	});
+
+	it("has a wellness route per family whose rows hold only the family's metrics", () => {
+		for (const family of wellnessFamilies) {
+			const metrics = metricsOf(family);
+			const answer = ask(`wellness?${rangeQuery}&metrics=${encodeURIComponent(metrics.join(","))}`).body as { days: Record<string, unknown>[]; vo2Trend: unknown };
+			expect(answer.days.length).toBeGreaterThan(80);
+			const filled = new Set(
+				answer.days.flatMap((day) =>
+					Object.entries(day)
+						.filter(([, value]) => value !== null)
+						.map(([key]) => key),
+				),
+			);
+			expect([...filled].filter((key) => key !== "date" && !metrics.some((metric) => metric === key))).toEqual([]);
+			expect(answer.vo2Trend !== null).toBe(metrics.some((metric) => metric === "vo2Max"));
+		}
+	});
+
+	it("keeps the values where production's are", () => {
+		const within = (values: (number | null)[], low: number, high: number) => values.filter((value): value is number => value !== null).every((value) => value >= low && value <= high);
+		expect(
+			within(
+				wellnessDays.map((day) => day.hrvLastNightMs),
+				40,
+				70,
+			),
+		).toBe(true);
+		expect(
+			within(
+				wellnessDays.map((day) => day.restingHrBpm),
+				44,
+				55,
+			),
+		).toBe(true);
+		expect(
+			within(
+				wellnessDays.map((day) => day.vo2Max),
+				49,
+				53,
+			),
+		).toBe(true);
+	});
+
+	it("leaves a weigh-in gap of five weeks and has gap days in the wellness rows", () => {
+		const weighIns = [...new Set(bodyReadings.filter((reading) => reading.kind === "scale").map((reading) => reading.date))];
+		const longest = Math.max(...weighIns.slice(1).map((date, index) => (Date.parse(date) - Date.parse(weighIns[index])) / 86_400_000));
+		expect(longest).toBeGreaterThanOrEqual(35);
+		expect(wellnessDays.length).toBeLessThan(90);
+		expect(addDays(defaultRange.from, 89)).toBe(defaultRange.to);
+	});
+});
+
+describe("scenarios", () => {
+	const dashboard = (scenario: Scenario) => ({ today: ask("throttle", scenario), history: ask(`throttle/history?${rangeQuery}`, scenario) });
+
+	it("differ: red-day turns today red, normal does not", () => {
+		const normal = dashboard("normal");
+		const red = dashboard("red-day");
+		expect((normal.today.body as { condition: string }).condition).toBe("green");
+		expect((red.today.body as { condition: string }).condition).toBe("red");
+		expect(JSON.stringify(red)).not.toEqual(JSON.stringify(normal));
+		expect((red.history.body as { condition: string }[]).at(-1)?.condition).toBe("red");
+	});
+
+	it("garmin-expired answers an expired session", () => {
+		expect((ask("auth/garmin/status", "garmin-expired").body as { status: string }).status).toBe("expired");
+		expect((ask("auth/garmin/status").body as { status: string }).status).toBe("connected");
+	});
+
+	it("empty answers every range endpoint with its empty shape", () => {
+		expect(ask(`summary?${rangeQuery}`, "empty").body).toMatchObject({ daysWithData: 0, runSessions: 0 });
+		expect((ask(`weekly?${rangeQuery}`, "empty").body as { weeks: { daysWithData: number }[] }).weeks.every((week) => week.daysWithData === 0)).toBe(true);
+		expect(ask(`runs/comparisons?${rangeQuery}`, "empty").body).toMatchObject({ totalRuns: 0, groups: [] });
+		expect(ask(`strength?${rangeQuery}`, "empty").body).toMatchObject({ sessions: 0, routines: [] });
+		expect(ask(`body?${rangeQuery}`, "empty").body).toEqual([]);
+		expect(ask(`throttle/history?${rangeQuery}`, "empty").body).toEqual([]);
+		for (const family of wellnessFamilies) {
+			expect(ask(`wellness?${rangeQuery}&metrics=${encodeURIComponent(metricsOf(family).join(","))}`, "empty").body).toMatchObject({ days: [], vo2Trend: null });
+		}
+	});
+
+	it("api-error answers a 500 problem detail on the failing endpoints only", () => {
+		for (const route of routes) {
+			const query = new URLSearchParams(Object.entries(route.query).map(([key, value]) => [key, String(value)]));
+			const answer = ask(`${route.path}?${query}`, "api-error");
+			expect(answer.status).toBe(FAILING_PATHS.has(route.path) ? 500 : 200);
+		}
+
+		expect(ask("throttle", "api-error").body).toMatchObject({ status: 500, title: "Internal Server Error" });
+	});
+
+	it("are listed once each", () => {
+		expect(new Set(SCENARIOS).size).toBe(SCENARIOS.length);
+	});
+});
+
+describe("committed baselines", () => {
+	const baselines = path.join(__dirname, "../baselines");
+	const read = (file: string) => (fs.existsSync(path.join(baselines, file)) ? fs.readFileSync(path.join(baselines, file)) : null);
+
+	it("show the red day and the normal day differently on the dashboard", () => {
+		for (const project of ["desktop-light", "desktop-dark", "mobile-light", "mobile-dark"]) {
+			const normal = read(`pages.spec.ts/dashboard-${project}.png`);
+			const red = read(`scenarios.spec.ts/red-day-dashboard-${project}.png`);
+			expect(normal, `normal dashboard ${project}`).not.toBeNull();
+			expect(red, `red-day dashboard ${project}`).not.toBeNull();
+			expect(red?.equals(normal as Buffer)).toBe(false);
+		}
 	});
 });
 

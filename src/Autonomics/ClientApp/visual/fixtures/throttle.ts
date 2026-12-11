@@ -8,7 +8,7 @@ export const defaultRange = presetRange(90, FROZEN_TODAY);
 
 const WARMUP_DAYS = 8;
 
-function signal(verdict: ThrottleVerdict, value: number, baseline: number, threshold: number, lowStatusDays: number | null): ThrottleSignalDto {
+export function signal(verdict: ThrottleVerdict, value: number, baseline: number, threshold: number, lowStatusDays: number | null): ThrottleSignalDto {
 	return { verdict, value: round(value), baseline: round(baseline), threshold: round(threshold), baselineCount: 60, previousValue: null, lowStatusDays };
 }
 
@@ -36,7 +36,8 @@ function buildHistory(): ThrottleDayDto[] {
 		const readinessSignal = signal(readiness < 52 ? "fired" : "clear", readiness, 60, 52, null);
 		const shortSleep = shortSleepOf(random);
 		const fired = [hrvSignal, sleepSignal, readinessSignal, shortSleep].filter((s) => s.verdict === "fired").length;
-		const red = fired >= 2;
+		// The frozen day is green in the normal scenario, so `red-day` is a visible change of the dashboard.
+		const red = fired >= 2 && date !== defaultRange.to;
 		days.push({
 			date,
 			condition: red ? "red" : "green",
@@ -56,3 +57,17 @@ export const throttleHistory: ThrottleDayDto[] = buildHistory();
 
 /** `GET /api/throttle`: the last day of the history. */
 export const throttleToday: ThrottleDayDto = throttleHistory[throttleHistory.length - 1];
+
+/** The `red-day` scenario's today: HRV and sleep fired, so the verdict is red. */
+export const throttleRedToday: ThrottleDayDto = {
+	...throttleToday,
+	condition: "red",
+	directive: "Keep today easy: two signals fired.",
+	hrv: signal("fired", 41.8, 50, 45, 3),
+	sleep: signal("fired", 68.9, 78, 72, null),
+	readiness: signal("clear", 57.4, 60, 52, null),
+	shortSleep: { verdict: "clear", shortestSleepS: 23400, nightsInWindow: 2 },
+};
+
+/** `GET /api/throttle/history` in the `red-day` scenario: the same days with today red. */
+export const throttleRedHistory: ThrottleDayDto[] = [...throttleHistory.slice(0, -1), throttleRedToday];

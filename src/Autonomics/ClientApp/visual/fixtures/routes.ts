@@ -1,6 +1,14 @@
-import { garminAuth, status, syncRuns } from "./shell";
+import { runComparisons, runComparisonsEmpty } from "./runs";
+import { bodyReadings } from "./body";
+import { hrZoneProfiles } from "./hrzones";
+import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
 import { settings } from "./settings";
-import { defaultRange, throttleHistory, throttleToday } from "./throttle";
+import { garminAuth, garminAuthExpired, status, syncRuns } from "./shell";
+import { strength, strengthEmpty } from "./strength";
+import { summary, summaryEmpty, weekly, weeklyEmpty } from "./summary";
+import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday } from "./throttle";
+import { wellnessResponse } from "./wellness";
+import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
 
 /** Where the SPA's API lives (`apiUrl` in `src/api/client.ts`). */
 export const API_PREFIX = "/autonomics/api/";
@@ -27,16 +35,31 @@ interface FixtureRoute {
 	path: string;
 	/** The exact query the SPA sends; any other query is unmapped. */
 	query: Query;
-	body: unknown;
+	/** The wire type of the answer (a key of `wireContract.json` `types`, `[]` for an array): `catalog.ts` checks it. */
+	dto: string;
+	/** The body in a scenario. */
+	body: (scenario: Scenario) => unknown;
 }
 
-const routes: readonly FixtureRoute[] = [
-	{ method: "GET", path: "status", query: {}, body: status },
-	{ method: "GET", path: "auth/garmin/status", query: {}, body: garminAuth },
-	{ method: "GET", path: "sync/runs", query: { limit: 1 }, body: syncRuns },
-	{ method: "GET", path: "settings", query: {}, body: settings },
-	{ method: "GET", path: "throttle", query: {}, body: throttleToday },
-	{ method: "GET", path: "throttle/history", query: { from: defaultRange.from, to: defaultRange.to }, body: throttleHistory },
+const range: Query = { from: defaultRange.from, to: defaultRange.to };
+const get = (path: string, query: Query, dto: string, body: FixtureRoute["body"]): FixtureRoute => ({ method: "GET", path, query, dto, body });
+
+/** Every GET the SPA sends, with its fixture per scenario. `empty` answers every range endpoint with its empty shape. */
+export const routes: readonly FixtureRoute[] = [
+	get("status", {}, "StatusResponse", () => status),
+	get("auth/garmin/status", {}, "GarminAuthStatusResponse", (scenario) => (scenario === "garmin-expired" ? garminAuthExpired : garminAuth)),
+	get("sync/runs", { limit: 1 }, "SyncRunDto[]", () => syncRuns),
+	get("settings", {}, "SettingsDto", () => settings),
+	get("settings/hr-zones", {}, "HrZoneProfileDto[]", () => hrZoneProfiles),
+	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "red-day" ? throttleRedToday : throttleToday)),
+	get("throttle/history", range, "ThrottleDayDto[]", (scenario) => (scenario === "empty" ? [] : scenario === "red-day" ? throttleRedHistory : throttleHistory)),
+	get("summary", range, "SummaryResponse", (scenario) => (scenario === "empty" ? summaryEmpty : summary)),
+	get("weekly", range, "WeeklyResponse", (scenario) => (scenario === "empty" ? weeklyEmpty : weekly)),
+	get("runs/comparisons", range, "RunComparisonsResponse", (scenario) => (scenario === "empty" ? runComparisonsEmpty : runComparisons)),
+	get("strength", range, "StrengthResponse", (scenario) => (scenario === "empty" ? strengthEmpty : strength)),
+	// One route per family: the `metrics` query is the family's own list, so a new family without a route is unmapped, never silently empty.
+	...wellnessFamilies.map((family) => get("wellness", { ...range, metrics: metricsOf(family).join(",") }, "WellnessResponse", (scenario) => wellnessResponse(metricsOf(family), scenario === "empty"))),
+	get("body", range, "BodyMeasurementDto[]", (scenario) => (scenario === "empty" ? [] : bodyReadings)),
 ];
 
 function sameQuery(search: URLSearchParams, expected: Query): boolean {
@@ -45,12 +68,12 @@ function sameQuery(search: URLSearchParams, expected: Query): boolean {
 }
 
 /** The fixture for `method url`; throws {@link UnmappedRequestError} (with the URL in its message) when there is none. */
-export function answerApi(method: string, url: URL): ApiAnswer {
+export function answerApi(method: string, url: URL, scenario: Scenario = "normal"): ApiAnswer {
 	const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
 	const route = path === null ? undefined : routes.find((candidate) => candidate.method === method && candidate.path === path && sameQuery(url.searchParams, candidate.query));
 	if (route === undefined) {
 		throw new UnmappedRequestError(method, url.toString());
 	}
 
-	return { status: 200, body: route.body };
+	return scenario === "api-error" && FAILING_PATHS.has(route.path) ? { status: 500, body: serverProblem } : { status: 200, body: route.body(scenario) };
 }
