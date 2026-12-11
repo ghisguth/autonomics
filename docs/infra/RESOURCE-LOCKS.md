@@ -14,6 +14,7 @@ API access.
 | `prod` | `make deploy-prod`, `make migrate-prod`, `make initialize-prod`, `make e2e-prod`, `make db-backup`, `make db-restore DUMP=…`, data targets against the production forward |
 | `dev-server` | `make dev-server` (held while it runs) |
 | `tests` | `make check-task` (one task gate at a time, so no two lanes run the suites together) |
+| `visual` | `make visual` and `make visual-accept` (one Playwright container and one `/tmp/autonomics/<checkout>/visual` at a time); the `visual` check of `make check-task` and `make check-batch` runs under it |
 
 Usage: `bash tools/resource-lock.sh <res> run <label> <cmd...>` (queue, run, release); for a multi-step hold
 `hold <slug> 2h`, `renew <slug>`, `release <slug>`; `make locks` shows holders, ages and queues. The lock root is

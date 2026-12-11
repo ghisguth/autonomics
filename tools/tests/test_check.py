@@ -611,6 +611,114 @@ ROUND_GO = """# M1.1 — falsifier
 """
 
 
+class VisualTest(RepoCase):
+    """The visual check: make visual (stubbed here, it needs docker) runs on an SPA change and in the batch."""
+
+    def run_visual(self, always=False, docker=0, visual=0, output=""):
+        """check_visual with run_cmd stubbed; returns (findings, the commands run)."""
+        calls = []
+        real = check.run_cmd
+
+        def fake(cmd, cwd, env=None, timeout=None):
+            if cmd[0] == "git":
+                return real(cmd, cwd, env, timeout)
+            calls.append(cmd)
+            code = docker if cmd[0] == "docker" else visual
+            return subprocess.CompletedProcess(cmd, code, output if cmd[0] != "docker" else "", "")
+
+        with mock.patch.object(check, "run_cmd", fake):
+            return check.check_visual(self.repo, self.base, always), calls
+
+    def test_skips_without_spa_change(self):
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a")
+        found, calls = self.run_visual()
+        self.assertEqual((names(found), calls), ([], []))
+        self.assertIn("skipped: no SPA change", found[0][4])
+
+    def test_runs_make_visual_under_the_visual_lock_on_an_spa_change(self):
+        self.write(check.CLIENT + "/src/a.tsx", "export {};\n")
+        self.commit("spa: a")
+        found, calls = self.run_visual()
+        self.assertEqual(names(found), [])
+        lock = ["bash", "tools/resource-lock.sh", "visual", "run", "make-visual"]
+        self.assertEqual(calls[-1], lock + ["make", "visual"])
+
+    def test_every_spa_input_triggers_it_and_other_client_files_do_not(self):
+        for path in ("src/x.ts", "visual/x.spec.ts", "visual/baselines/a/b.png", "index.html", "vite.config.ts",
+                     "package.json", "package-lock.json"):
+            self.assertTrue(check.visual_input(check.CLIENT + "/" + path), path)
+        for path in ("README.md", "node_modules/x.js", "eslint.config.js"):
+            self.assertFalse(check.visual_input(check.CLIENT + "/" + path), path)
+
+    def test_the_batch_always_runs_it(self):
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a")
+        found, calls = self.run_visual(always=True)
+        self.assertEqual((names(found), calls[-1][-2:]), ([], ["make", "visual"]))
+
+    def test_a_diff_names_the_shots_and_the_report(self):
+        self.write(check.CLIENT + "/src/a.tsx", "export {};\n")
+        self.commit("spa: a")
+        found, _ = self.run_visual(visual=1, output="  1) [mobile-light] > pages.spec.ts:9 > runs\n  2 failed\n")
+        text = " | ".join(f[4] for f in found)
+        self.assertEqual(names(found), ["visual", "visual"])
+        self.assertIn("visual/report/index.html", text)
+        self.assertIn("[mobile-light] > pages.spec.ts:9 > runs", text)
+
+    def test_docker_down_fails_and_never_skips(self):
+        self.write(check.CLIENT + "/src/a.tsx", "export {};\n")
+        self.commit("spa: a")
+        found, calls = self.run_visual(docker=1)
+        self.assertIn("start Rancher Desktop", found[0][4])
+        self.assertEqual(names(found), ["visual"])
+        self.assertEqual(len(calls), 1)
+
+
+class VisualBaselinesTest(CtxCase):
+    PNG = check.CLIENT + "/visual/baselines/pages.spec.ts/runs-mobile-light.png"
+
+    def setUp(self):
+        super().setUp()
+        self.write("docs/features/registry.yaml", REGISTRY)
+
+    def report(self, section):
+        self.write("docs/features/reports/M1.4.md", "# M1.4 — GO\n\n## Proof\nx\n" + section)
+
+    def test_no_baseline_change_needs_no_section(self):
+        self.report("")
+        self.assertEqual(check.check_visual_baselines(self.ctx()), [])
+
+    def test_unlisted_png_fails(self):
+        self.write(self.PNG, "png")
+        self.report("\n## Visual baselines\n- `other-desktop-light.png`: nav\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertEqual([(f[0], f[2]) for f in found if f[1] == "FAIL"], [("visual-baselines", self.PNG),
+                                                                          ("visual-baselines", "")])
+
+    def test_listed_but_unchanged_png_fails(self):
+        self.report("\n## Visual baselines\n- `runs-mobile-light.png`: nav wraps\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn("did not change", found[0][4])
+
+    def test_listed_png_passes(self):
+        self.write(self.PNG, "png")
+        self.report("\n## Visual baselines\n- `runs-mobile-light.png`: nav wraps under the tabs at 375 px (M1.28)\n")
+        self.assertEqual(check.check_visual_baselines(self.ctx()), [])
+
+    def test_without_a_report_it_is_only_a_note(self):
+        self.write(self.PNG, "png")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertEqual((names(found), names(found, "INFO")), ([], ["visual-baselines"]))
+
+    def test_a_deleted_baseline_counts_as_changed(self):
+        self.write(self.PNG, "png")
+        base = self.commit("tests: baseline")
+        sh(self.repo, "rm", "-q", self.PNG)
+        found = check.baseline_findings(self.repo, base, [""])
+        self.assertEqual([f[2] for f in found], [self.PNG])
+
+
 class FalsifierTest(RepoCase):
     def setUp(self):
         super().setUp()
@@ -730,6 +838,18 @@ class ReportTest(FalsifierTest):
         messages = " ".join(f[4] for f in check.check_report(self.repo, ["M1.1"]))
         self.assertIn("changed since the falsifier stamp", messages)
         self.assertIn("check-task.pass", messages)
+
+    def test_unlisted_baseline_png_fails_the_report(self):
+        self.ready()
+        png = check.CLIENT + "/visual/baselines/pages.spec.ts/runs-mobile-light.png"
+        self.write(png, "png")
+        sha = self.commit("tests: accept visual baselines for nav")
+        check.write_arg(self.repo, "check-task.pass", sha)
+        self.write("docs/features/reports/M1.1.md", self.read("docs/features/reports/M1.1.md").replace(
+            self.head()[:8], sha[:8]) + "\n## Visual baselines\n- `gone-desktop-dark.png`: x\n")
+        messages = " ".join(f[4] for f in check.check_report(self.repo, ["M1.1"]))
+        self.assertIn("does not list it", messages)
+        self.assertIn("did not change", messages)
 
     def test_missing_head_sha_fails(self):
         self.ready()

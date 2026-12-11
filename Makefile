@@ -98,11 +98,11 @@ test-client: ## SPA tests (vitest)
 
 visual: ## Visual regression: render the SPA in the pinned Playwright container against fixtures and compare with the baselines
 ##  ONLY=<grep>  runs only the matching shots   (docs/features/visual-testing.md)
-	@ONLY='$(ONLY)' bash $(CLIENT)/visual/run.sh compare
+	@ONLY='$(ONLY)' $(LOCK) visual run $@ bash $(CLIENT)/visual/run.sh compare
 
 visual-accept: ## Take the new screenshots as the baselines, delete orphans (not with ONLY) and list every change
 ##  ONLY=<grep>  updates only the matching shots and never prunes
-	@ONLY='$(ONLY)' bash $(CLIENT)/visual/run.sh accept
+	@ONLY='$(ONLY)' $(LOCK) visual run $@ bash $(CLIENT)/visual/run.sh accept
 
 visual-report: ## Open the HTML report of the last make visual run
 	@bash $(CLIENT)/visual/run.sh report

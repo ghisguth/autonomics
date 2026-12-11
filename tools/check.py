@@ -56,6 +56,9 @@ SOLUTION = "Autonomics.slnx"
 PACKAGES = "Directory.Packages.props"
 CLIENT = "src/Autonomics/ClientApp"
 SMOKE_URL = "https://localhost/autonomics"
+BASELINES = CLIENT + "/visual/baselines/"
+VISUAL_SECTION = re.compile(r"^## Visual baselines[ \t]*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+PNG_NAME = re.compile(r"[\w./@+-]+\.png")
 INERT_DIRS = ("docs/features/briefs/", "docs/features/reports/", "docs/features/runs/", "docs/features/batches/")
 TASK_MARKERS = ("falsifier-go", "check-task.pass")  # what the previous task left in the arg folder
 HARNESS_DIRS = (".claude/", ".agents/", ".omp/")
@@ -1638,6 +1641,99 @@ def check_spa(ctx):
     return found
 
 
+def changed_paths(repo, base):
+    """Every path that differs from base in the working tree (deleted ones included) or is untracked."""
+    names = git(repo, "diff", "--name-only", base).stdout.splitlines()
+    names += git(repo, "ls-files", "--others", "--exclude-standard").stdout.splitlines()
+    return sorted(set(names))
+
+
+def visual_input(path):
+    """True for a path whose change can move a pixel of the SPA: sources, the visual harness, the page, the build."""
+    return (path.startswith((CLIENT + "/src/", CLIENT + "/visual/"))
+            or path in (CLIENT + "/index.html", CLIENT + "/vite.config.ts")
+            or re.fullmatch(re.escape(CLIENT) + r"/package[^/]*\.json", path) is not None)
+
+
+def docker_findings(repo):
+    """A FAIL naming Rancher Desktop when docker is missing or stopped; [] when it answers."""
+    try:
+        proc = run_cmd(["docker", "info"], repo, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        proc = None
+    if proc is not None and proc.returncode == 0:
+        return []
+    return [fail("visual", "", 0, "docker is not running: start Rancher Desktop (make visual renders in a container)")]
+
+
+def shot_lines(output):
+    """The failing-test lines of a Playwright list reporter ('1) [project] > file > shot')."""
+    return [line.strip() for line in output.splitlines() if re.match(r"\s*\d+\) ", line)]
+
+
+def check_visual(repo, base, always=False):
+    """make visual under the visual lock when the SPA or its baselines changed since base (always: the batch gate).
+    Never make visual-accept: a gate compares, it does not take new baselines."""
+    if not always and not any(visual_input(p) for p in changed_paths(repo, base)):
+        return [info("visual", "skipped: no SPA change since BASE")]
+    problem = docker_findings(repo)
+    if problem:
+        return problem
+    started = time.monotonic()
+    proc = run_cmd(["bash", "tools/resource-lock.sh", "visual", "run", "make-visual", "make", "visual"], repo,
+                   env=dict(os.environ, NO_COLOR="1"))
+    seconds = time.monotonic() - started
+    if proc.returncode == 0:
+        return [info("visual", "make visual: every shot matches its baseline (%d s)" % seconds)]
+    report = os.path.join(work_dir(repo, "visual"), "report", "index.html")
+    output = proc.stdout + proc.stderr
+    return [fail("visual", "", 0, "make visual exited %d: the SPA differs from its baselines (report: %s, make "
+                                  "visual-report opens it; an intended change is make visual-accept in its own commit)"
+                 % (proc.returncode, report))] + \
+        [fail("visual", "", 0, line) for line in (shot_lines(output)[:20] or output_tail(output, 10))]
+
+
+def listed_baselines(report_text):
+    """The PNG names the '## Visual baselines' section of a report lists."""
+    found = VISUAL_SECTION.search(report_text)
+    return PNG_NAME.findall(found.group(1)) if found else []
+
+
+def baseline_findings(repo, base, reports):
+    """Findings for the changed baseline PNGs against the PNGs the given reports list under '## Visual baselines'."""
+    changed = [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")]
+    listed = sorted({name for text in reports for name in listed_baselines(text)})
+    found = [fail("visual-baselines", p, 0, "changed since BASE but the report's '## Visual baselines' section does "
+                                           "not list it with a reason")
+             for p in changed if not any(p == name or p.endswith("/" + name) for name in listed)]
+    return found + [fail("visual-baselines", "", 0, "the report lists %s under '## Visual baselines', but it did not "
+                                                    "change since BASE" % name)
+                    for name in listed if not any(p == name or p.endswith("/" + name) for p in changed)]
+
+
+def started_task_ids(repo):
+    """The task this tree works on: the lane branch's id, else every in-progress task of the registry."""
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip()
+    if re.fullmatch(r"lane/" + TASK_ID, branch):
+        return [branch[len("lane/"):]]
+    registry = load_registry(repo) or {}
+    return [t.get("id") for t in registry.get("tasks") or [] if t.get("status") == "in-progress"]
+
+
+def check_visual_baselines(ctx):
+    """Changed baselines are listed with a reason in the task report; INFO while no report exists yet (make end-task
+    runs the same rule through check_report)."""
+    root = workflow_root(ctx.repo)
+    reports = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in started_task_ids(ctx.repo)]
+    reports = [text for text in reports if text.strip()]
+    if reports:
+        return baseline_findings(ctx.repo, ctx.base, reports)
+    if any(p.startswith(BASELINES) and p.endswith(".png") for p in changed_paths(ctx.repo, ctx.base)):
+        return [info("visual-baselines", "baselines changed and the task has no report yet: it must list them under "
+                                         "'## Visual baselines' (make end-task checks)")]
+    return []
+
+
 QUICK_CHECKS = (
     (("ruff",), check_ruff_repo, "ruff check ."),
     (("ruff-strict",), check_ruff_strict, "ruff check --config tools/ruff-strict.toml on the changed .py files"),
@@ -1660,6 +1756,7 @@ QUICK_CHECKS = (
     (("cs-suppressions",), check_cs_suppressions,
      "scanning added C# and .editorconfig changes for analyzer suppressions"),
     (("spa-types", "spa-lint", "spa-format"), check_spa, "npm run typecheck, lint and ispretty in ClientApp"),
+    (("visual-baselines",), check_visual_baselines, "changed baseline PNGs against the report's Visual baselines"),
 )
 
 
@@ -1866,8 +1963,9 @@ def check_tests_changed(ctx, level):
         [fail("tests-changed", "", 0, message)]
 
 
-def run_task(report, repo, base):
-    """The task level; returns the Ctx, or None when quick is red."""
+def run_task(report, repo, base, visual_always=False):
+    """The task level; returns the Ctx, or None when quick is red. make visual runs when the SPA changed (always in
+    the batch)."""
     ctx = run_quick(report, repo, base)
     if report.failures():
         return None
@@ -1881,6 +1979,8 @@ def run_task(report, repo, base):
     report.run(["tests-py"], check_python_suite, repo, ctx.python, doing="python -m unittest discover -s tools/tests")
     report.run(["tests-client"], check_command, "tests-client", ["npm", "test"], os.path.join(repo, CLIENT),
                r"^\s*(Tests|Test Files)\s", doing="vitest run")
+    report.run(["visual"], check_visual, repo, base, visual_always,
+               doing="make visual against the baselines (only when the SPA changed)")
     report.run(["tree-unchanged"], snapshot_findings, "tree-unchanged", before, tree_snapshot(repo), "the tests",
                doing="git status and file hashes against the start of the tests")
     report.run(["tests-fail-at-base"], lambda: check_tests_fail_at_base(ctx) + check_cs_fail_at_base(level),
@@ -1957,7 +2057,7 @@ def check_smoke(repo):
 
 def run_batch(report, repo, base):
     """The batch level: task from the batch base, then the local deploy and the smoke requests."""
-    if run_task(report, repo, base) is None or report.failures():
+    if run_task(report, repo, base, visual_always=True) is None or report.failures():
         return
     report.run(["deploy"], check_deploy, repo, doing="make deploy to Rancher Desktop (about 10 minutes)")
     if not report.failures():
@@ -2128,7 +2228,8 @@ def check_report(repo, ids):
         shas = re.findall(r"\b[0-9a-f]{7,40}\b", body)
         if not any(head.startswith(s) for s in shas):
             found.append(fail("report", path, 0, "the report does not contain HEAD's sha (%s)" % head[:8]))
-    return found
+    bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
+    return found + baseline_findings(repo, resolve_base(repo)[0], bodies)
 
 
 def check_deploy_gate(repo, why):

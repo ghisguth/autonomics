@@ -14,7 +14,7 @@
 #                                                           holder dies, so prefer `hold`.
 #        resource-lock.sh <resource> status                 holder, mode, age, alive/DEAD, OVERDUE, waiters, busy markers
 #        resource-lock.sh status                            the same for every resource
-# Resources: prod local-cluster dev-server tests (anything else: usage, exit 2).
+# Resources: prod local-cluster dev-server tests visual (anything else: usage, exit 2).
 #
 # Env: LOCK_ROOT (default /tmp/autonomics-locks; one directory per resource), LOCK_POLL seconds between checks (60), LOCK_STALE seconds
 # after which an untouched queue entry is a dead waiter (300), LOCK_SLUG overrides the slug of `run` (default <checkout>:<label>).
@@ -23,7 +23,7 @@
 # Busy markers: while $LOCK_ROOT/<resource>/busy.<name> exists, no waiter takes the lock.
 set -u
 
-RESOURCES="prod local-cluster dev-server tests"
+RESOURCES="prod local-cluster dev-server tests visual"
 ROOT=${LOCK_ROOT:-/tmp/autonomics-locks}
 POLL=${LOCK_POLL:-60}
 STALE=${LOCK_STALE:-300}
