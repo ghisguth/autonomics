@@ -119,3 +119,53 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     orchestrator never forces on its own judgment. `make order` and `make next` keep planning without force. No
     `make start-task` pass-through yet: the `Makefile` is shared and a lane was open on it. Rule retired: "a clashing
     unit waits for a free lane". Now impossible: a forced start that leaves no record or skips land's guards.
+
+## Four workflow fixes from B003/B004 (2026-12-11, arg-process)
+Not a cool-down case: the failures came from B003/B004 sessions, three were filed rows (M3.19, M3.20, M3.21), and the
+user asked for the design and the change. The user approved the plan with four amendments, which win where they
+differ from the first draft.
+
+31. **`tests-fail-at-base` does not judge a test-only change, and counts waivers apart** (M3.19). The gate copies the
+    changed `tools/tests/*.py` into a BASE worktree. When every changed path is a test path (`is_test_path`) or a
+    workflow file, BASE with those copies is HEAD, so every new test passes there and the check was red by
+    construction: M3.18 needed a `# passes-at-base:` waiver after three `make check-task` runs. Such a change is now an
+    INFO naming the falsifier's experiment as the evidence (the stamp already requires an `**Experiment:**` line). An
+    edited or strengthened existing test (the M3.13 shape) stays unjudged for the same reason: red at BASE only means
+    something when BASE lacks a production fix. The INFO now reads "N fail at BASE, M waived". M3.1's C# check
+    follows the same rule. `ClientApp/visual/` specs and fixtures are not `is_test_path`, so a test-only visual fix
+    takes the normal BASE-worktree path. Rule retired: none (the `arg-implement` and `python-tools` exception lines
+    name the test-only case). Now impossible: a test-only fix that needs a waiver or an extra gate run to pass a check
+    that could never pass.
+32. **`tools/check.py verdict --task <ID>`: the falsifier lints its own file; the stamp refuses a broken one** (M3.20).
+    Three falsifier files in B003 split a code span across lines, were stamped, and `make end-task` refused them; the
+    orchestrator re-wrapped them by hand inside done commits. `verdict` is read-only: the newest round's verdict lines
+    plus the Markdown and personal-data rules `make end-task` applies to the whole file, read from the main worktree
+    (also from a lane). The falsifier runs it before answering; `stamp` runs the same function and refuses until it is
+    clean, and the implementer then resumes the falsifier (it never edits the verdict). Rule retired: the
+    `arg-falsify` prose "stamp reads these lines literally: keep the bold labels exactly as above". Now impossible: a
+    stamped task whose `falsifier.md` then fails `make end-task`.
+33. **Visual baselines are a soft lane overlap; `make land` settles them** (M3.21). Every SPA brief names
+    `visual/baselines/`, so `start` refused a second SPA lane and M4.20–M4.29 ran one at a time at `caps.lanes` 3.
+    `is_soft` now covers baselines, so the overlap is a note. At land: a rebase conflict only on baseline PNGs takes
+    main's version and is a `NEW ROUND` (`make visual-accept` in the lane, commit, a falsifier round); a mixed conflict
+    aborts as before. The main guard for a stale baseline that does not conflict: when main's new commits and the lane
+    both touch the SPA (`visual_input`), `make visual` runs in the lane during the land (under the `visual` lock while
+    the registry lock is held); red is a `NEW ROUND`, docker down a refusal. `make visual` in `make check-task` on main
+    stays the backstop. Main's baseline changes no longer count as code inside a lane's Scope. Rule retired: "a
+    clashing unit waits for a free lane" for baselines. Now impossible: two SPA tasks with disjoint sources forced to
+    run one at a time, or a binary PNG conflict that stops a lane for the user.
+34. **`tools/arg.py relane <ID> --why '…'` restarts a refused lane; land checks workflow files on the net diff**.
+    `make land` refused M3.23 because one lane commit added its report and a later one removed it; the conflict
+    refusal told the implementer to rebase by hand, which AGENTS.md forbids; `start` takes only a ready task, `unblock`
+    resumes the old lane, and `fail` and `cancel` are final. The way out was cancel, a new row (M3.24), a copied brief,
+    a cherry-pick and the user's `git branch -D`. Now land looks at `git diff base HEAD` for workflow files, and
+    `relane` (in-progress units only: a blocked one is unblocked first, which passes the lane cap; never a landed unit
+    or a dirty lane) keeps `lane/<ID>` as `lane-old/<ID>-<n>` (never deleted), makes a fresh lane at main's HEAD with a
+    new BASE and no stamp, notes it on the task (`task(<ID>): relaned`) and lists the old commits to cherry-pick. The
+    falsifier file and the rejection counts carry on. The orchestrator relanes once on a conflict or committed
+    workflow files; a second refusal goes to the user. Rule retired: "exit 1: stop that lane and ask" for those two
+    causes. Now impossible: a refused lane that can be recovered only by cancelling its row and deleting a branch.
+
+B004's M3.19, M3.20 and M3.21 are cancelled with a pointer to these commits (the work was not run through
+start-task, a falsifier and check-task); the orchestrator then closes B004 as usual: `make check-batch`, `arg-review`,
+`make end-batch`.

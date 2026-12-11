@@ -58,15 +58,19 @@ lowering it below the units in progress is refused. Above `1`:
   progress (or names a manifest); the orchestrator then tries the next ready unit and retries the refused one when a
   lane frees. On the user's word that the two cannot interfere, `tools/arg.py start <ID> --force '<why, whose word>'`
   starts it beside them anyway, a shared file or a real path overlap alike (decision 30). Still refused: no Scope, a
-  manifest, a dependency, the cap, a blank reason. The reason is printed, noted on the task in the `started` commit
+  manifest, a dependency, the cap, a blank reason. `docs/architecture/*.md` and `visual/baselines/` are soft: an
+  overlap there is only a note (decision 33). The reason is printed, noted on the task in the `started` commit
   and logged to `runs/<ID>/lanes.log`. `make land` decides as always: the second to land gets a `NEW ROUND` (or
   exit `1` on a conflict).
 - The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
   `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there.
 - Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
   re-stamps (patch-id unchanged, nothing new in the Scope) or exits `3` with `NEW ROUND` (one more falsifier round in
-  the lane, then land again); exit `1` (a conflict, a dirty tree, workflow files committed in the lane) stops that lane
-  for the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`:
+  the lane, then land again). Baselines (decision 33): a conflict only on baseline PNGs takes main's and is a
+  `NEW ROUND` (`make visual-accept` in the lane); when main's new commits and the lane both touch the SPA, `make visual`
+  runs in the lane during the land (holding the registry lock), and red is a `NEW ROUND`. Exit `1` (any other conflict,
+  a dirty tree, workflow files on the lane's net diff, docker down) stops the land; after a conflict or workflow files
+  the orchestrator runs `tools/arg.py relane <ID> --why '…'` once (decision 34), a second refusal goes to the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`:
   `make check-task` (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red
   `make check-task` is fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings
   go to `runs/<ID>/lanes.log`.
@@ -88,6 +92,7 @@ The B002 pilot rule is retired (decision 29).
 | `make start-batch [IDS=M1.1,M1.2]` | open a batch (from the approved review proposal, or the given ids) |
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
 | `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
+| `.venv/bin/python tools/arg.py relane ID --why …` | a fresh lane at main's HEAD for a refused unit; the old branch stays as `lane-old/<ID>-<n>` |
 | `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates |
 | `make visual` / `make visual-accept` | visual baselines: run by `check-task` when the SPA changed and always by `check-batch` (the `visual` lock); an intended change is accepted in its own commit and listed under `## Visual baselines` in the report (`docs/features/visual-testing.md`) |

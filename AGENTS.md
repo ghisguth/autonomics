@@ -105,8 +105,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
   implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back
   `READY-TO-LAND <ID> <sha>`. Main alone writes the registry and, one unit at a time, runs `make land` (exit 3
-  `NEW ROUND`: one more falsifier round in the lane; exit 1: stop that lane and ask), `make check-task` and
-  `make end-task`. Scratch worktrees are per task (`worktrees/falsify-<ID>`). Runbook: `docs/features/README.md` §3.
+  `NEW ROUND`: one more falsifier round in the lane; exit 1: `tools/arg.py relane` once, then ask), `make check-task`
+  and `make end-task`. Scratch worktrees are per task (`worktrees/falsify-<ID>`). Runbook: `docs/features/README.md` §3.
 - **Tiers**: T0 prose docs/comments only (no code, nothing under `.agents/ .claude/ .omp/`, no config): no falsifier.
   T1 small fix or small mechanical harness edit: falsifier TASK pass. T2 spec items, workflow or invariant changes,
   multi-file logic: CODE + TASK passes. The tier is checked by the gates, never taken lower than given.
@@ -115,9 +115,10 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   new round. Re-checks resume the same falsifier (its verdict file `docs/features/runs/<ID>/falsifier.md` keeps every
   round), never a cold one. The stamp reads only the newest `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a
   fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line, never its sha: stamp only a fresh
-  round that names HEAD, so after a fix or a `NEW ROUND` an old GO is never stamped again.
+  round that names HEAD, so after a fix or a `NEW ROUND` an old GO is never stamped again. The falsifier runs
+  `tools/check.py verdict --task <ID>` before answering; the stamp refuses a file it fails.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
-  `cancel`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
+  `cancel`, `relane`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
   `batch-move`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. The
   user's word on scope is the approval: carry it out with these commands. A dependency that is done or cancelled no
   longer holds a task back.

@@ -125,10 +125,13 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    `git -C <lane> status --porcelain` is empty and `git -C <lane> rev-parse HEAD` is that sha. Then on main
    `make land ID=<ID>` (its waits, NEW ROUNDs and landings go to `$R/lanes.log`):
    - exit `3`, `NEW ROUND: <reason>`: resume that implementer (in `LANE`) with the line, for one falsifier re-check
-     round and a stamp; its next `READY-TO-LAND` joins the back of the queue.
-   - exit `1`, refused (rebase conflict, aborted; a dirty tree; workflow files committed in the lane; no stamp): stop
-     that lane, leave it in progress and give the user the refusal verbatim. Never resolve, rebase or edit by hand.
-     The other lanes go on.
+     round and a stamp (a baseline conflict or a red `make visual`: `make visual-accept` in the lane first, if the
+     change is intended); its next `READY-TO-LAND` joins the back of the queue.
+   - exit `1` on a rebase conflict or workflow files in the lane: `tools/arg.py relane <ID> --why '<the refusal>'`
+     (the old branch stays as `lane-old/<ID>-<n>`), then resume the implementer in the fresh `LANE` to cherry-pick
+     what still applies from it and run a new falsifier round. A second such refusal of the same unit: stop that
+     lane, leave it in progress and give the user the refusal verbatim. Any other exit `1` (a dirty tree, no stamp,
+     docker down): fix the cause and land again. Never resolve, rebase or edit by hand. The other lanes go on.
    - exit `0`: `make check-task >"$R/check-task.log" 2>&1` on main (queued on the `tests` lock; background, never
      polled). Red: resume the implementer **in `<repo>` (main), not `LANE`**, with the failure; the unit keeps the
      landing. Its fix commit moves HEAD past `falsifier-go`, so it runs a falsifier re-check round and
