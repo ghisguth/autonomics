@@ -856,7 +856,9 @@ tasks:
     2026-12-10 (external batch review): M2.11 now waits for M2.22 and M2.23 so the live week runs on the open-time cool-down
     fix. Day 0 therefore deploys (HEAD has code after M0.11): make check-batch, then the user runs make db-backup and
     make deploy-prod. Before any local baseline or make parity, run make mock-clean (check-batch''s sync-e2e leaves source=''mock''
-    rows locally). [2026-12-10 blocked] observing the live week until day 9'
+    rows locally). [2026-12-10 blocked] observing the live week until day 9 [2026-12-10 note] Production build changed
+    on 2026-12-10 from de7b6414 to b879fc66, followed by a full reprocess; the live week spans both builds (sync code
+    unchanged, projector changed).'
   startedAt: 2026-12-10T14:55-08:00
   brief: docs/features/briefs/M2.11.md
 - id: M3.1
