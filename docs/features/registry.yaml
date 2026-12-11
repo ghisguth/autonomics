@@ -1808,7 +1808,7 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T18:33-08:00
   brief: docs/features/briefs/M3.6.md
-  rejections: {work: 1}
+  rejections: {work: 2}
 - id: M3.7
   milestone: M3
   title: 'Visual baselines V2: typed fixtures for every page and scenario, all 7 routes x desktop/mobile x light/dark'
