@@ -436,5 +436,195 @@ class SyncE2EScriptTests(unittest.TestCase):
         self.assertEqual(1, len(reset_calls), calls)
 
 
+class PgRestoreScriptTests(unittest.TestCase):
+    """deploy/scripts/pg-restore.sh: an unlistable or empty dump is refused before anything is dropped."""
+
+    SCRIPT = os.path.join(ROOT, "deploy", "scripts", "pg-restore.sh")
+    GOOD_TOC = ";\n; Archive created at 2026-12-09\n217; 1259 16401 TABLE public activities owner\n218; 1259 16402 TABLE public days owner\n"
+    HEADER_ONLY = ";\n; Archive created at 2026-12-09\n;     dbname: autonomics\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        self.backups = os.path.join(self.tmp.name, "backups")
+        os.makedirs(self.bin)
+        os.makedirs(self.backups)
+        with open(os.path.join(self.backups, "x.dump"), "w", encoding="utf-8") as handle:
+            handle.write("not empty")
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        with open(self.SCRIPT, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("/backups", text)
+        self.script = os.path.join(self.tmp.name, "pg-restore.sh")
+        with open(self.script, "w", encoding="utf-8") as handle:
+            handle.write(text.replace("/backups", self.backups))
+        self._stub("pg_restore", f'echo "pg_restore $*" >> "{self.calls}"\n'
+                   'case "$*" in *--list*) if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi;'
+                   ' printf %s "$FIXTURE_TOC";; esac\n')
+        self._stub("psql", f'echo "psql $*" >> "{self.calls}"\n')
+
+    def _stub(self, name, body):
+        path = os.path.join(self.bin, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(path, 0o755)
+
+    def _run(self, toc, list_rc="0"):
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], FIXTURE_TOC=toc, LIST_RC=list_rc)
+        result = subprocess.run(["bash", self.script, "x.dump", "scratch-db", "0"], env=env, capture_output=True, text=True, check=False)
+        calls = []
+        if os.path.exists(self.calls):
+            with open(self.calls, encoding="utf-8") as handle:
+                calls = handle.read().splitlines()
+        return result, calls
+
+    def _assert_refused_untouched(self, result, calls):
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("nothing was dropped", result.stderr)
+        self.assertTrue(any("--list" in call for call in calls), calls)
+        self.assertEqual([], [call for call in calls if call.startswith("psql")], calls)
+
+    def test_unreadable_dump_is_refused_before_any_psql(self):
+        result, calls = self._run("", list_rc="1")
+        self._assert_refused_untouched(result, calls)
+
+    def test_header_only_toc_is_refused_before_any_psql(self):
+        result, calls = self._run(self.HEADER_ONLY)
+        self._assert_refused_untouched(result, calls)
+
+    # passes-at-base: the guard for the unchanged happy path (list, drop, create, restore)
+    def test_good_toc_lists_then_drops_creates_and_restores(self):
+        result, calls = self._run(self.GOOD_TOC)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        positions = [next(i for i, call in enumerate(calls) if marker in call)
+                     for marker in ("--list", "DROP DATABASE", "CREATE DATABASE", "--no-owner")]
+        self.assertEqual(positions, sorted(positions), calls)
+        self.assertIn("--dbname=scratch-db", calls[positions[-1]])
+
+    def test_entry_count_ignores_comment_lines(self):
+        result, _ = self._run(self.GOOD_TOC)
+        self.assertIn("table of contents entries: 2\n", result.stdout)
+
+
+class DbRestoreScriptTests(unittest.TestCase):
+    """deploy/scripts/db-restore.sh: locked, guarded and fail-fast, and a live restore stops the app around it."""
+
+    SCRIPT = os.path.join(ROOT, "deploy", "scripts", "db-restore.sh")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        body = (
+            f'echo "${{AUT_LOCK_prod:-}}|$*" >> "{self.calls}"\n'
+            'case "$*" in\n'
+            '*" get jobs "*) printf %s "${FIXTURE_JOBS:-}";;\n'
+            '*" get pods "*) printf %s "${PODS_LEFT:-}";;\n'
+            '*" run "*) exit "${RUN_RC:-0}";;\n'
+            '*"wait --for=condition=ready"*) exit "${WAIT_RC:-0}";;\n'
+            '*"wait --for=delete"*) exit "${DELETE_WAIT_RC:-0}";;\n'
+            '*" exec -i "*) cat > /dev/null; exit "${EXEC_RC:-0}";;\n'
+            'esac\n'
+        )
+        path = os.path.join(self.bin, "kubectl")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(path, 0o755)
+
+    def _run(self, dump="", target="autonomics-restore-check", live="0", **extra):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_")}
+        env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], LOCK_ROOT=os.path.join(self.tmp.name, "locks"),
+                   KUBECONFIG=os.path.join(self.tmp.name, "missing-kubeconfig"), DUMP=dump, TARGET_DB=target,
+                   ALLOW_LIVE_RESTORE=live, RESTORE_OVERRIDES="{}")
+        env.update(extra)
+        result = subprocess.run(["bash", self.SCRIPT, "ctx"], env=env, capture_output=True, text=True, check=False)
+        calls = []
+        if os.path.exists(self.calls):
+            with open(self.calls, encoding="utf-8") as handle:
+                calls = handle.read().splitlines()
+        return result, calls
+
+    @staticmethod
+    def _index(calls, *needles):
+        return next(i for i, call in enumerate(calls) if all(needle in call for needle in needles))
+
+    @staticmethod
+    def _manifest_replicas():
+        path = os.path.join(MANIFESTS, "autonomics", "deployment-prod.yaml")
+        with open(path, encoding="utf-8") as handle:
+            return next(d for d in yaml.safe_load_all(handle) if d and d.get("kind") == "Deployment")["spec"]["replicas"]
+
+    def test_listing_is_unlocked_unguarded_and_never_scales(self):
+        result, calls = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any("ls -lht /backups" in call for call in calls), calls)
+        self.assertFalse(any(" get jobs" in call or " scale " in call for call in calls), calls)
+        self.assertTrue(all(call.startswith("|") for call in calls), calls)
+
+    def test_restore_holds_the_prod_lock_and_checks_the_guard_before_the_pod(self):
+        result, calls = self._run(dump="x.dump")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(calls and all(not call.startswith("|") for call in calls), calls)
+        self.assertLess(self._index(calls, " get jobs"), self._index(calls, " run "))
+
+    def test_active_backup_job_refuses_before_any_pod(self):
+        result, calls = self._run(dump="x.dump", FIXTURE_JOBS="postgres-backup-29123 1\n")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertFalse(any(" run " in call for call in calls), calls)
+
+    def test_a_failing_step_ends_the_run_before_the_exec(self):
+        for name in ("RUN_RC", "WAIT_RC"):
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                result, calls = self._run(dump="x.dump", **{name: "1"})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any(" exec " in call for call in calls), calls)
+
+    def test_scratch_target_never_scales_even_with_allow_live(self):
+        result, calls = self._run(dump="x.dump", live="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any(" scale " in call for call in calls), calls)
+
+    def _assert_live_sequence(self, target):
+        replicas = self._manifest_replicas()
+        result, calls = self._run(dump="x.dump", target=target, live="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        order = [self._index(calls, "scale", "--replicas=0"), self._index(calls, "wait --for=delete"),
+                 self._index(calls, "exec -i"), self._index(calls, "scale", f"--replicas={replicas}"),
+                 self._index(calls, "rollout status"), self._index(calls, "delete pod")]
+        self.assertEqual(order, sorted(order), calls)
+
+    def test_live_autonomics_restore_stops_the_app_and_starts_it_again(self):
+        self._assert_live_sequence("autonomics")
+
+    def test_live_blobs_restore_stops_the_app_too(self):
+        self._assert_live_sequence("autonomics-blobs")
+
+    def test_failed_live_exec_still_starts_the_app_again(self):
+        result, calls = self._run(dump="x.dump", target="autonomics", live="1", EXEC_RC="1")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertGreater(self._index(calls, "scale", "--replicas=1"), self._index(calls, "exec -i"))
+        self.assertGreater(self._index(calls, "rollout status"), self._index(calls, "exec -i"))
+
+    def test_app_pods_that_do_not_go_away_fail_before_the_exec_and_scale_back_up(self):
+        result, calls = self._run(dump="x.dump", target="autonomics", live="1", DELETE_WAIT_RC="1",
+                                  PODS_LEFT="pod/autonomics-1\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any("exec -i" in call for call in calls), calls)
+        self.assertTrue(any("scale" in call and "--replicas=1" in call for call in calls), calls)
+
+    def test_make_db_restore_is_one_call_to_the_script(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        recipe = text.split("\ndb-restore:")[1].split("\n\n")[0]
+        self.assertIn("bash deploy/scripts/db-restore.sh $(CTX_PROD)", recipe)
+        self.assertIn("RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)'", recipe)
+        self.assertNotIn("kubectl", recipe)
+
+
 if __name__ == "__main__":
     unittest.main()
