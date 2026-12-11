@@ -9,8 +9,20 @@ import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
 import { answerApi, API_PREFIX, routes, UnmappedRequestError } from "./routes";
 import { FAILING_PATHS, SCENARIOS, type Scenario } from "./scenarios";
-import { defaultRange, isRed } from "./throttle";
+import { defaultRange } from "./throttle";
 import { wellnessDays } from "./wellness";
+
+/** The Readiness Throttle rule of docs/architecture/ANALYTICS.md written out: HRV, sleep and readiness, "F" fired and "-" not fired, to the condition. Short sleep never votes. */
+const RULE: Record<string, "red" | "green"> = {
+	"---": "green",
+	"--F": "green",
+	"-F-": "green",
+	"-FF": "red",
+	"F--": "red",
+	"F-F": "red",
+	"FF-": "red",
+	FFF: "red",
+};
 
 const types: Record<string, Record<string, string>> = wireContract.types;
 const enums: Record<string, string[]> = wireContract.enums;
@@ -161,7 +173,7 @@ describe("scenarios", () => {
 			const answers = [ask("throttle", scenario), ask(`throttle/history?${rangeQuery}`, scenario)].filter((answer) => answer.status === 200);
 			const days = answers.flatMap((answer) => (Array.isArray(answer.body) ? answer.body : [answer.body])) as ThrottleDayDto[];
 			for (const day of days.filter((candidate) => candidate.condition !== "unknown")) {
-				expect(day.condition, `${scenario} ${day.date}`).toBe(isRed(day.hrv, day.sleep, day.readiness) ? "red" : "green");
+				expect(day.condition, `${scenario} ${day.date}`).toBe(RULE[[day.hrv, day.sleep, day.readiness].map((signal) => (signal.verdict === "fired" ? "F" : "-")).join("")]);
 			}
 		}
 	});
