@@ -3554,3 +3554,14 @@ tasks:
   notes: B004 review, from the M4.30 report (Found, not fixed). src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.tsx:231
     calls formatDecimal(value) with the default 1 decimal, while ChartTooltip now uses decimalsOf(unit) (51ee9a2) and
     the reference list at :203-204 already does. Expect WellnessView/TimeSeriesChart test text churn (55.0 ms -> 55 ms).
+- id: M3.27
+  milestone: M3
+  title: 'Report Falsifier quote is not checked against falsifier.md: the M4.30 report quotes only the first line of the
+    Experiment'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B004 review. docs/features/reports/M4.30.md ## Falsifier: Experiment ends at "I made nine mutations," while
+    docs/features/runs/M4.30/falsifier.md Round 1 lists all nine. end-task accepted it. Related backlog M4.15 (report
+    cites lane shas; hit again: M3.24 report names 6bd75d4, a lane commit not on main, main has 51b803b).'
