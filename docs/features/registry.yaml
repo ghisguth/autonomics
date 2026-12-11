@@ -3521,3 +3521,14 @@ tasks:
     error LIKE ''Blocked%'' or ''RateLimited%'') stay: they are the safe reaction either way. Only the name and message
     change, and the cool-down query must still match the new prefix. The brief decides the name and whether a 403 HTML
     stays Blocked. Proposed for the next batch (B005); the M2.11 live week has already spanned several builds.'
+- id: M3.25
+  milestone: M3
+  title: 'start-task accepts a brief that is on disk but not committed (save-brief still refusing it): require the brief
+    committed and lint-clean'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B004 review. M3.24: 7405a97 task(M3.24): started at 12:17 precedes 0fa9b97 task(M3.24): brief, while save-brief
+    refused the brief for a line over 120 (orchestrator note). start_problems (tools/arg.py:1710) only checks exists(brief_path);
+    docs/features/ is inert, so the dirty check passes an uncommitted brief.'
