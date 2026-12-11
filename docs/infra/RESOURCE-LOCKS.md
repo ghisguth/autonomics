@@ -11,7 +11,7 @@ API access.
 | Resource | Taken by |
 | :-- | :-- |
 | `local-cluster` | `make deploy`, `make migrate`, `make initialize-rancher`, `make e2e`, `make check-batch`, `db-seed`/`blob-seed`/`db-sync`/`blob-sync` against the local database |
-| `prod` | `make deploy-prod`, `make migrate-prod`, `make initialize-prod`, `make e2e-prod`, `make db-backup`, `make db-restore`, data targets against the production forward |
+| `prod` | `make deploy-prod`, `make migrate-prod`, `make initialize-prod`, `make e2e-prod`, `make db-backup`, `make db-restore DUMP=…`, data targets against the production forward |
 | `dev-server` | `make dev-server` (held while it runs) |
 | `tests` | `make check-task` (one task gate at a time, so no two lanes run the suites together) |
 

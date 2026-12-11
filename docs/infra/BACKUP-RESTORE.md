@@ -27,12 +27,18 @@ the open follow-up.
 - `make db-restore DUMP=<file>` restores into **`autonomics-restore-check`** (the default `TARGET_DB`), drops and
   recreates it, runs `pg_restore --no-owner --no-acl --exit-on-error`, and prints the largest tables;
 - restoring over a live database (`TARGET_DB=autonomics` or `autonomics-blobs`) refuses unless
-  `ALLOW_LIVE_RESTORE=1`, and only with the user's go-ahead.
+  `ALLOW_LIVE_RESTORE=1`, and only with the user's go-ahead;
+- a dump that `pg_restore --list` cannot read, or that lists 0 entries, is refused before anything is dropped;
+- `DUMP=` holds the `prod` lock, refuses while a backup Job runs (`backup-guard.sh`) and stops at the first failing
+  step; the plain listing takes no lock;
+- a live restore of either database stops the app first (`scale --replicas=0`), restores, and starts it again also on
+  failure; the app is down for the whole restore. The logic is in `deploy/scripts/db-restore.sh`.
 
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
 the live database, including `data_protection_keys` like any table. The `autonomics` dump carries the Data Protection
 key ring (see [SECRETS.md](SECRETS.md)), so restored Garmin tokens decrypt again. A restore over the live database costs
 at most one re-auth: the running pod may hold a newer key than the dump.
+The app restarts on the restored key ring, so a token encrypted after the dump needs one re-auth.
 
 ## Restore drill, measured 2026-12-10
 The user ran the drill on prodserver on 2026-12-10 (task M0.10); the evidence is the second run, backup `20261210-155148`:
