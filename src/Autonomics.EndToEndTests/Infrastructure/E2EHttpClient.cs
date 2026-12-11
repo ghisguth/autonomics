@@ -83,4 +83,16 @@ internal static class E2EHttpClient
 			maxAttempts,
 			delayMs);
 	}
+
+	/// <summary>PUTs a JSON body (idempotent, so safe to retry on a transient 503).</summary>
+	public static Task<HttpResponseMessage> PutJsonWithRetryAsync(
+		this HttpClient client,
+		string requestUri,
+		JsonNode body,
+		CancellationToken cancellationToken)
+	{
+		return client.SendWithRetryAsync(
+			() => new HttpRequestMessage(HttpMethod.Put, requestUri) { Content = JsonContent.Create(body) },
+			cancellationToken);
+	}
 }
