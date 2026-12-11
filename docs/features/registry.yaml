@@ -81,7 +81,7 @@ batches:
   milestone: M2
   status: open
   base: 4631eda689c04a59c461af7143171232cfcb3af2
-  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.23]
+  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.23, M3.24]
   openedAt: 2026-12-11T10:29-08:00
 tasks:
 - id: M0.1
@@ -3472,3 +3472,12 @@ tasks:
     the same audit: suspend-before-guard (already so, db-restore.sh:82-89), Next period at to >= today (already so), the
     table fade''s ResizeObserver (present), the client-side 7-day steps mean and basal median (display smoothing of a
     projected column, not analytics).'
+- id: M3.24
+  milestone: M3
+  title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
+    order'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  batch: B004
