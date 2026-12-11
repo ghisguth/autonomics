@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { NavLink, Outlet, matchPath, useLocation } from "react-router";
 import { RangePicker } from "../dateRange/RangePicker";
 import { RangeSheet } from "../dateRange/RangeSheet";
@@ -11,6 +11,7 @@ import { ServiceInfo } from "./ServiceInfo";
 import { StatusBar } from "./StatusBar";
 import { SyncNowButton } from "./SyncNowButton";
 import { ThemeToggle } from "./ThemeToggle";
+import { useEdgeFade } from "./useEdgeFade";
 
 /** The frame around every page: a sticky header (name and nav tabs), the page, and the service footer. */
 export function AppShell() {
@@ -19,29 +20,7 @@ export function AppShell() {
 	const nav = useRef<HTMLElement>(null);
 	const showRange = routes.some((route) => route.usesRange && matchPath({ path: route.path, end: true }, pathname) !== null);
 
-	const [moreRight, setMoreRight] = useState(false);
-
-	// A fade at the right edge says the tab row scrolls; it goes once the last tab is in view.
-	useEffect(() => {
-		const row = nav.current;
-		if (row === null) {
-			return undefined;
-		}
-
-		const update = () => setMoreRight(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
-		update();
-		row.addEventListener("scroll", update, { passive: true });
-		window.addEventListener("resize", update);
-		return () => {
-			row.removeEventListener("scroll", update);
-			window.removeEventListener("resize", update);
-		};
-	}, []);
-
-	// Keep the active tab visible when the tab row scrolls (a phone).
-	useEffect(() => {
-		nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-	}, [pathname]);
+	const moreRight = useEdgeFade(nav, '[aria-current="page"]', pathname);
 
 	return (
 		<div className="flex min-h-screen flex-col">
