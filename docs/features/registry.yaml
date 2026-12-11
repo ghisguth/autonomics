@@ -3476,7 +3476,7 @@ tasks:
   milestone: M4
   title: 'UX polish follow-ups: Max HR on a zoomed axis, Runs judging popover dismissable under the header, tape table
     dates per site, 3-column Training strip'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
