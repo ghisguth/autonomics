@@ -2936,7 +2936,7 @@ tasks:
   tier: T2
   kind: feature
   status: backlog
-  depends_on: [M4.20, M4.21]
+  depends_on: [M4.20, M4.21, M4.22]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Also depends on the gate-strip task (same page). User
     asked for nice coloured charts on the Dashboard; Garmin Connect references (At a Glance: Load Focus bars with dashed
@@ -2948,7 +2948,7 @@ tasks:
     acute line over the optimal band; links to Load balance. (4) Last 7 days: run distance and count, strength sessions
     and sets, today''s activities by name if synced; links to Runs/Strength. Data from the existing read endpoints the
     SPA already has (wellness, runs, strength) for the current range; the brief decides whether one small read is cheaper,
-    wire contract rules apply if so. Each tile has an empty state.'
+    wire contract rules apply if so. Each tile has an empty state. [2026-12-10 depends] added M4.22; removed -'
 - id: M4.24
   milestone: M4
   title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
