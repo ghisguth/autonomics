@@ -3419,3 +3419,14 @@ tasks:
     empty scenario row omits the empty-body-tape shot M4.30 added; docs/features/DECISIONS.md lists its entries 27, 29,
     30, 28: move 28 into order, text unchanged.'
   batch: B004
+- id: M4.31
+  milestone: M4
+  title: 'Markdown export carries the strength page''s volume: sets per week, work minutes per week and weight x reps
+    per exercise'
+  tier: T1
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: External review 2026-12-11, checked by the architect. M4.26 added setsPerWeek, workMinutesPerWeek and cell sets/reps
+    to the Strength API and page; MarkdownReport.cs still prints weight only, so the export the user pastes into AI chats
+    lags the page. Reuse the same read model, no second computation; update the export golden baseline.
