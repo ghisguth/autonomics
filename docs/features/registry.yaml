@@ -2780,3 +2780,14 @@ tasks:
     and compares the fixture with it, so a wrong rule in throttle.ts stays green as long as both agree (M3.7 report Found
     not fixed; M3.7 falsifier round 2 note). The round-1 defect (Green with HRV and Readiness fired) was exactly this
     kind.
+- id: M3.16
+  milestone: M3
+  title: 'db-restore: the nightly backup CronJob cannot start during a restore (suspend it for the restore, resume on
+    every exit path)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B002 review. M3.10 report Found not fixed: deploy/scripts/db-restore.sh:72 runs backup-guard.sh once at the
+    start, so the 03:00 backup CronJob can start during a long restore and dump a half-restored database into the retention
+    set. Needs a red test in tools/tests/test_manifests.py beside the M3.10 restore tests.'
