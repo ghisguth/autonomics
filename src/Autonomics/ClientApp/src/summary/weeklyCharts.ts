@@ -6,6 +6,8 @@ export interface WeeklyChartSpec {
 	readonly title: string;
 	/** The one unit of the y axis; every series of the chart is in it. */
 	readonly unit: string;
+	/** A muted note after the header value. */
+	readonly note?: string;
 	readonly series: readonly ChartSeries[];
 	readonly data: readonly ChartPoint[];
 	/** Days between consecutive points: one week. */
@@ -27,6 +29,7 @@ export function weeklyCharts(weeks: readonly WeeklyRollupDto[]): WeeklyChartSpec
 		{
 			title: "Training",
 			unit: "km",
+			...(weeks.some((w) => w.days < 7) ? { note: "Faded bars are partial weeks" } : {}),
 			series: [{ key: "runDistanceKm", label: "Run distance", color: 1, kind: "bar" }],
 			data: weeks.map((w) => point(w, { runDistanceKm: w.training.runDistanceKm })),
 			stepDays: 7,

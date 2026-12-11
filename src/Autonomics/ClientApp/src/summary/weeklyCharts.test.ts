@@ -18,4 +18,13 @@ describe("weeklyCharts partial weeks", () => {
 
 		expect("partial" in full.data[0]).toBe(false);
 	});
+
+	it("notes the faded bars on Training only when a week is partial", () => {
+		const [training, recovery] = weeklyCharts(weeks);
+		expect(training.note).toBe("Faded bars are partial weeks");
+		expect(recovery.note).toBeUndefined();
+
+		const [full] = weeklyCharts([{ ...weeks[0], days: 7 }]);
+		expect(full.note).toBeUndefined();
+	});
 });
