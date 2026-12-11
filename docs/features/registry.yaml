@@ -3015,3 +3015,15 @@ tasks:
     3 readings in range, a compact table site | first | last | change (L / R paired, e.g. 36.0 / 34.5) replaces the 10
     two-point charts, with a ''Show charts'' toggle; 3 or more readings show the charts. (3) Tape table headers short
     (Biceps L/R, Thigh L/R, Calf L/R) so the desktop table does not clip.'
+- id: M4.28
+  milestone: M4
+  title: 'UX polish: Summary KPIs grouped into Recovery and Training, zero sports hidden'
+  tier: T1
+  kind: feature
+  status: backlog
+  depends_on: [M4.20, M4.21]
+  notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
+    re-accepted and listed. Phone 375 px and desktop, both themes. Scope: summary/*. (1) KPI cards grouped in two strips:
+    Recovery (VO2 max, HRV, RHR, Sleep, Readiness, Stress) and Training (Running, Strength, Total load); 2 columns on
+    a phone. (2) Swimming card (SummaryCardsView.tsx:85) and the Swim column of the weekly rollup (WeeklyRollupsView.tsx:10)
+    are hidden when the range has 0 swim sessions. (3) The Training chart header says faded bars are partial weeks.'
