@@ -545,6 +545,19 @@ describe("TimeSeriesChart status points and line styles", () => {
 		expect(key.className).not.toContain("sr-only");
 	});
 
+	it("has no legend icon in a colour no dot has: the status key carries the series name and the dot colours", () => {
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data} />);
+
+		expect(container.querySelectorAll(".recharts-legend-item")).toHaveLength(0);
+		expect(within(screen.getByRole("list", { name: "HRV point colours" }).parentElement as HTMLElement).getByText("Overnight HRV")).toBeInTheDocument();
+	});
+
+	it("keeps the series colour legend icon for a point series without any status", () => {
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data.map(({ date, values }) => ({ date, values }))} />);
+
+		expect(container.querySelectorAll(".recharts-legend-item")).toHaveLength(1);
+	});
+
 	it("has no key without a status and a muted dot for a neutral one", () => {
 		const plain = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={[{ date: "2026-08-10", values: { ms: 55 } }]} />);
 		expect(screen.queryByRole("list", { name: "HRV point colours" })).not.toBeInTheDocument();

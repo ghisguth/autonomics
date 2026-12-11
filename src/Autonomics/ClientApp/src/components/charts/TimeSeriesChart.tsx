@@ -304,7 +304,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											strokeOpacity={0}
 											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key))}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
-											legendType="circle"
+											legendType={byStatus.has(s.key) ? "none" : "circle"}
 											connectNulls={false}
 											isAnimationActive={false}
 										/>
@@ -327,14 +327,23 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 						</ResponsiveContainer>
 					</div>
 					{keyed.length > 0 && (
-						<ul aria-label={`${title} point colours`} className="text-secondary mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-							{keyed.map((pair) => (
-								<li key={`${pair.tone}-${pair.label}`} className="flex items-center gap-1.5">
-									<span aria-hidden className={`${toneSwatch[pair.tone]} inline-block size-2.5 rounded-full`} />
-									{pair.label}
-								</li>
-							))}
-						</ul>
+						<div className="text-secondary mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+							{/* The legend has no icon for a status series: no one colour is its dots'; its name leads the status key. */}
+							<span>
+								{series
+									.filter((s) => byStatus.has(s.key))
+									.map((s) => s.label)
+									.join(", ")}
+							</span>
+							<ul aria-label={`${title} point colours`} className="flex flex-wrap gap-x-4 gap-y-1">
+								{keyed.map((pair) => (
+									<li key={`${pair.tone}-${pair.label}`} className="flex items-center gap-1.5">
+										<span aria-hidden className={`${toneSwatch[pair.tone]} inline-block size-2.5 rounded-full`} />
+										{pair.label}
+									</li>
+								))}
+							</ul>
+						</div>
 					)}
 					{clipped.length > 0 && (
 						<ul aria-label={`${title} bands`} className="sr-only">
