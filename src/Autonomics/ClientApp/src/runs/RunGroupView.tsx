@@ -3,6 +3,7 @@ import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatClock, formatDayRange, formatPace, formatShortDay } from "../format/time";
+import { sectionId } from "./RunStrip";
 import { verdicts, workoutLabels } from "./verdicts";
 
 const ZEBRA_ABOVE_SESSIONS = 10;
@@ -171,7 +172,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 	const label = workoutLabels[group.workoutType];
 	const { label: verdictLabel, tone, Icon } = verdicts[group.verdict];
 	return (
-		<section aria-labelledby={headingId} className="flex flex-col gap-3">
+		<section id={sectionId(group)} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
 				{label} <span className="text-muted text-sm font-normal">{plural(group.sessions.length, "session", "sessions")}</span>
 			</h2>

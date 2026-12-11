@@ -4,6 +4,7 @@ import { runComparisonsQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
 import { plural } from "../format/number";
 import { RunGroupView } from "./RunGroupView";
+import { RunStrip } from "./RunStrip";
 
 /** Like-for-like runs per workout type for the date range in the URL, as the API judged them. */
 export function RunsPage() {
@@ -26,6 +27,7 @@ export function RunsPage() {
 					<p className="text-muted text-sm">
 						{plural(comparisons.data.totalRuns, "run", "runs")} in {plural(comparisons.data.groups.length, "workout type", "workout types")}
 					</p>
+					<RunStrip groups={comparisons.data.groups} />
 					{comparisons.data.groups.map((group) => (
 						<RunGroupView key={group.workoutType} group={group} />
 					))}
