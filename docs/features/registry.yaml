@@ -3204,7 +3204,7 @@ tasks:
     are copied into BASE); the waived case still reports a failing count'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B003 review, M3.18 report Found-not-fixed and commits 2b74b65, 5a66054: check-task round 1 RED (new test passed
     at BASE, helper in the test file), round 2 RED after moving the helper to tools/tests/helpers.py because the gate
@@ -3213,7 +3213,9 @@ tasks:
     only new test is waived. Relates to M3.1 (C# new-tests-fail-at-base). For arg-process. [2026-12-11 note] External
     audit 2026-12-11, checked by the architect: the redesign should also cover the M3.13 shape, where a test-only strengthening
     of an existing test (asserting the refusal reason, not just a non-zero exit) is new red-at-BASE evidence only if BASE
-    lacks the fix; and the waived count must stop printing as failing (M3.18). Inputs: M3.13 and M3.18 reports.'
+    lacks the fix; and the waived count must stop printing as failing (M3.18). Inputs: M3.13 and M3.18 reports. [2026-12-11
+    cancelled] done by arg-process 2026-12-11 in f312d24 (DECISIONS.md #31): a test-only change is INFO, waived tests
+    counted apart; not run as a task'
   batch: B004
 - id: M3.20
   milestone: M3
