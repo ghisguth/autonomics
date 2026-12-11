@@ -3,13 +3,18 @@
 # build (app + e2e images) -> unit and component tests -> migrations -> deploy -> rollout -> in-cluster e2e.
 # Usage: deploy/scripts/deploy.sh <kube-context> [prod]       Adapted from LetUsCook.
 set -euo pipefail
+# Production mode comes from the context; an optional second argument must agree with it (checked before the lock).
+if [[ -n ${1:-} ]] && { [[ ${1} == production && -n ${2:-} && ${2} != prod ]] || [[ ${1} != production && ${2:-} == prod ]]; }; then
+	echo "refusing: kube context '${1}' and argument '${2}' disagree about production (production takes 'prod' or nothing)." >&2
+	exit 2
+fi
 # Shared-resource queue (docs/infra/RESOURCE-LOCKS.md): production and the local cluster take one user at a time.
 [[ ${1:-} == production && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
 [[ ${1:-} == rancher-desktop && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
 
 KUBE_CONTEXT="${1:?usage: deploy.sh <kube-context> [prod]}"
 PROFILE_PREFIX=""
-if [ "${2:-}" = "prod" ]; then
+if [ "${KUBE_CONTEXT}" = "production" ]; then
 	PROFILE_PREFIX="prod,"
 fi
 

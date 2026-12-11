@@ -2,12 +2,17 @@
 # Run only the in-cluster end-to-end tests (skaffold verify) against the current deployment.
 # Usage: deploy/scripts/e2e.sh <kube-context> [prod]        (make e2e, make e2e-prod)
 set -euo pipefail
+# Production mode comes from the context; an optional second argument must agree with it (checked before the lock).
+if [[ -n ${1:-} ]] && { [[ ${1} == production && -n ${2:-} && ${2} != prod ]] || [[ ${1} != production && ${2:-} == prod ]]; }; then
+	echo "refusing: kube context '${1}' and argument '${2}' disagree about production (production takes 'prod' or nothing)." >&2
+	exit 2
+fi
 [[ ${1:-} == production && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
 [[ ${1:-} == rancher-desktop && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
 
 KUBE_CONTEXT="${1:?usage: e2e.sh <kube-context> [prod]}"
 PROFILE_PREFIX=""
-if [ "${2:-}" = "prod" ]; then
+if [ "${KUBE_CONTEXT}" = "production" ]; then
 	PROFILE_PREFIX="prod,"
 fi
 
