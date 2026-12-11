@@ -2922,6 +2922,7 @@ tasks:
   batch: B003
   startedAt: 2026-12-10T23:16-08:00
   brief: docs/features/briefs/M4.21.md
+  rejections: {work: 1}
 - id: M4.22
   milestone: M4
   title: 'UX polish: Dashboard gate strip and throttle strip legibility'
