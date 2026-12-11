@@ -4,7 +4,7 @@ import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
-import type { ChartBand, ChartPoint, ChartRange, ChartSeries } from "./types";
+import type { ChartBand, ChartPoint, ChartRange, ChartSeries, ChartStatus } from "./types";
 import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
@@ -31,6 +31,11 @@ interface TimeSeriesChartProps {
 	stepDays?: number;
 }
 
+/** The dot colour and key swatch of a status tone; neutral is the muted text colour, as is a point without status. */
+const toneColor = { good: "var(--good)", caution: "var(--caution)", bad: "var(--bad)", neutral: "var(--text-muted)" } as const;
+const toneSwatch = { good: "bg-good", caution: "bg-caution", bad: "bg-bad", neutral: "bg-muted" } as const;
+const toneOrder = ["good", "caution", "bad", "neutral"] as const;
+
 const bandFill = { good: "var(--good-subtle)", bad: "var(--bad-subtle)", neutral: "var(--surface-muted)" } as const;
 
 /** The band clipped to the first and last day of the data; `null` when none of it is left. Dates are `YYYY-MM-DD`, so they compare as text. */
@@ -46,7 +51,7 @@ function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | nul
 type Row = Record<string, unknown>;
 
 /** Row keys the chart owns; a series key may not use them. */
-const reservedKeys = ["day", "date", "partial", "gap"];
+const reservedKeys = ["day", "date", "partial", "gap", "status"];
 const partialOpacity = 0.4;
 const MAX_TICKS = 7;
 
@@ -68,7 +73,7 @@ function buildRows(data: readonly ChartPoint[], series: readonly ChartSeries[], 
 			rows.push({ day: gapDay, date: dayString(gapDay), gap: true, ...Object.fromEntries([...series.map((s) => s.key), ...ranges.map((range) => range.key)].map((key) => [key, null])) });
 		}
 
-		rows.push({ day, date: point.date, partial: point.partial, ...point.values, ...Object.fromEntries(ranges.map((range) => [range.key, rangeOf(point, range)])) });
+		rows.push({ day, date: point.date, partial: point.partial, status: point.status, ...point.values, ...Object.fromEntries(ranges.map((range) => [range.key, rangeOf(point, range)])) });
 	}
 
 	return rows;
@@ -108,9 +113,9 @@ interface DotProps {
 
 /**
  * The dot of a line or point series at one row: a point series always has one; a line only where it cannot draw the value (the neighbouring rows have none, or
- * sit on its own day) and for a partial point. A partial point is hollow.
+ * sit on its own day, or when it asks for `dots`) and for a partial point. A partial point is hollow. A series coloured `byStatus` fills the dot with its point's tone.
  */
-function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries): ReactElement<SVGElement> {
+function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries, byStatus: boolean): ReactElement<SVGElement> {
 	const row = index === undefined ? undefined : rows[index];
 	if (index === undefined || row === undefined || cx === undefined || cy === undefined || row[s.key] == null) {
 		return <g key={key ?? undefined} />;
@@ -119,16 +124,39 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 	const joined = (i: number) => rows[i]?.[s.key] != null && rows[i].day !== row.day;
 	const partial = typeof row.partial === "string";
 	const sameDay = (i: number) => rows[i]?.[s.key] != null && rows[i].day === row.day;
-	if (s.kind === "line" && !partial && !sameDay(index - 1) && !sameDay(index + 1) && (joined(index - 1) || joined(index + 1))) {
+	if (s.kind === "line" && s.dots !== true && !partial && !sameDay(index - 1) && !sameDay(index + 1) && (joined(index - 1) || joined(index + 1))) {
 		return <g key={key ?? undefined} />;
 	}
 
-	const color = `var(--chart-${s.color})`;
+	const status = (row.status as Readonly<Record<string, ChartStatus>> | undefined)?.[s.key];
+	const color = byStatus ? toneColor[status?.tone ?? "neutral"] : `var(--chart-${s.color})`;
 	return <circle key={key ?? undefined} className="recharts-line-dot" cx={cx} cy={cy} r={dotRadius} fill={partial ? "var(--surface)" : color} stroke={partial ? color : "none"} strokeWidth={2} />;
+}
+
+function hasStatus(data: readonly ChartPoint[], s: ChartSeries): boolean {
+	return s.kind === "point" && data.some((point) => point.status?.[s.key] !== undefined);
+}
+
+/** The distinct (tone, label) pairs of the status points, good first and neutral last, each pair once. */
+function statusKey(data: readonly ChartPoint[], series: readonly ChartSeries[]): ChartStatus[] {
+	const pairs = data.flatMap((point) => series.filter((s) => s.kind === "point").flatMap((s) => point.status?.[s.key] ?? []));
+	const distinct = pairs.filter((pair, index) => pairs.findIndex((other) => other.tone === pair.tone && other.label === pair.label) === index);
+	return toneOrder.flatMap((tone) => distinct.filter((pair) => pair.tone === tone));
 }
 
 function hasValue(data: readonly ChartPoint[], series: readonly ChartSeries[]): boolean {
 	return data.some((point) => series.some((s) => point.values[s.key] != null));
+}
+
+/** A series value in the hidden table: `55.0`, `55.0 (Balanced)` for a status point, `—` without a value. */
+function cellText(point: ChartPoint, key: string): string {
+	const value = point.values[key];
+	if (value == null) {
+		return "—";
+	}
+
+	const status = point.status?.[key];
+	return status === undefined ? formatDecimal(value) : `${formatDecimal(value)} (${status.label})`;
 }
 
 function rangeText(point: ChartPoint, range: ChartRange): string {
@@ -152,6 +180,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
 	const scale = yScale(series, rows, ranges);
+	const keyed = statusKey(data, series);
 	const names = series.map((s) => s.label).join(", ");
 
 	return (
@@ -227,7 +256,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={0}
 											strokeOpacity={0}
-											dot={(props: DotProps) => seriesDot(props, rows, s)}
+											dot={(props: DotProps) => seriesDot(props, rows, s, hasStatus(data, s))}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											legendType="circle"
 											connectNulls={false}
@@ -240,7 +269,9 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											name={s.label}
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={2}
-											dot={(props: DotProps) => seriesDot(props, rows, s)}
+											strokeDasharray={s.dashed === true ? "4 4" : undefined}
+											legendType={s.dashed === true ? "plainline" : undefined}
+											dot={(props: DotProps) => seriesDot(props, rows, s, false)}
 											connectNulls={false}
 											isAnimationActive={false}
 										/>
@@ -249,6 +280,16 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 							</ComposedChart>
 						</ResponsiveContainer>
 					</div>
+					{keyed.length > 0 && (
+						<ul aria-label={`${title} point colours`} className="text-secondary mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+							{keyed.map((pair) => (
+								<li key={`${pair.tone}-${pair.label}`} className="flex items-center gap-1.5">
+									<span aria-hidden className={`${toneSwatch[pair.tone]} inline-block size-2.5 rounded-full`} />
+									{pair.label}
+								</li>
+							))}
+						</ul>
+					)}
 					{clipped.length > 0 && (
 						<ul aria-label={`${title} bands`} className="sr-only">
 							{clipped.map((band) => (
@@ -275,7 +316,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 									<tr key={index}>
 										<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
 										{series.map((s) => (
-											<td key={s.key}>{point.values[s.key] == null ? "—" : formatDecimal(point.values[s.key] as number)}</td>
+											<td key={s.key}>{cellText(point, s.key)}</td>
 										))}
 										{ranges.map((range) => (
 											<td key={range.key}>{rangeText(point, range)}</td>

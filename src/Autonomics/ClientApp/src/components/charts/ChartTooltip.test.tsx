@@ -46,4 +46,16 @@ describe("ChartTooltip", () => {
 
 		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms")).toBeInTheDocument();
 	});
+
+	it("appends the status label only to the series that has one, never to the average beside it", () => {
+		const status = { hrv: { tone: "good", label: "Balanced" } };
+		const both = [
+			{ dataKey: "hrv", name: "Overnight HRV", value: 55, payload: { ...row, hrv: 55, avg: 53, status } },
+			{ dataKey: "avg", name: "7-day average", value: 53, payload: { ...row, hrv: 55, avg: 53, status } },
+		] as never;
+		render(<ChartTooltip active payload={both} unit="ms" />);
+
+		expect(screen.getByText("Overnight HRV: 55.0 ms \u00b7 Balanced")).toBeInTheDocument();
+		expect(screen.getByText("7-day average: 53.0 ms")).toBeInTheDocument();
+	});
 });

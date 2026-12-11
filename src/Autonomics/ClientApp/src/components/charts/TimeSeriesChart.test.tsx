@@ -499,3 +499,99 @@ describe("TimeSeriesChart ranges", () => {
 		expect(render1({ ...balanced, key: "gap" })).toThrow("range key");
 	});
 });
+
+describe("TimeSeriesChart status points and line styles", () => {
+	const dots: ChartSeries[] = [{ key: "ms", label: "Overnight HRV", color: 2, kind: "point" }];
+	const status = (tone: "good" | "caution" | "bad" | "neutral", label: string) => ({ ms: { tone, label } });
+	const data: ChartPoint[] = [
+		{ date: "2026-08-10", values: { ms: 55 }, status: status("good", "Balanced") },
+		{ date: "2026-08-11", values: { ms: 48 }, status: status("caution", "Unbalanced") },
+		{ date: "2026-08-12", values: { ms: 40 }, status: status("bad", "Low") },
+		{ date: "2026-08-13", values: { ms: 51 }, status: status("neutral", "Unknown") },
+		{ date: "2026-08-14", values: { ms: 52 } },
+		{ date: "2026-08-15", values: { ms: 56 }, status: status("good", "Balanced") },
+	];
+
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	it("fills each dot by its status token and a point without status muted", () => {
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data} />);
+
+		const fills = [...container.querySelectorAll(".recharts-line-dots circle")].map((dot) => dot.getAttribute("fill"));
+		expect(fills).toEqual(["var(--good)", "var(--caution)", "var(--bad)", "var(--text-muted)", "var(--text-muted)", "var(--good)"]);
+	});
+
+	it("keeps the series colour for a point series without any status", () => {
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data.map(({ date, values }) => ({ date, values }))} />);
+
+		expect(container.querySelector(".recharts-line-dots circle")?.getAttribute("fill")).toBe("var(--chart-2)");
+	});
+
+	it("lists only the labels present in the key, in tone order, each with a token dot", () => {
+		render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={[data[2], data[0], data[1], data[5]]} />);
+
+		const key = screen.getByRole("list", { name: "HRV point colours" });
+		const items = within(key).getAllByRole("listitem");
+		expect(items.map((item) => item.textContent)).toEqual(["Balanced", "Unbalanced", "Low"]);
+		expect(items.map((item) => item.querySelector("span[aria-hidden]")?.className)).toEqual([expect.stringContaining("bg-good"), expect.stringContaining("bg-caution"), expect.stringContaining("bg-bad")]);
+		expect(key.className).not.toContain("sr-only");
+	});
+
+	it("has no key without a status and a muted dot for a neutral one", () => {
+		const plain = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={[{ date: "2026-08-10", values: { ms: 55 } }]} />);
+		expect(screen.queryByRole("list", { name: "HRV point colours" })).not.toBeInTheDocument();
+		plain.unmount();
+		render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={[data[3]]} />);
+
+		expect(
+			within(screen.getByRole("list", { name: "HRV point colours" }))
+				.getByRole("listitem")
+				.querySelector("span[aria-hidden]")?.className,
+		).toContain("bg-muted");
+	});
+
+	it("names the status in the hidden table cell", () => {
+		render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data} />);
+
+		const cells = within(screen.getByRole("table", { name: "HRV" }))
+			.getAllByRole("row")
+			.slice(1)
+			.map((row) => within(row).getAllByRole("cell")[1].textContent);
+		expect(cells).toEqual(["55.0 (Balanced)", "48.0 (Unbalanced)", "40.0 (Low)", "51.0 (Unknown)", "52.0", "56.0 (Balanced)"]);
+	});
+
+	it("rejects a series key `status` that the rows own", () => {
+		expect(() => render(<TimeSeriesChart title="X" unit="ms" series={[{ key: "status", label: "S", color: 1, kind: "line" }]} data={data} />)).toThrow("series key");
+	});
+
+	it("draws a dashed series with a dashed legend icon", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="HRV"
+				unit="ms"
+				series={[{ key: "ms", label: "Low threshold", color: 3, kind: "line", dashed: true }]}
+				data={[
+					{ date: "2026-08-10", values: { ms: 40 } },
+					{ date: "2026-08-11", values: { ms: 41 } },
+				]}
+			/>,
+		);
+
+		expect(container.querySelector(".recharts-line-curve")?.getAttribute("stroke-dasharray")).toBe("4 4");
+		expect(container.querySelector(".recharts-legend-item .recharts-legend-icon")?.getAttribute("stroke-dasharray")).toBe("4 4");
+	});
+
+	it("draws a dot on every value of a dotted line", () => {
+		const values = [50, 52, 51];
+		const rows = values.map((ms, index) => ({ date: `2026-08-1${index}`, values: { ms } }));
+		const plain = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line" }]} data={rows} />);
+		const without = plain.container.querySelectorAll(".recharts-line-dots circle").length;
+		plain.unmount();
+		const dotted = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line", dots: true }]} data={rows} />);
+
+		expect(without).toBe(0);
+		expect(dotted.container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
+	});
+});
