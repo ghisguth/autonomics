@@ -1123,8 +1123,8 @@ class MilestoneAddTest(ArgCase):
         self.ok("milestone-add", "M5", "--name", "  Open-source readiness  ", "--exit", " public repo ready ")
         after = self.reg()
         self.assertEqual(self.ids(), ["M0", "M1", "M5", "M4"])
-        self.assertEqual(after["milestones"][2],
-                         {"id": "M5", "name": "Open-source readiness", "exit": "public repo ready", "status": "planned"})
+        want = {"id": "M5", "name": "Open-source readiness", "exit": "public repo ready", "status": "planned"}
+        self.assertEqual(after["milestones"][2], want)
         after["milestones"].pop(2)
         self.assertEqual(after, before)
         self.assertEqual(self.subject(), "task(M5): milestone added")
