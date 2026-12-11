@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import fs from "fs";
@@ -53,6 +53,8 @@ export default defineConfig(({ command }) => ({
 	},
 	test: {
 		globals: true,
+		// `visual/*.spec.ts` are Playwright specs (make visual); vitest only runs the `*.test.ts` files.
+		exclude: [...configDefaults.exclude, "visual/**/*.spec.ts"],
 		environment: "jsdom",
 		setupFiles: "./src/test/setup.ts",
 		css: true,
