@@ -2485,7 +2485,7 @@ tasks:
     and fail-fast; a live restore stops the app first'
   tier: T2
   kind: fix
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'External code review 2026-12-10, verified by the architect. (1) deploy/scripts/pg-restore.sh:46 prints the TOC
     count through ''pg_restore --list | grep -c || true'', so a corrupt or truncated dump reads 0 entries and the script
@@ -2498,7 +2498,7 @@ tasks:
     including on failure via the trap. Red tests in tools/tests (test_manifests.py or a new script test) for each. M3.9
     edits the same db-restore target (FROM=), so it depends on this row. BACKUP-RESTORE.md gains one line per behaviour.
     Never run against production in tests; the user runs any drill. [2026-12-10 blocked] paused by the user: M1.43, M1.44,
-    M1.45 run first; resume in its lane'
+    M1.45 run first; resume in its lane [2026-12-10 ready] user: run beside M1.43 (forced start, decision 30)'
   batch: B002
   startedAt: 2026-12-10T16:10-08:00
   brief: docs/features/briefs/M3.10.md
