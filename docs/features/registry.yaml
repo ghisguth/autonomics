@@ -3351,7 +3351,7 @@ tasks:
   tier: T0
   kind: docs
   status: ready
-  depends_on: []
+  depends_on: [M5.3]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Today README.md (44 lines) is written
     for the owner and names the private POC. Do: a short what/why, screenshots of the app (real metrics are fine per the
@@ -3360,7 +3360,8 @@ tasks:
     by Garmin Ltd.'', how auth works (the user''s own credentials, tokens encrypted at rest, MFA), the risk that Garmin
     changes break sync, quick start pointing at docker compose and k3s, and THIRD-PARTY-NOTICES.md naming Garmin.FIT.Sdk
     (NuGet, Directory.Packages.props:15, its FIT SDK licence terms) and the main npm and NuGet licences. The LICENSE choice
-    is the user''s: the brief asks (MIT recommended) and the file is added only on the answer.'
+    is the user''s: the brief asks (MIT recommended) and the file is added only on the answer. [2026-12-11 depends] added
+    M5.3; removed -'
 - id: M5.7
   milestone: M5
   title: 'PII rules for an eventual public export: real metrics allowed in screenshots, identifiers never; a local denylist
