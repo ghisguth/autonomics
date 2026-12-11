@@ -836,7 +836,7 @@ LANE_CYCLE_DIFF = (" -29 +29 @@ tasks:\n-  status: ready\n+  status: done\n@@ -3
 
 
 class NormaliseRegistryDiffTest(unittest.TestCase):
-    def test_a_yaml_quoted_sha_folds_into_sha(self):
+    def test_a_yaml_quoted_sha_folds_into_sha(self):  # passes-at-base: test-only fix; the helper is in tools/tests
         diff = "+  commits: ['1234e567']\n+  falsifierGoSha: '12345678'\n+  doneAt: 2026-01-02T03:04:05+00:00\n"
         self.assertEqual(normalise_registry_diff(diff), "+  commits: [SHA]\n+  falsifierGoSha: SHA\n+  doneAt: TS\n")
 
