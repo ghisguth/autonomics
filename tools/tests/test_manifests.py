@@ -696,8 +696,10 @@ class DbRestoreScriptTests(unittest.TestCase):
 
     def test_an_interrupt_resumes_the_cronjob(self):
         hang = os.path.join(self.bin, "kubectl")
-        with open(hang, "a", encoding="utf-8") as handle:
-            handle.write('case "$*" in *" exec -i "*) sleep 30;; esac\n')
+        with open(hang, encoding="utf-8") as handle:
+            stub = handle.read()
+        with open(hang, "w", encoding="utf-8") as handle:
+            handle.write(stub.replace("case", 'case "$*" in *" exec -i "*) cat > /dev/null; sleep 30;; esac\ncase', 1))
         env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_") and key != "FROM"}
         env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], LOCK_ROOT=os.path.join(self.tmp.name, "locks"),
                    DUMP="x.dump", TARGET_DB="autonomics-restore-check", ALLOW_LIVE_RESTORE="0",
