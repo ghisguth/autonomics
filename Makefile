@@ -22,6 +22,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap clean build test test-py test-client format dev-server mock-garmin locks
+.PHONY: visual visual-accept visual-report
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
 .PHONY: land set-cap batch-move
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
@@ -94,6 +95,17 @@ test-py: ## Python tool tests (tools/tests, unittest)
 
 test-client: ## SPA tests (vitest)
 	cd $(CLIENT) && npm test
+
+visual: ## Visual regression: render the SPA in the pinned Playwright container against fixtures and compare with the baselines
+##  ONLY=<grep>  runs only the matching shots   (docs/features/visual-testing.md)
+	@ONLY='$(ONLY)' bash $(CLIENT)/visual/run.sh compare
+
+visual-accept: ## Take the new screenshots as the baselines, delete orphans (not with ONLY) and list every change
+##  ONLY=<grep>  updates only the matching shots and never prunes
+	@ONLY='$(ONLY)' bash $(CLIENT)/visual/run.sh accept
+
+visual-report: ## Open the HTML report of the last make visual run
+	@bash $(CLIENT)/visual/run.sh report
 
 format: ## Format C# (dotnet format) and the SPA (prettier, eslint --fix)
 	dotnet format $(SLN)
