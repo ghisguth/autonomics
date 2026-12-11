@@ -3208,3 +3208,14 @@ tasks:
     expected a binary baseline conflict at make land for the second of two SPA lanes. Needs a rule for the shared baseline
     directory (for example a soft overlap like docs/architecture/*.md plus a re-accept in the lane after the land rebase).
     For arg-process.'
+- id: M3.22
+  milestone: M3
+  title: 'The running app names its build: /api/status and the footer carry the commit sha, not only 1.0.0'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B003 review, M1.53 report Found-not-fixed: /api/status reports only 1.0.0, so a deployed build is tied to a
+    commit only by SPA asset hashes (M1.53) or bundle strings (B003 prod check at 1129883). M2.11 must state which builds
+    its live week spanned (b879fc66, 2f043e79, 1129883). Wire change (StatusResponse, wireContract.json), build metadata
+    through the image build; no personal data.'
