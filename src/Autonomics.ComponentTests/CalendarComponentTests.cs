@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -37,6 +38,41 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		(await ReadAsync(inBerlin))["date"]!.GetValue<string>().ShouldBe("2026-12-10");
 		(await ReadAsync(inLosAngeles))["date"]!.GetValue<string>().ShouldBe("2026-12-09");
 		(await ReadAsync(status))["timeZone"]!.GetValue<string>().ShouldBe("Europe/Berlin");
+	}
+
+	[Fact]
+	public async Task SyncWindowShouldEndOnTodayInTheConfiguredZoneAsync()
+	{
+		// Arrange: 23:30 UTC on the 9th is the 10th in Berlin, so the run's window ends on the 10th.
+		await using var harness = await SyncHarness.CreateAsync(postgres, timeZone: "Europe/Berlin");
+		harness.Time.SetUtcNow(new DateTimeOffset(2026, 12, 9, 23, 30, 0, TimeSpan.Zero));
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync($"SELECT window_to FROM sync_runs WHERE id = {run.Id}")).ShouldBe([new DateOnly(2026, 12, 10)]);
+	}
+
+	[Fact]
+	public async Task ExportShouldPrintTheConfiguredZoneAndTakeTodayInItAsync()
+	{
+		// Arrange: 23:30 UTC on the 9th is 00:30 on the 10th in Berlin.
+		var connection = await postgres.CreateDatabaseAsync();
+		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 23, 30, 0, TimeSpan.Zero));
+		await using var parent = new AutonomicsWebApplicationFactory(connection, time);
+		await using var berlin = parent.WithWebHostBuilder(builder => builder.UseSetting("Calendar:TimeZone", "Europe/Berlin"));
+		using var client = CreateClient(berlin);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/autonomics/api/export/markdown?from=2026-12-09&to=2026-12-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		text.ShouldContain("**Generated:** 2026-12-10 00:30 +01:00 (Europe/Berlin)");
+		text.ShouldContain("### Today (2026-12-10)");
 	}
 
 	[Theory]

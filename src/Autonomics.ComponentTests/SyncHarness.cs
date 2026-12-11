@@ -54,8 +54,8 @@ internal sealed class SyncHarness : IAsyncDisposable
 
 	public ISyncService Sync => Services.GetRequiredService<ISyncService>();
 
-	/// <summary>Creates the harness; the main database holds the 2026-12-06 archive day (66 steps) unless <paramref name="seedArchiveDay"/> is false. With <paramref name="mock"/> the app runs in Development with <c>Sync:Source = mock</c>.</summary>
-	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true, bool mock = false)
+	/// <summary>Creates the harness; the main database holds the 2026-12-06 archive day (66 steps) unless <paramref name="seedArchiveDay"/> is false. With <paramref name="mock"/> the app runs in Development with <c>Sync:Source = mock</c>; <paramref name="timeZone"/> overrides <c>Calendar:TimeZone</c> when given.</summary>
+	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true, bool mock = false, string? timeZone = null)
 	{
 		ArgumentNullException.ThrowIfNull(postgres);
 		var connection = await postgres.CreateDatabaseAsync();
@@ -67,6 +67,11 @@ internal sealed class SyncHarness : IAsyncDisposable
 		var factory = inner.WithWebHostBuilder(builder =>
 		{
 			builder.UseSetting("Sync:RequestDelay", requestDelay);
+			if (timeZone is not null)
+			{
+				builder.UseSetting("Calendar:TimeZone", timeZone);
+			}
+
 			if (mock)
 			{
 				builder.UseEnvironment("Development");
