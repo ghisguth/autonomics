@@ -2879,7 +2879,7 @@ tasks:
     empty columns)'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
     the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
@@ -2901,6 +2901,10 @@ tasks:
   batch: B003
   startedAt: 2026-12-10T23:50-08:00
   brief: docs/features/briefs/M4.20.md
+  doneAt: 2026-12-11T00:10-08:00
+  report: docs/features/reports/M4.20.md
+  commits: [cca19e13, 80bb63c3, '21806192', bceaff3a, d3536007, 08d31486, abc69738]
+  falsifierGoSha: abc69738
 - id: M4.21
   milestone: M4
   title: 'UX polish: shell density (sr-only page titles, one-row scrolling family tabs, date stepper, diagnostics into
