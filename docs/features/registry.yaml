@@ -906,7 +906,7 @@ tasks:
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M3.2]
   notes: 'F-302. capture -> mutate -> verify -> restore contract (csharp-testing skill). [2026-12-10 blocked] Brief decisions:
     D1 skip settings round-trip when never saved (rec) vs restore saves defaults; D2 reprocess one fixed past week and
@@ -919,6 +919,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T17:58-08:00
   brief: docs/features/briefs/M3.4.md
+  doneAt: 2026-12-10T18:26-08:00
+  report: docs/features/reports/M3.4.md
+  commits: [623129fd, 8557c3b9, b50e7533, 35ce975e, db6db81e, 2737cb96, e887b69e]
+  falsifierGoSha: e887b69e
 - id: M3.5
   milestone: M3
   title: OTEL sync metrics, Grafana dashboard and alerts
