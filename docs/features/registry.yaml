@@ -874,12 +874,15 @@ tasks:
   title: Component tests for every endpoint
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M2.8, M2.10]
   notes: 'F-302. [2026-12-10 blocked] Brief decision: /healthz is mapped (HostingExtensions.cs:128) but not in API.md
     §2: keep and document (A, recommended) or remove the mapping (B) [2026-12-10 ready] user answered 2026-12-10: A, keep
-    /healthz'
+    /healthz [2026-12-10 forced] beside M1.44 despite wireContract.json (implicitly shared): component tests only (src/Autonomics.ComponentTests/),
+    no wireContract.json or Makefile edit; disjoint from M1.44 (SPA charts/wellness/format); user''s word, 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T17:34-08:00
+  brief: docs/features/briefs/M3.2.md
 - id: M3.3
   milestone: M3
   title: API golden snapshots
