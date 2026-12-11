@@ -890,7 +890,7 @@ tasks:
   title: API golden snapshots
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M3.2]
   notes: 'F-302. Autonomics.Testing BaselineFile. [2026-12-10 blocked] Brief decision: snapshot dataset from raw input
     through reprocess (A, recommended) or projection rows inserted directly (B) [2026-12-10 ready] user answered 2026-12-10:
@@ -901,6 +901,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T18:20-08:00
   brief: docs/features/briefs/M3.3.md
+  doneAt: 2026-12-10T18:33-08:00
+  report: docs/features/reports/M3.3.md
+  commits: [e69fa8da, 39afb99d, e5a95d29, 48cffe0a]
+  falsifierGoSha: 48cffe0a
 - id: M3.4
   milestone: M3
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
