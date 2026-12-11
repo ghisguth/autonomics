@@ -806,11 +806,12 @@ class BackupPullScriptTests(unittest.TestCase):
             self.assertTrue(handle.read().startswith("abcdef"))
 
     def test_wrong_bytes_or_a_short_copy_fail_and_leave_no_folder(self):
-        for mode in ("flip", "short"):
+        for mode, reason in (("flip", "sha256"), ("short", "bytes copied")):
             with self.subTest(mode):
                 result = self._run(CORRUPT=mode)
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("FAIL", result.stderr)
+                self.assertIn(reason, result.stderr)
                 self.assertEqual([], self._folders())
 
     def test_an_unreadable_archive_fails_and_leaves_no_folder(self):
