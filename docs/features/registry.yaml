@@ -3308,7 +3308,7 @@ tasks:
     only as this deployment''s value'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: src/Autonomics/ReadModels/LocalCalendar.cs:9
@@ -3325,6 +3325,8 @@ tasks:
     pins the status response''s time zone to America/Los_Angeles, matching playwright.config.ts timezoneId, so baselines
     stay the same on a machine in another zone.'
   batch: B005
+  startedAt: 2026-12-11T15:43-08:00
+  brief: docs/features/briefs/M5.2.md
 - id: M5.3
   milestone: M5
   title: 'docker compose: app, Postgres with both databases, dbmate migrations and an optional MockGarmin, as an alternative
