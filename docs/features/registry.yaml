@@ -1911,7 +1911,7 @@ tasks:
   title: Off-host copy of the nightly backups (prodserver's dumps share the database disk)
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: [M0.24, M3.10]
   notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
     a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
@@ -1941,6 +1941,10 @@ tasks:
   startedAt: 2026-12-10T17:34-08:00
   brief: docs/features/briefs/M3.9.md
   rejections: {work: 1}
+  doneAt: 2026-12-10T17:54-08:00
+  report: docs/features/reports/M3.9.md
+  commits: [59c0e4f6, dfbc804a, 27ecf3a1, 17db368b, b503ae5a, 6bb767b8]
+  falsifierGoSha: 6bb767b8
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
