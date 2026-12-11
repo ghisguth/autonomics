@@ -3481,3 +3481,4 @@ tasks:
   status: ready
   depends_on: []
   batch: B004
+  notes: '[2026-12-11 note] redo of M3.23 after a refused land: cherry-pick 1b0dda0 only'
