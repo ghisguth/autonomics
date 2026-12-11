@@ -18,6 +18,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   note ID TEXT                append a dated note to a task
   retitle ID --title T --why TEXT   a new title for a task not done or cancelled; the old title goes to a note
   milestone-exit M --text T --why TEXT   a new exit condition for a milestone not done; the old text goes to a note
+  milestone-add M --name N --exit T [--why TEXT]   a new planned milestone, listed before the M4 pool (milestones
+                              open in list order, so it runs after the last one before it); --why goes to a note
   save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
   start ID[,ID] [--force REASON]   make start-task: checks, in-progress, commit brief + registry, then BASE and
@@ -81,8 +83,8 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "save-brief",
-          "depends", "land", "cap")
+          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "milestone-add",
+          "save-brief", "depends", "land", "cap")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -1806,6 +1808,29 @@ def cmd_milestone_exit(repo, args):
     return 0
 
 
+def cmd_milestone_add(repo, args):
+    """arg.py milestone-add M --name N --exit T [--why W]: a new planned milestone, before the backlog pool."""
+    name, text = args.name.strip(), args.exit.strip()
+    why = None if args.why is None else args.why.strip()
+    if not MILESTONE_ID.fullmatch(args.id):
+        raise RefusedError("milestone id %r is not M<n>" % args.id)
+    if not name or not text or why == "":
+        raise RefusedError("the %s is empty" % ("name" if not name else "exit" if not text else "reason (--why)"))
+    reg = load(repo)
+    if milestone_of(reg, args.id) is not None:
+        raise RefusedError("%s is already in the registry" % args.id)
+    milestone = {"id": args.id, "name": name, "exit": text, "status": "planned"}
+    if why:
+        append_note(milestone, "added", why)
+    pool = milestone_of(reg, BACKLOG_MILESTONE)
+    # batch-end opens the first planned milestone in list order: before a planned pool, never stuck behind it
+    where = reg["milestones"].index(pool) if pool and pool.get("status") == "planned" else len(reg["milestones"])
+    reg["milestones"].insert(where, milestone)
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "task(%s): milestone added" % args.id)
+    return 0
+
+
 def cmd_save_brief(repo, args):
     """arg.py save-brief ID: commit a task's brief as soon as it is written, so it cannot be lost or overwritten
     unnoticed (a brief stays a workflow file: committing it never disturbs a running gate)."""
@@ -2125,6 +2150,11 @@ def build_parser():
     exit_parser.add_argument("id")
     exit_parser.add_argument("--text", required=True)
     exit_parser.add_argument("--why", required=True)
+    madd = sub.add_parser("milestone-add", help="a new planned milestone, listed before the backlog pool")
+    madd.add_argument("id")
+    madd.add_argument("--name", required=True)
+    madd.add_argument("--exit", required=True)
+    madd.add_argument("--why", help="why it is added (a dated note)")
     depends = sub.add_parser("depends")
     depends.add_argument("id")
     depends.add_argument("--add")
@@ -2142,8 +2172,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
             "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle,
-            "milestone-exit": cmd_milestone_exit, "save-brief": cmd_save_brief, "depends": cmd_depends,
-            "land": cmd_land, "cap": cmd_cap}
+            "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
+            "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
 
 
 def main(argv=None):

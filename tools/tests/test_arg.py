@@ -1112,6 +1112,97 @@ class MilestoneExitTest(ArgCase):
         self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
 
 
+class MilestoneAddTest(ArgCase):
+    def ids(self):
+        """Milestone ids in registry order, as on disk."""
+        return [m["id"] for m in self.reg()["milestones"]]
+
+    def test_add_puts_a_planned_milestone_before_the_pool_and_commits_only_the_registry(self):
+        before = self.reg()
+        self.write("src/x.cs", "class X {}\n")  # someone else's work in the tree stays out of the commit
+        self.ok("milestone-add", "M5", "--name", "  Open-source readiness  ", "--exit", " public repo ready ")
+        after = self.reg()
+        self.assertEqual(self.ids(), ["M0", "M1", "M5", "M4"])
+        self.assertEqual(after["milestones"][2],
+                         {"id": "M5", "name": "Open-source readiness", "exit": "public repo ready", "status": "planned"})
+        after["milestones"].pop(2)
+        self.assertEqual(after, before)
+        self.assertEqual(self.subject(), "task(M5): milestone added")
+        self.assertRegex(self.subject(), check.SUBJECT)
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
+        self.assertTrue(self.read(check.REGISTRY).startswith(HEADER))
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_why_goes_to_a_dated_note(self):
+        self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready", "--why", " user asked ")
+        row = next(m for m in self.reg()["milestones"] if m["id"] == "M5")
+        self.assertEqual(list(row), ["id", "name", "exit", "status", "notes"])
+        self.assertRegex(row["notes"], r"^\[\d{4}-\d\d-\d\d added\] user asked$")
+
+    def test_without_a_pool_it_goes_last(self):
+        reg = self.reg()
+        reg["milestones"] = [m for m in reg["milestones"] if m["id"] != "M4"]
+        reg["tasks"] = [t for t in reg["tasks"] if t["milestone"] != "M4"]
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: no pool")
+        self.ok("milestone-add", "M2", "--name", "Sync", "--exit", "synced")
+        self.assertEqual(self.ids(), ["M0", "M1", "M2"])
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_a_pool_that_is_no_longer_planned_keeps_the_new_milestone_after_it(self):
+        reg = self.reg()
+        reg["milestones"][0]["status"], reg["milestones"][1]["status"], reg["milestones"][2]["status"] = \
+            "done", "done", "open"
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: the pool is open")
+        self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready")
+        self.assertEqual(self.ids(), ["M0", "M1", "M4", "M5"])
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_add_takes_tasks_for_the_new_milestone_and_the_lint_stays_clean(self):
+        self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready")
+        self.ok("add", "--milestone", "M5", "--title", "license file", "--tier", "T0", "--kind", "docs")
+        self.ok("add", "--milestone", "M5", "--title", "scrub history", "--tier", "T1", "--kind", "process")
+        self.assertEqual(self.row("M5.1")["status"], "ready")
+        self.assertEqual(self.row("M5.2")["milestone"], "M5")
+        self.assertEqual(self.subject(), "task(M5.2): added")
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_the_new_milestone_opens_after_the_last_v1_one_not_the_pool(self):
+        reg = self.reg()
+        reg["milestones"][0]["status"], reg["milestones"][1]["status"] = "done", "open"
+        reg["tasks"].append({"id": "M1.1", "milestone": "M1", "title": "view", "tier": "T1", "kind": "fix",
+                             "status": "ready", "depends_on": []})
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: M1 is the last v1 milestone")
+        self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready")
+        self.ok("batch-start", "--ids", "M1.1")
+        self.ok("cancel", "M1.1", "--why", "duplicate")
+        path = "docs/features/batches/B001.review.md"
+        self.write(path, "# B001 review — M1 Analytics — MILESTONE-DONE\nreviewed today\n\n## 6. Proposed next batch\n"
+                         "proposal: []\n")
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        self.assertIn("M1 done; M5 is open now", self.ok("batch-end", "--review", path))
+        self.assertEqual([(m["id"], m["status"]) for m in self.reg()["milestones"]],
+                         [("M0", "done"), ("M1", "done"), ("M5", "open"), ("M4", "planned")])
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_add_refusals(self):
+        head = sh(self.repo, "rev-parse", "HEAD")
+        self.assertIn("M1 is already", self.refused("milestone-add", "M1", "--name", "x", "--exit", "y"))
+        self.assertIn("M4 is already", self.refused("milestone-add", "M4", "--name", "x", "--exit", "y"))
+        for bad in ("5", "m5", "M", "M5a", "M5.1", " M5", "M5\n"):
+            self.assertIn("not M<n>", self.refused("milestone-add", bad, "--name", "x", "--exit", "y"), bad)
+        self.assertIn("name", self.refused("milestone-add", "M5", "--name", "", "--exit", "y"))
+        self.assertIn("name", self.refused("milestone-add", "M5", "--name", " \t ", "--exit", "y"))
+        self.assertIn("exit", self.refused("milestone-add", "M5", "--name", "x", "--exit", ""))
+        self.assertIn("exit", self.refused("milestone-add", "M5", "--name", "x", "--exit", "  "))
+        self.assertIn("reason", self.refused("milestone-add", "M5", "--name", "x", "--exit", "y", "--why", " "))
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD"), head)
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(self.ids(), ["M0", "M1", "M4"])
+
+
 class SaveBriefTest(ArgCase):
     def test_save_brief_commits_only_the_brief_and_is_idempotent(self):
         self.assertIn("does not exist", self.refused("save-brief", "M0.2"))
