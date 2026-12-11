@@ -17,7 +17,7 @@ describe("StrengthPage", () => {
 		renderWithProviders(<StrengthPage />, url);
 
 		expect(screen.getByText("Loading the strength progression…")).toBeInTheDocument();
-		expect(await screen.findByRole("group", { name: "Total tonnage" })).toBeInTheDocument();
+		expect(await screen.findByRole("group", { name: "Sets per week" })).toBeInTheDocument();
 		expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Full Body A 3 sessions", "Full Body B 1 session"]);
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([requested]);
 	});
@@ -31,7 +31,7 @@ describe("StrengthPage", () => {
 	});
 
 	it("says so when the range has no session", async () => {
-		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...strength, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, routines: [] })));
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...strength, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, setsPerWeek: null, workMinutesPerWeek: null, routines: [] })));
 
 		renderWithProviders(<StrengthPage />, url);
 
