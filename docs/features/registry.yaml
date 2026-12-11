@@ -3242,7 +3242,7 @@ tasks:
   title: 'The running app names its build: /api/status and the footer carry the commit sha, not only 1.0.0'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B003 review, M1.53 report Found-not-fixed: /api/status reports only 1.0.0, so a deployed build is tied to a
     commit only by SPA asset hashes (M1.53) or bundle strings (B003 prod check at 1129883). M2.11 must state which builds
@@ -3251,6 +3251,10 @@ tasks:
   batch: B004
   startedAt: 2026-12-11T10:43-08:00
   brief: docs/features/briefs/M3.22.md
+  doneAt: 2026-12-11T11:00-08:00
+  report: docs/features/reports/M3.22.md
+  commits: [9c72c787, 72c83e24, 14e7bbbf, caa11c66, ee6f1843, 9e9df50a, ca15d67f, aeb5f7df]
+  falsifierGoSha: 8ea7c169
 - id: M5.1
   milestone: M5
   title: 'No machine-specific paths: the POC location becomes a POC_DIR variable, never ../FitnessHealth in code, help
