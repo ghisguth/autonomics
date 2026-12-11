@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { throttleSettings } from "../throttle/testFixtures";
@@ -7,31 +7,51 @@ import { SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView
 
 const values = toValues({ throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
 
+const reprocess = { running: false, activityRows: null, error: null, onRun: vi.fn() };
+
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
-	return { values, rules: [], errors: {}, formError: null, saving: false, saved: false, pristine: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
+	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, reprocess, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
 }
 
 describe("SettingsFormView", () => {
-	it("enables Save when there is something to save and submits through the callback", async () => {
+	it("submits through the callback when Enter is pressed in an input, and the form has the id the Save bar targets", async () => {
 		const onSubmit = vi.fn();
-		render(<SettingsFormView {...props({ onSubmit })} />);
+		const { container } = render(<SettingsFormView {...props({ onSubmit })} />);
 
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.submit(container.querySelector("form") as HTMLFormElement);
 
 		expect(onSubmit).toHaveBeenCalledOnce();
+		expect(container.querySelector("form")).toHaveAttribute("id", "settings-form");
+		expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
 	});
 
-	it("disables Save while saving", () => {
-		render(<SettingsFormView {...props({ saving: true })} />);
+	it("shows no outcome line until a save went through", () => {
+		render(<SettingsFormView {...props({ rulesChanged: true })} />);
 
-		expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 	});
 
-	it("shows the status and the form error as given", () => {
-		render(<SettingsFormView {...props({ saved: true, formError: "Save failed: boom" })} />);
+	it("says Settings saved only, without a reprocess prompt, when the rules did not change", () => {
+		render(<SettingsFormView {...props({ saved: true })} />);
 
 		expect(screen.getByRole("status")).toHaveTextContent("Settings saved");
-		expect(screen.getByRole("alert")).toHaveTextContent("Save failed: boom");
+		expect(screen.queryByRole("button", { name: "Reprocess activities" })).not.toBeInTheDocument();
+		expect(screen.queryByText("Run rules apply after a reprocess")).not.toBeInTheDocument();
+	});
+
+	it("offers the reprocess after a rules save and reports its outcome", async () => {
+		const onRun = vi.fn();
+		const { rerender } = render(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, onRun } })} />);
+
+		expect(screen.getByText("Run rules apply after a reprocess")).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("button", { name: "Reprocess activities" }));
+		expect(onRun).toHaveBeenCalledOnce();
+
+		rerender(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, activityRows: 42 } })} />);
+		expect(screen.getByText("Reprocessed 42 activities")).toBeInTheDocument();
+
+		rerender(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, error: "Reprocess failed: boom" } })} />);
+		expect(screen.getByRole("alert")).toHaveTextContent("Reprocess failed: boom");
 	});
 
 	it("reports a changed input with its field id", async () => {

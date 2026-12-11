@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, appendHrZoneProfile, describeError, replaceHrZoneProfile, reprocessActivities, type ReprocessRange } from "../api/client";
+import { ApiError, appendHrZoneProfile, describeError, replaceHrZoneProfile, type ReprocessRange } from "../api/client";
 import type { HrZoneProfileDto, NewHrZoneProfile } from "../api/types";
-import { activityResources, hrZonesQuery, queryKeys } from "../api/queries";
+import { hrZonesQuery, queryKeys } from "../api/queries";
 import type { FieldErrors } from "./form";
 import { affectedRange, emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView } from "./HrZonesSectionView";
+import { useReprocessActivities } from "./useReprocessActivities";
 
 interface Save {
 	profile: NewHrZoneProfile;
@@ -22,20 +23,7 @@ export function HrZonesSection() {
 	const [editing, setEditing] = useState<string | null>(null);
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
-	const [reprocessed, setReprocessed] = useState<{ activityRows: number; range: ReprocessRange } | null>(null);
-	const [reprocessFailure, setReprocessFailure] = useState<string | null>(null);
-
-	const reprocess = useMutation({
-		mutationFn: (range: ReprocessRange) => reprocessActivities(range),
-		onSuccess: async (response, range) => {
-			setReprocessFailure(null);
-			setReprocessed({ activityRows: response.activityRows ?? 0, range });
-			await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
-		},
-		onError: (error) => {
-			setReprocessFailure(error instanceof ApiError ? (error.detail ?? error.title ?? `HTTP ${error.status}`) : error.message);
-		},
-	});
+	const reprocess = useReprocessActivities();
 
 	const save = useMutation({
 		mutationFn: ({ profile, editing: replacing }: Save) => (replacing === null ? appendHrZoneProfile(profile) : replaceHrZoneProfile(replacing, profile)),
@@ -43,7 +31,7 @@ export function HrZonesSection() {
 			setValues(emptyHrZoneValues);
 			setEditing(null);
 			void queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() });
-			reprocess.mutate(range);
+			reprocess.run(range);
 		},
 		onError: (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
@@ -70,11 +58,6 @@ export function HrZonesSection() {
 		);
 	}
 
-	const clearOutcome = () => {
-		setReprocessed(null);
-		setReprocessFailure(null);
-	};
-
 	const change = (id: HrZoneFieldId, value: string) => {
 		setValues({ ...values, [id]: value });
 	};
@@ -94,7 +77,7 @@ export function HrZonesSection() {
 	};
 
 	const submit = () => {
-		clearOutcome();
+		reprocess.clear();
 		setFormError(null);
 		const request = toNewProfile(values);
 		if ("errors" in request) {
@@ -106,12 +89,6 @@ export function HrZonesSection() {
 		save.mutate({ profile: request.profile, editing, range: affectedRange(profiles.data, request.profile.validFrom) });
 	};
 
-	const retry = () => {
-		if (reprocess.variables !== undefined) {
-			reprocess.mutate(reprocess.variables);
-		}
-	};
-
 	return (
 		<HrZonesSectionView
 			profiles={profiles.data}
@@ -120,14 +97,14 @@ export function HrZonesSection() {
 			formError={formError}
 			saving={save.isPending}
 			editing={editing}
-			reprocessing={reprocess.isPending}
-			reprocessed={reprocessed}
-			reprocessFailure={reprocessFailure}
+			reprocessing={reprocess.running}
+			reprocessed={reprocess.outcome}
+			reprocessFailure={reprocess.failure}
 			onChange={change}
 			onSubmit={submit}
 			onEdit={edit}
 			onCancel={cancel}
-			onRetry={retry}
+			onRetry={reprocess.retry}
 		/>
 	);
 }

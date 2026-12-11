@@ -97,7 +97,7 @@ describe("SettingsPage", () => {
 		return { client, user };
 	}
 
-	it("shows every throttle setting and target in a labelled number input, Save disabled while pristine", async () => {
+	it("shows every throttle setting and target in a labelled number input, no Save bar while pristine", async () => {
 		await open();
 
 		expect(screen.getByRole("group", { name: "Readiness Throttle" })).toBeInTheDocument();
@@ -113,7 +113,24 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("Lean mass floor (kg)")).toHaveValue(null);
 		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(13);
 		expect(within(screen.getByRole("group", { name: "Personal targets" })).getAllByRole("spinbutton")).toHaveLength(3);
-		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+	});
+
+	it("shows the Save bar after the last card once something changes, and Discard restores the values", async () => {
+		const { user } = await open();
+
+		await user.clear(screen.getByLabelText("Baseline window (days)"));
+		await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+		const bar = screen.getByRole("region", { name: "Unsaved changes" });
+
+		expect(bar.compareDocumentPosition(screen.getByRole("region", { name: "System status" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+		expect(bar.parentElement?.lastElementChild).toBe(bar);
+		await user.click(within(bar).getByRole("button", { name: "Discard" }));
+
+		expect(screen.getByLabelText("Baseline window (days)")).toHaveValue(60);
+		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
 	});
 
 	it("saves the loaded settings with only throttle and targets replaced, then refreshes the throttle", async () => {
@@ -140,7 +157,8 @@ describe("SettingsPage", () => {
 		expect(client.getQueryState(["throttle"])?.isInvalidated).toBe(true);
 		expect(client.getQueryState(["throttle", "history", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 		expect(client.getQueryData<SettingsDto>(["settings"])?.throttle.baselineDays).toBe(90);
-		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+		expect(screen.queryByText("Run rules apply after a reprocess")).not.toBeInTheDocument();
 	});
 
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
@@ -557,13 +575,17 @@ describe("SettingsPage", () => {
 					return new Response(init.body as string);
 				}
 
+				if (init?.method === "POST") {
+					return new Response(JSON.stringify({ from: null, to: null, dailyWellnessRows: 0, bodyMeasurementRows: 0, activityRows: 42 }));
+				}
+
 				return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules));
 			});
 		});
 
 		it("makes the page dirty on a rules-only edit and keeps throttle and targets deep-equal in the PUT", async () => {
 			const { user } = await open();
-			expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+			expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
 
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
@@ -574,6 +596,32 @@ describe("SettingsPage", () => {
 			expect(body.runClassification.rules.map((r) => r.name)).toEqual(["Hill run", "Easy run"]);
 			expect(body.throttle).toEqual(twoRules.throttle);
 			expect(body.targets).toEqual(twoRules.targets);
+		});
+
+		it("offers a full reprocess after a rules save and reports its outcome", async () => {
+			const { user } = await open();
+
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByText("Run rules apply after a reprocess")).toBeInTheDocument();
+			expect(reprocessBodies()).toHaveLength(0);
+			await user.click(screen.getAllByRole("button", { name: "Reprocess activities" })[0]);
+
+			expect(await screen.findByText("Reprocessed 42 activities")).toBeInTheDocument();
+			expect(reprocessBodies()).toEqual([{ from: null, to: null, scope: "activities" }]);
+		});
+
+		it("says why the reprocess failed", async () => {
+			const { user } = await open();
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+			await screen.findByText("Run rules apply after a reprocess");
+			vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "POST" ? new Response(JSON.stringify({ title: "Garmin is busy." }), { status: 503 }) : read(input, twoRules)));
+
+			await user.click(screen.getAllByRole("button", { name: "Reprocess activities" })[0]);
+
+			expect(await screen.findByText("Reprocess failed: Garmin is busy.")).toBeInTheDocument();
 		});
 
 		it("adds a rule, removes one, and parses comma-separated type keys", async () => {

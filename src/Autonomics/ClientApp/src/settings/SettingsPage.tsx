@@ -9,7 +9,15 @@ import { HrZonesSection } from "./HrZonesSection";
 import { ReprocessSection } from "./ReprocessSection";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { ServiceInfo } from "../shell/ServiceInfo";
-import { SettingsFormView } from "./SettingsFormView";
+import { SaveBar } from "./SaveBar";
+import { SETTINGS_FORM_ID, SettingsFormView } from "./SettingsFormView";
+import { useReprocessActivities } from "./useReprocessActivities";
+
+interface SaveRequest {
+	settings: SettingsDto;
+	/** The rules differed from the stored ones, so they apply only after a reprocess. */
+	rulesChanged: boolean;
+}
 
 /** `/settings`: loads the settings, keeps the draft, and saves throttle and targets with one PUT. */
 export function SettingsPage() {
@@ -20,14 +28,18 @@ export function SettingsPage() {
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
+	const [rulesChanged, setRulesChanged] = useState(false);
+	const [discards, setDiscards] = useState(0);
+	const reprocess = useReprocessActivities();
 
 	const save = useMutation({
-		mutationFn: (settings: SettingsDto) => saveSettings(settings),
-		onSuccess: async (stored) => {
+		mutationFn: ({ settings }: SaveRequest) => saveSettings(settings),
+		onSuccess: async (stored, { rulesChanged: changed }) => {
 			queryClient.setQueryData(queryKeys.settings(), stored);
 			setDraft(null);
 			setRulesDraft(null);
 			setSaved(true);
+			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
 		},
 		onError: (error) => {
@@ -78,8 +90,19 @@ export function SettingsPage() {
 		setSaved(false);
 	};
 
+	const pristine = isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules);
+
+	const discard = () => {
+		setDraft(null);
+		setRulesDraft(null);
+		setErrors({});
+		setFormError(null);
+		setDiscards(discards + 1);
+	};
+
 	const submit = () => {
 		setSaved(false);
+		reprocess.clear();
 		setFormError(null);
 		const request = toRequest(loaded, values);
 		const parsedRules = toRules(rules);
@@ -89,20 +112,20 @@ export function SettingsPage() {
 		}
 
 		setErrors({});
-		save.mutate({ ...request.settings, runClassification: { rules: parsedRules.rules } });
+		save.mutate({ settings: { ...request.settings, runClassification: { rules: parsedRules.rules } }, rulesChanged: !rulesPristine(rules, loaded.runClassification.rules) });
 	};
 
 	return (
 		<section className="flex flex-col gap-6">
 			{heading}
 			<SettingsFormView
+				key={discards}
 				values={values}
 				rules={rules}
 				errors={errors}
-				formError={formError}
-				saving={save.isPending}
 				saved={saved}
-				pristine={isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules)}
+				rulesChanged={rulesChanged}
+				reprocess={{ running: reprocess.running, activityRows: reprocess.outcome?.activityRows ?? null, error: reprocess.failure === null ? null : `Reprocess failed: ${reprocess.failure}`, onRun: () => reprocess.run() }}
 				onChange={change}
 				onRulesChange={changeRules}
 				onSubmit={submit}
@@ -110,6 +133,7 @@ export function SettingsPage() {
 			<HrZonesSection />
 			<ReprocessSection />
 			<ServiceInfo />
+			{(!pristine || save.isPending) && <SaveBar saving={save.isPending} error={formError} formId={SETTINGS_FORM_ID} onDiscard={discard} />}
 		</section>
 	);
 }

@@ -1,4 +1,4 @@
-import { Check, Save } from "lucide-react";
+import { Check, RefreshCw } from "lucide-react";
 import type { FormEvent } from "react";
 import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
@@ -6,14 +6,17 @@ import type { RuleDraft } from "./rules";
 import { RunRulesEditorView } from "./RunRulesEditorView";
 import { SettingsCard } from "./SettingsCard";
 
+export const SETTINGS_FORM_ID = "settings-form";
+
 export interface SettingsFormViewProps {
 	values: FormValues;
 	rules: readonly RuleDraft[];
 	errors: FieldErrors;
-	formError: string | null;
-	saving: boolean;
+	/** The last save went through: shows the outcome line. */
 	saved: boolean;
-	pristine: boolean;
+	/** The saved request changed the run rules, which apply only after a reprocess. */
+	rulesChanged: boolean;
+	reprocess: { running: boolean; activityRows: number | null; error: string | null; onRun: () => void };
 	onChange: (id: string, value: string) => void;
 	onRulesChange: (rules: RuleDraft[]) => void;
 	onSubmit: () => void;
@@ -60,15 +63,15 @@ function NumberField({ id, label, kind, value, error, help, onChange }: InputPro
 	);
 }
 
-/** The settings form: throttle thresholds, run-classification rules and personal targets, with one Save. */
-export function SettingsFormView({ values, rules, errors, formError, saving, saved, pristine, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
+/** The settings form: throttle thresholds, run-classification rules and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
+export function SettingsFormView({ values, rules, errors, saved, rulesChanged, reprocess, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
 	};
 
 	return (
-		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
+		<form id={SETTINGS_FORM_ID} noValidate onSubmit={submit} className="flex flex-col gap-6">
 			<SettingsCard as="fieldset" title="Readiness Throttle">
 				{throttleGroups.map((group) => (
 					<div key={group.title}>
@@ -91,23 +94,39 @@ export function SettingsFormView({ values, rules, errors, formError, saving, sav
 				</div>
 			</SettingsCard>
 			<RunRulesEditorView rules={rules} errors={errors} onChange={onRulesChange} />
-			<div className="flex flex-wrap items-center gap-4">
-				<button type="submit" disabled={pristine || saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
-					<Save aria-hidden className="size-4" />
-					{saving ? "Saving…" : "Save"}
-				</button>
-				{saved && (
+			{saved && (
+				<div className="flex flex-wrap items-center gap-4">
 					<p role="status" className="text-good inline-flex items-center gap-1 text-sm">
 						<Check aria-hidden className="size-4" />
 						Settings saved
 					</p>
-				)}
-				{formError !== null && (
-					<p role="alert" className="text-bad text-sm">
-						{formError}
-					</p>
-				)}
-			</div>
+					{rulesChanged && (
+						<>
+							<p className="text-muted text-sm">Run rules apply after a reprocess</p>
+							<button
+								type="button"
+								disabled={reprocess.running}
+								onClick={reprocess.onRun}
+								className="border-hairline-strong bg-surface text-primary focus-visible:outline-brand inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-medium outline-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								<RefreshCw aria-hidden className="size-4" />
+								{reprocess.running ? "Reprocessing…" : "Reprocess activities"}
+							</button>
+							{reprocess.activityRows !== null && (
+								<p role="status" className="text-good inline-flex items-center gap-1 text-sm tabular-nums">
+									<Check aria-hidden className="size-4" />
+									Reprocessed {reprocess.activityRows} activities
+								</p>
+							)}
+							{reprocess.error !== null && (
+								<p role="alert" className="text-bad text-sm">
+									{reprocess.error}
+								</p>
+							)}
+						</>
+					)}
+				</div>
+			)}
 		</form>
 	);
 }
