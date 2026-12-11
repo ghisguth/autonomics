@@ -2597,7 +2597,7 @@ tasks:
   title: 'start-task SHARED_OK override: start a lane despite a clash that comes only from implicitly shared files'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'User, 2026-12-10, during B002: the implicitly-shared-file rule (tools/arg.py scope_clash, check.SHARED_FILES)
     makes any unit naming Makefile, AGENTS.md, Directory.Packages.props, Autonomics.slnx, wireContract.json or api/types.ts
@@ -2608,5 +2608,6 @@ tasks:
     overlap, a dependency not done, a manifest in Scope, a lane cap stay refused. The reason is recorded (registry note
     on the task and runs/<ID>/lanes.log) and printed. make land keeps its guards (restamp NEW ROUND when main brought
     in a shared file, rebase conflict exit 1). Red tests in tools/tests/test_arg.py. Docs: docs/features/README.md section
-    3, the arg-orchestrate skill line on refusals.'
+    3, the arg-orchestrate skill line on refusals. [2026-12-10 cancelled] not a task: a process change made directly by
+    arg-process (user, 2026-12-10)'
   batch: B002
