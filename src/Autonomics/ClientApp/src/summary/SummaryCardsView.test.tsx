@@ -23,6 +23,17 @@ describe("SummaryCardsView", () => {
 		expect(text("Total Load")).toBe("Total Load9120.5");
 	});
 
+	it("groups the cards into a Recovery and a Training strip", () => {
+		render(<SummaryCardsView summary={summary} />);
+
+		const names = (region: string) =>
+			within(screen.getByRole("region", { name: region }))
+				.getAllByRole("group")
+				.map((group) => group.getAttribute("aria-label"));
+		expect(names("Recovery")).toEqual(["VO2 Max", "Avg HRV", "Avg RHR", "Avg Sleep Score", "Avg Readiness", "Avg Stress"]);
+		expect(names("Training")).toEqual(["Running", "Strength", "Swimming", "Total Load"]);
+	});
+
 	it("colours a rising VO2 Max good and a falling one bad", () => {
 		const { rerender } = render(<SummaryCardsView summary={summary} />);
 		expect(within(card("VO2 Max")).getByText("+1.5")).toHaveClass("text-good");
@@ -55,7 +66,7 @@ describe("SummaryCardsView", () => {
 
 		expect(text("Running")).toBe("Running0.0 km0 runs · 0h 00m");
 		expect(text("Strength")).toBe("Strength0 sessions");
-		expect(text("Swimming")).toBe("Swimming0 sessions");
+		expect(screen.queryByRole("group", { name: "Swimming" })).not.toBeInTheDocument();
 		expect(text("Total Load")).toBe("Total Load0.0");
 		expect(screen.getByText("Data on 0 of 97 days")).toBeInTheDocument();
 	});

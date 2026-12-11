@@ -6,7 +6,7 @@ import { formatDurationHm, formatShortDay } from "../format/time";
 
 function Card({ name, children }: { name: string; children: ReactNode }) {
 	return (
-		<div role="group" aria-label={name} className="border-hairline bg-surface rounded-lg border p-4">
+		<div role="group" aria-label={name} className="border-hairline bg-surface rounded-lg border p-3 sm:p-4">
 			<h3 className="text-muted text-sm">{name}</h3>
 			{children}
 		</div>
@@ -14,7 +14,7 @@ function Card({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function Big({ children }: { children: ReactNode }) {
-	return <p className="mt-1 text-2xl font-semibold tabular-nums">{children}</p>;
+	return <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{children}</p>;
 }
 
 function Sub({ children }: { children: ReactNode }) {
@@ -59,20 +59,33 @@ function Average({ name, value, suffix }: { name: string; value: number | null; 
 	);
 }
 
+function Strip({ id, label, grid, children }: { id: string; label: string; grid: string; children: ReactNode }) {
+	return (
+		<section aria-labelledby={id}>
+			<h2 id={id} className="text-muted mb-2 text-xs font-medium tracking-wide uppercase">
+				{label}
+			</h2>
+			<div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${grid}`}>{children}</div>
+		</section>
+	);
+}
+
 /** The executive key numbers of the range, straight from the API: nothing is averaged or summed here. */
 export function SummaryCardsView({ summary }: { summary: SummaryResponse }) {
 	return (
-		<div>
-			<p className="text-muted mb-3 text-sm tabular-nums">
+		<div className="flex flex-col gap-4">
+			<p className="text-muted text-sm tabular-nums">
 				Data on {summary.daysWithData} of {summary.days} days
 			</p>
-			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+			<Strip id="summary-recovery" label="Recovery" grid="xl:grid-cols-6">
 				<Vo2Card vo2={summary.vo2Max} />
 				<Average name="Avg HRV" value={summary.hrvLastNightMsAvg} suffix=" ms" />
 				<Average name="Avg RHR" value={summary.restingHrBpmAvg} suffix=" bpm" />
 				<Average name="Avg Sleep Score" value={summary.sleepScoreAvg} suffix=" / 100" />
 				<Average name="Avg Readiness" value={summary.readinessScoreAvg} suffix=" / 100" />
 				<Average name="Avg Stress" value={summary.stressAvg} suffix="" />
+			</Strip>
+			<Strip id="summary-training" label="Training" grid="xl:grid-cols-4">
 				<Card name="Running">
 					<Big>{formatKm(summary.runDistanceKm)}</Big>
 					<Sub>
@@ -82,13 +95,15 @@ export function SummaryCardsView({ summary }: { summary: SummaryResponse }) {
 				<Card name="Strength">
 					<Big>{plural(summary.strengthSessions, "session", "sessions")}</Big>
 				</Card>
-				<Card name="Swimming">
-					<Big>{plural(summary.swimSessions, "session", "sessions")}</Big>
-				</Card>
+				{summary.swimSessions > 0 && (
+					<Card name="Swimming">
+						<Big>{plural(summary.swimSessions, "session", "sessions")}</Big>
+					</Card>
+				)}
 				<Card name="Total Load">
 					<Big>{formatDecimal(summary.totalLoad)}</Big>
 				</Card>
-			</div>
+			</Strip>
 		</div>
 	);
 }
