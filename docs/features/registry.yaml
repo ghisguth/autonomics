@@ -2956,6 +2956,7 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T08:46-08:00
   brief: docs/features/briefs/M4.22.md
+  rejections: {work: 1}
 - id: M4.23
   milestone: M4
   title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
