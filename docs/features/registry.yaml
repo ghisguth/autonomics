@@ -3412,13 +3412,15 @@ tasks:
     order'
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review 2026-12-11, checked by the architect. docs/features/README.md §2 Implementer still says ''at
     caps.lanes 2'' (lanes are 2 or 3) and line 77 keeps ''The B002 pilot'' block, retired by decision 29; docs/features/visual-testing.md''s
     empty scenario row omits the empty-body-tape shot M4.30 added; docs/features/DECISIONS.md lists its entries 27, 29,
     30, 28: move 28 into order, text unchanged.'
   batch: B004
+  startedAt: 2026-12-11T11:05-08:00
+  brief: docs/features/briefs/M3.23.md
 - id: M4.31
   milestone: M4
   title: 'Markdown export carries the strength page''s volume: sets per week, work minutes per week and weight x reps
