@@ -601,3 +601,84 @@ describe("TimeSeriesChart status points and line styles", () => {
 		expect(dotted.container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
 	});
 });
+
+describe("TimeSeriesChart connected, thin, stacked and sized series", () => {
+	const readingDays = ["2026-08-10", "2026-08-20", "2026-08-30"];
+	const rows = readingDays.map((date, index) => ({ date, values: { kg: 80 + index } }));
+	const single = (extra: Partial<ChartSeries>): ChartSeries[] => [{ key: "kg", label: "Weight", color: 1, kind: "line", ...extra }];
+
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	it("bridges days without a value with one path when the line connects", () => {
+		const open = render(<TimeSeriesChart title="W" unit="kg" series={single({})} data={rows} />);
+		const apart = (open.container.querySelector(".recharts-line-curve")?.getAttribute("d") ?? "").match(/M/g)?.length;
+		open.unmount();
+		const joined = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true })} data={rows} />);
+
+		expect(apart).toBe(3);
+		expect((joined.container.querySelector(".recharts-line-curve")?.getAttribute("d") ?? "").match(/M/g)).toHaveLength(1);
+	});
+
+	it("draws no dot between gap rows of a connected line without dots, and one per value with dots", () => {
+		const plain = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true })} data={rows} />);
+		const without = plain.container.querySelectorAll(".recharts-line-dots circle").length;
+		plain.unmount();
+		const dotted = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true, dots: true })} data={rows} />);
+
+		expect(without).toBe(0);
+		expect(dotted.container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
+	});
+
+	it("keeps the dot of a lone connected reading", () => {
+		const { container } = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true })} data={[rows[0]]} />);
+
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
+	});
+
+	it("draws a thin line 1 px wide and a plain one 2 px", () => {
+		const thin = render(<TimeSeriesChart title="W" unit="kg" series={single({ thin: true })} data={rows} />);
+		const thinWidth = thin.container.querySelector(".recharts-line-curve")?.getAttribute("stroke-width");
+		thin.unmount();
+		const plain = render(<TimeSeriesChart title="W" unit="kg" series={single({})} data={rows} />);
+
+		expect(thinWidth).toBe("1");
+		expect(plain.container.querySelector(".recharts-line-curve")?.getAttribute("stroke-width")).toBe("2");
+	});
+
+	it("stacks two bars of one stack so the upper one ends at the lower one's top", () => {
+		const stacked: ChartSeries[] = [
+			{ key: "fat", label: "Fat mass", color: 5, kind: "bar", stack: "mass" },
+			{ key: "lean", label: "Fat-free mass", color: 4, kind: "bar", stack: "mass" },
+		];
+		const { container } = render(<TimeSeriesChart title="Mass" unit="kg" series={stacked} data={[{ date: "2026-08-10", values: { fat: 16, lean: 64 } }]} />);
+
+		const bars = [...container.querySelectorAll(".recharts-bar")].map((bar) => bar.querySelector(".recharts-bar-rectangle path, .recharts-bar-rectangle rect"));
+		const [fat, lean] = bars.map((bar) => ({ y: Number(bar?.getAttribute("y")), height: Number(bar?.getAttribute("height")) }));
+		expect(bars).toHaveLength(2);
+		expect(lean.y + lean.height).toBeCloseTo(fat.y, 3);
+		expect(fat.height).toBeGreaterThan(0);
+	});
+
+	it("sets the height of the chart and of its empty state", () => {
+		const full = render(<TimeSeriesChart title="W" unit="kg" series={single({})} data={rows} height={160} />);
+		const wrapper = full.container.querySelector(".recharts-wrapper")?.getAttribute("height");
+		full.unmount();
+		const empty = render(<TimeSeriesChart title="W" unit="kg" series={single({})} data={[]} height={160} />);
+
+		expect(wrapper).toBe("160");
+		expect(empty.container.querySelector("p")?.getAttribute("style")).toContain("height: 160px");
+	});
+
+	it("sizes the y axis for the sum of a stack", () => {
+		const stacked: ChartSeries[] = [
+			{ key: "a", label: "A", color: 5, kind: "bar", stack: "s" },
+			{ key: "b", label: "B", color: 4, kind: "bar", stack: "s" },
+		];
+		const { container } = render(<TimeSeriesChart title="Sum" unit="kg" series={stacked} data={[{ date: "2026-08-10", values: { a: 60, b: 50 } }]} />);
+
+		// 60 and 50 alone give a 66 px axis; the stack reaches 110, one more digit, 73 px.
+		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("73");
+	});
+});

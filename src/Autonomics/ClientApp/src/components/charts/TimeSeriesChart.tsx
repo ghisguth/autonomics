@@ -8,7 +8,6 @@ import type { ChartBand, ChartPoint, ChartRange, ChartSeries, ChartStatus } from
 import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
-const initialDimension = { width: 640, height: HEIGHT };
 const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
 const dotRadius = 3;
 const labelWidth = 20;
@@ -29,6 +28,8 @@ interface TimeSeriesChartProps {
 	ranges?: readonly ChartRange[];
 	/** Calendar days between consecutive readings of a regular series (7 for weekly); readings further apart break the line. Default 1. */
 	stepDays?: number;
+	/** The plot height in px, also of the empty state. Default 240. */
+	height?: number;
 }
 
 /** The dot colour and key swatch of a status tone; neutral is the muted text colour, as is a point without status. */
@@ -95,10 +96,30 @@ function xTicks(rows: readonly Row[], [lo, hi]: [number, number]): number[] {
 	return days.filter((_, index) => index % stride === 0);
 }
 
+/** The highest value of a row per drawn column: a stack counts as the sum of its series, any other series as its own value. */
+function columnTops(row: Row, series: readonly ChartSeries[]): number[] {
+	const stacks = new Map<string, number>();
+	const tops: number[] = [];
+	for (const s of series) {
+		const value = row[s.key];
+		if (typeof value !== "number") {
+			continue;
+		}
+
+		if (s.kind === "bar" && s.stack !== undefined) {
+			stacks.set(s.stack, (stacks.get(s.stack) ?? 0) + value);
+		} else {
+			tops.push(value);
+		}
+	}
+
+	return [...tops, ...stacks.values()];
+}
+
 /** The y axis width: the rotated unit label plus the widest tick drawn (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
 function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: readonly ChartSeries[]): number {
 	const [lo, hi] = domain;
-	const top = hi === "auto" ? Math.max(0, ...rows.flatMap((row) => series.map((s) => row[s.key]).filter((value): value is number => typeof value === "number"))) : hi;
+	const top = hi === "auto" ? Math.max(0, ...rows.flatMap((row) => columnTops(row, series))) : hi;
 	const labels = ticks?.map((tick) => formatDecimal(tick)) ?? [formatDecimal(lo), formatDecimal(top)];
 	const chars = Math.max(...labels.map((label) => label.length)) + (hi === "auto" ? 1 : 0);
 	return Math.ceil(labelWidth + chars * tickCharWidth + 8);
@@ -121,7 +142,7 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 		return <g key={key ?? undefined} />;
 	}
 
-	const joined = (i: number) => rows[i]?.[s.key] != null && rows[i].day !== row.day;
+	const joined = (i: number) => (s.connect === true ? rows.some((other) => other[s.key] != null && other.day !== row.day) : rows[i]?.[s.key] != null && rows[i].day !== row.day);
 	const partial = typeof row.partial === "string";
 	const sameDay = (i: number) => rows[i]?.[s.key] != null && rows[i].day === row.day;
 	if (s.kind === "line" && s.dots !== true && !partial && !sameDay(index - 1) && !sameDay(index + 1) && (joined(index - 1) || joined(index + 1))) {
@@ -165,7 +186,7 @@ function rangeText(point: ChartPoint, range: ChartRange): string {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, one unit on the y axis, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], stepDays = 1 }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
@@ -175,6 +196,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 		throw new Error("A range key may not be a series key, a range end, a reserved key or another range's key");
 	}
 
+	const initialDimension = { width: 640, height };
 	const rows = data.length === 0 ? [] : buildRows(data, series, ranges, stepDays);
 	const empty = !hasValue(data, series);
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
@@ -190,13 +212,13 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 				<h3 className="text-sm font-medium">{title}</h3>
 			</figcaption>
 			{empty ? (
-				<p className="text-muted flex items-center justify-center text-sm" style={{ height: HEIGHT }}>
+				<p className="text-muted flex items-center justify-center text-sm" style={{ height }}>
 					{noData}
 				</p>
 			) : (
 				<>
 					<div role="img" aria-label={`${title}, ${names} in ${unit}, ${data.length} points`}>
-						<ResponsiveContainer width="100%" height={HEIGHT} initialDimension={initialDimension}>
+						<ResponsiveContainer width="100%" height={height} initialDimension={initialDimension}>
 							<ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
 								<CartesianGrid stroke="var(--hairline)" vertical={false} />
 								<XAxis
@@ -244,7 +266,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 								/>
 								{series.map((s) =>
 									s.kind === "bar" ? (
-										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} isAnimationActive={false}>
+										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} isAnimationActive={false}>
 											{rows.map((row, index) => (
 												<Cell key={index} fillOpacity={typeof row.partial === "string" ? partialOpacity : 1} />
 											))}
@@ -269,11 +291,11 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											dataKey={s.key}
 											name={s.label}
 											stroke={`var(--chart-${s.color})`}
-											strokeWidth={2}
+											strokeWidth={s.thin === true ? 1 : 2}
 											strokeDasharray={s.dashed === true ? "4 4" : undefined}
 											legendType={s.dashed === true ? "plainline" : undefined}
 											dot={(props: DotProps) => seriesDot(props, rows, s, false)}
-											connectNulls={false}
+											connectNulls={s.connect === true}
 											isAnimationActive={false}
 										/>
 									),

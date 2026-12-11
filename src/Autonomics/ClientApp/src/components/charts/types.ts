@@ -11,6 +11,12 @@ export interface ChartSeries {
 	readonly dashed?: boolean;
 	/** A `line` draws a dot on every value, not only on a lone day. */
 	readonly dots?: boolean;
+	/** A `line` bridges days and gap rows without a value (`connectNulls`); a dot is drawn only where no other day has a value to join to. */
+	readonly connect?: boolean;
+	/** A `line` 1 px wide instead of 2, for measured readings under a trend. */
+	readonly thin?: boolean;
+	/** Bars of one `stack` id sit on top of each other in series order; the first series is on the baseline. */
+	readonly stack?: string;
 }
 
 /** One local day (`YYYY-MM-DD`) with a value per series key; `null` is a day without data. */
