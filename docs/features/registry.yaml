@@ -2242,7 +2242,7 @@ tasks:
     baseline band'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.43, M1.38, M1.39]
   notes: 'Architect, UX review 2026-12-10 (user Q6-Q8 with Garmin Connect screenshots: HRV Status with grey baseline band
     and green/orange/red points, Acute Training Load line on a green optimal band, Training Status strip). Using M1.43''s
@@ -2252,8 +2252,12 @@ tasks:
     tones), the 7-day average as a line, the balanced band (balancedLow-balancedUpper) shaded and lowUpper as a dashed
     line. (4) Training status as a coloured strip like the Throttle strip. TimeSeriesChart grows a per-day band (Area
     between two series) and a per-point colour accessor; still no direct Recharts outside components/charts. Legends name
-    every band. Vitest per chart; visual baselines (M3.6/M3.7) cover the look once they land. Next batch.'
+    every band. Vitest per chart; visual baselines (M3.6/M3.7) cover the look once they land. Next batch. [2026-12-10
+    forced] beside M3.10 despite Makefile (implicitly shared): SPA-only charts (M1.44) cannot interfere with the restore
+    scripts and Makefile db-restore target (M3.10); user''s word, 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T16:35-08:00
+  brief: docs/features/briefs/M1.44.md
 - id: M4.14
   milestone: M4
   title: 'Activities read model and export section: every activity (run, strength, swim, other) with its detail, added
