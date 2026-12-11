@@ -3294,7 +3294,9 @@ tasks:
     zone (e.g. Europe/Berlin) moves today and the default range in both. Visual tests keep a pinned zone through their
     fixture. CronJob schedules keep timeZone per deployment (documented next to the setting). PROJECT.md §5 ''Pacific
     days'' becomes ''days in the configured zone''. No change in behaviour for this deployment: the golden snapshots and
-    parity stay green.'
+    parity stay green. [2026-12-11 note] External review 2026-12-11, checked by the architect. The visual fixture (visual/fixtures/shell.ts)
+    pins the status response''s time zone to America/Los_Angeles, matching playwright.config.ts timezoneId, so baselines
+    stay the same on a machine in another zone.'
 - id: M5.3
   milestone: M5
   title: 'docker compose: app, Postgres with both databases, dbmate migrations and an optional MockGarmin, as an alternative
