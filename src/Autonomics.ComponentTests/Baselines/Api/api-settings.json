@@ -1,0 +1,149 @@
+{
+  "throttle": {
+    "minimumSignals": 2,
+    "baselineDays": 60,
+    "minimumBaselineDays": 21,
+    "hrvAverageDays": 7,
+    "hrvSdMultiplier": 1,
+    "hrvStatusDays": 5,
+    "hrvStatusMinimumDays": 3,
+    "sleepAverageDays": 3,
+    "sleepFloorPercentile": 20,
+    "readinessAverageDays": 3,
+    "readinessFloorPercentile": 20,
+    "shortSleepHours": 5,
+    "shortSleepNights": 2
+  },
+  "runClassification": {
+    "rules": [
+      {
+        "name": "Sprint",
+        "workoutType": "sprint",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\bsprints?\\b"
+      },
+      {
+        "name": "VO2 max",
+        "workoutType": "vo2max",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\bvo2"
+      },
+      {
+        "name": "Intervals",
+        "workoutType": "intervals",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\b(intervals?|fartlek)\\b|\\d\u002Bx\\d\u002B"
+      },
+      {
+        "name": "Threshold",
+        "workoutType": "threshold",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\bthreshold\\b"
+      },
+      {
+        "name": "Long run (named)",
+        "workoutType": "longZ2",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\blong[ -]?run\\b"
+      },
+      {
+        "name": "Base / recovery",
+        "workoutType": "baseRecovery",
+        "typeKeys": [],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": "(?i)\\b(base|recovery)\\b"
+      },
+      {
+        "name": "Long run (\u003E= 18 km)",
+        "workoutType": "longZ2",
+        "typeKeys": [],
+        "minDistanceM": 18000,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": null
+      },
+      {
+        "name": "Trail run",
+        "workoutType": "trail",
+        "typeKeys": [
+          "trail_running"
+        ],
+        "minDistanceM": null,
+        "maxDistanceM": null,
+        "minDurationS": null,
+        "maxDurationS": null,
+        "minElevationGainMPerKm": null,
+        "maxElevationGainMPerKm": null,
+        "zone": null,
+        "minZoneS": null,
+        "structuredWorkout": null,
+        "namePattern": null
+      }
+    ]
+  },
+  "targets": {
+    "weightMinKg": null,
+    "weightMaxKg": null,
+    "leanMassFloorKg": null
+  },
+  "updatedAt": null
+}

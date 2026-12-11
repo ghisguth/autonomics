@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "validFrom": "2026-01-01",
+    "method": "percentMax",
+    "maxHrBpm": 190,
+    "restingHrBpm": 50,
+    "z1Floor": 95,
+    "z2Floor": 114,
+    "z3Floor": 133,
+    "z4Floor": 152,
+    "z5Floor": 171,
+    "note": null
+  }
+]

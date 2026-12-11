@@ -1,0 +1,24 @@
+{
+  "from": "2026-11-16",
+  "to": "2026-12-06",
+  "days": 21,
+  "daysWithData": 20,
+  "vo2Max": {
+    "first": 50.8,
+    "firstDate": "2026-11-16",
+    "latest": 51.0,
+    "latestDate": "2026-12-06",
+    "change": 0.2
+  },
+  "hrvLastNightMsAvg": 55.9,
+  "restingHrBpmAvg": 53.4,
+  "sleepScoreAvg": 79.2,
+  "readinessScoreAvg": 66.8,
+  "stressAvg": 16,
+  "runSessions": 7,
+  "runDistanceKm": 65.02,
+  "runTimeS": 20501,
+  "strengthSessions": 5,
+  "swimSessions": 0,
+  "totalLoad": 1135.9
+}

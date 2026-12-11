@@ -1,0 +1,206 @@
+{
+  "from": "2026-11-16",
+  "to": "2026-12-06",
+  "sessions": 5,
+  "spanDays": 18,
+  "sessionsPerWeek": 1.7,
+  "totalTonnageKg": 30897,
+  "routines": [
+    {
+      "routine": "Lower body",
+      "sessions": [
+        {
+          "activityId": 90000000111,
+          "date": "2026-11-18",
+          "durationS": 2400,
+          "movingS": 2100,
+          "sets": 6,
+          "reps": 54,
+          "tonnageKg": 3720,
+          "avgHrBpm": 112,
+          "maxHrBpm": 141,
+          "anaerobicTe": 1.0,
+          "trainingLoad": 40.0
+        },
+        {
+          "activityId": 90000000112,
+          "date": "2026-11-25",
+          "durationS": 2400,
+          "movingS": 2100,
+          "sets": 6,
+          "reps": 54,
+          "tonnageKg": 3795,
+          "avgHrBpm": 112,
+          "maxHrBpm": 141,
+          "anaerobicTe": 1.1,
+          "trainingLoad": 41.0
+        },
+        {
+          "activityId": 90000000113,
+          "date": "2026-12-02",
+          "durationS": 2400,
+          "movingS": 2100,
+          "sets": 6,
+          "reps": 54,
+          "tonnageKg": 5520,
+          "avgHrBpm": 112,
+          "maxHrBpm": 141,
+          "anaerobicTe": 1.2,
+          "trainingLoad": 42.0
+        },
+        {
+          "activityId": 90000000114,
+          "date": "2026-12-05",
+          "durationS": 2400,
+          "movingS": 2100,
+          "sets": 6,
+          "reps": 54,
+          "tonnageKg": 3870,
+          "avgHrBpm": 112,
+          "maxHrBpm": 141,
+          "anaerobicTe": 1.3,
+          "trainingLoad": 43.0
+        }
+      ],
+      "exercises": [
+        {
+          "exercise": "Leg Press",
+          "cells": [
+            {
+              "activityId": 90000000111,
+              "performed": true,
+              "maxWeightKg": 100,
+              "volumeKg": 3000,
+              "outlier": false
+            },
+            {
+              "activityId": 90000000112,
+              "performed": true,
+              "maxWeightKg": 102.5,
+              "volumeKg": 3075,
+              "outlier": false
+            },
+            {
+              "activityId": 90000000113,
+              "performed": true,
+              "maxWeightKg": 160,
+              "volumeKg": 4800,
+              "outlier": true
+            },
+            {
+              "activityId": 90000000114,
+              "performed": true,
+              "maxWeightKg": 105,
+              "volumeKg": 3150,
+              "outlier": false
+            }
+          ],
+          "firstThirdKg": 100,
+          "lastThirdKg": 105,
+          "deltaKg": 5
+        },
+        {
+          "exercise": "Weighted Leg Curl",
+          "cells": [
+            {
+              "activityId": 90000000111,
+              "performed": true,
+              "maxWeightKg": 30,
+              "volumeKg": 720,
+              "outlier": false
+            },
+            {
+              "activityId": 90000000112,
+              "performed": true,
+              "maxWeightKg": 30,
+              "volumeKg": 720,
+              "outlier": false
+            },
+            {
+              "activityId": 90000000113,
+              "performed": true,
+              "maxWeightKg": 30,
+              "volumeKg": 720,
+              "outlier": false
+            },
+            {
+              "activityId": 90000000114,
+              "performed": true,
+              "maxWeightKg": 30,
+              "volumeKg": 720,
+              "outlier": false
+            }
+          ],
+          "firstThirdKg": 30,
+          "lastThirdKg": 30,
+          "deltaKg": 0
+        }
+      ]
+    },
+    {
+      "routine": "Sample activityName",
+      "sessions": [
+        {
+          "activityId": 90000000011,
+          "date": "2026-12-04",
+          "durationS": 1489,
+          "movingS": 721,
+          "sets": 10,
+          "reps": 156,
+          "tonnageKg": 13992,
+          "avgHrBpm": 93,
+          "maxHrBpm": 113,
+          "anaerobicTe": 0.0,
+          "trainingLoad": 3.1
+        }
+      ],
+      "exercises": [
+        {
+          "exercise": "Leg Press",
+          "cells": [
+            {
+              "activityId": 90000000011,
+              "performed": true,
+              "maxWeightKg": 267,
+              "volumeKg": 9612,
+              "outlier": false
+            }
+          ],
+          "firstThirdKg": null,
+          "lastThirdKg": null,
+          "deltaKg": null
+        },
+        {
+          "exercise": "Weighted Leg Curl",
+          "cells": [
+            {
+              "activityId": 90000000011,
+              "performed": true,
+              "maxWeightKg": 36.5,
+              "volumeKg": 2190,
+              "outlier": false
+            }
+          ],
+          "firstThirdKg": null,
+          "lastThirdKg": null,
+          "deltaKg": null
+        },
+        {
+          "exercise": "Weighted Leg Extensions",
+          "cells": [
+            {
+              "activityId": 90000000011,
+              "performed": true,
+              "maxWeightKg": 36.5,
+              "volumeKg": 2190,
+              "outlier": false
+            }
+          ],
+          "firstThirdKg": null,
+          "lastThirdKg": null,
+          "deltaKg": null
+        }
+      ]
+    }
+  ]
+}
