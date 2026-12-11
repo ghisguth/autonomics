@@ -2,14 +2,15 @@ import type { TooltipContentProps } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatLocalDay } from "../../format/time";
 import type { ChartStatus } from "./types";
+import { decimalsOf } from "./units";
 
-/** A number as `12.3 km`, a `[low, high]` range as `52.0–60.4 ms`, anything else a dash. */
+/** A number as `12.3 km`, a `[low, high]` range as `52–60 ms`, anything else a dash. */
 function valueText(value: unknown, unit: string): string {
 	if (typeof value === "number") {
-		return `${formatDecimal(value)} ${unit}`;
+		return `${formatDecimal(value, decimalsOf(unit))} ${unit}`;
 	}
 
-	return Array.isArray(value) && value.length === 2 && value.every((end) => typeof end === "number") ? `${formatDecimal(value[0] as number)}–${formatDecimal(value[1] as number)} ${unit}` : "—";
+	return Array.isArray(value) && value.length === 2 && value.every((end) => typeof end === "number") ? `${formatDecimal(value[0] as number, decimalsOf(unit))}–${formatDecimal(value[1] as number, decimalsOf(unit))} ${unit}` : "—";
 }
 
 /** The tooltip card: the exact local date and each series value with the unit. */

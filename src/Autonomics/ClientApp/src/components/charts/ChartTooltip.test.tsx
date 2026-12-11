@@ -44,9 +44,9 @@ describe("ChartTooltip", () => {
 		const range = [{ dataKey: "band", name: "Balanced range", value: [52, 60.4], color: "var(--surface-muted)", payload: { ...row, band: [52, 60.4] } }] as never;
 		render(<ChartTooltip active payload={range} unit="ms" />);
 
-		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms")).toBeInTheDocument();
+		expect(screen.getByText("Balanced range: 52\u201360 ms")).toBeInTheDocument();
 		// Recharts hands a stroke-less area its fill (a near-surface colour) as the entry colour: the line must stay readable.
-		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms").style.color).toBe("var(--text-secondary)");
+		expect(screen.getByText("Balanced range: 52\u201360 ms").style.color).toBe("var(--text-secondary)");
 	});
 
 	it("appends the status label only to the series that has one, never to the average beside it", () => {
@@ -57,7 +57,19 @@ describe("ChartTooltip", () => {
 		] as never;
 		render(<ChartTooltip active payload={both} unit="ms" />);
 
-		expect(screen.getByText("Overnight HRV: 55.0 ms \u00b7 Balanced")).toBeInTheDocument();
-		expect(screen.getByText("7-day average: 53.0 ms")).toBeInTheDocument();
+		expect(screen.getByText("Overnight HRV: 55 ms \u00b7 Balanced")).toBeInTheDocument();
+		expect(screen.getByText("7-day average: 53 ms")).toBeInTheDocument();
+	});
+
+	it.each([
+		["bpm", 61.4, "61 bpm"],
+		["mmHg", 118.6, "119 mmHg"],
+		["brpm", 14.26, "14.3 brpm"],
+		["widgets", 3.14, "3.1 widgets"],
+	])("formats %s with its own decimals", (unit, value, text) => {
+		const one = [{ dataKey: "v", name: "Value", value, payload: { ...row, v: value } }] as never;
+		render(<ChartTooltip active payload={one} unit={unit} />);
+
+		expect(screen.getByText(`Value: ${text}`)).toBeInTheDocument();
 	});
 });
