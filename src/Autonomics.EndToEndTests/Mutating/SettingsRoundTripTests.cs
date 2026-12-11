@@ -68,12 +68,14 @@ public sealed class SettingsRoundTripTests
 	}
 
 	[Fact]
-	public async Task FitIndexUploadShouldRejectANonMultipartRequestAsync()
+	public async Task FitIndexUploadShouldRejectAMultipartRequestWithoutAFileAsync()
 	{
 		using var client = E2EHttpClient.Create();
 		var token = TestContext.Current.CancellationToken;
 
-		using var response = await client.PostAsJsonAsync("api/fitindex/uploads", new JsonObject(), token);
+		// A non-multipart body never reaches the action: [Consumes] answers 404 for it. An empty multipart form does, and writes nothing.
+		using var form = new MultipartFormDataContent();
+		using var response = await client.PostAsync(new Uri("api/fitindex/uploads", UriKind.Relative), form, token);
 
 		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 	}
