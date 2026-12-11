@@ -168,7 +168,7 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 	const joined = (i: number) => (s.connect === true ? rows.some((other) => other[s.key] != null && other.day !== row.day) : rows[i]?.[s.key] != null && rows[i].day !== row.day);
 	const partial = typeof row.partial === "string";
 	const sameDay = (i: number) => rows[i]?.[s.key] != null && rows[i].day === row.day;
-	if (s.kind === "line" && s.dots !== true && !partial && !sameDay(index - 1) && !sameDay(index + 1) && (joined(index - 1) || joined(index + 1))) {
+	if (s.kind === "line" && s.dots !== true && !partial && (s.connect === true || (!sameDay(index - 1) && !sameDay(index + 1))) && (joined(index - 1) || joined(index + 1))) {
 		return <g key={key ?? undefined} />;
 	}
 

@@ -631,6 +631,13 @@ describe("TimeSeriesChart connected, thin, stacked and sized series", () => {
 		expect(dotted.container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
 	});
 
+	it("draws no dot on a connected line for two readings of one day between other days", () => {
+		const twice = [rows[0], { date: "2026-08-20", values: { kg: 81 } }, { date: "2026-08-20", values: { kg: 81.5 } }, rows[2]];
+		const { container } = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true })} data={twice} />);
+
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(0);
+	});
+
 	it("keeps the dot of a lone connected reading", () => {
 		const { container } = render(<TimeSeriesChart title="W" unit="kg" series={single({ connect: true })} data={[rows[0]]} />);
 
