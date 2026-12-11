@@ -6,6 +6,9 @@ metadata:
 data:
   # Mounted at /etc/autonomics/appsettings.json (read by Autonomics.ServiceDefaults). No secrets here: those come from
   # the projected /etc/secrets volume (docs/infra/SECRETS.md).
+  # Calendar:TimeZone is required (the app refuses to start without it) and sets the zone days are counted in. The
+  # CronJobs garmin-sync-morning, garmin-sync-day and postgres-backup carry their own timeZone: keep all three equal
+  # to this zone.
   appsettings.json: |
     {
       "Logging": {
@@ -15,6 +18,9 @@ data:
         }
       },
       "AllowedHosts": "*",
+      "Calendar": {
+        "TimeZone": "America/Los_Angeles"
+      },
       "ConnectionStrings": {
         "Postgres": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics;Username=postgres;Password=postgres",
         "PostgresBlobs": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics-blobs;Username=postgres;Password=postgres"
