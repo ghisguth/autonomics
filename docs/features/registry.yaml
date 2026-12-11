@@ -2743,3 +2743,16 @@ tasks:
   report: docs/features/reports/M3.13.md
   commits: [a362d746]
   falsifierGoSha: a362d746
+- id: M1.52
+  milestone: M1
+  title: 'M1 views on phones: Strength page 568 px wide at 375 px, footer status row 391 px, nav tabs cut off without
+    a scroll cue; Overnight HRV legend icon matches no status dot'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B002 review. visual/baselines/pages.spec.ts/strength-mobile-*.png are 568 px wide (sips pixelWidth; every other
+    mobile shot 375): page-wide sideways scroll that M1.28/M1.37 forbade, baselined as is (M3.7 report, Found not fixed).
+    M1.45 report: footer status row makes every page 391 px at 375 px with real version/environment values (the visual
+    fixture text is shorter). M3.7 report: mobile nav tabs cut off at the right edge. M1.44 report: Overnight HRV legend
+    icon is teal, no dot has that colour. Fix lists the changed baselines (M3.8 visual-baselines).'
