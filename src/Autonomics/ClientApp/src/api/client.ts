@@ -178,14 +178,25 @@ export function fetchHrZoneProfiles(signal?: AbortSignal): Promise<HrZoneProfile
 	return getJson<HrZoneProfileDto[]>("settings/hr-zones", undefined, signal);
 }
 
-/** `POST /api/settings/hr-zones`: appends a profile (`201` with the stored one; `400` field errors; `409` when `validFrom` is not after the newest). */
+/** `POST /api/settings/hr-zones`: appends a profile (`201` with the stored one at any free date; `400` field errors; `409` when a profile already has that `validFrom`). */
 export function appendHrZoneProfile(profile: NewHrZoneProfile, signal?: AbortSignal): Promise<HrZoneProfileDto> {
 	return postJson<HrZoneProfileDto>("settings/hr-zones", profile, signal);
 }
 
-/** `POST /api/reprocess` for the activities scope over all dates: rebuilds the activity projections from the raw payloads. */
-export function reprocessActivities(signal?: AbortSignal): Promise<ReprocessResponse> {
-	return postJson<ReprocessResponse>("reprocess", { from: null, to: null, scope: "activities" }, signal);
+/** `PUT /api/settings/hr-zones/{validFrom}`: replaces the profile of that date in place (`200` with the stored one, its id kept; `404` unknown date; `400` field errors). */
+export function replaceHrZoneProfile(validFrom: string, profile: NewHrZoneProfile, signal?: AbortSignal): Promise<HrZoneProfileDto> {
+	return putJson<HrZoneProfileDto>(`settings/hr-zones/${encodeURIComponent(validFrom)}`, profile, signal);
+}
+
+/** The inclusive local days of a reprocess; a null end is open. */
+export interface ReprocessRange {
+	from: string | null;
+	to: string | null;
+}
+
+/** `POST /api/reprocess` for the activities scope over a range (all dates by default): rebuilds the activity projections from the raw payloads. */
+export function reprocessActivities(range: ReprocessRange = { from: null, to: null }, signal?: AbortSignal): Promise<ReprocessResponse> {
+	return postJson<ReprocessResponse>("reprocess", { from: range.from, to: range.to, scope: "activities" }, signal);
 }
 
 /** Fetches `GET /api/summary?from=&to=`: the executive key numbers of the range. */

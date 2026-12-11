@@ -1,10 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, reprocessActivities } from "../api/client";
+import { activityResources } from "../api/queries";
 import { ReprocessSectionView } from "./ReprocessSectionView";
-
-/** Resources that read activity projections. */
-const activityResources = ["summary", "weekly", "runs", "strength"] as const;
 
 export function ReprocessSection() {
 	const queryClient = useQueryClient();

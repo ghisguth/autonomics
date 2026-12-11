@@ -22,6 +22,7 @@ import {
 	putJson,
 	appendHrZoneProfile,
 	fetchHrZoneProfiles,
+	replaceHrZoneProfile,
 	reprocessActivities,
 	saveSettings,
 	uploadFitIndexCsv,
@@ -218,6 +219,28 @@ describe("api client", () => {
 			["/autonomics/api/reprocess", "POST"],
 		]);
 		expect(fetchMock.mock.calls[2][1]?.body).toBe('{"from":null,"to":null,"scope":"activities"}');
+	});
+
+	it("replaces a zone profile by its encoded date with PUT", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+		const body = { validFrom: "2026-01-01", method: "garmin" as const, maxHrBpm: 190, restingHrBpm: 50, z1Floor: 100, z2Floor: 120, z3Floor: 140, z4Floor: 160, z5Floor: 180, note: null };
+
+		await replaceHrZoneProfile("2026-01-01", body);
+
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/settings/hr-zones/2026-01-01");
+		expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "PUT", body: JSON.stringify(body) });
+		await replaceHrZoneProfile("a/b c", body);
+		expect(fetchMock.mock.calls[1][0]).toBe("/autonomics/api/settings/hr-zones/a%2Fb%20c");
+	});
+
+	it("reprocesses the activities of a date range", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+
+		await reprocessActivities({ from: "2026-06-01", to: "2026-12-31" });
+		await reprocessActivities({ from: "2026-06-01", to: null });
+
+		expect(fetchMock.mock.calls[0][1]?.body).toBe('{"from":"2026-06-01","to":"2026-12-31","scope":"activities"}');
+		expect(fetchMock.mock.calls[1][1]?.body).toBe('{"from":"2026-06-01","to":null,"scope":"activities"}');
 	});
 
 	it("keeps the problem type on an ApiError, and null when the server sent none", async () => {

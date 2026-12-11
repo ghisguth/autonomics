@@ -21,6 +21,9 @@ export const queryKeys = {
 /** Resources that a FitIndex upload changes. */
 export const bodyResources = ["body", "weekly", "summary"] as const;
 
+/** Resources that read activity projections. */
+export const activityResources = ["summary", "weekly", "runs", "strength"] as const;
+
 /** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
 export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"] as const;
 
