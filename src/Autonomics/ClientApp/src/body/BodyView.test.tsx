@@ -148,7 +148,7 @@ describe("BodyView", () => {
 	it("shows the change table, not ten one-dot charts, for one tape reading", () => {
 		const { container } = renderView("tape");
 
-		const table = screen.getByRole("table", { name: "Tape change" });
+		expect(screen.getByRole("table", { name: "Tape change" })).toBeInTheDocument();
 		expect(changeRow("Waist")).toEqual(["Waist", "84.5", "84.5", "—"]);
 		expect(changeRow("Waist-hip ratio")).toEqual(["Waist-hip ratio", "0.85", "0.85", "—"]);
 		expect(container.querySelectorAll("figure")).toHaveLength(0);
