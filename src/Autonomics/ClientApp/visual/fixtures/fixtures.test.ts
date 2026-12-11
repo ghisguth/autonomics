@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ThrottleDayDto } from "../../src/api/types";
 import wireContract from "../../src/api/wireContract.json";
 import { addDays } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
@@ -8,7 +9,7 @@ import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
 import { answerApi, API_PREFIX, routes, UnmappedRequestError } from "./routes";
 import { FAILING_PATHS, SCENARIOS, type Scenario } from "./scenarios";
-import { defaultRange } from "./throttle";
+import { defaultRange, isRed } from "./throttle";
 import { wellnessDays } from "./wellness";
 
 const types: Record<string, Record<string, string>> = wireContract.types;
@@ -153,6 +154,16 @@ describe("scenarios", () => {
 		expect((red.today.body as { condition: string }).condition).toBe("red");
 		expect(JSON.stringify(red)).not.toEqual(JSON.stringify(normal));
 		expect((red.history.body as { condition: string }[]).at(-1)?.condition).toBe("red");
+	});
+
+	it("serves only throttle days whose condition follows the product rule", () => {
+		for (const scenario of SCENARIOS) {
+			const answers = [ask("throttle", scenario), ask(`throttle/history?${rangeQuery}`, scenario)].filter((answer) => answer.status === 200);
+			const days = answers.flatMap((answer) => (Array.isArray(answer.body) ? answer.body : [answer.body])) as ThrottleDayDto[];
+			for (const day of days.filter((candidate) => candidate.condition !== "unknown")) {
+				expect(day.condition, `${scenario} ${day.date}`).toBe(isRed(day.hrv, day.sleep, day.readiness) ? "red" : "green");
+			}
+		}
 	});
 
 	it("garmin-expired answers an expired session", () => {

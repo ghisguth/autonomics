@@ -17,6 +17,20 @@ function shortSleepOf(random: () => number): ThrottleShortSleepDto {
 	return { verdict: fired ? "fired" : "clear", shortestSleepS: fired ? 16200 : 23400, nightsInWindow: 2 };
 }
 
+/** The product rule (ANALYTICS.md): Red when HRV fires, or when sleep and readiness both fire; short sleep never votes. */
+export function isRed(hrv: ThrottleSignalDto, sleep: ThrottleSignalDto, readiness: ThrottleSignalDto): boolean {
+	return hrv.verdict === "fired" || (sleep.verdict === "fired" && readiness.verdict === "fired");
+}
+
+/** The directive text of the product for a condition (ANALYTICS.md). */
+export function directiveOf(red: boolean, shortSleep: ThrottleShortSleepDto): string {
+	if (red) {
+		return "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
+	}
+
+	return shortSleep.verdict === "fired" ? "Threshold and 100% strength cleared; hold intervals (short sleep)." : "Z4/Z5 work cleared, 100% strength volume.";
+}
+
 /** One throttle day per date of `defaultRange`, built from sine waves plus seeded noise; the first days have no data. */
 function buildHistory(): ThrottleDayDto[] {
 	const random = seededRandom(20261118);
@@ -28,20 +42,20 @@ function buildHistory(): ThrottleDayDto[] {
 			continue;
 		}
 
-		const hrv = 50 + 6 * Math.sin(i / 5) + (random() - 0.5) * 6;
-		const sleep = 78 + 7 * Math.sin(i / 7 + 1) + (random() - 0.5) * 6;
-		const readiness = 60 + 9 * Math.sin(i / 6 + 2) + (random() - 0.5) * 8;
+		// The frozen day is calm in the normal scenario, so the `red-day` scenario is a visible change of the dashboard.
+		const calm = date === defaultRange.to;
+		const hrv = calm ? 52 + random() : 50 + 6 * Math.sin(i / 5) + (random() - 0.5) * 6;
+		const sleep = calm ? 80 + random() : 78 + 7 * Math.sin(i / 7 + 1) + (random() - 0.5) * 6;
+		const readiness = calm ? 63 + random() : 60 + 9 * Math.sin(i / 6 + 2) + (random() - 0.5) * 8;
 		const hrvSignal = signal(hrv < 45 ? "fired" : "clear", hrv, 50, 45, hrv < 45 ? 3 : 0);
 		const sleepSignal = signal(sleep < 72 ? "fired" : "clear", sleep, 78, 72, null);
 		const readinessSignal = signal(readiness < 52 ? "fired" : "clear", readiness, 60, 52, null);
 		const shortSleep = shortSleepOf(random);
-		const fired = [hrvSignal, sleepSignal, readinessSignal, shortSleep].filter((s) => s.verdict === "fired").length;
-		// The frozen day is green in the normal scenario, so `red-day` is a visible change of the dashboard.
-		const red = fired >= 2 && date !== defaultRange.to;
+		const red = isRed(hrvSignal, sleepSignal, readinessSignal);
 		days.push({
 			date,
 			condition: red ? "red" : "green",
-			directive: red ? "Keep today easy: two signals fired." : "All clear: train as planned.",
+			directive: directiveOf(red, shortSleep),
 			hrv: hrvSignal,
 			sleep: sleepSignal,
 			readiness: readinessSignal,
@@ -62,7 +76,7 @@ export const throttleToday: ThrottleDayDto = throttleHistory[throttleHistory.len
 export const throttleRedToday: ThrottleDayDto = {
 	...throttleToday,
 	condition: "red",
-	directive: "Keep today easy: two signals fired.",
+	directive: "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
 	hrv: signal("fired", 41.8, 50, 45, 3),
 	sleep: signal("fired", 68.9, 78, 72, null),
 	readiness: signal("clear", 57.4, 60, 52, null),
