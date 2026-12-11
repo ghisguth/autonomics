@@ -1208,6 +1208,26 @@ class ReportOutputTest(unittest.TestCase):
         self.assertIn("markdown: means:", text)
         self.assertTrue(text.rstrip().endswith("check: RED (1 failures)"))
 
+    def test_failing_visual_checks_print_their_meaning(self):
+        out = io.StringIO()
+        report = check.Report(out=out)
+        report.run(["visual-baselines"], lambda: [check.fail("visual-baselines", "a.png", 0, "not listed")])
+        report.run(["visual"], lambda: [check.fail("visual", "", 0, "differs")])
+        self.assertEqual(report.finish(), 1)
+        text = out.getvalue()
+        self.assertIn("visual-baselines: means:", text)
+        self.assertIn("visual: means:", text)
+        self.assertTrue(text.rstrip().endswith("check: RED (2 failures)"))
+
+    def test_every_registered_check_has_a_meaning(self):
+        with open(os.path.join(ROOT, "tools", "check.py"), encoding="utf-8") as handle:
+            source = handle.read()
+        registered = {n for group, _, _ in check.QUICK_CHECKS for n in group}
+        for listed in re.findall(r"report\.run\(\[([^\]]+)\]", source):
+            registered.update(re.findall(r'"([^"]+)"', listed))
+        self.assertIn("visual", registered)
+        self.assertEqual(sorted(registered - set(check.MEANINGS)), [])
+
     def test_green_run(self):
         out = io.StringIO()
         report = check.Report(out=out)

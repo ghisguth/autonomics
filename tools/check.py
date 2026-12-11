@@ -181,6 +181,11 @@ MEANINGS = {
     "tree-unchanged": ("running the tests changed files in the tree", "stop the test writing into the repository"),
     "tests-fail-at-base": ("a new test passes at BASE, so it tests nothing", "make it fail without the change"),
     "tests-changed": ("code changed and no test did", "add or change a test for the change"),
+    "visual": ("make visual found the SPA differing from its baselines, or docker is not running",
+               "open make visual-report; an intended change is make visual-accept in its own commit"),
+    "visual-baselines": ("a changed baseline PNG is not listed under '## Visual baselines' in the report, or the "
+                         "report lists one that did not change",
+                         "list every added, changed or deleted PNG with its reason"),
     "deploy": ("the local deploy (build, migrations, rollout, e2e) failed", "read the deploy log named above"),
     "smoke": ("a request through Traefik and TLS failed", "curl -sk the failing URL; check the IngressRoute"),
     "stamp": ("the falsifier verdict does not allow a stamp", "get GO on every pass the tier needs"),
