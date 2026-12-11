@@ -3155,3 +3155,18 @@ tasks:
   report: docs/features/reports/M3.18.md
   commits: [5a9fe542, 2b74b653, 5a660544]
   falsifierGoSha: 5a660544
+- id: M4.30
+  milestone: M4
+  title: 'SPA leftovers from the B003 polish: strength Sessions disclosure without a triangle, tooltip decimals, throttle
+    fixture misses an HRV-only Red, stale test text'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'B003 review, from Found-not-fixed lines. (1) M4.26: the Sessions (n) summary hides its disclosure marker (flex),
+    so it reads as plain text; one baseline re-accept. (2) M4.20: chart tooltips still use formatDecimal (1 decimal),
+    not the per-unit decimals of Decision 3; no unit test pins the mmHg, brpm and unknown-unit decimals. (3) M3.15: visual/fixtures/fixtures.test.ts
+    lets an HRV-only isRed mutation survive: no fixture day has sleep and readiness fired without HRV (add one, or assert
+    the -FF row). (4) M4.21: visual/pages.spec.ts:6 comment still says the footer wraps (the footer is gone). (5) M4.23:
+    TrainingSnapshotView.test.tsx test title "and says when nothing was logged" is stale. (6) M1.52: the 375 px sideways-scroll
+    assertion covers the seven pages only, not the wellness and body family shots.'
