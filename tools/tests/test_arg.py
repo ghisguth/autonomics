@@ -835,6 +835,17 @@ LANE_CYCLE_DIFF = (" -29 +29 @@ tasks:\n-  status: ready\n+  status: done\n@@ -3
 # made by the inProgress-era arg.py: at lanes: 1 a start -> end cycle writes the same rows
 
 
+def normalise_registry_diff(diff):
+    """Return the diff with timestamps as TS and shas as SHA, quoted or not (YAML quotes an all-digit sha)."""
+    return re.sub(r"'?\b[0-9a-f]{8,40}\b'?", "SHA", re.sub(r"\d{4}-\d\d-\d\dT[\d:+-]+", "TS", diff))
+
+
+class NormaliseRegistryDiffTest(unittest.TestCase):
+    def test_a_yaml_quoted_sha_folds_into_sha(self):
+        diff = "+  commits: ['1234e567']\n+  falsifierGoSha: '12345678'\n+  doneAt: 2026-01-02T03:04:05+00:00\n"
+        self.assertEqual(normalise_registry_diff(diff), "+  commits: [SHA]\n+  falsifierGoSha: SHA\n+  doneAt: TS\n")
+
+
 class EndTest(ArgCase):
     def started(self):
         """M0.2 started, its work committed, falsifier GO stamped, check-task green, the report written."""
@@ -882,8 +893,7 @@ class EndTest(ArgCase):
         self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.4"))
         self.ok("end", "M0.2")
         diff = sh(self.repo, "diff", "-U0", before, "HEAD", "--", check.REGISTRY).split("@@", 1)[1]
-        normal = re.sub(r"\b[0-9a-f]{8,40}\b", "SHA", re.sub(r"\d{4}-\d\d-\d\dT[\d:+-]+", "TS", diff))
-        self.assertEqual(normal, LANE_CYCLE_DIFF)
+        self.assertEqual(normalise_registry_diff(diff), LANE_CYCLE_DIFF)
         subjects = sh(self.repo, "log", "--format=%s", "%s..HEAD" % before).splitlines()
         self.assertEqual(subjects, ["task(M0.2): done", "db: schema", "task(M0.2): started"])
         self.assertIn("registry: ok", self.ok("check"))
