@@ -56,7 +56,7 @@ batches:
   status: open
   base: 09a0c0f3517bea6eff7b3516848a29b8b44853cd
   tasks: [M2.22, M2.23, M3.10, M1.43, M4.19, M1.44, M1.45, M3.11, M3.12, M1.51, M1.35, M1.36, M3.2, M3.3, M3.4, M3.6,
-    M3.7, M3.8, M3.9, M4.18]
+    M3.7, M3.8, M3.9, M4.18, M3.13]
   openedAt: 2026-12-10T14:33-08:00
 tasks:
 - id: M0.1
@@ -2727,4 +2727,13 @@ tasks:
     in a shared file, rebase conflict exit 1). Red tests in tools/tests/test_arg.py. Docs: docs/features/README.md section
     3, the arg-orchestrate skill line on refusals. [2026-12-10 cancelled] not a task: a process change made directly by
     arg-process (user, 2026-12-10)'
+  batch: B002
+- id: M3.13
+  milestone: M3
+  title: 'db-restore FROM refusal test fails at the batch base: test_from_refuses_before_any_call must prove the FROM
+    checks, not a generic refusal'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
   batch: B002
