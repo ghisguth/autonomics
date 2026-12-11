@@ -2545,7 +2545,7 @@ tasks:
     disagree
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External code review 2026-12-10, verified: deploy/scripts/deploy.sh:10-14 and e2e.sh:8-12 set PROFILE_PREFIX=prod,
     only from an optional second argument, so ''deploy.sh production'' run by hand takes the local profiles (mock-garmin,
@@ -2553,6 +2553,8 @@ tasks:
     exit 2 when $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged.
     Red tests in tools/tests/test_manifests.py.'
   batch: B002
+  startedAt: 2026-12-10T16:54-08:00
+  brief: docs/features/briefs/M3.11.md
 - id: M3.12
   milestone: M3
   title: Production unhandled API errors return application/problem+json, not an empty 500
