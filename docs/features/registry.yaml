@@ -3011,7 +3011,7 @@ tasks:
   title: 'UX polish: Body scale mass chart and sparse tape view'
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: body/*. (1) Scale: the Mass stacked bar from
@@ -3024,7 +3024,8 @@ tasks:
     unblocked only so it can join B003 at the user word; re-blocked at once on the same question [2026-12-10 blocked]
     User decision needed: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar [2026-12-10 note]
     User decision 2026-12-10: A, two zoomed lines. Fat-free mass and fat mass each get a line on an axis zoomed to its
-    own range, styled like the weight chart; the stacked bar goes.'
+    own range, styled like the weight chart; the stacked bar goes. [2026-12-10 ready] Answered 2026-12-10: A, two zoomed
+    lines (fat-free and fat mass, own zoomed axes, weight-chart style); the stacked bar goes'
   batch: B003
 - id: M4.28
   milestone: M4
