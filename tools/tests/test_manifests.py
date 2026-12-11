@@ -529,6 +529,7 @@ class DbRestoreScriptTests(unittest.TestCase):
             '*" get jobs "*) printf %s "${FIXTURE_JOBS:-}";;\n'
             '*" get pods "*) printf %s "${PODS_LEFT:-}";;\n'
             '*" run "*) exit "${RUN_RC:-0}";;\n'
+            '*sha256sum*) printf "%s  /backups/x\\n" "${FIXTURE_SHA:-}";;\n'
             '*"wait --for=condition=ready"*) exit "${WAIT_RC:-0}";;\n'
             '*"wait --for=delete"*) exit "${DELETE_WAIT_RC:-0}";;\n'
             '*" exec -i "*) cat > /dev/null; exit "${EXEC_RC:-0}";;\n'
@@ -540,7 +541,7 @@ class DbRestoreScriptTests(unittest.TestCase):
         os.chmod(path, 0o755)
 
     def _run(self, dump="", target="autonomics-restore-check", live="0", **extra):
-        env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_")}
+        env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_") and key != "FROM"}
         env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], LOCK_ROOT=os.path.join(self.tmp.name, "locks"),
                    KUBECONFIG=os.path.join(self.tmp.name, "missing-kubeconfig"), DUMP=dump, TARGET_DB=target,
                    ALLOW_LIVE_RESTORE=live, RESTORE_OVERRIDES="{}")
@@ -642,6 +643,245 @@ class DbRestoreScriptTests(unittest.TestCase):
         self.assertIn("bash deploy/scripts/db-restore.sh $(CTX_PROD)", recipe)
         self.assertIn("RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)'", recipe)
         self.assertNotIn("kubectl", recipe)
+
+    def _from_fixture(self, sums=True, entry=True, name="mac.dump"):
+        folder = os.path.join(self.tmp.name, "mac")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "wb") as handle:
+            handle.write(b"dump-bytes")
+        if sums:
+            with open(os.path.join(folder, "SHA256SUMS"), "w", encoding="utf-8") as handle:
+                handle.write(f"{self.SHA}  {name if entry else 'other.dump'}\n")
+        return path
+
+    SHA = "ab" * 32
+
+    def test_from_refuses_before_any_call(self):
+        good = self._from_fixture()
+        cases = {
+            "both from and dump": {"FROM": good, "dump": "x.dump"},
+            "not a file": {"FROM": os.path.join(self.tmp.name, "missing.dump")},
+            "directory": {"FROM": self.tmp.name},
+            "no SHA256SUMS": {"FROM": self._from_fixture(sums=False, name="nosums.dump")},
+        }
+        folder = os.path.join(self.tmp.name, "other")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "a.dump"), "wb") as handle:
+            handle.write(b"x")
+        with open(os.path.join(folder, "SHA256SUMS"), "w", encoding="utf-8") as handle:
+            handle.write(f"{self.SHA}  b.dump\n")
+        cases["no entry"] = {"FROM": os.path.join(folder, "a.dump")}
+        for label, extra in cases.items():
+            with self.subTest(label):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                result, calls = self._run(**extra)
+                self.assertNotEqual(result.returncode, 0, label)
+                self.assertEqual([], calls, label)
+
+    def test_from_stages_checks_restores_and_removes_the_staged_file(self):
+        result, calls = self._run(FROM=self._from_fixture(), FIXTURE_SHA=self.SHA)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stage = re.search(r"restore-from-\d+-mac\.dump", "\n".join(calls)).group(0)
+        order = [self._index(calls, " get jobs"), self._index(calls, " run "),
+                 self._index(calls, "exec -i", f"/backups/{stage}.partial"), self._index(calls, "sha256sum"),
+                 self._index(calls, " mv ", f"/backups/{stage}.partial", f"/backups/{stage}"),
+                 self._index(calls, "exec -i", "bash -s", stage), self._index(calls, "rm -f", stage),
+                 self._index(calls, "delete pod")]
+        self.assertEqual(order, sorted(order), calls)
+        self.assertTrue(all(not call.startswith("|") for call in calls), calls)
+
+    def test_from_checksum_mismatch_never_restores_and_still_removes_the_stage(self):
+        result, calls = self._run(FROM=self._from_fixture(), FIXTURE_SHA="cd" * 32)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any("bash -s" in call for call in calls), calls)
+        self.assertFalse(any(" mv " in call for call in calls), calls)
+        self.assertTrue(any("rm -f" in call and "restore-from-" in call for call in calls), calls)
+
+    def test_make_db_restore_passes_from_and_the_pod_may_create_the_folder(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("FROM='$(FROM)'", text.split("\ndb-restore:")[1].split("\n\n")[0])
+        line = next(row for row in text.splitlines() if row.startswith("RESTORE_OVERRIDES"))
+        volume = json.loads(line.split("=", 1)[1])["spec"]["volumes"][0]
+        self.assertEqual("DirectoryOrCreate", volume["hostPath"]["type"])
+
+
+class BackupPullScriptTests(unittest.TestCase):
+    """deploy/scripts/backup-pull.sh: copies the newest complete dump pair off prodserver, verified, and prunes the folder."""
+
+    SCRIPT = os.path.join(ROOT, "deploy", "scripts", "backup-pull.sh")
+    KUBECTL = (
+        'echo "$*" >> "$CALLS"\n'
+        'case "$*" in *" exec "*) ;; *) exit 0;; esac\n'
+        'while [ "$1" != "--" ]; do shift; done; shift\n'
+        'name="$(basename "${2:-}")"\n'
+        'case "$1" in\n'
+        'printenv) echo "autonomics autonomics-blobs";;\n'
+        'ls) ls -1 "$PRODSERVER";;\n'
+        'stat) wc -c < "$PRODSERVER/$name" | tr -d " ";;\n'
+        'sha256sum) (cd "$PRODSERVER" && shasum -a 256 "$name");;\n'
+        'cat) case "${CORRUPT:-}" in\n'
+        '  flip) tr a z < "$PRODSERVER/$name";; short) head -c 3 "$PRODSERVER/$name";; *) cat "$PRODSERVER/$name";; esac;;\n'
+        'esac\n'
+    )
+    DOCKER = (
+        'echo "docker $*" >> "$CALLS"\n'
+        'case "${DOCKER_RC:-0}" in 0) echo "; 1 entry";; esac\n'
+        'exit "${DOCKER_RC:-0}"\n'
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        self.prodserver = os.path.join(self.tmp.name, "prodserver")
+        self.dest = os.path.join(self.tmp.name, "mac", "autonomics")
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        os.makedirs(self.bin)
+        os.makedirs(self.prodserver)
+        for name, body in (("kubectl", self.KUBECTL), ("docker", self.DOCKER)):
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\n" + body)
+            os.chmod(path, 0o755)
+        for stamp in ("20261208-030000", "20261209-030000"):
+            self._dump("autonomics", stamp)
+            self._dump("autonomics-blobs", stamp)
+
+    def _dump(self, database, stamp, suffix=".dump"):
+        with open(os.path.join(self.prodserver, f"{database}-{stamp}{suffix}"), "w", encoding="utf-8") as handle:
+            handle.write(f"abcdef {database} {stamp}\n")
+
+    def _run(self, dest=None, **extra):
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1", CALLS=self.calls,
+                   PRODSERVER=self.prodserver, BACKUP_PULL_DIR=self.dest if dest is None else dest)
+        env.update(extra)
+        return subprocess.run(["bash", self.SCRIPT, "ctx"], env=env, capture_output=True, text=True, check=False)
+
+    def _calls(self):
+        if not os.path.exists(self.calls):
+            return []
+        with open(self.calls, encoding="utf-8") as handle:
+            return handle.read().splitlines()
+
+    def _folders(self):
+        return sorted(os.listdir(self.dest)) if os.path.isdir(self.dest) else []
+
+    def test_pulls_the_newest_complete_pair_and_ignores_a_newer_lone_dump_and_a_partial(self):
+        self._dump("autonomics", "20261210-030000")
+        self._dump("autonomics-blobs", "20261210-030000", ".dump.partial")
+        self._dump("autonomics", "20261211-030000", ".dump.partial")
+        result = self._run()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["20261209-030000"], self._folders())
+        folder = os.path.join(self.dest, "20261209-030000")
+        self.assertEqual(["SHA256SUMS", "autonomics-20261209-030000.dump", "autonomics-blobs-20261209-030000.dump"],
+                         sorted(os.listdir(folder)))
+        self.assertIn("autonomics-blobs-20261209-030000.dump", result.stdout)
+        check = subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=folder, capture_output=True,
+                               check=False)
+        self.assertEqual(0, check.returncode)
+        self.assertTrue(any("pg_restore --list" in call and ":/d:ro" in call for call in self._calls()))
+
+    def test_a_second_run_is_up_to_date_and_copies_nothing(self):
+        self.assertEqual(0, self._run().returncode)
+        os.remove(self.calls)
+        result = self._run()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("up to date 20261209-030000", result.stdout)
+        self.assertFalse(any(" cat " in call or "docker" in call for call in self._calls()), self._calls())
+
+    def test_a_damaged_local_folder_is_pulled_again(self):
+        self.assertEqual(0, self._run().returncode)
+        victim = os.path.join(self.dest, "20261209-030000", "autonomics-20261209-030000.dump")
+        with open(victim, "w", encoding="utf-8") as handle:
+            handle.write("damaged")
+        result = self._run()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("up to date", result.stdout)
+        with open(victim, encoding="utf-8") as handle:
+            self.assertTrue(handle.read().startswith("abcdef"))
+
+    def test_wrong_bytes_or_a_short_copy_fail_and_leave_no_folder(self):
+        for mode in ("flip", "short"):
+            with self.subTest(mode):
+                result = self._run(CORRUPT=mode)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("FAIL", result.stderr)
+                self.assertEqual([], self._folders())
+
+    def test_an_unreadable_archive_fails_and_leaves_no_folder(self):
+        result = self._run(DOCKER_RC="1")
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual([], self._folders())
+
+    def test_prune_keeps_the_newest_and_removes_stale_partials(self):
+        os.makedirs(self.dest)
+        for stamp in ("20261101-030000", "20261102-030000", "20261103-030000", "20261104-030000.partial"):
+            os.makedirs(os.path.join(self.dest, stamp))
+        result = self._run(BACKUP_PULL_KEEP="2")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["20261103-030000", "20261209-030000"], self._folders())
+        self.assertIn("pruned 20261101-030000", result.stdout)
+
+    def test_prune_never_removes_the_folder_just_pulled(self):
+        os.makedirs(os.path.join(self.dest, "20261230-030000"))
+        result = self._run(BACKUP_PULL_KEEP="1")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["20261209-030000", "20261230-030000"], self._folders())
+
+    def test_a_folder_inside_the_repository_is_refused_before_any_call(self):
+        link = os.path.join(self.tmp.name, "link")
+        os.symlink(os.path.join(ROOT, "docs"), link)
+        for dest in (os.path.join(ROOT, "tmp-backups"), os.path.join(link, "x"), "relative/dir"):
+            with self.subTest(dest):
+                result = self._run(dest=dest)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("REFUSED", result.stderr)
+                self.assertEqual([], self._calls())
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "tmp-backups")))
+
+    def test_the_pull_pod_mounts_the_backups_read_only_with_resources(self):
+        self.assertEqual(0, self._run().returncode)
+        run = next(call for call in self._calls() if " run " in call)
+        spec = json.loads(run.split("--overrides=", 1)[1])["spec"]
+        container = spec["containers"][0]
+        self.assertTrue(all(mount["readOnly"] is True for mount in container["volumeMounts"]), container)
+        self.assertEqual([], resource_problems(container))
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            line = next(row for row in handle if row.startswith("RESTORE_OVERRIDES"))
+        restore = json.loads(line.split("=", 1)[1])["spec"]["volumes"][0]["hostPath"]["path"]
+        self.assertEqual(restore, spec["volumes"][0]["hostPath"]["path"])
+
+    def test_the_pod_is_deleted_also_after_a_failure(self):
+        self._run(CORRUPT="flip")
+        self.assertTrue(any("delete pod" in call for call in self._calls()), self._calls())
+
+    def test_the_script_takes_the_prod_lock(self):
+        with open(self.SCRIPT, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("AUT_LOCK_prod", text)
+        self.assertIn("resource-lock.sh", text)
+
+    def test_nothing_runs_it_automatically(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            blocks = handle.read().split("\n\n")
+        mentions = [block.splitlines()[0] for block in blocks if "backup-pull" in block]
+        self.assertTrue(all(first.startswith((".PHONY", "backup-pull:")) for first in mentions),
+                        mentions)
+        for path in glob.glob(os.path.join(ROOT, "deploy", "**", "*"), recursive=True):
+            if os.path.isfile(path) and os.path.basename(path) != "backup-pull.sh":
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    self.assertNotIn("backup-pull", handle.read(), path)
+
+    def test_make_backup_pull_runs_the_script_against_production(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        recipe = text.split("\nbackup-pull:")[1].split("\n\n")[0]
+        self.assertIn("bash deploy/scripts/backup-pull.sh $(CTX_PROD)", recipe)
+        self.assertRegex(text, r"(?m)^\.PHONY:.*\bbackup-pull\b")
 
 
 class ProdModeFromContextTests(unittest.TestCase):
