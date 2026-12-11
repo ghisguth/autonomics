@@ -87,6 +87,12 @@ batches:
   review: docs/features/batches/B004.review.md
   verdict: CONTINUE
   proposal: [M3.1, M5.1, M5.2, M5.9, M5.8, M4.32, M2.24, M2.25]
+- id: B005
+  milestone: M2
+  status: open
+  base: 3814c75d3b865bbe36d19ec13c9784d09f2783e8
+  tasks: [M3.1, M5.1, M5.2, M5.9, M5.8, M4.32, M2.24, M2.25]
+  openedAt: 2026-12-11T15:30-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -903,6 +909,7 @@ tasks:
     inside a batch would apply the full profile to every earlier task of that batch at make check-batch. [2026-12-11 note]
     DECISIONS.md #31 (2026-12-11): the C# new-tests-fail-at-base check follows the Python rule: a test-only change (every
     changed path a test or workflow file) is INFO, and waived tests are counted apart from failing ones'
+  batch: B005
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
@@ -3288,6 +3295,7 @@ tasks:
     GARMIN, ANALYTICS, DATA, LOCAL-DEV) may name the POC as ''the Python proof of concept'' but not a sibling path; docs/ideas/blueprint-2026-12-08.md
     is verbatim and stays; docs/features/ history stays (a public export leaves it out). make check passes; seeder stdout
     golden output updated only where the message text changed (tool stdout is a contract: say so in the report).'
+  batch: B005
 - id: M5.2
   milestone: M5
   title: 'Time zone is configuration: one IANA zone setting for the server, the SPA and the CronJobs, America/Los_Angeles
@@ -3310,6 +3318,7 @@ tasks:
     parity stay green. [2026-12-11 note] External review 2026-12-11, checked by the architect. The visual fixture (visual/fixtures/shell.ts)
     pins the status response''s time zone to America/Los_Angeles, matching playwright.config.ts timezoneId, so baselines
     stay the same on a machine in another zone.'
+  batch: B005
 - id: M5.3
   milestone: M5
   title: 'docker compose: app, Postgres with both databases, dbmate migrations and an optional MockGarmin, as an alternative
@@ -3419,6 +3428,7 @@ tasks:
     sample FIT files with a note to revisit if the repo may go public. An elevation trace can locate a route even without
     GPS. Scrub them with the existing sample-scrub tooling (M0.17), keep the FIT files decodable, update any test or golden
     snapshot that reads those fields, and say in the report which values changed.
+  batch: B005
 - id: M3.23
   milestone: M3
   title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
@@ -3459,13 +3469,14 @@ tasks:
     TrainingSnapshot.tsx:27, RangePicker.tsx:78, RangeSheet.tsx:84) and formatInstant (format/time.ts:40, caller shell/StatusBar.tsx);
     vitest proves Europe/Berlin moves today and the default range; visual tests keep the zone pinned through visual/fixtures/shell.ts
     status and playwright.config.ts:25; no America/Los_Angeles left in ClientApp/src outside tests.'
+  batch: B005
 - id: M4.32
   milestone: M4
   title: 'UX polish follow-ups: Max HR on a zoomed axis, Runs judging popover dismissable under the header, tape table
     dates per site, 3-column Training strip'
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Post-merge audit of B003 polish, 2026-12-11, checked against the code by the architect. (1) Max HR is a bar
     series (wellnessFamilies.ts:237) and yScale gives bars [0, auto] (yDomain.ts:69-70), so 110-190 bpm sits squashed
@@ -3482,6 +3493,7 @@ tasks:
     the same audit: suspend-before-guard (already so, db-restore.sh:82-89), Next period at to >= today (already so), the
     table fade''s ResizeObserver (present), the client-side 7-day steps mean and basal median (display smoothing of a
     projected column, not analytics).'
+  batch: B005
 - id: M3.24
   milestone: M3
   title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
@@ -3511,6 +3523,7 @@ tasks:
     is a button opening a popover/sheet with status, started/finished, window, the error in plain words, the failed steps
     (endpoint, date, kind, HTTP status), the cool-down if one applies, and when the next run is due. Wire contract change
     (DTO + wireContract.json + TS type). No personal data in the payload. Proposed for the next batch (B005).'
+  batch: B005
 - id: M2.25
   milestone: M2
   title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
@@ -3525,6 +3538,7 @@ tasks:
     error LIKE ''Blocked%'' or ''RateLimited%'') stay: they are the safe reaction either way. Only the name and message
     change, and the cool-down query must still match the new prefix. The brief decides the name and whether a 403 HTML
     stays Blocked. Proposed for the next batch (B005); the M2.11 live week has already spanned several builds.'
+  batch: B005
 - id: M3.25
   milestone: M3
   title: 'start-task accepts a brief that is on disk but not committed (save-brief still refusing it): require the brief
