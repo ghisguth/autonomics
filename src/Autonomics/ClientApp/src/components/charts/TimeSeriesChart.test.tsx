@@ -560,6 +560,15 @@ describe("TimeSeriesChart y tick text", () => {
 		expect(ticks(line("ratio", [1.1, 1.5]).container).every((tick) => /^\d\.\d\d$/.test(tick ?? ""))).toBe(true);
 	});
 
+	it("never prints two equal ticks on a whole-number bar axis with a small top", () => {
+		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
+		const { container } = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 3 } }]} />);
+
+		const texts = ticks(container);
+		expect(texts.length).toBeGreaterThan(1);
+		expect(new Set(texts).size).toBe(texts.length);
+	});
+
 	it("prints ticks from 10,000 as k, a bar axis too", () => {
 		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
 		const { container } = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 20000 } }]} />);
