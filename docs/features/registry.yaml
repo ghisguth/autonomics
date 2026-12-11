@@ -2966,7 +2966,7 @@ tasks:
   title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.20, M4.21, M4.22]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Also depends on the gate-strip task (same page). User
@@ -2984,6 +2984,8 @@ tasks:
     name; no contract change) or B a new GET /api/activities returning Garmin names (reverses API.md:209, own row first).
     Also waits on M4.22. [2026-12-11 ready] user: A, existing reads'
   batch: B003
+  startedAt: 2026-12-11T09:16-08:00
+  brief: docs/features/briefs/M4.23.md
 - id: M4.24
   milestone: M4
   title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
