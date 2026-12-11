@@ -107,6 +107,27 @@ describe("BodyPage", () => {
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
 		});
 
+		it("shows the notice alone on an empty tape tab", async () => {
+			answer([emptyReading("tape", "2026-11-10 08:00:00")]);
+
+			const { container } = page(`/body?${empty}&family=tape`);
+
+			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
+			expect(container.querySelectorAll("figure")).toHaveLength(0);
+			expect(screen.queryByRole("table", { name: "Daily body measurements" })).not.toBeInTheDocument();
+			expect(screen.queryByRole("checkbox", { name: "Last reading of the day" })).not.toBeInTheDocument();
+		});
+
+		it("keeps a notice when the earlier request fails", async () => {
+			vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes(before) ? new Response("{}", { status: 500 }) : new Response("[]")));
+
+			page(`/body?${empty}`);
+
+			expect(await screen.findByText("No readings in this range.")).toBeInTheDocument();
+			expect(screen.queryByRole("link", { name: "Show it" })).not.toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+		});
+
 		// passes-at-base: pins that the fix adds no request for a range with readings
 		it("makes no extra request when the range has readings", async () => {
 			page(`/body?${range}`);

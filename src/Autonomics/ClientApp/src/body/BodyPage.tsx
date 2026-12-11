@@ -46,7 +46,7 @@ export function BodyPage() {
 						})
 					}
 					readings={body.data}
-					emptyNotice={earlier.data === undefined ? undefined : <EmptyNotice last={last} from={from} to={to} params={params} />}
+					emptyNotice={earlier.data === undefined && !earlier.isError ? undefined : <EmptyNotice last={last} known={earlier.data !== undefined} from={from} to={to} params={params} />}
 				/>
 			)}
 		</section>
@@ -55,19 +55,21 @@ export function BodyPage() {
 
 interface EmptyNoticeProps {
 	last: string | undefined;
+	/** False when the earlier-readings request failed: the notice then says nothing about the past. */
+	known: boolean;
 	from: string;
 	to: string;
 	params: URLSearchParams;
 }
 
 /** What an empty range says: the last reading before it with a link to the same-length range ending then, and the upload. */
-function EmptyNotice({ last, from, to, params }: EmptyNoticeProps) {
+function EmptyNotice({ last, known, from, to, params }: EmptyNoticeProps) {
 	const search = last === undefined ? "" : withCustomRange(params, addDays(last, 1 - daySpan(from, to)), last).toString();
 
 	return (
 		<div className="border-hairline bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
 			<p>
-				{last === undefined ? "No readings yet" : `No readings in this range. Last reading ${formatLocalDay(last)}.`}
+				{last === undefined ? (known ? "No readings yet" : "No readings in this range.") : `No readings in this range. Last reading ${formatLocalDay(last)}.`}
 				{last !== undefined && (
 					<>
 						{" "}

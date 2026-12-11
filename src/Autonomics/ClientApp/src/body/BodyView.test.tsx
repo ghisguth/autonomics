@@ -217,13 +217,15 @@ describe("BodyView", () => {
 		expect(screen.queryByRole("checkbox", { name: "Show charts" })).not.toBeInTheDocument();
 	});
 
-	it("leaves a range with no tape reading as it was: the notice and the empty charts", () => {
-		const { container } = render(<BodyView family="tape" onFamilyChange={() => undefined} readings={[]} emptyNotice={<p>Nothing here</p>} />);
+	it.each(["tape", "scale"])("shows the notice alone on the %s tab with no reading in range", (family) => {
+		const { container } = render(<BodyView family={family} onFamilyChange={() => undefined} readings={[]} emptyNotice={<p>Nothing here</p>} />);
 
 		expect(screen.getByText("Nothing here")).toBeInTheDocument();
-		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("checkbox", { name: "Show charts" })).not.toBeInTheDocument();
-		expect(container.querySelectorAll("figure")).toHaveLength(10);
+		expect(container.querySelectorAll("figure")).toHaveLength(0);
+		expect(screen.queryByRole("table")).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Weight" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Tape" })).toBeInTheDocument();
 	});
 
 	it("shows a change that rounds to zero without a sign", () => {

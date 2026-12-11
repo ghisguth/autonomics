@@ -59,27 +59,35 @@ interface BodyViewProps {
 	family: string;
 	onFamilyChange: (id: string) => void;
 	readings: readonly BodyMeasurementDto[];
-	/** Shown above the charts when the range holds no reading of the selected kind. */
+	/** Shown alone under the tabs when the range holds no reading of the selected kind. */
 	emptyNotice?: ReactNode;
 }
 
 /** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
 export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice }: BodyViewProps) {
-	const [lastOnly, setLastOnly] = useState(true);
-	const [showCharts, setShowCharts] = useState(false);
 	const family = bodyFamilyFor(familyId);
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
-	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
-
-	const full = family.charts.filter((chart) => chart.compact !== true);
-	const sparseTape = family.kind === "tape" && ofKind.length > 0 && ofKind.length <= SPARSE_TAPE_READINGS;
-	const table = sparseTape && !showCharts;
-	const compact = family.charts.filter((chart) => chart.compact === true);
 
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
-			{ofKind.length === 0 && emptyNotice}
+			{ofKind.length === 0 ? emptyNotice : <BodyReadings family={family} ofKind={ofKind} />}
+		</div>
+	);
+}
+
+function BodyReadings({ family, ofKind }: { family: BodyFamily; ofKind: readonly BodyMeasurementDto[] }) {
+	const [lastOnly, setLastOnly] = useState(true);
+	const [showCharts, setShowCharts] = useState(false);
+	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
+
+	const full = family.charts.filter((chart) => chart.compact !== true);
+	const sparseTape = family.kind === "tape" && ofKind.length <= SPARSE_TAPE_READINGS;
+	const table = sparseTape && !showCharts;
+	const compact = family.charts.filter((chart) => chart.compact === true);
+
+	return (
+		<>
 			{family.kind === "scale" && <ChangeStrip readings={ofKind} />}
 			{sparseTape && (
 				<label className="flex h-11 items-center gap-2 text-sm">
@@ -95,6 +103,6 @@ export function BodyView({ family: familyId, onFamilyChange, readings, emptyNoti
 				Last reading of the day
 			</label>
 			<DailyTable label="Daily body measurements" columns={columnsOf(family, !lastOnly)} rows={rows} rowKey={(row) => `${row.measuredLocal}-${row.seq}`} />
-		</div>
+		</>
 	);
 }
