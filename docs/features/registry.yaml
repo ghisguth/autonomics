@@ -3445,3 +3445,26 @@ tasks:
     TrainingSnapshot.tsx:27, RangePicker.tsx:78, RangeSheet.tsx:84) and formatInstant (format/time.ts:40, caller shell/StatusBar.tsx);
     vitest proves Europe/Berlin moves today and the default range; visual tests keep the zone pinned through visual/fixtures/shell.ts
     status and playwright.config.ts:25; no America/Los_Angeles left in ClientApp/src outside tests.'
+- id: M4.32
+  milestone: M4
+  title: 'UX polish follow-ups: Max HR on a zoomed axis, Runs judging popover dismissable under the header, tape table
+    dates per site, 3-column Training strip'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'Post-merge audit of B003 polish, 2026-12-11, checked against the code by the architect. (1) Max HR is a bar
+    series (wellnessFamilies.ts:237) and yScale gives bars [0, auto] (yDomain.ts:69-70), so 110-190 bpm sits squashed
+    at the top: draw it as points without a connecting line on the zoomed line axis, not bars. (2) Runs ''How this type
+    is judged'' is a native details with an absolute z-50 panel (RunGroupView.tsx:210-217) above the sticky z-40 header
+    (AppShell.tsx:26) and with no Escape or outside-click close: use the project''s Radix popover (or a panel below z-40
+    with Escape and outside click). (3) Body tape table (TapeChange.tsx) heads its First and Last columns with the dates
+    of the range''s first and last reading, but each site''s values come from that site''s own first and last measured
+    reading (bodyChange.ts changeOver): a site missing on one reading shows a value under the wrong date, and a site measured
+    once shows the same value in both. Show each site''s own dates when they differ from the header, or a dash where the
+    site was not measured that day. (4) Summary Training strip keeps xl:grid-cols-4 (SummaryCardsView.tsx:88) when Swimming
+    is hidden (the usual case): 3 columns then. (5) docs/infra/BACKUP-RESTORE.md: a killed make db-restore (SIGKILL, lost
+    laptop) skips the EXIT trap and can leave the backup CronJob suspended; say how to check and resume it. Rejected from
+    the same audit: suspend-before-guard (already so, db-restore.sh:82-89), Next period at to >= today (already so), the
+    table fade''s ResizeObserver (present), the client-side 7-day steps mean and basal median (display smoothing of a
+    projected column, not analytics).'
