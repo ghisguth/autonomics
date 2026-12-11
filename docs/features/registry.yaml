@@ -2326,7 +2326,7 @@ tasks:
     metric on its own axis'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.38, M1.44]
   notes: 'Architect, UX review 2026-12-10 (user: ''why dots? lines with dots may be better? stacked charts?''). Why dots
     today: bodyFamilies.ts:49-50 are line series, but scale readings are about weekly and the calendar x axis (M1.29)
@@ -2350,6 +2350,10 @@ tasks:
   startedAt: 2026-12-10T17:54-08:00
   brief: docs/features/briefs/M1.45.md
   rejections: {work: 1}
+  doneAt: 2026-12-10T18:20-08:00
+  report: docs/features/reports/M1.45.md
+  commits: [005ce0b6, a6234645, f04c6286, b4a4c3c1, 0441f208, 5ba01380, 880d98e3]
+  falsifierGoSha: 880d98e3
 - id: M1.46
   milestone: M1
   title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
