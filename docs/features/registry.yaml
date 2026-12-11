@@ -3529,7 +3529,7 @@ tasks:
 - id: M2.25
   milestone: M2
   title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
