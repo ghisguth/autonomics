@@ -661,6 +661,16 @@ describe("TimeSeriesChart connected, thin, stacked and sized series", () => {
 		expect(fat.height).toBeGreaterThan(0);
 	});
 
+	it("keeps a stacked bar at least 6 px wide over a long range", () => {
+		const stacked: ChartSeries[] = [{ key: "a", label: "A", color: 5, kind: "bar", stack: "s" }];
+		const days = Array.from({ length: 12 }, (_, index) => ({ date: `2026-0${1 + index}-15`.replace("2026-010", "2026-10").replace("2026-011", "2026-11").replace("2026-012", "2026-12"), values: { a: 60 } }));
+		const { container } = render(<TimeSeriesChart title="Long" unit="kg" series={stacked} data={days} />);
+
+		const widths = [...container.querySelectorAll(".recharts-bar-rectangle rect")].map((bar) => Number(bar.getAttribute("width")));
+		expect(widths).toHaveLength(12);
+		expect(Math.min(...widths)).toBeGreaterThanOrEqual(6);
+	});
+
 	it("sets the height of the chart and of its empty state", () => {
 		const full = render(<TimeSeriesChart title="W" unit="kg" series={single({})} data={rows} height={160} />);
 		const wrapper = full.container.querySelector(".recharts-wrapper")?.getAttribute("height");

@@ -10,6 +10,7 @@ import { yScale, type YScale } from "./yDomain";
 const HEIGHT = 240;
 const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
 const dotRadius = 3;
+const MIN_BAR_WIDTH = 6;
 const labelWidth = 20;
 const tickCharWidth = 7.5;
 /** `offset` centres the rotated 12 px label 10 px in; the default 5 put its box 2.5 px outside the SVG, cropped. */
@@ -123,6 +124,25 @@ function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: read
 	const labels = ticks?.map((tick) => formatDecimal(tick)) ?? [formatDecimal(lo), formatDecimal(top)];
 	const chars = Math.max(...labels.map((label) => label.length)) + (hi === "auto" ? 1 : 0);
 	return Math.ceil(labelWidth + chars * tickCharWidth + 8);
+}
+
+interface BarShapeProps {
+	x?: number;
+	y?: number;
+	width?: number;
+	height?: number;
+	fill?: string;
+	fillOpacity?: number;
+}
+
+/** A stacked bar at least `MIN_BAR_WIDTH` wide, centred on its slot: bars are sized from the smallest gap of the calendar and are slivers over a long range. */
+function stackedBar({ x = 0, y = 0, width = 0, height = 0, fill, fillOpacity }: BarShapeProps): ReactElement<SVGElement> {
+	if (!(height > 0) || !(width > 0)) {
+		return <g />;
+	}
+
+	const wide = Math.max(width, MIN_BAR_WIDTH);
+	return <rect x={x - (wide - width) / 2} y={y} width={wide} height={height} fill={fill} fillOpacity={fillOpacity} />;
 }
 
 interface DotProps {
@@ -266,7 +286,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 								/>
 								{series.map((s) =>
 									s.kind === "bar" ? (
-										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} isAnimationActive={false}>
+										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} shape={s.stack === undefined ? undefined : stackedBar} isAnimationActive={false}>
 											{rows.map((row, index) => (
 												<Cell key={index} fillOpacity={typeof row.partial === "string" ? partialOpacity : 1} />
 											))}
