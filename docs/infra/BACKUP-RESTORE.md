@@ -18,8 +18,40 @@ It refuses first (`deploy/scripts/backup-guard.sh`, exit 1) while a backup Job i
 
 **Same-disk risk.** The dumps are written to `/data/k3s-pv/autonomics-backups`, on the same disk as the database
 volume (`/data/k3s-pv/autonomics-postgres`). One disk failure loses the database and every backup together. These
-backups protect against a bad migration or a deleted row, not against losing the disk. The off-host copy (M3.9) is
-the open follow-up.
+backups protect against a bad migration or a deleted row, not against losing the disk. The off-host copy (M3.9, below)
+is the fix, and it is manual: nothing runs it for you.
+
+## Off-host copy (manual)
+`make backup-pull` copies the newest complete dump pair from prodserver to this Mac. The dumps are root-owned (mode 600), so
+it reads them through a temporary `postgres:17` pod with the backup folder mounted read-only (the `db-restore` pattern,
+over the `production` context; no host name, user or key is involved). It holds the `prod` lock and:
+1. picks the newest STAMP that has a published `.dump` for every database in `BACKUP_DATABASES`; a newer lone dump or
+   a `*.partial` is ignored;
+2. when `<dir>/<STAMP>/` exists and passes `shasum -a 256 -c SHA256SUMS`, prints `up to date <STAMP>` and copies
+   nothing; a damaged folder is pulled again;
+3. copies each dump into `<dir>/<STAMP>.partial/`, then checks size and sha256 against the pod and
+   `pg_restore --list` through `docker run postgres:17` (the server's version);
+4. writes `SHA256SUMS`, and only then renames the folder to `<dir>/<STAMP>/`; any failure removes the partial folder
+   and exits non-zero with the reason;
+5. keeps the newest `BACKUP_PULL_KEEP` stamp folders, deletes older ones and stale `*.partial` folders, and prints one
+   line per file copied and per folder pruned.
+
+- `BACKUP_PULL_DIR` (default `$HOME/Backups/autonomics`): an absolute path, canonicalised (symlinks resolved); a
+  relative path or one inside the repository is refused, so a dump can never be committed.
+- `BACKUP_PULL_KEEP` (default `7`): stamp folders kept, about 900 MB at 16 MB + 113 MB per pair.
+
+Nothing runs it automatically: no CronJob, launchd job or git hook calls it, and a test keeps it that way. The habit:
+run it after `make db-backup` and at least weekly, then glance at the `up to date` or `pulled` line.
+
+**Restore from the Mac copy.** `make db-restore FROM=<dir>/<STAMP>/<file>.dump` refuses before any pod exists when
+`DUMP` is also set, when `FROM` is not a readable file, or when the `SHA256SUMS` beside it has no entry for it. It then
+streams the file into the pod's `/backups` as `restore-from-<pid>-<name>` (`.partial`, then `mv`), checks its sha256
+against `SHA256SUMS`, restores it exactly as `DUMP=` does (scratch `TARGET_DB` by default, `ALLOW_LIVE_RESTORE=1`
+rules unchanged) and removes the staged file in its exit trap.
+- Check a copy: `make db-restore FROM=$HOME/Backups/autonomics/<STAMP>/autonomics-<STAMP>.dump` restores into
+  `autonomics-restore-check`.
+- After a disk loss: `make initialize-prod`, then `make db-restore FROM=… TARGET_DB=autonomics ALLOW_LIVE_RESTORE=1`
+  and the same for `autonomics-blobs`, only with the user's go-ahead.
 
 ## Restore
 `make db-restore` starts a temporary pod with the backup folder mounted:
@@ -35,9 +67,10 @@ the open follow-up.
   failure; the app is down for the whole restore. The logic is in `deploy/scripts/db-restore.sh`.
 
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
-the live database, including `data_protection_keys` like any table. The `autonomics` dump carries the Data Protection
-key ring (see [SECRETS.md](SECRETS.md)), so restored Garmin tokens decrypt again. A restore over the live database costs
-at most one re-auth: the running pod may hold a newer key than the dump.
+the live database, including `data_protection_keys` like any table. The drill also restores the newest Mac copy
+(`make db-restore FROM=…`) into `autonomics-restore-check`. The `autonomics` dump carries the Data Protection key ring
+(see [SECRETS.md](SECRETS.md)), so restored Garmin tokens decrypt again. A restore over the live database costs at
+most one re-auth: the running pod may hold a newer key than the dump.
 The app restarts on the restored key ring, so a token encrypted after the dump needs one re-auth.
 
 ## Restore drill, measured 2026-12-10
