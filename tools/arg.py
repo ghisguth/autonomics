@@ -1358,7 +1358,7 @@ def lane_problems(repo, reg, ids, force=None):
     """(problems, info notes, forced) of starting a unit in a lane beside the units in progress (caps.lanes > 1).
     force (the user's reason) lifts the Scope clashes with units in progress, path overlaps and implicitly shared files
     alike (DECISIONS.md #30); forced is [(other unit, its clash)]. A missing Scope, a manifest and a left-over branch
-    stay refused: make land needs the Scope to call a NEW ROUND, and a manifest changes main's own .venv/node_modules."""
+    stay refused: make land needs the Scope to call a NEW ROUND; a manifest changes main's .venv and node_modules."""
     unit, scope = ",".join(ids), unit_scope(repo, ids)
     problems = [] if scope else ["%s: the brief's ## Scope names no file on its Touch: line (a lane needs one)" % unit]
     problems += ["%s: Scope names %s; .venv and node_modules are symlinked into lanes, so a manifest change runs "
