@@ -3269,3 +3269,23 @@ tasks:
     GARMIN, ANALYTICS, DATA, LOCAL-DEV) may name the POC as ''the Python proof of concept'' but not a sibling path; docs/ideas/blueprint-2026-12-08.md
     is verbatim and stays; docs/features/ history stays (a public export leaves it out). make check passes; seeder stdout
     golden output updated only where the message text changed (tool stdout is a contract: say so in the report).'
+- id: M5.2
+  milestone: M5
+  title: 'Time zone is configuration: one IANA zone setting for the server, the SPA and the CronJobs, America/Los_Angeles
+    only as this deployment''s value'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
+    future clean public export closer). Architect scan of tracked files the same day. Found: src/Autonomics/ReadModels/LocalCalendar.cs:9
+    const ZoneId used by SyncService, SyncWindow, ThrottleController, ExportService, MarkdownReport; SPA dateRange/range.ts:2
+    TIME_ZONE const used by range.ts and format/time.ts; CronJob timeZone in deploy/manifests/autonomics/garmin-sync-*.yaml
+    and storage/postgres-backup-cronjob.yaml. Do: an option Calendar:TimeZone (IANA id, validated on start, fails fast
+    on an unknown id), set to America/Los_Angeles in this deployment''s config; the server''s local day, sync window,
+    throttle today, export header use it. The SPA gets the zone from the server (a field on an existing read such as /api/status,
+    wire contract and wireContract.json updated) and uses it for day boundaries and the wall clock; tests prove a second
+    zone (e.g. Europe/Berlin) moves today and the default range in both. Visual tests keep a pinned zone through their
+    fixture. CronJob schedules keep timeZone per deployment (documented next to the setting). PROJECT.md §5 ''Pacific
+    days'' becomes ''days in the configured zone''. No change in behaviour for this deployment: the golden snapshots and
+    parity stay green.'
