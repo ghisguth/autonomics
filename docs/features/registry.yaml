@@ -81,7 +81,7 @@ batches:
   milestone: M2
   status: open
   base: 4631eda689c04a59c461af7143171232cfcb3af2
-  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22]
+  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.23]
   openedAt: 2026-12-11T10:29-08:00
 tasks:
 - id: M0.1
@@ -3406,3 +3406,16 @@ tasks:
     sample FIT files with a note to revisit if the repo may go public. An elevation trace can locate a route even without
     GPS. Scrub them with the existing sample-scrub tooling (M0.17), keep the FIT files decodable, update any test or golden
     snapshot that reads those fields, and say in the report which values changed.
+- id: M3.23
+  milestone: M3
+  title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
+    order'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'External review 2026-12-11, checked by the architect. docs/features/README.md §2 Implementer still says ''at
+    caps.lanes 2'' (lanes are 2 or 3) and line 77 keeps ''The B002 pilot'' block, retired by decision 29; docs/features/visual-testing.md''s
+    empty scenario row omits the empty-body-tape shot M4.30 added; docs/features/DECISIONS.md lists its entries 27, 29,
+    30, 28: move 28 into order, text unchanged.'
+  batch: B004
