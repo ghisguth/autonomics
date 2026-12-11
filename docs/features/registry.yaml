@@ -2002,7 +2002,7 @@ tasks:
   title: 'HR zone profiles can be corrected: insert before the oldest, replace a profile, then reprocess activities'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Holistic review 2026-12-10. SettingsStore.cs:79 accepts only a profile strictly after the newest (409 otherwise)
     and there is no update or delete route, so a first profile dated today leaves all earlier activities without zones
@@ -2016,6 +2016,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T14:48-08:00
   brief: docs/features/briefs/M1.35.md
+  doneAt: 2026-12-10T16:10-08:00
+  report: docs/features/reports/M1.35.md
+  commits: [c3b37e86, d9379e06, c0415302]
+  falsifierGoSha: c0415302
 - id: M1.36
   milestone: M1
   title: 'HR zone profiles: SPA edit form (add at any free date, replace) with its vitest, split from M1.35'
