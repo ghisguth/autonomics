@@ -9,7 +9,7 @@ export interface ChartSeries {
 	readonly kind: "line" | "bar" | "point";
 	/** A dashed line (`strokeDasharray`), for a threshold; the legend icon is dashed too. */
 	readonly dashed?: boolean;
-	/** A `line` draws a dot on every value, not only on a lone day. */
+	/** A `line` draws a dot on every value, not only on a lone day, when the series is sparse (values on fewer than half of the days between its first and last reading); a daily line never has them. */
 	readonly dots?: boolean;
 	/** A `line` bridges days and gap rows without a value (`connectNulls`); a dot is drawn only where no other day has a value to join to. */
 	readonly connect?: boolean;

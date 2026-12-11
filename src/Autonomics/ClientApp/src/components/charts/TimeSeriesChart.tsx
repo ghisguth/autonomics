@@ -5,7 +5,7 @@ import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/tim
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
 import type { ChartBand, ChartPoint, ChartRange, ChartSeries, ChartStatus } from "./types";
-import { decimalsOf, formatTick } from "./units";
+import { decimalsOf, formatHeaderValue, formatTick } from "./units";
 import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
@@ -156,9 +156,9 @@ interface DotProps {
 
 /**
  * The dot of a line or point series at one row: a point series always has one; a line only where it cannot draw the value (the neighbouring rows have none, or
- * sit on its own day, or when it asks for `dots`) and for a partial point. A partial point is hollow. A series coloured `byStatus` fills the dot with its point's tone.
+ * sit on its own day, or when it asks for `dots` and is sparse) and for a partial point. A partial point is hollow. A series coloured `byStatus` fills the dot with its point's tone.
  */
-function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries, byStatus: boolean): ReactElement<SVGElement> {
+function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries, byStatus: boolean, dots: boolean): ReactElement<SVGElement> {
 	const row = index === undefined ? undefined : rows[index];
 	if (index === undefined || row === undefined || cx === undefined || cy === undefined || row[s.key] == null) {
 		return <g key={key ?? undefined} />;
@@ -167,13 +167,45 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 	const joined = (i: number) => (s.connect === true ? rows.some((other) => other[s.key] != null && other.day !== row.day) : rows[i]?.[s.key] != null && rows[i].day !== row.day);
 	const partial = typeof row.partial === "string";
 	const sameDay = (i: number) => rows[i]?.[s.key] != null && rows[i].day === row.day;
-	if (s.kind === "line" && s.dots !== true && !partial && (s.connect === true || (!sameDay(index - 1) && !sameDay(index + 1))) && (joined(index - 1) || joined(index + 1))) {
+	if (s.kind === "line" && !dots && !partial && (s.connect === true || (!sameDay(index - 1) && !sameDay(index + 1))) && (joined(index - 1) || joined(index + 1))) {
 		return <g key={key ?? undefined} />;
 	}
 
 	const status = (row.status as Readonly<Record<string, ChartStatus>> | undefined)?.[s.key];
 	const color = byStatus ? toneColor[status?.tone ?? "neutral"] : `var(--chart-${s.color})`;
 	return <circle key={key ?? undefined} className="recharts-line-dot" cx={cx} cy={cy} r={dotRadius} fill={partial ? "var(--surface)" : color} stroke={partial ? color : "none"} strokeWidth={2} />;
+}
+
+/** Whether the series has a value on fewer than half of the calendar days between its first and last reading: only then are its `dots` drawn, a daily series would be a string of beads. */
+function isSparse(rows: readonly Row[], s: ChartSeries): boolean {
+	const days = new Set(rows.filter((row) => row[s.key] != null).map((row) => row.day as number));
+	if (days.size === 0) {
+		return false;
+	}
+
+	return days.size * 2 < Math.max(...days) - Math.min(...days) + 1;
+}
+
+/**
+ * The header text: the latest value with its unit and the average of the first non-dashed series (its label first when there are two or more series), both over
+ * the points that are not partial; `null` without such a value. Values of 10,000 or more are grouped.
+ */
+function headerText(data: readonly ChartPoint[], series: readonly ChartSeries[], unit: string): string | null {
+	const lead = series.find((s) => s.dashed !== true);
+	if (lead === undefined) {
+		return null;
+	}
+
+	const readings = data.filter((point) => point.partial === undefined && typeof point.values[lead.key] === "number").map((point) => ({ date: point.date, value: point.values[lead.key] as number }));
+	if (readings.length === 0) {
+		return null;
+	}
+
+	const decimals = decimalsOf(unit);
+	const latest = readings.reduce((a, b) => (b.date >= a.date ? b : a));
+	const mean = readings.reduce((sum, reading) => sum + reading.value, 0) / readings.length;
+	const name = series.length >= 2 ? `${lead.label} ` : "";
+	return `${name}${formatHeaderValue(latest.value, decimals)} ${unit} · avg ${formatHeaderValue(mean, Math.max(decimals, 1))}`;
 }
 
 function hasStatus(data: readonly ChartPoint[], s: ChartSeries): boolean {
@@ -228,11 +260,15 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const keyed = statusKey(data, series);
 	const byStatus = new Set(series.filter((s) => hasStatus(data, s)).map((s) => s.key));
 	const names = series.map((s) => s.label).join(", ");
+	const headline = empty ? null : headerText(data, series, unit);
+	const dotted = new Set(series.filter((s) => s.dots === true && isSparse(rows, s)).map((s) => s.key));
+	const legendEntries = series.filter((s) => !byStatus.has(s.key)).length + ranges.length;
 
 	return (
 		<figure className="border-hairline bg-surface rounded-lg border p-4">
-			<figcaption className="mb-2">
+			<figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
 				<h3 className="text-sm font-medium">{title}</h3>
+				{headline !== null && <p className="text-secondary text-sm tabular-nums">{headline}</p>}
 			</figcaption>
 			{empty ? (
 				<p className="text-muted flex items-center justify-center text-sm" style={{ height }}>
@@ -284,10 +320,12 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 									/>
 								))}
 								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} />} />
-								<Legend
-									wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }}
-									formatter={(value: string, entry) => (ranges.some((range) => range.key === entry.dataKey) ? <span style={{ color: "var(--text-secondary)" }}>{value}</span> : value)}
-								/>
+								{legendEntries >= 2 && (
+									<Legend
+										wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }}
+										formatter={(value: string, entry) => (ranges.some((range) => range.key === entry.dataKey) ? <span style={{ color: "var(--text-secondary)" }}>{value}</span> : value)}
+									/>
+								)}
 								{series.map((s) =>
 									s.kind === "bar" ? (
 										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} shape={s.stack === undefined ? undefined : stackedBar} isAnimationActive={false}>
@@ -303,7 +341,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={0}
 											strokeOpacity={0}
-											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key))}
+											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key), false)}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											legendType={byStatus.has(s.key) ? "none" : "circle"}
 											connectNulls={false}
@@ -318,7 +356,8 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											strokeWidth={s.thin === true ? 1 : 2}
 											strokeDasharray={s.dashed === true ? "4 4" : undefined}
 											legendType={s.dashed === true ? "plainline" : undefined}
-											dot={(props: DotProps) => seriesDot(props, rows, s, false)}
+											dot={(props: DotProps) => seriesDot(props, rows, s, false, dotted.has(s.key))}
+											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											connectNulls={s.connect === true}
 											isAnimationActive={false}
 										/>

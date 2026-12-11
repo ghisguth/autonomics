@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TimeSeriesChart } from "./TimeSeriesChart";
 import type { ChartPoint, ChartRange, ChartSeries } from "./types";
@@ -23,10 +23,26 @@ describe("TimeSeriesChart", () => {
 		expect(screen.getByRole("img", { name: "Training, Distance in km, 3 points" })).toBeInTheDocument();
 	});
 
-	it("renders the series name in the legend", () => {
-		render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
+	it("has no legend for one series, which would only repeat the title, and one for series plus a range", () => {
+		const alone = render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
+		expect(alone.container.querySelector(".recharts-legend-wrapper")).toBeNull();
+		alone.unmount();
+		const range: ChartRange = { key: "band", label: "Target", low: "lo", high: "hi", tone: "good" };
+		const withRange = render(<TimeSeriesChart title="Training" unit="km" series={series} ranges={[range]} data={data.map((point) => ({ ...point, values: { ...point.values, lo: 5, hi: 9 } }))} />);
 
-		expect(screen.getByText("Distance")).toBeInTheDocument();
+		expect([...withRange.container.querySelectorAll(".recharts-legend-item-text")].map((item) => item.textContent)).toEqual(["Distance", "Target"]);
+	});
+
+	it("has a legend for two series and none when a status key replaces the only entry", () => {
+		const two: ChartSeries[] = [...series, { key: "mean", label: "Mean", color: 2, kind: "line" }];
+		const both = render(<TimeSeriesChart title="Training" unit="km" series={two} data={data} />);
+		expect(both.container.querySelectorAll(".recharts-legend-item")).toHaveLength(2);
+		both.unmount();
+		const status = render(
+			<TimeSeriesChart title="HRV" unit="ms" series={[{ key: "ms", label: "HRV", color: 2, kind: "point" }]} data={[{ date: "2026-08-10", values: { ms: 55 }, status: { ms: { tone: "good", label: "Balanced" } } }]} />,
+		);
+
+		expect(status.container.querySelector(".recharts-legend-wrapper")).toBeNull();
 	});
 
 	it("gives the screen reader a table with a dash for a missing value and a real zero", () => {
@@ -292,7 +308,7 @@ describe("TimeSeriesChart", () => {
 
 	it("uses a circle legend icon for a point series", () => {
 		const points: ChartSeries[] = [{ key: "v", label: "Measured", color: 2, kind: "point" }];
-		const { container } = render(<TimeSeriesChart title="VO2" unit="ml/kg/min" series={points} data={[{ date: "2026-08-10", values: { v: 50 } }]} />);
+		const { container } = render(<TimeSeriesChart title="VO2" unit="ml/kg/min" series={[...points, { key: "mean", label: "Mean", color: 1, kind: "line" }]} data={[{ date: "2026-08-10", values: { v: 50 } }]} />);
 
 		expect(container.querySelector(".recharts-legend-item .recharts-symbols")?.getAttribute("d")).toContain("A");
 	});
@@ -392,6 +408,66 @@ describe("TimeSeriesChart y ticks", () => {
 		const nodes = tickNodes(container);
 		const widest = Math.max(...nodes.map((tick) => (tick.textContent ?? "").length));
 		expect(Number(nodes[0].getAttribute("width"))).toBeGreaterThanOrEqual(widest * 7.5);
+	});
+});
+
+describe("TimeSeriesChart header", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const bpm: ChartSeries[] = [{ key: "bpm", label: "Resting HR", color: 1, kind: "line" }];
+	const days = (values: (number | null)[]): ChartPoint[] => values.map((bpm, index) => ({ date: `2026-08-${String(10 + index).padStart(2, "0")}`, values: { bpm } }));
+	const header = (container: HTMLElement) => container.querySelector("figcaption")?.textContent;
+
+	it("shows the latest value with its unit and the range average", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={days([46, 44, 42, null])} />);
+
+		expect(header(container)).toBe("Resting heart rate42 bpm · avg 44.0");
+	});
+
+	it("names the lead series when there are two or more, and skips a dashed one", () => {
+		const two: ChartSeries[] = [
+			{ key: "low", label: "Floor", color: 3, kind: "line", dashed: true },
+			{ key: "bpm", label: "Charged", color: 2, kind: "line" },
+			{ key: "x", label: "Drained", color: 5, kind: "line" },
+		];
+		const { container } = render(<TimeSeriesChart title="Battery" unit="points" series={two} data={days([78, 50]).map((point) => ({ date: point.date, values: { ...point.values, low: 5, x: 9 } }))} />);
+
+		expect(header(container)).toBe("Battery" + "Charged 50 points · avg 64.0");
+	});
+
+	it("skips partial points and groups values of 10,000 or more", () => {
+		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
+		const { container } = render(
+			<TimeSeriesChart
+				title="Steps"
+				unit="steps"
+				series={steps}
+				stepDays={7}
+				data={[
+					{ date: "2026-08-10", values: { steps: 12345 } },
+					{ date: "2026-08-17", values: { steps: 10000 } },
+					{ date: "2026-08-24", values: { steps: 100 }, partial: "clipped Aug 24-26 · 3d" },
+				]}
+			/>,
+		);
+
+		expect(header(container)).toBe("Steps10,000 steps · avg 11,172.5");
+	});
+
+	it("keeps the title and the empty message, with no value, for an empty chart", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={days([null, null])} />);
+
+		expect(header(container)).toBe("Resting heart rate");
+		expect(screen.getByText("No data in this range")).toBeInTheDocument();
+	});
+
+	it("has no unit anywhere else on the y axis", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={days([46, 44])} />);
+
+		expect(container.querySelector(".recharts-label")).toBeNull();
+		expect([...container.querySelectorAll("svg text")].filter((node) => node.textContent?.includes("bpm"))).toHaveLength(0);
 	});
 });
 
@@ -564,9 +640,9 @@ describe("TimeSeriesChart status points and line styles", () => {
 	});
 
 	it("keeps the series colour legend icon for a point series without any status", () => {
-		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data.map(({ date, values }) => ({ date, values }))} />);
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={[...dots, { key: "mean", label: "Mean", color: 1, kind: "line" }]} data={data.map(({ date, values }) => ({ date, values }))} />);
 
-		expect(container.querySelectorAll(".recharts-legend-item")).toHaveLength(1);
+		expect(container.querySelectorAll(".recharts-legend-item")).toHaveLength(2);
 	});
 
 	it("has no key without a status and a muted dot for a neutral one", () => {
@@ -601,7 +677,10 @@ describe("TimeSeriesChart status points and line styles", () => {
 			<TimeSeriesChart
 				title="HRV"
 				unit="ms"
-				series={[{ key: "ms", label: "Low threshold", color: 3, kind: "line", dashed: true }]}
+				series={[
+					{ key: "ms", label: "Low threshold", color: 3, kind: "line", dashed: true },
+					{ key: "other", label: "Other", color: 1, kind: "line" },
+				]}
 				data={[
 					{ date: "2026-08-10", values: { ms: 40 } },
 					{ date: "2026-08-11", values: { ms: 41 } },
@@ -613,16 +692,55 @@ describe("TimeSeriesChart status points and line styles", () => {
 		expect(container.querySelector(".recharts-legend-item .recharts-legend-icon")?.getAttribute("stroke-dasharray")).toBe("4 4");
 	});
 
-	it("draws a dot on every value of a dotted line", () => {
-		const values = [50, 52, 51];
-		const rows = values.map((ms, index) => ({ date: `2026-08-1${index}`, values: { ms } }));
-		const plain = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line" }]} data={rows} />);
-		const without = plain.container.querySelectorAll(".recharts-line-dots circle").length;
-		plain.unmount();
-		const dotted = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line", dots: true }]} data={rows} />);
+	it("draws a dot on every value of a sparse dotted line and none on a dense daily one", () => {
+		const daily = Array.from({ length: 30 }, (_, index) => ({ date: `2026-08-${String(index + 1).padStart(2, "0")}`, values: { ms: 50 + (index % 3) } }));
+		const dotsOf = (data: ChartPoint[], dotted: boolean) => {
+			const { container } = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line", dots: dotted }]} data={data} />);
+			const count = container.querySelectorAll(".recharts-line-dots circle").length;
+			cleanup();
+			return count;
+		};
 
-		expect(without).toBe(0);
-		expect(dotted.container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
+		expect(dotsOf(daily, false)).toBe(0);
+		expect(dotsOf(daily, true)).toBe(0);
+	});
+
+	it("draws dots on a series with values on fewer than half of its days, none on exactly half", () => {
+		const dotsOf = (days: number[], dotted: boolean) => {
+			const data = days.map((day) => ({ date: `2026-08-${String(day).padStart(2, "0")}`, values: { ms: 50 + day } }));
+			const { container } = render(<TimeSeriesChart title="A" unit="ms" series={[{ key: "ms", label: "A", color: 1, kind: "line", dots: dotted }]} data={data} />);
+			const count = container.querySelectorAll(".recharts-line-dots circle").length;
+			cleanup();
+			return count;
+		};
+
+		// Days 1 and 2 are joined by the line and get a dot only from `dots`; day 7 is lone and always has one.
+		expect(dotsOf([1, 2, 7], false)).toBe(1);
+		expect(dotsOf([1, 2, 7], true)).toBe(3);
+		expect(dotsOf([1, 2, 6], true)).toBe(1);
+	});
+
+	it("gives a line an active dot of r 3 in its colour", async () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="A"
+				unit="ms"
+				series={[{ key: "ms", label: "A", color: 4, kind: "line" }]}
+				data={[
+					{ date: "2026-08-10", values: { ms: 50 } },
+					{ date: "2026-08-11", values: { ms: 52 } },
+				]}
+			/>,
+		);
+
+		const box = { x: 0, y: 0, left: 0, top: 0, right: 640, bottom: 240, width: 640, height: 240, toJSON: () => ({}) };
+		const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(box);
+		fireEvent.mouseMove(container.querySelector(".recharts-wrapper") as Element, { clientX: 300, clientY: 100 });
+		await waitFor(() => expect(container.querySelector(".recharts-active-dot circle")).not.toBeNull());
+		const active = container.querySelector(".recharts-active-dot circle");
+		expect(active?.getAttribute("r")).toBe("3");
+		expect(active?.getAttribute("fill")).toBe("var(--chart-4)");
+		rect.mockRestore();
 	});
 });
 
