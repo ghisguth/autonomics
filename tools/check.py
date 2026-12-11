@@ -1911,15 +1911,38 @@ def run_logged(cmd, repo, log_name):
     return proc.returncode, log
 
 
+E2E_MARKER = "Running end-to-end tests in-cluster"
+
+
+def e2e_summary(text):
+    """(total, failed) of the in-cluster e2e run in a deploy.log, or None. Only lines after the e2e marker count:
+    deploy.sh runs the unit and component tests first and their summary is in the same log."""
+    _, marker, after = text.rpartition(E2E_MARKER)
+    if not marker:
+        return None
+    counts = {}
+    for line in after.splitlines():
+        found = re.match(r"\[autonomics-e2e\]\s+(total|failed):\s*(\d+)\s*$", line)
+        if found:
+            counts[found.group(1)] = int(found.group(2))
+    return (counts["total"], counts.get("failed", 0)) if "total" in counts else None
+
+
 def check_deploy(repo):
     """make deploy on Rancher Desktop: images, unit and component tests, migrations, rollout, in-cluster e2e."""
     code, log = run_logged(["make", "deploy"], repo, "deploy.log")
-    if code == 0:
-        return [info("deploy", "make deploy passed (log: %s)" % log)]
     with open(log, encoding="utf-8", errors="replace") as f:
-        tail = output_tail(f.read(), 15)
-    return [fail("deploy", "", 0, "make deploy exited %d (log: %s)" % (code, log))] + \
-        [fail("deploy", "", 0, line) for line in tail]
+        text = f.read()
+    if code != 0:
+        return [fail("deploy", "", 0, "make deploy exited %d (log: %s)" % (code, log))] + \
+            [fail("deploy", "", 0, line) for line in output_tail(text, 15)]
+    summary = e2e_summary(text)
+    if summary is None or summary[0] == 0:
+        reason = "no end-to-end summary after the verify step" if summary is None else "the e2e suite ran 0 tests"
+        return [fail("deploy", "", 0, "%s (log: %s)" % (reason, log))]
+    sync = [line.strip() for line in text.splitlines() if re.match(r"ok\s+sync run \d+ succeeded", line)]
+    return [info("deploy", "make deploy passed: end-to-end %d tests, %d failed (log: %s)" % (*summary, log))] + \
+        [info("deploy", line) for line in sync]
 
 
 def check_smoke(repo):

@@ -802,6 +802,45 @@ class DeployGateTest(RepoCase):
         self.assertEqual(names(check.check_deploy_gate(self.repo, None)), ["deploy-gate"])
 
 
+class DeployE2eSummaryTest(unittest.TestCase):
+    """check_deploy judges the in-cluster end-to-end summary, never the unit-test summary earlier in deploy.log."""
+
+    UNIT = "Test run summary: Passed!\n  total: 1451\n  failed: 0\n  succeeded: 1451\n"
+    MARKER = "🔬 Running end-to-end tests in-cluster...\n"
+
+    @staticmethod
+    def e2e(total, failed=0):
+        """The MTP summary lines as skaffold verify prefixes them."""
+        return "".join("[autonomics-e2e] %s\n" % line for line in (
+            "Test run summary: Passed! - /app/Autonomics.EndToEndTests.dll (net11.0|arm64)",
+            "  total: %d" % total, "  failed: %d" % failed, "  succeeded: %d" % (total - failed)))
+
+    def deploy(self, text, code=0):
+        """check_deploy over a deploy.log holding text and a make deploy that exits with code."""
+        with tempfile.TemporaryDirectory() as tmp:
+            log = os.path.join(tmp, "deploy.log")
+            with open(log, "w", encoding="utf-8") as f:
+                f.write(text)
+            with mock.patch.object(check, "run_logged", return_value=(code, log)):
+                return check.check_deploy(tmp)
+
+    def test_summary_found_reports_the_count_and_the_sync_line(self):
+        found = self.deploy(self.UNIT + self.MARKER + self.e2e(31, 0) + "ok    sync run 23 succeeded (40 daily)\n")
+        self.assertEqual(names(found), [])
+        text = " ".join(f[-1] for f in found)
+        self.assertIn("31", text)
+        self.assertIn("sync run 23 succeeded", text)
+
+    def test_missing_or_zero_summary_fails(self):
+        self.assertEqual(names(self.deploy(self.UNIT + self.MARKER + "[autonomics-e2e] [e2e] exit code: 0\n")),
+                         ["deploy"])
+        self.assertEqual(names(self.deploy(self.UNIT + self.MARKER + self.e2e(0))), ["deploy"])
+
+    def test_unit_summary_without_an_e2e_summary_fails(self):
+        self.assertEqual(names(self.deploy(self.UNIT)), ["deploy"])
+        self.assertEqual(names(self.deploy(self.UNIT + self.MARKER)), ["deploy"])
+
+
 class SuiteTest(unittest.TestCase):
     def test_suite_findings(self):
         self.assertEqual(names(check.suite_findings("tests-py", 0, "Ran 3 tests in 0.1s\n\nOK\n"), "INFO"),
