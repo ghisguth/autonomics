@@ -2983,7 +2983,7 @@ tasks:
     short headers)'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: wellness/*. Grounded in wellnessFamilies.ts:
@@ -3002,6 +3002,10 @@ tasks:
   startedAt: 2026-12-11T00:10-08:00
   brief: docs/features/briefs/M4.24.md
   rejections: {tests: 2}
+  doneAt: 2026-12-11T00:25-08:00
+  report: docs/features/reports/M4.24.md
+  commits: [3342e5cd, 27e2ebd8, 0dccf1a7, a553d164]
+  falsifierGoSha: a553d164
 - id: M4.25
   milestone: M4
   title: 'UX polish: Runs verdict strip, compact per-type verdict header, lighter table'
