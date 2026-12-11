@@ -2966,7 +2966,7 @@ tasks:
   title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21, M4.22]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Also depends on the gate-strip task (same page). User
@@ -2987,6 +2987,10 @@ tasks:
   startedAt: 2026-12-11T09:16-08:00
   brief: docs/features/briefs/M4.23.md
   rejections: {tests: 1}
+  doneAt: 2026-12-11T09:35-08:00
+  report: docs/features/reports/M4.23.md
+  commits: [61219c83, 047e974f, a9fd9bd4, 10b97a0d, ad7410aa, b0b611b4, 8ac9be97, 50cd2688]
+  falsifierGoSha: 50cd2688
 - id: M4.24
   milestone: M4
   title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
