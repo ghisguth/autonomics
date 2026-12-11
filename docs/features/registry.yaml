@@ -66,7 +66,7 @@ batches:
   milestone: M1
   status: open
   base: 5f97ddb08da23259b70fae997acb0baa3012d666
-  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21, M4.22, M4.23, M4.24, M4.25, M4.26, M4.27, M4.28, M4.29]
+  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21, M4.22, M4.24, M4.25, M4.26, M4.27, M4.28, M4.29, M4.23]
   openedAt: 2026-12-10T22:18-08:00
 tasks:
 - id: M0.1
