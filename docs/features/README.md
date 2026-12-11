@@ -70,6 +70,8 @@ lowering it below the units in progress is refused. Above `1`:
   `make check-task` (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red
   `make check-task` is fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings
   go to `runs/<ID>/lanes.log`.
+- `make end-task` refuses a task whose `falsifier.md` has more NO-GO rounds (a round with a CODE and a TASK NO-GO
+  counts once; a `NEW ROUND` is none) than recorded rejections: `tools/arg.py reject <ID> --class work|tests`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
 
 **The B002 pilot** (this rule is for the `B002` pilot only; later batches may pair `T2 + T2`): `caps.lanes: 2` on
