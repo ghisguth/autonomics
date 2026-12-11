@@ -3283,7 +3283,7 @@ tasks:
     text or skills'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: Makefile:205,209,213,217
@@ -3298,6 +3298,10 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T15:31-08:00
   brief: docs/features/briefs/M5.1.md
+  doneAt: 2026-12-11T15:43-08:00
+  report: docs/features/reports/M5.1.md
+  commits: [6af2f82a, '47537306', 30f1ac68, 8660efb0]
+  falsifierGoSha: 8660efb0
 - id: M5.2
   milestone: M5
   title: 'Time zone is configuration: one IANA zone setting for the server, the SPA and the CronJobs, America/Los_Angeles
