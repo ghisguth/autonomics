@@ -2927,7 +2927,7 @@ tasks:
   title: 'UX polish: Dashboard gate strip and throttle strip legibility'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: shell/DashboardPage.tsx, throttle/*. Seen on
@@ -2938,7 +2938,10 @@ tasks:
     +31m vs 5h), a thin bar showing value against floor and baseline, and one muted meta line (60d base 54.4 · 0/5 bad
     days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks along the axis and
     a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens). Keep: the Condition
-    headline and action line, the 5-row matrix.'
+    headline and action line, the 5-row matrix. [2026-12-10 blocked] Two decisions in the brief: (1) gate labels and meta
+    line at 375 px: A short forms with details in the tooltip (rec) or B keep wording, break at the dot on phones; (2)
+    softer light-mode fills: A opacity modifier bg-good/80 dark:bg-good in ThrottleStripView (rec) or B new status-fill
+    tokens in index.css after M4.20'
   batch: B003
 - id: M4.23
   milestone: M4
