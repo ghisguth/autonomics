@@ -28,7 +28,7 @@ function SessionTable({ routine }: { routine: StrengthRoutineDto }) {
 	const zebra = routine.sessions.length > ZEBRA_ABOVE_SESSIONS;
 	const headings = ["Duration", "Sets", "Reps", "Tonnage (kg)", "Avg HR", "Max HR", "Anaer TE", "Load"];
 	return (
-		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
+		<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">
 			<table aria-label={`${routine.routine} sessions`} className="w-full text-sm">
 				<thead>
 					<tr>
@@ -143,7 +143,7 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 	const labels = columnLabels(routine.sessions);
 	const newestFirst = [...routine.sessions].reverse();
 	return (
-		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
+		<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">
 			<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
 				<thead>
 					<tr>

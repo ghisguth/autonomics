@@ -1,6 +1,16 @@
+import type { Page } from "@playwright/test";
 import { bodyFamilies } from "../src/body/bodyFamilies";
 import { wellnessFamilies } from "../src/wellness/wellnessFamilies";
-import { expectShot, test, themeOf } from "./support/test";
+import { expect, expectShot, settle, test, themeOf } from "./support/test";
+
+/** The page never scrolls sideways: a wide table scrolls inside its own card, the footer wraps (M1.28, M1.37, M1.52). */
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+	await settle(page);
+	// The viewport size, not `window.innerWidth`: a mobile page that overflows widens its own layout viewport.
+	const width = page.viewportSize()?.width ?? 0;
+	const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+	expect(scrollWidth, "the page is as wide as the viewport").toBeLessThanOrEqual(width);
+}
 
 /** The seven routes in the normal scenario, on every project (desktop and mobile, light and dark). */
 const pages = [
@@ -16,6 +26,7 @@ const pages = [
 for (const [name, route] of pages) {
 	test(name, async ({ page }) => {
 		await page.goto(`/autonomics${route}`);
+		await expectNoSidewaysScroll(page);
 		await expectShot(page, name);
 	});
 }
