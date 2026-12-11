@@ -4,6 +4,7 @@ import type { ReprocessRange } from "../api/client";
 import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto } from "../api/types";
 import { plural } from "../format/number";
 import type { FieldErrors } from "./form";
+import { SettingsCard } from "./SettingsCard";
 import { describeRange, floorIds, methodLabels, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 
 export interface HrZonesSectionViewProps {
@@ -84,10 +85,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 	const methodError = errors.method;
 
 	return (
-		<section aria-labelledby="hr-zones-heading" className="border-hairline bg-surface flex flex-col gap-4 rounded-lg border p-4">
-			<h2 id="hr-zones-heading" className="text-lg font-semibold">
-				Heart rate zones
-			</h2>
+		<SettingsCard as="section" title="Heart rate zones">
 			{profiles.length === 0 ? (
 				<p className="text-muted text-sm">No profile yet: activities have no HR zones until a profile is added and activities are reprocessed.</p>
 			) : (
@@ -153,7 +151,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 			)}
 			<form noValidate onSubmit={submit} className="flex flex-col gap-4">
 				<h3 className="text-muted text-sm font-medium">{editing === null ? "Add a profile" : `Edit the profile valid from ${editing}`}</h3>
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				<div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
 					{input("validFrom", "Valid from", "date", true)}
 					<div className="flex flex-col gap-1">
 						<label htmlFor="hr-method" className="text-secondary text-sm">
@@ -182,7 +180,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 					{input("maxHrBpm", "Max HR (bpm)", "number", true)}
 					{input("restingHrBpm", "Resting HR (bpm)", "number", true)}
 				</div>
-				<div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">{floorIds.map((id, zone) => input(id, `Z${zone + 1} floor (bpm)`, "number", values.method === "garmin"))}</div>
+				<div className="grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-5">{floorIds.map((id, zone) => input(id, `Z${zone + 1} floor (bpm)`, "number", values.method === "garmin"))}</div>
 				<p className="text-muted text-xs">Floors are required for Garmin zones; otherwise leave all five blank to derive them, or give all five to override.</p>
 				{input("note", "Note", "text")}
 				<div className="flex flex-wrap items-center gap-4">
@@ -229,6 +227,6 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 					)}
 				</div>
 			</form>
-		</section>
+		</SettingsCard>
 	);
 }

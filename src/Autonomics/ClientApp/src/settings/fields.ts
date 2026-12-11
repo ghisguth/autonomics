@@ -7,6 +7,8 @@ export interface ThrottleField {
 	readonly key: keyof ThrottleSettings;
 	readonly label: string;
 	readonly kind: FieldKind;
+	/** A muted line under the label, linked to the input as its description. */
+	readonly help?: string;
 }
 
 export interface TargetField {
@@ -35,7 +37,7 @@ export const throttleGroups: readonly ThrottleGroup[] = [
 			{ key: "hrvAverageDays", label: "HRV average (days)", kind: "int" },
 			{ key: "hrvSdMultiplier", label: "HRV threshold (SD below baseline)", kind: "decimal" },
 			{ key: "hrvStatusDays", label: "HRV status window (days)", kind: "int" },
-			{ key: "hrvStatusMinimumDays", label: "LOW, UNBALANCED or POOR days that fire", kind: "int" },
+			{ key: "hrvStatusMinimumDays", label: "Bad HRV status days", kind: "int", help: "Days in the status window with HRV status LOW, UNBALANCED or POOR that fire the signal" },
 		],
 	},
 	{

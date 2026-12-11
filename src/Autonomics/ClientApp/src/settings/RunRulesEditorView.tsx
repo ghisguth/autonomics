@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { WORKOUT_TYPES } from "../api/types";
 import type { FieldErrors } from "./form";
+import { SettingsCard } from "./SettingsCard";
 import { blankRule, moveRule, numberRuleFields, ruleInputId, rulePath, type RuleDraft, type RuleField, type StructuredChoice } from "./rules";
 
 export interface RunRulesEditorViewProps {
@@ -45,9 +46,7 @@ export function RunRulesEditorView({ rules, errors, onChange }: RunRulesEditorVi
 	const update = (index: number, field: RuleField, value: string) => onChange(rules.map((rule, at) => (at === index ? { ...rule, [field]: value } : rule)));
 
 	return (
-		<fieldset className="border-hairline bg-surface rounded-lg border p-4">
-			<legend className="px-2 text-lg font-semibold">Run classification</legend>
-			<p className="text-muted mb-4 text-sm">Rules run top to bottom: the first match wins, and unmatched runs become other. Saved with the Save button below; applied at the next activities reprocess.</p>
+		<SettingsCard as="fieldset" title="Run classification" description="Rules run top to bottom: the first match wins, and unmatched runs become other. Saved with the Save button below; applied at the next activities reprocess.">
 			<ol className="flex flex-col gap-4">
 				{rules.map((rule, index) => {
 					const error = (field: RuleField) => errors[rulePath(index, field)];
@@ -67,7 +66,7 @@ export function RunRulesEditorView({ rules, errors, onChange }: RunRulesEditorVi
 									</button>
 								</div>
 							</div>
-							<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+							<div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
 								<Field index={index} field="name" label={`Name (rule ${index + 1})`} error={error("name")}>
 									{(p) => <input id={p.id} type="text" value={rule.name} aria-invalid={p.invalid} aria-describedby={p.describedBy} onChange={(event) => update(index, "name", event.target.value)} className={p.className} />}
 								</Field>
@@ -148,10 +147,10 @@ export function RunRulesEditorView({ rules, errors, onChange }: RunRulesEditorVi
 					);
 				})}
 			</ol>
-			<button type="button" aria-label="Add rule" onClick={() => onChange([...rules, blankRule()])} className={`${iconButton} mt-4 gap-2 px-4 text-sm`}>
+			<button type="button" aria-label="Add rule" onClick={() => onChange([...rules, blankRule()])} className={`${iconButton} gap-2 self-start px-4 text-sm`}>
 				<Plus aria-hidden className="size-4" />
 				Add rule
 			</button>
-		</fieldset>
+		</SettingsCard>
 	);
 }

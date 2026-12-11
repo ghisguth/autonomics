@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { throttleSettings } from "../throttle/testFixtures";
@@ -41,5 +41,24 @@ describe("SettingsFormView", () => {
 		await userEvent.type(screen.getByLabelText("Minimum baseline days"), "5");
 
 		expect(onChange).toHaveBeenCalledWith("throttle.minimumBaselineDays", "215");
+	});
+
+	it("gives every card an in-card h2 and keeps the groups named", () => {
+		render(<SettingsFormView {...props()} />);
+
+		for (const name of ["Readiness Throttle", "Personal targets", "Run classification"]) {
+			expect(within(screen.getByRole("group", { name })).getByRole("heading", { level: 2, name })).toBeInTheDocument();
+		}
+	});
+
+	it("describes the HRV status field by its help line and its error, both linked", () => {
+		const { rerender } = render(<SettingsFormView {...props()} />);
+		const field = screen.getByLabelText("Bad HRV status days");
+
+		expect(field).toHaveAccessibleDescription("Days in the status window with HRV status LOW, UNBALANCED or POOR that fire the signal");
+
+		rerender(<SettingsFormView {...props({ errors: { "throttle.hrvStatusMinimumDays": "Must be 1 to 7." } })} />);
+
+		expect(screen.getByLabelText("Bad HRV status days")).toHaveAccessibleDescription("Days in the status window with HRV status LOW, UNBALANCED or POOR that fire the signal Must be 1 to 7.");
 	});
 });

@@ -1,4 +1,5 @@
 import { Check, RefreshCw } from "lucide-react";
+import { SettingsCard } from "./SettingsCard";
 
 export interface ReprocessSectionViewProps {
 	running: boolean;
@@ -10,11 +11,7 @@ export interface ReprocessSectionViewProps {
 /** The action that applies new HR zones and run rules: rebuilds the activity projections from the raw payloads. */
 export function ReprocessSectionView({ running, activityRows, error, onRun }: ReprocessSectionViewProps) {
 	return (
-		<section aria-labelledby="reprocess-heading" className="border-hairline bg-surface flex flex-col gap-4 rounded-lg border p-4">
-			<h2 id="reprocess-heading" className="text-lg font-semibold">
-				Apply to activities
-			</h2>
-			<p className="text-muted text-sm">New HR zone profiles and run-classification rules take effect on activities at the next reprocess.</p>
+		<SettingsCard as="section" title="Apply to activities" description="New HR zone profiles and run-classification rules take effect on activities at the next reprocess.">
 			<div className="flex flex-wrap items-center gap-4">
 				<button
 					type="button"
@@ -37,6 +34,6 @@ export function ReprocessSectionView({ running, activityRows, error, onRun }: Re
 					</p>
 				)}
 			</div>
-		</section>
+		</SettingsCard>
 	);
 }

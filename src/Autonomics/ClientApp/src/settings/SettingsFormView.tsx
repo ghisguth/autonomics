@@ -4,6 +4,7 @@ import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind 
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
 import { RunRulesEditorView } from "./RunRulesEditorView";
+import { SettingsCard } from "./SettingsCard";
 
 export interface SettingsFormViewProps {
 	values: FormValues;
@@ -24,22 +25,29 @@ interface InputProps {
 	kind: FieldKind;
 	value: string;
 	error: string | undefined;
+	help?: string;
 	onChange: (id: string, value: string) => void;
 }
 
-function NumberField({ id, label, kind, value, error, onChange }: InputProps) {
+function NumberField({ id, label, kind, value, error, help, onChange }: InputProps) {
+	const describedBy = [help === undefined ? null : `${id}-help`, error === undefined ? null : `${id}-error`].filter((part) => part !== null).join(" ");
 	return (
 		<div className="flex flex-col gap-1">
 			<label htmlFor={id} className="text-secondary text-sm">
 				{label}
 			</label>
+			{help !== undefined && (
+				<p id={`${id}-help`} className="text-muted text-xs">
+					{help}
+				</p>
+			)}
 			<input
 				id={id}
 				type="number"
 				step={kind === "int" ? "1" : "any"}
 				value={value}
 				aria-invalid={error !== undefined}
-				aria-describedby={error === undefined ? undefined : `${id}-error`}
+				aria-describedby={describedBy === "" ? undefined : describedBy}
 				onChange={(event) => onChange(id, event.target.value)}
 				className={`bg-surface h-11 rounded-md border px-3 text-sm tabular-nums ${error === undefined ? "border-hairline-strong" : "border-bad"}`}
 			/>
@@ -61,31 +69,27 @@ export function SettingsFormView({ values, rules, errors, formError, saving, sav
 
 	return (
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
-			<fieldset className="border-hairline bg-surface rounded-lg border p-4">
-				<legend className="px-2 text-lg font-semibold">Readiness Throttle</legend>
-				<div className="flex flex-col gap-4">
-					{throttleGroups.map((group) => (
-						<div key={group.title}>
-							<h3 className="text-muted mb-2 text-sm font-medium">{group.title}</h3>
-							<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-								{group.fields.map((field) => {
-									const id = throttlePath(field.key);
-									return <NumberField key={id} id={id} label={field.label} kind={field.kind} value={values[id]} error={errors[id]} onChange={onChange} />;
-								})}
-							</div>
+			<SettingsCard as="fieldset" title="Readiness Throttle">
+				{throttleGroups.map((group) => (
+					<div key={group.title}>
+						<h3 className="text-muted mb-2 text-sm font-medium">{group.title}</h3>
+						<div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+							{group.fields.map((field) => {
+								const id = throttlePath(field.key);
+								return <NumberField key={id} id={id} label={field.label} kind={field.kind} value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
+							})}
 						</div>
-					))}
-				</div>
-			</fieldset>
-			<fieldset className="border-hairline bg-surface rounded-lg border p-4">
-				<legend className="px-2 text-lg font-semibold">Personal targets</legend>
-				<div className="grid gap-4 sm:grid-cols-3">
+					</div>
+				))}
+			</SettingsCard>
+			<SettingsCard as="fieldset" title="Personal targets">
+				<div className="grid items-end gap-4 sm:grid-cols-3">
 					{targetFields.map((field) => {
 						const id = targetPath(field.key);
 						return <NumberField key={id} id={id} label={field.label} kind="decimal" value={values[id]} error={errors[id]} onChange={onChange} />;
 					})}
 				</div>
-			</fieldset>
+			</SettingsCard>
 			<RunRulesEditorView rules={rules} errors={errors} onChange={onRulesChange} />
 			<div className="flex flex-wrap items-center gap-4">
 				<button type="submit" disabled={pristine || saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
