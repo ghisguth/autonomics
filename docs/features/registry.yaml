@@ -2913,3 +2913,20 @@ tasks:
     chip stays. (4) Interactive controls use :focus-visible, no ring after a mouse or tap. The page tasks that follow
     depend on this one because it edits every page''s title line.'
   batch: B003
+- id: M4.22
+  milestone: M4
+  title: 'UX polish: Dashboard gate strip and throttle strip legibility'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.20, M4.21]
+  notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
+    re-accepted and listed. Phone 375 px and desktop, both themes. Scope: shell/DashboardPage.tsx, throttle/*. Seen on
+    autonomics.example: four nested bordered gate cards with equal-weight key/value rows and wraps (''LOW, UNBALANCED or POOR'',
+    ''Previous 3-day average''); on a phone they push the by-day strip off screen. (1) The four gates (HRV, Sleep, Readiness,
+    Short sleep) become one strip inside the verdict container, 4 columns desktop, 2x2 phone, no inner borders. Each leads
+    with its hero value (24-28 px, tabular-nums) and its margin to the threshold in the gate''s tone (e.g. +8.7 vs floor,
+    +31m vs 5h), a thin bar showing value against floor and baseline, and one muted meta line (60d base 54.4 · 0/5 bad
+    days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks along the axis and
+    a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens). Keep: the Condition
+    headline and action line, the 5-row matrix.'
