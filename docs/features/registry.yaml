@@ -2842,7 +2842,7 @@ tasks:
     and full reprocess'
   tier: T1
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M1.52]
   notes: 'B002 review. The last make parity is M1.34 (B001); M1.43 (projection version 2, migration 20261210000400), M1.44,
     M1.45, M1.48, M1.49 came after. Production runs de7b6414 (runs/M2.11/day0.md), before M1.35, M1.36, M1.43, M1.44,
@@ -2853,6 +2853,8 @@ tasks:
     make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration); then a read-only
     check of every route on autonomics.example.'
   batch: B003
+  startedAt: 2026-12-10T22:54-08:00
+  brief: docs/features/briefs/M1.53.md
 - id: M3.17
   milestone: M3
   title: 'check.py crashes with KeyError when visual-baselines fails: MEANINGS has no visual-baselines entry'
