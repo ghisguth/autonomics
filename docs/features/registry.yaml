@@ -3001,7 +3001,7 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T00:10-08:00
   brief: docs/features/briefs/M4.24.md
-  rejections: {tests: 1}
+  rejections: {tests: 2}
 - id: M4.25
   milestone: M4
   title: 'UX polish: Runs verdict strip, compact per-type verdict header, lighter table'
