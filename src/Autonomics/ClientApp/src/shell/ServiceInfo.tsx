@@ -13,7 +13,7 @@ function DependencyValue({ status }: { status: DependencyStatus }) {
 	return <span className={tone}>{dependencyLabel[status]}</span>;
 }
 
-/** The read-only System status card on Settings: the version, environment and dependency state from `GET /api/status`. */
+/** The read-only System status card on Settings: the version, commit, environment and dependency state from `GET /api/status`. */
 export function ServiceInfo() {
 	const { data: status, error } = useQuery(statusQuery());
 
@@ -29,6 +29,16 @@ export function ServiceInfo() {
 					<div className="flex min-w-0 gap-1.5">
 						<dt>Version</dt>
 						<dd className="text-secondary min-w-0 break-all">{status.version}</dd>
+					</div>
+					<div className="flex min-w-0 gap-1.5">
+						<dt>Commit</dt>
+						{status.commit ? (
+							<dd className="text-secondary min-w-0 break-all" title={status.commit}>
+								{status.commit.slice(0, 12)}
+							</dd>
+						) : (
+							<dd className="text-muted min-w-0 break-all">unknown</dd>
+						)}
 					</div>
 					<div className="flex min-w-0 gap-1.5">
 						<dt>Environment</dt>
