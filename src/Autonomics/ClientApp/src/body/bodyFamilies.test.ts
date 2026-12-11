@@ -59,3 +59,37 @@ describe("bodyFamilies charts", () => {
 		]);
 	});
 });
+
+describe("bodyFamilies columns", () => {
+	it("gives the tape columns short headers with the unit apart", () => {
+		expect(family("tape").columns.map((column) => [column.header, column.unit])).toEqual([
+			["Neck", "cm"],
+			["Shoulder", "cm"],
+			["Chest", "cm"],
+			["Waist", "cm"],
+			["Abdomen", "cm"],
+			["Hip", "cm"],
+			["Biceps L", "cm"],
+			["Biceps R", "cm"],
+			["Thigh L", "cm"],
+			["Thigh R", "cm"],
+			["Calf L", "cm"],
+			["Calf R", "cm"],
+			["Waist-hip", "ratio"],
+		]);
+	});
+
+	it("keeps no bracketed unit in any header", () => {
+		const headers = bodyFamilies.flatMap((candidate) => candidate.columns.map((column) => column.header));
+
+		expect(headers.filter((header) => header.includes("("))).toEqual([]);
+		expect(
+			family("scale")
+				.columns.slice(0, 2)
+				.map((column) => [column.header, column.unit]),
+		).toEqual([
+			["Weight", "kg"],
+			["BMI", "kg/m²"],
+		]);
+	});
+});

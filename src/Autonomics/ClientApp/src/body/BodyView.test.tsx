@@ -52,8 +52,8 @@ describe("BodyView", () => {
 		expect(screen.getByRole("heading", { level: 3, name: "Waist-hip ratio" })).toBeInTheDocument();
 		expect(screen.queryByRole("heading", { level: 3, name: "Weight" })).not.toBeInTheDocument();
 		const table = screen.getByRole("table", { name: "Daily body measurements" });
-		expect(within(table).getByRole("columnheader", { name: "Waist (cm)" })).toBeInTheDocument();
-		expect(within(table).queryByRole("columnheader", { name: "Weight (kg)" })).not.toBeInTheDocument();
+		expect(within(table).getByRole("columnheader", { name: /^Waist\s?cm$/ })).toBeInTheDocument();
+		expect(within(table).queryByRole("columnheader", { name: /^Weight\s?kg$/ })).not.toBeInTheDocument();
 		expect(within(table).getAllByRole("row")).toHaveLength(2);
 		expect(within(table).getByText("0.85")).toBeInTheDocument();
 	});
@@ -133,5 +133,14 @@ describe("BodyView", () => {
 		render(<BodyView family="scale" onFamilyChange={() => undefined} readings={pair} />);
 
 		expect(within(screen.getByRole("group", { name: "Weight" })).getByText("0.0 kg")).toBeInTheDocument();
+	});
+
+	it("hides a body column never measured in the range and names it", () => {
+		renderView();
+
+		const table = screen.getByRole("table", { name: "Daily body measurements" });
+		expect(within(table).getByRole("columnheader", { name: /^Weight\s?kg$/ })).toBeInTheDocument();
+		expect(within(table).queryByRole("columnheader", { name: /Bone mass/ })).not.toBeInTheDocument();
+		expect(screen.getByText(/Hidden, no data in this range:.*Bone mass/)).toBeInTheDocument();
 	});
 });

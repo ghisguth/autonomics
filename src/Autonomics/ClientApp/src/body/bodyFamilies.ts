@@ -21,8 +21,10 @@ export interface BodyChartSpec {
 
 export interface BodyColumn {
 	readonly key: BodyKey;
-	/** The header text with its unit in brackets. */
+	/** The short header text, `Weight`; the unit is not in it. */
 	readonly header: string;
+	/** The unit, a muted second header line (`kg`, `ratio`). */
+	readonly unit: string;
 	readonly format: (value: number) => string;
 }
 
@@ -75,19 +77,19 @@ export const bodyFamilies: readonly BodyFamily[] = [
 			single("Body water", "%", "bodyWaterPercent", 1),
 		],
 		columns: [
-			{ key: "weightKg", header: "Weight (kg)", format: one },
-			{ key: "bmi", header: "BMI (kg/m²)", format: one },
-			{ key: "bodyFatPercent", header: "Body fat (%)", format: one },
-			{ key: "fatFreeKg", header: "Fat-free (kg)", format: one },
-			{ key: "subcutaneousFatPercent", header: "Subcutaneous fat (%)", format: one },
-			{ key: "visceralFat", header: "Visceral fat (index)", format: one },
-			{ key: "bodyWaterPercent", header: "Body water (%)", format: one },
-			{ key: "skeletalMusclePercent", header: "Skeletal muscle (%)", format: one },
-			{ key: "muscleMassKg", header: "Muscle mass (kg)", format: one },
-			{ key: "boneMassKg", header: "Bone mass (kg)", format: one },
-			{ key: "proteinPercent", header: "Protein (%)", format: one },
-			{ key: "bmrKcal", header: "BMR (kcal)", format: formatWhole },
-			{ key: "metabolicAge", header: "Metabolic age (years)", format: formatWhole },
+			{ key: "weightKg", header: "Weight", unit: "kg", format: one },
+			{ key: "bmi", header: "BMI", unit: "kg/m²", format: one },
+			{ key: "bodyFatPercent", header: "Body fat", unit: "%", format: one },
+			{ key: "fatFreeKg", header: "Fat-free", unit: "kg", format: one },
+			{ key: "subcutaneousFatPercent", header: "Subcutaneous fat", unit: "%", format: one },
+			{ key: "visceralFat", header: "Visceral fat", unit: "index", format: one },
+			{ key: "bodyWaterPercent", header: "Body water", unit: "%", format: one },
+			{ key: "skeletalMusclePercent", header: "Skeletal muscle", unit: "%", format: one },
+			{ key: "muscleMassKg", header: "Muscle mass", unit: "kg", format: one },
+			{ key: "boneMassKg", header: "Bone mass", unit: "kg", format: one },
+			{ key: "proteinPercent", header: "Protein", unit: "%", format: one },
+			{ key: "bmrKcal", header: "BMR", unit: "kcal", format: formatWhole },
+			{ key: "metabolicAge", header: "Metabolic age", unit: "years", format: formatWhole },
 		],
 	},
 	{
@@ -107,19 +109,19 @@ export const bodyFamilies: readonly BodyFamily[] = [
 			single("Waist-hip ratio", "ratio", "waistHipRatio", 3),
 		],
 		columns: [
-			{ key: "neckCm", header: "Neck (cm)", format: one },
-			{ key: "shoulderCm", header: "Shoulder (cm)", format: one },
-			{ key: "chestCm", header: "Chest (cm)", format: one },
-			{ key: "waistCm", header: "Waist (cm)", format: one },
-			{ key: "abdomenCm", header: "Abdomen (cm)", format: one },
-			{ key: "hipCm", header: "Hip (cm)", format: one },
-			{ key: "bicepsLeftCm", header: "Biceps left (cm)", format: one },
-			{ key: "bicepsRightCm", header: "Biceps right (cm)", format: one },
-			{ key: "thighLeftCm", header: "Thigh left (cm)", format: one },
-			{ key: "thighRightCm", header: "Thigh right (cm)", format: one },
-			{ key: "calfLeftCm", header: "Calf left (cm)", format: one },
-			{ key: "calfRightCm", header: "Calf right (cm)", format: one },
-			{ key: "waistHipRatio", header: "Waist-hip (ratio)", format: two },
+			{ key: "neckCm", header: "Neck", unit: "cm", format: one },
+			{ key: "shoulderCm", header: "Shoulder", unit: "cm", format: one },
+			{ key: "chestCm", header: "Chest", unit: "cm", format: one },
+			{ key: "waistCm", header: "Waist", unit: "cm", format: one },
+			{ key: "abdomenCm", header: "Abdomen", unit: "cm", format: one },
+			{ key: "hipCm", header: "Hip", unit: "cm", format: one },
+			{ key: "bicepsLeftCm", header: "Biceps L", unit: "cm", format: one },
+			{ key: "bicepsRightCm", header: "Biceps R", unit: "cm", format: one },
+			{ key: "thighLeftCm", header: "Thigh L", unit: "cm", format: one },
+			{ key: "thighRightCm", header: "Thigh R", unit: "cm", format: one },
+			{ key: "calfLeftCm", header: "Calf L", unit: "cm", format: one },
+			{ key: "calfRightCm", header: "Calf R", unit: "cm", format: one },
+			{ key: "waistHipRatio", header: "Waist-hip", unit: "ratio", format: two },
 		],
 	},
 ];

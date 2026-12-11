@@ -42,6 +42,8 @@ function columnsOf(family: BodyFamily, everyReading: boolean): DailyTableColumn<
 		...family.columns.map((column) => ({
 			key: column.key,
 			header: column.header,
+			unit: column.unit,
+			value: (row: BodyMeasurementDto) => row[column.key],
 			numeric: true,
 			render: (row: BodyMeasurementDto) => <Value value={row[column.key]} format={column.format} />,
 		})),
