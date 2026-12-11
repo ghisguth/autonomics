@@ -15,8 +15,6 @@ export interface BodyChartSpec {
 	/** The one unit of the y axis; every series is in it. */
 	readonly unit: string;
 	readonly series: readonly BodySeries[];
-	/** Plot only the last reading of each day (stacked bars of two readings of one day would overlap). */
-	readonly lastOfDay?: boolean;
 	/** A small chart for one metric, fitted to its own axis. */
 	readonly compact?: boolean;
 }
@@ -51,8 +49,8 @@ export function fatMassKg(row: BodyMeasurementDto): number | null {
 }
 
 /** A measured reading joined to the next by a thin line with a dot on each reading. */
-function reading(source: BodyKey, label: string, color: ChartSeries["color"]): BodySeries {
-	return { key: source, label, color, kind: "line", connect: true, dots: true, thin: true, value: (row) => row[source] };
+function reading(source: BodyKey, label: string, color: ChartSeries["color"], value: BodySeries["value"] = (row) => row[source]): BodySeries {
+	return { key: source, label, color, kind: "line", connect: true, dots: true, thin: true, value };
 }
 
 /** One small chart for one metric. */
@@ -62,7 +60,7 @@ function single(title: string, unit: string, source: BodyKey, color: ChartSeries
 
 const trend: BodySeries = { key: "weightTrendKg", label: "Trend", color: 4, kind: "line", connect: true, value: (row) => row.weightTrendKg };
 
-/** The scale and tape tabs; Weight, the metric charts and the tape charts plot every reading of the kind, Mass the last of each day, the rest is table-only. */
+/** The scale and tape tabs; Every chart plots every reading of the kind, the rest is table-only. */
 export const bodyFamilies: readonly BodyFamily[] = [
 	{
 		id: "scale",
@@ -70,15 +68,8 @@ export const bodyFamilies: readonly BodyFamily[] = [
 		kind: "scale",
 		charts: [
 			{ title: "Weight", unit: "kg", series: [reading("weightKg", "Weight", 1), trend] },
-			{
-				title: "Mass",
-				unit: "kg",
-				lastOfDay: true,
-				series: [
-					{ key: "fatMassKg", label: "Fat mass", color: 5, kind: "bar", stack: "mass", value: fatMassKg },
-					{ key: "fatFreeKg", label: "Fat-free mass", color: 4, kind: "bar", stack: "mass", value: (row) => row.fatFreeKg },
-				],
-			},
+			{ title: "Fat-free mass", unit: "kg", series: [reading("fatFreeKg", "Fat-free mass", 4)] },
+			{ title: "Fat mass", unit: "kg", series: [{ ...reading("fatFreeKg", "Fat mass", 5, fatMassKg), key: "fatMassKg" }] },
 			single("Body fat", "%", "bodyFatPercent", 5),
 			single("Skeletal muscle", "%", "skeletalMusclePercent", 2),
 			single("Body water", "%", "bodyWaterPercent", 1),

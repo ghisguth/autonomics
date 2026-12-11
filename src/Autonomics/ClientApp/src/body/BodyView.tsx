@@ -27,7 +27,7 @@ function lastPerDate(rows: readonly BodyMeasurementDto[]): BodyMeasurementDto[] 
 }
 
 function chartPoints(spec: BodyChartSpec, rows: readonly BodyMeasurementDto[]): ChartPoint[] {
-	return (spec.lastOfDay === true ? lastPerDate(rows) : rows).map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, s.value(row)])) }));
+	return rows.map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, s.value(row)])) }));
 }
 
 const COMPACT_HEIGHT = 160;

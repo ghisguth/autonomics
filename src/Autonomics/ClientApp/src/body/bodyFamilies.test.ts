@@ -22,27 +22,29 @@ describe("bodyFamilies charts", () => {
 	it("lists the scale charts in order with their flags", () => {
 		const charts = family("scale").charts;
 
-		expect(charts.map((chart) => [chart.title, chart.unit, chart.compact === true, chart.lastOfDay === true])).toEqual([
-			["Weight", "kg", false, false],
-			["Mass", "kg", false, true],
-			["Body fat", "%", true, false],
-			["Skeletal muscle", "%", true, false],
-			["Body water", "%", true, false],
+		expect(charts.map((chart) => [chart.title, chart.unit, chart.compact === true])).toEqual([
+			["Weight", "kg", false],
+			["Fat-free mass", "kg", false],
+			["Fat mass", "kg", false],
+			["Body fat", "%", true],
+			["Skeletal muscle", "%", true],
+			["Body water", "%", true],
 		]);
 		expect(charts[0].series.map((s) => [s.label, s.connect === true, s.dots === true, s.thin === true])).toEqual([
 			["Weight", true, true, true],
 			["Trend", true, false, false],
 		]);
-		expect(charts[2].series.map((s) => [s.connect, s.dots, s.thin])).toEqual([[true, true, true]]);
+		expect(charts[3].series.map((s) => [s.connect, s.dots, s.thin])).toEqual([[true, true, true]]);
 	});
 
-	it("stacks the fat mass first, on the baseline, and the fat-free mass on top", () => {
-		const mass = family("scale").charts[1];
+	it("draws fat-free mass and fat mass as thin dotted lines, not stacked bars", () => {
+		const [, lean, fat] = family("scale").charts;
 
-		expect(mass.series.map((s) => [s.label, s.kind, s.stack])).toEqual([
-			["Fat mass", "bar", "mass"],
-			["Fat-free mass", "bar", "mass"],
+		expect([...lean.series, ...fat.series].map((s) => [s.label, s.color, s.kind, s.stack, s.connect, s.dots, s.thin])).toEqual([
+			["Fat-free mass", 4, "line", undefined, true, true, true],
+			["Fat mass", 5, "line", undefined, true, true, true],
 		]);
+		expect(fat.series[0].value(reading(80.4, 65.7))).toBeCloseTo(14.7);
 	});
 
 	it("lists ten compact tape charts, the sides of a limb on one axis", () => {

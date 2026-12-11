@@ -74,16 +74,19 @@ describe("BodyView", () => {
 		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
 	});
 
-	it("gives the Weight table a Trend column and the Mass table one row per day", () => {
+	it("gives the Weight table a Trend column and the fat mass table one row per reading", () => {
 		renderView();
 
 		const weight = screen.getByRole("table", { name: "Weight" });
 		expect(within(weight).getByRole("columnheader", { name: "Trend (kg)" })).toBeInTheDocument();
 		expect(within(weight).getByText("80.3")).toBeInTheDocument();
-		const mass = screen.getByRole("table", { name: "Mass" });
-		expect(within(mass).getAllByRole("row")).toHaveLength(3);
-		expect(within(mass).getByText("15.1")).toBeInTheDocument();
-		expect(within(mass).getByText("15.3")).toBeInTheDocument();
+		const fat = screen.getByRole("table", { name: "Fat mass" });
+		expect(within(fat).getAllByRole("row")).toHaveLength(4);
+		for (const value of ["14.7", "15.1", "15.3"]) {
+			expect(within(fat).getByText(value)).toBeInTheDocument();
+		}
+		expect(screen.getByRole("table", { name: "Fat-free mass" })).toBeInTheDocument();
+		expect(screen.queryByRole("table", { name: "Mass" })).not.toBeInTheDocument();
 	});
 
 	it("draws one compact chart per composition metric in a three-column grid", () => {
