@@ -100,6 +100,8 @@ interface Column {
 	basis: RunComparisonBasis | null;
 	/** Shown only as context when its basis is peak. */
 	peakContext?: boolean;
+	/** Decides the verdict of its basis (the rest is context). */
+	judged?: boolean;
 	cell: (session: RunComparisonSessionDto) => React.ReactNode;
 }
 
@@ -108,38 +110,41 @@ const num = (value: number | null, format: (v: number) => string) => <Value valu
 const columns: readonly Column[] = [
 	{ heading: "Distance", basis: null, cell: (s) => num(s.distanceKm, (v) => formatKm(v, 2)) },
 	{ heading: "Duration", basis: null, cell: (s) => num(s.durationS, formatClock) },
-	{ heading: "Avg pace", basis: "steadyState", peakContext: true, cell: (s) => num(s.avgPaceSPerKm, formatPace) },
-	{ heading: "Fast 1 km", basis: "peak", cell: (s) => num(s.fastest1kS, formatClock) },
+	{ heading: "Avg pace", basis: "steadyState", judged: true, peakContext: true, cell: (s) => num(s.avgPaceSPerKm, formatPace) },
+	{ heading: "Fast 1 km", basis: "peak", judged: true, cell: (s) => num(s.fastest1kS, formatClock) },
 	{ heading: "Fast 5 km", basis: "peak", cell: (s) => num(s.fastest5kS, formatClock) },
-	{ heading: "Avg HR", basis: "steadyState", peakContext: true, cell: (s) => num(s.avgHrBpm, formatDecimal) },
-	{ heading: "Max HR", basis: "peak", cell: (s) => num(s.maxHrBpm, formatDecimal) },
+	{ heading: "Avg HR", basis: "steadyState", judged: true, peakContext: true, cell: (s) => num(s.avgHrBpm, formatDecimal) },
+	{ heading: "Max HR", basis: "peak", judged: true, cell: (s) => num(s.maxHrBpm, formatDecimal) },
 	{ heading: "Z4 min", basis: null, cell: (s) => num(s.z4Min, formatDecimal) },
-	{ heading: "Resp", basis: "steadyState", cell: (s) => num(s.avgRespiration, formatDecimal) },
+	{ heading: "Resp", basis: "steadyState", judged: true, cell: (s) => num(s.avgRespiration, formatDecimal) },
 	{ heading: "Avg power", basis: "steadyState", cell: (s) => num(s.avgPowerW, formatDecimal) },
 	{ heading: "W/bpm", basis: "steadyState", cell: (s) => num(s.wPerBpm, (v) => formatDecimal(v, 2)) },
 	{ heading: "Decoupling", basis: null, cell: (s) => num(s.decouplingPercent, (v) => `${formatDecimal(v)}%`) },
 	{ heading: "Load", basis: null, cell: (s) => num(s.trainingLoad, formatDecimal) },
 ];
 
+function isJudgedColumn(column: Column, basis: RunComparisonBasis): boolean {
+	return column.judged === true && column.basis === basis;
+}
+
 function headerClass(column: Column, basis: RunComparisonBasis): string {
-	if (column.basis === basis) {
-		return "text-primary";
+	if (isJudgedColumn(column, basis)) {
+		return "text-primary font-semibold";
 	}
 
 	return basis === "peak" && column.peakContext ? "text-muted" : "text-secondary";
 }
 
-function SessionRow({ session, zebra }: { session: RunComparisonSessionDto; zebra: boolean }) {
+function SessionRow({ session, zebra, basis }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis }) {
 	const marker = session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
 	return (
-		<tr className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
-			<td className="px-3 py-2 text-left whitespace-nowrap">
+		<tr className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
+			<td className="sticky left-0 bg-inherit px-3 py-2 text-left whitespace-nowrap">
 				{formatShortDay(session.date)}
-				{session.workoutRule !== null && <span className="text-muted block text-xs">{session.workoutRule}</span>}
 				{marker !== null && <span className="text-caution block text-xs">{marker}</span>}
 			</td>
 			{columns.map((column) => (
-				<td key={column.heading} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+				<td key={column.heading} className={`px-3 py-2 text-right whitespace-nowrap tabular-nums ${isJudgedColumn(column, basis) ? "text-primary font-medium" : ""}`}>
 					{column.cell(session)}
 				</td>
 			))}
@@ -154,7 +159,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 			<table aria-label={`${label} sessions`} className="w-full text-sm">
 				<thead>
 					<tr>
-						<th scope="col" className="bg-surface text-secondary px-3 py-2 text-left font-medium whitespace-nowrap">
+						<th scope="col" className="bg-surface text-secondary sticky left-0 px-3 py-2 text-left font-medium whitespace-nowrap">
 							Date
 						</th>
 						{columns.map((column) => (
@@ -162,7 +167,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 								key={column.heading}
 								scope="col"
 								title={basis === "peak" && column.peakContext ? "Context only: the session average is padded by easy running" : undefined}
-								className={`bg-surface px-3 py-2 text-right font-medium whitespace-nowrap ${headerClass(column, basis)}`}
+								className={`bg-surface px-3 py-2 text-right whitespace-nowrap ${isJudgedColumn(column, basis) ? "" : "font-medium"} ${headerClass(column, basis)}`}
 							>
 								{column.heading}
 							</th>
@@ -171,7 +176,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 				</thead>
 				<tbody>
 					{[...sessions].reverse().map((session) => (
-						<SessionRow key={session.activityId} session={session} zebra={zebra} />
+						<SessionRow key={session.activityId} session={session} zebra={zebra} basis={basis} />
 					))}
 				</tbody>
 			</table>

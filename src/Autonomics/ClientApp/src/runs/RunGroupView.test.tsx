@@ -216,7 +216,7 @@ describe("RunGroupView session table", () => {
 		render(<RunGroupView group={group({ sessions: [session({ date: "2026-10-03", workoutRule: "4 x 1 km" })], deltas: null })} />);
 
 		const [first] = rows();
-		expect(cellsOf(first).map((cell) => cell.textContent)).toEqual(["Oct 34 x 1 km", "8.04 km", "40:15", "5:00/km", "4:32", "23:22", "152.3", "181.0", "12.4", "31.2", "262.0", "1.72", "3.4%", "94.5"]);
+		expect(cellsOf(first).map((cell) => cell.textContent)).toEqual(["Oct 3", "8.04 km", "40:15", "5:00/km", "4:32", "23:22", "152.3", "181.0", "12.4", "31.2", "262.0", "1.72", "3.4%", "94.5"]);
 	});
 
 	it("rounds a clock to whole seconds before splitting", () => {
@@ -256,25 +256,49 @@ describe("RunGroupView session table", () => {
 		errors.mockRestore();
 	});
 
-	it("emphasises the basis columns and mutes the context columns of a peak group", () => {
+	it("emphasises the judging columns and mutes the context columns of a peak group", () => {
 		render(<RunGroupView group={group({ basis: "peak" })} />);
 
-		expect(screen.getByRole("columnheader", { name: "Fast 1 km" })).toHaveClass("text-primary");
-		expect(screen.getByRole("columnheader", { name: "Max HR" })).toHaveClass("text-primary");
+		expect(screen.getByRole("columnheader", { name: "Fast 1 km" })).toHaveClass("text-primary", "font-semibold");
+		expect(screen.getByRole("columnheader", { name: "Max HR" })).toHaveClass("text-primary", "font-semibold");
+		expect(screen.getByRole("columnheader", { name: "Fast 5 km" })).not.toHaveClass("text-primary");
 		const pace = screen.getByRole("columnheader", { name: "Avg pace" });
 		expect(pace).toHaveClass("text-muted");
 		expect(pace).toHaveAttribute("title");
 		expect(screen.getByRole("columnheader", { name: "Avg HR" })).toHaveClass("text-muted");
 	});
 
-	it("emphasises pace, heart rate, respiration, power and W/bpm on a steady-state group", () => {
+	it("emphasises pace, heart rate and respiration on a steady-state group, not power or W/bpm", () => {
 		render(<RunGroupView group={group({ basis: "steadyState" })} />);
 
-		for (const name of ["Avg pace", "Avg HR", "Resp", "Avg power", "W/bpm"]) {
-			expect(screen.getByRole("columnheader", { name })).toHaveClass("text-primary");
+		for (const name of ["Avg pace", "Avg HR", "Resp"]) {
+			expect(screen.getByRole("columnheader", { name })).toHaveClass("text-primary", "font-semibold");
 		}
 
-		expect(screen.getByRole("columnheader", { name: "Fast 1 km" })).not.toHaveClass("text-primary");
+		for (const name of ["Avg power", "W/bpm", "Fast 1 km"]) {
+			const header = screen.getByRole("columnheader", { name });
+			expect(header).not.toHaveClass("text-primary");
+			expect(header).not.toHaveClass("font-semibold");
+		}
+	});
+
+	it("emphasises the cells of the judging columns only", () => {
+		render(<RunGroupView group={group({ basis: "steadyState", sessions: [session()], deltas: null })} />);
+
+		const cells = cellsOf(rows()[0]);
+		const emphasised = cells.filter((cell) => cell.className.includes("text-primary font-medium")).map((cell) => cell.textContent);
+		expect(emphasised).toEqual(["5:00/km", "152.3", "31.2"]);
+	});
+
+	it("keeps the date column sticky on an opaque row, with no workout rule sublabel", () => {
+		render(<RunGroupView group={group({ sessions: [session({ workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
+
+		expect(screen.queryByText("4 x 1 km")).not.toBeInTheDocument();
+		expect(screen.getByRole("columnheader", { name: "Date" })).toHaveClass("sticky", "left-0");
+		for (const row of rows()) {
+			expect(row).toHaveClass("bg-surface");
+			expect(cellsOf(row)[0]).toHaveClass("sticky", "left-0", "bg-inherit");
+		}
 	});
 
 	it.each([
