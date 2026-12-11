@@ -3112,3 +3112,4 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T01:05-08:00
   brief: docs/features/briefs/M4.29.md
+  rejections: {tests: 1}
