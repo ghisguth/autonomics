@@ -7,6 +7,7 @@ import type { ChartPoint } from "../components/charts/types";
 import { Value } from "../components/Value";
 import { formatLocalDay } from "../format/time";
 import { ChangeStrip } from "./ChangeStrip";
+import { TapeChange } from "./TapeChange";
 import { bodyFamilies, bodyFamilyFor, type BodyChartSpec, type BodyFamily } from "./bodyFamilies";
 
 const tabs = bodyFamilies.map((family) => ({ id: family.id, label: family.label }));
@@ -29,6 +30,9 @@ function lastPerDate(rows: readonly BodyMeasurementDto[]): BodyMeasurementDto[] 
 function chartPoints(spec: BodyChartSpec, rows: readonly BodyMeasurementDto[]): ChartPoint[] {
 	return rows.map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, s.value(row)])) }));
 }
+
+/** A tape range of this many readings or fewer shows the change table instead of the charts. */
+const SPARSE_TAPE_READINGS = 2;
 
 const COMPACT_HEIGHT = 160;
 
@@ -62,11 +66,14 @@ interface BodyViewProps {
 /** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
 export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice }: BodyViewProps) {
 	const [lastOnly, setLastOnly] = useState(true);
+	const [showCharts, setShowCharts] = useState(false);
 	const family = bodyFamilyFor(familyId);
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
 	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
 
 	const full = family.charts.filter((chart) => chart.compact !== true);
+	const sparseTape = family.kind === "tape" && ofKind.length > 0 && ofKind.length <= SPARSE_TAPE_READINGS;
+	const table = sparseTape && !showCharts;
 	const compact = family.charts.filter((chart) => chart.compact === true);
 
 	return (
@@ -74,8 +81,15 @@ export function BodyView({ family: familyId, onFamilyChange, readings, emptyNoti
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
 			{ofKind.length === 0 && emptyNotice}
 			{family.kind === "scale" && <ChangeStrip readings={ofKind} />}
-			{full.length > 0 && <div className="grid gap-4">{charts(full, ofKind)}</div>}
-			{compact.length > 0 && <div className="grid gap-4 lg:grid-cols-3">{charts(compact, ofKind)}</div>}
+			{sparseTape && (
+				<label className="flex h-11 items-center gap-2 text-sm">
+					<input type="checkbox" className="accent-[var(--brand)]" checked={showCharts} onChange={(event) => setShowCharts(event.target.checked)} />
+					Show charts
+				</label>
+			)}
+			{table && <TapeChange readings={ofKind} />}
+			{!table && full.length > 0 && <div className="grid gap-4">{charts(full, ofKind)}</div>}
+			{!table && compact.length > 0 && <div className="grid gap-4 lg:grid-cols-3">{charts(compact, ofKind)}</div>}
 			<label className="flex h-11 items-center gap-2 text-sm">
 				<input type="checkbox" className="accent-[var(--brand)]" checked={lastOnly} onChange={(event) => setLastOnly(event.target.checked)} />
 				Last reading of the day

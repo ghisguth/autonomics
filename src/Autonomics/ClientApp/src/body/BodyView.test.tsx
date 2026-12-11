@@ -1,12 +1,32 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BodyMeasurementDto } from "../api/types";
 import { BodyView } from "./BodyView";
 import { emptyReading, readings } from "./testFixtures";
 
 function renderView(family = "scale") {
 	return render(<BodyView family={family} onFamilyChange={() => undefined} readings={readings} />);
 }
+
+function renderTape(tape: BodyMeasurementDto[]) {
+	return render(<BodyView family="tape" onFamilyChange={() => undefined} readings={tape} />);
+}
+
+/** The cell texts of the Tape change row for a site, the site name first. */
+function changeRow(site: string): (string | null)[] {
+	const row = within(screen.getByRole("table", { name: "Tape change" }))
+		.getByRole("rowheader", { name: site })
+		.closest("tr")!;
+	return [...within(row).getAllByRole("rowheader"), ...within(row).getAllByRole("cell")].map((cell) => cell.textContent);
+}
+
+const tapeAt = (measuredLocal: string, values: Partial<BodyMeasurementDto>) => ({ ...emptyReading("tape", measuredLocal), ...values });
+const twoTapes = [
+	tapeAt("2026-11-10 08:00:00", { waistCm: 84.5, bicepsLeftCm: 33, bicepsRightCm: 33.8, thighLeftCm: 55, waistHipRatio: 0.85 }),
+	tapeAt("2026-11-12 08:00:00", { waistCm: 84, bicepsLeftCm: 33.5, bicepsRightCm: 32.8, thighLeftCm: 55, waistHipRatio: 0.84 }),
+];
+const threeTapes = [...twoTapes, tapeAt("2026-11-14 08:00:00", { waistCm: 83.5 })];
 
 describe("BodyView", () => {
 	beforeEach(() => {
@@ -46,7 +66,7 @@ describe("BodyView", () => {
 	});
 
 	it("shows tape columns and charts only on the Tape tab", () => {
-		renderView("tape");
+		renderTape(threeTapes);
 
 		expect(screen.getByRole("button", { name: "Tape" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.getByRole("heading", { level: 3, name: "Waist-hip ratio" })).toBeInTheDocument();
@@ -54,7 +74,7 @@ describe("BodyView", () => {
 		const table = screen.getByRole("table", { name: "Daily body measurements" });
 		expect(within(table).getByRole("columnheader", { name: /^Waist\s?cm$/ })).toBeInTheDocument();
 		expect(within(table).queryByRole("columnheader", { name: /^Weight\s?kg$/ })).not.toBeInTheDocument();
-		expect(within(table).getAllByRole("row")).toHaveLength(2);
+		expect(within(table).getAllByRole("row")).toHaveLength(4);
 		expect(within(table).getByText("0.85")).toBeInTheDocument();
 	});
 
@@ -117,12 +137,82 @@ describe("BodyView", () => {
 		expect(container.querySelector(".text-good, .text-bad")).toBeNull();
 	});
 
-	it("shows ten compact charts and no strip on the Tape tab", () => {
-		const { container } = renderView("tape");
+	it("shows ten compact charts and no strip on the Tape tab with three tape readings", () => {
+		const { container } = renderTape(threeTapes);
 
 		expect(container.querySelectorAll("figure")).toHaveLength(10);
 		expect(container.querySelectorAll(".lg\\:grid-cols-3 figure")).toHaveLength(10);
 		expect(screen.queryByRole("group", { name: "Weight" })).not.toBeInTheDocument();
+	});
+
+	it("shows the change table, not ten one-dot charts, for one tape reading", () => {
+		const { container } = renderView("tape");
+
+		const table = screen.getByRole("table", { name: "Tape change" });
+		expect(changeRow("Waist")).toEqual(["Waist", "84.5", "84.5", "—"]);
+		expect(changeRow("Waist-hip ratio")).toEqual(["Waist-hip ratio", "0.85", "0.85", "—"]);
+		expect(container.querySelectorAll("figure")).toHaveLength(0);
+		expect(screen.getByRole("checkbox", { name: "Show charts" })).not.toBeChecked();
+	});
+
+	it("dates the First and Last columns and lists the sites in chart order", () => {
+		renderTape(twoTapes);
+
+		const table = screen.getByRole("table", { name: "Tape change" });
+		expect(within(table).getByRole("columnheader", { name: /^First\s?Nov 10$/ })).toBeInTheDocument();
+		expect(within(table).getByRole("columnheader", { name: /^Last\s?Nov 12$/ })).toBeInTheDocument();
+		expect(
+			within(table)
+				.getAllByRole("row")
+				.slice(1)
+				.map((row) => within(row).getByRole("rowheader").textContent),
+		).toEqual(["Neck", "Shoulder", "Chest", "Waist", "Abdomen", "Hip", "Biceps", "Thigh", "Calf", "Waist-hip ratio"]);
+		expect(changeRow("Waist")).toEqual(["Waist", "84.5", "84.0", "-0.5"]);
+	});
+
+	it("shows a pair as left / right with a signed change and a dash for a missing side", () => {
+		renderTape(twoTapes);
+
+		expect(changeRow("Biceps")).toEqual(["Biceps", "33.0 / 33.8", "33.5 / 32.8", "+0.5 / -1.0"]);
+		expect(changeRow("Thigh")).toEqual(["Thigh", "55.0 / —", "55.0 / —", "0.0 / —"]);
+		expect(changeRow("Waist-hip ratio")).toEqual(["Waist-hip ratio", "0.85", "0.84", "-0.01"]);
+	});
+
+	it("swaps the table for the ten charts when Show charts is checked", async () => {
+		const { container } = renderView("tape");
+
+		await userEvent.setup().click(screen.getByRole("checkbox", { name: "Show charts" }));
+
+		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
+		expect(container.querySelectorAll("figure")).toHaveLength(10);
+	});
+
+	it("counts every tape reading, not the last of each day, so the last-of-day box never flips the view", async () => {
+		const sameDay = [
+			{ ...emptyReading("tape", "2026-11-10 07:00:00"), waistCm: 84 },
+			{ ...emptyReading("tape", "2026-11-10 19:00:00", 1), waistCm: 83.5 },
+		];
+		renderTape(sameDay);
+		expect(screen.getByRole("table", { name: "Tape change" })).toBeInTheDocument();
+
+		await userEvent.setup().click(screen.getByRole("checkbox", { name: "Last reading of the day" }));
+
+		expect(screen.getByRole("table", { name: "Tape change" })).toBeInTheDocument();
+	});
+
+	it("shows neither the table nor the toggle with three tape readings, nor on the Scale tab", () => {
+		renderTape(threeTapes);
+		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("checkbox", { name: "Show charts" })).not.toBeInTheDocument();
+	});
+
+	it("leaves a range with no tape reading as it was: the notice and the empty charts", () => {
+		const { container } = render(<BodyView family="tape" onFamilyChange={() => undefined} readings={[]} emptyNotice={<p>Nothing here</p>} />);
+
+		expect(screen.getByText("Nothing here")).toBeInTheDocument();
+		expect(screen.queryByRole("table", { name: "Tape change" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("checkbox", { name: "Show charts" })).not.toBeInTheDocument();
+		expect(container.querySelectorAll("figure")).toHaveLength(10);
 	});
 
 	it("shows a change that rounds to zero without a sign", () => {

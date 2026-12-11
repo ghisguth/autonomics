@@ -55,6 +55,40 @@ function reading(source: BodyKey, label: string, color: ChartSeries["color"], va
 	return { key: source, label, color, kind: "line", connect: true, dots: true, thin: true, value };
 }
 
+/** One tape site: a chart and a row of the change table; a limb has two sides on one axis. */
+export interface TapeSite {
+	readonly title: string;
+	readonly unit: string;
+	/** One key, or the left and the right side. */
+	readonly keys: readonly BodyKey[];
+	/** The side labels of a pair; a single site is labelled with its title. */
+	readonly labels: readonly string[];
+	readonly colors: readonly ChartSeries["color"][];
+	/** Decimals of the values in the change table. */
+	readonly digits: number;
+}
+
+const site = (title: string, key: BodyKey, color: ChartSeries["color"], unit = "cm", digits = 1): TapeSite => ({ title, unit, keys: [key], labels: [title], colors: [color], digits });
+const limb = (title: string, left: BodyKey, right: BodyKey): TapeSite => ({ title, unit: "cm", keys: [left, right], labels: ["Left", "Right"], colors: [1, 2], digits: 1 });
+
+/** The one list the tape charts and the change table are built from, in display order. */
+export const tapeSites: readonly TapeSite[] = [
+	site("Neck", "neckCm", 1),
+	site("Shoulder", "shoulderCm", 2),
+	site("Chest", "chestCm", 3),
+	site("Waist", "waistCm", 4),
+	site("Abdomen", "abdomenCm", 5),
+	site("Hip", "hipCm", 6),
+	limb("Biceps", "bicepsLeftCm", "bicepsRightCm"),
+	limb("Thigh", "thighLeftCm", "thighRightCm"),
+	limb("Calf", "calfLeftCm", "calfRightCm"),
+	site("Waist-hip ratio", "waistHipRatio", 3, "ratio", 2),
+];
+
+function tapeChart(tape: TapeSite): BodyChartSpec {
+	return { title: tape.title, unit: tape.unit, compact: true, series: tape.keys.map((key, index) => reading(key, tape.labels[index], tape.colors[index])) };
+}
+
 /** One small chart for one metric. */
 function single(title: string, unit: string, source: BodyKey, color: ChartSeries["color"]): BodyChartSpec {
 	return { title, unit, compact: true, series: [reading(source, title, color)] };
@@ -96,18 +130,7 @@ export const bodyFamilies: readonly BodyFamily[] = [
 		id: "tape",
 		label: "Tape",
 		kind: "tape",
-		charts: [
-			single("Neck", "cm", "neckCm", 1),
-			single("Shoulder", "cm", "shoulderCm", 2),
-			single("Chest", "cm", "chestCm", 3),
-			single("Waist", "cm", "waistCm", 4),
-			single("Abdomen", "cm", "abdomenCm", 5),
-			single("Hip", "cm", "hipCm", 6),
-			{ title: "Biceps", unit: "cm", compact: true, series: [reading("bicepsLeftCm", "Left", 1), reading("bicepsRightCm", "Right", 2)] },
-			{ title: "Thigh", unit: "cm", compact: true, series: [reading("thighLeftCm", "Left", 1), reading("thighRightCm", "Right", 2)] },
-			{ title: "Calf", unit: "cm", compact: true, series: [reading("calfLeftCm", "Left", 1), reading("calfRightCm", "Right", 2)] },
-			single("Waist-hip ratio", "ratio", "waistHipRatio", 3),
-		],
+		charts: tapeSites.map(tapeChart),
 		columns: [
 			{ key: "neckCm", header: "Neck", unit: "cm", format: one },
 			{ key: "shoulderCm", header: "Shoulder", unit: "cm", format: one },
