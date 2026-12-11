@@ -41,7 +41,7 @@ describe("ChartTooltip", () => {
 	});
 
 	it("reads a range value as lo\u2013hi with the unit", () => {
-		const range = [{ dataKey: "band", name: "Balanced range", value: [52, 60.4], payload: { ...row, band: [52, 60.4] } }] as never;
+		const range = [{ dataKey: "band", name: "Balanced range", value: [52, 60.4], color: "var(--surface-muted)", payload: { ...row, band: [52, 60.4] } }] as never;
 		render(<ChartTooltip active payload={range} unit="ms" />);
 
 		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms")).toBeInTheDocument();

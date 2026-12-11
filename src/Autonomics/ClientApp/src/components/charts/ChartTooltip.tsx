@@ -24,7 +24,7 @@ export function ChartTooltip({ active, payload, unit }: Partial<TooltipContentPr
 			<p className="font-medium">{formatLocalDay(row.date)}</p>
 			{row.partial !== undefined && <p className="text-muted">{row.partial}</p>}
 			{payload.map((entry) => (
-				<p key={String(entry.dataKey)} className="tabular-nums" style={{ color: entry.color }}>
+				<p key={String(entry.dataKey)} className="tabular-nums" style={{ color: Array.isArray(entry.value) ? "var(--text-secondary)" : entry.color }}>
 					{entry.name}: {valueText(entry.value, unit)}
 					{row.status?.[String(entry.dataKey)] !== undefined && ` · ${row.status[String(entry.dataKey)].label}`}
 				</p>

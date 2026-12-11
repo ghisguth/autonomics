@@ -181,6 +181,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
 	const scale = yScale(series, rows, ranges);
 	const keyed = statusKey(data, series);
+	const byStatus = new Set(series.filter((s) => hasStatus(data, s)).map((s) => s.key));
 	const names = series.map((s) => s.label).join(", ");
 
 	return (
@@ -256,7 +257,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={0}
 											strokeOpacity={0}
-											dot={(props: DotProps) => seriesDot(props, rows, s, hasStatus(data, s))}
+											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key))}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											legendType="circle"
 											connectNulls={false}
