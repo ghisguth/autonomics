@@ -2626,7 +2626,7 @@ tasks:
   title: end-task refuses when the falsifier file has more NO-GO rounds than the task's recorded rejections
   tier: T1
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External batch review 2026-12-10, verified: arg-implement step 7 says every falsifier NO-GO is recorded with
     tools/arg.py reject <ID> --class work|tests, but seven B001 tasks (M0.10, M0.14, M0.22, M1.27, M1.33, M1.42, M1.46)
@@ -2637,6 +2637,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T16:54-08:00
   brief: docs/features/briefs/M4.18.md
+  doneAt: 2026-12-10T17:08-08:00
+  report: docs/features/reports/M4.18.md
+  commits: [f1c88c9f, 45c6d1fb, 1a016eeb]
+  falsifierGoSha: 1a016eeb
 - id: M4.19
   milestone: M4
   title: 'start-task SHARED_OK override: start a lane despite a clash that comes only from implicitly shared files'
