@@ -32,6 +32,10 @@ milestones:
   status: planned, notes: '[2026-12-10 exit] was ''tools/check.toml says profile = "full"; make check-batch runs every
     suite green; the sync-health alert fires in a drill.'': the sync-health alert drill moved to M4.8 (backlog), user
     2026-12-09'}
+- {id: M5, name: Open-source readiness, exit: 'A clean public export needs no hand edits: no machine-specific paths or
+    homelab names outside one site file, the time zone is configuration, docker compose runs the stack with MockGarmin,
+    credentials come from secrets, and a README, notices and PII rules for strangers exist.', status: planned, notes: '[2026-12-11
+    added] User 2026-12-11: not publishing from this repo; simple changes now that bring a future public export closer'}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
     reason and the user approves.', status: planned}
 batches:
