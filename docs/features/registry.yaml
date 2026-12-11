@@ -2734,8 +2734,12 @@ tasks:
     checks, not a generic refusal'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   batch: B002
   startedAt: 2026-12-10T21:25-08:00
   brief: docs/features/briefs/M3.13.md
+  doneAt: 2026-12-10T21:30-08:00
+  report: docs/features/reports/M3.13.md
+  commits: [a362d746]
+  falsifierGoSha: a362d746
