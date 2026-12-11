@@ -3493,3 +3493,17 @@ tasks:
   doneAt: 2026-12-11T12:21-08:00
   report: docs/features/reports/M3.24.md
   commits: [51b803b8]
+- id: M2.24
+  milestone: M2
+  title: 'Sync status: tap the status pill to see the last run''s details (error, failed steps, window, next run)'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User 2026-12-11, prod showed ''Sync failed · 11 min ago'' with no way to see why on a phone: StatusBar.tsx:61
+    puts the error only in a title tooltip (hover only, nothing on touch). SyncRunDto (Autonomics.Models) exposes error
+    but not the per-step failures or counts that sync_runs already stores (run 31: respiration, max_metrics, intensity_minutes
+    HTTP 504 after 10 s, then stats_and_body HTTP 503 HTML -> ''Blocked at stats_and_body 2026-12-11''). Want: the pill
+    is a button opening a popover/sheet with status, started/finished, window, the error in plain words, the failed steps
+    (endpoint, date, kind, HTTP status), the cool-down if one applies, and when the next run is due. Wire contract change
+    (DTO + wireContract.json + TS type). No personal data in the payload. Proposed for the next batch (B005).'
