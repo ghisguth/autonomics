@@ -1289,6 +1289,40 @@ class LaneStartTest(LanesCase):
         self.assertIn("info: M0.5 and M0.2 both touch docs/architecture/API.md", out)
         self.assertEqual(self.row("M0.5")["status"], "in-progress")
 
+    def test_shared_ok_starts_beside_a_clash_that_is_only_an_implicitly_shared_file(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/a/", "wireContract.json")
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/b/", "Makefile")
+        self.assertIn("--shared-ok", self.refused("start", "M0.5"))
+        reason = "the restore scripts cannot meet the wire contract"
+        out = self.ok("start", "M0.5", "--shared-ok", reason)
+        self.assertIn("override: M0.5 starts beside M0.2", out)
+        self.assertIn(reason, out)
+        self.assertIn("LANE=%s\n" % self.lane("M0.5"), out)
+        row = self.row("M0.5")
+        self.assertEqual(row["status"], "in-progress")
+        self.assertIn("shared-ok] beside M0.2 (", row["notes"])
+        self.assertIn(reason, row["notes"])
+        self.assertEqual(self.subject(), "task(M0.5): started")
+        self.assertIn("shared-ok beside M0.2", self.lanes_log("M0.5"))
+        self.assertNotIn("shared-ok", self.row("M0.2").get("notes") or "")
+
+    def test_shared_ok_never_lifts_a_real_overlap_and_needs_a_reason_and_a_clash(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/a/", "Makefile")
+        self.assertIn("nothing to override", self.refused("start", "M0.2", "--shared-ok", "a reason"))
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/a/x.cs")
+        self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5", "--shared-ok", "a reason"))
+        self.brief("M0.5", "src/b/", "Makefile")
+        self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5", "--shared-ok", "a reason"))
+        self.brief("M0.5", "src/b/", "wireContract.json")
+        self.assertIn("reason", self.refused("start", "M0.5", "--shared-ok", "  "))
+        self.brief("M0.5", "src/b/", "package.json")
+        self.assertIn("symlinked", self.refused("start", "M0.5", "--shared-ok", "a reason"))
+        self.assertEqual(self.row("M0.5")["status"], "ready")
+
     def test_empty_scope_and_manifests_refuse(self):
         self.ok("batch-start", "--ids", "M0.2,M0.5")
         self.write("docs/features/briefs/M0.2.md", "# M0.2\nno scope section\n")
@@ -1306,6 +1340,7 @@ class LaneStartTest(LanesCase):
         self.brief("M0.5", "src/a/")
         out = self.ok("start", "M0.2")
         self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.5"))
+        self.assertIn("caps.lanes > 1", self.refused("start", "M0.5", "--shared-ok", "a reason"))
         self.assertIn("R=docs/features/runs/M0.2\n", out)
         self.assertNotIn("LANE=", out)
         self.assertFalse(os.path.exists(self.lane("M0.2")))

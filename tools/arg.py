@@ -20,7 +20,9 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   milestone-exit M --text T --why TEXT   a new exit condition for a milestone not done; the old text goes to a note
   save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
-  start ID[,ID]               make start-task: checks, in-progress, commit brief + registry, then BASE and markers
+  start ID[,ID] [--shared-ok REASON]   make start-task: checks, in-progress, commit brief + registry, then BASE and
+                              markers; --shared-ok: start beside a unit that clashes only through an implicitly
+                              shared file one side names (the reason is noted on the task and in lanes.log)
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
   land ID[,ID]                make land (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
                               fast-forward main and hold the landing until end-task
@@ -82,6 +84,7 @@ WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "star
           "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "save-brief",
           "depends", "land", "cap")
 LANE_CAPS = (1, 2, 3)
+SHARED_MARK = " (implicitly shared)"  # how scope_clash marks a clash that comes from an implicitly shared file
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
 LANE_LINKS = (".venv", check.CLIENT + "/node_modules")  # linked from the main worktree into a lane, never copied
@@ -1348,28 +1351,38 @@ def scope_clash(mine, theirs):
             if check.patterns_overlap(first, second):
                 name = first if first == second else "%s ~ %s" % (first, second)
                 (soft if check.is_soft(first) and check.is_soft(second) else hard).append(name)
-    shared = ["%s (implicitly shared)" % t for t in mine + theirs if check.is_shared(t)]
+    shared = ["%s%s" % (t, SHARED_MARK) for t in mine + theirs if check.is_shared(t)]
     return hard + list(dict.fromkeys(shared)), soft
 
 
-def lane_problems(repo, reg, ids):
-    """(problems, info notes) of starting a unit in a lane beside the units in progress (caps.lanes > 1)."""
+def lane_problems(repo, reg, ids, shared_ok=None):
+    """(problems, info notes, overrides) of starting a unit in a lane beside the units in progress (caps.lanes > 1).
+    shared_ok (a reason) lifts a clash made only of implicitly shared files that just one side names (DECISIONS.md
+    #30); overrides is [(other unit, its shared-only clash)]. A path both Scopes name stays refused, shared or not."""
     unit, scope = ",".join(ids), unit_scope(repo, ids)
     problems = [] if scope else ["%s: the brief's ## Scope names no file on its Touch: line (a lane needs one)" % unit]
     problems += ["%s: Scope names %s; .venv and node_modules are symlinked into lanes, so a manifest change runs "
                  "alone (make set-cap LANES=1)" % (unit, t) for t in scope if check.is_manifest(t)]
-    notes = []
+    notes, overrides = [], []
     for other in sorted(in_progress_units(reg)):
         hard, soft = scope_clash(scope, unit_scope(repo, check.split_ids(other)))
-        if hard:
-            problems.append("%s overlaps %s, in progress: %s" % (unit, other, ", ".join(hard)))
+        shared_only = hard and all(h.endswith(SHARED_MARK) for h in hard)
+        if shared_only and shared_ok:
+            overrides.append((other, hard))
+        elif hard:
+            hint = (" (only implicitly shared files: tools/arg.py start %s --shared-ok '<reason>' when the user says "
+                    "the two cannot interfere)" % unit) if shared_only else ""
+            problems.append("%s overlaps %s, in progress: %s%s" % (unit, other, ", ".join(hard), hint))
         elif soft:
             notes.append("%s and %s both touch %s (docs/architecture: allowed)" % (unit, other, ", ".join(soft)))
     branch = LANE_BRANCH % ids[0]
     if branch_exists(repo, branch) and not os.path.isdir(lane_dir(repo, ids[0])):
         problems.append("%s is left from a run that did not land; keep it or delete it (your call): git branch -D %s"
                         % (branch, branch))
-    return problems, notes
+    if shared_ok and not overrides and not problems:
+        problems.append("--shared-ok: nothing to override (%s clashes with no unit in progress through an implicitly "
+                        "shared file only)" % unit)
+    return problems, notes, overrides
 
 
 def link_shared_dirs(repo, lane):
@@ -1627,22 +1640,35 @@ def cmd_start(repo, args):
     ids = check.split_ids(args.id)
     reg = load(repo)
     tasks = [task_of(reg, i) for i in ids]
-    problems, notes = start_problems(repo, reg, tasks), []
+    reason = None if args.shared_ok is None else " ".join(args.shared_ok.split())
+    if args.shared_ok is not None and not reason:
+        raise RefusedError("--shared-ok needs a reason: why the units cannot interfere, and whose word it is")
+    problems, notes, overrides = start_problems(repo, reg, tasks), [], []
     if lanes_on(reg):
-        more, notes = lane_problems(repo, reg, ids)
+        more, notes, overrides = lane_problems(repo, reg, ids, reason)
         problems += more
+    elif reason:
+        problems.append("--shared-ok applies only at caps.lanes > 1 (at 1 nothing runs beside a task)")
     if problems:
         raise RefusedError("cannot start %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
     sys.stdout.write("".join("info: %s\n" % note for note in notes))
+    said = ["beside %s (%s): %s" % (other, ", ".join(h.replace(SHARED_MARK, "") for h in hard), reason)
+            for other, hard in overrides]
+    sys.stdout.write("".join("override: %s starts %s\n" % (args.id, line) for line in said))
     stamp = now()
     for task in tasks:
         task.update({"status": "in-progress", "startedAt": stamp, "brief": brief_path(task["id"])})
         if len(ids) > 1:
             task["group"] = args.id
+        for line in said:
+            append_note(task, "shared-ok", line)
     save(repo, reg)
     commit_paths(repo, [check.REGISTRY] + [brief_path(i) for i in ids], "task(%s): started" % args.id)
     if lanes_on(reg):
-        return start_lane(repo, ids, args.id)
+        code = start_lane(repo, ids, args.id)
+        for line in said:
+            lanes_log(repo, ids[0], "shared-ok " + line)
+        return code
     base = check.head_sha(repo)
     check.write_arg(repo, "base", base)
     cleared = [m for m in check.TASK_MARKERS if check.remove_arg(repo, m)]
@@ -2050,6 +2076,9 @@ def build_parser():
     sub.add_parser("status-short").set_defaults(short=True)
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    sub.choices["start"].add_argument("--shared-ok", dest="shared_ok", metavar="REASON",
+                                      help="start beside a unit whose only clash is an implicitly shared file that "
+                                           "just one side names; the reason is printed, noted on the task and logged")
     for name in ("brief", "report"):
         view = sub.add_parser(name, help="show a task's %s (a task id or a file) through mdcat" % name)
         view.add_argument("id")
