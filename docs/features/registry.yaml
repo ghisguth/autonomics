@@ -66,7 +66,7 @@ batches:
   milestone: M1
   status: open
   base: 5f97ddb08da23259b70fae997acb0baa3012d666
-  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21]
+  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21, M4.22, M4.23, M4.24, M4.25, M4.26, M4.27, M4.28, M4.29]
   openedAt: 2026-12-10T22:18-08:00
 tasks:
 - id: M0.1
@@ -2918,7 +2918,7 @@ tasks:
   title: 'UX polish: Dashboard gate strip and throttle strip legibility'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: shell/DashboardPage.tsx, throttle/*. Seen on
@@ -2930,12 +2930,13 @@ tasks:
     days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks along the axis and
     a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens). Keep: the Condition
     headline and action line, the 5-row matrix.'
+  batch: B003
 - id: M4.23
   milestone: M4
   title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21, M4.22]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Also depends on the gate-strip task (same page). User
@@ -2949,13 +2950,14 @@ tasks:
     and sets, today''s activities by name if synced; links to Runs/Strength. Data from the existing read endpoints the
     SPA already has (wellness, runs, strength) for the current range; the brief decides whether one small read is cheaper,
     wire contract rules apply if so. Each tile has an empty state. [2026-12-10 depends] added M4.22; removed -'
+  batch: B003
 - id: M4.24
   milestone: M4
   title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
     short headers)'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: wellness/*. Grounded in wellnessFamilies.ts:
@@ -2970,12 +2972,13 @@ tasks:
     −, Aer low, Aer high, Anaer, Acute, Chronic, Score, Stress, SpO2 avg ...). (8) VO2 phase table: phase text coloured
     like its band. (9) Acclimation: hide-days toggle also hides days where every value is 0. (10) Load balance: a compact
     3-bar load focus summary next to the ''Load focus'' line, reusing the Dashboard tile if it has landed.'
+  batch: B003
 - id: M4.25
   milestone: M4
   title: 'UX polish: Runs verdict strip, compact per-type verdict header, lighter table'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: runs/*. (1) A strip at the top with one pill
@@ -2985,12 +2988,13 @@ tasks:
     the rest behind a ''More deltas (n)'' disclosure; the ''Judged on ...'' sentence moves into a small info popover.
     (3) Session table: drop the workout-type sublabel under each date (the section already names it); judging columns
     emphasised; Date column sticky.'
+  batch: B003
 - id: M4.26
   milestone: M4
   title: 'UX polish: Strength matrix first, sets per week, weight x reps cells'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: strength/*, plus a wire change. Keep newest-first
@@ -3001,6 +3005,7 @@ tasks:
     (3) Each matrix cell shows weight x reps of its top set (e.g. 50.0 x5) so a rep gain at the same weight shows: StrengthCellDto
     has MaxWeightKg but no reps, so add the reps of the max-weight set (Models, StrengthStore/analytics, wireContract.json
     and the SPA type locked by tests).'
+  batch: B003
 - id: M4.27
   milestone: M4
   title: 'UX polish: Body scale mass chart and sparse tape view'
@@ -3017,24 +3022,26 @@ tasks:
     (Biceps L/R, Thigh L/R, Calf L/R) so the desktop table does not clip. [2026-12-10 blocked] User decision needed before
     the brief: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar [2026-12-10 ready] Not answered:
     unblocked only so it can join B003 at the user word; re-blocked at once on the same question'
+  batch: B003
 - id: M4.28
   milestone: M4
   title: 'UX polish: Summary KPIs grouped into Recovery and Training, zero sports hidden'
   tier: T1
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: summary/*. (1) KPI cards grouped in two strips:
     Recovery (VO2 max, HRV, RHR, Sleep, Readiness, Stress) and Training (Running, Strength, Total load); 2 columns on
     a phone. (2) Swimming card (SummaryCardsView.tsx:85) and the Swim column of the weekly rollup (WeeklyRollupsView.tsx:10)
     are hidden when the range has 0 swim sessions. (3) The Training chart header says faded bars are partial weeks.'
+  batch: B003
 - id: M4.29
   milestone: M4
   title: 'UX polish: Settings section headers, collapsed run rules, sticky save bar'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: settings/*. (1) All sections use the same in-card
@@ -3045,3 +3052,4 @@ tasks:
     names. (3) The mid-page Save becomes a sticky bottom bar shown while there are unsaved changes (Unsaved changes ·
     Discard · Save); after saving rules or HR zones, an inline ''Reprocess activities'' prompt. (4) HR zone table: unit
     once in the header, dates and numbers nowrap. The System status card arrives from the shell task.'
+  batch: B003
