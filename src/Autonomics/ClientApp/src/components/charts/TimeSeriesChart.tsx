@@ -126,23 +126,26 @@ function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: read
 	return Math.ceil(labelWidth + chars * tickCharWidth + 8);
 }
 
+type Measure = number | string | undefined;
+
 interface BarShapeProps {
-	x?: number;
-	y?: number;
-	width?: number;
-	height?: number;
+	x?: Measure;
+	y?: Measure;
+	width?: Measure;
+	height?: Measure;
 	fill?: string;
-	fillOpacity?: number;
+	fillOpacity?: Measure;
 }
 
 /** A stacked bar at least `MIN_BAR_WIDTH` wide, centred on its slot: bars are sized from the smallest gap of the calendar and are slivers over a long range. */
-function stackedBar({ x = 0, y = 0, width = 0, height = 0, fill, fillOpacity }: BarShapeProps): ReactElement<SVGElement> {
+function stackedBar(props: BarShapeProps): ReactElement<SVGElement> {
+	const [x, y, width, height] = [props.x, props.y, props.width, props.height].map(Number);
 	if (!(height > 0) || !(width > 0)) {
 		return <g />;
 	}
 
 	const wide = Math.max(width, MIN_BAR_WIDTH);
-	return <rect x={x - (wide - width) / 2} y={y} width={wide} height={height} fill={fill} fillOpacity={fillOpacity} />;
+	return <rect x={x - (wide - width) / 2} y={y} width={wide} height={height} fill={props.fill} fillOpacity={props.fillOpacity} />;
 }
 
 interface DotProps {
