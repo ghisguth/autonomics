@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DailyTable, type DailyTableColumn } from "./DailyTable";
 import { Value } from "./Value";
 
@@ -67,5 +67,95 @@ describe("DailyTable", () => {
 		render(<DailyTable label="Daily" columns={columns} rows={[]} rowKey={rowKey} />);
 
 		expect(screen.getByText("No days to show")).toBeInTheDocument();
+	});
+});
+
+describe("DailyTable unit line, hidden columns and scroll fade", () => {
+	interface Day {
+		date: string;
+		steps: number | null;
+		sleep: number | null;
+	}
+
+	const days: Day[] = [
+		{ date: "2026-08-01", steps: 8000, sleep: null },
+		{ date: "2026-08-02", steps: null, sleep: null },
+	];
+	const wide: DailyTableColumn<Day>[] = [
+		{ key: "date", header: "Date", value: () => null, render: (row) => row.date },
+		{ key: "steps", header: "Steps", unit: "steps", numeric: true, value: (row) => row.steps, render: (row) => <Value value={row.steps} format={String} /> },
+		{ key: "sleep", header: "Sleep", unit: "h", numeric: true, value: (row) => row.sleep, render: (row) => <Value value={row.sleep} format={String} /> },
+		{ key: "note", header: "Note", render: () => "ok" },
+	];
+	const dayKey = (row: Day) => row.date;
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("draws the unit as a muted second header line, never in brackets", () => {
+		render(<DailyTable label="Days" columns={wide} rows={days} rowKey={dayKey} />);
+
+		const header = screen.getByRole("columnheader", { name: /Steps/ });
+		const unit = within(header).getByText("steps");
+		expect(unit).toHaveClass("text-xs", "text-faint");
+		expect(header.textContent).toBe("Stepssteps");
+		expect(within(header).getByText("Steps")).not.toBe(unit);
+	});
+
+	it("hides a column that is empty on every row and names it in a footnote, but never the first or an unvalued one", () => {
+		render(<DailyTable label="Days" columns={wide} rows={days} rowKey={dayKey} />);
+
+		const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+		expect(headers).toEqual(["Date", "Stepssteps", "Note"]);
+		expect(screen.getByText("Hidden, no data in this range: Sleep")).toHaveClass("text-muted", "text-xs");
+	});
+
+	it("shows a column once any row has a value and then has no footnote", () => {
+		render(<DailyTable label="Days" columns={wide} rows={[...days, { date: "2026-08-03", steps: 1, sleep: 7 }]} rowKey={dayKey} />);
+
+		expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+		expect(screen.queryByText(/^Hidden/)).not.toBeInTheDocument();
+	});
+
+	it("keeps callers that pass no value or unit as they are", () => {
+		render(<DailyTable label="Days" columns={columns} rows={rows(2)} rowKey={rowKey} />);
+
+		expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Date", "Weight (kg)"]);
+		expect(screen.queryByText(/^Hidden/)).not.toBeInTheDocument();
+	});
+
+	describe("right edge fade", () => {
+		const size = (scrollWidth: number, clientWidth: number) => {
+			vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollWidth);
+			vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(clientWidth);
+		};
+		const scroller = () => screen.getByRole("table", { name: "Days" }).closest("div") as HTMLElement;
+
+		it("fades while there is more to scroll to, and stops at the end", () => {
+			size(500, 300);
+			render(<DailyTable label="Days" columns={wide} rows={days} rowKey={dayKey} />);
+
+			const fade = screen.getByTestId("scroll-fade");
+			expect(fade).toHaveClass("pointer-events-none", "from-surface");
+			expect(fade).toHaveAttribute("aria-hidden", "true");
+			scroller().scrollLeft = 200;
+			fireEvent.scroll(scroller());
+
+			expect(screen.queryByTestId("scroll-fade")).not.toBeInTheDocument();
+		});
+
+		it("has no fade when everything fits, and gains one when the window shrinks", () => {
+			size(300, 300);
+			render(<DailyTable label="Days" columns={wide} rows={days} rowKey={dayKey} />);
+			expect(screen.queryByTestId("scroll-fade")).not.toBeInTheDocument();
+
+			size(500, 300);
+			act(() => {
+				window.dispatchEvent(new Event("resize"));
+			});
+
+			expect(screen.getByTestId("scroll-fade")).toBeInTheDocument();
+		});
 	});
 });
