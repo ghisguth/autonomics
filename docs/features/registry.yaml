@@ -3040,7 +3040,7 @@ tasks:
   title: 'UX polish: Strength matrix first, sets per week, weight x reps cells'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: strength/*, plus a wire change. Keep newest-first
@@ -3058,6 +3058,10 @@ tasks:
   startedAt: 2026-12-11T09:00-08:00
   brief: docs/features/briefs/M4.26.md
   rejections: {tests: 1}
+  doneAt: 2026-12-11T09:16-08:00
+  report: docs/features/reports/M4.26.md
+  commits: [1f4f41e2, e23213b5, '61392682', 23e3a147, e74cf0a2, ec64eecb, a7b96d8c, 506e6ac3]
+  falsifierGoSha: 506e6ac3
 - id: M4.27
   milestone: M4
   title: 'UX polish: Body scale mass chart and sparse tape view'
