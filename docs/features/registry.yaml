@@ -2025,7 +2025,7 @@ tasks:
   title: 'HR zone profiles: SPA edit form (add at any free date, replace) with its vitest, split from M1.35'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M1.35]
   notes: 'Split from M1.35 by the user on 2026-12-10. The SPA side of zone profile corrections: the edit form, then POST
     /api/reprocess with scope activities over the affected range and the count shown; a failed reprocess leaves the profile
@@ -2035,8 +2035,26 @@ tasks:
     activities, from: validFrom, to: next profile validFrom - 1 day or open} and shows its row count (a failed reprocess
     leaves the profile saved and offers a retry); client.ts gains the PUT; reuse toNewProfile and splitHrZoneProblem (settings/hrZones.ts)
     and ReprocessSection''s activityResources invalidation. Vitest: HrZonesSectionView.test.tsx (edit, read-only date),
-    client.test.ts (PUT and the ranged reprocess).'
+    client.test.ts (PUT and the ranged reprocess). [2026-12-10 forced] beside M1.44 despite src/Autonomics/ClientApp/src/
+    ~ src/Autonomics/ClientApp/src/components/charts/types.ts, src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.tsx,
+    src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.test.tsx, src/Autonomics/ClientApp/src/
+    ~ src/Autonomics/ClientApp/src/components/charts/ChartTooltip.tsx, src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/components/charts/ChartTooltip.test.tsx,
+    src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/components/charts/yDomain.ts, src/Autonomics/ClientApp/src/
+    ~ src/Autonomics/ClientApp/src/components/charts/yDomain.test.ts, src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/components/charts/ChartTable.tsx,
+    src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/wellness/wellnessFamilies.ts, src/Autonomics/ClientApp/src/
+    ~ src/Autonomics/ClientApp/src/wellness/wellnessFamilies.test.ts, src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/wellness/WellnessView.tsx,
+    src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/wellness/WellnessView.test.tsx, src/Autonomics/ClientApp/src/
+    ~ src/Autonomics/ClientApp/src/wellness/WellnessPage.test.tsx, src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/format/labels.ts,
+    src/Autonomics/ClientApp/src/ ~ src/Autonomics/ClientApp/src/format/labels.test.ts, src/Autonomics/ClientApp/src/
+    (implicitly shared): disjoint SPA files (settings/ and api/client.ts, api/queries.ts vs charts/ and wellness/ of M1.44);
+    its Scope names all of src/Autonomics/ClientApp/src/, the files it edits do not touch wireContract.json or the Makefile
+    of M3.10; user''s word, 2026-12-10 [2026-12-10 forced] beside M3.10 despite src/Autonomics/ClientApp/src/ (implicitly
+    shared), Makefile (implicitly shared): disjoint SPA files (settings/ and api/client.ts, api/queries.ts vs charts/
+    and wellness/ of M1.44); its Scope names all of src/Autonomics/ClientApp/src/, the files it edits do not touch wireContract.json
+    or the Makefile of M3.10; user''s word, 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T16:35-08:00
+  brief: docs/features/briefs/M1.36.md
 - id: M4.13
   milestone: M4
   title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
