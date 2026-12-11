@@ -3544,3 +3544,13 @@ tasks:
     landed on main before end-task, so round 2 at 8ea7c169 was needed; it found git diff ee6f1843..8ea7c169 touched only
     AGENTS.md, docs/features/README.md, registry.yaml, tools/arg.py, tools/test_arg.py (docs/features/runs/M3.22/falsifier.md
     Round 2). arg-process decides: rule, or tolerate.'
+- id: M4.33
+  milestone: M4
+  title: TimeSeriesChart sr-only table formats every value with 1 decimal; use the per-unit decimals like the tooltip
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: B004 review, from the M4.30 report (Found, not fixed). src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.tsx:231
+    calls formatDecimal(value) with the default 1 decimal, while ChartTooltip now uses decimalsOf(unit) (51ee9a2) and
+    the reference list at :203-204 already does. Expect WellnessView/TimeSeriesChart test text churn (55.0 ms -> 55 ms).
