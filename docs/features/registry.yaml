@@ -3052,7 +3052,7 @@ tasks:
   title: 'UX polish: Body scale mass chart and sparse tape view'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: body/*. (1) Scale: the Mass stacked bar from
@@ -3068,6 +3068,8 @@ tasks:
     own range, styled like the weight chart; the stacked bar goes. [2026-12-10 ready] Answered 2026-12-10: A, two zoomed
     lines (fat-free and fat mass, own zoomed axes, weight-chart style); the stacked bar goes'
   batch: B003
+  startedAt: 2026-12-11T00:38-08:00
+  brief: docs/features/briefs/M4.27.md
 - id: M4.28
   milestone: M4
   title: 'UX polish: Summary KPIs grouped into Recovery and Training, zero sports hidden'
