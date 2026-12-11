@@ -21,7 +21,7 @@ check levels, falsifier contract) with LetUsCook's checked-in registry, briefs, 
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | Orchestrator | `arg-orchestrate` | main session, in the main checkout | registry, hand-backs | fix rows and fix briefs; lands lanes | code, commits of its own |
 | Architect | `arg-brief` | Opus subagent | the task row, the code | one brief | implements |
-| Implementer | `arg-implement` | Sonnet subagent, in its lane worktree at `caps.lanes` 2 | its brief + named files | code, tests, commits, report | reviews itself |
+| Implementer | `arg-implement` | Sonnet subagent, in its lane worktree above `caps.lanes` 1 | its brief + named files | code, tests, commits, report | reviews itself |
 | Falsifier | `arg-falsify` | Opus subagent, spawned and resumed by the implementer | brief, diff, claim | `falsifier.md` rounds | fixes, commits |
 | Reviewer | `arg-review` | Opus subagent at the batch end | the whole batch | review file, new rows | closes the batch |
 | Process owner | `arg-process` | the user's Opus session, plan mode | skills, checks | workflow changes | changes in the session of the failure |
@@ -74,11 +74,7 @@ lowering it below the units in progress is refused. Above `1`:
   counts once; a `NEW ROUND` is none) than recorded rejections: `tools/arg.py reject <ID> --class work|tests`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
 
-**The B002 pilot** (this rule is for the `B002` pilot only; later batches may pair `T2 + T2`): `caps.lanes: 2` on
-Claude Code only. The pair is chosen by rule and recorded in `docs/features/batches/B002.md`: both `ready` and briefed,
-disjoint `Scope`, no implicitly shared file, one `T1` and one `T2`, no `process` kind. Measured: wall clock against the
-sum of the same tasks single-lane, the landing-mutex wait (`runs/<ID>/lanes.log`), re-stamps against NEW ROUNDs,
-`make land` refusals, and `make check-batch`.
+The B002 pilot rule is retired (decision 29).
 
 ## 4. Commands
 | Command | Does |

@@ -78,6 +78,22 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     `make next` and `batch-add --next` already do. The rows are M4.7 and M4.9 (M3 exit, `milestone-exit`) in B001, then
     M4.10–M4.12 (L1–L3, backlog for B002), then a pilot whose task pair is chosen by rule.
 
+## Analyzer suppressions and brief amendments (2026-12-09, arg-process)
+28. **Mechanical ban on new C# analyzer suppressions (`cs-suppressions`), plus mid-batch brief amendments** (user,
+    2026-12-09). M2.3, M2.5 and M2.6 each extended a `CA1034 = none` section in `.editorconfig` (M2.5 and M2.6 only
+    widened the `[...]` header glob, adding no severity line), and the falsifier passed it because `csharp-style`
+    permitted `.editorconfig` exemptions. Cool-down exception: the permissive rule and missing check were actively
+    disrupting B001. Per #12 ("prefer a check"), `tools/check.py` now runs `cs-suppressions` in `QUICK_CHECKS`
+    (`make check`, `make check-task`, `make check-batch`): it fails on any added or widened `.editorconfig` diagnostic
+    suppression (with nested brace expansion), any weakened or dropped `error` rule, any nested `.editorconfig`
+    `root = true`, any added `#pragma warning disable`, `[SuppressMessage]`, or `<NoWarn>` / analyzer-disabling
+    project property. `tools/check.toml` pins `cs_suppressions_since` at `cd0ec44` so grandfathered B001 suppressions
+    do not fail `make check-batch` while every subsequent change is strictly gated; narrowing or deleting an existing
+    exemption stays green. Retired the old "`.editorconfig` → `#pragma`" ladder in `csharp-style` and `arg-implement`,
+    added safety/gate-bypass rules (including real external API host defaults in code) to `arg-falsify`, and updated
+    `arg-orchestrate` §1.1 so the orchestrator can spawn `arg-brief` to append a dated `## Amendment` section when
+    directed by the user or required by a discovered defect.
+
 ## Three lanes (2026-12-10)
 29. **Up to three lanes** (user, 2026-12-10). `caps.lanes` takes `1`, `2` or `3`, superseding the two-lane limit of
     #27; everything else in #27 holds: one writer per tree, main alone lands, gates and ends tasks one at a time, and
@@ -103,19 +119,3 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     orchestrator never forces on its own judgment. `make order` and `make next` keep planning without force. No
     `make start-task` pass-through yet: the `Makefile` is shared and a lane was open on it. Rule retired: "a clashing
     unit waits for a free lane". Now impossible: a forced start that leaves no record or skips land's guards.
-
-## Analyzer suppressions and brief amendments (2026-12-09, arg-process)
-28. **Mechanical ban on new C# analyzer suppressions (`cs-suppressions`), plus mid-batch brief amendments** (user,
-    2026-12-09). M2.3, M2.5 and M2.6 each extended a `CA1034 = none` section in `.editorconfig` (M2.5 and M2.6 only
-    widened the `[...]` header glob, adding no severity line), and the falsifier passed it because `csharp-style`
-    permitted `.editorconfig` exemptions. Cool-down exception: the permissive rule and missing check were actively
-    disrupting B001. Per #12 ("prefer a check"), `tools/check.py` now runs `cs-suppressions` in `QUICK_CHECKS`
-    (`make check`, `make check-task`, `make check-batch`): it fails on any added or widened `.editorconfig` diagnostic
-    suppression (with nested brace expansion), any weakened or dropped `error` rule, any nested `.editorconfig`
-    `root = true`, any added `#pragma warning disable`, `[SuppressMessage]`, or `<NoWarn>` / analyzer-disabling
-    project property. `tools/check.toml` pins `cs_suppressions_since` at `cd0ec44` so grandfathered B001 suppressions
-    do not fail `make check-batch` while every subsequent change is strictly gated; narrowing or deleting an existing
-    exemption stays green. Retired the old "`.editorconfig` → `#pragma`" ladder in `csharp-style` and `arg-implement`,
-    added safety/gate-bypass rules (including real external API host defaults in code) to `arg-falsify`, and updated
-    `arg-orchestrate` §1.1 so the orchestrator can spawn `arg-brief` to append a dated `## Amendment` section when
-    directed by the user or required by a discovered defect.
