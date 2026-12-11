@@ -2768,3 +2768,15 @@ tasks:
     report; endswith(name) without "/"), so a PNG named under ## Proof, or light.png, counts as listed. Observation 5:
     a PNG in a line reason counts as listed. M3.8 report: with caps.lanes above 1 visual-baselines on main reads every
     in-progress report (tools/check.py ~1699-1731). Latent while caps.lanes is 1.'
+- id: M3.15
+  milestone: M3
+  title: 'Visual throttle fixture test checks the Red rule against its own isRed: assert against an independent table
+    from ANALYTICS.md'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: B002 review. ClientApp/visual/fixtures/fixtures.test.ts:12,164 imports isRed from ./throttle (throttle.ts:21)
+    and compares the fixture with it, so a wrong rule in throttle.ts stays green as long as both agree (M3.7 report Found
+    not fixed; M3.7 falsifier round 2 note). The round-1 defect (Green with HRV and Readiness fired) was exactly this
+    kind.
