@@ -890,12 +890,17 @@ tasks:
   title: API golden snapshots
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M3.2]
   notes: 'F-302. Autonomics.Testing BaselineFile. [2026-12-10 blocked] Brief decision: snapshot dataset from raw input
     through reprocess (A, recommended) or projection rows inserted directly (B) [2026-12-10 ready] user answered 2026-12-10:
-    A, raw input through reprocess'
+    A, raw input through reprocess [2026-12-10 forced] beside M3.4 despite wireContract.json (implicitly shared): API
+    golden snapshots in src/Autonomics.ComponentTests/ (+ RawSeed, Baselines/Api, API.md rule 3) (M3.3) vs src/Autonomics.EndToEndTests/,
+    tools/check.py check_deploy, skaffold-verify, DEPLOY.md (M3.4): disjoint Touch lists, neither edits wireContract.json;
+    user''s standing word 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T18:20-08:00
+  brief: docs/features/briefs/M3.3.md
 - id: M3.4
   milestone: M3
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
