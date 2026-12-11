@@ -3259,7 +3259,7 @@ tasks:
   milestone: M5
   title: 'No machine-specific paths: the POC location becomes a POC_DIR variable, never ../FitnessHealth in code, help
     text or skills'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
