@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TimeSeriesChart } from "./TimeSeriesChart";
-import type { ChartPoint, ChartRange, ChartSeries } from "./types";
+import type { ChartPoint, ChartRange, ChartReference, ChartSeries } from "./types";
 
 const series: ChartSeries[] = [{ key: "km", label: "Distance", color: 1, kind: "bar" }];
 const data: ChartPoint[] = [
@@ -468,6 +468,71 @@ describe("TimeSeriesChart header", () => {
 
 		expect(container.querySelector(".recharts-label")).toBeNull();
 		expect([...container.querySelectorAll("svg text")].filter((node) => node.textContent?.includes("bpm"))).toHaveLength(0);
+	});
+});
+
+describe("TimeSeriesChart references", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const bpm: ChartSeries[] = [{ key: "bpm", label: "Resting HR", color: 1, kind: "line" }];
+	const data: ChartPoint[] = [
+		{ date: "2026-08-10", values: { bpm: 44 } },
+		{ date: "2026-08-11", values: { bpm: 52 } },
+	];
+	const refs: ChartReference[] = [
+		{ kind: "band", from: 30, to: 36, label: "Athlete range", tone: "good" },
+		{ kind: "line", value: 70, label: "Alert" },
+	];
+	const ticks = (container: HTMLElement) => [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => Number(tick.textContent));
+
+	it("draws a constant band and a dashed labelled line in the plot", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={data} references={refs} />);
+
+		expect(container.querySelector(".recharts-reference-area-rect")?.getAttribute("fill")).toBe("var(--chart-band-positive)");
+		expect(container.querySelector(".recharts-reference-line-line")?.getAttribute("stroke-dasharray")).toBe("4 4");
+		const texts = [...container.querySelectorAll("svg text")].map((node) => node.textContent);
+		expect(texts).toContain("Alert");
+		expect(texts).toContain("Athlete range");
+	});
+
+	it("keeps every reference inside the y domain", () => {
+		const plain = ticks(render(<TimeSeriesChart title="R" unit="bpm" series={bpm} data={data} />).container);
+		cleanup();
+		const withRefs = ticks(render(<TimeSeriesChart title="R" unit="bpm" series={bpm} data={data} references={refs} />).container);
+
+		expect(Math.min(...plain)).toBeGreaterThan(36);
+		expect(Math.max(...plain)).toBeLessThan(70);
+		expect(Math.min(...withRefs)).toBeLessThanOrEqual(30);
+		expect(Math.max(...withRefs)).toBeGreaterThanOrEqual(70);
+	});
+
+	it("keeps a reference above the bars visible too", () => {
+		const bars: ChartSeries[] = [{ key: "bpm", label: "Steps", color: 1, kind: "bar" }];
+		const { container } = render(<TimeSeriesChart title="R" unit="bpm" series={bars} data={data} references={[{ kind: "line", value: 90, label: "Goal" }]} />);
+
+		expect(Math.max(...ticks(container))).toBeGreaterThanOrEqual(90);
+	});
+
+	it("is no legend entry and is listed for the screen reader", () => {
+		const { container } = render(<TimeSeriesChart title="Resting heart rate" unit="bpm" series={bpm} data={data} references={refs} />);
+
+		expect(container.querySelector(".recharts-legend-wrapper")).toBeNull();
+		const list = screen.getByRole("list", { name: "Resting heart rate references" });
+		expect(list).toHaveClass("sr-only");
+		expect(
+			within(list)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Athlete range: 30–36 bpm", "Alert: 70 bpm"]);
+	});
+
+	it("draws no reference list or shapes without references", () => {
+		const { container } = render(<TimeSeriesChart title="R" unit="bpm" series={bpm} data={data} />);
+
+		expect(screen.queryByRole("list", { name: "R references" })).not.toBeInTheDocument();
+		expect(container.querySelector(".recharts-reference-line")).toBeNull();
 	});
 });
 

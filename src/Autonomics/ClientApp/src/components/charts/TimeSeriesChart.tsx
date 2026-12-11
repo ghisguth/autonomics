@@ -1,12 +1,12 @@
 import type { Key, ReactElement } from "react";
-import { Area, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
-import type { ChartBand, ChartPoint, ChartRange, ChartSeries, ChartStatus } from "./types";
+import type { ChartBand, ChartPoint, ChartRange, ChartReference, ChartSeries, ChartStatus } from "./types";
 import { decimalsOf, formatHeaderValue, formatTick } from "./units";
-import { yScale, type YScale } from "./yDomain";
+import { columnTops, yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
 const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
@@ -25,6 +25,8 @@ interface TimeSeriesChartProps {
 	bands?: readonly ChartBand[];
 	/** Per-day bands between two value keys (Garmin's target, optimal and balanced ranges), drawn behind the series, named in the legend, tooltip and table; a day missing an end has no band. */
 	ranges?: readonly ChartRange[];
+	/** Fixed references on the y axis (a constant band, a dashed threshold line); they extend the y domain, are no legend entry and are listed for the screen reader. */
+	references?: readonly ChartReference[];
 	/** Calendar days between consecutive readings of a regular series (7 for weekly); readings further apart break the line. Default 1. */
 	stepDays?: number;
 	/** The plot height in px, also of the empty state. Default 240. */
@@ -94,26 +96,6 @@ function xTicks(rows: readonly Row[], [lo, hi]: [number, number]): number[] {
 	const days = [...new Set(rows.filter((row) => row.gap !== true).map((row) => row.day as number))].filter((day) => day >= lo && day <= hi);
 	const stride = Math.ceil(days.length / MAX_TICKS);
 	return days.filter((_, index) => index % stride === 0);
-}
-
-/** The highest value of a row per drawn column: a stack counts as the sum of its series, any other series as its own value. */
-function columnTops(row: Row, series: readonly ChartSeries[]): number[] {
-	const stacks = new Map<string, number>();
-	const tops: number[] = [];
-	for (const s of series) {
-		const value = row[s.key];
-		if (typeof value !== "number") {
-			continue;
-		}
-
-		if (s.kind === "bar" && s.stack !== undefined) {
-			stacks.set(s.stack, (stacks.get(s.stack) ?? 0) + value);
-		} else {
-			tops.push(value);
-		}
-	}
-
-	return [...tops, ...stacks.values()];
 }
 
 /** The y axis width: the widest tick drawn as formatted (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
@@ -208,6 +190,19 @@ function headerText(data: readonly ChartPoint[], series: readonly ChartSeries[],
 	return `${name}${formatHeaderValue(latest.value, decimals)} ${unit} · avg ${formatHeaderValue(mean, Math.max(decimals, 1))}`;
 }
 
+const referenceLabel = { fill: "var(--text-muted)", fontSize: 11 } as const;
+
+function referenceValues(reference: ChartReference): number[] {
+	return reference.kind === "band" ? [reference.from, reference.to] : [reference.value];
+}
+
+/** A reference in the sr-only list: `Alert: 70 bpm`, `Athlete range: 30–36 bpm`. */
+function referenceText(reference: ChartReference, unit: string): string {
+	const decimals = decimalsOf(unit);
+	const value = reference.kind === "band" ? `${formatDecimal(reference.from, decimals)}–${formatDecimal(reference.to, decimals)}` : formatDecimal(reference.value, decimals);
+	return `${reference.label}: ${value} ${unit}`;
+}
+
 function hasStatus(data: readonly ChartPoint[], s: ChartSeries): boolean {
 	return s.kind === "point" && data.some((point) => point.status?.[s.key] !== undefined);
 }
@@ -240,7 +235,7 @@ function rangeText(point: ChartPoint, range: ChartRange): string {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
@@ -256,7 +251,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
 	const decimals = decimalsOf(unit);
-	const scale = yScale(series, rows, ranges, decimals);
+	const scale = yScale(series, rows, ranges, decimals, references.flatMap(referenceValues));
 	const keyed = statusKey(data, series);
 	const byStatus = new Set(series.filter((s) => hasStatus(data, s)).map((s) => s.key));
 	const names = series.map((s) => s.label).join(", ");
@@ -319,6 +314,28 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 										isAnimationActive={false}
 									/>
 								))}
+								{references.map((reference) =>
+									reference.kind === "band" ? (
+										<ReferenceArea
+											key={`${reference.label}-${reference.from}-${reference.to}`}
+											y1={reference.from}
+											y2={reference.to}
+											fill={bandFill[reference.tone]}
+											fillOpacity={1}
+											ifOverflow="visible"
+											label={{ ...referenceLabel, value: reference.label, position: "insideTopLeft" }}
+										/>
+									) : (
+										<ReferenceLine
+											key={`${reference.label}-${reference.value}`}
+											y={reference.value}
+											stroke="var(--text-muted)"
+											strokeDasharray="4 4"
+											ifOverflow="visible"
+											label={{ ...referenceLabel, value: reference.label, position: "insideTopRight" }}
+										/>
+									),
+								)}
 								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} />} />
 								{legendEntries >= 2 && (
 									<Legend
@@ -389,6 +406,13 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 						<ul aria-label={`${title} bands`} className="sr-only">
 							{clipped.map((band) => (
 								<li key={`${band.label}-${band.from}`}>{`${band.label}: ${formatDayRange(band.from, band.to)}`}</li>
+							))}
+						</ul>
+					)}
+					{references.length > 0 && (
+						<ul aria-label={`${title} references`} className="sr-only">
+							{references.map((reference) => (
+								<li key={`${reference.label}-${referenceValues(reference)[0]}`}>{referenceText(reference, unit)}</li>
 							))}
 						</ul>
 					)}

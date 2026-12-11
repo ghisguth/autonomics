@@ -143,3 +143,22 @@ describe("yScale decimals", () => {
 		expect(scale.ticks?.length).toBeGreaterThan(4);
 	});
 });
+
+describe("yScale references", () => {
+	it("counts reference values as data on a line chart", () => {
+		const scale = yScale([line("v")], [{ v: 44 }, { v: 52 }], [], 0, [30, 70]);
+
+		expect(scale.domain[0]).toBeLessThanOrEqual(30);
+		expect(scale.domain[1]).toBeGreaterThanOrEqual(70);
+	});
+
+	it("keeps zero and reaches a reference above the tallest bar", () => {
+		const scale = yScale([bar("v")], [{ v: 44 }, { v: 52 }], [], 0, [90]);
+
+		expect(scale.domain).toEqual([0, 90]);
+	});
+
+	it("leaves a bar axis to recharts without references", () => {
+		expect(yScale([bar("v")], [{ v: 44 }], [], 0, []).domain).toEqual([0, "auto"]);
+	});
+});

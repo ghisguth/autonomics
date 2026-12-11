@@ -51,3 +51,9 @@ export interface ChartBand {
 	readonly tone: "good" | "bad" | "neutral";
 	readonly label: string;
 }
+
+/**
+ * A fixed reference on the y axis: a constant band between two values, or a dashed threshold line with its label drawn in the plot. A reference counts in the
+ * y domain, is no legend entry and is listed for the screen reader.
+ */
+export type ChartReference = { readonly kind: "band"; readonly from: number; readonly to: number; readonly label: string; readonly tone: ChartBand["tone"] } | { readonly kind: "line"; readonly value: number; readonly label: string };
