@@ -2819,6 +2819,7 @@ tasks:
   startedAt: 2026-12-10T22:20-08:00
   brief: docs/features/briefs/M3.16.md
   group: M3.14,M3.15,M3.16
+  rejections: {tests: 1}
 - id: M1.53
   milestone: M1
   title: 'M1 exit evidence: make parity at HEAD locally, and every M1 view on both clusters after the production deploy
