@@ -114,12 +114,12 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("averages the reps over the sets, and shows the weight alone without both counts", () => {
-		const cells = [cell(5001, { maxWeightKg: 42.5, sets: 3, reps: 31 }), cell(5002, { maxWeightKg: 42.5, sets: null, reps: null, volumeKg: null }), cell(5003, { maxWeightKg: null, sets: 2, reps: 16 })];
+		const cells = [cell(5001, { maxWeightKg: 42.5, sets: 3, reps: 32 }), cell(5002, { maxWeightKg: 42.5, sets: null, reps: null, volumeKg: null }), cell(5003, { maxWeightKg: null, sets: 2, reps: 16 })];
 		render(<StrengthRoutineView index={0} routine={routine({ exercises: [exercise("Row", cells), exercise("Zero", [cell(5001, { sets: 0, reps: 0 }), cell(5002, { sets: 3, reps: null }), cell(5003, { sets: null, reps: 9 })])] })} />);
 
 		const rowCells = within(row("Row")).getAllByRole("cell");
-		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "BW ×8", "42.5", "42.5 ×10"]);
-		expect(rowCells[3]).toHaveAttribute("title", "3 sets · 31 reps · Volume 480.0 kg");
+		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "BW ×8", "42.5", "42.5 ×11"]);
+		expect(rowCells[3]).toHaveAttribute("title", "3 sets · 32 reps · Volume 480.0 kg");
 		expect(rowCells[2]).not.toHaveAttribute("title");
 		expect(
 			within(row("Zero"))

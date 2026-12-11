@@ -335,7 +335,7 @@ public sealed class StrengthProgressionTests
 	{
 		// Arrange: 30 days is 30 / 7 weeks; 30 sets give 7.0 a week, 3000 s (50 min) of moving time 11.7 a week.
 		var timed = Rebase(Session(1, 1, "A", Entry("Squat", 20m, 100m, sets: 12)), movingS: 3000m);
-		var untimed = Session(2, 2, "A", Entry("Squat", 20m, 100m, sets: 18));
+		var untimed = Rebase(Session(2, 2, "A", Entry("Squat", 20m, 100m, sets: 18)), durationS: 1200m);
 
 		// Act
 		var response = Calculate(timed, untimed);
