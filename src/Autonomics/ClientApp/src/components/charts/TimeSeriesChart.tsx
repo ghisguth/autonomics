@@ -5,16 +5,14 @@ import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/tim
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
 import type { ChartBand, ChartPoint, ChartRange, ChartSeries, ChartStatus } from "./types";
+import { decimalsOf, formatTick } from "./units";
 import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
 const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
 const dotRadius = 3;
 const MIN_BAR_WIDTH = 6;
-const labelWidth = 20;
 const tickCharWidth = 7.5;
-/** `offset` centres the rotated 12 px label 10 px in; the default 5 put its box 2.5 px outside the SVG, cropped. */
-const axisLabel = { angle: -90, position: "insideLeft", offset: 10, fill: "var(--text-muted)", fontSize: 12, style: { textAnchor: "middle" } } as const;
 const noData = "No data in this range";
 
 interface TimeSeriesChartProps {
@@ -118,13 +116,13 @@ function columnTops(row: Row, series: readonly ChartSeries[]): number[] {
 	return [...tops, ...stacks.values()];
 }
 
-/** The y axis width: the rotated unit label plus the widest tick drawn (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
-function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: readonly ChartSeries[]): number {
+/** The y axis width: the widest tick drawn as formatted (the domain ends when recharts picks the ticks); a bar axis may round its top up to one more digit. */
+function axisWidth({ domain, ticks }: YScale, rows: readonly Row[], series: readonly ChartSeries[], decimals: number): number {
 	const [lo, hi] = domain;
 	const top = hi === "auto" ? Math.max(0, ...rows.flatMap((row) => columnTops(row, series))) : hi;
-	const labels = ticks?.map((tick) => formatDecimal(tick)) ?? [formatDecimal(lo), formatDecimal(top)];
+	const labels = ticks?.map((tick) => formatTick(tick, decimals)) ?? [formatTick(lo, decimals), formatTick(top, decimals)];
 	const chars = Math.max(...labels.map((label) => label.length)) + (hi === "auto" ? 1 : 0);
-	return Math.ceil(labelWidth + chars * tickCharWidth + 8);
+	return Math.ceil(chars * tickCharWidth + 8);
 }
 
 type Measure = number | string | undefined;
@@ -209,7 +207,7 @@ function rangeText(point: ChartPoint, range: ChartRange): string {
 	return value === null ? "—" : `${formatDecimal(value[0])}–${formatDecimal(value[1])}`;
 }
 
-/** A time-series chart of local days: lines and bars in `--chart-*` colours, one unit on the y axis, the exact value in the tooltip. */
+/** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
 export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
@@ -225,7 +223,8 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const empty = !hasValue(data, series);
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
-	const scale = yScale(series, rows, ranges);
+	const decimals = decimalsOf(unit);
+	const scale = yScale(series, rows, ranges, decimals);
 	const keyed = statusKey(data, series);
 	const byStatus = new Set(series.filter((s) => hasStatus(data, s)).map((s) => s.key));
 	const names = series.map((s) => s.label).join(", ");
@@ -259,11 +258,12 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 								<YAxis
 									tick={axisTick}
 									stroke="var(--hairline-strong)"
-									width={axisWidth(scale, rows, series)}
+									width={axisWidth(scale, rows, series, decimals)}
 									domain={scale.domain}
 									ticks={scale.ticks === undefined ? undefined : [...scale.ticks]}
 									allowDataOverflow={false}
-									label={{ ...axisLabel, value: unit }}
+									allowDecimals={decimals > 0}
+									tickFormatter={(tick: number) => formatTick(tick, decimals)}
 								/>
 								{clipped.map((band) => (
 									<ReferenceArea key={`${band.label}-${band.from}`} x1={dayNumber(band.from)} x2={dayNumber(band.to)} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />

@@ -125,3 +125,21 @@ describe("yScale ranges", () => {
 		expect(yScale([bar("v")], rows, [range])).toEqual({ domain: [0, "auto"], ticks: undefined });
 	});
 });
+
+describe("yScale decimals", () => {
+	const rows = [{ v: 60.2 }, { v: 61.1 }];
+
+	it("keeps whole ticks and a whole domain for a 0-decimal unit at a span under 2", () => {
+		const scale = yScale([line("v")], rows, [], 0);
+
+		expect(scale.domain).toEqual([60, 62]);
+		expect(scale.ticks).toEqual([60, 61, 62]);
+	});
+
+	it("keeps the 0.1 grid under a span of 2 for a unit with decimals", () => {
+		const scale = yScale([line("v")], rows, [], 1);
+
+		expect(scale.ticks?.every((tick) => Math.abs(tick * 10 - Math.round(tick * 10)) < 1e-9)).toBe(true);
+		expect(scale.ticks?.length).toBeGreaterThan(4);
+	});
+});

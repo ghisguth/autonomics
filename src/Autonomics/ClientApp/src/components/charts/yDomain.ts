@@ -41,8 +41,8 @@ export function yDomain(series: readonly ChartSeries[], rows: readonly Readonly<
 	return yScale(series, rows).domain;
 }
 
-/** The domain of `yDomain` with its ticks: whole numbers when the data span is 2 or more, one decimal below, thinned to at most 7 on the same grid; the finite ends of `ranges` count as data (bars ignore them). */
-export function yScale(series: readonly ChartSeries[], rows: readonly Readonly<Record<string, unknown>>[], ranges: readonly ChartRange[] = []): YScale {
+/** The domain of `yDomain` with its ticks: whole numbers when the data span is 2 or more or the unit has no decimals, one decimal below, thinned to at most 7 on the same grid; the finite ends of `ranges` count as data (bars ignore them). */
+export function yScale(series: readonly ChartSeries[], rows: readonly Readonly<Record<string, unknown>>[], ranges: readonly ChartRange[] = [], decimals?: number): YScale {
 	if (series.some((s) => s.kind === "bar")) {
 		return { domain: [0, "auto"], ticks: undefined };
 	}
@@ -55,7 +55,7 @@ export function yScale(series: readonly ChartSeries[], rows: readonly Readonly<R
 	const max = Math.max(...values);
 	const span = max - min;
 	const pad = span > 0 ? span * 0.05 : Math.max(Math.abs(max) * 0.02, 1);
-	const whole = span >= WHOLE_SPAN;
+	const whole = span >= WHOLE_SPAN || decimals === 0;
 	const floor = (value: number) => (whole ? Math.floor(clean(value)) : Math.floor(clean(value) * 10 + 1e-9) / 10);
 	const ceil = (value: number) => (whole ? Math.ceil(clean(value)) : Math.ceil(clean(value) * 10 - 1e-9) / 10);
 	const lo = floor(min - pad);

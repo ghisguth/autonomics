@@ -256,18 +256,6 @@ describe("TimeSeriesChart", () => {
 		error.mockRestore();
 	});
 
-	it("puts the unit once on the y axis and none on the ticks", () => {
-		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
-
-		const ticks = [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => tick.textContent ?? "");
-		expect(ticks.length).toBeGreaterThan(0);
-		expect(ticks.every((tick) => !tick.includes("km"))).toBe(true);
-		const label = container.querySelectorAll(".recharts-label");
-		expect(label).toHaveLength(1);
-		expect(label[0].textContent).toBe("km");
-		expect([...container.querySelectorAll("svg text")].filter((node) => node.textContent?.includes("km"))).toHaveLength(1);
-	});
-
 	it("fits the y axis of a line-only chart to its data and keeps zero for bars", () => {
 		const lines: ChartSeries[] = [{ key: "hr", label: "HR", color: 1, kind: "line" }];
 		const rows = [
@@ -284,7 +272,7 @@ describe("TimeSeriesChart", () => {
 		expect(Math.min(...barTicks)).toBe(0);
 	});
 
-	it("reserves 20 px for the rotated label beside a fitted axis", () => {
+	it("sizes a fitted whole-number axis from its two-digit ticks, with no room for a unit label", () => {
 		const lines: ChartSeries[] = [{ key: "hr", label: "HR", color: 1, kind: "line" }];
 		const { container } = render(
 			<TimeSeriesChart
@@ -298,7 +286,8 @@ describe("TimeSeriesChart", () => {
 			/>,
 		);
 
-		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("58");
+		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("23");
+		expect(container.querySelector(".recharts-label")).toBeNull();
 	});
 
 	it("uses a circle legend icon for a point series", () => {
@@ -351,7 +340,7 @@ describe("TimeSeriesChart", () => {
 		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
 	});
 
-	it("widens the y axis for five-digit ticks beside the rotated unit label", () => {
+	it("sizes the y axis from the formatted ticks: 14.5k is narrower than its five digits", () => {
 		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
 		const wide = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 14_500 } }]} />);
 		const widthOf = (container: HTMLElement) => Number(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width"));
@@ -359,22 +348,10 @@ describe("TimeSeriesChart", () => {
 		wide.unmount();
 		const narrow = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 9 } }]} />);
 
-		expect(wideWidth).toBe(88);
-		expect(widthOf(narrow.container)).toBe(58);
+		// "14.5k" and a possible round-up digit: 6 chars; "9" and the round-up digit: 2 chars.
+		expect(wideWidth).toBe(53);
+		expect(widthOf(narrow.container)).toBe(23);
 		expect(wideWidth).toBeGreaterThan(widthOf(narrow.container));
-	});
-});
-
-describe("TimeSeriesChart y axis label", () => {
-	it("keeps the rotated unit label inside the chart's left edge", () => {
-		vi.stubGlobal("ResizeObserver", undefined);
-		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={series} data={data} />);
-
-		const label = [...container.querySelectorAll("text")].find((node) => node.textContent === "km");
-		const x = Number(label?.getAttribute("x"));
-		// The label is rotated -90 degrees around its centre line x; the 12 px text then spans x - 6 to x + 6.
-		expect(label).toBeDefined();
-		expect(x - 12 / 2).toBeGreaterThanOrEqual(0);
 	});
 });
 
@@ -390,7 +367,7 @@ describe("TimeSeriesChart y ticks", () => {
 	it("draws whole-number ticks for a span of 2 or more", () => {
 		const { container } = render2([50.2, 51, 52.2]);
 
-		expect(tickNodes(container).map((tick) => tick.textContent)).toEqual(["50", "51", "52", "53"]);
+		expect(tickNodes(container).map((tick) => tick.textContent)).toEqual(["50.0", "51.0", "52.0", "53.0"]);
 	});
 
 	it("draws 0.1-step ticks for a span below 2", () => {
@@ -414,7 +391,41 @@ describe("TimeSeriesChart y ticks", () => {
 
 		const nodes = tickNodes(container);
 		const widest = Math.max(...nodes.map((tick) => (tick.textContent ?? "").length));
-		expect(Number(nodes[0].getAttribute("width"))).toBeGreaterThanOrEqual(20 + widest * 7.5);
+		expect(Number(nodes[0].getAttribute("width"))).toBeGreaterThanOrEqual(widest * 7.5);
+	});
+});
+
+describe("TimeSeriesChart y tick text", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const line = (unit: string, values: number[]) =>
+		render(<TimeSeriesChart title="T" unit={unit} series={[{ key: "v", label: "V", color: 1, kind: "line" }]} data={values.map((v, i) => ({ date: `2026-08-${String(10 + i).padStart(2, "0")}`, values: { v } }))} />);
+	const ticks = (container: HTMLElement) => [...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => tick.textContent);
+
+	it("prints kg with one decimal on halves", () => {
+		expect(ticks(line("kg", [19.8, 21.2]).container)).toEqual(["20.0", "20.5", "21.0"]);
+	});
+
+	it("prints bpm as whole numbers, also at a span under 2", () => {
+		expect(ticks(line("bpm", [44, 52]).container)).toEqual(["44", "46", "48", "50", "52"]);
+		const narrow = ticks(line("bpm", [60.2, 61.1]).container);
+		expect(narrow).toEqual(["60", "61", "62"]);
+		expect(new Set(narrow).size).toBe(narrow.length);
+	});
+
+	it("prints a ratio with two decimals", () => {
+		expect(ticks(line("ratio", [1.1, 1.5]).container).every((tick) => /^\d\.\d\d$/.test(tick ?? ""))).toBe(true);
+	});
+
+	it("prints ticks from 10,000 as k, a bar axis too", () => {
+		const steps: ChartSeries[] = [{ key: "steps", label: "Steps", color: 1, kind: "bar" }];
+		const { container } = render(<TimeSeriesChart title="Steps" unit="steps" series={steps} data={[{ date: "2026-08-10", values: { steps: 20000 } }]} />);
+
+		const texts = ticks(container);
+		expect(texts).toContain("10k");
+		expect(texts.some((text) => /^\d{5,}$/.test(text ?? ""))).toBe(false);
 	});
 });
 
@@ -708,7 +719,7 @@ describe("TimeSeriesChart connected, thin, stacked and sized series", () => {
 		];
 		const { container } = render(<TimeSeriesChart title="Sum" unit="kg" series={stacked} data={[{ date: "2026-08-10", values: { a: 60, b: 50 } }]} />);
 
-		// 60 and 50 alone give a 66 px axis; the stack reaches 110, one more digit, 73 px.
-		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("73");
+		// 60 alone gives "60.0" and the round-up digit, 46 px; the stack reaches 110, one more digit, 53 px.
+		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("53");
 	});
 });
