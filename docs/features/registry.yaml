@@ -896,7 +896,9 @@ tasks:
     edits do not count as code, (b) A [2026-12-11 note] External review 2026-12-11, checked by the architect. Taken out
     of B004 (it depends on M2.11, which is outside B004 and blocked for its live week, so B004 could not close). It opens
     the next batch first, after M3.19 has fixed tests-fail-at-base for test-only helper changes: flipping profile full
-    inside a batch would apply the full profile to every earlier task of that batch at make check-batch.'
+    inside a batch would apply the full profile to every earlier task of that batch at make check-batch. [2026-12-11 note]
+    DECISIONS.md #31 (2026-12-11): the C# new-tests-fail-at-base check follows the Python rule: a test-only change (every
+    changed path a test or workflow file) is INFO, and waived tests are counted apart from failing ones'
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
