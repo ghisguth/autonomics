@@ -236,8 +236,9 @@ Without a database the routes answer `503`.
   day stay apart): `performed`, `sets` and `reps` (summed over the session's entries of the exercise; `null` when no
   entry has a count; the SPA shows `round(reps / sets)` as the reps per set),
   `maxWeightKg` (`null` with `performed: true` is body weight, `null` when not performed), `volumeKg` and `outlier`.
-  Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the exercise `Unknown` are not in the matrix. A duplicate exercise in one session takes the largest weight and the summed
-  volume. The outlier and third rules are in ANALYTICS.md §6.
+  Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the exercise `Unknown` are not in the matrix. A
+  duplicate exercise in one session takes the largest weight and the summed volume. The outlier and third rules are
+  in ANALYTICS.md §6.
 
 ### Wellness and body contract (exists)
 - Both routes take the required inclusive `from` / `to` range of the other read routes (`400` with field errors for a
