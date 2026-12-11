@@ -29,6 +29,12 @@ const shortSleepGreen: ThrottleDayDto = {
 	shortSleep: shortSleep("fired", { shortestSleepS: 15000, nightsInWindow: 2 }),
 };
 
+/** `count` consecutive green days from `start`, counted in UTC like the component reads them. */
+function rangeDays(start: string, count: number): ThrottleDayDto[] {
+	const [year, month, date] = start.split("-").map(Number);
+	return Array.from({ length: count }, (_, offset) => ({ ...greenDay, date: new Date(Date.UTC(year, month - 1, date + offset)).toISOString().slice(0, 10) }));
+}
+
 const days = [greenDay, redDay, unknownDay, firedAboveThreshold, shortSleepGreen];
 
 describe("ThrottleStripView", () => {
@@ -47,27 +53,78 @@ describe("ThrottleStripView", () => {
 		expect(rowText(rows[5])).toEqual(["Mon, Oct 19", "Green", "Clear", "Clear", "Clear", "Fired"]);
 	});
 
-	it("counts the conditions and names the first and last day", () => {
+	it("counts the conditions and no longer names only the first and last day", () => {
 		render(<ThrottleStripView days={days} />);
 
 		expect(screen.getByText("5 days: 2 Green, 2 Red, 1 Unknown")).toBeInTheDocument();
-		expect(screen.getByTestId("strip-first")).toHaveTextContent("Thu, Oct 15");
-		expect(screen.getByTestId("strip-last")).toHaveTextContent("Mon, Oct 19");
+		expect(screen.queryByTestId("strip-first")).not.toBeInTheDocument();
+		expect(screen.queryByTestId("strip-last")).not.toBeInTheDocument();
+		expect(screen.queryAllByTestId("month-tick")).toHaveLength(0);
+	});
+
+	it("labels the 1st of each month in range, under that day's cell", () => {
+		render(<ThrottleStripView days={rangeDays("2026-09-20", 52)} />);
+
+		const ticks = screen.getAllByTestId("month-tick");
+		expect(ticks.map((tick) => tick.textContent)).toEqual(["Oct", "Nov"]);
+		const cells = Array.from(screen.getByTestId("month-axis").children[1].children);
+		expect(cells.indexOf(ticks[0].parentElement!)).toBe(11);
+		expect(cells.indexOf(ticks[1].parentElement!)).toBe(42);
+	});
+
+	it("labels a range that starts on the 1st with that month", () => {
+		render(<ThrottleStripView days={rangeDays("2026-11-01", 3)} />);
+
+		expect(screen.getAllByTestId("month-tick").map((tick) => tick.textContent)).toEqual(["Nov"]);
+	});
+
+	it("keeps a year of month labels from crowding a phone by hiding every other one there", () => {
+		render(<ThrottleStripView days={rangeDays("2025-12-15", 365)} />);
+
+		const ticks = screen.getAllByTestId("month-tick");
+		expect(ticks).toHaveLength(12);
+		expect(ticks.filter((tick) => tick.classList.contains("max-sm:hidden"))).toHaveLength(6);
+		expect(ticks[0]).not.toHaveClass("max-sm:hidden");
+	});
+
+	it("draws a divider before each Monday cell in every row, from a range that starts mid-week", () => {
+		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} />);
+
+		const grid = screen.getByTestId("strip-grid");
+		const rows = Array.from(grid.children).slice(0, 5);
+		expect(rows).toHaveLength(5);
+		for (const row of rows) {
+			const cells = Array.from(row.children[1].children);
+			const dividers = cells.flatMap((cell, index) => (cell.classList.contains("before:bg-hairline-strong") ? [index] : []));
+			expect(dividers).toEqual([4, 11]);
+		}
+		expect(screen.getByTitle("Mon, Oct 19: Green")).toHaveClass("before:bg-hairline-strong");
+		expect(screen.getByTitle("Sun, Oct 18: Green")).not.toHaveClass("before:bg-hairline-strong");
+		expect(screen.getByTitle("Thu, Oct 15: Green")).not.toHaveClass("before:bg-hairline-strong");
+	});
+
+	it("never gives a Monday cell a different width from the others", () => {
+		render(<ThrottleStripView days={rangeDays("2026-10-15", 8)} />);
+
+		const monday = screen.getByTitle("Mon, Oct 19: Green");
+		const other = screen.getByTitle("Tue, Oct 20: Green");
+		const widths = (cell: HTMLElement) => Array.from(cell.classList).filter((c) => /^(w-|min-w-|flex-|px-|ml-|mr-|pl-|border)/.test(c));
+		expect(widths(monday)).toEqual(widths(other));
 	});
 
 	it("draws conditions and verdicts from the API's words, with a title on each condition cell", () => {
 		render(<ThrottleStripView days={days} />);
 
-		expect(screen.getByTitle("Thu, Oct 15: Green")).toHaveClass("bg-good");
-		expect(screen.getByTitle("Fri, Oct 16: Red; HRV fired")).toHaveClass("bg-bad");
+		expect(screen.getByTitle("Thu, Oct 15: Green")).toHaveClass("bg-good/80", "dark:bg-good");
+		expect(screen.getByTitle("Fri, Oct 16: Red; HRV fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
 		expect(screen.getByTitle("Sat, Oct 17: Unknown")).toHaveClass("border-hairline-strong");
-		expect(screen.getByTitle("Sat, Oct 17: Unknown")).not.toHaveClass("bg-good", "bg-bad");
-		expect(screen.getByTitle("Sun, Oct 18: Red; sleep and readiness fired")).toHaveClass("bg-bad");
-		expect(screen.getByTitle("Mon, Oct 19: Green; short sleep fired")).toHaveClass("bg-good");
-		expect(screen.getByTitle("Thu, Oct 15, HRV: Clear")).toHaveClass("bg-good");
-		expect(screen.getByTitle("Sun, Oct 18, Sleep: Fired")).toHaveClass("bg-bad");
+		expect(screen.getByTitle("Sat, Oct 17: Unknown")).not.toHaveClass("bg-good/80", "bg-bad/80");
+		expect(screen.getByTitle("Sun, Oct 18: Red; sleep and readiness fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
+		expect(screen.getByTitle("Mon, Oct 19: Green; short sleep fired")).toHaveClass("bg-good/80", "dark:bg-good");
+		expect(screen.getByTitle("Thu, Oct 15, HRV: Clear")).toHaveClass("bg-good/80", "dark:bg-good");
+		expect(screen.getByTitle("Sun, Oct 18, Sleep: Fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
 		expect(screen.getByTitle("Sat, Oct 17, Sleep: No data")).toHaveClass("border-hairline-strong");
-		expect(screen.getByTitle("Mon, Oct 19, Short sleep: Fired")).toHaveClass("bg-bad");
+		expect(screen.getByTitle("Mon, Oct 19, Short sleep: Fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
 	});
 
 	it("hides the drawn grid from assistive technology", () => {

@@ -1,5 +1,5 @@
 import type { ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
-import { formatLocalDay } from "../format/time";
+import { formatLocalDay, formatShortDay } from "../format/time";
 
 const conditionLabel: Record<ThrottleCondition, string> = { green: "Green", red: "Red", unknown: "Unknown" };
 const verdictLabel: Record<ThrottleVerdict, string> = { fired: "Fired", clear: "Clear", noData: "No data" };
@@ -7,10 +7,13 @@ const verdictLabel: Record<ThrottleVerdict, string> = { fired: "Fired", clear: "
 /** Every cell keeps the size and border of a filled one; an empty cell only has its fill taken away. */
 const cellBase = "h-5 min-w-1 flex-1 border";
 const filled = "border-transparent";
+/** Softer in light mode by opacity on the status tokens; dark keeps the solid fill. */
+const goodFill = "bg-good/80 dark:bg-good";
+const badFill = "bg-bad/80 dark:bg-bad";
 const empty = "border-hairline-strong";
 
-const conditionFill: Record<ThrottleCondition, string> = { green: `bg-good ${filled}`, red: `bg-bad ${filled}`, unknown: empty };
-const verdictFill: Record<ThrottleVerdict, string> = { fired: `bg-bad ${filled}`, clear: `bg-good ${filled}`, noData: empty };
+const conditionFill: Record<ThrottleCondition, string> = { green: `${goodFill} ${filled}`, red: `${badFill} ${filled}`, unknown: empty };
+const verdictFill: Record<ThrottleVerdict, string> = { fired: `${badFill} ${filled}`, clear: `${goodFill} ${filled}`, noData: empty };
 
 const signals = [
 	{ key: "hrv", label: "HRV", firedAs: "HRV" },
@@ -23,6 +26,53 @@ function conditionTitle(day: ThrottleDayDto): string {
 	const fired = signals.filter((signal) => day[signal.key].verdict === "fired").map((signal) => signal.firedAs);
 	const names = fired.length > 1 ? `${fired.slice(0, -1).join(", ")} and ${fired[fired.length - 1]}` : fired.join("");
 	return `${formatLocalDay(day.date)}: ${conditionLabel[day.condition]}${fired.length === 0 ? "" : `; ${names} fired`}`;
+}
+
+/** A faint divider in the gap before a Monday cell; drawn over the gap, so no cell changes its width. */
+const mondayDivider = "relative before:absolute before:-top-1 before:bottom-0 before:-left-px before:w-px before:bg-hairline-strong";
+
+/** The weekday and month are read from the `YYYY-MM-DD` parts, never in the browser's zone. */
+function isMonday(day: string): boolean {
+	const [year, month, date] = day.split("-").map(Number);
+	return new Date(Date.UTC(year, month - 1, date)).getUTCDay() === 1;
+}
+
+/** The first day of a month in range, with its month label; more than this many labels drop every other one on a phone. */
+const monthLabelsOnPhone = 6;
+/** Labels this close to the end are anchored to the cell's right edge so they never overflow the strip. */
+const endCells = 3;
+
+function monthTicks(days: readonly ThrottleDayDto[]): { index: number; label: string }[] {
+	return days.flatMap((day, index) => (day.date.endsWith("-01") ? [{ index, label: formatShortDay(day.date).split(" ")[0] }] : []));
+}
+
+function cellClass(day: ThrottleDayDto, fill: string): string {
+	return `${cellBase} ${fill}${isMonday(day.date) ? ` ${mondayDivider}` : ""}`;
+}
+
+function MonthAxis({ days }: { days: readonly ThrottleDayDto[] }) {
+	const ticks = monthTicks(days);
+	const byIndex = new Map(ticks.map((tick, order) => [tick.index, { label: tick.label, order }]));
+	return (
+		<div data-testid="month-axis" className="flex items-center gap-2">
+			<span className="w-20 shrink-0" />
+			<div className="flex h-4 min-w-0 flex-1 gap-px">
+				{days.map((day, index) => {
+					const tick = byIndex.get(index);
+					const hide = tick !== undefined && ticks.length > monthLabelsOnPhone && tick.order % 2 === 1;
+					return (
+						<span key={day.date} className="relative flex-1">
+							{tick !== undefined && (
+								<span data-testid="month-tick" className={`text-muted absolute top-0 text-xs whitespace-nowrap tabular-nums ${index >= days.length - endCells ? "right-0" : "left-0"} ${hide ? "max-sm:hidden" : ""}`}>
+									{tick.label}
+								</span>
+							)}
+						</span>
+					);
+				})}
+			</div>
+		</div>
+	);
 }
 
 function Legend({ fill, label }: { fill: string; label: string }) {
@@ -53,7 +103,7 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 								<span className="text-muted w-20 shrink-0 text-xs">Condition</span>
 								<div className="flex min-w-0 flex-1 gap-px">
 									{days.map((day) => (
-										<span key={day.date} title={conditionTitle(day)} className={`${cellBase} ${conditionFill[day.condition]}`} />
+										<span key={day.date} title={conditionTitle(day)} className={cellClass(day, conditionFill[day.condition])} />
 									))}
 								</div>
 							</div>
@@ -62,20 +112,17 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 									<span className="text-muted w-20 shrink-0 text-xs">{signal.label}</span>
 									<div className="flex min-w-0 flex-1 gap-px">
 										{days.map((day) => (
-											<span key={day.date} title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`} className={`${cellBase} ${verdictFill[day[signal.key].verdict]}`} />
+											<span key={day.date} title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`} className={cellClass(day, verdictFill[day[signal.key].verdict])} />
 										))}
 									</div>
 								</div>
 							))}
+							<MonthAxis days={days} />
 						</div>
 					</div>
-					<div className="text-muted mt-1 flex justify-between pl-22 text-xs tabular-nums">
-						<span data-testid="strip-first">{formatLocalDay(days[0].date)}</span>
-						<span data-testid="strip-last">{formatLocalDay(days[days.length - 1].date)}</span>
-					</div>
 					<div className="text-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-						<Legend fill="bg-good border border-transparent" label="Green or clear" />
-						<Legend fill="bg-bad border border-transparent" label="Red or fired" />
+						<Legend fill={`${goodFill} border border-transparent`} label="Green or clear" />
+						<Legend fill={`${badFill} border border-transparent`} label="Red or fired" />
 						<Legend fill="border border-hairline-strong" label="Unknown or no data" />
 					</div>
 					<div className="sr-only">
