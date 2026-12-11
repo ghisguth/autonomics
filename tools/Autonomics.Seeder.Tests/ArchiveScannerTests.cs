@@ -47,6 +47,7 @@ public sealed class ArchiveScannerTests : IDisposable
 		// Act / Assert
 		var error = Should.Throw<DirectoryNotFoundException>(() => scanner.Scan(_root));
 		error.Message.ShouldContain("make data-import");
+		error.Message.ShouldContain("FROM=<archive dir>");
 	}
 
 	public void Dispose()

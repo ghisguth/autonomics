@@ -58,7 +58,7 @@ internal sealed class SeedCommand : ISeederCommand
 
 		if (!Directory.Exists(options.DataRoot))
 		{
-			_console.WriteBadge(StatusBadge.Error, $"No archive at '{options.DataRoot}'. Run `make data-import FROM=../FitnessHealth/data` first.");
+			_console.WriteBadge(StatusBadge.Error, $"No archive at '{options.DataRoot}'. Run `make data-import FROM=<archive dir>` first.");
 			return 1;
 		}
 

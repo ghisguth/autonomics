@@ -30,7 +30,7 @@ public sealed class ArchiveScanner
 	{
 		if (!Directory.Exists(dataRoot))
 		{
-			throw new DirectoryNotFoundException($"No archive at '{dataRoot}'. Run `make data-import FROM=../FitnessHealth/data` first.");
+			throw new DirectoryNotFoundException($"No archive at '{dataRoot}'. Run `make data-import FROM=<archive dir>` first.");
 		}
 
 		var layout = new ArchiveLayout(dataRoot);
