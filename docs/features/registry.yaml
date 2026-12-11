@@ -3098,7 +3098,7 @@ tasks:
   title: 'UX polish: Settings section headers, collapsed run rules, sticky save bar'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: settings/*. (1) All sections use the same in-card
@@ -3110,3 +3110,5 @@ tasks:
     Discard · Save); after saving rules or HR zones, an inline ''Reprocess activities'' prompt. (4) HR zone table: unit
     once in the header, dates and numbers nowrap. The System status card arrives from the shell task.'
   batch: B003
+  startedAt: 2026-12-11T01:05-08:00
+  brief: docs/features/briefs/M4.29.md
