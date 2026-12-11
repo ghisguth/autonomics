@@ -82,8 +82,9 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 ```
 The first round starts the file with `# <ID> — falsifier` above its section. `<sha reviewed>` is
 `git -C <tree> rev-parse --short=8 HEAD` (at least 8 characters): the implementer stamps only when the newest round
-names HEAD. `tools/check.py stamp` reads these lines of the newest round literally: keep the bold labels exactly as
-above.
+names HEAD. Before you answer, run `.venv/bin/python tools/check.py verdict --task <ID>` from your worktree: it reads
+the file as `stamp` and `make end-task` will (bold labels, 120 columns, each code span on one line) and must print
+no FAIL.
 
 ## 6. Re-check rounds
 You are resumed with the fix commits since the sha you reviewed. You still remember the earlier rounds; if you were

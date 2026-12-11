@@ -805,6 +805,21 @@ class FalsifierTest(RepoCase):
         self.assertEqual(names(check.check_stamp(self.repo, ["M1.1"])), [])
         self.assertEqual(check.read_arg(self.repo, "falsifier-go"), self.head())
 
+    def test_verdict_and_stamp_refuse_a_split_code_span_and_a_missing_label(self):
+        # B003: M4.24, M4.26 and M4.28 stamped, then make end-task refused the file.
+        path = "docs/features/runs/M1.1/falsifier.md"
+        self.write(path, ROUND_GO + "### Findings\n1. run `make\ncheck` again\n")
+        found = check.check_verdict(self.repo, ["M1.1"])
+        lines = len(ROUND_GO.splitlines())
+        self.assertEqual([(f[0], f[2], f[3]) for f in found], [("verdict", path, lines + 2), ("verdict", path, lines + 3)])
+        self.assertTrue(all("odd number of backticks" in f[4] for f in found))
+        self.assertEqual(set(names(check.check_stamp(self.repo, ["M1.1"]))), {"stamp"})
+        self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
+        self.write(path, ROUND_GO.replace("**Experiment:**", "Experiment:"))
+        self.assertIn("Experiment", check.check_verdict(self.repo, ["M1.1"])[0][4])
+        self.write(path, ROUND_GO)
+        self.assertEqual(check.check_verdict(self.repo, ["M1.1"]), [])
+
     def test_stamp_refuses_dirty_code_and_t0(self):
         self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
         self.write("tools/x.py", "x = 1\n")
@@ -957,6 +972,15 @@ class WorkflowRootTest(RepoCase):
         self.write("docs/features/reports/M1.1.md", '# M1.1 — GO\nCommit(s): %s (HEAD)\n> **Experiment:** *"%s"*\n'
                    % (head[:8], quote))
         self.assertEqual(check.check_report(self.wt, ["M1.1"]), [])
+
+    def test_verdict_and_stamp_in_a_lane_lint_mains_copy(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO + "a split `code\nspan` here\n")
+        self.assertFalse(os.path.exists(os.path.join(self.wt, "docs/features/runs/M1.1/falsifier.md")))
+        self.assertIn("odd number of backticks", check.check_verdict(self.wt, ["M1.1"])[0][4])
+        self.assertEqual(set(names(check.check_stamp(self.wt, ["M1.1"]))), {"stamp"})
+        self.assertIsNone(check.read_arg(self.wt, "falsifier-go"))
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO)
+        self.assertEqual(check.check_verdict(self.wt, ["M1.1"]), [])
 
     def test_redaction_rules_and_the_work_dir_follow_the_main_worktree(self):
         self.write("resources/redact.json", json.dumps([["main-secret", "x"]]))

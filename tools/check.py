@@ -8,7 +8,9 @@ Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 
                               Python tests fail at BASE, tests-changed; writes <arg>/check-task.pass
   batch [--base SHA] [-v]     task from the batch base, then make deploy (Rancher Desktop, e2e) and the Traefik smoke
                               requests; writes <arg>/check-batch.pass
-  stamp --task ID[,ID]        record HEAD in <arg>/falsifier-go when the newest round of runs/<ID>/falsifier.md says
+  verdict --task ID[,ID]      read-only: runs/<ID>/falsifier.md has the newest round's verdict lines and passes the
+                              Markdown and personal-data rules of make end-task (the falsifier runs it before answering)
+  stamp --task ID[,ID]        record HEAD in <arg>/falsifier-go when verdict is clean and the newest round says
                               TASK: GO (and CODE: GO for T2)
   report --task ID[,ID]       validate the task report(s) against the markers, the stamp and falsifier.md
   deploy-gate [--why TEXT]    refuse a production deploy unless check-batch.pass is HEAD (inert commits allowed)
@@ -188,6 +190,8 @@ MEANINGS = {
                          "list every added, changed or deleted PNG with its reason"),
     "deploy": ("the local deploy (build, migrations, rollout, e2e) failed", "read the deploy log named above"),
     "smoke": ("a request through Traefik and TLS failed", "curl -sk the failing URL; check the IngressRoute"),
+    "verdict": ("falsifier.md lacks a verdict line, or a line fails the Markdown or personal-data rules",
+                "keep the bold labels; re-wrap to 120 with each code span on one line"),
     "stamp": ("the falsifier verdict does not allow a stamp", "get GO on every pass the tier needs"),
     "report": ("the task report does not match the markers or falsifier.md", "run check-task, stamp, fix quotes"),
     "deploy-gate": ("production needs a green make check-batch at HEAD", "run make check-batch (or WHY='...')"),
@@ -2160,6 +2164,18 @@ def verdict_problems(text, tier, ids):
     return problems
 
 
+def check_verdict(repo, ids, name="verdict"):
+    """Findings for runs/<ID>/falsifier.md, read from the main worktree (a lane has no copy): the newest round's
+    verdict lines, and the Markdown and personal-data rules make end-task applies to the whole file."""
+    path = os.path.join(run_dir(ids), "falsifier.md")
+    lines = read_text(os.path.join(workflow_root(repo), path)).splitlines()
+    numbers = range(1, len(lines) + 1)
+    found = [fail(name, path, 0, p) for p in verdict_problems("\n".join(lines), group_tier(task_rows(repo, ids)), ids)]
+    found += [fail(name, f[2], f[3], f[4]) for f in markdown_findings(path, lines, numbers)
+              + content_findings(path, lines, numbers, redact_rules(repo)) if f[1] == "FAIL"]
+    return found
+
+
 def check_stamp(repo, ids):
     """Findings for a falsifier stamp of HEAD; writes falsifier-go (this worktree's) when there are none."""
     rows = task_rows(repo, ids)
@@ -2169,10 +2185,9 @@ def check_stamp(repo, ids):
     dirty = dirty_paths(repo)
     if dirty:
         return [fail("stamp", p, 0, "uncommitted: commit first, the stamp is for HEAD") for p in dirty[:10]]
-    path = os.path.join(run_dir(ids), "falsifier.md")
-    problems = verdict_problems(read_text(os.path.join(workflow_root(repo), path)), tier, ids)
-    if problems:
-        return [fail("stamp", path, 0, p) for p in problems]
+    found = check_verdict(repo, ids, "stamp")
+    if found:
+        return found
     write_arg(repo, "falsifier-go", head_sha(repo))
     return [info("stamp", "falsifier-go recorded for %s (%s, %s)" % (head_sha(repo)[:8], ",".join(ids), tier))]
 
@@ -2276,7 +2291,8 @@ def build_parser():
         cmd = sub.add_parser(name, help="%s level checks" % name)
         cmd.add_argument("--base", help="BASE commit (else env BASE, the recorded one, the root commit)")
         cmd.add_argument("-v", "--verbose", action="store_true", help="show every finding, not 10 per check")
-    for name, text in (("stamp", "record HEAD as falsifier-go from runs/<ID>/falsifier.md"),
+    for name, text in (("verdict", "read-only: lint runs/<ID>/falsifier.md as stamp and end-task will"),
+                       ("stamp", "record HEAD as falsifier-go from runs/<ID>/falsifier.md"),
                        ("report", "validate the report(s) of a task or group")):
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("--task", required=True, help="task id, or a comma-separated fix group")
@@ -2312,7 +2328,9 @@ def main(argv=None):
         if args.command in ("quick", "task", "batch"):
             return command_levels(repo, args)
         report = Report()
-        if args.command == "stamp":
+        if args.command == "verdict":
+            report.run(["verdict"], check_verdict, repo, split_ids(args.task), doing="falsifier.md as stamp reads it")
+        elif args.command == "stamp":
             report.run(["stamp"], check_stamp, repo, split_ids(args.task), doing="the newest falsifier round")
         elif args.command == "report":
             report.run(["report"], check_report, repo, split_ids(args.task),
