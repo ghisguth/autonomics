@@ -2025,7 +2025,7 @@ tasks:
   title: 'HR zone profiles: SPA edit form (add at any free date, replace) with its vitest, split from M1.35'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.35]
   notes: 'Split from M1.35 by the user on 2026-12-10. The SPA side of zone profile corrections: the edit form, then POST
     /api/reprocess with scope activities over the affected range and the count shown; a failed reprocess leaves the profile
@@ -2055,6 +2055,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T16:35-08:00
   brief: docs/features/briefs/M1.36.md
+  doneAt: 2026-12-10T16:53-08:00
+  report: docs/features/reports/M1.36.md
+  commits: [6711e68a, af74c666, e51026da]
+  falsifierGoSha: e51026da
 - id: M4.13
   milestone: M4
   title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
