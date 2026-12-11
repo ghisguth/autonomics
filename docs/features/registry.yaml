@@ -2875,7 +2875,7 @@ tasks:
     empty columns)'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
     the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
@@ -2890,7 +2890,10 @@ tasks:
     for ACWR and sleep. (7) DailyTable: a column def may carry unit, drawn as a muted second header line, never ''Steps
     (steps)''; columns null on every row in range are hidden with a muted footnote naming them; right-edge fade while
     the table scrolls sideways (sticky first column exists). Families keep their header strings until their own tasks;
-    this task only adds the capability and its tests.'
+    this task only adds the capability and its tests. [2026-12-10 blocked] Three decisions in the brief: (1) header value
+    on multi-series charts, A first non-dashed series with label (rec) or B single-series only; (2) sparse dots, A chart
+    decides by density (rec) or B change wellnessFamilies.ts:124 to line; (3) y-tick decimals for unnamed units as listed
+    (rec)'
   batch: B003
 - id: M4.21
   milestone: M4
