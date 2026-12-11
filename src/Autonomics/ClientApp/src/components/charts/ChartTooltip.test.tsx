@@ -45,6 +45,8 @@ describe("ChartTooltip", () => {
 		render(<ChartTooltip active payload={range} unit="ms" />);
 
 		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms")).toBeInTheDocument();
+		// Recharts hands a stroke-less area its fill (a near-surface colour) as the entry colour: the line must stay readable.
+		expect(screen.getByText("Balanced range: 52.0\u201360.4 ms").style.color).toBe("var(--text-secondary)");
 	});
 
 	it("appends the status label only to the series that has one, never to the average beside it", () => {
