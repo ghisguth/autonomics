@@ -95,7 +95,7 @@ describe("TrainingSnapshotView", () => {
 	});
 
 	it("does not say as of when the latest value is on the range end", () => {
-		view();
+		view({ today: "2026-11-18" });
 
 		expect(within(tile("VO2 max")).queryByText(/as of/)).not.toBeInTheDocument();
 	});
@@ -153,6 +153,11 @@ describe("TrainingSnapshotView", () => {
 		expect(within(week).getByText("Thu, Nov 12")).toBeInTheDocument();
 		expect(within(week).queryByText("Today")).not.toBeInTheDocument();
 		expect(within(week).getByText("0 sessions")).toBeInTheDocument();
+		expect(
+			within(week)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Threshold · 8.4 km"]);
 	});
 
 	it("shows a dash with its reason when no session has sets", () => {
