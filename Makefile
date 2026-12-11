@@ -27,7 +27,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
-.PHONY: db-backup db-restore api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
+.PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
 .PHONY: garmin-secret-update-prod garmin-probe
 
@@ -308,11 +308,16 @@ db-backup: ## Run the production backup CronJob now and print its log
 		kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=complete --timeout=900s job/postgres-backup-manual && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage logs "$$(kubectl --context=$(CTX_PROD) -n autonomics-storage get pods -l job-name=postgres-backup-manual --field-selector=status.phase=Succeeded -o name | tail -n 1)"'
 
-RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"Directory"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
+RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"DirectoryOrCreate"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
 TARGET_DB ?= autonomics-restore-check
-db-restore: ## List production dumps, or restore DUMP into TARGET_DB (a scratch database by default)
-##  DUMP=autonomics-20261209-030000.dump  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
-	@DUMP='$(DUMP)' TARGET_DB='$(TARGET_DB)' ALLOW_LIVE_RESTORE='$(or $(ALLOW_LIVE_RESTORE),0)' RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)' bash deploy/scripts/db-restore.sh $(CTX_PROD)
+db-restore: ## List production dumps, or restore DUMP (on prodserver) or FROM (a local copy) into TARGET_DB (scratch by default)
+##  DUMP=autonomics-20261209-030000.dump  or  FROM=<dir>/<STAMP>/<file>.dump (needs its SHA256SUMS)
+##  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
+	@DUMP='$(DUMP)' FROM='$(FROM)' TARGET_DB='$(TARGET_DB)' ALLOW_LIVE_RESTORE='$(or $(ALLOW_LIVE_RESTORE),0)' RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)' bash deploy/scripts/db-restore.sh $(CTX_PROD)
+
+backup-pull: ## Copy the newest production dump pair to this Mac, verified (manual only)
+##  BACKUP_PULL_DIR=$HOME/Backups/autonomics  BACKUP_PULL_KEEP=7
+	@bash deploy/scripts/backup-pull.sh $(CTX_PROD)
 
 ##@ 🔐 Secrets (docs/infra/SECRETS.md; nothing secret or personal is ever committed)
 api-token-secret-upload: ## Create the local API token secret with a random value (skips if it exists)

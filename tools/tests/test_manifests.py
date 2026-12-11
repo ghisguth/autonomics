@@ -716,7 +716,8 @@ class BackupPullScriptTests(unittest.TestCase):
         'echo "$*" >> "$CALLS"\n'
         'case "$*" in *" exec "*) ;; *) exit 0;; esac\n'
         'while [ "$1" != "--" ]; do shift; done; shift\n'
-        'name="$(basename "${2:-}")"\n'
+        'for last; do :; done\n'
+        'name="$(basename "$last")"\n'
         'case "$1" in\n'
         'printenv) echo "autonomics autonomics-blobs";;\n'
         'ls) ls -1 "$PRODSERVER";;\n'
@@ -867,10 +868,10 @@ class BackupPullScriptTests(unittest.TestCase):
 
     def test_nothing_runs_it_automatically(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
-            blocks = handle.read().split("\n\n")
-        mentions = [block.splitlines()[0] for block in blocks if "backup-pull" in block]
-        self.assertTrue(all(first.startswith((".PHONY", "backup-pull:")) for first in mentions),
-                        mentions)
+            head, rest = handle.read().split("\nbackup-pull:", 1)
+        others = head.splitlines() + rest.split("\n\n", 1)[1].splitlines()
+        mentions = [line for line in others if "backup-pull" in line]
+        self.assertTrue(all(line.startswith(".PHONY:") for line in mentions), mentions)
         for path in glob.glob(os.path.join(ROOT, "deploy", "**", "*"), recursive=True):
             if os.path.isfile(path) and os.path.basename(path) != "backup-pull.sh":
                 with open(path, encoding="utf-8", errors="replace") as handle:
