@@ -53,7 +53,7 @@ fi
 
 if [[ $status -ne 0 ]]; then
 	echo "Accept failed; baselines changed so far (A added, M modified, D deleted):" >&2
-	git -C "$repo" status --porcelain --untracked-files=all -- "$baselines" | sed -e 's/^??/A /' -e 's/^ M/M /' -e 's/^ D/D /' >&2
+	git -C "$client" status --porcelain --untracked-files=all -- "$baselines" | sed -e 's/^??/A /' -e 's/^ M/M /' -e 's/^ D/D /' >&2
 	exit "$status"
 fi
 
@@ -71,4 +71,4 @@ else
 fi
 
 echo "Baselines changed (A added, M modified, D deleted):"
-git -C "$repo" status --porcelain --untracked-files=all -- "$baselines" | sed -e 's/^??/A /' -e 's/^ M/M /' -e 's/^ D/D /'
+git -C "$client" status --porcelain --untracked-files=all -- "$baselines" | sed -e 's/^??/A /' -e 's/^ M/M /' -e 's/^ D/D /'
