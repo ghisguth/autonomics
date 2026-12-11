@@ -3170,3 +3170,16 @@ tasks:
     the -FF row). (4) M4.21: visual/pages.spec.ts:6 comment still says the footer wraps (the footer is gone). (5) M4.23:
     TrainingSnapshotView.test.tsx test title "and says when nothing was logged" is stale. (6) M1.52: the 375 px sideways-scroll
     assertion covers the seven pages only, not the wellness and body family shots.'
+- id: M3.19
+  milestone: M3
+  title: 'tests-fail-at-base: a test-only fix to a tools/tests helper can never fail at BASE (changed tools/tests files
+    are copied into BASE); the waived case still reports a failing count'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B003 review, M3.18 report Found-not-fixed and commits 2b74b65, 5a66054: check-task round 1 RED (new test passed
+    at BASE, helper in the test file), round 2 RED after moving the helper to tools/tests/helpers.py because the gate
+    copies every changed tools/tests/ file into the BASE worktree; closed by a # passes-at-base: waiver in round 3, one
+    check-task round more than arg-implement allows. The gate still prints "1 new Python tests fail at BASE" when the
+    only new test is waived. Relates to M3.1 (C# new-tests-fail-at-base). For arg-process.'
