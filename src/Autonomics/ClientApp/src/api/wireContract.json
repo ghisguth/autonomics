@@ -255,6 +255,8 @@
       "performed": "boolean",
       "maxWeightKg": "number | null",
       "volumeKg": "number | null",
+      "sets": "number | null",
+      "reps": "number | null",
       "outlier": "boolean"
     },
     "StrengthExerciseDto": {
@@ -271,6 +273,8 @@
       "spanDays": "number",
       "sessionsPerWeek": "number | null",
       "totalTonnageKg": "number | null",
+      "setsPerWeek": "number | null",
+      "workMinutesPerWeek": "number | null",
       "routines": "StrengthRoutineDto[]"
     },
     "StrengthRoutineDto": {

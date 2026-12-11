@@ -15,6 +15,12 @@ public sealed class StrengthCellDto
 	/// <summary>Gets the tonnage in kilograms (1 decimal); <see langword="null"/> without a positive volume.</summary>
 	public decimal? VolumeKg { get; init; }
 
+	/// <summary>Gets the sets logged for the exercise in the session, summed over its entries; <see langword="null"/> when no entry has a count.</summary>
+	public int? Sets { get; init; }
+
+	/// <summary>Gets the reps logged for the exercise in the session, summed over its entries; <see langword="null"/> when no entry has a count.</summary>
+	public int? Reps { get; init; }
+
 	/// <summary>Gets a value saying whether the weight is a unit-slip outlier of the exercise within the requested range, left out of the thirds.</summary>
 	public required bool Outlier { get; init; }
 }

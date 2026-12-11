@@ -60,7 +60,15 @@ function buildRoutine(plan: RoutinePlan, firstActivityId: number): StrengthRouti
 			const skipped = index === SKIPPED_SESSION && exercise.startKg === null;
 			const weight = exercise.startKg === null ? null : round(exercise.startKg + exercise.stepKg * index + (index === OUTLIER_SESSION && exercise.name === "Overhead Press" ? 4 : 0), 2);
 			const volume = weight === null ? null : round(weight * exercise.reps * 3, 1);
-			cells.get(exercise.name)?.push({ activityId, performed: !skipped, maxWeightKg: skipped ? null : weight, volumeKg: skipped ? null : volume, outlier: index === OUTLIER_SESSION && exercise.name === "Overhead Press" });
+			cells.get(exercise.name)?.push({
+				activityId,
+				performed: !skipped,
+				sets: skipped ? null : 3,
+				reps: skipped ? null : exercise.reps * 3,
+				maxWeightKg: skipped ? null : weight,
+				volumeKg: skipped ? null : volume,
+				outlier: index === OUTLIER_SESSION && exercise.name === "Overhead Press",
+			});
 			tonnage += skipped ? 0 : (volume ?? 0);
 			sets += skipped ? 0 : 3;
 			reps += skipped ? 0 : exercise.reps * 3;
@@ -106,8 +114,10 @@ export const strength: StrengthResponse = {
 	spanDays: 90,
 	sessionsPerWeek: round(strengthSessions.length / (90 / 7)),
 	totalTonnageKg: sum(strengthSessions.map((session) => session.tonnageKg)),
+	setsPerWeek: round((sum(strengthSessions.map((session) => session.sets)) ?? 0) / (90 / 7)),
+	workMinutesPerWeek: round((sum(strengthSessions.map((session) => session.movingS)) ?? 0) / 60 / (90 / 7)),
 	routines,
 };
 
 /** `GET /api/strength` in the `empty` scenario. */
-export const strengthEmpty: StrengthResponse = { from: defaultRange.from, to: defaultRange.to, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, routines: [] };
+export const strengthEmpty: StrengthResponse = { from: defaultRange.from, to: defaultRange.to, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, setsPerWeek: null, workMinutesPerWeek: null, routines: [] };

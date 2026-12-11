@@ -316,6 +316,48 @@ public sealed class StrengthProgressionTests
 	}
 
 	[Fact]
+	public void CalculateShouldSumCellSetsAndRepsOverADuplicateExerciseAndKeepNullsWithoutCounts()
+	{
+		// Arrange
+		var counted = Session(1, 1, "A", Entry("Squat", 20m, 200m, sets: 3, reps: 30), Entry("Squat", 25m, 100m, sets: 2, reps: 16));
+		var uncounted = Session(2, 2, "A", Entry("Squat", 20m, 200m));
+
+		// Act
+		var cells = Single(Calculate(counted, uncounted)).Cells;
+
+		// Assert
+		(cells[0].Sets, cells[0].Reps).ShouldBe((5, 46));
+		(cells[1].Sets, cells[1].Reps).ShouldBe((null, null));
+	}
+
+	[Fact]
+	public void CalculateShouldAnswerSetsAndWorkMinutesPerWeekSkippingSessionsWithoutAValue()
+	{
+		// Arrange: 30 days is 30 / 7 weeks; 30 sets give 7.0 a week, 3000 s (50 min) of moving time 11.7 a week.
+		var timed = Rebase(Session(1, 1, "A", Entry("Squat", 20m, 100m, sets: 12)), movingS: 3000m);
+		var untimed = Session(2, 2, "A", Entry("Squat", 20m, 100m, sets: 18));
+
+		// Act
+		var response = Calculate(timed, untimed);
+
+		// Assert
+		(response.SetsPerWeek, response.WorkMinutesPerWeek).ShouldBe((7.0m, 11.7m));
+	}
+
+	[Fact]
+	public void CalculateShouldAnswerNullSetsAndWorkMinutesPerWeekWhenNoSessionHasThem()
+	{
+		// Arrange
+		var session = Session(1, 1, "A", Entry("Squat", 20m, 100m));
+
+		// Act
+		var (empty, bare) = (Calculate(), Calculate(session));
+
+		// Assert
+		(empty.SetsPerWeek, empty.WorkMinutesPerWeek, bare.SetsPerWeek, bare.WorkMinutesPerWeek).ShouldBe((null, null, null, null));
+	}
+
+	[Fact]
 	public void CalculateShouldAnswerNullsForARangeWithoutSessions()
 	{
 		// Arrange / Act

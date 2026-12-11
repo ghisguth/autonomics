@@ -222,7 +222,10 @@ Without a database the routes answer `503`.
   `sessions`, `spanDays` (first to last session day, both counted; 0 without a session), `sessionsPerWeek`
   (`sessions / (days from..to / 7)`, the requested range's days both counted, not clipped to the data and not
   `spanDays`, so one session in 90 days is 0.1; 1 decimal, `null` without a session), `totalTonnageKg`
-  (summed unrounded, 1 decimal, `null` without a positive volume) and `routines`, sorted ordinally by name. A range
+  (summed unrounded, 1 decimal, `null` without a positive volume), `setsPerWeek` (the sessions' summed `sets` over
+  the same weeks as `sessionsPerWeek`; 1 decimal; `null` when no session has a set count), `workMinutesPerWeek`
+  (the sessions' summed `movingS` / 60 over the same weeks; 1 decimal; `null` when no session has moving time) and
+  `routines`, sorted ordinally by name. A range
   without sessions is `200` with `routines: []`. A strength session is `ActivityKinds.Of(...) == Strength`.
 - A routine is the trimmed activity name (`Strength` when it has none): `routine`, `sessions` (by start time, then
   activity id) and `exercises` (sorted ordinally). A session has `activityId`, `date`, `durationS`, `movingS` (whole
@@ -230,8 +233,9 @@ Without a database the routes answer `503`.
   included; 1 decimal; `null` without values), `avgHrBpm`, `maxHrBpm`, `anaerobicTe` and `trainingLoad` (1 decimal).
 - An exercise has `exercise`, `cells`, `firstThirdKg`, `lastThirdKg` and `deltaKg` (1 decimal, rounded from the
   unrounded difference). `cells` has one entry per session of the routine, keyed by `activityId` (two sessions of one
-  day stay apart): `performed`, `maxWeightKg` (`null` with `performed: true` is body weight, `null` when not
-  performed), `volumeKg` and `outlier`. Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the
+  day stay apart): `performed`, `sets` and `reps` (summed over the session's entries of the exercise; `null` when no
+  entry has a count; the SPA shows `round(reps / sets)` as the reps per set),
+  `maxWeightKg` (`null` with `performed: true` is body weight, `null` when not performed), `volumeKg` and `outlier`. Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the
   exercise `Unknown` are not in the matrix. A duplicate exercise in one session takes the largest weight and the summed
   volume. The outlier and third rules are in ANALYTICS.md §6.
 

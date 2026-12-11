@@ -516,6 +516,8 @@ const strengthSessionDto: Descriptor<StrengthSessionDto> = {
 const strengthCellDto: Descriptor<StrengthCellDto> = {
 	activityId: "number",
 	performed: "boolean",
+	sets: "number | null",
+	reps: "number | null",
 	maxWeightKg: "number | null",
 	volumeKg: "number | null",
 	outlier: "boolean",
@@ -542,6 +544,8 @@ const strengthResponse: Descriptor<StrengthResponse> = {
 	spanDays: "number",
 	sessionsPerWeek: "number | null",
 	totalTonnageKg: "number | null",
+	setsPerWeek: "number | null",
+	workMinutesPerWeek: "number | null",
 	routines: "StrengthRoutineDto[]",
 };
 

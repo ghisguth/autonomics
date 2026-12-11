@@ -51,6 +51,8 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 		(json["from"]!.GetValue<string>(), json["to"]!.GetValue<string>(), json["sessions"]!.GetValue<int>(), json["spanDays"]!.GetValue<int>()).ShouldBe(("2026-12-07", "2026-12-11", 3, 5));
 		json["sessionsPerWeek"]!.GetValue<decimal>().ShouldBe(4.2m);
 		json["totalTonnageKg"]!.GetValue<decimal>().ShouldBe(2600m);
+		json["setsPerWeek"]!.GetValue<decimal>().ShouldBe(18.2m);
+		json["workMinutesPerWeek"]!.GetValue<decimal>().ShouldBe(186.7m);
 		var routines = json["routines"]!.AsArray();
 		routines.Select(r => r!["routine"]!.GetValue<string>()).ShouldBe(["Full Body A", "Full Body B"]);
 		var sessions = routines[0]!["sessions"]!.AsArray();
@@ -64,6 +66,7 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 		exercises.Select(e => e!["exercise"]!.GetValue<string>()).ShouldBe(["Pull Up", "Squat"]);
 		var squat = exercises[1]!;
 		squat["cells"]!.AsArray().Select(c => c!["maxWeightKg"]!.GetValue<decimal>()).ShouldBe([20m, 25m]);
+		squat["cells"]!.AsArray().Select(c => (c!["sets"]!.GetValue<int>(), c["reps"]!.GetValue<int>())).ShouldBe([(3, 30), (3, 30)]);
 		squat["deltaKg"]!.GetValue<decimal>().ShouldBe(5m);
 		var pullUp = exercises[0]!["cells"]!.AsArray();
 		pullUp[0]!["performed"]!.GetValue<bool>().ShouldBeTrue();

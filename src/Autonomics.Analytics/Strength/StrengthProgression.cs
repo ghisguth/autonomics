@@ -42,14 +42,19 @@ public static class StrengthProgression
 			.ToList();
 		var spanDays = strength.Count == 0 ? 0 : strength.Max(s => s.Date).DayNumber - strength.Min(s => s.Date).DayNumber + 1;
 		var tonnages = strength.Select(Tonnage).OfType<decimal>().ToList();
+		var weeks = (to.DayNumber - from.DayNumber + 1) / 7m;
+		var setCounts = strength.Select(s => SumOrNull(s.Sets.Select(e => e.Sets))).OfType<int>().ToList();
+		var movingS = strength.Select(s => s.MovingS).OfType<decimal>().ToList();
 		return new StrengthResponse
 		{
 			From = from,
 			To = to,
 			Sessions = strength.Count,
 			SpanDays = spanDays,
-			SessionsPerWeek = strength.Count == 0 ? null : Rounding.Round(strength.Count / ((to.DayNumber - from.DayNumber + 1) / 7m), 1),
+			SessionsPerWeek = strength.Count == 0 ? null : Rounding.Round(strength.Count / weeks, 1),
 			TotalTonnageKg = tonnages.Count == 0 ? null : Rounding.Round(tonnages.Sum(), 1),
+			SetsPerWeek = setCounts.Count == 0 ? null : Rounding.Round(setCounts.Sum() / weeks, 1),
+			WorkMinutesPerWeek = movingS.Count == 0 ? null : Rounding.Round(movingS.Sum() / 60m / weeks, 1),
 			Routines = routines,
 		};
 	}
@@ -69,22 +74,26 @@ public static class StrengthProgression
 
 	private static StrengthSessionDto Session(StrengthSessionFacts s)
 	{
-		var sets = s.Sets.Select(e => e.Sets).OfType<int>().ToList();
-		var reps = s.Sets.Select(e => e.Reps).OfType<int>().ToList();
 		return new StrengthSessionDto
 		{
 			ActivityId = s.ActivityId,
 			Date = s.Date,
 			DurationS = Rounded(s.DurationS, 0),
 			MovingS = Rounded(s.MovingS, 0),
-			Sets = sets.Count == 0 ? null : sets.Sum(),
-			Reps = reps.Count == 0 ? null : reps.Sum(),
+			Sets = SumOrNull(s.Sets.Select(e => e.Sets)),
+			Reps = SumOrNull(s.Sets.Select(e => e.Reps)),
 			TonnageKg = Rounded(Tonnage(s), 1),
 			AvgHrBpm = s.AvgHrBpm,
 			MaxHrBpm = s.MaxHrBpm,
 			AnaerobicTe = Rounded(s.AnaerobicTe, 1),
 			TrainingLoad = Rounded(s.TrainingLoad, 1),
 		};
+	}
+
+	private static int? SumOrNull(IEnumerable<int?> counts)
+	{
+		var present = counts.OfType<int>().ToList();
+		return present.Count == 0 ? null : present.Sum();
 	}
 
 	/// <summary>The tonnage over every stored entry, the noise categories included; null without a positive volume.</summary>
@@ -121,18 +130,18 @@ public static class StrengthProgression
 		return new StrengthExerciseDto
 		{
 			Exercise = exercise,
-			Cells = [.. raw.Select((r, i) => new StrengthCellDto { ActivityId = r.ActivityId, Performed = r.Performed, MaxWeightKg = Rounded(r.Weight, 1), VolumeKg = Rounded(r.Volume, 1), Outlier = outliers[i] })],
+			Cells = [.. raw.Select((r, i) => new StrengthCellDto { ActivityId = r.ActivityId, Performed = r.Performed, Sets = r.Sets, Reps = r.Reps, MaxWeightKg = Rounded(r.Weight, 1), VolumeKg = Rounded(r.Volume, 1), Outlier = outliers[i] })],
 			FirstThirdKg = first,
 			LastThirdKg = last,
 			DeltaKg = delta,
 		};
 	}
 
-	private static (long ActivityId, bool Performed, decimal? Weight, decimal? Volume) Cell(StrengthSessionFacts session, string exercise)
+	private static (long ActivityId, bool Performed, decimal? Weight, decimal? Volume, int? Sets, int? Reps) Cell(StrengthSessionFacts session, string exercise)
 	{
 		var entries = session.Sets.Where(e => IsExercise(e) && string.Equals(e.Exercise, exercise, StringComparison.Ordinal)).ToList();
 		var weights = entries.Select(e => e.MaxWeightKg).OfType<decimal>().Where(w => w > 0m).ToList();
-		return (session.ActivityId, entries.Count > 0, weights.Count == 0 ? null : weights.Max(), PositiveSum(entries));
+		return (session.ActivityId, entries.Count > 0, weights.Count == 0 ? null : weights.Max(), PositiveSum(entries), SumOrNull(entries.Select(e => e.Sets)), SumOrNull(entries.Select(e => e.Reps)));
 	}
 
 	/// <summary>Flags the weighted cells farther from the median than the larger of three MADs and the spread floor, when there are at least three.</summary>

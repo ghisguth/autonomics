@@ -5,6 +5,8 @@
   "spanDays": 18,
   "sessionsPerWeek": 1.7,
   "totalTonnageKg": 30897,
+  "setsPerWeek": 11.3,
+  "workMinutesPerWeek": 50.7,
   "routines": [
     {
       "routine": "Lower body",
@@ -71,6 +73,8 @@
               "performed": true,
               "maxWeightKg": 100,
               "volumeKg": 3000,
+              "sets": 3,
+              "reps": 30,
               "outlier": false
             },
             {
@@ -78,6 +82,8 @@
               "performed": true,
               "maxWeightKg": 102.5,
               "volumeKg": 3075,
+              "sets": 3,
+              "reps": 30,
               "outlier": false
             },
             {
@@ -85,6 +91,8 @@
               "performed": true,
               "maxWeightKg": 160,
               "volumeKg": 4800,
+              "sets": 3,
+              "reps": 30,
               "outlier": true
             },
             {
@@ -92,6 +100,8 @@
               "performed": true,
               "maxWeightKg": 105,
               "volumeKg": 3150,
+              "sets": 3,
+              "reps": 30,
               "outlier": false
             }
           ],
@@ -107,6 +117,8 @@
               "performed": true,
               "maxWeightKg": 30,
               "volumeKg": 720,
+              "sets": 3,
+              "reps": 24,
               "outlier": false
             },
             {
@@ -114,6 +126,8 @@
               "performed": true,
               "maxWeightKg": 30,
               "volumeKg": 720,
+              "sets": 3,
+              "reps": 24,
               "outlier": false
             },
             {
@@ -121,6 +135,8 @@
               "performed": true,
               "maxWeightKg": 30,
               "volumeKg": 720,
+              "sets": 3,
+              "reps": 24,
               "outlier": false
             },
             {
@@ -128,6 +144,8 @@
               "performed": true,
               "maxWeightKg": 30,
               "volumeKg": 720,
+              "sets": 3,
+              "reps": 24,
               "outlier": false
             }
           ],
@@ -163,6 +181,8 @@
               "performed": true,
               "maxWeightKg": 267,
               "volumeKg": 9612,
+              "sets": 3,
+              "reps": 36,
               "outlier": false
             }
           ],
@@ -178,6 +198,8 @@
               "performed": true,
               "maxWeightKg": 36.5,
               "volumeKg": 2190,
+              "sets": 3,
+              "reps": 60,
               "outlier": false
             }
           ],
@@ -193,6 +215,8 @@
               "performed": true,
               "maxWeightKg": 36.5,
               "volumeKg": 2190,
+              "sets": 3,
+              "reps": 60,
               "outlier": false
             }
           ],

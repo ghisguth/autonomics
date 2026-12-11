@@ -192,7 +192,10 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   `UNKNOWN`, `CARDIO`, `REST` (case-insensitive; a null category stays) and the exercise `Unknown`.
 - **Cells** are keyed by activity id. A cell's weight is the largest positive `max_weight_kg` of the session's entries
   of that exercise, its volume the sum of the positive `volume_kg`; no weight but an entry is body weight (`performed`,
-  `maxWeightKg: null`), no entry is absent.
+  `maxWeightKg: null`), no entry is absent. Its `sets` and `reps` sum the entries' counts (`null` when none has one);
+  the heaviest set's own reps are not stored, so the SPA shows the average `round(reps / sets)`, never a top set.
+- **Rates**: `setsPerWeek` and `workMinutesPerWeek` (`movingS` / 60 only) divide the sessions' sums by the requested
+  range's days / 7, like `sessionsPerWeek`; a session without a value adds nothing, and none gives `null`.
 - **Outliers**, per `(routine, exercise)` over the requested range only (storing a flag would make scoped reprocessing
   non-deterministic, and over years a real progression would sit far from the all-time median): with `n >= 3` weighted
   cells, a cell is an `outlier` when `|x - median| > max(3 * MAD, 0.35 * median)`, `MAD = median(|v - median|)`. The

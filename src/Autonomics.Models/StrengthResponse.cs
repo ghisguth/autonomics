@@ -24,6 +24,12 @@ public sealed class StrengthResponse
 	/// <summary>Gets the tonnage of all sessions in kilograms (1 decimal), summed unrounded; <see langword="null"/> when no session has a positive volume.</summary>
 	public decimal? TotalTonnageKg { get; init; }
 
+	/// <summary>Gets the sets per week over the requested range (1 decimal); <see langword="null"/> when no session has a set count.</summary>
+	public decimal? SetsPerWeek { get; init; }
+
+	/// <summary>Gets the work minutes (moving time) per week over the requested range (1 decimal); <see langword="null"/> when no session has moving time.</summary>
+	public decimal? WorkMinutesPerWeek { get; init; }
+
 	/// <summary>Gets the routines sorted ordinally by name.</summary>
 	public required IReadOnlyList<StrengthRoutineDto> Routines { get; init; }
 }

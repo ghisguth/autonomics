@@ -20,7 +20,7 @@ export function session(overrides: Partial<StrengthSessionDto> = {}): StrengthSe
 
 /** An invented cell: performed with a weight, not an outlier. */
 export function cell(activityId: number, overrides: Partial<StrengthCellDto> = {}): StrengthCellDto {
-	return { activityId, performed: true, maxWeightKg: 40, volumeKg: 480, outlier: false, ...overrides };
+	return { activityId, performed: true, sets: 3, reps: 30, maxWeightKg: 40, volumeKg: 480, outlier: false, ...overrides };
 }
 
 /** An exercise whose delta is whatever a test gives it. */
@@ -64,5 +64,7 @@ export const strength: StrengthResponse = {
 	spanDays: 8,
 	sessionsPerWeek: 3.5,
 	totalTonnageKg: 20_842.1,
+	setsPerWeek: 4.2,
+	workMinutesPerWeek: 38.5,
 	routines: [routine(), secondRoutine()],
 };
