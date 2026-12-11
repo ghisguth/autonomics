@@ -901,13 +901,19 @@ tasks:
   title: 'End-to-end suite: read-only and mutating with cleanup; every suite in check-batch'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M3.2]
   notes: 'F-302. capture -> mutate -> verify -> restore contract (csharp-testing skill). [2026-12-10 blocked] Brief decisions:
     D1 skip settings round-trip when never saved (rec) vs restore saves defaults; D2 reprocess one fixed past week and
     check read models unchanged (rec yes); D3 no local-only mutations HTTP cannot undo (rec); D4 check.py enforces the
-    e2e summary (rec) [2026-12-10 ready] user answered 2026-12-10: D1 yes, D2 local-only twice-equal, D3 no, D4 yes'
+    e2e summary (rec) [2026-12-10 ready] user answered 2026-12-10: D1 yes, D2 local-only twice-equal, D3 no, D4 yes [2026-12-10
+    forced] beside M1.45 despite src/Autonomics/ClientApp/src/api/wireContract.json (implicitly shared), src/Autonomics/ClientApp/src/api/types.ts
+    (implicitly shared): end-to-end tests, tools/check.py check_deploy, skaffold-verify local profile and DEPLOY.md (M3.4)
+    vs body trend analytics, body DTO/store, body SPA and wire contract (M1.45): disjoint Touch lists; user''s standing
+    word 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T17:58-08:00
+  brief: docs/features/briefs/M3.4.md
 - id: M3.5
   milestone: M3
   title: OTEL sync metrics, Grafana dashboard and alerts
