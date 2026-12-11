@@ -7,13 +7,12 @@ import { routes } from "./routes";
 import { ExportMenu } from "./ExportMenu";
 import { FitIndexUpload } from "./FitIndexUpload";
 import { ReauthBanner } from "./ReauthBanner";
-import { ServiceInfo } from "./ServiceInfo";
 import { StatusBar } from "./StatusBar";
 import { SyncNowButton } from "./SyncNowButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEdgeFade } from "./useEdgeFade";
 
-/** The frame around every page: a sticky header (name and nav tabs), the page, and the service footer. */
+/** The frame around every page: a sticky header (name and nav tabs) and the page. */
 export function AppShell() {
 	const { pathname, search } = useLocation();
 	const carried = rangeSearch(search);
@@ -63,11 +62,6 @@ export function AppShell() {
 			<main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
 				<Outlet />
 			</main>
-			<footer className="border-hairline border-t px-4 py-3">
-				<div className="mx-auto max-w-6xl">
-					<ServiceInfo />
-				</div>
-			</footer>
 		</div>
 	);
 }

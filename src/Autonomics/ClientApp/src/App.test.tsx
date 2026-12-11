@@ -46,14 +46,25 @@ describe("App", () => {
 	});
 	afterEach(() => vi.restoreAllMocks());
 
-	it("shows the service info fetched from the base path in the footer", async () => {
+	it("shows the System status card on Settings, fetched from the base path", async () => {
+		const answer = vi.mocked(fetch).getMockImplementation()!;
+		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/settings" ? new Response("{}", { status: 503 }) : answer(input, init)));
+		renderAt("/autonomics/settings");
+
+		const card = await screen.findByRole("region", { name: "System status" });
+		expect(await within(card).findByText("1.0.0+test")).toBeInTheDocument();
+		expect(within(card).getByText("reachable")).toBeInTheDocument();
+		expect(within(card).getByText("not configured")).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
+	});
+
+	it("shows no service info on the dashboard and no footer", async () => {
 		renderAt("/autonomics/");
 
-		const footer = screen.getByRole("contentinfo");
-		expect(await within(footer).findByText("1.0.0+test")).toBeInTheDocument();
-		expect(within(footer).getByText("reachable")).toBeInTheDocument();
-		expect(within(footer).getByText("not configured")).toBeInTheDocument();
-		expect(fetch).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
+		await screen.findByText("No sync yet");
+		expect(screen.queryByRole("region", { name: "System status" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+		expect(fetch).not.toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
 	});
 
 	it("shows the sync status and the shell controls in the header", async () => {
@@ -80,10 +91,10 @@ describe("App", () => {
 		expect(screen.getByRole("button", { name: "Sync now" })).toBeDisabled();
 	});
 
-	it("says when the API is unreachable", async () => {
+	it("says when the API is unreachable, on Settings", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 503 }));
 
-		renderAt("/autonomics/");
+		renderAt("/autonomics/settings");
 
 		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
 	});

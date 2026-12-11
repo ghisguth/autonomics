@@ -40,6 +40,12 @@ describe("AppShell", () => {
 		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
 	});
 
+	it("has no footer on any page", () => {
+		renderWithProviders(<AppShell />, "/runs");
+
+		expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+	});
+
 	describe("nav scroll cue", () => {
 		const layout = (scrollLeft: number) => {
 			vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(545);

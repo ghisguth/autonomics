@@ -246,6 +246,30 @@ describe("SettingsPage", () => {
 		expect(await screen.findByText("Settings unavailable: No database is configured.")).toBeInTheDocument();
 	});
 
+	it("shows the System status card below the settings, and while the settings are loading or failed", async () => {
+		await open();
+		const card = screen.getByRole("region", { name: "System status" });
+		expect(card.compareDocumentPosition(screen.getByRole("region", { name: "Apply to activities" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+	});
+
+	it("shows the System status card when the settings cannot be read", async () => {
+		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }));
+
+		renderWithProviders(<SettingsPage />, "/settings");
+
+		expect(await screen.findByText("Settings unavailable: No database is configured.")).toBeInTheDocument();
+		expect(screen.getByRole("region", { name: "System status" })).toBeInTheDocument();
+	});
+
+	it("shows the System status card while the settings load", () => {
+		vi.mocked(fetch).mockImplementation(() => new Promise<Response>(() => undefined));
+
+		renderWithProviders(<SettingsPage />, "/settings");
+
+		expect(screen.getByText("Loading the settings…")).toBeInTheDocument();
+		expect(screen.getByRole("region", { name: "System status" })).toBeInTheDocument();
+	});
+
 	it("lists the zone profile history on the page", async () => {
 		await open();
 

@@ -8,6 +8,7 @@ import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
 import { ReprocessSection } from "./ReprocessSection";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
+import { ServiceInfo } from "../shell/ServiceInfo";
 import { SettingsFormView } from "./SettingsFormView";
 
 /** `/settings`: loads the settings, keeps the draft, and saves throttle and targets with one PUT. */
@@ -46,6 +47,7 @@ export function SettingsPage() {
 			<section className="flex flex-col gap-6">
 				{heading}
 				<p className="text-muted text-sm">Loading the settings…</p>
+				<ServiceInfo />
 			</section>
 		);
 	}
@@ -57,6 +59,7 @@ export function SettingsPage() {
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Settings unavailable: {describeError(settings.error)}
 				</p>
+				<ServiceInfo />
 			</section>
 		);
 	}
@@ -106,6 +109,7 @@ export function SettingsPage() {
 			/>
 			<HrZonesSection />
 			<ReprocessSection />
+			<ServiceInfo />
 		</section>
 	);
 }

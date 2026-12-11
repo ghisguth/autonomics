@@ -13,12 +13,15 @@ function DependencyValue({ status }: { status: DependencyStatus }) {
 	return <span className={tone}>{dependencyLabel[status]}</span>;
 }
 
-/** Footer service info: the version, environment and dependency state from `GET /api/status`. */
+/** The read-only System status card on Settings: the version, environment and dependency state from `GET /api/status`. */
 export function ServiceInfo() {
 	const { data: status, error } = useQuery(statusQuery());
 
 	return (
-		<section aria-label="Service status" className="text-muted text-xs">
+		<section aria-labelledby="system-status-heading" className="border-hairline bg-surface text-muted flex flex-col gap-3 rounded-lg border p-4 text-sm">
+			<h2 id="system-status-heading" className="text-primary text-lg font-semibold">
+				System status
+			</h2>
 			{error && <p className="text-bad">API unreachable: {error.message}</p>}
 			{!error && !status && <p>Loading…</p>}
 			{status && (
