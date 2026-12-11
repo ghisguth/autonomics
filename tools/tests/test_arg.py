@@ -1688,6 +1688,54 @@ class SpaLanesTest(LanesCase):
         self.visual.assert_not_called()
 
 
+class RelaneTest(LanesCase):
+    def test_a_workflow_file_added_and_removed_in_the_lane_lands(self):
+        # M3.23: one commit added its report, a later one removed it; the net diff carries no workflow file.
+        self.started()
+        self.lane_commit("M0.2", "docs/features/reports/M0.2.md", "# M0.2\n")
+        sh(self.lane("M0.2"), "rm", "-q", "docs/features/reports/M0.2.md")
+        sh(self.lane("M0.2"), "commit", "-q", "-m", "docs: the report is written in main")
+        self.stamped("M0.2")
+        code, out, err = self.land("M0.2")
+        self.assertEqual(code, 0, out + err)
+
+    def test_relane_keeps_the_old_branch_and_starts_fresh_from_main(self):
+        self.started()
+        old_head = self.stamped("M0.2", "src/a/one.cs", "class One { int A; }\n")
+        self.write("src/a/one.cs", "class One { int B; }\n")
+        main_head = self.commit("tools: conflicting work", "src/a/one.cs")
+        self.assertIn("relane M0.2", self.refused("land", "M0.2"))
+        out = self.ok("relane", "M0.2", "--why", "rebase conflict on src/a/one.cs")
+        self.assertEqual(sh(self.repo, "rev-parse", "lane-old/M0.2-1").strip(), old_head)
+        self.assertIn(old_head[:7], out)
+        lane = self.lane("M0.2")
+        self.assertEqual(sh(lane, "rev-parse", "HEAD").strip(), self.head())
+        self.assertEqual(sh(lane, "rev-parse", "--abbrev-ref", "HEAD").strip(), "lane/M0.2")
+        self.assertEqual(check.read_arg(lane, "base"), self.head())
+        self.assertIsNone(check.read_arg(lane, "falsifier-go"))
+        self.assertEqual(sh(self.repo, "log", "-1", "--format=%s").strip(), "task(M0.2): relaned")
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD~1").strip(), main_head)
+        task = self.row("M0.2")
+        self.assertEqual(task["status"], "in-progress")
+        self.assertIn("lane-old/M0.2-1", task["notes"])
+        self.assertIn("relaned", self.lanes_log("M0.2"))
+        fresh = sh(lane, "rev-parse", "HEAD").strip()
+        self.ok("relane", "M0.2", "--why", "again")
+        self.assertEqual(sh(self.repo, "rev-parse", "lane-old/M0.2-2").strip(), fresh)
+
+    def test_relane_refuses_blocked_ready_landed_dirty_and_blank(self):
+        self.started()
+        self.assertIn("--why is blank", self.refused("relane", "M0.2", "--why", " "))
+        self.assertIn("not in-progress", self.refused("relane", "M0.3", "--why", "x"))
+        self.write(os.path.join(self.lane("M0.5"), "src/b/x.cs"), "class X {}\n")
+        self.assertIn("uncommitted", self.refused("relane", "M0.5", "--why", "x"))
+        self.ok("block", "M0.5", "--why", "a question")
+        self.assertIn("unblock it first", self.refused("relane", "M0.5", "--why", "x"))
+        self.stamped("M0.2")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        self.assertIn("has landed", self.refused("relane", "M0.2", "--why", "x"))
+
+
 class LaneSettleTest(LanesCase):
     def ended(self):
         """M0.2 landed, check-task green on main, report written; returns the landed head."""

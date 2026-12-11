@@ -28,6 +28,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
   land ID[,ID]                make land (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
                               fast-forward main and hold the landing until end-task
+  relane ID[,ID] --why TEXT   a refused, unlanded in-progress unit gets a fresh lane at main's HEAD; the old branch
+                              is kept as lane-old/<ID>-<n> to cherry-pick from (never deleted)
   cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
   batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
   batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone)
@@ -84,7 +86,7 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
           "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "milestone-add",
-          "save-brief", "depends", "land", "cap")
+          "save-brief", "depends", "land", "cap", "relane")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -1479,10 +1481,9 @@ def land_problems(repo, tasks, lane):
         stamp = check.marker_problem(lane, "falsifier-go", "falsifier round, then tools/check.py stamp --task %s "
                                      "in the lane" % ids)
         problems += [stamp] if stamp else []
-    inert = [p for p in check.git(lane, "log", "--format=", "--name-only", "%s..HEAD" % base).stdout.split()
-             if check.is_inert(p)]
-    problems += ["the lane commits workflow files (they are written in main): %s" % ", ".join(sorted(set(inert))[:5])
-                 ] if inert else []
+    inert = [p for p in check.git(lane, "diff", "--name-only", base, "HEAD").stdout.split() if check.is_inert(p)]
+    problems += ["the lane commits workflow files (they are written in main): %s; tools/arg.py relane %s --why '...' "
+                 "restarts it without them" % (", ".join(sorted(set(inert))[:5]), ids)] if inert else []
     return problems
 
 
@@ -1595,6 +1596,51 @@ def cmd_land(repo, args):
             lanes_log(repo, unit, "NEW ROUND: %s" % reason)
             raise NewRoundError(reason)
     fast_forward(repo, lane, ids, tier, base)
+    return 0
+
+
+def relane_problems(repo, reg, ids):
+    """Every reason a unit cannot get a fresh lane: lanes on, the unit in progress, not landed, a clean old lane."""
+    unit = ",".join(ids)
+    problems = [] if lanes_on(reg) else ["caps.lanes is 1: there are no lanes"]
+    for task in [task_of(reg, i) for i in ids]:
+        if task.get("status") == "blocked":
+            problems.append("%s is blocked: unblock it first (that passes the lane cap)" % task["id"])
+        elif task.get("status") != "in-progress":
+            problems.append("%s is %s, not in-progress" % (task["id"], task.get("status")))
+    if unit not in in_progress_units(reg) and not problems:
+        problems.append("%s is not an in-progress unit (a fix group is relaned whole)" % unit)
+    if landing_unit(repo) == ids[0]:
+        problems.append("%s has landed: a red make check-task is fixed on main" % unit)
+    lane = lane_dir(repo, ids[0])
+    if not branch_exists(repo, LANE_BRANCH % ids[0]):
+        problems.append("%s has no %s to restart" % (unit, LANE_BRANCH % ids[0]))
+    elif os.path.isdir(lane) and check.dirty_paths(lane):
+        problems.append("the lane has uncommitted work: %s" % ", ".join(check.dirty_paths(lane)[:5]))
+    return problems
+
+
+def cmd_relane(repo, args):
+    """arg.py relane ID[,ID] --why TEXT, under the registry lock: keep lane/<ID> as lane-old/<ID>-<n>, make a fresh lane
+    at main's HEAD (new BASE, no stamp), note it on the task (DECISIONS.md #34)."""
+    ids, why = check.split_ids(args.id), args.why.strip()
+    reg = load(repo)
+    problems = relane_problems(repo, reg, ids) + ([] if why else ["--why is blank"])
+    if problems:
+        raise RefusedError("cannot relane %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    unit, branch = ids[0], LANE_BRANCH % ids[0]
+    taken = check.git(repo, "for-each-ref", "--format=%(refname)", "refs/heads/lane-old/").stdout.split()
+    n = 1 + sum(1 for ref in taken if re.fullmatch(r"refs/heads/lane-old/%s-\d+" % re.escape(unit), ref))
+    old = "lane-old/%s-%d" % (unit, n)
+    remove_lane(repo, unit)
+    check.git(repo, "branch", "-m", branch, old)
+    lanes_log(repo, unit, "relaned: %s kept as %s (%s)" % (branch, old, why))
+    for task_id in ids:
+        update_task(repo, task_id, lambda _reg, task: append_note(task, "relane", "%s kept as %s; %s" %
+                                                                  (branch, old, why)), "relaned")
+    start_lane(repo, ids, args.id)
+    commits = check.git(repo, "log", "--oneline", "--reverse", "HEAD.." + old).stdout
+    sys.stdout.write("kept %s; its commits not on main (cherry-pick what still applies):\n%s" % (old, commits))
     return 0
 
 
@@ -2138,6 +2184,9 @@ def build_parser():
     sub.add_parser("status-short").set_defaults(short=True)
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    relane = sub.add_parser("relane", help="a fresh lane at main's HEAD for a refused unit; the old branch is kept")
+    relane.add_argument("id")
+    relane.add_argument("--why", required=True)
     sub.choices["start"].add_argument("--force", metavar="REASON",
                                       help="on the user's word: start in a lane despite a Scope clash with a unit in "
                                            "progress; the reason is printed, noted on the task and logged")
@@ -2213,7 +2262,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
             "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
-            "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap}
+            "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
+            "relane": cmd_relane}
 
 
 def main(argv=None):
