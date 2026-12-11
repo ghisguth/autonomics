@@ -3098,7 +3098,7 @@ tasks:
   title: 'UX polish: Settings section headers, collapsed run rules, sticky save bar'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: settings/*. (1) All sections use the same in-card
@@ -3113,3 +3113,7 @@ tasks:
   startedAt: 2026-12-11T01:05-08:00
   brief: docs/features/briefs/M4.29.md
   rejections: {tests: 1}
+  doneAt: 2026-12-11T01:25-08:00
+  report: docs/features/reports/M4.29.md
+  commits: [e67fa653, 44da5ec6, b955984e, 3754c3d4, 5c439c7f, 655c6913]
+  falsifierGoSha: 655c6913
