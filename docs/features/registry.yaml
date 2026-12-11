@@ -3337,7 +3337,11 @@ tasks:
     no ad-hoc kubectl); this deployment''s values live in that file. The prod guard (deploy.sh refuses when context and
     prod mode disagree, M3.11) keeps working on the configured context. Docs name the variables, not the hosts. Verify
     by a local deploy (make check-batch) and a dry run of the prod render (skaffold render or kubectl diff), never a prod
-    apply without the user.'
+    apply without the user. [2026-12-11 note] External review 2026-12-11, checked by the architect. The brief decides
+    between a gitignored site file with a committed neutral example (a public export needs no edit) and a committed site
+    file (lane and scratch worktrees see it without copying); if gitignored, worktree creation and check-batch must still
+    find it, as check.py does for resources/redact.json (this tree''s, else the main worktree''s). tools/tests/test_manifests.py
+    asserts production and rancher-desktop directly (M3.11): those tests read the site settings too.'
 - id: M5.5
   milestone: M5
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
