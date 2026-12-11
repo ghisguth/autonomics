@@ -17,7 +17,7 @@ git worktree list | grep lanes
 | Task | State | What the next orchestrator does |
 | :-- | :-- | :-- |
 | M1.52, M3.14–M3.17 | done | nothing |
-| M1.53 (evidence) | landed on main; `make check-task` was running, log `docs/features/runs/M1.53/check-task.log` | see below |
+| M1.53 (evidence) | **done** (6faa162b, make check-task GREEN) | nothing |
 | M4.20 (T2, charts/tables) | brief committed; **blocked** on 3 user decisions | ask the user (below) |
 | M4.21 (T2, shell) | brief committed; **started**: lane `/tmp/autonomics/Autonomics/lanes/M4.21`, BASE 90efed02 | spawn its implementer |
 | M4.22 (T2) | an arg-brief writer was running; `docs/features/briefs/M4.22.md` may exist uncommitted | use it as is if present |
@@ -26,10 +26,7 @@ git worktree list | grep lanes
 The `lane/M2.11` worktree belongs to M2.11's live week (blocked). Leave it alone.
 
 ### M1.53
-If the log ends `check: GREEN`, do the following, then `make end-task ID=M1.53`:
-- In `docs/features/reports/M1.53.md` (modified, not committed), set the `make check-task` line to GREEN.
-- Make sure the report contains the current HEAD sha, because `make end-task` refuses without it.
-If the log is red or unfinished, rerun `make check-task >docs/features/runs/M1.53/check-task.log 2>&1` in the background.
+Done after this file was first written: make check-task GREEN, make end-task 6faa162b.
 
 ### M4.20: the user's open questions (each with a recommendation in the brief's Decisions section)
 1. Header value on charts with 2 or more series. A: the first non-dashed series, with its label (recommended).
