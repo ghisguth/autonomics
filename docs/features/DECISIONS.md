@@ -87,6 +87,21 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
     below the units in progress is refused. OMP may run lanes too (`.omp/config.yml`). The B002 pilot rule of #27 is
     no longer a precondition for lanes in B001.
 
+## Shared-file override (2026-12-10, arg-process)
+30. **`--shared-ok`: the user may lift a clash made only of implicitly shared files** (user, 2026-12-10, during
+    B002). Cool-down exception: the rule was actively blocking work. `scope_clash` counts every implicitly shared file
+    (`check.SHARED_FILES`) that EITHER unit names as a hard clash, so M1.43 (wire contract) refused M3.10 (restore
+    scripts and the `Makefile` recipe) and ten other ready tasks, with disjoint files and two lanes idle.
+    `tools/arg.py start <ID> --shared-ok '<reason>'` starts a unit when every clash with each unit in progress comes
+    from a shared file only one side names. Still refused: a path both Scopes name (shared or not), a manifest, a
+    dependency, the cap, a blank reason, the flag at `caps.lanes` 1, and the flag when there is nothing to override (so
+    a recorded override is never false). The reason is printed, appended as a `[date shared-ok]` note on the task in
+    its `task(<ID>): started` commit, and logged to `runs/<ID>/lanes.log`. `make land` is unchanged: the second unit
+    to land gets a `NEW ROUND` when main brought in a shared file, and a rebase conflict still exits 1. `make order`
+    and `make next` keep planning conservatively. No `make start-task SHARED_OK=` pass-through yet: the `Makefile` is
+    itself shared and was in use by a lane; add it when no lane holds it. Rule retired: "an implicitly shared file
+    always runs alone". Now impossible: an override that leaves no record, or one that lifts a real path overlap.
+
 ## Analyzer suppressions and brief amendments (2026-12-09, arg-process)
 28. **Mechanical ban on new C# analyzer suppressions (`cs-suppressions`), plus mid-batch brief amendments** (user,
     2026-12-09). M2.3, M2.5 and M2.6 each extended a `CA1034 = none` section in `.editorconfig` (M2.5 and M2.6 only
