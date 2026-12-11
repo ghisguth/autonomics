@@ -56,7 +56,7 @@ batches:
   status: open
   base: 09a0c0f3517bea6eff7b3516848a29b8b44853cd
   tasks: [M2.22, M2.23, M2.11, M3.10, M1.43, M1.44, M1.45, M3.11, M3.12, M1.51, M1.35, M1.36, M3.2, M3.3, M3.4, M3.6,
-    M3.7, M3.8, M3.9, M3.1, M4.18]
+    M3.7, M3.8, M3.9, M3.1, M4.18, M4.19]
   openedAt: 2026-12-10T14:33-08:00
 tasks:
 - id: M0.1
@@ -2591,4 +2591,22 @@ tasks:
     never counted them. Add a check (end-task, or check_report at end-task) that counts NO-GO verdict lines in the newest-to-oldest
     rounds and refuses when they exceed rejections.work + rejections.tests, naming the missing reject command. A NEW ROUND
     from make land is not a NO-GO. Red tests in tools/tests. Do not rewrite B001''s history.'
+  batch: B002
+- id: M4.19
+  milestone: M4
+  title: 'start-task SHARED_OK override: start a lane despite a clash that comes only from implicitly shared files'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'User, 2026-12-10, during B002: the implicitly-shared-file rule (tools/arg.py scope_clash, check.SHARED_FILES)
+    makes any unit naming Makefile, AGENTS.md, Directory.Packages.props, Autonomics.slnx, wireContract.json or api/types.ts
+    clash with every other unit in progress, even with disjoint files. It blocked M3.10 (restore scripts + Makefile db-restore
+    recipe) beside M1.43 (wellness targets + wire contract), and left two lanes idle with ten ready tasks. arg-process
+    exception: a rule actively blocking work. Add an explicit override: make start-task ID=<ID> SHARED_OK=<reason> (tools/arg.py
+    start --shared-ok <reason>) lets the unit start when every hard clash is an implicitly-shared-file clash; a real path
+    overlap, a dependency not done, a manifest in Scope, a lane cap stay refused. The reason is recorded (registry note
+    on the task and runs/<ID>/lanes.log) and printed. make land keeps its guards (restamp NEW ROUND when main brought
+    in a shared file, rebase conflict exit 1). Red tests in tools/tests/test_arg.py. Docs: docs/features/README.md section
+    3, the arg-orchestrate skill line on refusals.'
   batch: B002
