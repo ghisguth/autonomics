@@ -2511,7 +2511,7 @@ tasks:
     and fail-fast; a live restore stops the app first'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External code review 2026-12-10, verified by the architect. (1) deploy/scripts/pg-restore.sh:46 prints the TOC
     count through ''pg_restore --list | grep -c || true'', so a corrupt or truncated dump reads 0 entries and the script
@@ -2531,6 +2531,10 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T16:29-08:00
   brief: docs/features/briefs/M3.10.md
+  doneAt: 2026-12-10T16:46-08:00
+  report: docs/features/reports/M3.10.md
+  commits: [12b18524, 603b9c26, a5c7f751, f7c83c99, c0c28c63, 40bcd237, 313c0e05, cbebaecd, 02ce3bba]
+  falsifierGoSha: 02ce3bba
 - id: M3.11
   milestone: M3
   title: deploy.sh and e2e.sh take production mode from the kube context, and refuse when the context and the prod argument
