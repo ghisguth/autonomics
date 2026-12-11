@@ -2274,7 +2274,7 @@ tasks:
     baseline band'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.43, M1.38, M1.39]
   notes: 'Architect, UX review 2026-12-10 (user Q6-Q8 with Garmin Connect screenshots: HRV Status with grey baseline band
     and green/orange/red points, Acute Training Load line on a green optimal band, Training Status strip). Using M1.43''s
@@ -2291,6 +2291,10 @@ tasks:
   startedAt: 2026-12-10T16:35-08:00
   brief: docs/features/briefs/M1.44.md
   rejections: {work: 2}
+  doneAt: 2026-12-10T17:44-08:00
+  report: docs/features/reports/M1.44.md
+  commits: [0a139e77, 184040bc, 79836cfd, 15ba9fa5, 8dd9035d, 17108c64]
+  falsifierGoSha: 17108c64
 - id: M4.14
   milestone: M4
   title: 'Activities read model and export section: every activity (run, strength, swim, other) with its detail, added
