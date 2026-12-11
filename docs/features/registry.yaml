@@ -3011,7 +3011,7 @@ tasks:
   title: 'UX polish: Body scale mass chart and sparse tape view'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: body/*. (1) Scale: the Mass stacked bar from
@@ -3021,7 +3021,8 @@ tasks:
     two-point charts, with a ''Show charts'' toggle; 3 or more readings show the charts. (3) Tape table headers short
     (Biceps L/R, Thigh L/R, Calf L/R) so the desktop table does not clip. [2026-12-10 blocked] User decision needed before
     the brief: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar [2026-12-10 ready] Not answered:
-    unblocked only so it can join B003 at the user word; re-blocked at once on the same question'
+    unblocked only so it can join B003 at the user word; re-blocked at once on the same question [2026-12-10 blocked]
+    User decision needed: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar'
   batch: B003
 - id: M4.28
   milestone: M4
