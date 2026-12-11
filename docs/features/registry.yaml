@@ -3310,3 +3310,21 @@ tasks:
     docs/infra/DOCKER.md. Proof: a script that brings the stack up with the mock profile, waits for readyz, runs one sync
     against MockGarmin and tears down; run once in the report (not in check-batch). k3s stays the production path; nothing
     under deploy/ changes.'
+- id: M5.4
+  milestone: M5
+  title: 'Homelab names in one place: registry host, ingress hosts and kube contexts become per-site settings with neutral
+    defaults'
+  tier: T2
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
+    future clean public export closer). Architect scan of tracked files the same day. Found: autonomics.example as image registry
+    in 15 tracked files (deploy/manifests/autonomics/*.yaml, skaffold), autonomics.example/autonomics.example ingress hosts (ingressroute-prod.yaml:11),
+    production in 20 files (Makefile, deploy scripts, docs), rancher-desktop in 15. Do: one site file (e.g. deploy/site.env
+    or Make variables with defaults) that names the registry, the ingress hosts and the prod and local kube contexts;
+    manifests and skaffold take them from it (kustomize overlay or skaffold profiles, following the k8s-declarative skill,
+    no ad-hoc kubectl); this deployment''s values live in that file. The prod guard (deploy.sh refuses when context and
+    prod mode disagree, M3.11) keeps working on the configured context. Docs name the variables, not the hosts. Verify
+    by a local deploy (make check-batch) and a dry run of the prod render (skaffold render or kubectl diff), never a prod
+    apply without the user.'
