@@ -734,6 +734,33 @@ class VisualBaselinesTest(CtxCase):
         found = check.check_visual_baselines(self.ctx())
         self.assertEqual((names(found), names(found, "INFO")), ([], ["visual-baselines"]))
 
+    def test_a_png_named_outside_the_section_does_not_count(self):  # passes-at-base: the section scope already exists
+        self.write(self.PNG, "png")
+        self.write("docs/features/reports/M1.4.md", "# M1.4 — GO\n\n## Proof\nruns-mobile-light.png\n\n"
+                   "## Visual baselines\n- `other-desktop-light.png`: nav\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
+
+    def test_a_suffix_name_does_not_match(self):  # passes-at-base: the / boundary already exists
+        self.write(self.PNG, "png")
+        self.report("\n## Visual baselines\n- `light.png`: nav wraps\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
+
+    def test_a_png_named_only_in_a_reason_does_not_count(self):
+        self.write(self.PNG, "png")
+        self.report("\n## Visual baselines\n- `other-desktop-light.png`: same fix as runs-mobile-light.png\n")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
+
+    def test_main_reads_only_the_landing_units_report(self):
+        self.write(self.PNG, "png")
+        self.write("docs/features/reports/M1.4.md", "# M1.4\n\n## Visual baselines\n- `runs-mobile-light.png`: x\n")
+        self.write("docs/features/reports/M1.5.md", "# M1.5\n\n## Proof\nx\n")
+        check.write_arg(self.repo, "landing", "M1.5")
+        found = check.check_visual_baselines(self.ctx())
+        self.assertIn(self.PNG, [f[2] for f in found if f[1] == "FAIL"])
+
     def test_a_deleted_baseline_counts_as_changed(self):
         self.write(self.PNG, "png")
         base = self.commit("tests: baseline")

@@ -1694,9 +1694,11 @@ def check_visual(repo, base, always=False):
 
 
 def listed_baselines(report_text):
-    """The PNG names the '## Visual baselines' section of a report lists."""
+    """The PNG names the '## Visual baselines' section of a report lists: the first PNG of each line; one named only in
+    a line's reason text does not count."""
     found = VISUAL_SECTION.search(report_text)
-    return PNG_NAME.findall(found.group(1)) if found else []
+    lines = found.group(1).splitlines() if found else []
+    return [m.group(0) for m in (PNG_NAME.search(line) for line in lines) if m]
 
 
 def baseline_findings(repo, base, reports):
@@ -1712,10 +1714,14 @@ def baseline_findings(repo, base, reports):
 
 
 def started_task_ids(repo):
-    """The task this tree works on: the lane branch's id, else every in-progress task of the registry."""
+    """The task this tree works on: the lane branch's id, else the unit main is landing, else every in-progress task
+    of the registry."""
     branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip()
     if re.fullmatch(r"lane/" + TASK_ID, branch):
         return [branch[len("lane/"):]]
+    landing = read_arg(repo, "landing")
+    if landing:
+        return split_ids(landing)
     registry = load_registry(repo) or {}
     return [t.get("id") for t in registry.get("tasks") or [] if t.get("status") == "in-progress"]
 
