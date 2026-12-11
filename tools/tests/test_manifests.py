@@ -3,8 +3,10 @@ import glob
 import json
 import os
 import re
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 import yaml
@@ -541,6 +543,7 @@ class DbRestoreScriptTests(unittest.TestCase):
             'case "$*" in\n'
             '*" get jobs "*) printf %s "${FIXTURE_JOBS:-}";;\n'
             '*" get pods "*) printf %s "${PODS_LEFT:-}";;\n'
+            '*" get cronjob "*) printf %s "${CRON_SUSPENDED:-false}";;\n'
             '*" run "*) exit "${RUN_RC:-0}";;\n'
             '*sha256sum*) printf "%s  /backups/x\\n" "${FIXTURE_SHA:-}";;\n'
             '*"wait --for=condition=ready"*) exit "${WAIT_RC:-0}";;\n'
@@ -648,6 +651,69 @@ class DbRestoreScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(any("exec -i" in call for call in calls), calls)
         self.assertTrue(any("scale" in call and "--replicas=1" in call for call in calls), calls)
+
+    @staticmethod
+    def _patches(calls):
+        return [(i, call) for i, call in enumerate(calls) if " patch cronjob" in call and "postgres-backup" in call]
+
+    def test_restore_suspends_the_backup_cronjob_before_any_restore_call_and_resumes_it_last(self):
+        result, calls = self._run(dump="x.dump")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        patches = self._patches(calls)
+        self.assertEqual(['"suspend":true' in call for _, call in patches], [True, False], calls)
+        self.assertIn("-n autonomics-storage", patches[0][1])
+        self.assertLess(patches[0][0], self._index(calls, " run "))
+        self.assertLess(patches[0][0], self._index(calls, " get jobs"))
+        self.assertGreater(patches[1][0], self._index(calls, "exec -i"))
+        self.assertEqual(patches[1][0], len(calls) - 1, calls)
+
+    # passes-at-base: the guard for the unchanged listing
+    def test_listing_never_touches_the_backup_cronjob(self):
+        _, calls = self._run()
+        self.assertEqual(self._patches(calls), [])
+
+    def test_the_cronjob_is_resumed_after_a_failing_restore(self):
+        result, calls = self._run(dump="x.dump", EXEC_RC="1")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        patches = self._patches(calls)
+        self.assertEqual(['"suspend":true' in call for _, call in patches], [True, False], calls)
+        self.assertGreater(patches[1][0], self._index(calls, "exec -i"))
+
+    def test_the_cronjob_is_resumed_after_a_refusal_that_follows_the_suspend(self):
+        result, calls = self._run(dump="x.dump", FIXTURE_JOBS="postgres-backup-29123 1\n")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(['"suspend":true' in call for _, call in self._patches(calls)], [True, False], calls)
+        self.assertFalse(any(" run " in call for call in calls), calls)
+
+    # passes-at-base: the guard against the resume undoing a suspend the operator made
+    def test_a_cronjob_that_was_already_suspended_stays_suspended(self):
+        for extra in ({}, {"EXEC_RC": "1"}):
+            with self.subTest(extra):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                _, calls = self._run(dump="x.dump", CRON_SUSPENDED="true", **extra)
+                self.assertFalse(any('"suspend":false' in call for _, call in self._patches(calls)), calls)
+
+    def test_an_interrupt_resumes_the_cronjob(self):
+        hang = os.path.join(self.bin, "kubectl")
+        with open(hang, "a", encoding="utf-8") as handle:
+            handle.write('case "$*" in *" exec -i "*) sleep 30;; esac\n')
+        env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_") and key != "FROM"}
+        env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], LOCK_ROOT=os.path.join(self.tmp.name, "locks"),
+                   DUMP="x.dump", TARGET_DB="autonomics-restore-check", ALLOW_LIVE_RESTORE="0",
+                   RESTORE_OVERRIDES="{}")
+        with subprocess.Popen(["bash", self.SCRIPT, "ctx"], env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, start_new_session=True) as proc:
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                if os.path.exists(self.calls) and "exec -i" in open(self.calls, encoding="utf-8").read():
+                    break
+                time.sleep(0.1)
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=30)
+        with open(self.calls, encoding="utf-8") as handle:
+            calls = handle.read().splitlines()
+        self.assertEqual(['"suspend":true' in call for _, call in self._patches(calls)], [True, False], calls)
 
     def test_make_db_restore_is_one_call_to_the_script(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:

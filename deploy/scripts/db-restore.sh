@@ -3,7 +3,9 @@
 # FROM=<local .dump> (the off-host copy of BACKUP-RESTORE.md, with its SHA256SUMS beside it) is staged into the pod instead.
 # Usage: DUMP=<file> | FROM=<local file> TARGET_DB=<db> ALLOW_LIVE_RESTORE=<0|1> RESTORE_OVERRIDES=<json> db-restore.sh <kube-context>
 # A restore holds the prod lock, refuses while a backup Job runs and stops at the first failing step. A live restore
-# (ALLOW_LIVE_RESTORE=1 into autonomics or autonomics-blobs) stops the app meanwhile and always starts it again.
+# (ALLOW_LIVE_RESTORE=1 into autonomics or autonomics-blobs) stops the app meanwhile and always starts it again. The
+# nightly backup CronJob is suspended for the whole restore (a runtime patch, manifests unchanged) and resumed on every
+# exit path, unless it was already suspended before.
 set -euo pipefail
 
 usage="usage: db-restore.sh <kube-context> (env DUMP TARGET_DB ALLOW_LIVE_RESTORE RESTORE_OVERRIDES)"
@@ -49,6 +51,7 @@ k() { kubectl --context="${ctx}" "$@"; }
 pod="aut-pg-restore-$$"
 scaled=0
 staged=0
+suspended=0
 status=0
 
 cleanup() {
@@ -65,16 +68,26 @@ cleanup() {
 			echo "WARNING: could not remove /backups/${stage} on the host; delete it by hand." >&2
 	fi
 	k -n autonomics-storage delete pod "${pod}" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+	if [ "${suspended}" = 1 ] && ! k -n autonomics-storage patch cronjob postgres-backup -p '{"spec":{"suspend":false}}' >/dev/null; then
+		echo "FAILED to resume the backup CronJob. Run by hand: kubectl --context=${ctx} -n autonomics-storage patch cronjob postgres-backup -p '{\"spec\":{\"suspend\":false}}'" >&2
+		[ "${status}" -eq 0 ] && status=1
+	fi
 	exit "${status}"
 }
-
-if [ -n "${dump}" ]; then
-	bash "$(dirname "$0")/backup-guard.sh" "${ctx}"
-fi
 
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [ -n "${dump}" ]; then
+	# Suspend first, then guard: a backup that starts in between is seen by the guard. A CronJob that was already
+	# suspended stays suspended.
+	if [ "$(k -n autonomics-storage get cronjob postgres-backup -o 'jsonpath={.spec.suspend}')" != true ]; then
+		suspended=1
+		k -n autonomics-storage patch cronjob postgres-backup -p '{"spec":{"suspend":true}}' >/dev/null
+	fi
+	bash "$(dirname "$0")/backup-guard.sh" "${ctx}"
+fi
 
 k -n autonomics-storage run "${pod}" --image=postgres:17 --restart=Never --overrides="${RESTORE_OVERRIDES}" >/dev/null
 k -n autonomics-storage wait --for=condition=ready pod/"${pod}" --timeout=180s >/dev/null
