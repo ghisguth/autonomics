@@ -2949,3 +2949,24 @@ tasks:
     and sets, today''s activities by name if synced; links to Runs/Strength. Data from the existing read endpoints the
     SPA already has (wellness, runs, strength) for the current range; the brief decides whether one small read is cheaper,
     wire contract rules apply if so. Each tile has an empty state.'
+- id: M4.24
+  milestone: M4
+  title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
+    short headers)'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.20, M4.21]
+  notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
+    re-accepted and listed. Phone 375 px and desktop, both themes. Scope: wellness/*. Grounded in wellnessFamilies.ts:
+    (1) Desktop lg 2-column grid for companion charts; HRV and VO2 max stay full width. (2) ACWR chart (line 108) gets
+    the optimal band 0.8-1.5: ANALYTICS.md line 33 says Garmin''s optimal acute band is 0.8x to 1.5x chronic, so not the
+    0.8-1.3 an outside review suggested. (3) Sleep duration (line 170) gets a dashed line at the user''s throttle shortSleepHours
+    setting (default 5 h), labelled Short sleep. (4) Bars, not broken lines, for discrete series: Max HR, Sweat loss,
+    Acclimation heat/altitude. (5) A chart whose series are null on every day in range is not drawn; one muted line lists
+    it (Blood pressure first on Vitals today, line 186). Hydration hidden when all zero or null. (6) Energy: Active kcal
+    alone, basal median in the header. Steps gets a 7-day mean line. Body battery Drained gets a warning colour clearly
+    apart from Charged. (7) Table headers short with unit on the second line via M4.20 (HRV, 7d avg, RHR, Batt +, Batt
+    −, Aer low, Aer high, Anaer, Acute, Chronic, Score, Stress, SpO2 avg ...). (8) VO2 phase table: phase text coloured
+    like its band. (9) Acclimation: hide-days toggle also hides days where every value is 0. (10) Load balance: a compact
+    3-bar load focus summary next to the ''Load focus'' line, reusing the Dashboard tile if it has landed.'
