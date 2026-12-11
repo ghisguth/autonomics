@@ -1,8 +1,8 @@
 import type { DailyWellnessDto } from "../api/types";
-import type { ChartSeries } from "../components/charts/types";
-import { fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, trainingStatusLabel, trainingStatusTone, type Tone } from "../format/labels";
+import type { ChartRange, ChartSeries } from "../components/charts/types";
+import { acwrStatusLabel, acwrStatusTone, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone, type Tone } from "../format/labels";
 import { formatDecimal, formatGrouped, formatWhole } from "../format/number";
-import { formatDurationHm } from "../format/time";
+import { formatDurationHm, formatLocalDay } from "../format/time";
 
 /** A `daily_wellness` column of the API: every key of the day row but `date`, which is always returned. */
 export type WellnessKey = Exclude<keyof DailyWellnessDto, "date">;
@@ -11,6 +11,14 @@ export type WellnessKey = Exclude<keyof DailyWellnessDto, "date">;
 export interface WellnessSeries extends ChartSeries {
 	readonly source: WellnessKey;
 	readonly divisor?: number;
+	/** Colours each point by a text column of its day (`hrvStatus`); the tone and the label are read from that text. */
+	readonly status?: { readonly source: WellnessKey; readonly tone: (value: string) => Tone; readonly label: (value: string) => string };
+}
+
+/** A per-day band between two columns, stored as Garmin delivers them; `key` is the band's own row key. */
+export interface WellnessRange extends ChartRange {
+	readonly low: WellnessKey;
+	readonly high: WellnessKey;
 }
 
 export interface WellnessChartSpec {
@@ -18,6 +26,7 @@ export interface WellnessChartSpec {
 	/** The one unit of the y axis; every series is in it. */
 	readonly unit: string;
 	readonly series: readonly WellnessSeries[];
+	readonly ranges?: readonly WellnessRange[];
 }
 
 export interface WellnessColumn {
@@ -36,6 +45,8 @@ export interface WellnessFamily {
 	readonly label: string;
 	readonly charts: readonly WellnessChartSpec[];
 	readonly columns: readonly WellnessColumn[];
+	/** A line of text above the charts from the days, or `null` when there is nothing to say. */
+	readonly caption?: (days: readonly DailyWellnessDto[]) => string | null;
 }
 
 function num(format: (value: number) => string): (value: number | string) => string {
@@ -47,6 +58,10 @@ const two = num((v) => formatDecimal(v, 2));
 const whole = num(formatWhole);
 const grouped = num((v) => formatGrouped(v, 0));
 const duration = num(formatDurationHm);
+function text(format: (value: string) => string): (value: number | string) => string {
+	return (value) => format(String(value));
+}
+
 const hrvStatus = (value: number | string) => hrvStatusLabel(String(value));
 
 function toneOfCode(tone: (code: number) => Tone): (value: number | string) => Tone {
@@ -55,6 +70,28 @@ function toneOfCode(tone: (code: number) => Tone): (value: number | string) => T
 
 function line(source: WellnessKey, label: string, color: ChartSeries["color"], divisor?: number): WellnessSeries {
 	return { key: source, source, label, color, kind: "line", divisor };
+}
+
+function dottedLine(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
+	return { ...line(source, label, color), dots: true };
+}
+
+function dashedLine(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
+	return { ...line(source, label, color), dashed: true };
+}
+
+function statusPoint(source: WellnessKey, label: string, color: ChartSeries["color"], status: WellnessSeries["status"]): WellnessSeries {
+	return { key: source, source, label, color, kind: "point", status };
+}
+
+function range(key: string, label: string, low: WellnessKey, high: WellnessKey, tone: ChartRange["tone"]): WellnessRange {
+	return { key, label, low, high, tone };
+}
+
+/** The caption of the load balance: Garmin's focus phrase of the latest day that has one. */
+function loadFocusCaption(days: readonly DailyWellnessDto[]): string | null {
+	const latest = days.filter((day) => day.loadBalanceFeedback !== null).reduce<DailyWellnessDto | null>((best, day) => (best === null || day.date > best.date ? day : best), null);
+	return latest?.loadBalanceFeedback == null ? null : `Load focus, ${formatLocalDay(latest.date)}: ${loadBalanceFeedbackLabel(latest.loadBalanceFeedback)}`;
 }
 
 function bar(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
@@ -80,18 +117,37 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 	{
 		id: "load",
 		label: "Load balance",
-		charts: [{ title: "Training load", unit: "load", series: [line("loadAerobicLow", "Aerobic low", 1), line("loadAerobicHigh", "Aerobic high", 2), line("loadAnaerobic", "Anaerobic", 3)] }],
+		charts: [
+			{ title: "Aerobic low", unit: "load", series: [line("loadAerobicLow", "Aerobic low", 1)], ranges: [range("target", "Target range", "loadAerobicLowTargetMin", "loadAerobicLowTargetMax", "good")] },
+			{ title: "Aerobic high", unit: "load", series: [line("loadAerobicHigh", "Aerobic high", 2)], ranges: [range("target", "Target range", "loadAerobicHighTargetMin", "loadAerobicHighTargetMax", "good")] },
+			{ title: "Anaerobic", unit: "load", series: [line("loadAnaerobic", "Anaerobic", 3)], ranges: [range("target", "Target range", "loadAnaerobicTargetMin", "loadAnaerobicTargetMax", "good")] },
+			{ title: "Acute load", unit: "load", series: [dottedLine("acuteLoad", "Acute load", 1)], ranges: [range("optimal", "Optimal range", "acuteLoadOptimalMin", "acuteLoadOptimalMax", "good")] },
+		],
+		caption: loadFocusCaption,
 		columns: [
 			{ key: "loadAerobicLow", header: "Aerobic low (load)", format: decimal },
 			{ key: "loadAerobicHigh", header: "Aerobic high (load)", format: decimal },
 			{ key: "loadAnaerobic", header: "Anaerobic (load)", format: decimal },
+			{ key: "loadBalanceFeedback", header: "Load focus", format: text(loadBalanceFeedbackLabel), text: true },
+			{ key: "acuteLoad", header: "Acute load (load)", format: decimal },
+			{ key: "chronicLoad", header: "Chronic load (load)", format: decimal },
+			{ key: "acwrStatus", header: "ACWR status", format: text(acwrStatusLabel), text: true, tone: (value) => acwrStatusTone(String(value)) },
 		],
 	},
 	{
 		id: "recovery",
 		label: "HRV and recovery",
 		charts: [
-			{ title: "Heart rate variability", unit: "ms", series: [line("hrvLastNightMs", "Overnight HRV", 2), line("hrv7dAvgMs", "7-day average", 4)] },
+			{
+				title: "Heart rate variability",
+				unit: "ms",
+				series: [
+					statusPoint("hrvLastNightMs", "Overnight HRV", 2, { source: "hrvStatus", tone: hrvStatusTone, label: hrvStatusLabel }),
+					line("hrv7dAvgMs", "7-day average", 4),
+					dashedLine("hrvBaselineLowUpperMs", "Low threshold", 3),
+				],
+				ranges: [range("balanced", "Balanced range", "hrvBaselineBalancedLowMs", "hrvBaselineBalancedUpperMs", "neutral")],
+			},
 			{ title: "Resting heart rate", unit: "bpm", series: [line("restingHrBpm", "Resting HR", 1)] },
 			{ title: "Readiness", unit: "score", series: [line("readinessScore", "Readiness", 3)] },
 			{ title: "Body battery", unit: "points", series: [line("bodyBatteryCharged", "Charged", 2), line("bodyBatteryDrained", "Drained", 5)] },
@@ -179,7 +235,8 @@ export function familyFor(id: string | null): WellnessFamily {
 	return wellnessFamilies.find((family) => family.id === id) ?? wellnessFamilies[0];
 }
 
-/** The `metrics=` keys a family needs: its table columns. */
+/** The `metrics=` keys a family needs: its table columns, then every chart series, range end and status source not yet listed, in chart order. */
 export function metricsOf(family: WellnessFamily): WellnessKey[] {
-	return family.columns.map((column) => column.key);
+	const charted = family.charts.flatMap((chart) => [...chart.series.flatMap((s) => (s.status === undefined ? [s.source] : [s.source, s.status.source])), ...(chart.ranges ?? []).flatMap((r) => [r.low, r.high])]);
+	return [...new Set([...family.columns.map((column) => column.key), ...charted])];
 }

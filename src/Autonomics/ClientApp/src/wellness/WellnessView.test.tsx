@@ -144,4 +144,47 @@ describe("WellnessView", () => {
 
 		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
 	});
+
+	it("captions the load balance with the latest day that has a load focus, through the label map", () => {
+		const base = wellnessResponse([]);
+		const days = [{ ...emptyDay("2026-11-10"), loadBalanceFeedback: "AEROBIC_LOW_FOCUS" }, { ...emptyDay("2026-11-11"), loadBalanceFeedback: "ANAEROBIC_SHORTAGE" }, emptyDay("2026-11-12")];
+		render(<WellnessView family="load" onFamilyChange={() => undefined} data={{ ...base, days }} />);
+
+		expect(screen.getByText("Load focus, Wed, Nov 11: Anaerobic shortage")).toHaveClass("text-secondary", "text-sm");
+	});
+
+	it("shows no load focus caption when no day has a phrase", () => {
+		renderView("load");
+
+		expect(screen.queryByText(/^Load focus,/)).not.toBeInTheDocument();
+	});
+
+	it("draws the four load charts, each band named in the sr table, and chips the ACWR status", () => {
+		const base = wellnessResponse([]);
+		const full = { loadAerobicLow: 310, loadAerobicLowTargetMin: 250.5, loadAerobicLowTargetMax: 400, acuteLoad: 640, acuteLoadOptimalMin: 500, acuteLoadOptimalMax: 700, acwrStatus: "VERY_HIGH" };
+		const days = [
+			{ ...emptyDay("2026-11-10"), ...full },
+			{ ...emptyDay("2026-11-11"), ...full },
+		];
+		const { container } = render(<WellnessView family="load" onFamilyChange={() => undefined} data={{ ...base, days }} />);
+
+		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Aerobic low", "Aerobic high", "Anaerobic", "Acute load"]);
+		const low = within(screen.getByRole("table", { name: "Aerobic low" }));
+		expect(low.getAllByText("250.5–400.0")[0]).toBeInTheDocument();
+		expect(within(screen.getByRole("table", { name: "Acute load" })).getAllByText("500.0–700.0")[0]).toBeInTheDocument();
+		expect(container.querySelectorAll(".recharts-area-area")).toHaveLength(2);
+		expect(within(screen.getByRole("table", { name: "Daily wellness" })).getAllByText("Very high")[0]).toHaveClass("rounded-full", "text-bad");
+	});
+
+	it("carries the HRV band and the status in the sr table", () => {
+		const base = wellnessResponse([]);
+		const days = [{ ...emptyDay("2026-11-10"), hrvLastNightMs: 55, hrv7dAvgMs: 53, hrvStatus: "BALANCED", hrvBaselineBalancedLowMs: 45, hrvBaselineBalancedUpperMs: 60, hrvBaselineLowUpperMs: 40 }];
+		render(<WellnessView family="recovery" onFamilyChange={() => undefined} data={{ ...base, days }} />);
+
+		const table = within(screen.getByRole("table", { name: "Heart rate variability" }));
+		expect(table.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Overnight HRV (ms)", "7-day average (ms)", "Low threshold (ms)", "Balanced range (ms)"]);
+		expect(table.getByText("55.0 (Balanced)")).toBeInTheDocument();
+		expect(table.getByText("45.0–60.0")).toBeInTheDocument();
+		expect(screen.getByRole("list", { name: "Heart rate variability point colours" })).toHaveTextContent("Balanced");
+	});
 });

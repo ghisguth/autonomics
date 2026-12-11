@@ -56,3 +56,37 @@ export function hrvStatusTone(status: string): Tone {
 export function hrvStatusLabel(status: string): string {
 	return ownValue(hrvStatusTones, status) !== undefined ? status.charAt(0) + status.slice(1).toLowerCase() : status;
 }
+
+const loadBalanceFeedbacks: Readonly<Record<string, string>> = {
+	ABOVE_TARGETS: "Above targets",
+	AEROBIC_HIGH_FOCUS: "Aerobic high focus",
+	AEROBIC_HIGH_SHORTAGE: "Aerobic high shortage",
+	AEROBIC_LOW_FOCUS: "Aerobic low focus",
+	AEROBIC_LOW_SHORTAGE: "Aerobic low shortage",
+	ANAEROBIC_SHORTAGE: "Anaerobic shortage",
+	BALANCED: "Balanced",
+	BELOW_TARGETS: "Below targets",
+};
+
+/** An enum code in sentence case: underscores become spaces (`VERY_HIGH` reads `Very high`). */
+function sentenceCase(code: string): string {
+	const text = code.replaceAll("_", " ").toLowerCase();
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Garmin's training balance feedback (`ANAEROBIC_SHORTAGE`) as its phrase; a code not listed reads in sentence case. */
+export function loadBalanceFeedbackLabel(code: string): string {
+	return ownValue(loadBalanceFeedbacks, code) ?? sentenceCase(code);
+}
+
+const acwrStatusTones: Readonly<Record<string, Tone>> = { OPTIMAL: "good", HIGH: "caution", VERY_HIGH: "bad" };
+
+/** The tone of Garmin's acute:chronic workload status; `LOW` and an unknown status are neutral. */
+export function acwrStatusTone(status: string): Tone {
+	return ownValue(acwrStatusTones, status) ?? "neutral";
+}
+
+/** Garmin's ACWR status (`VERY_HIGH`) in sentence case (`Very high`). */
+export function acwrStatusLabel(status: string): string {
+	return sentenceCase(status);
+}

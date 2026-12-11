@@ -10,20 +10,32 @@ import { Value } from "../components/Value";
 import { formatDecimal, formatSigned, plural } from "../format/number";
 import { formatLocalDay } from "../format/time";
 import { phaseBands, phaseLabel } from "./phaseBands";
-import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily } from "./wellnessFamilies";
+import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamily, type WellnessKey } from "./wellnessFamilies";
 
 const tabs = wellnessFamilies.map((family) => ({ id: family.id, label: family.label }));
 
 function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[]): ChartPoint[] {
-	return days.map((day) => ({
-		date: day.date,
-		values: Object.fromEntries(
-			spec.series.map((s) => {
-				const value = day[s.source];
-				return [s.key, typeof value === "number" ? value / (s.divisor ?? 1) : null];
+	return days.map((day) => {
+		const status = Object.fromEntries(
+			spec.series.flatMap((s) => {
+				const text = s.status === undefined ? null : day[s.status.source];
+				return s.status === undefined || typeof text !== "string" ? [] : [[s.key, { tone: s.status.tone(text), label: s.status.label(text) }]];
 			}),
-		),
-	}));
+		);
+		return {
+			date: day.date,
+			values: {
+				...Object.fromEntries((spec.ranges ?? []).flatMap((r) => [r.low, r.high]).map((key) => [key, numberOf(day, key)])),
+				...Object.fromEntries(spec.series.map((s) => [s.key, numberOf(day, s.source, s.divisor)])),
+			},
+			status: Object.keys(status).length === 0 ? undefined : status,
+		};
+	});
+}
+
+function numberOf(day: DailyWellnessDto, key: WellnessKey, divisor = 1): number | null {
+	const value = day[key];
+	return typeof value === "number" ? value / divisor : null;
 }
 
 function dayColumns(family: WellnessFamily): DailyTableColumn<DailyWellnessDto>[] {
@@ -132,12 +144,14 @@ interface WellnessBodyProps {
 }
 
 function WellnessBody({ family, data, rows, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
+	const caption = family.caption?.(data.days) ?? null;
 	return (
 		<>
+			{caption !== null && <p className="text-secondary text-sm">{caption}</p>}
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
 			<div className="grid gap-4">
 				{family.charts.map((chart) => (
-					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, data.days)} />
+					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} ranges={chart.ranges} data={chartPoints(chart, data.days)} />
 				))}
 			</div>
 			{hiddenCount > 0 && (

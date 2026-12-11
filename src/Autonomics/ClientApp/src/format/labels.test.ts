@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, trainingStatusLabel, trainingStatusTone } from "./labels";
+import { acwrStatusLabel, acwrStatusTone, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone } from "./labels";
 
 describe("labels", () => {
 	it.each([
@@ -58,5 +58,34 @@ describe("labels", () => {
 		[4, "neutral"],
 	])("tones fitness trend %d as %s", (code, tone) => {
 		expect(fitnessTrendTone(code)).toBe(tone);
+	});
+
+	it.each([
+		["ANAEROBIC_SHORTAGE", "Anaerobic shortage"],
+		["AEROBIC_HIGH_FOCUS", "Aerobic high focus"],
+		["BALANCED", "Balanced"],
+		["ABOVE_TARGETS", "Above targets"],
+		["NEW_CODE_FROM_GARMIN", "New code from garmin"],
+	])("reads the load focus %s as %s", (code, label) => {
+		expect(loadBalanceFeedbackLabel(code)).toBe(label);
+	});
+
+	it.each([
+		["constructor", "Constructor"],
+		["toString", "Tostring"],
+	])("falls back to text for the prototype key %s as a load focus", (code, label) => {
+		expect(loadBalanceFeedbackLabel(code)).toBe(label);
+	});
+
+	it.each([
+		["OPTIMAL", "good", "Optimal"],
+		["HIGH", "caution", "High"],
+		["VERY_HIGH", "bad", "Very high"],
+		["LOW", "neutral", "Low"],
+		["SOMETHING_NEW", "neutral", "Something new"],
+		["constructor", "neutral", "Constructor"],
+	])("reads ACWR status %s as %s, labelled %s", (status, tone, label) => {
+		expect(acwrStatusTone(status)).toBe(tone);
+		expect(acwrStatusLabel(status)).toBe(label);
 	});
 });
