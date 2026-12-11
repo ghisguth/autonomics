@@ -1,3 +1,5 @@
+import { formatDecimal } from "../format/number";
+import { formatDurationHm } from "../format/time";
 import type { RunClassificationRule, WorkoutType } from "../api/types";
 import type { FieldErrors } from "./form";
 
@@ -154,4 +156,71 @@ export function matchRulePath(key: string, ruleCount: number): string | null {
 	const index = Number(match[1]);
 	const field = ruleFieldKeys.find((candidate) => candidate.toLowerCase() === match[2].toLowerCase());
 	return field === undefined || index >= ruleCount ? null : rulePath(index, field);
+}
+
+/** A draft number as a number, null when blank, or the text itself when it is not (yet) a number. */
+function typed(value: string): number | string | null {
+	const trimmed = value.trim();
+	if (trimmed === "") {
+		return null;
+	}
+
+	const number = Number(trimmed);
+	return Number.isFinite(number) ? number : trimmed;
+}
+
+/** `≥ low`, `≤ high` or `low–high` for the bounds of one criterion; a bound that is not a number is shown as typed. */
+function bounds(min: string, max: string, show: (value: number) => string, unit = ""): string | null {
+	const low = typed(min);
+	const high = typed(max);
+	const text = (value: number | string) => (typeof value === "number" ? show(value) : value);
+	if (low === null && high === null) {
+		return null;
+	}
+
+	if (high === null) {
+		return `≥ ${text(low as number | string)}${unit}`;
+	}
+
+	return low === null ? `≤ ${text(high)}${unit}` : `${text(low)}–${text(high)}${unit}`;
+}
+
+/** The one-line summary of a rule's criteria for the collapsed row: `running, ≥ 15.0 km, Z2 ≥ 0h 10m`. */
+export function ruleSummary(draft: RuleDraft): string {
+	const keys = draft.typeKeys
+		.split(",")
+		.map((key) => key.trim())
+		.filter((key) => key !== "");
+	const parts: string[] = [keys.length === 0 ? "any run" : keys.join("/")];
+	const distance = bounds(draft.minDistanceM, draft.maxDistanceM, (meters) => formatDecimal(meters / 1000), " km");
+	if (distance !== null) {
+		parts.push(distance);
+	}
+
+	const duration = bounds(draft.minDurationS, draft.maxDurationS, formatDurationHm);
+	if (duration !== null) {
+		parts.push(duration);
+	}
+
+	const elevation = bounds(draft.minElevationGainMPerKm, draft.maxElevationGainMPerKm, String, " m/km");
+	if (elevation !== null) {
+		parts.push(elevation);
+	}
+
+	const zone = draft.zone.trim();
+	const minZone = typed(draft.minZoneS);
+	if (zone !== "" || minZone !== null) {
+		const floor = minZone === null ? "" : ` ≥ ${typeof minZone === "number" ? formatDurationHm(minZone) : minZone}`;
+		parts.push(`${zone === "" ? "zone" : `Z${zone}`}${floor}`);
+	}
+
+	if (draft.structuredWorkout !== "any") {
+		parts.push(draft.structuredWorkout);
+	}
+
+	if (draft.namePattern.trim() !== "") {
+		parts.push(`/${draft.namePattern}/`);
+	}
+
+	return parts.join(", ");
 }

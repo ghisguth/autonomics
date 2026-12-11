@@ -601,18 +601,48 @@ describe("SettingsPage", () => {
 			);
 			const { user } = await open();
 
+			await user.click(screen.getByRole("button", { name: "Edit rule 2" }));
 			await user.type(screen.getByLabelText("Name regex (rule 2)"), "(");
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
 			await screen.findByText("Not a valid regex.");
 			expect(screen.getByLabelText("Name regex (rule 2)")).toHaveAccessibleDescription("Not a valid regex.");
-			expect(screen.getByLabelText("Name regex (rule 1)")).toHaveAttribute("aria-invalid", "false");
+			expect(screen.queryByLabelText("Name regex (rule 1)")).not.toBeInTheDocument();
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+
+		it("opens a collapsed rule when the server rejects it", async () => {
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT"
+					? new Response(JSON.stringify({ title: "Invalid", errors: { "$.runClassification.rules[1].namePattern": ["Not a valid regex."] } }), { status: 400 })
+					: new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules)),
+			);
+			const { user } = await open();
+			await user.click(screen.getByRole("button", { name: "Edit rule 2" }));
+			await user.type(screen.getByLabelText("Name regex (rule 2)"), "(");
+			await user.click(screen.getByRole("button", { name: "Edit rule 2" }));
+			expect(screen.queryByLabelText("Name regex (rule 2)")).not.toBeInTheDocument();
+
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByLabelText("Name regex (rule 2)")).toHaveAccessibleDescription("Not a valid regex.");
+		});
+
+		it("opens a collapsed rule when its number does not parse", async () => {
+			const { user } = await open();
+			await user.click(screen.getByRole("button", { name: "Edit rule 1" }));
+			await user.type(screen.getByLabelText("HR zone (1-5) (rule 1)"), "2.5");
+			await user.click(screen.getByRole("button", { name: "Edit rule 1" }));
+
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("HR zone (1-5) (rule 1)")).toHaveAttribute("aria-invalid", "true");
 		});
 
 		it("sends nothing for a fractional rule zone and says why", async () => {
 			const { user } = await open();
 
+			await user.click(screen.getByRole("button", { name: "Edit rule 1" }));
 			await user.type(screen.getByLabelText("HR zone (1-5) (rule 1)"), "2.5");
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
