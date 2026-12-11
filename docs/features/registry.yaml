@@ -3360,3 +3360,18 @@ tasks:
     changes break sync, quick start pointing at docker compose and k3s, and THIRD-PARTY-NOTICES.md naming Garmin.FIT.Sdk
     (NuGet, Directory.Packages.props:15, its FIT SDK licence terms) and the main npm and NuGet licences. The LICENSE choice
     is the user''s: the brief asks (MIT recommended) and the file is added only on the answer.'
+- id: M5.7
+  milestone: M5
+  title: 'PII rules for an eventual public export: real metrics allowed in screenshots, identifiers never; a local denylist
+    the personal-data check reads'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
+    future clean public export closer). Architect scan of tracked files the same day. For arg-process. The user''s words
+    2026-12-11: ''I do not mind having screenshots with real data like vo2 max or sleep scores, but not PII, like email
+    or user names.'' AGENTS.md today says screenshots of real data never go into git. Problem to solve: the rule should
+    allow real health metrics and forbid identifiers (e-mail, real name, Garmin display name, home paths, hostnames that
+    identify the owner, GPS maps), and check.py''s personal-data scan cannot know the owner''s identifiers or read PNGs.
+    A gitignored local denylist that make check reads if present is one idea; arg-process owns the design.'
