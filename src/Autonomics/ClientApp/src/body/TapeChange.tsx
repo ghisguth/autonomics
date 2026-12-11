@@ -27,11 +27,11 @@ function rowOf(readings: readonly BodyMeasurementDto[], site: TapeSite): readonl
 	return [0, 1, 2].map((column) => join(sides.map((side) => side[column])));
 }
 
-const cell = "px-3 py-2 whitespace-nowrap text-right tabular-nums";
+const cell = "px-2 sm:px-3 py-2 whitespace-nowrap text-right tabular-nums";
 
 function DateHeader({ label, day }: { label: string; day: string }) {
 	return (
-		<th scope="col" className="bg-surface text-muted px-3 py-2 text-right font-medium whitespace-nowrap">
+		<th scope="col" className="bg-surface text-muted px-2 py-2 text-right font-medium whitespace-nowrap sm:px-3">
 			{label}
 			<span className="text-faint block text-xs font-normal">{formatShortDay(day)}</span>
 		</th>
@@ -49,15 +49,15 @@ export function TapeChange({ readings }: TapeChangeProps) {
 	const last = readings[readings.length - 1];
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
-			<table aria-label="Tape change" className="w-full text-sm">
+			<table aria-label="Tape change" className="w-full text-xs sm:text-sm">
 				<thead>
 					<tr>
-						<th scope="col" className="bg-surface text-muted px-3 py-2 text-left font-medium whitespace-nowrap">
+						<th scope="col" className="bg-surface text-muted px-2 py-2 text-left font-medium whitespace-nowrap sm:px-3">
 							Site
 						</th>
 						<DateHeader label="First" day={first.date} />
 						<DateHeader label="Last" day={last.date} />
-						<th scope="col" className="bg-surface text-muted px-3 py-2 text-right font-medium whitespace-nowrap">
+						<th scope="col" className="bg-surface text-muted px-2 py-2 text-right font-medium whitespace-nowrap sm:px-3">
 							Change
 						</th>
 					</tr>
@@ -67,7 +67,7 @@ export function TapeChange({ readings }: TapeChangeProps) {
 						const [from, to, change] = rowOf(readings, site);
 						return (
 							<tr key={site.title} className="border-hairline bg-surface border-t">
-								<th scope="row" className="px-3 py-2 text-left font-normal whitespace-nowrap">
+								<th scope="row" className="px-2 py-2 text-left font-normal sm:px-3 sm:whitespace-nowrap">
 									{site.title}
 								</th>
 								<td className={cell}>{from}</td>
