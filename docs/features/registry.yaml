@@ -3237,13 +3237,14 @@ tasks:
     never run in parallel'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B003 review: M4.20-M4.29 ran one at a time at caps.lanes 3 because each Scope lists src/Autonomics/ClientApp/visual/baselines/
     (arg.py start overlap check, tools/arg.py:1372); --force was not available without the user. B003-handoff.md also
     expected a binary baseline conflict at make land for the second of two SPA lanes. Needs a rule for the shared baseline
     directory (for example a soft overlap like docs/architecture/*.md plus a re-accept in the lane after the land rebase).
-    For arg-process.'
+    For arg-process. [2026-12-11 cancelled] done by arg-process 2026-12-11 in e885139 (DECISIONS.md #33): baselines a
+    soft overlap, land settles baseline conflicts and runs make visual; not run as a task'
   batch: B004
 - id: M3.22
   milestone: M3
