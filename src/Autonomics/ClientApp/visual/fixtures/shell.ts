@@ -1,11 +1,11 @@
 import type { GarminAuthStatusResponse, StatusResponse, SyncRunDto } from "../../src/api/types";
 import { FROZEN_NOW, minutesBeforeNow } from "./clock";
 
-/** `GET /api/status`: invented service info. */
+/** `GET /api/status`: invented service info, a version and environment as long as the real ones (a footer that cannot wrap shows). */
 export const status: StatusResponse = {
 	application: "Autonomics",
-	version: "0.0.0-visual",
-	environment: "Visual",
+	version: "1.4.2-rc.12.build.7+8f3c2a1b9d4e7f60a5c1e2b3d4f5a6b7c8d9e0f1",
+	environment: "Production",
 	serverTimeUtc: new Date(FROZEN_NOW).toISOString(),
 	database: "reachable",
 	blobDatabase: "reachable",

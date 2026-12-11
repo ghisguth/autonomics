@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, matchPath, useLocation } from "react-router";
 import { RangePicker } from "../dateRange/RangePicker";
 import { RangeSheet } from "../dateRange/RangeSheet";
@@ -19,6 +19,25 @@ export function AppShell() {
 	const nav = useRef<HTMLElement>(null);
 	const showRange = routes.some((route) => route.usesRange && matchPath({ path: route.path, end: true }, pathname) !== null);
 
+	const [moreRight, setMoreRight] = useState(false);
+
+	// A fade at the right edge says the tab row scrolls; it goes once the last tab is in view.
+	useEffect(() => {
+		const row = nav.current;
+		if (row === null) {
+			return undefined;
+		}
+
+		const update = () => setMoreRight(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+		update();
+		row.addEventListener("scroll", update, { passive: true });
+		window.addEventListener("resize", update);
+		return () => {
+			row.removeEventListener("scroll", update);
+			window.removeEventListener("resize", update);
+		};
+	}, []);
+
 	// Keep the active tab visible when the tab row scrolls (a phone).
 	useEffect(() => {
 		nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -37,20 +56,23 @@ export function AppShell() {
 				</div>
 				<ReauthBanner />
 				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:flex-nowrap">
-					<nav ref={nav} aria-label="Views" className="flex w-full min-w-0 flex-none [scrollbar-width:none] gap-1 overflow-x-auto sm:flex-1 [&::-webkit-scrollbar]:hidden">
-						{routes.map((route) => (
-							<NavLink
-								key={route.path}
-								to={{ pathname: route.path, search: carried }}
-								end={route.path === "/"}
-								className={({ isActive }) =>
-									`inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
-								}
-							>
-								{route.label}
-							</NavLink>
-						))}
-					</nav>
+					<div className="relative w-full min-w-0 flex-none sm:flex-1">
+						<nav ref={nav} aria-label="Views" className="flex w-full min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+							{routes.map((route) => (
+								<NavLink
+									key={route.path}
+									to={{ pathname: route.path, search: carried }}
+									end={route.path === "/"}
+									className={({ isActive }) =>
+										`inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
+									}
+								>
+									{route.label}
+								</NavLink>
+							))}
+						</nav>
+						{moreRight && <div aria-hidden="true" data-testid="nav-more" className="from-surface pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l to-transparent sm:hidden" />}
+					</div>
 					{showRange && <RangePicker />}
 				</div>
 			</header>

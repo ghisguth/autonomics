@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -38,5 +38,40 @@ describe("AppShell", () => {
 		view.unmount();
 		renderWithProviders(<AppShell />, "/settings");
 		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
+	});
+
+	describe("nav scroll cue", () => {
+		const layout = (scrollLeft: number) => {
+			vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(545);
+			vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(343);
+			vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockReturnValue(scrollLeft);
+		};
+
+		it("shows a fade at the right edge while tabs are cut off, hidden on sm and wider", () => {
+			layout(0);
+			renderWithProviders(<AppShell />, "/runs");
+
+			const fade = screen.getByTestId("nav-more");
+			expect(fade).toHaveAttribute("aria-hidden", "true");
+			expect(fade).toHaveClass("sm:hidden", "pointer-events-none");
+		});
+
+		it("drops the fade once the last tab is in view and brings it back on scrolling away", () => {
+			layout(202);
+			renderWithProviders(<AppShell />, "/runs");
+			expect(screen.queryByTestId("nav-more")).not.toBeInTheDocument();
+
+			layout(0);
+			act(() => {
+				fireEvent.scroll(screen.getByRole("navigation", { name: "Views" }));
+			});
+			expect(screen.getByTestId("nav-more")).toBeInTheDocument();
+		});
+
+		it("shows no fade when every tab fits", () => {
+			renderWithProviders(<AppShell />, "/runs");
+
+			expect(screen.queryByTestId("nav-more")).not.toBeInTheDocument();
+		});
 	});
 });

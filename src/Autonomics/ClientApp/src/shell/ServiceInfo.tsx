@@ -23,21 +23,21 @@ export function ServiceInfo() {
 			{!error && !status && <p>Loading…</p>}
 			{status && (
 				<dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
-					<div className="flex gap-1.5">
+					<div className="flex min-w-0 gap-1.5">
 						<dt>Version</dt>
-						<dd className="text-secondary">{status.version}</dd>
+						<dd className="text-secondary min-w-0 break-all">{status.version}</dd>
 					</div>
-					<div className="flex gap-1.5">
+					<div className="flex min-w-0 gap-1.5">
 						<dt>Environment</dt>
-						<dd className="text-secondary">{status.environment}</dd>
+						<dd className="text-secondary min-w-0 break-all">{status.environment}</dd>
 					</div>
-					<div className="flex gap-1.5">
+					<div className="flex min-w-0 gap-1.5">
 						<dt>Database</dt>
 						<dd>
 							<DependencyValue status={status.database} />
 						</dd>
 					</div>
-					<div className="flex gap-1.5">
+					<div className="flex min-w-0 gap-1.5">
 						<dt>Blob database</dt>
 						<dd>
 							<DependencyValue status={status.blobDatabase} />
