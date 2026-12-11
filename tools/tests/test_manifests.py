@@ -440,7 +440,8 @@ class PgRestoreScriptTests(unittest.TestCase):
     """deploy/scripts/pg-restore.sh: an unlistable or empty dump is refused before anything is dropped."""
 
     SCRIPT = os.path.join(ROOT, "deploy", "scripts", "pg-restore.sh")
-    GOOD_TOC = ";\n; Archive created at 2026-12-09\n217; 1259 16401 TABLE public activities owner\n218; 1259 16402 TABLE public days owner\n"
+    GOOD_TOC = (";\n; Archive created at 2026-12-09\n217; 1259 16401 TABLE public activities owner\n"
+                "218; 1259 16402 TABLE public days owner\n")
     HEADER_ONLY = ";\n; Archive created at 2026-12-09\n;     dbname: autonomics\n"
 
     def setUp(self):
@@ -460,8 +461,10 @@ class PgRestoreScriptTests(unittest.TestCase):
         with open(self.script, "w", encoding="utf-8") as handle:
             handle.write(text.replace("/backups", self.backups))
         self._stub("pg_restore", f'echo "pg_restore $*" >> "{self.calls}"\n'
-                   'case "$*" in *--list*) if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi;'
-                   ' printf %s "$FIXTURE_TOC";; esac\n')
+                   'case "$*" in *--list*)\n'
+                   '  if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi\n'
+                   '  printf %s "$FIXTURE_TOC";;\n'
+                   'esac\n')
         self._stub("psql", f'echo "psql $*" >> "{self.calls}"\n')
 
     def _stub(self, name, body):
@@ -472,7 +475,8 @@ class PgRestoreScriptTests(unittest.TestCase):
 
     def _run(self, toc, list_rc="0"):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], FIXTURE_TOC=toc, LIST_RC=list_rc)
-        result = subprocess.run(["bash", self.script, "x.dump", "scratch-db", "0"], env=env, capture_output=True, text=True, check=False)
+        result = subprocess.run(["bash", self.script, "x.dump", "scratch-db", "0"], env=env, capture_output=True,
+                                text=True, check=False)
         calls = []
         if os.path.exists(self.calls):
             with open(self.calls, encoding="utf-8") as handle:
@@ -555,7 +559,8 @@ class DbRestoreScriptTests(unittest.TestCase):
     def _manifest_replicas():
         path = os.path.join(MANIFESTS, "autonomics", "deployment-prod.yaml")
         with open(path, encoding="utf-8") as handle:
-            return next(d for d in yaml.safe_load_all(handle) if d and d.get("kind") == "Deployment")["spec"]["replicas"]
+            deployment = next(d for d in yaml.safe_load_all(handle) if d and d.get("kind") == "Deployment")
+        return deployment["spec"]["replicas"]
 
     def test_listing_is_unlocked_unguarded_and_never_scales(self):
         result, calls = self._run()
@@ -583,7 +588,8 @@ class DbRestoreScriptTests(unittest.TestCase):
                 result, calls = self._run(dump="x.dump", **{name: "1"})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertTrue(any(" run " in call for call in calls), calls)
-                self.assertEqual(name == "WAIT_RC", any("wait --for=condition=ready" in call for call in calls), calls)
+                waited = any("wait --for=condition=ready" in call for call in calls)
+                self.assertEqual(name == "WAIT_RC", waited, calls)
                 self.assertFalse(any(" exec " in call for call in calls), calls)
 
     def test_scratch_target_never_scales_even_with_allow_live(self):
@@ -597,7 +603,7 @@ class DbRestoreScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         order = [self._index(calls, "scale", "--replicas=0"), self._index(calls, "wait --for=delete"),
                  self._index(calls, "exec -i"), self._index(calls, "scale", f"--replicas={replicas}"),
-                 self._index(calls, "rollout status"), self._index(calls, "delete pod")]
+                 self._index(calls, "rollout status"), self._index(calls, "delete pod", "--ignore-not-found")]
         self.assertEqual(order, sorted(order), calls)
 
     def test_live_autonomics_restore_stops_the_app_and_starts_it_again(self):
