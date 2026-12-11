@@ -79,10 +79,14 @@ batches:
   proposal: [M3.20, M3.19, M3.21, M4.30, M3.22, M2.11, M3.1]
 - id: B004
   milestone: M2
-  status: open
+  status: closed
   base: 4631eda689c04a59c461af7143171232cfcb3af2
   tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.23, M3.24]
   openedAt: 2026-12-11T10:29-08:00
+  closedAt: 2026-12-11T15:30-08:00
+  review: docs/features/batches/B004.review.md
+  verdict: CONTINUE
+  proposal: [M3.1, M5.1, M5.2, M5.9, M5.8, M4.32, M2.24, M2.25]
 tasks:
 - id: M0.1
   milestone: M0
