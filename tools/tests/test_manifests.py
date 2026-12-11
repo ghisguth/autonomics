@@ -816,7 +816,8 @@ class BackupPullScriptTests(unittest.TestCase):
 
     def test_an_unreadable_archive_fails_and_leaves_no_folder(self):
         result = self._run(DOCKER_RC="1")
-        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("pg_restore --list cannot read the copy", result.stderr)
         self.assertEqual([], self._folders())
 
     def test_prune_keeps_the_newest_and_removes_stale_partials(self):
