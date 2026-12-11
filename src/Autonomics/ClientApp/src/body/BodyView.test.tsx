@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BodyView } from "./BodyView";
-import { readings } from "./testFixtures";
+import { emptyReading, readings } from "./testFixtures";
 
 function renderView(family = "scale") {
 	return render(<BodyView family={family} onFamilyChange={() => undefined} readings={readings} />);
@@ -72,5 +72,63 @@ describe("BodyView", () => {
 		const { container } = renderView();
 
 		expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
+	});
+
+	it("gives the Weight table a Trend column and the Mass table one row per day", () => {
+		renderView();
+
+		const weight = screen.getByRole("table", { name: "Weight" });
+		expect(within(weight).getByRole("columnheader", { name: "Trend (kg)" })).toBeInTheDocument();
+		expect(within(weight).getByText("80.3")).toBeInTheDocument();
+		const mass = screen.getByRole("table", { name: "Mass" });
+		expect(within(mass).getAllByRole("row")).toHaveLength(3);
+		expect(within(mass).getByText("15.1")).toBeInTheDocument();
+		expect(within(mass).getByText("15.3")).toBeInTheDocument();
+	});
+
+	it("draws one compact chart per composition metric in a three-column grid", () => {
+		const { container } = renderView();
+
+		for (const name of ["Body fat", "Skeletal muscle", "Body water"]) {
+			expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
+		}
+		const grid = container.querySelector(".lg\\:grid-cols-3");
+		expect(grid).not.toBeNull();
+		expect(grid?.querySelectorAll("figure")).toHaveLength(3);
+		expect(container.querySelector(".recharts-wrapper[height='160']")).not.toBeNull();
+	});
+
+	it("shows the change over the range for weight, body fat and fat-free mass without a good or bad tone", () => {
+		const { container } = renderView();
+
+		const weight = screen.getByRole("group", { name: "Weight" });
+		expect(within(weight).getByText("80.8 kg")).toBeInTheDocument();
+		expect(within(weight).getByText("+0.4 kg")).toBeInTheDocument();
+		expect(within(weight).getByText("since Nov 10")).toBeInTheDocument();
+		const fat = screen.getByRole("group", { name: "Body fat" });
+		expect(within(fat).getByText("18.9 %")).toBeInTheDocument();
+		expect(within(fat).getByText("+0.7 pp")).toBeInTheDocument();
+		const lean = screen.getByRole("group", { name: "Fat-free mass" });
+		expect(within(lean).getByText("65.5 kg")).toBeInTheDocument();
+		expect(within(lean).getByText("-0.2 kg")).toBeInTheDocument();
+		expect(container.querySelector(".text-good, .text-bad")).toBeNull();
+	});
+
+	it("shows ten compact charts and no strip on the Tape tab", () => {
+		const { container } = renderView("tape");
+
+		expect(container.querySelectorAll("figure")).toHaveLength(10);
+		expect(container.querySelectorAll(".lg\\:grid-cols-3 figure")).toHaveLength(10);
+		expect(screen.queryByRole("group", { name: "Weight" })).not.toBeInTheDocument();
+	});
+
+	it("shows a change that rounds to zero without a sign", () => {
+		const pair = [
+			{ ...emptyReading("scale", "2026-11-10 07:00:00"), weightKg: 80.04 },
+			{ ...emptyReading("scale", "2026-11-12 07:00:00"), weightKg: 80 },
+		];
+		render(<BodyView family="scale" onFamilyChange={() => undefined} readings={pair} />);
+
+		expect(within(screen.getByRole("group", { name: "Weight" })).getByText("0.0 kg")).toBeInTheDocument();
 	});
 });

@@ -6,6 +6,7 @@ import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import type { ChartPoint } from "../components/charts/types";
 import { Value } from "../components/Value";
 import { formatLocalDay } from "../format/time";
+import { ChangeStrip } from "./ChangeStrip";
 import { bodyFamilies, bodyFamilyFor, type BodyChartSpec, type BodyFamily } from "./bodyFamilies";
 
 const tabs = bodyFamilies.map((family) => ({ id: family.id, label: family.label }));
@@ -26,7 +27,13 @@ function lastPerDate(rows: readonly BodyMeasurementDto[]): BodyMeasurementDto[] 
 }
 
 function chartPoints(spec: BodyChartSpec, rows: readonly BodyMeasurementDto[]): ChartPoint[] {
-	return rows.map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, row[s.source]])) }));
+	return (spec.lastOfDay === true ? lastPerDate(rows) : rows).map((row) => ({ date: row.date, values: Object.fromEntries(spec.series.map((s) => [s.key, s.value(row)])) }));
+}
+
+const COMPACT_HEIGHT = 160;
+
+function charts(specs: readonly BodyChartSpec[], rows: readonly BodyMeasurementDto[]) {
+	return specs.map((chart) => <TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, rows)} height={chart.compact === true ? COMPACT_HEIGHT : undefined} />);
 }
 
 function columnsOf(family: BodyFamily, everyReading: boolean): DailyTableColumn<BodyMeasurementDto>[] {
@@ -57,15 +64,16 @@ export function BodyView({ family: familyId, onFamilyChange, readings, emptyNoti
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
 	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
 
+	const full = family.charts.filter((chart) => chart.compact !== true);
+	const compact = family.charts.filter((chart) => chart.compact === true);
+
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
 			{ofKind.length === 0 && emptyNotice}
-			<div className="grid gap-4">
-				{family.charts.map((chart) => (
-					<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, ofKind)} />
-				))}
-			</div>
+			{family.kind === "scale" && <ChangeStrip readings={ofKind} />}
+			{full.length > 0 && <div className="grid gap-4">{charts(full, ofKind)}</div>}
+			{compact.length > 0 && <div className="grid gap-4 lg:grid-cols-3">{charts(compact, ofKind)}</div>}
 			<label className="flex h-11 items-center gap-2 text-sm">
 				<input type="checkbox" className="accent-[var(--brand)]" checked={lastOnly} onChange={(event) => setLastOnly(event.target.checked)} />
 				Last reading of the day

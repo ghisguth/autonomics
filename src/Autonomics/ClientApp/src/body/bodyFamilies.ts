@@ -6,7 +6,8 @@ import { formatDecimal, formatWhole } from "../format/number";
 export type BodyKey = Exclude<keyof BodyMeasurementDto, "kind" | "measuredLocal" | "seq" | "date">;
 
 export interface BodySeries extends ChartSeries {
-	readonly source: BodyKey;
+	/** The value of a reading in this series; `null` where the reading has none. */
+	readonly value: (row: BodyMeasurementDto) => number | null;
 }
 
 export interface BodyChartSpec {
@@ -14,6 +15,10 @@ export interface BodyChartSpec {
 	/** The one unit of the y axis; every series is in it. */
 	readonly unit: string;
 	readonly series: readonly BodySeries[];
+	/** Plot only the last reading of each day (stacked bars of two readings of one day would overlap). */
+	readonly lastOfDay?: boolean;
+	/** A small chart for one metric, fitted to its own axis. */
+	readonly compact?: boolean;
 }
 
 export interface BodyColumn {
@@ -35,19 +40,48 @@ export interface BodyFamily {
 const one = (value: number) => formatDecimal(value);
 const two = (value: number) => formatDecimal(value, 2);
 
-function line(source: BodyKey, label: string, color: ChartSeries["color"]): BodySeries {
-	return { key: source, source, label, color, kind: "line" };
+/** Display only: the two values of one reading (the scale computes fat-free mass from weight and body fat), rounded to 0.01; `null` when either is missing or the difference is negative. */
+export function fatMassKg(row: BodyMeasurementDto): number | null {
+	if (row.weightKg === null || row.fatFreeKg === null) {
+		return null;
+	}
+
+	const fat = Math.round((row.weightKg - row.fatFreeKg) * 100) / 100;
+	return fat < 0 ? null : fat;
 }
 
-/** The scale and tape tabs; Weight, Composition and the tape charts plot every reading of the kind, the rest is table-only. */
+/** A measured reading joined to the next by a thin line with a dot on each reading. */
+function reading(source: BodyKey, label: string, color: ChartSeries["color"]): BodySeries {
+	return { key: source, label, color, kind: "line", connect: true, dots: true, thin: true, value: (row) => row[source] };
+}
+
+/** One small chart for one metric. */
+function single(title: string, unit: string, source: BodyKey, color: ChartSeries["color"]): BodyChartSpec {
+	return { title, unit, compact: true, series: [reading(source, title, color)] };
+}
+
+const trend: BodySeries = { key: "weightTrendKg", label: "Trend", color: 4, kind: "line", connect: true, value: (row) => row.weightTrendKg };
+
+/** The scale and tape tabs; Weight, the metric charts and the tape charts plot every reading of the kind, Mass the last of each day, the rest is table-only. */
 export const bodyFamilies: readonly BodyFamily[] = [
 	{
 		id: "scale",
 		label: "Scale",
 		kind: "scale",
 		charts: [
-			{ title: "Weight", unit: "kg", series: [line("weightKg", "Weight", 1), line("muscleMassKg", "Muscle mass", 2), line("fatFreeKg", "Fat-free mass", 4)] },
-			{ title: "Composition", unit: "%", series: [line("bodyFatPercent", "Body fat", 5), line("skeletalMusclePercent", "Skeletal muscle", 2), line("bodyWaterPercent", "Body water", 1)] },
+			{ title: "Weight", unit: "kg", series: [reading("weightKg", "Weight", 1), trend] },
+			{
+				title: "Mass",
+				unit: "kg",
+				lastOfDay: true,
+				series: [
+					{ key: "fatMassKg", label: "Fat mass", color: 5, kind: "bar", stack: "mass", value: fatMassKg },
+					{ key: "fatFreeKg", label: "Fat-free mass", color: 4, kind: "bar", stack: "mass", value: (row) => row.fatFreeKg },
+				],
+			},
+			single("Body fat", "%", "bodyFatPercent", 5),
+			single("Skeletal muscle", "%", "skeletalMusclePercent", 2),
+			single("Body water", "%", "bodyWaterPercent", 1),
 		],
 		columns: [
 			{ key: "weightKg", header: "Weight (kg)", format: one },
@@ -70,24 +104,16 @@ export const bodyFamilies: readonly BodyFamily[] = [
 		label: "Tape",
 		kind: "tape",
 		charts: [
-			{
-				title: "Torso",
-				unit: "cm",
-				series: [line("neckCm", "Neck", 1), line("shoulderCm", "Shoulder", 2), line("chestCm", "Chest", 3), line("waistCm", "Waist", 4), line("abdomenCm", "Abdomen", 5), line("hipCm", "Hip", 6)],
-			},
-			{
-				title: "Limbs",
-				unit: "cm",
-				series: [
-					line("bicepsLeftCm", "Biceps left", 1),
-					line("bicepsRightCm", "Biceps right", 2),
-					line("thighLeftCm", "Thigh left", 3),
-					line("thighRightCm", "Thigh right", 4),
-					line("calfLeftCm", "Calf left", 5),
-					line("calfRightCm", "Calf right", 6),
-				],
-			},
-			{ title: "Waist-hip ratio", unit: "ratio", series: [line("waistHipRatio", "Waist-hip ratio", 3)] },
+			single("Neck", "cm", "neckCm", 1),
+			single("Shoulder", "cm", "shoulderCm", 2),
+			single("Chest", "cm", "chestCm", 3),
+			single("Waist", "cm", "waistCm", 4),
+			single("Abdomen", "cm", "abdomenCm", 5),
+			single("Hip", "cm", "hipCm", 6),
+			{ title: "Biceps", unit: "cm", compact: true, series: [reading("bicepsLeftCm", "Left", 1), reading("bicepsRightCm", "Right", 2)] },
+			{ title: "Thigh", unit: "cm", compact: true, series: [reading("thighLeftCm", "Left", 1), reading("thighRightCm", "Right", 2)] },
+			{ title: "Calf", unit: "cm", compact: true, series: [reading("calfLeftCm", "Left", 1), reading("calfRightCm", "Right", 2)] },
+			single("Waist-hip ratio", "ratio", "waistHipRatio", 3),
 		],
 		columns: [
 			{ key: "neckCm", header: "Neck (cm)", format: one },

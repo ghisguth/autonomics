@@ -33,7 +33,7 @@ describe("BodyPage", () => {
 		page(`/body?${range}`);
 		await userEvent.setup().click(await screen.findByRole("button", { name: "Tape" }));
 
-		expect(await screen.findByRole("heading", { level: 3, name: "Torso" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 3, name: "Neck" })).toBeInTheDocument();
 		expect(screen.getByLabelText("location")).toHaveTextContent(`${range}&family=tape`);
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${range}`]);
 	});
