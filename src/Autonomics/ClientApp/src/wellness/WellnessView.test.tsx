@@ -277,6 +277,30 @@ describe("WellnessView", () => {
 		expect(cells(rows[5])).toEqual(["Fri, Nov 20", "9000.0", "\u2014"]);
 	});
 
+	it("ends the steps window after 7 calendar days: a reading on day 8 is outside it", () => {
+		const days = [
+			["2026-11-01", 1000],
+			["2026-11-02", 2000],
+			["2026-11-03", 3000],
+			["2026-11-08", 4000],
+		].map(([date, steps]) => ({ ...emptyDay(String(date)), steps: Number(steps) }));
+		renderWith("activity", days);
+
+		const rows = within(screen.getByRole("table", { name: "Steps" })).getAllByRole("row");
+		const cells = (row: HTMLElement) =>
+			within(row)
+				.getAllByRole("cell")
+				.map((cell) => cell.textContent);
+		expect(cells(rows[4])).toEqual(["Sun, Nov 8", "4000.0", "\u2014"]);
+	});
+
+	it("takes the mean of the two middle basal values on an even count", () => {
+		const days = [1700, 1710, 1720, 1900].map((bmrKcal, index) => ({ ...emptyDay(`2026-11-1${index}`), bmrKcal, activeKcal: 500 }));
+		renderWith("activity", days);
+
+		expect(screen.getByText("Basal median 1,715 kcal")).toBeInTheDocument();
+	});
+
 	it("notes the median of the basal energy in the Energy header", () => {
 		const days = [1700, 1712, 1900].map((bmrKcal, index) => ({ ...emptyDay(`2026-11-1${index}`), bmrKcal, activeKcal: 500 }));
 		renderWith("activity", days);

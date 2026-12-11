@@ -58,4 +58,12 @@ describe("LoadFocusBars", () => {
 		rerender(<LoadFocusBars days={[emptyDay("2026-11-10")]} />);
 		expect(container).toBeEmptyDOMElement();
 	});
+
+	it("scales to a target max that is larger than every value", () => {
+		const wide = { ...day, loadAerobicLowTargetMax: 2000, loadAerobicLow: 100 };
+		render(<LoadFocusBars days={[wide]} />);
+
+		const fill = screen.getByRole("img", { name: "Aerobic low 100, target 300 to 2000" }).querySelector("[data-fill]") as HTMLElement;
+		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
+	});
 });
