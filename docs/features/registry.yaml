@@ -1800,7 +1800,7 @@ tasks:
     first page'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Design 2026-12-10 from a study of LetUsCook''s visual testing (tools/visual/capture.py, docs/features/visual-testing.md)
     and the user''s model: mocked data, the SPA hooked to the mocks, time frozen, no real API or database, desktop and
@@ -1809,6 +1809,10 @@ tasks:
   startedAt: 2026-12-10T18:33-08:00
   brief: docs/features/briefs/M3.6.md
   rejections: {work: 2}
+  doneAt: 2026-12-10T20:42-08:00
+  report: docs/features/reports/M3.6.md
+  commits: [13cfe360, 94fd370b, 7d969082, cd104d12, eacf745e, 2e092889]
+  falsifierGoSha: 2e092889
 - id: M3.7
   milestone: M3
   title: 'Visual baselines V2: typed fixtures for every page and scenario, all 7 routes x desktop/mobile x light/dark'
