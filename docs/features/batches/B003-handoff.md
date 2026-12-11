@@ -18,10 +18,11 @@ git worktree list | grep lanes
 | :-- | :-- | :-- |
 | M1.52, M3.14–M3.17 | done | nothing |
 | M1.53 (evidence) | **done** (6faa162b, make check-task GREEN) | nothing |
-| M4.20 (T2, charts/tables) | brief committed; **blocked** on 3 user decisions | ask the user (below) |
-| M4.21 (T2, shell) | brief committed; **started**: lane `/tmp/autonomics/Autonomics/lanes/M4.21`, BASE 90efed02 | spawn its implementer |
-| M4.22 (T2) | an arg-brief writer was running; `docs/features/briefs/M4.22.md` may exist uncommitted | use it as is if present |
-| M4.23–M4.29 | no brief | write them (below) |
+| M4.20 (T2, charts/tables) | brief committed; answered (1A, 2A, 3 as listed) and unblocked; **not started**: `start-task` refused for a Scope overlap with M4.21 and `--force` was denied | start it once M4.21 is ended, or ask the user to run the `--force` start |
+| M4.21 (T2, shell) | started; implementer spawned 2026-12-10 in lane `/tmp/autonomics/Autonomics/lanes/M4.21` | if its agent is gone, spawn a new one in that lane |
+| M4.22 (T2) | brief committed; **blocked** on 2 decisions (gate labels at 375 px: A short forms, recommended; light fills: A opacity modifier, recommended) | ask the user |
+| M4.24 (T2) | an arg-brief writer was running; the file may exist uncommitted | use it as is if present |
+| M4.23, M4.25–M4.29 | no brief | write them (below) |
 
 The `lane/M2.11` worktree belongs to M2.11's live week (blocked). Leave it alone.
 
