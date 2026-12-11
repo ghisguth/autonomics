@@ -108,8 +108,9 @@ Feature ids are stable; the registry tasks that build them name them in their no
   `GET /api/export/markdown`); F-405 is the later destinations (M4.5).
 
 ## 5. Cross-cutting requirements
-- **Time**: all day boundaries are the user's local calendar days as Garmin reports them; schedules run in
-  `America/Los_Angeles`; code takes time from `TimeProvider`.
+- **Time**: all day boundaries are the user's local calendar days as Garmin reports them, in the
+  configured zone (`Calendar:TimeZone`); CronJob schedules carry their own `timeZone`, set to the same zone per
+  deployment; code takes time from `TimeProvider`.
 - **Units**: SI internally (kg, m, s, ms, bpm, W); display formats per metric (pace min/km, durations h:mm).
 - **Traceability**: every derived row knows its source (raw table key, FIT sha256) and the projection version.
 - **Availability**: a sync or Garmin outage never blocks browsing existing data.

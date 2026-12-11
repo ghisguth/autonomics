@@ -26,7 +26,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 3. Status and sync
 | Method | Route | Status | Purpose |
 | :-- | :-- | :-- | :-- |
-| GET | `/api/status` | exists | app name, version, build commit (`commit`, 40-hex sha or `null`), environment, UTC time, database reachability (`StatusResponse`) |
+| GET | `/api/status` | exists | app name, version, build commit (`commit`, 40-hex sha or `null`), environment, UTC time, database reachability, the calendar zone (`timeZone`, an IANA id) (`StatusResponse`) |
 | POST | `/api/internal/sync/garmin` | exists | CronJob entry (`trigger = schedule`): starts the real sync in the background and answers at once. `202` with the `SyncRunDto` for every outcome: the new `running` run, the already `running` run (no new row), or the `skipped` run when auth is not `Connected` or the cool-down holds (the auth state stays in `sync_runs.auth_status`, not on the wire), so an expired login never fails a CronJob Job; `401` (empty body) for a missing or wrong internal token, or an unset one in Production; `503` without a database |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`) |
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
@@ -119,11 +119,11 @@ Without a database the routes answer `503`.
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 
 ### Throttle contract (exists)
-- `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in America/Los_Angeles from the server
-  clock. `GET /api/throttle/history?from=&to=` takes the required inclusive range of the other read routes (a missing,
-  bad, reversed or over-3660-day range is `400`). A year before 1900 or after 2200 is `400` too. Both answer `503`
-  without a database, are SPA routes (no token), and read `daily_wellness` once and the settings once; the rules and
-  their defaults are ANALYTICS.md §8.
+- `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in the configured zone
+  (`Calendar:TimeZone`) from the server clock. `GET /api/throttle/history?from=&to=` takes the required inclusive range
+  of the other read routes (a missing, bad, reversed or over-3660-day range is `400`). A year before 1900 or after 2200
+  is `400` too. Both answer `503` without a database, are SPA routes (no token), and read `daily_wellness` once and the
+  settings once; the rules and their defaults are ANALYTICS.md §8.
 - `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`), the three
   voting signals `hrv`, `sleep`, `readiness` and the non-voting `shortSleep` (`ThrottleShortSleepDto`: `verdict`,
   `shortestSleepS`, `nightsInWindow`). A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`,
@@ -137,10 +137,11 @@ Without a database the routes answer `503`.
   one trailing newline. A missing, bad, reversed or over-3660-day range, or a year outside 1900 to 2200, is `400` with
   field errors on `from` or `to`; `503` without a database. A SPA route: no token. Nothing is stored.
 - The report only formats what the read routes return (the same store calls and calculators, in `ExportService`), so
-  every number is the one the pages show. It opens with the range, the generation time (America/Los_Angeles), the
-  version and a legend, then twelve sections in a fixed order, each heading always present (`_No data in range._`
-  when empty): Readiness Throttle, Executive Summary, Weekly Summary, VO2 Max and Training Status, Training Load,
-  HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run Workout Comparison, Strength.
+  every number is the one the pages show. It opens with the range, the generation time (in the configured zone, with its
+  id), the version and a legend, then twelve sections in a fixed order, each heading always present
+  (`_No data in range._` when empty): Readiness Throttle, Executive Summary, Weekly Summary, VO2 Max and Training
+  Status, Training Load, HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run Workout
+  Comparison, Strength.
 - Cells print numbers as the wire does, a missing value as `—`, paces as `m:ss`, durations as `h:mm`, and enums by their
   wire names. Swim and other activities, per-activity detail and the columns with no projected field are not part of it.
 

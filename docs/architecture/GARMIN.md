@@ -210,11 +210,12 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 `profileId`).
 
 ## 4. Sync behaviour
-- **Schedule** (CronJobs, `timeZone: America/Los_Angeles`): `30 5,6,7 * * *` (morning cluster: last night's sleep,
-  HRV and readiness land after waking) and `0 9,12,15,17,19,21,23 * * *`; nothing between 23:00 and 05:00. "Sync now"
-  in the SPA runs the same code with `trigger = manual`.
-- **Window** (`SyncWindow.Plan`, local calendar America/Los_Angeles): `lastSuccess` is the newest run that ended
-  `succeeded` or `partial`. When it started on the local `today` and its `resume_from` is null, the window is
+- **Schedule** (CronJobs, `timeZone` set to the same zone as `Calendar:TimeZone`, `America/Los_Angeles` here):
+  `30 5,6,7 * * *` (morning cluster: last night's sleep, HRV and readiness land after waking) and
+  `0 9,12,15,17,19,21,23 * * *`; nothing between 23:00 and 05:00. "Sync now" in the SPA runs the same code with
+  `trigger = manual`.
+- **Window** (`SyncWindow.Plan`, local calendar, the zone of `Calendar:TimeZone`): `lastSuccess` is the newest run that
+  ended `succeeded` or `partial`. When it started on the local `today` and its `resume_from` is null, the window is
   **short**, `[today-1, today]`. Otherwise it is **full**: `From = max(today-59, min(today-6, cursor))`, `To = today`,
   with `cursor` = the last success's `resume_from` when set, else its `window_to`, else the newest
   `garmin_daily_raw.date` (the archive's last day, which was partial), else `today-59`. So a full run covers at least 7
@@ -224,9 +225,9 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   daily call, where a fetched answer (stored or empty) or a no-data answer is a success and `Unparseable` or a failed
   call is not, null when every day had one. So a partial run never moves the cursor past a day it did not fetch, also
   when it started today; a day with at least one successful endpoint counts as covered, and one failed endpoint on an
-  otherwise covered older day is retried only while that day is inside the 7-day minimum. Days are
-  fetched newest first, then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump
-  `fetched_at`; the row's `source` becomes `sync`.
+  otherwise covered older day is retried only while that day is inside the 7-day minimum. Days are fetched newest first,
+  then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump `fetched_at`; the
+  row's `source` becomes `sync`.
 - **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
   existing row stays (an empty answer is not evidence the data vanished, and the POC never stored one). A profile is a
   snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
