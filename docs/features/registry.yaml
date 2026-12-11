@@ -2938,7 +2938,7 @@ tasks:
   title: 'UX polish: Dashboard gate strip and throttle strip legibility'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: shell/DashboardPage.tsx, throttle/*. Seen on
@@ -2957,6 +2957,10 @@ tasks:
   startedAt: 2026-12-11T08:46-08:00
   brief: docs/features/briefs/M4.22.md
   rejections: {work: 1}
+  doneAt: 2026-12-11T09:00-08:00
+  report: docs/features/reports/M4.22.md
+  commits: [e481d2bb, 012f310f, a275a617, 50227b04]
+  falsifierGoSha: 50227b04
 - id: M4.23
   milestone: M4
   title: 'UX polish: Dashboard training snapshot (VO2 max, load focus, acute:chronic, last 7 days)'
