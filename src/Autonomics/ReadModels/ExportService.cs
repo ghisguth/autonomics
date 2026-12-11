@@ -18,6 +18,7 @@ public sealed class ExportService
 	private readonly IStrengthStore _strength;
 	private readonly ThrottleService _throttle;
 	private readonly TimeProvider _time;
+	private readonly LocalCalendar _calendar;
 
 	/// <summary>Initializes a new instance of the <see cref="ExportService"/> class.</summary>
 	/// <param name="rollups">The rollup store.</param>
@@ -26,7 +27,8 @@ public sealed class ExportService
 	/// <param name="strength">The strength store.</param>
 	/// <param name="throttle">The throttle service.</param>
 	/// <param name="time">The clock.</param>
-	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, ThrottleService throttle, TimeProvider time)
+	/// <param name="calendar">The calendar that says which day is today.</param>
+	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, ThrottleService throttle, TimeProvider time, LocalCalendar calendar)
 	{
 		_rollups = rollups;
 		_wellness = wellness;
@@ -34,6 +36,7 @@ public sealed class ExportService
 		_strength = strength;
 		_throttle = throttle;
 		_time = time;
+		_calendar = calendar;
 	}
 
 	/// <summary>Reads and computes every part of the export of an inclusive range.</summary>
@@ -43,7 +46,7 @@ public sealed class ExportService
 	/// <returns>The parts, ready for <see cref="MarkdownReport"/>.</returns>
 	public async Task<ExportData> GetAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
 	{
-		var today = LocalCalendar.Today(_time);
+		var today = _calendar.Today(_time);
 		var throttleToday = (await _throttle.GetAsync(today, today, cancellationToken).ConfigureAwait(false))[0];
 		var throttleDays = await _throttle.GetAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var wellness = await _rollups.GetWellnessAsync(from, to, cancellationToken).ConfigureAwait(false);

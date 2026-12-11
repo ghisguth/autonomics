@@ -44,16 +44,18 @@ public static class MarkdownReport
 	/// <summary>Renders the report: UTF-16 text with LF line endings and one trailing line feed.</summary>
 	/// <param name="data">The parts of the export.</param>
 	/// <param name="version">The application version to print.</param>
+	/// <param name="calendar">The calendar whose zone the generation time is printed in.</param>
 	/// <returns>The Markdown text.</returns>
-	public static string Render(ExportData data, string version)
+	public static string Render(ExportData data, string version, LocalCalendar calendar)
 	{
 		ArgumentNullException.ThrowIfNull(data);
+		ArgumentNullException.ThrowIfNull(calendar);
 		var output = new StringBuilder();
 		var days = data.To.DayNumber - data.From.DayNumber + 1;
 		Line(output, "# Health & Fitness Progress Report");
 		Line(output);
 		Line(output, $"**Range:** {Day(data.From)} to {Day(data.To)} ({days.ToString(Invariant)} days)");
-		Line(output, $"**Generated:** {LocalCalendar.ToLocal(data.GeneratedAt).ToString("yyyy-MM-dd HH:mm zzz", Invariant)} ({LocalCalendar.ZoneId})");
+		Line(output, $"**Generated:** {calendar.ToLocal(data.GeneratedAt).ToString("yyyy-MM-dd HH:mm zzz", Invariant)} ({calendar.ZoneId})");
 		Line(output, $"**Version:** {Text(version)}");
 		Line(output);
 		Line(output, "Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` no data; `BW` body weight; `*` outlier.");

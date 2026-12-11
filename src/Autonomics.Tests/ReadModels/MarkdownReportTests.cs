@@ -9,6 +9,7 @@ namespace Autonomics.Tests.ReadModels;
 
 public sealed class MarkdownReportTests
 {
+	private static readonly LocalCalendar Calendar = new("America/Los_Angeles");
 	private static readonly DateOnly From = new(2026, 12, 7);
 	private static readonly DateOnly To = new(2026, 12, 9);
 
@@ -19,7 +20,7 @@ public sealed class MarkdownReportTests
 		var data = Data() with { Days = [new DailyWellnessDto { Date = From, BodyBatteryCharged = 0, BodyBatteryDrained = null, Steps = 0, HydrationMl = null }] };
 
 		// Act
-		var text = MarkdownReport.Render(data, "<version>");
+		var text = MarkdownReport.Render(data, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain("| 2026-12-07 | 0 | — | 0 | — | — | — | — | — |");
@@ -35,7 +36,7 @@ public sealed class MarkdownReportTests
 		};
 
 		// Act
-		var text = MarkdownReport.Render(data, "<version>");
+		var text = MarkdownReport.Render(data, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain("BAL\\|ANCED ok");
@@ -76,7 +77,7 @@ public sealed class MarkdownReportTests
 		};
 
 		// Act
-		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>");
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain("| Pull Up | BW | — | — | — | — |");
@@ -112,7 +113,7 @@ public sealed class MarkdownReportTests
 		};
 
 		// Act
-		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>");
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain("| Exercise | 2025-12-07 | 2026-12-07 | 2026-12-07 #2 | 2026-12-07 #3 | First third | Last third | Δ kg |");
@@ -135,7 +136,7 @@ public sealed class MarkdownReportTests
 		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 1, Groups = [group] };
 
 		// Act
-		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>");
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain($"| 2026-12-07 | — | {expected} |");
@@ -159,7 +160,7 @@ public sealed class MarkdownReportTests
 		};
 
 		// Act
-		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>");
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain($"| 2026-12-07 | {expected} |");
@@ -172,7 +173,7 @@ public sealed class MarkdownReportTests
 		var data = Data() with { Days = [new DailyWellnessDto { Date = From, TrainingStatus = 7, FitnessTrend = 42 }] };
 
 		// Act
-		var text = MarkdownReport.Render(data, "<version>");
+		var text = MarkdownReport.Render(data, "<version>", Calendar);
 
 		// Assert
 		text.ShouldContain("| Code 42 | Tapering |");
@@ -182,7 +183,7 @@ public sealed class MarkdownReportTests
 	public void RenderShouldPrintEveryHeadingInOrderAndEndWithOneLineFeed()
 	{
 		// Act
-		var text = MarkdownReport.Render(Data(), "<version>");
+		var text = MarkdownReport.Render(Data(), "<version>", Calendar);
 
 		// Assert
 		text.ShouldStartWith("# Health & Fitness Progress Report\n");

@@ -33,6 +33,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private readonly IActivityFitBlobStore _blobs;
 	private readonly ReprocessService _reprocess;
 	private readonly TimeProvider _time;
+	private readonly LocalCalendar _calendar;
 	private readonly IOptions<SyncOptions> _options;
 	private readonly IHostApplicationLifetime _lifetime;
 	private readonly ILogger<SyncService> _logger;
@@ -50,6 +51,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		IActivityFitBlobStore blobs,
 		ReprocessService reprocess,
 		TimeProvider time,
+		LocalCalendar calendar,
 		IOptions<SyncOptions> options,
 		IHostApplicationLifetime lifetime,
 		ILogger<SyncService> logger)
@@ -61,6 +63,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		_blobs = blobs;
 		_reprocess = reprocess;
 		_time = time;
+		_calendar = calendar;
 		_options = options;
 		_lifetime = lifetime;
 		_logger = logger;
@@ -174,7 +177,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 		var lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
 		var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
-		var window = SyncWindow.Plan(LocalCalendar.Today(_time), lastSuccess, newestDay);
+		var window = SyncWindow.Plan(_calendar.Today(_time), _calendar, lastSuccess, newestDay);
 		var running = await _runs.StartRunAsync(trigger, window.From, window.To, GarminAuthStatus.Connected.ToString(), cancellationToken).ConfigureAwait(false);
 		return new Prelude(null, running, window);
 	}

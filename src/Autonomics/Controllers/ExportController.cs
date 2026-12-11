@@ -16,12 +16,15 @@ public sealed class ExportController : ControllerBase
 {
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
+	private readonly LocalCalendar _calendar;
 	private readonly ExportService? _service;
 
 	/// <summary>Initializes a new instance of the <see cref="ExportController"/> class.</summary>
+	/// <param name="calendar">The calendar whose zone the report prints.</param>
 	/// <param name="service">The export service, or <see langword="null"/> when no database is configured.</param>
-	public ExportController(ExportService? service = null)
+	public ExportController(LocalCalendar calendar, ExportService? service = null)
 	{
+		_calendar = calendar;
 		_service = service;
 	}
 
@@ -55,7 +58,7 @@ public sealed class ExportController : ControllerBase
 		}
 
 		var data = await _service.GetAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		var text = MarkdownReport.Render(data, AppVersion.Current);
+		var text = MarkdownReport.Render(data, AppVersion.Current, _calendar);
 		return File(Utf8.GetBytes(text), "text/markdown; charset=utf-8", $"autonomics-{range.From:yyyy-MM-dd}-{range.To:yyyy-MM-dd}.md");
 	}
 }

@@ -78,6 +78,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 		builder.UseSetting("ConnectionStrings:Postgres", _connectionString ?? "Host=unused.invalid;Database=autonomics");
 		builder.UseSetting("ConnectionStrings:PostgresBlobs", _blobConnectionString ?? "Host=unused.invalid;Database=autonomics-blobs");
 		builder.UseSetting("ApiToken:Token", ApiToken);
+		builder.UseSetting("Calendar:TimeZone", "America/Los_Angeles");
 
 		// There are no default Garmin hosts, and the app refuses garmin.com outside Production: no test may reach Garmin, whatever it does with the auth client.
 		builder.UseSetting("Garmin:BaseUrls:Sso", "https://unused.invalid");

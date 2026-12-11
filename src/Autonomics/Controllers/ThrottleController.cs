@@ -17,19 +17,22 @@ namespace Autonomics.Controllers;
 public sealed class ThrottleController : ControllerBase
 {
 	private readonly TimeProvider _time;
+	private readonly LocalCalendar _calendar;
 	private readonly ThrottleService? _service;
 
 	/// <summary>Initializes a new instance of the <see cref="ThrottleController"/> class.</summary>
-	/// <param name="time">The clock; "today" is a Los Angeles day.</param>
+	/// <param name="time">The clock.</param>
+	/// <param name="calendar">The calendar; "today" is a day in its configured zone.</param>
 	/// <param name="service">The throttle service, or <see langword="null"/> when no database is configured.</param>
-	public ThrottleController(TimeProvider time, ThrottleService? service = null)
+	public ThrottleController(TimeProvider time, LocalCalendar calendar, ThrottleService? service = null)
 	{
 		_time = time;
+		_calendar = calendar;
 		_service = service;
 	}
 
 	/// <summary>Returns the throttle of one day.</summary>
-	/// <param name="date">The local day, <c>yyyy-MM-dd</c>; today in America/Los_Angeles when absent.</param>
+	/// <param name="date">The local day, <c>yyyy-MM-dd</c>; today in the configured zone when absent.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The day, <c>400</c> for a bad date, or <c>503</c> without a database.</returns>
 	[HttpGet]
@@ -43,7 +46,7 @@ public sealed class ThrottleController : ControllerBase
 			return NoDatabase();
 		}
 
-		var day = LocalCalendar.Today(_time);
+		var day = _calendar.Today(_time);
 		if (!string.IsNullOrWhiteSpace(date))
 		{
 			var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
