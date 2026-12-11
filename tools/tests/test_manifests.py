@@ -672,25 +672,29 @@ class DbRestoreScriptTests(unittest.TestCase):
 
     def test_from_refuses_before_any_call(self):
         good = self._from_fixture()
-        cases = {
-            "both from and dump": {"FROM": good, "dump": "x.dump"},
-            "not a file": {"FROM": os.path.join(self.tmp.name, "missing.dump")},
-            "directory": {"FROM": self.tmp.name},
-            "no SHA256SUMS": {"FROM": self._from_fixture(sums=False, name="nosums.dump")},
-        }
         folder = os.path.join(self.tmp.name, "other")
         os.makedirs(folder)
         with open(os.path.join(folder, "a.dump"), "wb") as handle:
             handle.write(b"x")
         with open(os.path.join(folder, "SHA256SUMS"), "w", encoding="utf-8") as handle:
             handle.write(f"{self.SHA}  b.dump\n")
-        cases["no entry"] = {"FROM": os.path.join(folder, "a.dump")}
-        for label, extra in cases.items():
+        missing = os.path.join(self.tmp.name, "missing.dump")
+        nosums = self._from_fixture(sums=False, name="nosums.dump")
+        cases = {
+            "both from and dump": ({"FROM": good, "dump": "x.dump"}, "FROM and DUMP are both set"),
+            "not a file": ({"FROM": missing}, f"FROM={missing} is not a readable file"),
+            "directory": ({"FROM": self.tmp.name}, f"FROM={self.tmp.name} is not a readable file"),
+            "no SHA256SUMS": ({"FROM": nosums}, "is missing or has no entry for nosums.dump"),
+            "no entry": ({"FROM": os.path.join(folder, "a.dump")}, "is missing or has no entry for a.dump"),
+        }
+        for label, (extra, refusal) in cases.items():
             with self.subTest(label):
                 if os.path.exists(self.calls):
                     os.remove(self.calls)
                 result, calls = self._run(**extra)
-                self.assertNotEqual(result.returncode, 0, label)
+                self.assertEqual(result.returncode, 2, f"{label}: {result.stderr}")
+                self.assertIn("REFUSED: ", result.stderr, label)
+                self.assertIn(refusal, result.stderr, label)
                 self.assertEqual([], calls, label)
 
     def test_from_stages_checks_restores_and_removes_the_staged_file(self):
