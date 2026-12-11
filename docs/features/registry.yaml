@@ -839,7 +839,7 @@ tasks:
   title: 'Live verification on prodserver: a week of scheduled syncs, expiry and re-auth'
   tier: T1
   kind: infra
-  status: in-progress
+  status: blocked
   depends_on: [M2.8, M2.9, M2.10, M2.20, M2.21, M0.11, M2.22, M2.23]
   notes: 'Needs the user''s go-ahead and the user''s own Garmin login. Evidence for the M2 exit in the report. [2026-12-10
     blocked] Brief decisions: force token expiry with SQL (recommended) vs wait; add M2.20,M2.21 to depends_on; pass =
@@ -852,7 +852,7 @@ tasks:
     2026-12-10 (external batch review): M2.11 now waits for M2.22 and M2.23 so the live week runs on the open-time cool-down
     fix. Day 0 therefore deploys (HEAD has code after M0.11): make check-batch, then the user runs make db-backup and
     make deploy-prod. Before any local baseline or make parity, run make mock-clean (check-batch''s sync-e2e leaves source=''mock''
-    rows locally).'
+    rows locally). [2026-12-10 blocked] observing the live week until day 9'
   batch: B002
   startedAt: 2026-12-10T14:55-08:00
   brief: docs/features/briefs/M2.11.md
