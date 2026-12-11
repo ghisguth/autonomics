@@ -1,5 +1,6 @@
 using Autonomics.Controllers;
 using Autonomics.Models;
+using Autonomics.ReadModels;
 using Autonomics.Storage;
 
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +27,7 @@ public sealed class StatusControllerTests
 		var environment = Substitute.For<IHostEnvironment>();
 		environment.EnvironmentName.Returns("Production");
 		var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
-		var controller = new StatusController(probe, environment, new FakeTimeProvider(now));
+		var controller = new StatusController(probe, environment, new FakeTimeProvider(now), new LocalCalendar("Europe/Berlin"));
 
 		// Act
 		var result = await controller.GetAsync(TestContext.Current.CancellationToken);
@@ -40,5 +41,6 @@ public sealed class StatusControllerTests
 		body.BlobDatabase.ShouldBe(DependencyStatus.Unreachable);
 		body.Version.ShouldNotBeNullOrWhiteSpace();
 		body.Commit.ShouldBe(AppVersion.Commit);
+		body.TimeZone.ShouldBe("Europe/Berlin");
 	}
 }

@@ -16,6 +16,7 @@ function status(commit: string | null): StatusResponse {
 		serverTimeUtc: "2026-12-08T12:00:00Z",
 		database: "reachable",
 		blobDatabase: "reachable",
+		timeZone: "America/Los_Angeles",
 	};
 }
 

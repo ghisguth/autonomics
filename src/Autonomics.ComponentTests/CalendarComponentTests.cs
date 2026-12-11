@@ -30,11 +30,13 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		// Act
 		using var inBerlin = await berlinClient.GetAsync(new Uri("/autonomics/api/throttle", UriKind.Relative), TestContext.Current.CancellationToken);
 		using var inLosAngeles = await losAngelesClient.GetAsync(new Uri("/autonomics/api/throttle", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var status = await berlinClient.GetAsync(new Uri("/autonomics/api/status", UriKind.Relative), TestContext.Current.CancellationToken);
 
 		// Assert
 		inBerlin.StatusCode.ShouldBe(HttpStatusCode.OK);
 		(await ReadAsync(inBerlin))["date"]!.GetValue<string>().ShouldBe("2026-12-10");
 		(await ReadAsync(inLosAngeles))["date"]!.GetValue<string>().ShouldBe("2026-12-09");
+		(await ReadAsync(status))["timeZone"]!.GetValue<string>().ShouldBe("Europe/Berlin");
 	}
 
 	[Theory]

@@ -10,6 +10,7 @@ export const status: StatusResponse = {
 	serverTimeUtc: new Date(FROZEN_NOW).toISOString(),
 	database: "reachable",
 	blobDatabase: "reachable",
+	timeZone: "America/Los_Angeles",
 };
 
 /** `GET /api/auth/garmin/status`: a connected session. */

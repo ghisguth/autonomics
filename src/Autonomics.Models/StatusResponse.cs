@@ -25,4 +25,7 @@ public sealed class StatusResponse
 
 	/// <summary>Gets the reachability of the blob database (<c>autonomics-blobs</c>).</summary>
 	public required DependencyStatus BlobDatabase { get; init; }
+
+	/// <summary>Gets the IANA id of the time zone days are counted in (<c>Calendar:TimeZone</c>), for example <c>America/Los_Angeles</c>.</summary>
+	public required string TimeZone { get; init; }
 }

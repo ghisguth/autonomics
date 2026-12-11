@@ -49,6 +49,7 @@ export interface StatusResponse {
 	serverTimeUtc: string;
 	database: DependencyStatus;
 	blobDatabase: DependencyStatus;
+	timeZone: string;
 }
 
 export interface GarminAuthStatusResponse {

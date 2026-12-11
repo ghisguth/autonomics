@@ -19,6 +19,7 @@ const status: StatusResponse = {
 	serverTimeUtc: "2026-12-08T12:00:00Z",
 	database: "reachable",
 	blobDatabase: "notConfigured",
+	timeZone: "America/Los_Angeles",
 };
 
 function renderAt(url: string) {

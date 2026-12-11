@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Autonomics.Models;
+using Autonomics.ReadModels;
 using Autonomics.Storage;
 
 using Microsoft.AspNetCore.Mvc;
@@ -18,16 +19,19 @@ public sealed class StatusController : ControllerBase
 	private readonly IDatabaseProbe _probe;
 	private readonly IHostEnvironment _environment;
 	private readonly TimeProvider _timeProvider;
+	private readonly LocalCalendar _calendar;
 
 	/// <summary>Initializes a new instance of the <see cref="StatusController"/> class.</summary>
 	/// <param name="probe">Probes both databases.</param>
 	/// <param name="environment">The hosting environment.</param>
 	/// <param name="timeProvider">The clock.</param>
-	public StatusController(IDatabaseProbe probe, IHostEnvironment environment, TimeProvider timeProvider)
+	/// <param name="calendar">The calendar whose zone is reported.</param>
+	public StatusController(IDatabaseProbe probe, IHostEnvironment environment, TimeProvider timeProvider, LocalCalendar calendar)
 	{
 		_probe = probe;
 		_environment = environment;
 		_timeProvider = timeProvider;
+		_calendar = calendar;
 	}
 
 	/// <summary>Returns the application status.</summary>
@@ -47,6 +51,7 @@ public sealed class StatusController : ControllerBase
 			ServerTimeUtc = _timeProvider.GetUtcNow(),
 			Database = database,
 			BlobDatabase = blobDatabase,
+			TimeZone = _calendar.ZoneId,
 		});
 	}
 }

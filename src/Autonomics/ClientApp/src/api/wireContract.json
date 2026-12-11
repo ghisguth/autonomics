@@ -249,7 +249,8 @@
       "environment": "string",
       "serverTimeUtc": "string",
       "database": "DependencyStatus",
-      "blobDatabase": "DependencyStatus"
+      "blobDatabase": "DependencyStatus",
+      "timeZone": "string"
     },
     "StrengthCellDto": {
       "activityId": "number",
