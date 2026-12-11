@@ -2349,6 +2349,7 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T17:54-08:00
   brief: docs/features/briefs/M1.45.md
+  rejections: {work: 1}
 - id: M1.46
   milestone: M1
   title: 'Header messages readable on phones, status chips: Object.hasOwn lookup and an outline on neutral chips'
