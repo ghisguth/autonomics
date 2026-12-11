@@ -3437,4 +3437,9 @@ tasks:
   kind: feature
   status: ready
   depends_on: [M5.2]
-  notes: '[2026-12-11 depends] added M5.2; removed -'
+  notes: '[2026-12-11 depends] added M5.2; removed - [2026-12-11 note] Split from M5.2 (its brief covers the server half).
+    Drop TIME_ZONE in ClientApp/src/dateRange/range.ts:2; a useTimeZone() context filled from statusQuery() (api/queries.ts:33),
+    pages render only once the zone is known; pass the zone explicitly to todayIn (range.ts:25; callers range.ts:84, useDateRange.ts:7,
+    TrainingSnapshot.tsx:27, RangePicker.tsx:78, RangeSheet.tsx:84) and formatInstant (format/time.ts:40, caller shell/StatusBar.tsx);
+    vitest proves Europe/Berlin moves today and the default range; visual tests keep the zone pinned through visual/fixtures/shell.ts
+    status and playwright.config.ts:25; no America/Los_Angeles left in ClientApp/src outside tests.'
