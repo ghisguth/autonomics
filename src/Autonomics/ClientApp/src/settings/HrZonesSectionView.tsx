@@ -91,7 +91,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 			{profiles.length === 0 ? (
 				<p className="text-muted text-sm">No profile yet: activities have no HR zones until a profile is added and activities are reprocessed.</p>
 			) : (
-				<div className="overflow-x-auto">
+				<div className="relative overflow-x-auto">
 					<table className="w-full text-sm tabular-nums">
 						<caption className="sr-only">HR zone profile history, newest first</caption>
 						<thead className="text-muted">
