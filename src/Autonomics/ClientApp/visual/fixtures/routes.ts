@@ -1,5 +1,5 @@
 import { runComparisons, runComparisonsEmpty } from "./runs";
-import { bodyReadings } from "./body";
+import { bodyReadings, earlierBodyReadings } from "./body";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
 import { settings } from "./settings";
@@ -9,6 +9,7 @@ import { summary, summaryEmpty, weekly, weeklyEmpty } from "./summary";
 import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday } from "./throttle";
 import { wellnessResponse } from "./wellness";
 import { SNAPSHOT_METRICS } from "../../src/dashboard/snapshot";
+import { addDays, MAX_RANGE_DAYS } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
 
 /** Where the SPA's API lives (`apiUrl` in `src/api/client.ts`). */
@@ -43,6 +44,9 @@ interface FixtureRoute {
 }
 
 const range: Query = { from: defaultRange.from, to: defaultRange.to };
+/** What the Body page asks when a tab is empty: the `MAX_RANGE_DAYS` ending the day before the range. */
+const dayBefore = addDays(defaultRange.from, -1);
+const beforeRange: Query = { from: addDays(dayBefore, 1 - MAX_RANGE_DAYS), to: dayBefore };
 const get = (path: string, query: Query, dto: string, body: FixtureRoute["body"]): FixtureRoute => ({ method: "GET", path, query, dto, body });
 
 /** Every GET the SPA sends, with its fixture per scenario. `empty` answers every range endpoint with its empty shape. */
@@ -63,6 +67,7 @@ export const routes: readonly FixtureRoute[] = [
 	// The Dashboard's training snapshot reads its own metric list over 90 days ending on the range end; that window is `defaultRange`, so `range` is its query too.
 	get("wellness", { ...range, metrics: SNAPSHOT_METRICS.join(",") }, "WellnessResponse", (scenario) => wellnessResponse(SNAPSHOT_METRICS, scenario === "empty")),
 	get("body", range, "BodyMeasurementDto[]", (scenario) => (scenario === "empty" ? [] : bodyReadings)),
+	get("body", beforeRange, "BodyMeasurementDto[]", () => earlierBodyReadings),
 ];
 
 function sameQuery(search: URLSearchParams, expected: Query): boolean {

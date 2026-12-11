@@ -1,4 +1,4 @@
-import { expect, expectShot, test } from "./support/test";
+import { expect, expectShot, test, themeOf } from "./support/test";
 
 test.describe("red-day", () => {
 	test.use({ scenario: "red-day" });
@@ -20,6 +20,14 @@ test.describe("empty", () => {
 	test("wellness", async ({ page }) => {
 		await page.goto("/autonomics/wellness");
 		await expectShot(page, "empty-wellness");
+	});
+
+	// A Body tab with no reading in range shows the notice alone (M4.30).
+	test("body-tape", async ({ page }, testInfo) => {
+		test.skip(themeOf(testInfo.project.name) === "dark", "families are shot in the light theme only, to keep the baselines few");
+		await page.goto("/autonomics/body?family=tape");
+		await expect(page.getByRole("link", { name: "Show it" })).toBeVisible();
+		await expectShot(page, "empty-body-tape");
 	});
 });
 
