@@ -301,3 +301,21 @@ phases); `:63-104` is `classify_activity`, a run type from name substrings, whic
 - **POC defects not carried**: (1) `interpolate` and `rolling(window=28)` count rows, not days, so a gap shortened the
   window and flattened the interpolation; (2) pandas forward-fills a trailing gap and leaves a leading one as a
   zero-slope plateau, so VO2 was invented outside the readings. The port never extends the series past a real reading.
+
+## 10. Weight trend (body charts)
+`GET /api/body` (API.md §6) carries `weightTrendKg` on every scale reading with a weight: a smoothed weight the Body
+page draws as the "Trend" line over the raw readings. The source is `body_measurements.weight_kg`, the verbatim CSV
+value (§2), read like §9 over the whole history up to the range end.
+- **Formula**: a time-decayed exponential moving average over the readings in time order. `T(1) = W(1)` and
+  `T(i) = T(i-1) + a(i) * (W(i) - T(i-1))` with `a(i) = 1 - 2^(-dt(i) / HalfLifeDays)`, where `dt(i)` is the
+  fractional number of days between consecutive reading instants (`measured_local`, no time zone; a DST hour is
+  accepted). `HalfLifeDays = 14`: a reading's weight in the trend halves every 14 days of time, not every reading.
+  A reading 14 days after the last moves the trend half way, one 10 days later 39 %.
+- **Gaps**: after a 3-month gap `a` is 99 %, so the trend restarts near the reading and never bridges a long gap with
+  stale weight. The trend exists only at readings, never extended or interpolated.
+- **Same instant**: readings that share a `measured_local` (different `seq`) are averaged into one observation, so
+  input order never matters.
+- **Scope**: the whole history up to the end of the range, so the first reading of a range is not cold-started and a
+  zoom never changes a value (each value depends only on earlier readings).
+- **Rounding**: the running value stays unrounded in `decimal` across every step; each reading's `weightTrendKg` is
+  rounded once to 2 decimals away from zero (API.md §6). Tape readings and weightless scale readings have `null`.
