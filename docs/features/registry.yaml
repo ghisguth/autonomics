@@ -2218,7 +2218,7 @@ tasks:
     band'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, UX review 2026-12-10 (user Q8, Garmin Connect''s Training Status page). The raw training_status payload
     already holds, per day: mostRecentTrainingLoadBalance...monthlyLoad{AerobicLow,AerobicHigh,Anaerobic}Target{Min,Max}
@@ -2230,6 +2230,8 @@ tasks:
     DATA-MODEL.md and ANALYTICS.md. Pick the primary training device''s entry as the existing load columns do. Next batch;
     the SPA charts row depends on it.'
   batch: B002
+  startedAt: 2026-12-10T16:11-08:00
+  brief: docs/features/briefs/M1.43.md
 - id: M1.44
   milestone: M1
   title: 'Garmin-style charts: target bands on load balance, acute vs chronic band, HRV dots coloured by status on the
