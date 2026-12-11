@@ -2804,9 +2804,10 @@ tasks:
   tier: T1
   kind: infra
   status: ready
-  depends_on: []
+  depends_on: [M1.52]
   notes: 'B002 review. The last make parity is M1.34 (B001); M1.43 (projection version 2, migration 20261210000400), M1.44,
     M1.45, M1.48, M1.49 came after. Production runs de7b6414 (runs/M2.11/day0.md), before M1.35, M1.36, M1.43, M1.44,
     M1.45. Steps: make mock-clean then make parity locally (exit 0, every difference explained); the user runs make db-backup
     and make deploy-prod, then POST /api/reprocess; read-only check of every route on autonomics.example. Needs the user go-ahead
-    for production; timing against the M2.11 live week is the user decision in B002.review.md section 7.'
+    for production; timing against the M2.11 live week is the user decision in B002.review.md section 7. [2026-12-10 depends]
+    added M1.52; removed -'
