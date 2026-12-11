@@ -532,4 +532,5 @@ export interface BodyMeasurementDto {
 	calfLeftCm: number | null;
 	calfRightCm: number | null;
 	waistHipRatio: number | null;
+	weightTrendKg: number | null;
 }

@@ -121,6 +121,13 @@ public sealed class WellnessStore : IWellnessStore
 			.ThenBy(e => e.Seq)
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
+		var scaleKind = WireValues.ToText(FitIndexKind.Scale);
+		var history = await context.BodyMeasurements.AsNoTracking()
+			.Where(e => e.Kind == scaleKind && e.WeightKg != null && e.Date <= lastDay)
+			.Select(e => new WeightReading { MeasuredLocal = e.MeasuredLocal, WeightKg = e.WeightKg!.Value })
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+		var trend = WeightTrend.Calculate(history);
 		return [.. rows.Select(e => new BodyMeasurementDto
 		{
 			Kind = WireValues.ParseFitIndexKind(e.Kind),
@@ -153,6 +160,7 @@ public sealed class WellnessStore : IWellnessStore
 			CalfLeftCm = e.CalfLeftCm,
 			CalfRightCm = e.CalfRightCm,
 			WaistHipRatio = e.WaistHipRatio,
+			WeightTrendKg = e.Kind == scaleKind && e.WeightKg is not null ? trend[e.MeasuredLocal] : null,
 		})];
 	}
 }

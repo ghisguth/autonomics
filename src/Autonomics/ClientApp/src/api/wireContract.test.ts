@@ -576,6 +576,7 @@ const bodyMeasurementDto: Descriptor<BodyMeasurementDto> = {
 	calfLeftCm: "number | null",
 	calfRightCm: "number | null",
 	waistHipRatio: "number | null",
+	weightTrendKg: "number | null",
 };
 
 const dailyWellnessDto: Descriptor<DailyWellnessDto> = {

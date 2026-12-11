@@ -33,6 +33,7 @@ export function emptyReading(kind: BodyMeasurementDto["kind"], measuredLocal: st
 		calfLeftCm: null,
 		calfRightCm: null,
 		waistHipRatio: null,
+		weightTrendKg: null,
 	};
 }
 

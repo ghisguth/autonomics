@@ -278,7 +278,9 @@ Without a database the routes answer `503`.
 - `GET /api/body` returns `BodyMeasurementDto[]`: every reading dated in the range, ordered by `measuredLocal`, `kind`,
   `seq`. A reading has `kind` (`scale`, `tape`), `measuredLocal` (as written in the CSV, no offset), `seq`, `date` and
   every value column of `body_measurements` (`null` where the file marks it missing), without the upload id and the
-  projector columns. Picking the last reading of a day stays in the UI (ANALYTICS.md §2).
+  projector columns, and `weightTrendKg`: the smoothed weight at each scale reading that has a weight (`null` on
+  tape readings and weightless ones), computed over the whole history up to the range end and rounded to 2 decimals
+  away from zero (ANALYTICS.md §10). Picking the last reading of a day stays in the UI (ANALYTICS.md §2).
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed

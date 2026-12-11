@@ -121,7 +121,7 @@ public sealed class BodyReadComponentTests(PostgresFixture postgres)
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var names = typeof(BodyMeasurementDto).GetProperties().Select(p => p.Name)
-			.Except([nameof(BodyMeasurementDto.Kind), nameof(BodyMeasurementDto.MeasuredLocal), nameof(BodyMeasurementDto.Seq), nameof(BodyMeasurementDto.Date)]).ToList();
+			.Except([nameof(BodyMeasurementDto.Kind), nameof(BodyMeasurementDto.MeasuredLocal), nameof(BodyMeasurementDto.Seq), nameof(BodyMeasurementDto.Date), nameof(BodyMeasurementDto.WeightTrendKg)]).ToList();
 		var row = RollupSeed.Body(Monday, 8, 0);
 		for (var i = 0; i < names.Count; i++)
 		{
@@ -140,6 +140,34 @@ public sealed class BodyReadComponentTests(PostgresFixture postgres)
 		{
 			entry[char.ToLowerInvariant(names[i][0]) + names[i][1..]]!.GetValue<decimal>().ShouldBe((i + 1) * 3m, names[i]);
 		}
+	}
+
+	[Fact]
+	public async Task GetBodyShouldCarryTheWeightTrendFromReadingsBeforeTheRangeAsync()
+	{
+		// Arrange: 80.0 two weeks before the range, 82.0 on Monday: a trend over the range alone would start cold at 82.0
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var outside = RollupSeed.Body(Monday.AddDays(-14), 8, 0);
+		outside.WeightKg = 80.0m;
+		var scale = RollupSeed.Body(Monday, 8, 0);
+		scale.WeightKg = 82.0m;
+		var tape = RollupSeed.Body(Monday, 8, 0, "tape");
+		tape.WaistCm = 81.5m;
+		var weightless = RollupSeed.Body(Monday, 9, 0);
+		var afterRange = RollupSeed.Body(Monday.AddDays(3), 8, 0);
+		afterRange.WeightKg = 90.0m;
+		await RollupSeed.AddBodyAsync(factory, outside, scale, tape, weightless, afterRange);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-07", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		var rows = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsArray();
+		rows.Count.ShouldBe(3);
+		rows.Select(r => r!["weightTrendKg"]?.GetValue<decimal>()).ToList().ShouldBe([81.0m, null, null]);
+		rows.Select(r => r!["kind"]!.GetValue<string>()).ToList().ShouldBe(["scale", "tape", "scale"]);
 	}
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>

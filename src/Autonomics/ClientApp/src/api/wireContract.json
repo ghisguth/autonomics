@@ -45,7 +45,8 @@
       "thighRightCm": "number | null",
       "calfLeftCm": "number | null",
       "calfRightCm": "number | null",
-      "waistHipRatio": "number | null"
+      "waistHipRatio": "number | null",
+      "weightTrendKg": "number | null"
     },
     "DailyWellnessDto": {
       "date": "string",

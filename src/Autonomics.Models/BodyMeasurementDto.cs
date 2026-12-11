@@ -94,4 +94,7 @@ public sealed class BodyMeasurementDto
 
 	/// <summary>Gets the <c>waist_hip_ratio</c> value.</summary>
 	public decimal? WaistHipRatio { get; init; }
+
+	/// <summary>Gets the smoothed weight in kg at this reading (docs/architecture/ANALYTICS.md §10): <see langword="null"/> on tape readings and scale readings without a weight.</summary>
+	public decimal? WeightTrendKg { get; init; }
 }
