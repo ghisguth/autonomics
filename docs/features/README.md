@@ -70,10 +70,10 @@ lowering it below the units in progress is refused. Above `1`:
   `NEW ROUND` (`make visual-accept` in the lane); when main's new commits and the lane both touch the SPA, `make visual`
   runs in the lane during the land (holding the registry lock), and red is a `NEW ROUND`. Exit `1` (any other conflict,
   a dirty tree, workflow files on the lane's net diff, docker down) stops the land; after a conflict or workflow files
-  the orchestrator runs `tools/arg.py relane <ID> --why '…'` once (decision 34), a second refusal goes to the user. On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`:
-  `make check-task` (queued on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red
-  `make check-task` is fixed on main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings
-  go to `runs/<ID>/lanes.log`.
+  the orchestrator runs `tools/arg.py relane <ID> --why '…'` once (decision 34), a second refusal goes to the user.
+  On `0` main is fast-forwarded and the unit holds the landing until its `make end-task`: `make check-task` (queued
+  on the `tests` lock), the report's commits and HEAD refreshed, `make end-task`. A red `make check-task` is fixed on
+  main, with a falsifier re-check round and a new stamp. Waits, NEW ROUNDs and landings go to `runs/<ID>/lanes.log`.
 - `make end-task` refuses a task whose `falsifier.md` has more NO-GO rounds (a round with a CODE and a TASK NO-GO
   counts once; a `NEW ROUND` is none) than recorded rejections: `tools/arg.py reject <ID> --class work|tests`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
