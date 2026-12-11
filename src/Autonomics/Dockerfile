@@ -37,7 +37,12 @@ COPY src/Autonomics.Storage/ src/Autonomics.Storage/
 COPY src/Autonomics/ src/Autonomics/
 
 WORKDIR "/src/src/Autonomics"
-RUN dotnet publish "Autonomics.csproj" -c Release -o /app/publish /p:UseAppHost=false
+# The commit the image is built from (deploy.sh passes git rev-parse HEAD): the build has no .git, so Source Link
+# cannot find it. Anything but 40 lowercase hex (unset, or skaffold's "<no value>") is ignored.
+ARG SOURCE_REVISION=""
+RUN REVISION_ARG=""; \
+    if printf '%s' "$SOURCE_REVISION" | grep -Eq '^[0-9a-f]{40}$'; then REVISION_ARG="-p:SourceRevisionId=$SOURCE_REVISION"; fi; \
+    dotnet publish "Autonomics.csproj" -c Release -o /app/publish /p:UseAppHost=false $REVISION_ARG
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app

@@ -19,6 +19,9 @@ if [ "${KUBE_CONTEXT}" = "production" ]; then
 fi
 
 cd "$(dirname "$0")/../.."
+# The commit the app image reports in /api/status (skaffold-autonomics.yaml passes it as the SOURCE_REVISION build arg).
+AUTONOMICS_SOURCE_REVISION="$(git rev-parse HEAD)"
+export AUTONOMICS_SOURCE_REVISION
 _BUILD_APP=$(mktemp)
 _BUILD_E2E=$(mktemp)
 _BUILD_JSON=$(mktemp)
