@@ -3183,3 +3183,15 @@ tasks:
     copies every changed tools/tests/ file into the BASE worktree; closed by a # passes-at-base: waiver in round 3, one
     check-task round more than arg-implement allows. The gate still prints "1 new Python tests fail at BASE" when the
     only new test is waived. Relates to M3.1 (C# new-tests-fail-at-base). For arg-process.'
+- id: M3.20
+  milestone: M3
+  title: Falsifier run files fail the markdown check (code spans split across lines) and make end-task refuses; the falsifier
+    never runs the check on its own file
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B003 review: docs/features/runs/M4.24, M4.26 and M4.28 falsifier.md had code spans split across lines (tools/check.py:1049
+    "odd number of backticks"); make end-task refused and the orchestrator re-wrapped them by hand inside the done commits
+    500e0f7, c7cacdb, c8b7975. Same trap three times in one batch. For arg-process (falsifier skill or agent: check the
+    verdict file before handing back).'
