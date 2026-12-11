@@ -582,6 +582,8 @@ class DbRestoreScriptTests(unittest.TestCase):
                     os.remove(self.calls)
                 result, calls = self._run(dump="x.dump", **{name: "1"})
                 self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(any(" run " in call for call in calls), calls)
+                self.assertEqual(name == "WAIT_RC", any("wait --for=condition=ready" in call for call in calls), calls)
                 self.assertFalse(any(" exec " in call for call in calls), calls)
 
     def test_scratch_target_never_scales_even_with_allow_live(self):
