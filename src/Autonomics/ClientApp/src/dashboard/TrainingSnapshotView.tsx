@@ -39,7 +39,7 @@ const lastDays = `in the last ${WELLNESS_DAYS} days`;
 
 function TileLink({ to, children }: { to: string; children: ReactNode }) {
 	return (
-		<Link to={to} className="text-brand focus-visible:outline-brand -mx-1 inline-flex min-h-11 items-center self-start rounded px-1 text-sm whitespace-nowrap hover:underline">
+		<Link to={to} className="text-brand focus-visible:outline-brand -mx-1 mt-auto inline-flex min-h-11 items-center self-start rounded px-1 text-sm whitespace-nowrap hover:underline">
 			{children}
 		</Link>
 	);
@@ -177,7 +177,7 @@ function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" 
 					)}
 				</>
 			)}
-			<div className="flex gap-4">
+			<div className="mt-auto flex gap-4">
 				<TileLink to={href("/runs", search)}>All runs</TileLink>
 				<TileLink to={href("/strength", search)}>All strength</TileLink>
 			</div>

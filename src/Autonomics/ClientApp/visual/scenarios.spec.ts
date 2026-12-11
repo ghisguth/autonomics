@@ -39,7 +39,8 @@ test.describe("api-error", () => {
 
 	test("dashboard", async ({ page }) => {
 		await page.goto("/autonomics/");
-		await expect(page.locator('[role="alert"]')).toBeVisible({ timeout: 10_000 });
+		// The throttle and the snapshot's runs read both fail: two alerts, so the shot waits for both.
+		await expect(page.locator('[role="alert"]')).toHaveCount(2, { timeout: 10_000 });
 		await expectShot(page, "api-error-dashboard");
 	});
 
