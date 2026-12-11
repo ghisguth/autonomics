@@ -3334,7 +3334,7 @@ tasks:
   tier: T2
   kind: infra
   status: ready
-  depends_on: []
+  depends_on: [M5.4]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: POSTGRES_PASSWORD value postgres
     in deploy/manifests/storage/postgres-deployment-{local,prod}.yaml (comment: ''task M0.9 moves the password into a
@@ -3342,7 +3342,8 @@ tasks:
     strings. Do: a Secret per cluster created by a make target from a password the user supplies or generates (like make
     garmin-secret-upload), consumed by Postgres, the app, the migration jobs, backup and restore scripts; never committed.
     Production rotation is a user-run, documented step with a backup first; the task itself changes the local cluster
-    only and hands the prod commands to the user. Docker compose reads the same password from .env.'
+    only and hands the prod commands to the user. Docker compose reads the same password from .env. [2026-12-11 depends]
+    added M5.4; removed -'
 - id: M5.6
   milestone: M5
   title: 'README for a stranger: what it is, single-user LAN-only scope, Garmin and FitIndex only, unofficial-client disclaimer,
