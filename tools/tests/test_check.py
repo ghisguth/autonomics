@@ -1103,6 +1103,36 @@ class FailAtBaseTest(CtxCase):
         self.assertEqual([(f[0], f[4].split()[0]) for f in found if f[1] == "FAIL"],
                          [("tests-fail-at-base", "test_x.T.test_vacuous")])
 
+    def old_test_file(self):
+        """A committed test file with one test; BASE is that commit."""
+        self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                                            "    def test_old(self):\n        pass\n")
+        self.commit("tests: old")
+        self.base = self.head()
+
+    def test_a_test_only_change_is_not_judged_at_base(self):
+        # M3.18: the fix lives in a test helper, so BASE with the changed tests copied in is HEAD.
+        self.old_test_file()
+        self.write("tools/tests/helpers.py", "def fold(text):\n    return text.strip()\n")
+        self.write("tools/tests/test_x.py", "import unittest\n\nfrom helpers import fold\n\n\n"
+                   "class T(unittest.TestCase):\n    def test_old(self):\n        pass\n\n"
+                   "    def test_fold(self):\n        self.assertEqual(fold(' a '), 'a')\n")
+        self.write("docs/features/runs/M9.1/falsifier.md", "# M9.1\n")
+        found = check.check_tests_fail_at_base(self.ctx())
+        self.assertEqual([f[1] for f in found], ["INFO"])
+        self.assertIn("test-only change, 1 new Python tests", found[0][4])
+
+    def test_a_waived_test_is_counted_apart(self):
+        self.old_test_file()
+        self.write("tools/x.py", "VALUE = 2\n")
+        self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                   "    def test_old(self):\n        pass\n\n"
+                   "    # passes-at-base: pure refactor of the old check\n"
+                   "    def test_same(self):\n        self.assertTrue(True)\n")
+        found = check.check_tests_fail_at_base(self.ctx())
+        self.assertEqual([f[1] for f in found], ["INFO"])
+        self.assertEqual(found[0][4], "0 new Python tests fail at BASE, 1 waived (passes-at-base)")
+
 
 class PassesAtBaseMarkerTest(unittest.TestCase):
     def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):

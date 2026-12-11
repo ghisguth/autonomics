@@ -1931,13 +1931,19 @@ def run_tests_at(python, root, ids):
 
 
 def check_tests_fail_at_base(ctx):
-    """Every new Python test must fail at BASE; one that passes there tests nothing of the change."""
+    """Every new Python test must fail at BASE; one that passes there tests nothing of the change. A test-only change
+    (every changed path a test or a workflow file) is not judged: BASE with the changed tests copied in is HEAD, so
+    every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31)."""
     files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
     tests = {path: new_test_methods(ctx, path) for path in files}
     ids = [test for methods in tests.values() for test, _ in methods]
     if not ids:
         return [info("tests-fail-at-base", "no new Python tests")]
+    if all(is_test_path(p) or is_inert(p) for p in changed_paths(ctx.repo, ctx.base)):
+        return [info("tests-fail-at-base", "test-only change, %d new Python tests: red at BASE cannot apply (BASE with "
+                     "the changed tests is HEAD); the falsifier's experiment is the evidence" % len(ids))]
     found = []
+    waived = 0
     with throwaway_worktree(ctx.repo, ctx.base) as root:
         for path in files:
             target = os.path.join(root, path)
@@ -1945,10 +1951,14 @@ def check_tests_fail_at_base(ctx):
             shutil.copyfile(os.path.join(ctx.repo, path), target)
         passed = run_tests_at(ctx.python, root, ids)
     for path, methods in tests.items():
-        found += [fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change (or add "
-                       "'# passes-at-base: reason')" % test)
-                  for test, line in methods if test in passed and not passes_at_base_waived(ctx.lines(path), line)]
-    return found or [info("tests-fail-at-base", "%d new Python tests fail at BASE" % len(ids))]
+        for test, line in [(t, n) for t, n in methods if t in passed]:
+            if passes_at_base_waived(ctx.lines(path), line):
+                waived += 1
+            else:
+                found.append(fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change "
+                                  "(or add '# passes-at-base: reason')" % test))
+    return found or [info("tests-fail-at-base", "%d new Python tests fail at BASE, %d waived (passes-at-base)" %
+                          (len(ids) - waived, waived))]
 
 
 def check_cs_fail_at_base(level):
