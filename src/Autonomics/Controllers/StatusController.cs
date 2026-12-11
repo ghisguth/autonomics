@@ -42,6 +42,7 @@ public sealed class StatusController : ControllerBase
 		{
 			Application = "Autonomics",
 			Version = AppVersion.Current,
+			Commit = AppVersion.Commit,
 			Environment = _environment.EnvironmentName,
 			ServerTimeUtc = _timeProvider.GetUtcNow(),
 			Database = database,

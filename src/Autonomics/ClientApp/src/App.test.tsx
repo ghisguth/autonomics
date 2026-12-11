@@ -14,6 +14,7 @@ import { greenDay } from "./throttle/testFixtures";
 const status: StatusResponse = {
 	application: "Autonomics",
 	version: "1.0.0+test",
+	commit: null,
 	environment: "Development",
 	serverTimeUtc: "2026-12-08T12:00:00Z",
 	database: "reachable",

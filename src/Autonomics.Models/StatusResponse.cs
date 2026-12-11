@@ -11,6 +11,9 @@ public sealed class StatusResponse
 	/// <summary>Gets the informational version of the running build.</summary>
 	public required string Version { get; init; }
 
+	/// <summary>Gets the Git commit (40 lowercase hex) the running build was made from, <see langword="null"/> when it carries none.</summary>
+	public string? Commit { get; init; }
+
 	/// <summary>Gets the ASP.NET Core environment name (Development, Production).</summary>
 	public required string Environment { get; init; }
 

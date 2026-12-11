@@ -44,6 +44,7 @@ export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 export interface StatusResponse {
 	application: string;
 	version: string;
+	commit: string | null;
 	environment: string;
 	serverTimeUtc: string;
 	database: DependencyStatus;

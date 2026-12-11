@@ -39,5 +39,6 @@ public sealed class StatusControllerTests
 		body.Database.ShouldBe(DependencyStatus.Reachable);
 		body.BlobDatabase.ShouldBe(DependencyStatus.Unreachable);
 		body.Version.ShouldNotBeNullOrWhiteSpace();
+		body.Commit.ShouldBe(AppVersion.Commit);
 	}
 }

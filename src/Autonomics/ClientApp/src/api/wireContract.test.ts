@@ -181,6 +181,7 @@ const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 const statusResponse: Descriptor<StatusResponse> = {
 	application: "string",
 	version: "string",
+	commit: "string | null",
 	environment: "string",
 	serverTimeUtc: "string",
 	database: "DependencyStatus",
