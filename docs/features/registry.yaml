@@ -62,6 +62,12 @@ batches:
   review: docs/features/batches/B002.review.md
   verdict: ASK
   proposal: [M1.52, M3.14, M3.15, M3.16, M1.53]
+- id: B003
+  milestone: M1
+  status: open
+  base: 5f97ddb08da23259b70fae997acb0baa3012d666
+  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53]
+  openedAt: 2026-12-10T22:18-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -2762,6 +2768,7 @@ tasks:
     M1.45 report: footer status row makes every page 391 px at 375 px with real version/environment values (the visual
     fixture text is shorter). M3.7 report: mobile nav tabs cut off at the right edge. M1.44 report: Overnight HRV legend
     icon is teal, no dot has that colour. Fix lists the changed baselines (M3.8 visual-baselines).'
+  batch: B003
 - id: M3.14
   milestone: M3
   title: 'visual-baselines check: pin the section scope and the / name boundary with tests; on main read only the report
@@ -2774,6 +2781,7 @@ tasks:
     report; endswith(name) without "/"), so a PNG named under ## Proof, or light.png, counts as listed. Observation 5:
     a PNG in a line reason counts as listed. M3.8 report: with caps.lanes above 1 visual-baselines on main reads every
     in-progress report (tools/check.py ~1699-1731). Latent while caps.lanes is 1.'
+  batch: B003
 - id: M3.15
   milestone: M3
   title: 'Visual throttle fixture test checks the Red rule against its own isRed: assert against an independent table
@@ -2786,6 +2794,7 @@ tasks:
     and compares the fixture with it, so a wrong rule in throttle.ts stays green as long as both agree (M3.7 report Found
     not fixed; M3.7 falsifier round 2 note). The round-1 defect (Green with HRV and Readiness fired) was exactly this
     kind.
+  batch: B003
 - id: M3.16
   milestone: M3
   title: 'db-restore: the nightly backup CronJob cannot start during a restore (suspend it for the restore, resume on
@@ -2797,6 +2806,7 @@ tasks:
   notes: 'B002 review. M3.10 report Found not fixed: deploy/scripts/db-restore.sh:72 runs backup-guard.sh once at the
     start, so the 03:00 backup CronJob can start during a long restore and dump a half-restored database into the retention
     set. Needs a red test in tools/tests/test_manifests.py beside the M3.10 restore tests.'
+  batch: B003
 - id: M1.53
   milestone: M1
   title: 'M1 exit evidence: make parity at HEAD locally, and every M1 view on both clusters after the production deploy
@@ -2813,3 +2823,4 @@ tasks:
     added M1.52; removed - [2026-12-10 note] Done 2026-12-10: production deploy of b879fc66 and a full reprocess. Remaining:
     make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration); then a read-only
     check of every route on autonomics.example.'
+  batch: B003
