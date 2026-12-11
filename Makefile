@@ -12,6 +12,8 @@ CTX_PROD  := production
 # Data targets: TARGET=local (default, Rancher Desktop Postgres on localhost:5440) or TARGET=prod (through the
 # port-forward on localhost:5441, see `make prod-pf-check`).
 TARGET   ?= local
+# The POC checkout (the Python proof of concept); no default. data-import, data-export and parity derive from it.
+POC_DIR  ?=
 PG_PORT  := $(if $(filter prod,$(TARGET)),5441,5440)
 PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres;Password=postgres
 PG_BLOBS ?= Host=localhost;Port=$(PG_PORT);Database=autonomics-blobs;Username=postgres;Password=postgres
@@ -202,19 +204,19 @@ end-batch: ## Close the open batch with the review's verdict (MILESTONE-DONE clo
 
 ##@ 💾 Data (docs/infra/DATA.md)
 data-import: ## Copy the POC archive's source files into data/, printing counts per kind
-##  FROM=../FitnessHealth/data  FORCE=1 (overlay a non-empty data/, deletes nothing)  DRY_RUN=1
-	@$(PYTHON) tools/data_archive.py import $(if $(FROM),--from '$(FROM)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
+##  FROM=<archive dir> or POC_DIR=<POC checkout>  FORCE=1 (overlay a non-empty data/, deletes nothing)  DRY_RUN=1
+	@$(PYTHON) tools/data_archive.py import $(if $(FROM),--from '$(FROM)',$(if $(POC_DIR),--from '$(POC_DIR)/data')) $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
 data-export: ## Copy data/ back into the POC folder (refuses changed files and a dirty git tree there)
-##  TO=../FitnessHealth/data  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
-	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)') $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
+##  TO=<archive dir> or POC_DIR=<POC checkout>  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
+	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)',$(if $(POC_DIR),--to '$(POC_DIR)/data')) $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
 
 parity: ## Compare the POC report with the local API, every difference with its cause (exit 1 if unexplained)
-##  BASE_URL=https://localhost/autonomics  REPORT=../FitnessHealth/data/progress_report_2026-11-18.md
-	@$(PYTHON) tools/poc_parity.py $(if $(BASE_URL),--base-url '$(BASE_URL)') $(if $(REPORT),--report '$(REPORT)')
+##  BASE_URL=https://localhost/autonomics  REPORT=<POC report .md> or POC_DIR=<POC checkout>
+	@$(PYTHON) tools/poc_parity.py $(if $(BASE_URL),--base-url '$(BASE_URL)') $(if $(REPORT),--report '$(REPORT)',$(if $(POC_DIR),--report '$(POC_DIR)/data/progress_report_2026-11-18.md'))
 
 samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, ids replaced; the check refuses the rest)
-##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=../FitnessHealth/data DATE=2026-12-06
+##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=<POC checkout>/data DATE=2026-12-06
 	@$(PYTHON) tools/samples.py $(if $(FROM),--from '$(FROM)') $(if $(DATE),--date '$(DATE)')
 
 db-seed: ## Load data/ into the main database (raw tables, settings and HR zone profiles, idempotent, before/after table)

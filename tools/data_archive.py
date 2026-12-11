@@ -259,11 +259,11 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         if args.command == "import":
-            source = require_dir(args.other, "FROM", "pass FROM=../FitnessHealth/data")
+            source = require_dir(args.other, "FROM", "pass FROM=<archive dir> or POC_DIR=<POC checkout>")
             data = Path(args.data)
             lines = import_archive(source, data, args.force, args.dry_run)
         else:
-            dest = require_dir(args.other, "TO", "pass TO=../FitnessHealth/data")
+            dest = require_dir(args.other, "TO", "pass TO=<archive dir> or POC_DIR=<POC checkout>")
             data = require_dir(args.data, "--data", "run make data-import first")
             lines = export_archive(data, dest, args.force, args.dry_run)
     except RefusedError as exc:

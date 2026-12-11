@@ -166,6 +166,9 @@ class ImportTest(unittest.TestCase):
             self.assertEqual("", out)
             self.assertTrue(err.startswith("error: "))
             self.assertEqual(1, len(err.splitlines()))
+        code, _, err = run("import", "--data", self.data)
+        self.assertIn("FROM=<archive dir>", err)
+        self.assertNotIn("../", err)
 
 
 class ExportTest(RepoCase):
@@ -192,6 +195,14 @@ class ExportTest(RepoCase):
     def do_export(self, *extra):
         """Run export from data into the destination."""
         return run("export", "--to", self.dest, "--data", self.data, *extra)
+
+    def test_missing_to_names_the_variable_without_a_sibling_path(self):
+        """A missing TO is exit 2 with a hint that names TO=<archive dir> and no relative path."""
+        code, out, err = run("export", "--data", self.data)
+        self.assertEqual((2, ""), (code, out))
+        self.assertIn("TO=<archive dir>", err)
+        self.assertNotIn("../", err)
+        self.assertEqual(1, len(err.splitlines()))
 
     def test_clean_export_copies_changes_and_skips_identical(self):
         """A changed file is copied, identical ones are counted unchanged, nothing else is touched."""
