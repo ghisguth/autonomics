@@ -1835,10 +1835,12 @@ tasks:
     listed in the report and judged by the falsifier)'
   tier: T2
   kind: process
-  status: ready
+  status: in-progress
   depends_on: [M3.7]
   notes: 'Workflow change: run through /arg-process (Opus, plan mode) from this brief. Brief docs/features/briefs/M3.8.md.'
   batch: B002
+  startedAt: 2026-12-10T21:03-08:00
+  brief: docs/features/briefs/M3.8.md
 - id: M2.20
   milestone: M2
   title: 'Sync safety before the real account: stop on repeated 5xx/transport failures, a partial run never skips days,
