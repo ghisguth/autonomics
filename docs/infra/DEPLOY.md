@@ -84,3 +84,12 @@ curl -sk https://localhost/autonomics/readyz
 kubectl --context=rancher-desktop -n autonomics get pods,cronjobs,jobs
 kubectl --context=rancher-desktop -n autonomics logs deploy/autonomics --tail=50
 ```
+
+The status response names the commit the image was built from (`deploy.sh` passes `git rev-parse HEAD` as the
+`SOURCE_REVISION` build arg). These two lines print the same sha after a deploy of the current checkout:
+```bash
+curl -sk https://localhost/autonomics/api/status | jq -r .commit
+git rev-parse HEAD
+```
+`version` is then `1.0.0+<sha>`; Settings, System status shows the first 12 characters. A build without a
+revision reports `"commit": null`.
