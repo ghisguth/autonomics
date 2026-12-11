@@ -1,4 +1,4 @@
-import { sparklineGeometry, SPARKLINE_HEIGHT, SPARKLINE_WIDTH } from "./sparklineGeometry";
+import { sparklineGeometry, SPARKLINE_HEIGHT, SPARKLINE_WIDTH, type SparklinePoint } from "./sparklineGeometry";
 import type { ChartBand } from "./types";
 
 const bandFill: Readonly<Record<ChartBand["tone"], string>> = { good: "var(--chart-band-positive)", bad: "var(--chart-band-negative)", neutral: "var(--chart-band-neutral)" };
