@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange } from "./range";
+import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
 
 const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
@@ -91,5 +91,37 @@ describe("daysAfterFromChange and daysAfterToChange", () => {
 		expect(daysAfterFromChange("2026-08-14", "2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18" });
 		expect(daysAfterToChange("2026-08-14", "2026-07-01")).toEqual({ from: "2026-07-01", to: "2026-07-01" });
 		expect(daysAfterToChange("2026-08-14", "2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18" });
+	});
+});
+
+describe("shiftRange", () => {
+	const today = "2026-12-09";
+
+	it("steps a preset back by its length into a custom range", () => {
+		expect(shiftRange(presetRange(90, today), -1, today)).toEqual({ from: "2026-06-13", to: "2026-09-10", preset: null });
+		expect(shiftRange(presetRange(30, today), -1, today)).toEqual({ from: "2026-10-11", to: "2026-11-09", preset: null });
+	});
+
+	it("returns to the preset when stepping forward ends today with a preset length", () => {
+		const back = shiftRange(presetRange(90, today), -1, today);
+
+		expect(shiftRange(back, 1, today)).toEqual(presetRange(90, today));
+	});
+
+	it("clamps a forward step at today and keeps the length", () => {
+		const range = { from: "2026-11-20", to: "2026-12-05", preset: null };
+
+		expect(shiftRange(range, 1, today)).toEqual({ from: "2026-11-24", to: today, preset: null });
+	});
+
+	it("a forward step ends today as a preset when the length is one", () => {
+		expect(shiftRange({ from: "2026-11-09", to: "2026-11-09", preset: null }, 1, today)).toEqual({ from: "2026-11-10", to: "2026-11-10", preset: null });
+		expect(shiftRange({ from: "2026-10-11", to: "2026-11-09", preset: null }, 1, today)).toEqual(presetRange(30, today));
+	});
+
+	it("steps across a month end and a daylight-saving day by calendar days", () => {
+		expect(shiftRange({ from: "2026-03-01", to: "2026-03-31", preset: null }, -1, today)).toEqual({ from: "2026-01-29", to: "2026-02-28", preset: null });
+		expect(shiftRange({ from: "2026-03-08", to: "2026-03-09", preset: null }, -1, today)).toEqual({ from: "2026-03-06", to: "2026-03-07", preset: null });
+		expect(shiftRange({ from: "2026-11-01", to: "2026-11-02", preset: null }, 1, today)).toEqual({ from: "2026-11-03", to: "2026-11-04", preset: null });
 	});
 });

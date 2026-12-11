@@ -46,6 +46,23 @@ describe("RangePicker and useDateRange", () => {
 		}
 	});
 
+	it("steps back by the window and forward again to the preset", async () => {
+		renderPicker("/runs?range=30d&tab=a");
+
+		await userEvent.click(screen.getByRole("button", { name: "Previous period" }));
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?tab=a&from=2026-10-11&to=2026-11-09");
+
+		await userEvent.click(screen.getByRole("button", { name: "Next period" }));
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?tab=a&range=30d");
+	});
+
+	it("disables Next on a range that ends today", () => {
+		renderPicker("/runs?range=30d");
+
+		expect(screen.getByRole("button", { name: "Next period" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Previous period" })).toBeEnabled();
+	});
+
 	it("pushes a preset into the URL", async () => {
 		renderPicker("/runs?range=30d&tab=a");
 

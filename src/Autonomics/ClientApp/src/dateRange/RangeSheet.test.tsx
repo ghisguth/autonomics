@@ -56,6 +56,19 @@ describe("RangeSheet", () => {
 		expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
 	});
 
+	it("has 44 px Previous and Next buttons that shift the window, Next disabled on today", async () => {
+		renderSheet("/runs?range=30d");
+
+		expect(trigger(/^Next period$/)).toBeDisabled();
+		expect(trigger(/^Previous period$/)).toHaveClass("h-11", "w-11");
+		await userEvent.click(trigger(/^Previous period$/));
+
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?from=2026-10-11&to=2026-11-09");
+		expect(trigger(/^Next period$/)).toBeEnabled();
+		await userEvent.click(trigger(/^Next period$/));
+		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?range=30d");
+	});
+
 	it("pushes a tapped preset into the URL and closes", async () => {
 		renderSheet("/runs?range=90d&tab=a");
 		await userEvent.click(trigger(/^Change date range/));

@@ -108,6 +108,24 @@ export function withCustomRange(params: URLSearchParams, from: string, to: strin
 	return next;
 }
 
+/**
+ * The window of the same length L (inclusive days) one step back (`-1`) or forward (`1`) from `range`. A forward step
+ * never passes `today`: it ends there and keeps L. A result that ends today with L equal to a preset is that preset.
+ */
+export function shiftRange(range: DateRange, direction: -1 | 1, today: string): DateRange {
+	const length = ((toUtcMs(range.to) ?? 0) - (toUtcMs(range.from) ?? 0)) / DAY_MS + 1;
+	const to = direction < 0 ? addDays(range.to, -length) : minDay(addDays(range.to, length), today);
+	if (to === today && isPreset(length)) {
+		return presetRange(length, today);
+	}
+
+	return { from: addDays(to, 1 - length), to, preset: null };
+}
+
+function minDay(a: string, b: string): string {
+	return a < b ? a : b;
+}
+
 /** The days after the user picks a new first day: `to` follows when it would end up before `from`. */
 export function daysAfterFromChange(from: string, to: string): { from: string; to: string } {
 	return { from, to: from > to ? from : to };

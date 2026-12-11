@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatDayRange } from "../format/time";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
+import { RangeStepButton } from "./RangeStepper";
+import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
 
 const field = "border-hairline-strong bg-surface text-primary h-11 w-full rounded-md border px-2 text-base tabular-nums";
@@ -80,34 +82,39 @@ export function RangeSheet() {
 	const [open, setOpen] = useState(false);
 	const range = useDateRange();
 	const today = todayIn(new Date());
+	const onShift = useRangeShift();
 
 	return (
-		<Dialog.Root open={open} onOpenChange={setOpen}>
-			<Dialog.Trigger aria-label={`Change date range, ${rangeLabel(range)}`} className="text-primary hover:bg-surface-muted inline-flex h-11 items-center gap-2 rounded-md px-2 text-sm tabular-nums">
-				<CalendarDays className="text-muted h-4 w-4 shrink-0" aria-hidden />
-				{rangeLabel(range)}
-			</Dialog.Trigger>
-			<Dialog.Portal>
-				<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
-				<Dialog.Content aria-describedby={undefined} className="bg-surface border-hairline text-primary fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg border-t p-4 shadow-lg">
-					<div className="flex items-center justify-between gap-2">
-						<Dialog.Title className="text-lg font-semibold">Date range</Dialog.Title>
-						<Dialog.Close aria-label="Close dialog" className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 items-center justify-center rounded-md">
-							<X className="h-4 w-4" aria-hidden />
-						</Dialog.Close>
-					</div>
-					<RangePanelView
-						range={range}
-						today={today}
-						onPreset={(preset) => {
-							setParams(withPreset(params, preset));
-							setOpen(false);
-						}}
-						onDates={(from, to) => setParams(withCustomRange(params, from, to))}
-					/>
-					<Dialog.Close className="border-hairline-strong bg-surface-muted text-primary h-11 rounded-md border px-4 text-sm font-medium">Done</Dialog.Close>
-				</Dialog.Content>
-			</Dialog.Portal>
-		</Dialog.Root>
+		<div className="flex items-center gap-1">
+			<RangeStepButton direction={-1} range={range} today={today} onShift={onShift} />
+			<Dialog.Root open={open} onOpenChange={setOpen}>
+				<Dialog.Trigger aria-label={`Change date range, ${rangeLabel(range)}`} className="text-primary hover:bg-surface-muted inline-flex h-11 items-center gap-2 rounded-md px-2 text-sm tabular-nums">
+					<CalendarDays className="text-muted h-4 w-4 shrink-0" aria-hidden />
+					{rangeLabel(range)}
+				</Dialog.Trigger>
+				<Dialog.Portal>
+					<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
+					<Dialog.Content aria-describedby={undefined} className="bg-surface border-hairline text-primary fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg border-t p-4 shadow-lg">
+						<div className="flex items-center justify-between gap-2">
+							<Dialog.Title className="text-lg font-semibold">Date range</Dialog.Title>
+							<Dialog.Close aria-label="Close dialog" className="text-muted hover:text-primary hover:bg-surface-muted inline-flex h-11 w-11 items-center justify-center rounded-md">
+								<X className="h-4 w-4" aria-hidden />
+							</Dialog.Close>
+						</div>
+						<RangePanelView
+							range={range}
+							today={today}
+							onPreset={(preset) => {
+								setParams(withPreset(params, preset));
+								setOpen(false);
+							}}
+							onDates={(from, to) => setParams(withCustomRange(params, from, to))}
+						/>
+						<Dialog.Close className="border-hairline-strong bg-surface-muted text-primary h-11 rounded-md border px-4 text-sm font-medium">Done</Dialog.Close>
+					</Dialog.Content>
+				</Dialog.Portal>
+			</Dialog.Root>
+			<RangeStepButton direction={1} range={range} today={today} onShift={onShift} />
+		</div>
 	);
 }

@@ -1,5 +1,7 @@
 import { useSearchParams } from "react-router";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
+import { RangeStepButton } from "./RangeStepper";
+import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
 
 const CUSTOM = "custom";
@@ -11,12 +13,14 @@ interface RangePickerViewProps {
 	today: string;
 	onPreset: (preset: RangePreset) => void;
 	onDates: (from: string, to: string) => void;
+	onShift: (next: DateRange) => void;
 }
 
 /** The range control: a preset select and the two dates (the API's `from=` and `to=`). */
-export function RangePickerView({ range, today, onPreset, onDates }: RangePickerViewProps) {
+export function RangePickerView({ range, today, onPreset, onDates, onShift }: RangePickerViewProps) {
 	return (
 		<div role="group" aria-label="Range" className="hidden items-center gap-2 py-1 sm:flex sm:w-auto sm:flex-nowrap">
+			<RangeStepButton direction={-1} range={range} today={today} onShift={onShift} />
 			<select
 				aria-label="Date range"
 				className={`${control} sm:w-auto`}
@@ -62,6 +66,7 @@ export function RangePickerView({ range, today, onPreset, onDates }: RangePicker
 					}
 				}}
 			/>
+			<RangeStepButton direction={1} range={range} today={today} onShift={onShift} />
 		</div>
 	);
 }
@@ -71,6 +76,7 @@ export function RangePicker() {
 	const [params, setParams] = useSearchParams();
 	const range = useDateRange();
 	const today = todayIn(new Date());
+	const onShift = useRangeShift();
 
-	return <RangePickerView range={range} today={today} onPreset={(preset) => setParams(withPreset(params, preset))} onDates={(from, to) => setParams(withCustomRange(params, from, to))} />;
+	return <RangePickerView range={range} today={today} onPreset={(preset) => setParams(withPreset(params, preset))} onDates={(from, to) => setParams(withCustomRange(params, from, to))} onShift={onShift} />;
 }
