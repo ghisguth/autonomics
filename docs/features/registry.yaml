@@ -1824,6 +1824,7 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T20:42-08:00
   brief: docs/features/briefs/M3.7.md
+  rejections: {work: 1}
 - id: M3.8
   milestone: M3
   title: 'Visual baselines V3: gates and workflow (check-task when the SPA changed, check-batch always, changed baselines
