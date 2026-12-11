@@ -63,7 +63,10 @@ the `autonomics` namespace.
 - `make deploy` — build, test, migrate, deploy, verify on Rancher Desktop. Locally it also deploys MockGarmin and ends
   with `deploy/scripts/sync-e2e.sh`: restart the mock, log in (`mock-password`), create a Job from `garmin-sync-day`,
   and pass only when its run ends `succeeded` (`ok    sync run <id> succeeded (...)`). It refuses every context but
-  `rancher-desktop`; the C# e2e suite never runs a sync, because it also runs against production. If the login
+  `rancher-desktop`; the C# e2e suite never runs a sync, because it also runs against production. That suite reads
+  every read model and mutates one thing: `PUT /api/settings`, captured first and restored in `finally`. Its one
+  rewriting test (reprocess of a fixed past week, twice) runs only where the local verify profile sets
+  `AUTONOMICS_E2E_LOCAL=1`; `make check-batch` reports the suite's test count and fails on none. If the login
   answers `notConfigured`, run `make garmin-secret-upload`. The local CronJobs keep firing against the mock; after a
   mock restart their ticks are `skipped` until the next login.
 - `make check-batch` — the gate before production: `check-task` from the batch base, `make deploy`, then smoke requests
