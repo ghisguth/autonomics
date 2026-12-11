@@ -17,6 +17,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 2. Operations — exists
 | Method | Route | Purpose |
 | :-- | :-- | :-- |
+| GET | `/healthz` | every registered check, no predicate (plain `Healthy` / `Unhealthy`; no manifest probes it) |
 | GET | `/livez` | process alive (no dependencies) |
 | GET | `/readyz` | both databases reachable |
 | GET | `/health` | JSON detail of every check |
