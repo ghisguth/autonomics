@@ -35,13 +35,16 @@ describe("HrZonesSectionView", () => {
 		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 	});
 
-	it("lists the history with labelled methods, bpm floors and a dash for a missing note, and an Edit button per row", () => {
+	it("lists the history with labelled methods, bare floors under bpm headers and a dash for a missing note, and an Edit button per row", () => {
 		render(<HrZonesSectionView {...props({ profiles: [profile, { ...profile, id: 1, validFrom: "2026-01-01", method: "percentMax", note: "Lab test" }] })} />);
 
 		const rows = screen.getAllByRole("row");
 		expect(rows).toHaveLength(3);
 		expect(within(rows[1]).getByText("Heart rate reserve")).toBeInTheDocument();
-		expect(within(rows[1]).getByText("175 bpm")).toBeInTheDocument();
+		expect(within(rows[1]).getByText("175")).toBeInTheDocument();
+		expect(within(rows[1]).queryByText(/bpm/)).not.toBeInTheDocument();
+		expect(screen.getByRole("columnheader", { name: "Max HR bpm" })).toBeInTheDocument();
+		expect(screen.getByRole("columnheader", { name: "Z5 bpm" })).toBeInTheDocument();
 		expect(within(rows[1]).getByText("—")).toBeInTheDocument();
 		expect(within(rows[2]).getByText("Lab test")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Edit 2026-06-01" })).toBeInTheDocument();

@@ -26,7 +26,17 @@ export interface HrZonesSectionViewProps {
 }
 
 const control = "bg-surface h-11 rounded-md border px-3 text-sm";
-const th = "px-3 py-2 text-right font-medium";
+const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
+const td = "px-3 py-2 text-right whitespace-nowrap";
+
+/** A numeric column header with the unit as a muted second line, as in the daily table. */
+function UnitHeader({ children }: { children: string }) {
+	return (
+		<th scope="col" className={th}>
+			{children} <span className="text-muted block text-xs font-normal">bpm</span>
+		</th>
+	);
+}
 
 interface InputProps {
 	id: HrZoneFieldId;
@@ -71,8 +81,6 @@ function Input({ id, label, type, values, errors, required, readOnly, onChange }
 	);
 }
 
-const bpm = (value: number) => `${value} bpm`;
-
 /** The HR zone profile history (newest first) and the form that adds a profile at any free date or replaces one. */
 export function HrZonesSectionView({ profiles, values, errors, formError, saving, editing, reprocessing, reprocessed, reprocessFailure, onChange, onSubmit, onEdit, onCancel, onRetry }: HrZonesSectionViewProps) {
 	const submit = (event: FormEvent) => {
@@ -100,16 +108,10 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 								<th scope="col" className={`${th} text-left`}>
 									Method
 								</th>
-								<th scope="col" className={th}>
-									Max HR
-								</th>
-								<th scope="col" className={th}>
-									Resting HR
-								</th>
+								<UnitHeader>Max HR</UnitHeader>
+								<UnitHeader>Resting HR</UnitHeader>
 								{[1, 2, 3, 4, 5].map((zone) => (
-									<th key={zone} scope="col" className={th}>
-										Z{zone}
-									</th>
+									<UnitHeader key={zone}>{`Z${zone}`}</UnitHeader>
 								))}
 								<th scope="col" className={`${th} text-left`}>
 									Note
@@ -122,13 +124,13 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 						<tbody>
 							{profiles.map((profile) => (
 								<tr key={profile.id} className="border-hairline border-t">
-									<td className="px-3 py-2">{profile.validFrom}</td>
+									<td className="px-3 py-2 whitespace-nowrap">{profile.validFrom}</td>
 									<td className="px-3 py-2">{methodLabels[profile.method]}</td>
-									<td className="px-3 py-2 text-right">{bpm(profile.maxHrBpm)}</td>
-									<td className="px-3 py-2 text-right">{bpm(profile.restingHrBpm)}</td>
+									<td className={td}>{profile.maxHrBpm}</td>
+									<td className={td}>{profile.restingHrBpm}</td>
 									{[profile.z1Floor, profile.z2Floor, profile.z3Floor, profile.z4Floor, profile.z5Floor].map((floor, zone) => (
-										<td key={zone} className="px-3 py-2 text-right">
-											{bpm(floor)}
+										<td key={zone} className={td}>
+											{floor}
 										</td>
 									))}
 									<td className="px-3 py-2">{profile.note ?? "—"}</td>
