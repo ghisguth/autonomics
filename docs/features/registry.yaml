@@ -2787,6 +2787,7 @@ tasks:
   startedAt: 2026-12-10T22:20-08:00
   brief: docs/features/briefs/M3.14.md
   group: M3.14,M3.15,M3.16
+  rejections: {tests: 1}
 - id: M3.15
   milestone: M3
   title: 'Visual throttle fixture test checks the Red rule against its own isRed: assert against an independent table
