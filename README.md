@@ -27,6 +27,7 @@ can be recomputed.
 make bootstrap          # Python venv, npm packages, dotnet restore
 make check              # quick gate: lint, format, build (about a minute)
 make check-task         # check + all unit and component tests
+make visual             # visual regression in a pinned container (docs/features/visual-testing.md)
 make dev-server         # API on https://localhost:5201, SPA through the Vite proxy
 make initialize-rancher # first local deploy to Rancher Desktop
 make help               # every target
