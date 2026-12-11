@@ -462,8 +462,8 @@ class PgRestoreScriptTests(unittest.TestCase):
             handle.write(text.replace("/backups", self.backups))
         self._stub("pg_restore", f'echo "pg_restore $*" >> "{self.calls}"\n'
                    'case "$*" in *--list*)\n'
-                   '  if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi\n'
-                   '  printf %s "$FIXTURE_TOC";;\n'
+                   '  printf %s "$FIXTURE_TOC"\n'
+                   '  if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi;;\n'
                    'esac\n')
         self._stub("psql", f'echo "psql $*" >> "{self.calls}"\n')
 
@@ -490,8 +490,9 @@ class PgRestoreScriptTests(unittest.TestCase):
         self.assertEqual([], [call for call in calls if call.startswith("psql")], calls)
 
     def test_unreadable_dump_is_refused_before_any_psql(self):
-        result, calls = self._run("", list_rc="1")
+        result, calls = self._run(self.GOOD_TOC, list_rc="1")
         self._assert_refused_untouched(result, calls)
+        self.assertIn("cannot read", result.stderr)
 
     def test_header_only_toc_is_refused_before_any_psql(self):
         result, calls = self._run(self.HEADER_ONLY)
@@ -591,6 +592,15 @@ class DbRestoreScriptTests(unittest.TestCase):
                 waited = any("wait --for=condition=ready" in call for call in calls)
                 self.assertEqual(name == "WAIT_RC", waited, calls)
                 self.assertFalse(any(" exec " in call for call in calls), calls)
+
+    def test_missing_context_or_overrides_is_a_usage_error(self):
+        base = {key: value for key, value in os.environ.items() if key != "RESTORE_OVERRIDES"}
+        for args, extra in ((["ctx"], {}), ([], {"RESTORE_OVERRIDES": "{}"})):
+            with self.subTest(args=args, extra=extra):
+                result = subprocess.run(["bash", self.SCRIPT, *args], env={**base, **extra}, capture_output=True,
+                                        text=True, check=False)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("usage:", result.stderr)
 
     def test_scratch_target_never_scales_even_with_allow_live(self):
         result, calls = self._run(dump="x.dump", live="1")
