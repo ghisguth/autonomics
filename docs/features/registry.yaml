@@ -3079,7 +3079,7 @@ tasks:
   title: 'UX polish: Summary KPIs grouped into Recovery and Training, zero sports hidden'
   tier: T1
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: summary/*. (1) KPI cards grouped in two strips:
@@ -3087,6 +3087,8 @@ tasks:
     a phone. (2) Swimming card (SummaryCardsView.tsx:85) and the Swim column of the weekly rollup (WeeklyRollupsView.tsx:10)
     are hidden when the range has 0 swim sessions. (3) The Training chart header says faded bars are partial weeks.'
   batch: B003
+  startedAt: 2026-12-11T00:57-08:00
+  brief: docs/features/briefs/M4.28.md
 - id: M4.29
   milestone: M4
   title: 'UX polish: Settings section headers, collapsed run rules, sticky save bar'
