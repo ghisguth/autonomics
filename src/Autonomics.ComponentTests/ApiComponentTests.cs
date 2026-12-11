@@ -33,6 +33,25 @@ public sealed class ApiComponentTests
 		json["blobDatabase"]!.GetValue<string>().ShouldBe("reachable");
 	}
 
+	[Theory]
+	[InlineData("/autonomics/api/status")]
+	[InlineData("/api/status")]
+	public async Task StatusWithoutADatabaseShouldReportNotConfiguredAsync(string path)
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+		json.ShouldNotBeNull();
+		json["database"]!.GetValue<string>().ShouldBe("notConfigured");
+	}
+
 	[Fact]
 	public async Task OpenApiDocumentShouldListTheStatusRouteAsync()
 	{
