@@ -73,6 +73,12 @@ batches:
   review: docs/features/batches/B003.review.md
   verdict: MILESTONE-DONE
   proposal: [M3.20, M3.19, M3.21, M4.30, M3.22, M2.11, M3.1]
+- id: B004
+  milestone: M2
+  status: open
+  base: 4631eda689c04a59c461af7143171232cfcb3af2
+  tasks: [M3.20, M3.19, M3.21, M4.30, M3.22, M3.1]
+  openedAt: 2026-12-11T10:29-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -884,6 +890,7 @@ tasks:
     no waiver for comment-only/refactor edits (recommended keep); (2) a test project that does not compile at BASE counts
     all its new tests as failing there (recommended yes) [2026-12-10 ready] user answered 2026-12-10: (a) B comment-only
     edits do not count as code, (b) A'
+  batch: B004
 - id: M3.2
   milestone: M3
   title: Component tests for every endpoint
@@ -3165,7 +3172,7 @@ tasks:
     fixture misses an HRV-only Red, stale test text'
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'B003 review, from Found-not-fixed lines. (1) M4.26: the Sessions (n) summary hides its disclosure marker (flex),
     so it reads as plain text; one baseline re-accept. (2) M4.20: chart tooltips still use formatDecimal (1 decimal),
@@ -3178,6 +3185,7 @@ tasks:
     in this range. Last reading Tue, Aug 25. Show it'') and then 10 cards saying ''No data in this range'' plus an empty
     table. With 0 readings in range, show the notice alone: no per-site cards, no empty table. Pin it in BodyPage tests
     and the tape visual baseline.'
+  batch: B004
 - id: M3.19
   milestone: M3
   title: 'tests-fail-at-base: a test-only fix to a tools/tests helper can never fail at BASE (changed tools/tests files
@@ -3191,6 +3199,7 @@ tasks:
     copies every changed tools/tests/ file into the BASE worktree; closed by a # passes-at-base: waiver in round 3, one
     check-task round more than arg-implement allows. The gate still prints "1 new Python tests fail at BASE" when the
     only new test is waived. Relates to M3.1 (C# new-tests-fail-at-base). For arg-process.'
+  batch: B004
 - id: M3.20
   milestone: M3
   title: Falsifier run files fail the markdown check (code spans split across lines) and make end-task refuses; the falsifier
@@ -3203,6 +3212,7 @@ tasks:
     "odd number of backticks"); make end-task refused and the orchestrator re-wrapped them by hand inside the done commits
     500e0f7, c7cacdb, c8b7975. Same trap three times in one batch. For arg-process (falsifier skill or agent: check the
     verdict file before handing back).'
+  batch: B004
 - id: M3.21
   milestone: M3
   title: 'Lanes: every SPA brief names visual/baselines/ in its Scope, so start-task refuses the overlap and SPA tasks
@@ -3216,6 +3226,7 @@ tasks:
     expected a binary baseline conflict at make land for the second of two SPA lanes. Needs a rule for the shared baseline
     directory (for example a soft overlap like docs/architecture/*.md plus a re-accept in the lane after the land rebase).
     For arg-process.'
+  batch: B004
 - id: M3.22
   milestone: M3
   title: 'The running app names its build: /api/status and the footer carry the commit sha, not only 1.0.0'
@@ -3227,3 +3238,4 @@ tasks:
     commit only by SPA asset hashes (M1.53) or bundle strings (B003 prod check at 1129883). M2.11 must state which builds
     its live week spanned (b879fc66, 2f043e79, 1129883). Wire change (StatusResponse, wireContract.json), build metadata
     through the image build; no personal data.'
+  batch: B004
