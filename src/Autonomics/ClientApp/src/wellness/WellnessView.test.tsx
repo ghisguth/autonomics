@@ -294,6 +294,23 @@ describe("WellnessView", () => {
 		expect(cells(rows[4])).toEqual(["Sun, Nov 8", "4000.0", "\u2014"]);
 	});
 
+	it("starts the steps window 6 days back: a fourth reading on the first day of the 7 still counts", () => {
+		const days = [
+			["2026-11-02", 2000],
+			["2026-11-03", 3000],
+			["2026-11-04", 4000],
+			["2026-11-08", 8000],
+		].map(([date, steps]) => ({ ...emptyDay(String(date)), steps: Number(steps) }));
+		renderWith("activity", days);
+
+		const rows = within(screen.getByRole("table", { name: "Steps" })).getAllByRole("row");
+		expect(
+			within(rows[4])
+				.getAllByRole("cell")
+				.map((cell) => cell.textContent),
+		).toEqual(["Sun, Nov 8", "8000.0", "4250.0"]);
+	});
+
 	it("takes the mean of the two middle basal values on an even count", () => {
 		const days = [1700, 1710, 1720, 1900].map((bmrKcal, index) => ({ ...emptyDay(`2026-11-1${index}`), bmrKcal, activeKcal: 500 }));
 		renderWith("activity", days);
