@@ -837,13 +837,17 @@ class BackupPullScriptTests(unittest.TestCase):
     def test_a_folder_inside_the_repository_is_refused_before_any_call(self):
         link = os.path.join(self.tmp.name, "link")
         os.symlink(os.path.join(ROOT, "docs"), link)
-        for dest in (os.path.join(ROOT, "tmp-backups"), os.path.join(link, "x"), "relative/dir"):
+        escape = os.path.join(self.tmp.name, "nx", "..", os.path.relpath(ROOT, "/"), "tmp-escape")
+        for dest in (os.path.join(ROOT, "tmp-backups"), os.path.join(link, "x"), "relative/dir", "/" + escape,
+                     self.dest + "/../x", self.dest + ":x"):
             with self.subTest(dest):
                 result = self._run(dest=dest)
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("REFUSED", result.stderr)
                 self.assertEqual([], self._calls())
         self.assertFalse(os.path.exists(os.path.join(ROOT, "tmp-backups")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "tmp-escape")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "nx")))
 
     def test_the_pull_pod_mounts_the_backups_read_only_with_resources(self):
         self.assertEqual(0, self._run().returncode)

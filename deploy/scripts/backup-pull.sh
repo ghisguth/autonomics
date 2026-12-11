@@ -33,6 +33,14 @@ case "${raw}" in
 /*) ;;
 *) refuse "BACKUP_PULL_DIR must be an absolute path (got '${raw}')" ;;
 esac
+# No "." or ".." parts (a ".." after a folder that does not exist yet would escape the canonical comparison below),
+# and no ":" (it would break the docker -v mount).
+case "${raw}/" in
+*/./* | */../* | *//*) refuse "BACKUP_PULL_DIR must not contain '.', '..' or empty parts (got '${raw}')" ;;
+esac
+case "${raw}" in
+*:*) refuse "BACKUP_PULL_DIR must not contain ':' (got '${raw}')" ;;
+esac
 existing="${raw}"
 tail_path=""
 while [ ! -e "${existing}" ]; do
