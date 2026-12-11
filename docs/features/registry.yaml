@@ -3251,3 +3251,21 @@ tasks:
   batch: B004
   startedAt: 2026-12-11T10:43-08:00
   brief: docs/features/briefs/M3.22.md
+- id: M5.1
+  milestone: M5
+  title: 'No machine-specific paths: the POC location becomes a POC_DIR variable, never ../FitnessHealth in code, help
+    text or skills'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
+    future clean public export closer). Architect scan of tracked files the same day. Found: Makefile:205,209,213,217
+    (help text), tools/data_archive.py:262,266, tools/poc_parity.py:26 DEFAULT_REPORT, tools/Autonomics.Seeder/Commands/SeedCommand.cs:61
+    and Data/ArchiveScanner.cs:33 (error text), .claude/skills/arg-brief/SKILL.md:31. Do: a POC_DIR make variable (no
+    default; targets that need the POC refuse with a clear message when it is unset); error and help text say FROM=<archive
+    dir>; poc_parity.py takes REPORT or POC_DIR, no built-in path. Home paths: tracked files hold only the /Users/you
+    placeholder and check.py already fails a real home path on added lines; keep it. Docs (README, PROJECT, POC-PORTING,
+    GARMIN, ANALYTICS, DATA, LOCAL-DEV) may name the POC as ''the Python proof of concept'' but not a sibling path; docs/ideas/blueprint-2026-12-08.md
+    is verbatim and stays; docs/features/ history stays (a public export leaves it out). make check passes; seeder stdout
+    golden output updated only where the message text changed (tool stdout is a contract: say so in the report).'
