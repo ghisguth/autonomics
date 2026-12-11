@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { StrengthResponse } from "../api/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatWhole, plural } from "../format/number";
-import { routineAnchor } from "./StrengthRoutineView";
+import { routineAnchor } from "./routineAnchor";
 
 function Card({ name, children }: { name: string; children: ReactNode }) {
 	return (

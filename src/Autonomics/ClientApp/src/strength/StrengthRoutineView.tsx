@@ -4,6 +4,7 @@ import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, Strength
 import { Value } from "../components/Value";
 import { formatDecimal, formatGrouped, formatKg, formatSignedKg, formatWhole, plural } from "../format/number";
 import { formatDurationHm, formatMonthDay, formatShortDay } from "../format/time";
+import { routineAnchor } from "./routineAnchor";
 
 const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
@@ -195,11 +196,6 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 }
 
 const focus = "outline-none focus-visible:outline-2 focus-visible:outline-brand";
-
-/** The anchor of a routine's section, for the pills of the overview. */
-export function routineAnchor(index: number): string {
-	return `routine-${index}`;
-}
 
 /** One routine: the exercise matrix first (weight × reps per set, with the API's outlier flags and thirds deltas), its sessions behind a disclosure. */
 export function StrengthRoutineView({ routine, index }: { routine: StrengthRoutineDto; index: number }) {
