@@ -2986,6 +2986,7 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T09:16-08:00
   brief: docs/features/briefs/M4.23.md
+  rejections: {tests: 1}
 - id: M4.24
   milestone: M4
   title: 'UX polish: Wellness families (paired charts, reference lines, bars for discrete series, empty charts hidden,
