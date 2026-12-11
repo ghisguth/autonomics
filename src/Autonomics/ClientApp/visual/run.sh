@@ -51,7 +51,11 @@ if [[ $mode == compare ]]; then
 	exit "$status"
 fi
 
-[[ $status -eq 0 ]] || exit "$status"
+if [[ $status -ne 0 ]]; then
+	echo "Accept failed; baselines changed so far (A added, M modified, D deleted):" >&2
+	git -C "$repo" status --porcelain --untracked-files=all -- "$baselines" | sed -e 's/^??/A /' -e 's/^ M/M /' -e 's/^ D/D /' >&2
+	exit "$status"
+fi
 
 if [[ -n ${ONLY:-} ]]; then
 	echo "ONLY is set: pruning of orphaned baselines skipped."

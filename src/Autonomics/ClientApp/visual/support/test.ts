@@ -11,10 +11,14 @@ export const OUT_DIR = process.env.VISUAL_OUT ?? "/out";
 /** The tallest a full-page shot may be; a longer page is clipped so the baselines stay small. */
 export const MAX_SHOT_HEIGHT = 4000;
 
+/** Requests nothing could answer in the running test; {@link expectShot} fails on it before a baseline can be written. */
+const unmappedRequests = new WeakMap<Page, string[]>();
+
 export const test = base.extend<{ fixtureServer: void }>({
 	fixtureServer: [
 		async ({ context, page }, use) => {
 			const unmapped = await serveFixtures(context, path.join(OUT_DIR, "dist"));
+			unmappedRequests.set(page, unmapped);
 			await page.clock.setFixedTime(FROZEN_NOW);
 			await page.addInitScript((key) => localStorage.setItem(key, "light"), THEME_KEY);
 			await use();
@@ -39,6 +43,8 @@ export async function settle(page: Page): Promise<void> {
  */
 export async function expectShot(page: Page, name: string, options: PageAssertionsToHaveScreenshotOptions = {}): Promise<void> {
 	await settle(page);
+	// Before the shot: under --update-snapshots a screenshot of a broken page would otherwise be written as a baseline.
+	expect(unmappedRequests.get(page), "every request must be answered by a fixture").toEqual([]);
 	const info = test.info();
 	fs.appendFileSync(path.join(OUT_DIR, "produced.txt"), `${info.snapshotPath(`${name}.png`)}\n`);
 	const height = await page.evaluate(() => document.documentElement.scrollHeight);
