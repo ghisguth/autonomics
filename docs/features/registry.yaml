@@ -3478,9 +3478,12 @@ tasks:
     order'
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   batch: B004
   notes: '[2026-12-11 note] redo of M3.23 after a refused land: cherry-pick 1b0dda0 only'
   startedAt: 2026-12-11T12:17-08:00
   brief: docs/features/briefs/M3.24.md
+  doneAt: 2026-12-11T12:21-08:00
+  report: docs/features/reports/M3.24.md
+  commits: [51b803b8]
