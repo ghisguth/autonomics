@@ -1818,13 +1818,17 @@ tasks:
   title: 'Visual baselines V2: typed fixtures for every page and scenario, all 7 routes x desktop/mobile x light/dark'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M3.6]
   notes: Builds on M3.6's harness. Brief docs/features/briefs/M3.7.md.
   batch: B002
   startedAt: 2026-12-10T20:42-08:00
   brief: docs/features/briefs/M3.7.md
   rejections: {work: 1}
+  doneAt: 2026-12-10T21:03-08:00
+  report: docs/features/reports/M3.7.md
+  commits: [e1e4be40, b1f30b6e, c8036289, c09b527f]
+  falsifierGoSha: 3cfd0f76
 - id: M3.8
   milestone: M3
   title: 'Visual baselines V3: gates and workflow (check-task when the SPA changed, check-batch always, changed baselines
