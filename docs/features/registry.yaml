@@ -2761,7 +2761,7 @@ tasks:
     a scroll cue; Overnight HRV legend icon matches no status dot'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B002 review. visual/baselines/pages.spec.ts/strength-mobile-*.png are 568 px wide (sips pixelWidth; every other
     mobile shot 375): page-wide sideways scroll that M1.28/M1.37 forbade, baselined as is (M3.7 report, Found not fixed).
@@ -2771,6 +2771,10 @@ tasks:
   batch: B003
   startedAt: 2026-12-10T22:20-08:00
   brief: docs/features/briefs/M1.52.md
+  doneAt: 2026-12-10T22:44-08:00
+  report: docs/features/reports/M1.52.md
+  commits: [441ee437, 26ebdf7e, '30791894', a0b8b716, 771e91e9]
+  falsifierGoSha: 771e91e9
 - id: M3.14
   milestone: M3
   title: 'visual-baselines check: pin the section scope and the / name boundary with tests; on main read only the report
