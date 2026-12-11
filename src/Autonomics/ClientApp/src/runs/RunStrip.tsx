@@ -2,12 +2,7 @@ import { useRef } from "react";
 import type { RunWorkoutGroupDto } from "../api/types";
 import { plural } from "../format/number";
 import { useEdgeFade } from "../shell/useEdgeFade";
-import { verdicts, workoutLabels } from "./verdicts";
-
-/** The id of a workout type's section, the target of its strip pill. */
-export function sectionId(group: RunWorkoutGroupDto): string {
-	return `runs-${group.workoutType}`;
-}
+import { sectionId, verdicts, workoutLabels } from "./verdicts";
 
 /** One pill per workout type in API order: its run count and verdict dot; a pill scrolls to its section. */
 export function RunStrip({ groups }: { groups: readonly RunWorkoutGroupDto[] }) {
@@ -22,7 +17,7 @@ export function RunStrip({ groups }: { groups: readonly RunWorkoutGroupDto[] }) 
 						<button
 							key={group.workoutType}
 							type="button"
-							onClick={() => document.getElementById(sectionId(group))?.scrollIntoView({ block: "start" })}
+							onClick={() => document.getElementById(sectionId(group.workoutType))?.scrollIntoView({ block: "start" })}
 							className="border-hairline bg-surface text-secondary hover:text-primary focus-visible:outline-brand inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 sm:h-9"
 						>
 							<span className={tone}>

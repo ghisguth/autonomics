@@ -19,3 +19,8 @@ export const verdicts: Record<RunComparisonVerdict, { label: string; tone: strin
 	easierAtSlowerPace: { label: "Easier at a slower pace", tone: "text-secondary", Icon: Turtle },
 	insufficientData: { label: "Not enough data", tone: "text-muted", Icon: CircleHelp },
 };
+
+/** The id of a workout type's section, the target of its strip pill. */
+export function sectionId(workoutType: WorkoutType): string {
+	return `runs-${workoutType}`;
+}
