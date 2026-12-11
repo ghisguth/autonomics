@@ -24,10 +24,10 @@ milestones:
     https://autonomics.example/autonomics/.', status: done, closedAt: '2026-12-10T14:32-08:00', evidence: docs/features/batches/B001.review.md}
 - {id: M1, name: Analytics & report UX, exit: 'The dashboard on both clusters shows every M1 view from seeded data; the
     POC parity check passes for the 2026-08-14 to 2026-11-18 report on the listed metrics, every difference explained
-    (a POC bug or a deliberate change).', status: open}
+    (a POC bug or a deliberate change).', status: done, closedAt: '2026-12-11T10:29-08:00', evidence: docs/features/batches/B003.review.md}
 - {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without manual
     help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores Connected
-    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: planned}
+    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: open}
 - {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green.,
   status: planned, notes: '[2026-12-10 exit] was ''tools/check.toml says profile = "full"; make check-batch runs every
     suite green; the sync-health alert fires in a drill.'': the sync-health alert drill moved to M4.8 (backlog), user
@@ -64,11 +64,15 @@ batches:
   proposal: [M1.52, M3.14, M3.15, M3.16, M1.53]
 - id: B003
   milestone: M1
-  status: open
+  status: closed
   base: 5f97ddb08da23259b70fae997acb0baa3012d666
   tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21, M4.22, M4.24, M4.25, M4.26, M4.27, M4.28, M4.29, M4.23,
     M3.18]
   openedAt: 2026-12-10T22:18-08:00
+  closedAt: 2026-12-11T10:29-08:00
+  review: docs/features/batches/B003.review.md
+  verdict: MILESTONE-DONE
+  proposal: [M3.20, M3.19, M3.21, M4.30, M3.22, M2.11, M3.1]
 tasks:
 - id: M0.1
   milestone: M0
