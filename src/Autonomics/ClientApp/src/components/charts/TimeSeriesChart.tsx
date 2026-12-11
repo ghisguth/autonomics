@@ -1,10 +1,10 @@
 import type { Key, ReactElement } from "react";
-import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
-import type { ChartBand, ChartPoint, ChartSeries } from "./types";
+import type { ChartBand, ChartPoint, ChartRange, ChartSeries } from "./types";
 import { yScale, type YScale } from "./yDomain";
 
 const HEIGHT = 240;
@@ -25,6 +25,8 @@ interface TimeSeriesChartProps {
 	data: readonly ChartPoint[];
 	/** Shaded spans, clipped to the first and last date of `data`; one outside the data is left out. */
 	bands?: readonly ChartBand[];
+	/** Per-day bands between two value keys (Garmin's target, optimal and balanced ranges), drawn behind the series, named in the legend, tooltip and table; a day missing an end has no band. */
+	ranges?: readonly ChartRange[];
 	/** Calendar days between consecutive readings of a regular series (7 for weekly); readings further apart break the line. Default 1. */
 	stepDays?: number;
 }
@@ -48,18 +50,25 @@ const reservedKeys = ["day", "date", "partial", "gap"];
 const partialOpacity = 0.4;
 const MAX_TICKS = 7;
 
+/** `[low, high]` when the point has both ends, else `null` (the area breaks there). */
+function rangeOf(point: ChartPoint, range: ChartRange): [number, number] | null {
+	const low = point.values[range.low];
+	const high = point.values[range.high];
+	return typeof low === "number" && typeof high === "number" ? [low, high] : null;
+}
+
 /** Rows in calendar order with a `gap` row, empty of values, one step after a reading whenever the next is further than `stepDays` away, so a line breaks there. */
-function buildRows(data: readonly ChartPoint[], series: readonly ChartSeries[], stepDays: number): Row[] {
+function buildRows(data: readonly ChartPoint[], series: readonly ChartSeries[], ranges: readonly ChartRange[], stepDays: number): Row[] {
 	const rows: Row[] = [];
 	for (const point of data) {
 		const day = dayNumber(point.date);
 		const previous = rows.at(-1);
 		if (previous !== undefined && day - (previous.day as number) > stepDays) {
 			const gapDay = (previous.day as number) + stepDays;
-			rows.push({ day: gapDay, date: dayString(gapDay), gap: true, ...Object.fromEntries(series.map((s) => [s.key, null])) });
+			rows.push({ day: gapDay, date: dayString(gapDay), gap: true, ...Object.fromEntries([...series.map((s) => s.key), ...ranges.map((range) => range.key)].map((key) => [key, null])) });
 		}
 
-		rows.push({ day, date: point.date, partial: point.partial, ...point.values });
+		rows.push({ day, date: point.date, partial: point.partial, ...point.values, ...Object.fromEntries(ranges.map((range) => [range.key, rangeOf(point, range)])) });
 	}
 
 	return rows;
@@ -118,21 +127,31 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 	return <circle key={key ?? undefined} className="recharts-line-dot" cx={cx} cy={cy} r={dotRadius} fill={partial ? "var(--surface)" : color} stroke={partial ? color : "none"} strokeWidth={2} />;
 }
 
-function hasValue(data: readonly ChartPoint[]): boolean {
-	return data.some((point) => Object.values(point.values).some((value) => value !== null));
+function hasValue(data: readonly ChartPoint[], series: readonly ChartSeries[]): boolean {
+	return data.some((point) => series.some((s) => point.values[s.key] != null));
+}
+
+function rangeText(point: ChartPoint, range: ChartRange): string {
+	const value = rangeOf(point, range);
+	return value === null ? "—" : `${formatDecimal(value[0])}–${formatDecimal(value[1])}`;
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, one unit on the y axis, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDays = 1 }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], stepDays = 1 }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
 
-	const rows = data.length === 0 ? [] : buildRows(data, series, stepDays);
-	const empty = !hasValue(data);
+	const owned = [...reservedKeys, ...series.map((s) => s.key), ...ranges.flatMap((range) => [range.low, range.high])];
+	if (ranges.some((range, index) => owned.includes(range.key) || ranges.findIndex((other) => other.key === range.key) !== index)) {
+		throw new Error("A range key may not be a series key, a range end, a reserved key or another range's key");
+	}
+
+	const rows = data.length === 0 ? [] : buildRows(data, series, ranges, stepDays);
+	const empty = !hasValue(data, series);
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
-	const scale = yScale(series, rows);
+	const scale = yScale(series, rows, ranges);
 	const names = series.map((s) => s.label).join(", ");
 
 	return (
@@ -173,8 +192,26 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 								{clipped.map((band) => (
 									<ReferenceArea key={`${band.label}-${band.from}`} x1={dayNumber(band.from)} x2={dayNumber(band.to)} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
 								))}
+								{ranges.map((range) => (
+									<Area
+										key={range.key}
+										dataKey={range.key}
+										name={range.label}
+										type="linear"
+										stroke="none"
+										fill={bandFill[range.tone]}
+										fillOpacity={1}
+										connectNulls={false}
+										activeDot={false}
+										legendType="square"
+										isAnimationActive={false}
+									/>
+								))}
 								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} />} />
-								<Legend wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }} />
+								<Legend
+									wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }}
+									formatter={(value: string, entry) => (ranges.some((range) => range.key === entry.dataKey) ? <span style={{ color: "var(--text-secondary)" }}>{value}</span> : value)}
+								/>
 								{series.map((s) =>
 									s.kind === "bar" ? (
 										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} isAnimationActive={false}>
@@ -227,6 +264,9 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 									{series.map((s) => (
 										<th key={s.key}>{`${s.label} (${unit})`}</th>
 									))}
+									{ranges.map((range) => (
+										<th key={range.key}>{`${range.label} (${unit})`}</th>
+									))}
 								</tr>
 							</thead>
 							<tbody>
@@ -236,6 +276,9 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], stepDay
 										<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
 										{series.map((s) => (
 											<td key={s.key}>{point.values[s.key] == null ? "—" : formatDecimal(point.values[s.key] as number)}</td>
+										))}
+										{ranges.map((range) => (
+											<td key={range.key}>{rangeText(point, range)}</td>
 										))}
 									</tr>
 								))}

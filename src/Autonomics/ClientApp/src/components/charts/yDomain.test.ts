@@ -104,3 +104,24 @@ describe("yScale", () => {
 		expect(yScale([line("v")], []).ticks).toBeUndefined();
 	});
 });
+
+describe("yScale ranges", () => {
+	const rows = [
+		{ v: 50, lo: 70, hi: 90 },
+		{ v: 52, lo: null, hi: null },
+	];
+	const range = { key: "band", label: "Band", low: "lo", high: "hi", tone: "good" } as const;
+
+	it("fits the finite ends of a range into the domain", () => {
+		expect(yScale([line("v")], rows).domain).toEqual([49, 53]);
+		expect(yScale([line("v")], rows, [range]).domain).toEqual([48, 92]);
+	});
+
+	it("fits a range when the series has no values", () => {
+		expect(yScale([line("v")], [{ v: null, lo: 5, hi: 9 }], [range]).domain[0]).toBeLessThanOrEqual(5);
+	});
+
+	it("leaves a bar chart at zero whatever the ranges", () => {
+		expect(yScale([bar("v")], rows, [range])).toEqual({ domain: [0, "auto"], ticks: undefined });
+	});
+});

@@ -1,4 +1,4 @@
-import type { ChartSeries } from "./types";
+import type { ChartRange, ChartSeries } from "./types";
 
 export type YDomain = readonly [number, number | "auto"];
 
@@ -41,12 +41,13 @@ export function yDomain(series: readonly ChartSeries[], rows: readonly Readonly<
 	return yScale(series, rows).domain;
 }
 
-/** The domain of `yDomain` with its ticks: whole numbers when the data span is 2 or more, one decimal below, thinned to at most 7 on the same grid. */
-export function yScale(series: readonly ChartSeries[], rows: readonly Readonly<Record<string, unknown>>[]): YScale {
+/** The domain of `yDomain` with its ticks: whole numbers when the data span is 2 or more, one decimal below, thinned to at most 7 on the same grid; the finite ends of `ranges` count as data (bars ignore them). */
+export function yScale(series: readonly ChartSeries[], rows: readonly Readonly<Record<string, unknown>>[], ranges: readonly ChartRange[] = []): YScale {
 	if (series.some((s) => s.kind === "bar")) {
 		return { domain: [0, "auto"], ticks: undefined };
 	}
-	const values = rows.flatMap((row) => series.map((s) => row[s.key])).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+	const keys = [...series.map((s) => s.key), ...ranges.flatMap((range) => [range.low, range.high])];
+	const values = rows.flatMap((row) => keys.map((key) => row[key])).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
 	if (values.length === 0) {
 		return { domain: [0, "auto"], ticks: undefined };
 	}

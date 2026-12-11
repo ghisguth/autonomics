@@ -2,6 +2,15 @@ import type { TooltipContentProps } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatLocalDay } from "../../format/time";
 
+/** A number as `12.3 km`, a `[low, high]` range as `52.0–60.4 ms`, anything else a dash. */
+function valueText(value: unknown, unit: string): string {
+	if (typeof value === "number") {
+		return `${formatDecimal(value)} ${unit}`;
+	}
+
+	return Array.isArray(value) && value.length === 2 && value.every((end) => typeof end === "number") ? `${formatDecimal(value[0] as number)}–${formatDecimal(value[1] as number)} ${unit}` : "—";
+}
+
 /** The tooltip card: the exact local date and each series value with the unit. */
 export function ChartTooltip({ active, payload, unit }: Partial<TooltipContentProps> & { unit: string }) {
 	const row = payload?.[0]?.payload as { date?: string; partial?: string; gap?: boolean } | undefined;
@@ -15,7 +24,7 @@ export function ChartTooltip({ active, payload, unit }: Partial<TooltipContentPr
 			{row.partial !== undefined && <p className="text-muted">{row.partial}</p>}
 			{payload.map((entry) => (
 				<p key={String(entry.dataKey)} className="tabular-nums" style={{ color: entry.color }}>
-					{entry.name}: {typeof entry.value === "number" ? `${formatDecimal(entry.value)} ${unit}` : "—"}
+					{entry.name}: {valueText(entry.value, unit)}
 				</p>
 			))}
 		</div>

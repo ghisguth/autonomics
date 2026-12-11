@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TimeSeriesChart } from "./TimeSeriesChart";
-import type { ChartPoint, ChartSeries } from "./types";
+import type { ChartPoint, ChartRange, ChartSeries } from "./types";
 
 const series: ChartSeries[] = [{ key: "km", label: "Distance", color: 1, kind: "bar" }];
 const data: ChartPoint[] = [
@@ -415,5 +415,87 @@ describe("TimeSeriesChart y ticks", () => {
 		const nodes = tickNodes(container);
 		const widest = Math.max(...nodes.map((tick) => (tick.textContent ?? "").length));
 		expect(Number(nodes[0].getAttribute("width"))).toBeGreaterThanOrEqual(20 + widest * 7.5);
+	});
+});
+
+describe("TimeSeriesChart ranges", () => {
+	const hrv: ChartSeries[] = [{ key: "ms", label: "HRV", color: 2, kind: "line" }];
+	const balanced: ChartRange = { key: "balanced", label: "Balanced range", low: "lo", high: "hi", tone: "neutral" };
+	const day = (date: string, ms: number | null, lo: number | null, hi: number | null): ChartPoint => ({ date, values: { ms, lo, hi } });
+
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	it("draws one area per range that breaks at a day without a band and at a gap row", () => {
+		const { container } = render(
+			<TimeSeriesChart
+				title="HRV"
+				unit="ms"
+				series={hrv}
+				ranges={[balanced]}
+				data={[
+					day("2026-08-10", 50, 45, 60),
+					day("2026-08-11", 52, 45, 60),
+					day("2026-08-12", 51, null, null),
+					day("2026-08-13", 49, 46, 61),
+					day("2026-08-14", 50, 46, 61),
+					day("2026-09-20", 48, 46, 61),
+					day("2026-09-21", 48, 46, 61),
+				]}
+			/>,
+		);
+
+		const areas = container.querySelectorAll(".recharts-area-area");
+		expect(areas).toHaveLength(1);
+		expect(areas[0].getAttribute("fill")).toBe("var(--surface-muted)");
+		// Aug 10-11, Aug 13-14 and Sep 20-21: three separate shapes, never one through the missing day or the empty month.
+		expect((areas[0].getAttribute("d") ?? "").match(/M/g)).toHaveLength(3);
+	});
+
+	it("fits the y axis to a band above the data", () => {
+		const data = [day("2026-08-10", 50, 70, 90), day("2026-08-11", 52, 70, 90)];
+		const plain = render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} data={data} />);
+		const topOf = (container: HTMLElement) => Math.max(...[...container.querySelectorAll("text.recharts-cartesian-axis-tick-value[orientation='left']")].map((tick) => Number(tick.textContent)));
+		const without = topOf(plain.container);
+		plain.unmount();
+		const banded = render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[balanced]} data={data} />);
+
+		expect(without).toBeLessThan(60);
+		expect(topOf(banded.container)).toBeGreaterThanOrEqual(90);
+	});
+
+	it("names the band in the legend", () => {
+		const { container } = render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[balanced]} data={[day("2026-08-10", 50, 45, 60), day("2026-08-11", 52, 45, 60)]} />);
+
+		const names = [...container.querySelectorAll(".recharts-legend-item-text")].map((item) => item.textContent);
+		expect(names).toEqual(["Balanced range", "HRV"]);
+		// A band's own fill is near the surface colour: its legend text stays secondary text, never the fill.
+		expect((container.querySelector(".recharts-legend-item-text span") as HTMLElement).style.color).toBe("var(--text-secondary)");
+	});
+
+	it("adds a range column to the hidden table with lo\u2013hi and a dash for a missing end", () => {
+		render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[balanced]} data={[day("2026-08-10", 50, 45.2, 60), day("2026-08-11", 52, 45, null)]} />);
+
+		const table = screen.getByRole("table", { name: "HRV" });
+		expect(
+			within(table)
+				.getAllByRole("columnheader")
+				.map((c) => c.textContent),
+		).toEqual(["Date", "HRV (ms)", "Balanced range (ms)"]);
+		const cells = within(table)
+			.getAllByRole("row")
+			.slice(1)
+			.map((row) => within(row).getAllByRole("cell")[2].textContent);
+		expect(cells).toEqual(["45.2\u201360.0", "\u2014"]);
+	});
+
+	it("rejects a range key that a series, an end or the chart owns", () => {
+		const data = [day("2026-08-10", 50, 45, 60)];
+		const render1 = (range: ChartRange) => () => render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[range]} data={data} />);
+
+		expect(render1({ ...balanced, key: "ms" })).toThrow("range key");
+		expect(render1({ ...balanced, key: "lo" })).toThrow("range key");
+		expect(render1({ ...balanced, key: "gap" })).toThrow("range key");
 	});
 });
