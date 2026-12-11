@@ -9,7 +9,7 @@ import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
 import { answerApi, API_PREFIX, routes, UnmappedRequestError } from "./routes";
 import { FAILING_PATHS, SCENARIOS, type Scenario } from "./scenarios";
-import { defaultRange } from "./throttle";
+import { defaultRange, isRed, signal } from "./throttle";
 import { wellnessDays } from "./wellness";
 
 /** The Readiness Throttle rule of docs/architecture/ANALYTICS.md written out: HRV, sleep and readiness, "F" fired and "-" not fired, to the condition. Short sleep never votes. */
@@ -175,6 +175,13 @@ describe("scenarios", () => {
 			for (const day of days.filter((candidate) => candidate.condition !== "unknown")) {
 				expect(day.condition, `${scenario} ${day.date}`).toBe(RULE[[day.hrv, day.sleep, day.readiness].map((signal) => (signal.verdict === "fired" ? "F" : "-")).join("")]);
 			}
+		}
+	});
+
+	it("isRed follows the product rule for all eight HRV, sleep and readiness combinations", () => {
+		for (const [combination, condition] of Object.entries(RULE)) {
+			const [hrv, sleep, readiness] = [...combination].map((vote) => signal(vote === "F" ? "fired" : "clear", 50, 50, 45, null));
+			expect(isRed(hrv, sleep, readiness) ? "red" : "green", combination).toBe(condition);
 		}
 	});
 

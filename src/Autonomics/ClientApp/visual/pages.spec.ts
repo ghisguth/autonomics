@@ -3,7 +3,7 @@ import { bodyFamilies } from "../src/body/bodyFamilies";
 import { wellnessFamilies } from "../src/wellness/wellnessFamilies";
 import { expect, expectShot, settle, test, themeOf } from "./support/test";
 
-/** The page never scrolls sideways: a wide table scrolls inside its own card, the footer wraps (M1.28, M1.37, M1.52). */
+/** The page never scrolls sideways: a wide table scrolls inside its own card (M1.28, M1.37, M1.52). */
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
 	await settle(page);
 	// The viewport size, not `window.innerWidth`: a mobile page that overflows widens its own layout viewport.
@@ -41,6 +41,7 @@ for (const { name, url } of families) {
 	test(name, async ({ page }, testInfo) => {
 		test.skip(themeOf(testInfo.project.name) === "dark", "families are shot in the light theme only, to keep the baselines few");
 		await page.goto(url);
+		await expectNoSidewaysScroll(page);
 		await expectShot(page, name);
 	});
 }

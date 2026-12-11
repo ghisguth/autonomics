@@ -146,7 +146,7 @@ describe("TrainingSnapshotView", () => {
 		expect(within(week).getByRole("link", { name: "All strength" })).toHaveAttribute("href", "/strength?range=30d");
 	});
 
-	it("names the day instead of Today when the range does not end today, and says when nothing was logged", () => {
+	it("names the day instead of Today when the range does not end today, and counts 0 sessions when no strength was logged", () => {
 		view({ today: "2026-11-18", strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } } });
 
 		const week = tile("Last 7 days");
