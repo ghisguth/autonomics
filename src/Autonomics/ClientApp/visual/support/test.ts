@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test as base, type Page, type PageAssertionsToHaveScreenshotOptions } from "@playwright/test";
 import { FROZEN_NOW } from "../fixtures/clock";
 import { THEME_KEY } from "../../src/shell/theme";
+import type { Scenario } from "../fixtures/scenarios";
 import { serveFixtures } from "./serve";
 
 /** Where the run keeps `dist`, results and the report (`VISUAL_OUT`, set by `visual/run.sh`). */
@@ -14,13 +15,19 @@ export const MAX_SHOT_HEIGHT = 4000;
 /** Requests nothing could answer in the running test; {@link expectShot} fails on it before a baseline can be written. */
 const unmappedRequests = new WeakMap<Page, string[]>();
 
-export const test = base.extend<{ fixtureServer: void }>({
+/** The theme of a project: the ones named `*-dark` render dark, set by the init script before the first paint. */
+export function themeOf(projectName: string): "light" | "dark" {
+	return projectName.endsWith("-dark") ? "dark" : "light";
+}
+
+export const test = base.extend<{ fixtureServer: void; scenario: Scenario }>({
+	scenario: ["normal", { option: true }],
 	fixtureServer: [
-		async ({ context, page }, use) => {
-			const unmapped = await serveFixtures(context, path.join(OUT_DIR, "dist"));
+		async ({ context, page, scenario }, use, testInfo) => {
+			const unmapped = await serveFixtures(context, path.join(OUT_DIR, "dist"), scenario);
 			unmappedRequests.set(page, unmapped);
 			await page.clock.setFixedTime(FROZEN_NOW);
-			await page.addInitScript((key) => localStorage.setItem(key, "light"), THEME_KEY);
+			await page.addInitScript(([key, theme]) => localStorage.setItem(key, theme), [THEME_KEY, themeOf(testInfo.project.name)]);
 			await use();
 			expect(unmapped, "every request must be answered by a fixture").toEqual([]);
 		},
@@ -50,7 +57,7 @@ export async function expectShot(page: Page, name: string, options: PageAssertio
 	const height = await page.evaluate(() => document.documentElement.scrollHeight);
 	const width = page.viewportSize()?.width ?? 0;
 	const clip = height > MAX_SHOT_HEIGHT ? { x: 0, y: 0, width, height: MAX_SHOT_HEIGHT } : undefined;
-	await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, animations: "disabled", caret: "hide", maxDiffPixels: 0, ...(clip ? { clip, fullPage: false } : {}), ...options });
+	await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, ...(clip ? { clip } : {}), animations: "disabled", caret: "hide", maxDiffPixels: 0, ...options });
 }
 
 export { expect };

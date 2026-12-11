@@ -29,7 +29,9 @@ export default defineConfig({
 		deviceScaleFactor: 1,
 	},
 	projects: [
-		{ name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
-		{ name: "mobile", use: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+		{ name: "desktop-light", use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" } },
+		{ name: "desktop-dark", use: { viewport: { width: 1280, height: 800 }, colorScheme: "dark" } },
+		{ name: "mobile-light", use: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, colorScheme: "light" } },
+		{ name: "mobile-dark", use: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, colorScheme: "dark" } },
 	],
 });

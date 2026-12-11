@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BrowserContext } from "@playwright/test";
 import { answerApi, API_PREFIX, UnmappedRequestError } from "../fixtures/routes";
+import type { Scenario } from "../fixtures/scenarios";
 
 /** The host the SPA is opened on; nothing resolves it, every request is answered by {@link serveFixtures}. */
 export const ORIGIN = "http://autonomics.visual";
@@ -32,11 +33,11 @@ function distFile(distDir: string, pathname: string): { file: string; type: stri
 }
 
 /**
- * Serves the built SPA from `distDir` and every `/autonomics/api/**` request from the fixtures. A request nothing can
+ * Serves the built SPA from `distDir` and every `/autonomics/api/**` request from the fixtures of `scenario`. A request nothing can
  * answer (an unmapped API path or query, a missing file, another origin) is answered 501 and its message is collected
  * in the returned list; the test fails on a non-empty list, so no real API or network is ever reached.
  */
-export async function serveFixtures(context: BrowserContext, distDir: string): Promise<string[]> {
+export async function serveFixtures(context: BrowserContext, distDir: string, scenario: Scenario): Promise<string[]> {
 	const unmapped: string[] = [];
 	await context.route("**/*", async (route) => {
 		const request = route.request();
@@ -47,7 +48,7 @@ export async function serveFixtures(context: BrowserContext, distDir: string): P
 			}
 
 			if (url.pathname.startsWith(API_PREFIX)) {
-				const answer = answerApi(request.method(), url);
+				const answer = answerApi(request.method(), url, scenario);
 				await route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body) });
 				return;
 			}
