@@ -22,8 +22,8 @@ export function StrengthPage() {
 			) : (
 				<>
 					<StrengthOverviewView data={strength.data} />
-					{strength.data.routines.map((routine) => (
-						<StrengthRoutineView key={routine.routine} routine={routine} />
+					{strength.data.routines.map((routine, index) => (
+						<StrengthRoutineView key={routine.routine} routine={routine} index={index} />
 					))}
 				</>
 			)}

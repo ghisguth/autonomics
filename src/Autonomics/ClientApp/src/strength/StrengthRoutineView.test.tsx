@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { StrengthRoutineView } from "./StrengthRoutineView";
 import { cell, exercise, routine, session } from "./testFixtures";
@@ -13,13 +14,13 @@ function row(name: string) {
 
 describe("StrengthRoutineView", () => {
 	it("names the routine with its session count", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Full Body A 3 sessions");
 	});
 
 	it("lists the sessions with moving time, the timer in the title when it differs, and dashes for what is missing", () => {
-		render(<StrengthRoutineView routine={routine({ sessions: [session(), session({ activityId: 5002, movingS: null, durationS: 2700, avgHrBpm: null })] })} />);
+		render(<StrengthRoutineView index={0} routine={routine({ sessions: [session(), session({ activityId: 5002, movingS: null, durationS: 2700, avgHrBpm: null })] })} />);
 
 		const rows = within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row");
 		const first = within(rows[2]).getAllByRole("cell");
@@ -33,15 +34,15 @@ describe("StrengthRoutineView", () => {
 
 	it("stripes the session rows only above ten sessions", () => {
 		const many = (count: number) => Array.from({ length: count }, (_, i) => session({ activityId: 7000 + i, date: "2026-10-05" }));
-		const { rerender } = render(<StrengthRoutineView routine={routine({ sessions: many(10) })} />);
-		expect(screen.getAllByRole("row")[1].className).not.toContain("even:bg-surface-muted");
+		const { rerender } = render(<StrengthRoutineView index={0} routine={routine({ sessions: many(10) })} />);
+		expect(within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row")[1].className).not.toContain("even:bg-surface-muted");
 
-		rerender(<StrengthRoutineView routine={routine({ sessions: many(11) })} />);
-		expect(screen.getAllByRole("row")[1].className).toContain("even:bg-surface-muted");
+		rerender(<StrengthRoutineView index={0} routine={routine({ sessions: many(11) })} />);
+		expect(within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row")[1].className).toContain("even:bg-surface-muted");
 	});
 
 	it("pins the Exercise header like its row cells and leaves the Δ kg column and the dates scrolling", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const headers = within(matrix()).getAllByRole("columnheader");
 		for (const pinned of [headers[0], within(row("Overhead Press")).getByRole("rowheader")]) {
@@ -52,7 +53,7 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("keeps two sessions of one day as two columns, told apart", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const headers = within(matrix())
 			.getAllByRole("columnheader")
@@ -61,7 +62,7 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("shows the newest session first and the weights beside their own date", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const sessions = within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row");
 		expect(within(sessions[1]).getAllByRole("cell")[0]).toHaveTextContent("Oct 12");
@@ -69,7 +70,7 @@ describe("StrengthRoutineView", () => {
 		const headers = within(matrix()).getAllByRole("columnheader");
 		expect(headers[1]).toHaveTextContent("Δ kg");
 		expect(headers[2]).toHaveTextContent("10-12 #2");
-		expect(within(row("Overhead Press")).getAllByRole("cell")[1]).toHaveTextContent("27.0");
+		expect(within(row("Overhead Press")).getAllByRole("cell")[1]).toHaveTextContent("27.0 ×10");
 	});
 
 	it("keeps the ascending numbering of two sessions on one day, the later one on the left", () => {
@@ -77,7 +78,7 @@ describe("StrengthRoutineView", () => {
 			sessions: [session({ activityId: 1, date: "2026-10-12" }), session({ activityId: 2, date: "2026-10-12" })],
 			exercises: [exercise("Goblet Squat", [cell(1, { maxWeightKg: 10 }), cell(2, { maxWeightKg: 20 })])],
 		});
-		render(<StrengthRoutineView routine={two} />);
+		render(<StrengthRoutineView index={0} routine={two} />);
 
 		expect(
 			within(matrix())
@@ -88,32 +89,70 @@ describe("StrengthRoutineView", () => {
 			within(row("Goblet Squat"))
 				.getAllByRole("cell")
 				.map((c) => c.textContent),
-		).toEqual(["+4.7 kg", "20.0", "10.0"]);
+		).toEqual(["+4.7 kg", "20.0 ×10", "10.0 ×10"]);
 	});
 
 	it("does not mutate the routine it renders", () => {
 		const input = routine();
-		const { rerender } = render(<StrengthRoutineView routine={input} />);
-		rerender(<StrengthRoutineView routine={input} />);
+		const { rerender } = render(<StrengthRoutineView index={0} routine={input} />);
+		rerender(<StrengthRoutineView index={0} routine={input} />);
 
 		expect(input.sessions.map((s) => s.activityId)).toEqual([5001, 5002, 5003]);
 		expect(within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row")[1]).toHaveTextContent("Oct 12");
 	});
 
 	it("shows a weight, bodyweight and not performed apart", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const squat = within(row("Goblet Squat")).getAllByRole("cell");
-		expect(squat.map((c) => c.textContent)).toEqual(["+4.7 kg", "44.7", "42.5", "40.0"]);
-		expect(squat[3]).toHaveAttribute("title", "Volume 480.0 kg");
+		expect(squat.map((c) => c.textContent)).toEqual(["+4.7 kg", "44.7 ×10", "42.5 ×10", "40.0 ×10"]);
+		expect(squat[3]).toHaveAttribute("title", "3 sets · 30 reps · Volume 480.0 kg");
 		const pullUp = within(row("Pull Up")).getAllByRole("cell");
-		expect(pullUp[3]).toHaveTextContent("BW");
-		expect(within(pullUp[3]).getByText("BW")).toHaveAttribute("title", "Bodyweight");
+		expect(pullUp[3]).toHaveTextContent("BW ×10");
+		expect(within(pullUp[3]).getByText("BW ×10")).toHaveAttribute("title", "Bodyweight");
 		expect(within(pullUp[1]).getByText("—")).toHaveAttribute("title", "Not performed");
 	});
 
+	it("averages the reps over the sets, and shows the weight alone without both counts", () => {
+		const cells = [cell(5001, { maxWeightKg: 42.5, sets: 3, reps: 31 }), cell(5002, { maxWeightKg: 42.5, sets: null, reps: null, volumeKg: null }), cell(5003, { maxWeightKg: null, sets: 2, reps: 16 })];
+		render(<StrengthRoutineView index={0} routine={routine({ exercises: [exercise("Row", cells), exercise("Zero", [cell(5001, { sets: 0, reps: 0 }), cell(5002, { sets: 3, reps: null }), cell(5003, { sets: null, reps: 9 })])] })} />);
+
+		const rowCells = within(row("Row")).getAllByRole("cell");
+		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "BW ×8", "42.5", "42.5 ×10"]);
+		expect(rowCells[3]).toHaveAttribute("title", "3 sets · 31 reps · Volume 480.0 kg");
+		expect(rowCells[2]).not.toHaveAttribute("title");
+		expect(
+			within(row("Zero"))
+				.getAllByRole("cell")
+				.map((c) => c.textContent),
+		).toEqual(["+4.7 kg", "40.0", "40.0", "40.0"]);
+		expect(screen.getByText("kg × reps per set (average over the sets)")).toBeInTheDocument();
+	});
+
+	it("leads with the matrix and keeps the sessions in a closed disclosure", () => {
+		const { container } = render(<StrengthRoutineView index={2} routine={routine()} />);
+
+		const details = container.querySelector("details")!;
+		const summary = screen.getByText("Sessions (3)");
+		expect(summary.tagName).toBe("SUMMARY");
+		expect(summary).toHaveClass("min-h-11", "focus-visible:outline-brand");
+		expect(details).not.toHaveAttribute("open");
+		expect(details).toContainElement(screen.getByRole("table", { name: "Full Body A sessions" }));
+		expect(matrix().compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(container.querySelector("section")).toHaveAttribute("id", "routine-2");
+		expect(container.querySelector("section")).toHaveClass("scroll-mt-20");
+	});
+
+	it("opens the sessions when the summary is clicked", async () => {
+		const { container } = render(<StrengthRoutineView index={0} routine={routine()} />);
+
+		await userEvent.click(screen.getByText("Sessions (3)"));
+
+		expect(container.querySelector("details")).toHaveAttribute("open");
+	});
+
 	it("flags the outlier the API flagged, even when the weight looks close", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const press = within(row("Overhead Press"));
 		expect(press.getAllByTitle("Flagged outlier (excluded from delta)")).toHaveLength(1);
@@ -122,7 +161,7 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("colours the delta by its sign as shown and explains a missing one", () => {
-		render(<StrengthRoutineView routine={routine()} />);
+		render(<StrengthRoutineView index={0} routine={routine()} />);
 
 		const delta = (name: string) => within(row(name)).getAllByRole("cell")[0];
 		expect(delta("Goblet Squat").firstElementChild).toHaveClass("text-good");
@@ -135,7 +174,7 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("tones a delta that rounds to zero as zero", () => {
-		render(<StrengthRoutineView routine={routine({ exercises: [exercise("Tiny", [cell(5001)], { deltaKg: 0.04 }), exercise("Tinier", [cell(5001)], { deltaKg: -0.04 })] })} />);
+		render(<StrengthRoutineView index={0} routine={routine({ exercises: [exercise("Tiny", [cell(5001)], { deltaKg: 0.04 }), exercise("Tinier", [cell(5001)], { deltaKg: -0.04 })] })} />);
 
 		for (const name of ["Tiny", "Tinier"]) {
 			const delta = within(row(name)).getAllByRole("cell")[0];
@@ -145,7 +184,7 @@ describe("StrengthRoutineView", () => {
 	});
 
 	it("says so when the routine has no tracked exercise", () => {
-		render(<StrengthRoutineView routine={routine({ exercises: [] })} />);
+		render(<StrengthRoutineView index={0} routine={routine({ exercises: [] })} />);
 
 		expect(screen.getByText("No tracked strength exercises in this routine")).toBeInTheDocument();
 		expect(screen.queryByRole("table", { name: "Full Body A exercises" })).not.toBeInTheDocument();

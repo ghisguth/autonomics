@@ -79,6 +79,18 @@ function columnLabels(sessions: readonly StrengthSessionDto[]): Map<number, stri
 	);
 }
 
+/** The reps per set, averaged over the cell's sets; `null` without both counts or with no set. */
+function repsPerSet(cell: StrengthCellDto): number | null {
+	return cell.sets === null || cell.reps === null || cell.sets === 0 ? null : Math.round(cell.reps / cell.sets);
+}
+
+/** `3 sets · 15 reps · Volume 750.0 kg`, leaving out the parts that are missing. */
+function cellTitle(cell: StrengthCellDto): string | undefined {
+	const parts = [cell.sets === null ? null : plural(cell.sets, "set", "sets"), cell.reps === null ? null : plural(cell.reps, "rep", "reps"), cell.volumeKg === null ? null : `Volume ${formatKg(cell.volumeKg)}`];
+	const present = parts.filter((part) => part !== null);
+	return present.length === 0 ? undefined : present.join(" · ");
+}
+
 function MatrixCell({ cell }: { cell: StrengthCellDto | undefined }) {
 	if (cell === undefined || !cell.performed) {
 		return (
@@ -88,27 +100,28 @@ function MatrixCell({ cell }: { cell: StrengthCellDto | undefined }) {
 		);
 	}
 
+	const reps = repsPerSet(cell);
+	const times = reps === null ? "" : ` ×${reps}`;
 	if (cell.maxWeightKg === null) {
 		return (
-			<td className="px-3 py-2 text-right whitespace-nowrap">
+			<td title={cellTitle(cell)} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
 				<span className="text-muted" title="Bodyweight">
-					BW
+					{`BW${times}`}
 				</span>
 			</td>
 		);
 	}
 
-	const volume = cell.volumeKg === null ? undefined : `Volume ${formatKg(cell.volumeKg)}`;
 	return (
-		<td title={volume} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+		<td title={cellTitle(cell)} className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
 			{cell.outlier ? (
 				<span className="text-caution inline-flex items-center justify-end gap-1" title={outlierTitle}>
 					<AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
 					<span className="sr-only">Flagged outlier</span>
-					{formatDecimal(cell.maxWeightKg)}
+					{`${formatDecimal(cell.maxWeightKg)}${times}`}
 				</span>
 			) : (
-				formatDecimal(cell.maxWeightKg)
+				`${formatDecimal(cell.maxWeightKg)}${times}`
 			)}
 		</td>
 	);
@@ -143,51 +156,66 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 	const labels = columnLabels(routine.sessions);
 	const newestFirst = [...routine.sessions].reverse();
 	return (
-		<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">
-			<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
-				<thead>
-					<tr>
-						<th scope="col" className={`${th} sticky left-0 z-10 text-left`}>
-							Exercise
-						</th>
-						<th scope="col" className={`${th} text-right`}>
-							Δ kg
-						</th>
-						{newestFirst.map((session) => (
-							<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
-								{labels.get(session.activityId)}
+		<div className="flex flex-col gap-2">
+			<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">
+				<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
+					<thead>
+						<tr>
+							<th scope="col" className={`${th} sticky left-0 z-10 text-left`}>
+								Exercise
 							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{routine.exercises.map((exercise) => (
-						<tr key={exercise.exercise} className="border-hairline border-t">
-							<th scope="row" className="bg-surface sticky left-0 px-3 py-2 text-left font-normal whitespace-nowrap">
-								{exercise.exercise}
+							<th scope="col" className={`${th} text-right`}>
+								Δ kg
 							</th>
-							<DeltaCell exercise={exercise} />
 							{newestFirst.map((session) => (
-								<MatrixCell key={session.activityId} cell={exercise.cells.find((cell) => cell.activityId === session.activityId)} />
+								<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
+									{labels.get(session.activityId)}
+								</th>
 							))}
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{routine.exercises.map((exercise) => (
+							<tr key={exercise.exercise} className="border-hairline border-t">
+								<th scope="row" className="bg-surface sticky left-0 px-3 py-2 text-left font-normal whitespace-nowrap">
+									{exercise.exercise}
+								</th>
+								<DeltaCell exercise={exercise} />
+								{newestFirst.map((session) => (
+									<MatrixCell key={session.activityId} cell={exercise.cells.find((cell) => cell.activityId === session.activityId)} />
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p className="text-muted text-xs">kg × reps per set (average over the sets)</p>
 		</div>
 	);
 }
 
-/** One routine: its sessions and the exercise-by-session max weights, with the API's outlier flags and thirds deltas. */
-export function StrengthRoutineView({ routine }: { routine: StrengthRoutineDto }) {
+const focus = "outline-none focus-visible:outline-2 focus-visible:outline-brand";
+
+/** The anchor of a routine's section, for the pills of the overview. */
+export function routineAnchor(index: number): string {
+	return `routine-${index}`;
+}
+
+/** One routine: the exercise matrix first (weight × reps per set, with the API's outlier flags and thirds deltas), its sessions behind a disclosure. */
+export function StrengthRoutineView({ routine, index }: { routine: StrengthRoutineDto; index: number }) {
 	const headingId = useId();
 	return (
-		<section aria-labelledby={headingId} className="flex flex-col gap-3">
+		<section id={routineAnchor(index)} aria-labelledby={headingId} className="flex scroll-mt-20 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
 				{routine.routine} <span className="text-muted text-sm font-normal">{plural(routine.sessions.length, "session", "sessions")}</span>
 			</h2>
-			<SessionTable routine={routine} />
 			<ExerciseMatrix routine={routine} />
+			<details>
+				<summary className={`text-secondary hover:text-primary flex min-h-11 cursor-pointer items-center text-sm font-medium ${focus}`}>Sessions ({routine.sessions.length})</summary>
+				<div className="mt-2">
+					<SessionTable routine={routine} />
+				</div>
+			</details>
 		</section>
 	);
 }
