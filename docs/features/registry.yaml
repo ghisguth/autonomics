@@ -3390,4 +3390,7 @@ tasks:
     or user names.'' AGENTS.md today says screenshots of real data never go into git. Problem to solve: the rule should
     allow real health metrics and forbid identifiers (e-mail, real name, Garmin display name, home paths, hostnames that
     identify the owner, GPS maps), and check.py''s personal-data scan cannot know the owner''s identifiers or read PNGs.
-    A gitignored local denylist that make check reads if present is one idea; arg-process owns the design.'
+    A gitignored local denylist that make check reads if present is one idea; arg-process owns the design. [2026-12-11
+    note] External review 2026-12-11, checked by the architect. The gitignored resources/redact.json already exists and
+    check.py reads it (redact_rules, check ''redact'', this tree''s else the main worktree''s): extend that rather than
+    adding a second local PII file.'
