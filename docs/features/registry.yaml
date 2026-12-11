@@ -2970,3 +2970,18 @@ tasks:
     −, Aer low, Aer high, Anaer, Acute, Chronic, Score, Stress, SpO2 avg ...). (8) VO2 phase table: phase text coloured
     like its band. (9) Acclimation: hide-days toggle also hides days where every value is 0. (10) Load balance: a compact
     3-bar load focus summary next to the ''Load focus'' line, reusing the Dashboard tile if it has landed.'
+- id: M4.25
+  milestone: M4
+  title: 'UX polish: Runs verdict strip, compact per-type verdict header, lighter table'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.20, M4.21]
+  notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
+    re-accepted and listed. Phone 375 px and desktop, both themes. Scope: runs/*. (1) A strip at the top with one pill
+    per workout type: name, run count, verdict dot in the verdict tone; each scrolls to its section. (2) Per type, the
+    grid of 10 bordered delta cards becomes one verdict header: verdict badge, the comparison window, the judging deltas
+    inline and bold (the metrics the type is judged on, from runs/RunGroupView.tsx''s judging copy and ANALYTICS.md),
+    the rest behind a ''More deltas (n)'' disclosure; the ''Judged on ...'' sentence moves into a small info popover.
+    (3) Session table: drop the workout-type sublabel under each date (the section already names it); judging columns
+    emphasised; Date column sticky.'
