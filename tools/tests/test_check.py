@@ -590,7 +590,7 @@ REGISTRY = """caps: {lanes: 1}
 milestones: [{id: M1, name: one, exit: x, status: open}]
 batches: []
 tasks:
-- {id: M1.1, milestone: M1, title: a, tier: T2, kind: feature, status: in-progress}
+- {id: M1.1, milestone: M1, title: a, tier: T2, kind: feature, status: in-progress, rejections: {work: 1, tests: 0}}
 - {id: M1.2, milestone: M1, title: b, tier: T1, kind: fix, status: in-progress}
 - {id: M1.3, milestone: M1, title: c, tier: T1, kind: fix, status: in-progress}
 - {id: M1.4, milestone: M1, title: d, tier: T0, kind: docs, status: in-progress}
@@ -645,6 +645,59 @@ class FalsifierTest(RepoCase):
         self.write("tools/x.py", "x = 1\n")
         self.assertEqual(names(check.check_stamp(self.repo, ["M1.1"])), ["stamp"])
         self.assertIn("T0", check.check_stamp(self.repo, ["M1.4"])[0][4])
+
+
+TWO_NO_GOS = """## Round 1 — a (first pass)
+**CODE:** NO-GO
+**TASK:** NO-GO
+**Experiment:** I removed the guard and the test stayed green.
+
+## Round 2 — b (re-check)
+**TASK:** NO-GO
+**Experiment:** I reverted the fix and the other test stayed green.
+
+## Round 3 — c (NEW ROUND after make land)
+**TASK:** GO
+**Experiment:** I reverted the fix hunk again and the test went red.
+"""
+
+
+class RejectionTest(FalsifierTest):
+    def registry(self, rejections):
+        text = self.read("docs/features/registry.yaml").replace("rejections: {work: 1, tests: 0}", rejections)
+        self.write("docs/features/registry.yaml", text)
+
+    def test_more_no_go_rounds_than_rejections_names_the_reject_command(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS)
+        found = check.rejection_findings(self.repo, ["M1.1"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("2 NO-GO round(s) in falsifier.md but 1 recorded rejection(s)", found[0][4])
+        self.assertIn("tools/arg.py reject M1.1 --class work|tests", found[0][4])
+
+    def test_recorded_rejections_pass_and_a_round_with_code_and_task_no_go_counts_once(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS)
+        self.registry("rejections: {work: 1, tests: 1}")
+        self.assertEqual(check.rejection_findings(self.repo, ["M1.1"]), [])
+
+    def test_new_round_is_not_a_no_go(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS.split("## Round 2")[0].replace("NO-GO", "GO"))
+        self.registry("rejections: {work: 0, tests: 0}")
+        self.assertEqual(check.rejection_findings(self.repo, ["M1.1"]), [])
+
+    def test_a_fix_group_counts_each_id_own_task_lines(self):
+        text = ("## Round 1 — a\n**TASK (M1.2):** GO\n**TASK (M1.3):** NO-GO\n**Experiment:** I broke it on purpose.\n")
+        self.write("docs/features/runs/M1.2/falsifier.md", text)
+        found = check.rejection_findings(self.repo, ["M1.2", "M1.3"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("M1.3", found[0][4])
+
+    def test_no_falsifier_file_passes(self):
+        self.assertEqual(check.rejection_findings(self.repo, ["M1.4"]), [])
+
+    def test_check_report_includes_the_rejection_finding(self):
+        self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS)
+        messages = " ".join(f[4] for f in check.check_report(self.repo, ["M1.1"]))
+        self.assertIn("tools/arg.py reject M1.1", messages)
 
 
 class ReportTest(FalsifierTest):

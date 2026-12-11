@@ -2067,6 +2067,23 @@ def quote_findings(report_path, body, evidence):
     return found
 
 
+def rejection_findings(repo, ids):
+    """Each id's falsifier NO-GO rounds (CODE and TASK in one round count once) against its recorded rejections."""
+    text = read_text(os.path.join(workflow_root(repo), run_dir(ids), "falsifier.md"))
+    sections = re.split(r"^## Round ", text, flags=re.MULTILINE)[1:]
+    found = []
+    for row in task_rows(repo, ids):
+        task_id = row.get("id")
+        nogo = sum(any(v == "NO-GO" and item in ("", task_id) for _, item, v in VERDICT.findall(section))
+                   for section in sections)
+        rejected = sum(int(n or 0) for n in (row.get("rejections") or {}).values())
+        if nogo > rejected:
+            found.append(fail("report", "", 0, "%s has %d NO-GO round(s) in falsifier.md but %d recorded rejection(s): "
+                              "run tools/arg.py reject %s --class work|tests for each missing one (one per round)"
+                              % (task_id, nogo, rejected, task_id)))
+    return found
+
+
 def check_report(repo, ids):
     """Validate the report(s) of a task or group: markers, stamp, falsifier verdicts, quotes and HEAD's sha."""
     head = head_sha(repo)
@@ -2074,7 +2091,7 @@ def check_report(repo, ids):
     found = [fail("report", "", 0, problem)] if problem else []
     tier = group_tier(task_rows(repo, ids))
     if tier != "T0":
-        found += falsifier_findings(repo, ids)
+        found += falsifier_findings(repo, ids) + rejection_findings(repo, ids)
     root = workflow_root(repo)
     evidence = normalise_space(read_text(os.path.join(root, run_dir(ids), "falsifier.md")))
     for task_id in ids:
