@@ -3011,7 +3011,7 @@ tasks:
   title: 'UX polish: Runs verdict strip, compact per-type verdict header, lighter table'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: runs/*. (1) A strip at the top with one pill
@@ -3024,6 +3024,10 @@ tasks:
   batch: B003
   startedAt: 2026-12-11T00:25-08:00
   brief: docs/features/briefs/M4.25.md
+  doneAt: 2026-12-11T00:38-08:00
+  report: docs/features/reports/M4.25.md
+  commits: [2147ea37, 99c53581, ff342038, 27c628bb, dbfc9477, 48289a2b, 5f3fff64]
+  falsifierGoSha: 5f3fff64
 - id: M4.26
   milestone: M4
   title: 'UX polish: Strength matrix first, sets per week, weight x reps cells'
