@@ -3022,7 +3022,9 @@ tasks:
     (Biceps L/R, Thigh L/R, Calf L/R) so the desktop table does not clip. [2026-12-10 blocked] User decision needed before
     the brief: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar [2026-12-10 ready] Not answered:
     unblocked only so it can join B003 at the user word; re-blocked at once on the same question [2026-12-10 blocked]
-    User decision needed: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar'
+    User decision needed: Body Mass chart as two zoomed lines (recommended) or keep the stacked bar [2026-12-10 note]
+    User decision 2026-12-10: A, two zoomed lines. Fat-free mass and fat mass each get a line on an axis zoomed to its
+    own range, styled like the weight chart; the stacked bar goes.'
   batch: B003
 - id: M4.28
   milestone: M4
