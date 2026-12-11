@@ -1289,39 +1289,46 @@ class LaneStartTest(LanesCase):
         self.assertIn("info: M0.5 and M0.2 both touch docs/architecture/API.md", out)
         self.assertEqual(self.row("M0.5")["status"], "in-progress")
 
-    def test_shared_ok_starts_beside_a_clash_that_is_only_an_implicitly_shared_file(self):
-        self.ok("batch-start", "--ids", "M0.2,M0.5")
+    def test_force_starts_beside_a_shared_file_or_a_path_overlap_and_records_the_reason(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
         self.brief("M0.2", "src/a/", "wireContract.json")
         self.ok("start", "M0.2")
         self.brief("M0.5", "src/b/", "Makefile")
-        self.assertIn("--shared-ok", self.refused("start", "M0.5"))
-        reason = "the restore scripts cannot meet the wire contract"
-        out = self.ok("start", "M0.5", "--shared-ok", reason)
-        self.assertIn("override: M0.5 starts beside M0.2", out)
+        self.assertIn("--force", self.refused("start", "M0.5"))
+        reason = "the restore scripts cannot meet the wire contract; user's word"
+        out = self.ok("start", "M0.5", "--force", reason)
+        self.assertIn("forced: M0.5 starts beside M0.2 despite Makefile (implicitly shared)", out)
         self.assertIn(reason, out)
         self.assertIn("LANE=%s\n" % self.lane("M0.5"), out)
         row = self.row("M0.5")
         self.assertEqual(row["status"], "in-progress")
-        self.assertIn("shared-ok] beside M0.2 (", row["notes"])
+        self.assertIn("forced] beside M0.2 despite ", row["notes"])
         self.assertIn(reason, row["notes"])
         self.assertEqual(self.subject(), "task(M0.5): started")
-        self.assertIn("shared-ok beside M0.2", self.lanes_log("M0.5"))
-        self.assertNotIn("shared-ok", self.row("M0.2").get("notes") or "")
+        self.assertIn("forced start beside M0.2", self.lanes_log("M0.5"))
+        self.assertNotIn("forced", self.row("M0.2").get("notes") or "")
+        self.brief("M0.4", "src/a/x.cs")
+        self.assertIn("needs a reason", self.refused("start", "M0.4", "--force", "  "))
+        self.ok("cap", "lanes", "3")
+        out = self.ok("start", "M0.4", "--force", "a path overlap, on the user's word")
+        self.assertIn("forced: M0.4 starts beside M0.2 despite src/a/x.cs ~ src/a/", out)
+        self.assertIn("forced: M0.4 starts beside M0.5 despite", out)
+        self.assertEqual(self.row("M0.4")["status"], "in-progress")
 
-    def test_shared_ok_never_lifts_a_real_overlap_and_needs_a_reason_and_a_clash(self):
-        self.ok("batch-start", "--ids", "M0.2,M0.5")
-        self.brief("M0.2", "src/a/", "Makefile")
-        self.assertIn("nothing to override", self.refused("start", "M0.2", "--shared-ok", "a reason"))
+    def test_force_keeps_the_non_clash_refusals(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.assertIn("nothing to force", self.refused("start", "M0.2", "--force", "a reason"))
         self.ok("start", "M0.2")
-        self.brief("M0.5", "src/a/x.cs")
-        self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5", "--shared-ok", "a reason"))
-        self.brief("M0.5", "src/b/", "Makefile")
-        self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5", "--shared-ok", "a reason"))
-        self.brief("M0.5", "src/b/", "wireContract.json")
-        self.assertIn("reason", self.refused("start", "M0.5", "--shared-ok", "  "))
-        self.brief("M0.5", "src/b/", "package.json")
-        self.assertIn("symlinked", self.refused("start", "M0.5", "--shared-ok", "a reason"))
-        self.assertEqual(self.row("M0.5")["status"], "ready")
+        self.brief("M0.5", "src/a/", "package.json")
+        self.assertIn("symlinked", self.refused("start", "M0.5", "--force", "a reason"))
+        self.write("docs/features/briefs/M0.5.md", "# M0.5\nno scope section\n")
+        self.assertIn("names no file", self.refused("start", "M0.5", "--force", "a reason"))
+        self.brief("M0.5", "src/a/")
+        self.brief("M0.4", "src/a/")
+        self.ok("start", "M0.5", "--force", "a reason")
+        self.assertIn("(cap 2)", self.refused("start", "M0.4", "--force", "a reason"))
+        self.assertEqual(self.row("M0.4")["status"], "ready")
 
     def test_empty_scope_and_manifests_refuse(self):
         self.ok("batch-start", "--ids", "M0.2,M0.5")
@@ -1340,7 +1347,7 @@ class LaneStartTest(LanesCase):
         self.brief("M0.5", "src/a/")
         out = self.ok("start", "M0.2")
         self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.5"))
-        self.assertIn("caps.lanes > 1", self.refused("start", "M0.5", "--shared-ok", "a reason"))
+        self.assertIn("caps.lanes 1", self.refused("start", "M0.5", "--force", "a reason"))
         self.assertIn("R=docs/features/runs/M0.2\n", out)
         self.assertNotIn("LANE=", out)
         self.assertFalse(os.path.exists(self.lane("M0.2")))
@@ -1425,6 +1432,30 @@ class LandTest(LanesCase):
         code, out, _ = self.land("M0.2")
         self.assertEqual(code, 3)
         self.assertIn("Makefile", out)
+
+    def forced_overlap_landed_first(self):
+        """M0.2 and M0.5 both on src/a/ (M0.5 forced); M0.2 landed and its landing released."""
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/a/")
+        self.brief("M0.5", "src/a/")
+        self.ok("start", "M0.2")
+        self.ok("start", "M0.5", "--force", "the user's word")
+        self.stamped("M0.2")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        check.remove_arg(self.repo, "landing")
+
+    def test_a_forced_overlap_lands_second_only_after_a_new_round(self):
+        self.forced_overlap_landed_first()
+        self.stamped("M0.5", "src/a/two.cs", "class Two {}\n")
+        code, out, _ = self.land("M0.5")
+        self.assertEqual(code, 3)
+        self.assertIn("src/a/one.cs", out)
+
+    def test_a_forced_overlap_that_conflicts_stops_the_lane(self):
+        self.forced_overlap_landed_first()
+        self.stamped("M0.5", "src/a/one.cs", "class Other {}\n")
+        code, out, err = self.land("M0.5")
+        self.assertEqual(code, 1, out + err)
 
     def test_a_changed_or_empty_patch_id_needs_a_new_round(self):
         self.started()
