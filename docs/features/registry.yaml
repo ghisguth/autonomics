@@ -1907,7 +1907,7 @@ tasks:
   title: Off-host copy of the nightly backups (prodserver's dumps share the database disk)
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M0.24, M3.10]
   notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
     a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
@@ -1927,8 +1927,15 @@ tasks:
     keep kubectl [2026-12-10 depends] added M3.10; removed - [2026-12-10 note] After M3.10 lands, db-restore''s logic
     lives in deploy/scripts/db-restore.sh (the Makefile recipe only passes env vars). FROM= is implemented there: env
     var FROM, the prod lock when DUMP or FROM is set, staging and cleanup in its EXIT trap; pg-restore.sh is called unchanged.
-    This replaces the brief''s Makefile edits for FROM= and its stale line references (architect, 2026-12-10).'
+    This replaces the brief''s Makefile edits for FROM= and its stale line references (architect, 2026-12-10). [2026-12-10
+    forced] beside M1.44 despite Makefile (implicitly shared): M3.9 edits the Makefile backup-pull/db-restore FROM= targets,
+    backup-pull.sh and test_manifests.py; M1.44 touches only SPA charts/wellness/format and M3.2 only component tests;
+    user''s word, 2026-12-10 [2026-12-10 forced] beside M3.2 despite Makefile (implicitly shared), wireContract.json (implicitly
+    shared): M3.9 edits the Makefile backup-pull/db-restore FROM= targets, backup-pull.sh and test_manifests.py; M1.44
+    touches only SPA charts/wellness/format and M3.2 only component tests; user''s word, 2026-12-10'
   batch: B002
+  startedAt: 2026-12-10T17:34-08:00
+  brief: docs/features/briefs/M3.9.md
 - id: M1.32
   milestone: M1
   title: 'POC parity: key-less deliberate rules explain any future difference in whole metrics'
