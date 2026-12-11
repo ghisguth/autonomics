@@ -3195,3 +3195,16 @@ tasks:
     "odd number of backticks"); make end-task refused and the orchestrator re-wrapped them by hand inside the done commits
     500e0f7, c7cacdb, c8b7975. Same trap three times in one batch. For arg-process (falsifier skill or agent: check the
     verdict file before handing back).'
+- id: M3.21
+  milestone: M3
+  title: 'Lanes: every SPA brief names visual/baselines/ in its Scope, so start-task refuses the overlap and SPA tasks
+    never run in parallel'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B003 review: M4.20-M4.29 ran one at a time at caps.lanes 3 because each Scope lists src/Autonomics/ClientApp/visual/baselines/
+    (arg.py start overlap check, tools/arg.py:1372); --force was not available without the user. B003-handoff.md also
+    expected a binary baseline conflict at make land for the second of two SPA lanes. Needs a rule for the shared baseline
+    directory (for example a soft overlap like docs/architecture/*.md plus a re-accept in the lane after the land rebase).
+    For arg-process.'
