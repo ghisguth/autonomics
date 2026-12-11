@@ -8,6 +8,7 @@ import { strength, strengthEmpty } from "./strength";
 import { summary, summaryEmpty, weekly, weeklyEmpty } from "./summary";
 import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday } from "./throttle";
 import { wellnessResponse } from "./wellness";
+import { SNAPSHOT_METRICS } from "../../src/dashboard/snapshot";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
 
 /** Where the SPA's API lives (`apiUrl` in `src/api/client.ts`). */
@@ -59,6 +60,8 @@ export const routes: readonly FixtureRoute[] = [
 	get("strength", range, "StrengthResponse", (scenario) => (scenario === "empty" ? strengthEmpty : strength)),
 	// One route per family: the `metrics` query is the family's own list, so a new family without a route is unmapped, never silently empty.
 	...wellnessFamilies.map((family) => get("wellness", { ...range, metrics: metricsOf(family).join(",") }, "WellnessResponse", (scenario) => wellnessResponse(metricsOf(family), scenario === "empty"))),
+	// The Dashboard's training snapshot reads its own metric list over 90 days ending on the range end; that window is `defaultRange`, so `range` is its query too.
+	get("wellness", { ...range, metrics: SNAPSHOT_METRICS.join(",") }, "WellnessResponse", (scenario) => wellnessResponse(SNAPSHOT_METRICS, scenario === "empty")),
 	get("body", range, "BodyMeasurementDto[]", (scenario) => (scenario === "empty" ? [] : bodyReadings)),
 ];
 

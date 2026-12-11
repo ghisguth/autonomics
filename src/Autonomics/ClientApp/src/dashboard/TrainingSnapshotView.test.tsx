@@ -1,0 +1,209 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import type { DailyWellnessDto, RunComparisonsResponse, StrengthResponse, WellnessResponse } from "../api/types";
+import { group as runGroup, session as runSession } from "../runs/testFixtures";
+import { routine, session as strengthSession } from "../strength/testFixtures";
+import { emptyDay, vo2Trend } from "../wellness/testFixtures";
+import { TrainingSnapshotView, type Remote } from "./TrainingSnapshotView";
+
+const range = { from: "2026-11-10", to: "2026-11-12" };
+
+const full: DailyWellnessDto = {
+	...emptyDay("2026-11-12"),
+	vo2Max: 51.4,
+	loadAerobicLow: 190,
+	loadAerobicHigh: 90,
+	loadAnaerobic: 30,
+	loadAerobicLowTargetMin: 140,
+	loadAerobicLowTargetMax: 280,
+	loadAerobicHighTargetMin: 100,
+	loadAerobicHighTargetMax: 220,
+	loadAnaerobicTargetMin: null,
+	loadAnaerobicTargetMax: null,
+	loadBalanceFeedback: "AEROBIC_HIGH_SHORTAGE",
+	acuteLoad: 343,
+	chronicLoad: 385,
+	acwr: 0.891,
+	acwrStatus: "OPTIMAL",
+	acuteLoadOptimalMin: 250,
+	acuteLoadOptimalMax: 450,
+};
+
+function wellnessOf(days: DailyWellnessDto[], withTrend = true): Remote<WellnessResponse> {
+	return { state: "ready", data: { from: "2026-08-14", to: "2026-11-12", metrics: [], days, vo2Trend: withTrend ? vo2Trend : null } };
+}
+
+const runs: Remote<RunComparisonsResponse> = {
+	state: "ready",
+	data: {
+		from: "2026-08-14",
+		to: "2026-11-12",
+		totalRuns: 3,
+		groups: [runGroup({ sessions: [runSession({ activityId: 1, date: "2026-11-08", distanceKm: 5 }), runSession({ activityId: 2, date: "2026-11-12", distanceKm: 8.4, workoutRule: "Threshold" })] })],
+	},
+};
+const strength: Remote<StrengthResponse> = {
+	state: "ready",
+	data: {
+		from: "2026-08-14",
+		to: "2026-11-12",
+		sessions: 2,
+		spanDays: 10,
+		sessionsPerWeek: 1,
+		totalTonnageKg: 1,
+		setsPerWeek: 1,
+		workMinutesPerWeek: 1,
+		routines: [routine({ routine: "Full Body A", sessions: [strengthSession({ activityId: 5, date: "2026-11-09", sets: 12 }), strengthSession({ activityId: 6, date: "2026-11-12", sets: 18 })] })],
+	},
+};
+
+function view(props: { wellness?: Remote<WellnessResponse>; runs?: Remote<RunComparisonsResponse>; strength?: Remote<StrengthResponse>; today?: string; search?: string } = {}) {
+	return render(
+		<MemoryRouter>
+			<TrainingSnapshotView range={range} today={props.today ?? "2026-11-12"} search={props.search ?? ""} wellness={props.wellness ?? wellnessOf([full])} runs={props.runs ?? runs} strength={props.strength ?? strength} />
+		</MemoryRouter>,
+	);
+}
+
+const tile = (name: string) => screen.getByRole("heading", { level: 3, name }).parentElement as HTMLElement;
+
+describe("TrainingSnapshotView", () => {
+	it("is one section of four tiles, in a grid that is one column, then two, then four", () => {
+		view();
+
+		const section = screen.getByRole("heading", { level: 2, name: "Training snapshot" }).closest("section") as HTMLElement;
+		expect(
+			within(section)
+				.getAllByRole("heading", { level: 3 })
+				.map((heading) => heading.textContent),
+		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]);
+		const grid = screen.getByTestId("snapshot-grid").className.split(" ");
+		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-4"]));
+	});
+
+	it("shows the latest VO2 max, as of its day when that is not the range end, with the phase chip and the trend link", () => {
+		view({ wellness: wellnessOf([{ ...full, date: "2026-11-10" }]), search: "?range=30d" });
+
+		const vo2 = tile("VO2 max");
+		expect(within(vo2).getByText("51.4")).toBeInTheDocument();
+		expect(within(vo2).getByText("ml/kg/min")).toBeInTheDocument();
+		expect(within(vo2).getByText("as of Tue, Nov 10")).toBeInTheDocument();
+		expect(within(vo2).getByText("Decline")).toBeInTheDocument();
+		expect(within(vo2).getByRole("link", { name: "VO2 max trend" })).toHaveAttribute("href", "/wellness?range=30d&family=vo2");
+		expect(vo2.querySelector("svg path[data-line]")).not.toBeNull();
+	});
+
+	it("does not say as of when the latest value is on the range end", () => {
+		view();
+
+		expect(within(tile("VO2 max")).queryByText(/as of/)).not.toBeInTheDocument();
+	});
+
+	it("shows the load focus with three bars, good inside the target, caution outside, neutral without one", () => {
+		view({ search: "?range=30d" });
+
+		const focus = tile("Load focus");
+		expect(within(focus).getByText("Aerobic high shortage")).toBeInTheDocument();
+		const bars = within(focus).getAllByRole("img");
+		expect(bars.map((bar) => bar.getAttribute("aria-label"))).toEqual(["Aerobic low 190, target 140 to 280", "Aerobic high 90, target 100 to 220", "Anaerobic 30, no target"]);
+		expect(bars.map((bar) => bar.querySelector("[data-fill]")?.className)).toEqual([expect.stringContaining("bg-good"), expect.stringContaining("bg-caution"), expect.stringContaining("bg-muted")]);
+		expect(bars.map((bar) => bar.querySelector("[data-target]") !== null)).toEqual([true, true, false]);
+		expect(within(focus).getByRole("link", { name: "Load balance" })).toHaveAttribute("href", "/wellness?range=30d&family=load");
+	});
+
+	it("shows the acute and chronic load, the ACWR with Garmin's status chip, and the acute load sparkline", () => {
+		view({ search: "?range=30d" });
+
+		const acute = tile("Acute:chronic");
+		expect(within(acute).getByText("343 / 385")).toBeInTheDocument();
+		expect(within(acute).getByText("ACWR 0.89")).toBeInTheDocument();
+		expect(within(acute).getByText("Optimal").className).toContain("bg-good-subtle");
+		expect(acute.querySelector("path[data-range]")).not.toBeNull();
+		expect(within(acute).getByRole("link", { name: "Acute load" })).toHaveAttribute("href", "/wellness?range=30d&family=load");
+	});
+
+	it("colours a high ACWR by Garmin's status, not by the number", () => {
+		view({ wellness: wellnessOf([{ ...full, acwrStatus: "HIGH", acwr: 0.5 }]) });
+
+		expect(within(tile("Acute:chronic")).getByText("High").className).toContain("bg-caution-subtle");
+	});
+
+	it("counts the last 7 days and lists the activities of the range end under Today", () => {
+		view({ search: "?range=30d" });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getByText("Nov 6–12")).toBeInTheDocument();
+		expect(within(week).getByText("2 runs · 13.4 km")).toBeInTheDocument();
+		expect(within(week).getByText("2 sessions · 30 sets")).toBeInTheDocument();
+		expect(within(week).getByText("Today")).toBeInTheDocument();
+		expect(
+			within(week)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Threshold · 8.4 km", "Full Body A · 18 sets"]);
+		expect(within(week).getByRole("link", { name: "All runs" })).toHaveAttribute("href", "/runs?range=30d");
+		expect(within(week).getByRole("link", { name: "All strength" })).toHaveAttribute("href", "/strength?range=30d");
+	});
+
+	it("names the day instead of Today when the range does not end today, and says when nothing was logged", () => {
+		view({ today: "2026-11-18", strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } } });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getByText("Thu, Nov 12")).toBeInTheDocument();
+		expect(within(week).queryByText("Today")).not.toBeInTheDocument();
+		expect(within(week).getByText("0 sessions")).toBeInTheDocument();
+	});
+
+	it("shows a dash with its reason when no session has sets", () => {
+		const data = strength.state === "ready" ? strength.data : ({} as StrengthResponse);
+		view({ strength: { state: "ready", data: { ...data, routines: [routine({ sessions: [strengthSession({ date: "2026-11-12", sets: null })] })] } } });
+
+		expect(within(tile("Last 7 days")).getByTitle("No sets recorded")).toHaveTextContent("—");
+	});
+
+	it("shows each empty state beside the filled tile it replaces", () => {
+		view({
+			wellness: wellnessOf([emptyDay("2026-11-12")]),
+			runs: { state: "ready", data: { from: "", to: "", totalRuns: 0, groups: [] } },
+			strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } },
+		});
+
+		expect(within(tile("VO2 max")).getByText("No VO2 max in the last 90 days")).toBeInTheDocument();
+		expect(within(tile("Load focus")).getByText("No load balance in the last 90 days")).toBeInTheDocument();
+		expect(within(tile("Acute:chronic")).getByText("No acute load in the last 90 days")).toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getByText("No runs or strength in the last 7 days")).toBeInTheDocument();
+		expect(screen.queryByText("343 / 385")).not.toBeInTheDocument();
+	});
+
+	it("says it is loading, per tile", () => {
+		view({ wellness: { state: "pending" }, runs: { state: "pending" }, strength: { state: "pending" } });
+
+		expect(within(tile("VO2 max")).getByText("Loading…")).toBeInTheDocument();
+		expect(within(tile("Load focus")).getByText("Loading…")).toBeInTheDocument();
+		expect(within(tile("Acute:chronic")).getByText("Loading…")).toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getAllByText("Loading…")).toHaveLength(2);
+	});
+
+	it("shows a wellness error in its three tiles, as alerts", () => {
+		view({ wellness: { state: "error", message: "Server down" } });
+
+		expect(within(tile("VO2 max")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Load focus")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Acute:chronic")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Last 7 days")).queryByRole("alert")).not.toBeInTheDocument();
+	});
+
+	it("keeps the strength half standing when the runs read fails", () => {
+		view({ runs: { state: "error", message: "Runs failed" } });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getByRole("alert")).toHaveTextContent("Runs failed");
+		expect(within(week).getByText("2 sessions · 30 sets")).toBeInTheDocument();
+		expect(
+			within(week)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Full Body A · 18 sets"]);
+	});
+});
