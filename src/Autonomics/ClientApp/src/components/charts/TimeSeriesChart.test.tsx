@@ -490,6 +490,12 @@ describe("TimeSeriesChart ranges", () => {
 		expect(cells).toEqual(["45.2\u201360.0", "\u2014"]);
 	});
 
+	it("shows the empty state when only the band has values", () => {
+		render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[balanced]} data={[day("2026-08-10", null, 45, 60), day("2026-08-11", null, 45, 60)]} />);
+
+		expect(screen.getByText("No data in this range")).toBeInTheDocument();
+	});
+
 	it("rejects a range key that a series, an end or the chart owns", () => {
 		const data = [day("2026-08-10", 50, 45, 60)];
 		const render1 = (range: ChartRange) => () => render(<TimeSeriesChart title="HRV" unit="ms" series={hrv} ranges={[range]} data={data} />);
