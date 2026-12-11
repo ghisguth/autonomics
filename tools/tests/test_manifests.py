@@ -152,6 +152,19 @@ class OverridesTest(unittest.TestCase):
         overrides = json.loads(config["verify"][0]["executionMode"]["kubernetesCluster"]["overrides"])
         self.assertNotIn("containers", overrides.get("spec", {}), "an override containers list drops image and env")
 
+    def test_only_the_local_verify_profile_sets_the_local_e2e_gate(self):
+        with open(os.path.join(ROOT, "deploy", "skaffold-verify.yaml"), encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+        gate = "AUTONOMICS_E2E_LOCAL"
+        base_env = [e["name"] for e in config["verify"][0]["container"]["env"]]
+        self.assertNotIn(gate, base_env, "the base env is what production runs")
+        setting = {p["name"] for p in config["profiles"] if gate in json.dumps(p.get("patches", []))}
+        self.assertEqual({"local"}, setting)
+        local = next(p for p in config["profiles"] if p["name"] == "local")
+        self.assertEqual([{"kubeContext": "rancher-desktop"}], local["activation"])
+        self.assertEqual([{"op": "add", "path": "/verify/0/container/env/-", "value": {"name": gate, "value": "1"}}],
+                         local["patches"])
+
     def test_restore_overrides_have_resources(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
             line = next(row for row in handle if row.startswith("RESTORE_OVERRIDES"))

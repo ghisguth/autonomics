@@ -41,3 +41,14 @@ profiles:
       local:
         useBuildkit: true
         push: true
+  # Local only (fail-closed): the base env and the prod profile never set it. The suite runs on production after every
+  # deploy, so the test that rewrites projections runs only where this variable is 1.
+  - name: local
+    activation:
+      - kubeContext: rancher-desktop
+    patches:
+      - op: add
+        path: /verify/0/container/env/-
+        value:
+          name: AUTONOMICS_E2E_LOCAL
+          value: "1"
