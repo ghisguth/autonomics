@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import { emptyDay } from "../wellness/testFixtures";
+import type { DailyWellnessDto, Vo2TrendDto } from "../api/types";
+import { group as runGroup, session as runSession } from "../runs/testFixtures";
+import { routine, session as strengthSession } from "../strength/testFixtures";
+import { acuteSnapshot, activitiesOn, loadBarFit, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, strengthInWindow, vo2Snapshot } from "./snapshot";
+
+const day = (date: string, overrides: Partial<DailyWellnessDto> = {}): DailyWellnessDto => ({ ...emptyDay(date), ...overrides });
+
+describe("snapshotWindows", () => {
+	it("anchors every window at the range end, whatever the range length", () => {
+		expect(snapshotWindows({ from: "2026-11-10", to: "2026-11-18" })).toEqual({
+			wellness: { from: "2026-08-21", to: "2026-11-18" },
+			acute: { from: "2026-10-22", to: "2026-11-18" },
+			week: { from: "2026-11-12", to: "2026-11-18" },
+			activity: { from: "2026-11-10", to: "2026-11-18" },
+		});
+	});
+
+	it("reads the activities from the earlier of the range start and six days before its end, so a 90-day range shares the pages' reads", () => {
+		expect(snapshotWindows({ from: "2026-08-21", to: "2026-11-18" }).activity).toEqual({ from: "2026-08-21", to: "2026-11-18" });
+		expect(snapshotWindows({ from: "2026-11-18", to: "2026-11-18" }).activity).toEqual({ from: "2026-11-12", to: "2026-11-18" });
+	});
+
+	it("asks for the one metric list the tiles read", () => {
+		expect(SNAPSHOT_METRICS).toContain("vo2Max");
+		expect(SNAPSHOT_METRICS).toContain("acuteLoadOptimalMax");
+		expect(new Set(SNAPSHOT_METRICS).size).toBe(SNAPSHOT_METRICS.length);
+		expect(SNAPSHOT_METRICS).toHaveLength(17);
+	});
+});
+
+describe("vo2Snapshot", () => {
+	const trend: Vo2TrendDto = {
+		days: [
+			{ date: "2026-11-10", vo2Max: 51, rollingMean: 50.9, slope: 0.1 },
+			{ date: "2026-11-17", vo2Max: null, rollingMean: 51.4, slope: 0 },
+		],
+		phases: [
+			{ kind: "improvement", start: "2026-10-01", end: "2026-11-12", days: 43, startMean: 50, endMean: 51, change: 1, loadAerobicHighAvg: null, loadAerobicLowAvg: null, stressAvg: null, hrvLastNightMsAvg: null },
+			{ kind: "plateau", start: "2026-11-13", end: "2026-11-30", days: 18, startMean: 51, endMean: 51.4, change: 0.4, loadAerobicHighAvg: null, loadAerobicLowAvg: null, stressAvg: null, hrvLastNightMsAvg: null },
+		],
+	};
+
+	it("takes the latest measured value and the phase that holds the latest trend day", () => {
+		const days = [day("2026-11-10", { vo2Max: 51 }), day("2026-11-14", { vo2Max: 51.6 }), day("2026-11-17")];
+
+		expect(vo2Snapshot(days, trend)).toEqual({ value: 51.6, date: "2026-11-14", phase: { tone: "neutral", label: "Plateau" } });
+	});
+
+	it("has no phase when no phase holds that day, and nothing without a measured value", () => {
+		expect(vo2Snapshot([day("2026-11-10", { vo2Max: 51 })], { ...trend, phases: [] })?.phase).toBeNull();
+		expect(vo2Snapshot([day("2026-11-10", { vo2Max: 51 })], null)?.phase).toBeNull();
+		expect(vo2Snapshot([day("2026-11-10"), day("2026-11-11")], trend)).toBeNull();
+	});
+});
+
+describe("load bars", () => {
+	it("scales each bar to 1.15 times its larger end, value or target maximum", () => {
+		expect(loadBarScale(100, 200)).toBeCloseTo(230);
+		expect(loadBarScale(300, 200)).toBeCloseTo(345);
+		expect(loadBarScale(300, null)).toBeCloseTo(345);
+		expect(loadBarScale(0, null)).toBe(1);
+	});
+
+	it("is inside a target at both of its edges and outside just beyond them", () => {
+		const target = { min: 140, max: 280 };
+
+		expect(loadBarFit(140, target)).toBe("inside");
+		expect(loadBarFit(280, target)).toBe("inside");
+		expect(loadBarFit(139.9, target)).toBe("outside");
+		expect(loadBarFit(280.1, target)).toBe("outside");
+		expect(loadBarFit(200, null)).toBe("none");
+	});
+
+	it("reads the feedback of the latest day that has one and the bars of the latest day that has a load", () => {
+		const days = [
+			day("2026-11-10", { loadBalanceFeedback: "BALANCED", loadAerobicLow: 100 }),
+			day("2026-11-14", {
+				loadBalanceFeedback: "AEROBIC_LOW_FOCUS",
+				loadAerobicLow: 190,
+				loadAerobicHigh: 130,
+				loadAnaerobic: 30,
+				loadAerobicLowTargetMin: 140,
+				loadAerobicLowTargetMax: 280,
+				loadAnaerobicTargetMin: 20,
+				loadAnaerobicTargetMax: 25,
+			}),
+			day("2026-11-16", { loadAerobicLow: 90, loadAerobicHigh: null, loadAnaerobic: 5 }),
+		];
+
+		const focus = loadFocus(days);
+
+		expect(focus?.feedback).toBe("AEROBIC_LOW_FOCUS");
+		expect(focus?.date).toBe("2026-11-16");
+		expect(focus?.bars.map((bar) => [bar.label, bar.value, bar.target, bar.fit])).toEqual([
+			["Aerobic low", 90, null, "none"],
+			["Anaerobic", 5, null, "none"],
+		]);
+	});
+
+	it("keeps a null target as a neutral bar next to bars with targets", () => {
+		const focus = loadFocus([
+			day("2026-11-14", {
+				loadBalanceFeedback: "BALANCED",
+				loadAerobicLow: 190,
+				loadAerobicHigh: 130,
+				loadAnaerobic: 30,
+				loadAerobicLowTargetMin: 140,
+				loadAerobicLowTargetMax: 280,
+				loadAerobicHighTargetMin: 100,
+				loadAerobicHighTargetMax: null,
+				loadAnaerobicTargetMin: 20,
+				loadAnaerobicTargetMax: 25,
+			}),
+		]);
+
+		expect(focus?.bars.map((bar) => [bar.label, bar.fit])).toEqual([
+			["Aerobic low", "inside"],
+			["Aerobic high", "none"],
+			["Anaerobic", "outside"],
+		]);
+		expect(focus?.bars[0].scale).toBeCloseTo(1.15 * 280);
+	});
+
+	it("is nothing without a feedback and without a load", () => {
+		expect(loadFocus([day("2026-11-10"), day("2026-11-11", { acwr: 1 })])).toBeNull();
+	});
+});
+
+describe("acuteSnapshot", () => {
+	it("takes the latest day with an acute load, with its chronic load, ACWR and status", () => {
+		const days = [day("2026-11-10", { acuteLoad: 300 }), day("2026-11-16", { acuteLoad: 343, chronicLoad: 385, acwr: 0.891, acwrStatus: "OPTIMAL" }), day("2026-11-17", { acwr: 1 })];
+
+		expect(acuteSnapshot(days)).toEqual({ date: "2026-11-16", acute: 343, chronic: 385, acwr: 0.891, status: "OPTIMAL" });
+		expect(acuteSnapshot([day("2026-11-17", { acwr: 1 })])).toBeNull();
+	});
+});
+
+describe("the last 7 days", () => {
+	const runs = {
+		from: "2026-10-01",
+		to: "2026-11-18",
+		totalRuns: 4,
+		groups: [
+			runGroup({
+				sessions: [
+					runSession({ activityId: 1, date: "2026-11-11", distanceKm: 5 }),
+					runSession({ activityId: 2, date: "2026-11-12", distanceKm: 8.4, workoutRule: "Threshold" }),
+					runSession({ activityId: 3, date: "2026-11-18", distanceKm: null }),
+				],
+			}),
+			runGroup({ sessions: [runSession({ activityId: 4, date: "2026-11-18", distanceKm: 10.04, workoutRule: null })] }),
+		],
+	};
+	const strength = {
+		from: "2026-10-01",
+		to: "2026-11-18",
+		sessions: 3,
+		spanDays: 30,
+		sessionsPerWeek: 1,
+		totalTonnageKg: 1,
+		setsPerWeek: 1,
+		workMinutesPerWeek: 1,
+		routines: [
+			routine({ routine: "Full Body A", sessions: [strengthSession({ activityId: 5, date: "2026-11-12", sets: 18 }), strengthSession({ activityId: 6, date: "2026-11-18", sets: null })] }),
+			routine({ routine: "Full Body B", sessions: [strengthSession({ activityId: 7, date: "2026-11-05", sets: 12 }), strengthSession({ activityId: 8, date: "2026-11-18", sets: 9 })] }),
+		],
+	};
+	const week = { from: "2026-11-12", to: "2026-11-18" };
+
+	it("counts the runs and sums their distance inside the window, a missing distance skipped", () => {
+		const inWeek = runsInWindow(runs, week);
+		expect(inWeek.count).toBe(3);
+		expect(inWeek.km).toBeCloseTo(18.44);
+		expect(runsInWindow(runs, { from: "2026-11-12", to: "2026-11-17" })).toEqual({ count: 1, km: 8.4 });
+		expect(runsInWindow(runs, { from: "2026-11-01", to: "2026-11-02" })).toEqual({ count: 0, km: null });
+	});
+
+	it("counts the strength sessions and sums their sets, skipping a null and showing none when all are null", () => {
+		expect(strengthInWindow(strength, week)).toEqual({ count: 3, sets: 27 });
+		expect(strengthInWindow(strength, { from: "2026-11-18", to: "2026-11-18" })).toEqual({ count: 2, sets: 9 });
+		expect(strengthInWindow({ ...strength, routines: [routine({ sessions: [strengthSession({ sets: null })] })] }, { from: "2026-10-05", to: "2026-10-05" })).toEqual({ count: 1, sets: null });
+	});
+
+	it("lists the activities of one day: a run by its workout rule (else Run) with its distance, a strength session by its routine with its sets", () => {
+		expect(activitiesOn(runs, strength, "2026-11-18")).toEqual([
+			{ name: "Run", detail: null },
+			{ name: "Run", detail: "10.0 km" },
+			{ name: "Full Body A", detail: null },
+			{ name: "Full Body B", detail: "9 sets" },
+		]);
+		expect(activitiesOn(runs, strength, "2026-11-12")).toEqual([
+			{ name: "Threshold", detail: "8.4 km" },
+			{ name: "Full Body A", detail: "18 sets" },
+		]);
+		expect(activitiesOn(runs, strength, "2026-11-17")).toEqual([]);
+		expect(activitiesOn(undefined, strength, "2026-11-12")).toEqual([{ name: "Full Body A", detail: "18 sets" }]);
+	});
+});
