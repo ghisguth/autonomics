@@ -53,6 +53,20 @@ function puts(): RequestInit[] {
 		.map((call) => call[1] ?? {});
 }
 
+function hrZonePuts(): [string, RequestInit][] {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter((call) => call[1]?.method === "PUT" && String(call[0]).includes("/settings/hr-zones/"))
+		.map((call) => [String(call[0]), call[1] ?? {}]);
+}
+
+function reprocessBodies(): unknown[] {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter((call) => call[1]?.method === "POST" && String(call[0]).endsWith("/reprocess"))
+		.map((call) => JSON.parse(call[1]?.body as string));
+}
+
 function putBody(): unknown {
 	return JSON.parse(puts()[0].body as string);
 }
@@ -61,7 +75,7 @@ describe("SettingsPage", () => {
 	beforeEach(() => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			if (init?.method === "PUT") {
-				return new Response(init.body as string);
+				return String(input).includes("/hr-zones/") ? new Response(JSON.stringify({ ...JSON.parse(init.body as string), id: 1 })) : new Response(init.body as string);
 			}
 
 			if (init?.method === "POST") {
@@ -249,7 +263,7 @@ describe("SettingsPage", () => {
 		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
 		await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-		expect(await screen.findByRole("status")).toHaveTextContent("HR zone profile added");
+		expect(await screen.findByText(/Profile saved; reprocessed 42 activities from 2026-12-01 onward/)).toBeInTheDocument();
 		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toEqual({
 			validFrom: "2026-12-01",
 			method: "percentMax",
@@ -282,24 +296,155 @@ describe("SettingsPage", () => {
 		await user.type(screen.getByLabelText("Note"), "Lab test");
 		await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-		await screen.findByText("HR zone profile added");
+		await screen.findByText(/Profile saved; reprocessed 42 activities/);
 		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toMatchObject({ method: "garmin", z1Floor: 100, z2Floor: 120, z3Floor: 140, z4Floor: 160, z5Floor: 180, note: "Lab test" });
 	});
 
 	it("shows the 409 title on the valid-from field", async () => {
-		const conflict = new Response(JSON.stringify({ title: "validFrom must be after the newest profile's validFrom." }), { status: 409 });
+		const conflict = new Response(JSON.stringify({ title: "A profile with that validFrom exists; replace it with PUT /api/settings/hr-zones/{validFrom}." }), { status: 409 });
 		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "POST" ? conflict : new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : loaded))));
 		const { user } = await open();
 		await screen.findByRole("table");
 
-		await user.type(screen.getByLabelText("Valid from"), "2025-01-01");
+		await user.type(screen.getByLabelText("Valid from"), "2026-01-01");
 		await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
 		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
 		await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-		expect(await screen.findByRole("alert")).toHaveTextContent("validFrom must be after the newest profile's validFrom.");
-		expect(screen.getByLabelText("Valid from")).toHaveAccessibleDescription("validFrom must be after the newest profile's validFrom.");
+		expect(await screen.findByRole("alert")).toHaveTextContent("A profile with that validFrom exists; replace it with PUT /api/settings/hr-zones/{validFrom}.");
+		expect(screen.getByLabelText("Valid from")).toHaveAccessibleDescription("A profile with that validFrom exists; replace it with PUT /api/settings/hr-zones/{validFrom}.");
 		expect(screen.getByLabelText("Valid from")).toHaveAttribute("aria-invalid", "true");
+		expect(reprocessBodies()).toEqual([]);
+	});
+
+	describe("zone profile edit and reprocess", () => {
+		const newest: HrZoneProfileDto = { ...profile, id: 2, validFrom: "2026-06-01" };
+
+		function serve(extra?: (input: RequestInfo | URL, init?: RequestInit) => Response | undefined) {
+			vi.mocked(fetch).mockImplementation(async (input, init) => {
+				const custom = extra?.(input, init);
+				if (custom !== undefined) {
+					return custom;
+				}
+
+				if (init?.method === "PUT" && String(input).includes("/hr-zones/")) {
+					return new Response(JSON.stringify({ ...JSON.parse(init.body as string), id: 1 }));
+				}
+
+				if (init?.method === "POST") {
+					return String(input).endsWith("/reprocess") ? new Response(JSON.stringify({ from: null, to: null, dailyWellnessRows: 0, bodyMeasurementRows: 0, activityRows: 7 })) : new Response(init.body as string, { status: 201 });
+				}
+
+				return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [newest, profile] : loaded));
+			});
+		}
+
+		it("edits a profile: PUT by date, then a reprocess up to the day before the next profile", async () => {
+			serve();
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			expect(screen.getByRole("heading", { name: "Edit the profile valid from 2026-01-01" })).toBeInTheDocument();
+			expect(screen.getByLabelText("Valid from")).toHaveValue("2026-01-01");
+			await user.clear(screen.getByLabelText("Max HR (bpm)"));
+			await user.type(screen.getByLabelText("Max HR (bpm)"), "195");
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			expect(await screen.findByText(/Profile saved; reprocessed 7 activities from 2026-01-01 to 2026-05-31/)).toBeInTheDocument();
+			const [[url, init]] = hrZonePuts();
+			expect(url).toBe("/autonomics/api/settings/hr-zones/2026-01-01");
+			expect(JSON.parse(init.body as string)).toMatchObject({ validFrom: "2026-01-01", maxHrBpm: 195, z1Floor: 95, note: null });
+			expect(reprocessBodies()).toEqual([{ from: "2026-01-01", to: "2026-05-31", scope: "activities" }]);
+			expect(screen.getByRole("heading", { name: "Add a profile" })).toBeInTheDocument();
+			expect(screen.getByLabelText("Valid from")).toHaveValue("");
+			expect(posts("/settings/hr-zones")).toHaveLength(0);
+		});
+
+		it("cancels an edit back to the empty Add form", async () => {
+			serve();
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+			expect(screen.getByRole("heading", { name: "Add a profile" })).toBeInTheDocument();
+			expect(screen.getByLabelText("Valid from")).toHaveValue("");
+			expect(screen.getByLabelText("Max HR (bpm)")).toHaveValue(null);
+		});
+
+		it("adds before the oldest and reprocesses up to the day before it", async () => {
+			serve();
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.type(screen.getByLabelText("Valid from"), "2025-03-10");
+			await user.type(screen.getByLabelText("Max HR (bpm)"), "190");
+			await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
+			await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+			await screen.findByText(/Profile saved; reprocessed 7 activities from 2025-03-10 to 2025-12-31/);
+			expect(reprocessBodies()).toEqual([{ from: "2025-03-10", to: "2025-12-31", scope: "activities" }]);
+		});
+
+		it("keeps the saved profile when the reprocess fails and Retry re-sends the same range", async () => {
+			let failing = true;
+			serve((input, init) => {
+				if (init?.method === "POST" && String(input).endsWith("/reprocess") && failing) {
+					return new Response(JSON.stringify({ title: "Boom" }), { status: 500 });
+				}
+
+				return undefined;
+			});
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			expect(await screen.findByText("Profile saved; reprocess failed: Boom")).toBeInTheDocument();
+			expect(screen.getByRole("heading", { name: "Add a profile" })).toBeInTheDocument();
+			expect(screen.getAllByRole("row")).toHaveLength(3);
+			expect(hrZonePuts()).toHaveLength(1);
+
+			failing = false;
+			await user.click(screen.getByRole("button", { name: "Retry" }));
+
+			expect(await screen.findByText(/Profile saved; reprocessed 7 activities from 2026-01-01 to 2026-05-31/)).toBeInTheDocument();
+			expect(screen.queryByText(/reprocess failed/)).not.toBeInTheDocument();
+			expect(hrZonePuts()).toHaveLength(1);
+			const bodies = reprocessBodies();
+			expect(bodies).toHaveLength(2);
+			expect(bodies[1]).toEqual(bodies[0]);
+		});
+
+		it("clears a failed reprocess when the next save starts", async () => {
+			serve((input, init) => (init?.method === "POST" && String(input).endsWith("/reprocess") ? new Response(JSON.stringify({ title: "Boom" }), { status: 500 }) : undefined));
+			const { user } = await open();
+			await screen.findByRole("table");
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+			await screen.findByText("Profile saved; reprocess failed: Boom");
+
+			await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+			expect(screen.queryByText(/reprocess failed/)).not.toBeInTheDocument();
+			expect(reprocessBodies()).toHaveLength(1);
+		});
+
+		it("shows a 404 on replace as a form alert and does not reprocess", async () => {
+			serve((input, init) => (init?.method === "PUT" && String(input).includes("/hr-zones/") ? new Response(JSON.stringify({ title: "No profile is valid from 2026-01-01." }), { status: 404 }) : undefined));
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			expect(await screen.findByText("Save failed: No profile is valid from 2026-01-01.")).toBeInTheDocument();
+			expect(reprocessBodies()).toEqual([]);
+			expect(screen.getByRole("heading", { name: "Edit the profile valid from 2026-01-01" })).toBeInTheDocument();
+		});
 	});
 
 	it("binds 400 errors to the restingHrBpm and z1Floor inputs", async () => {
