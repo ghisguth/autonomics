@@ -2290,6 +2290,7 @@ tasks:
   batch: B002
   startedAt: 2026-12-10T16:35-08:00
   brief: docs/features/briefs/M1.44.md
+  rejections: {work: 1}
 - id: M4.14
   milestone: M4
   title: 'Activities read model and export section: every activity (run, strength, swim, other) with its detail, added
