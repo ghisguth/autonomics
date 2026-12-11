@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 using Autonomics.Analytics.Projections;
 
@@ -63,6 +64,116 @@ public sealed class DailyWellnessProjectorTests
 		row.HydrationMl.ShouldBe(2100m);
 		row.SweatLossMl.ShouldBe(450m);
 		row.ProjectorVersion.ShouldBe(DailyWellnessProjector.Version);
+		row.LoadAerobicLowTargetMin.ShouldBe(300.5m);
+		row.LoadAerobicLowTargetMax.ShouldBe(620m);
+		row.LoadAerobicHighTargetMin.ShouldBe(210m);
+		row.LoadAerobicHighTargetMax.ShouldBe(480.25m);
+		row.LoadAnaerobicTargetMin.ShouldBe(40m);
+		row.LoadAnaerobicTargetMax.ShouldBe(130.75m);
+		row.LoadBalanceFeedback.ShouldBe("ON_TARGET");
+		row.AcuteLoad.ShouldBe(512m);
+		row.ChronicLoad.ShouldBe(430m);
+		row.AcuteLoadOptimalMin.ShouldBe(344m);
+		row.AcuteLoadOptimalMax.ShouldBe(645.5m);
+		row.AcwrStatus.ShouldBe("OPTIMAL");
+		row.HrvBaselineLowUpperMs.ShouldBe(44);
+		row.HrvBaselineBalancedLowMs.ShouldBe(47);
+		row.HrvBaselineBalancedUpperMs.ShouldBe(63);
+	}
+
+	[Fact]
+	public void ProjectShouldFillTheTargetRangesFromTheCommittedSamples()
+	{
+		// Arrange
+		var status = JsonNode.Parse(File.ReadAllText(SamplePath("training_status")))!;
+		var hrv = JsonNode.Parse(File.ReadAllText(SamplePath("hrv")))!;
+		var loads = status["mostRecentTrainingLoadBalance"]!["metricsTrainingLoadBalanceDTOMap"]!.AsObject().Single().Value!;
+		var acute = status["mostRecentTrainingStatus"]!["latestTrainingStatusData"]!.AsObject().Single().Value!["acuteTrainingLoadDTO"]!;
+		var baseline = hrv["hrvSummary"]!["baseline"]!;
+		var day = Raw(("training_status", status.ToJsonString()), ("hrv", hrv.ToJsonString()));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		Expect(row.LoadAerobicLowTargetMin, loads["monthlyLoadAerobicLowTargetMin"]);
+		Expect(row.LoadAerobicLowTargetMax, loads["monthlyLoadAerobicLowTargetMax"]);
+		Expect(row.LoadAerobicHighTargetMin, loads["monthlyLoadAerobicHighTargetMin"]);
+		Expect(row.LoadAerobicHighTargetMax, loads["monthlyLoadAerobicHighTargetMax"]);
+		Expect(row.LoadAnaerobicTargetMin, loads["monthlyLoadAnaerobicTargetMin"]);
+		Expect(row.LoadAnaerobicTargetMax, loads["monthlyLoadAnaerobicTargetMax"]);
+		row.LoadBalanceFeedback.ShouldNotBeNull().ShouldBe(loads["trainingBalanceFeedbackPhrase"]!.GetValue<string>());
+		Expect(row.AcuteLoad, acute["dailyTrainingLoadAcute"]);
+		Expect(row.ChronicLoad, acute["dailyTrainingLoadChronic"]);
+		Expect(row.AcuteLoadOptimalMin, acute["minTrainingLoadChronic"]);
+		Expect(row.AcuteLoadOptimalMax, acute["maxTrainingLoadChronic"]);
+		row.AcwrStatus.ShouldNotBeNull().ShouldBe(acute["acwrStatus"]!.GetValue<string>());
+		Expect(row.HrvBaselineLowUpperMs, baseline["lowUpper"]);
+		Expect(row.HrvBaselineBalancedLowMs, baseline["balancedLow"]);
+		Expect(row.HrvBaselineBalancedUpperMs, baseline["balancedUpper"]);
+	}
+
+	[Fact]
+	public void ProjectShouldLeaveTheTargetRangesNullForAnOldDeviceAndKeepItsStatus()
+	{
+		// Arrange
+		const string oldDevice = """{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":null},"mostRecentTrainingStatus":{"latestTrainingStatusData":{"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":true,"trainingStatus":4,"acuteTrainingLoadDTO":null,"loadTunnelMin":10,"loadTunnelMax":20,"weeklyTrainingLoad":15}}}}""";
+
+		// Act
+		var row = DailyWellnessProjector.Project(Raw(("training_status", oldDevice)));
+
+		// Assert
+		row.TrainingStatus.ShouldBe(4);
+		row.TrainingDeviceId.ShouldBe(1001L);
+		AssertNoTrainingRanges(row);
+	}
+
+	[Fact]
+	public void ProjectShouldReadEachRangeFieldIndependentlyAndKeepAZero()
+	{
+		// Arrange
+		const string status = """{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":{"1001":{"primaryTrainingDevice":true,"monthlyLoadAerobicLowTargetMin":0,"monthlyLoadAerobicLowTargetMax":"620","monthlyLoadAnaerobicTargetMin":5}}},"mostRecentTrainingStatus":{"latestTrainingStatusData":{"1001":{"primaryTrainingDevice":true,"acuteTrainingLoadDTO":{"dailyTrainingLoadAcute":0,"acwrStatus":3,"minTrainingLoadChronic":90,"maxTrainingLoadChronic":10}}}}}""";
+
+		// Act
+		var row = DailyWellnessProjector.Project(Raw(("training_status", status)));
+
+		// Assert
+		row.LoadAerobicLowTargetMin.ShouldBe(0m);
+		row.LoadAerobicLowTargetMax.ShouldBeNull();
+		row.LoadAerobicHighTargetMin.ShouldBeNull();
+		row.LoadAnaerobicTargetMin.ShouldBe(5m);
+		row.LoadBalanceFeedback.ShouldBeNull();
+		row.AcuteLoad.ShouldBe(0m);
+		row.ChronicLoad.ShouldBeNull();
+		row.AcwrStatus.ShouldBeNull();
+		row.AcuteLoadOptimalMin.ShouldBe(90m);
+		row.AcuteLoadOptimalMax.ShouldBe(10m);
+	}
+
+	[Fact]
+	public void ProjectShouldLeaveTheHrvBaselineNullWhenAbsentAndKeepAPartialOne()
+	{
+		// Arrange
+		var none = Raw(("hrv", """{"hrvSummary":{"status":"BALANCED","baseline":null}}"""));
+		var partial = Raw(("hrv", """{"hrvSummary":{"baseline":{"lowUpper":40,"balancedUpper":"60"}}}"""));
+		var fractional = Raw(("hrv", """{"hrvSummary":{"baseline":{"lowUpper":52.5,"balancedLow":47.4,"balancedUpper":0}}}"""));
+
+		// Act
+		var absent = DailyWellnessProjector.Project(none);
+		var some = DailyWellnessProjector.Project(partial);
+		var rounded = DailyWellnessProjector.Project(fractional);
+
+		// Assert
+		absent.HrvStatus.ShouldBe("BALANCED");
+		absent.HrvBaselineLowUpperMs.ShouldBeNull();
+		absent.HrvBaselineBalancedLowMs.ShouldBeNull();
+		absent.HrvBaselineBalancedUpperMs.ShouldBeNull();
+		some.HrvBaselineLowUpperMs.ShouldBe(40);
+		some.HrvBaselineBalancedLowMs.ShouldBeNull();
+		some.HrvBaselineBalancedUpperMs.ShouldBeNull();
+		rounded.HrvBaselineLowUpperMs.ShouldBe(53);
+		rounded.HrvBaselineBalancedLowMs.ShouldBe(47);
+		rounded.HrvBaselineBalancedUpperMs.ShouldBe(0);
 	}
 
 	[Theory]
@@ -264,6 +375,18 @@ public sealed class DailyWellnessProjectorTests
 		row.Acwr.ShouldBe(1.2m);
 		row.TrainingStatus.ShouldBe(4);
 		row.FitnessTrend.ShouldBe(2);
+		row.LoadAerobicLowTargetMin.ShouldBe(222.5m);
+		row.LoadAerobicLowTargetMax.ShouldBe(333m);
+		row.LoadAerobicHighTargetMin.ShouldBe(44m);
+		row.LoadAerobicHighTargetMax.ShouldBe(55m);
+		row.LoadAnaerobicTargetMin.ShouldBe(6m);
+		row.LoadAnaerobicTargetMax.ShouldBe(7m);
+		row.LoadBalanceFeedback.ShouldBe("FLAGGED_PHRASE");
+		row.AcuteLoad.ShouldBe(222m);
+		row.ChronicLoad.ShouldBe(200m);
+		row.AcuteLoadOptimalMin.ShouldBe(160m);
+		row.AcuteLoadOptimalMax.ShouldBe(300m);
+		row.AcwrStatus.ShouldBe("OPTIMAL");
 	}
 
 	[Fact]
@@ -353,8 +476,8 @@ public sealed class DailyWellnessProjectorTests
 
 		// Assert
 		row.SourceEndpoints.ShouldBeEmpty();
-		row.ProjectorVersion.ShouldBe(1);
-		DailyWellnessProjector.Version.ShouldBe(1);
+		row.ProjectorVersion.ShouldBe(2);
+		DailyWellnessProjector.Version.ShouldBe(2);
 		DailyWellnessProjector.Endpoints.Count.ShouldBe(14);
 	}
 
@@ -367,6 +490,36 @@ public sealed class DailyWellnessProjectorTests
 
 		// Assert
 		second.ShouldBeEquivalentTo(first);
+	}
+
+	private static string SamplePath(string endpoint) => Path.Combine(AppContext.BaseDirectory, "Samples", "metrics", endpoint, "2026-12-06.json");
+
+	private static void Expect(decimal? actual, JsonNode? expected)
+	{
+		expected.ShouldNotBeNull();
+		actual.ShouldNotBeNull().ShouldBe(expected.GetValue<decimal>());
+	}
+
+	private static void Expect(int? actual, JsonNode? expected)
+	{
+		expected.ShouldNotBeNull();
+		actual.ShouldNotBeNull().ShouldBe(expected.GetValue<int>());
+	}
+
+	private static void AssertNoTrainingRanges(DailyWellnessRow row)
+	{
+		row.LoadAerobicLowTargetMin.ShouldBeNull();
+		row.LoadAerobicLowTargetMax.ShouldBeNull();
+		row.LoadAerobicHighTargetMin.ShouldBeNull();
+		row.LoadAerobicHighTargetMax.ShouldBeNull();
+		row.LoadAnaerobicTargetMin.ShouldBeNull();
+		row.LoadAnaerobicTargetMax.ShouldBeNull();
+		row.LoadBalanceFeedback.ShouldBeNull();
+		row.AcuteLoad.ShouldBeNull();
+		row.ChronicLoad.ShouldBeNull();
+		row.AcuteLoadOptimalMin.ShouldBeNull();
+		row.AcuteLoadOptimalMax.ShouldBeNull();
+		row.AcwrStatus.ShouldBeNull();
 	}
 
 	private static DailyRawDay Raw(params (string Endpoint, string Payload)[] payloads) =>
@@ -385,19 +538,19 @@ public sealed class DailyWellnessProjectorTests
 		string[] status =
 		[
 			"""
-			"2002":{"calendarDate":"2026-02-28","primaryTrainingDevice":true,"trainingStatus":4,"fitnessTrend":2,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":1.2}}
+			"2002":{"calendarDate":"2026-02-28","primaryTrainingDevice":true,"trainingStatus":4,"fitnessTrend":2,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":1.2,"dailyTrainingLoadAcute":222,"dailyTrainingLoadChronic":200,"minTrainingLoadChronic":160,"maxTrainingLoadChronic":300,"acwrStatus":"OPTIMAL"}}
 			""",
 			"""
-			"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":false,"trainingStatus":9,"fitnessTrend":1,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":0.5}}
+			"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":false,"trainingStatus":9,"fitnessTrend":1,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":0.5,"dailyTrainingLoadAcute":111,"dailyTrainingLoadChronic":100,"minTrainingLoadChronic":80,"maxTrainingLoadChronic":150,"acwrStatus":"HIGH"}}
 			""",
 		];
 		string[] load =
 		[
 			"""
-			"2002":{"calendarDate":"2026-02-28","primaryTrainingDevice":true,"monthlyLoadAerobicLow":222}
+			"2002":{"calendarDate":"2026-02-28","primaryTrainingDevice":true,"monthlyLoadAerobicLow":222,"monthlyLoadAerobicLowTargetMin":222.5,"monthlyLoadAerobicLowTargetMax":333,"monthlyLoadAerobicHighTargetMin":44,"monthlyLoadAerobicHighTargetMax":55,"monthlyLoadAnaerobicTargetMin":6,"monthlyLoadAnaerobicTargetMax":7,"trainingBalanceFeedbackPhrase":"FLAGGED_PHRASE"}
 			""",
 			"""
-			"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":false,"monthlyLoadAerobicLow":111}
+			"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":false,"monthlyLoadAerobicLow":111,"monthlyLoadAerobicLowTargetMin":11.5,"monthlyLoadAerobicLowTargetMax":13,"monthlyLoadAerobicHighTargetMin":14,"monthlyLoadAerobicHighTargetMax":15,"monthlyLoadAnaerobicTargetMin":16,"monthlyLoadAnaerobicTargetMax":17,"trainingBalanceFeedbackPhrase":"OTHER_PHRASE"}
 			""",
 		];
 		if (reversed)
@@ -418,7 +571,7 @@ public sealed class DailyWellnessProjectorTests
 		["spo2"] = """{"averageSpO2":95.5,"lowestSpO2":88,"avgSleepSpO2":94.25}""",
 		["respiration"] = """{"avgWakingRespirationValue":15.5,"avgSleepRespirationValue":13.25}""",
 		["training_readiness"] = """[{"timestamp":"2026-03-01T14:00:00.0","score":66,"recoveryTime":1234},{"timestamp":"2026-03-01T06:00:00.0","score":10,"recoveryTime":99}]""",
-		["hrv"] = """{"hrvSummary":{"lastNightAvg":61,"weeklyAvg":58,"status":"BALANCED"}}""",
+		["hrv"] = """{"hrvSummary":{"lastNightAvg":61,"weeklyAvg":58,"status":"BALANCED","baseline":{"lowUpper":44,"balancedLow":47,"balancedUpper":63,"markerValue":0.5}}}""",
 		["sleep"] = """{"dailySleepDTO":{"sleepTimeSeconds":26100,"avgSleepStress":12.5,"sleepScores":{"overall":{"value":77},"deepPercentage":{"value":21},"remPercentage":{"value":24}}}}""",
 		["stress"] = """{"avgStressLevel":31}""",
 		["body_battery"] = """[{"charged":55,"drained":47}]""",
@@ -426,8 +579,8 @@ public sealed class DailyWellnessProjectorTests
 		["fitnessage"] = """{"fitnessAge":33.4}""",
 		["hydration"] = """{"valueInML":2100,"sweatLossInML":450}""",
 		["training_status"] = """
-			{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":{"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":true,"monthlyLoadAerobicLow":900.25,"monthlyLoadAerobicHigh":150.5,"monthlyLoadAnaerobic":26.75}}},
-			 "mostRecentTrainingStatus":{"latestTrainingStatusData":{"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":true,"trainingStatus":7,"fitnessTrend":3,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":1.6}}}}}
+			{"mostRecentTrainingLoadBalance":{"metricsTrainingLoadBalanceDTOMap":{"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":true,"monthlyLoadAerobicLow":900.25,"monthlyLoadAerobicHigh":150.5,"monthlyLoadAnaerobic":26.75,"monthlyLoadAerobicLowTargetMin":300.5,"monthlyLoadAerobicLowTargetMax":620,"monthlyLoadAerobicHighTargetMin":210,"monthlyLoadAerobicHighTargetMax":480.25,"monthlyLoadAnaerobicTargetMin":40,"monthlyLoadAnaerobicTargetMax":130.75,"trainingBalanceFeedbackPhrase":"ON_TARGET"}}},
+			 "mostRecentTrainingStatus":{"latestTrainingStatusData":{"1001":{"calendarDate":"2026-03-01","primaryTrainingDevice":true,"trainingStatus":7,"fitnessTrend":3,"acuteTrainingLoadDTO":{"dailyAcuteChronicWorkloadRatio":1.6,"dailyTrainingLoadAcute":512,"dailyTrainingLoadChronic":430,"minTrainingLoadChronic":344,"maxTrainingLoadChronic":645.5,"acwrStatus":"OPTIMAL"}}}}}
 			""",
 	};
 }

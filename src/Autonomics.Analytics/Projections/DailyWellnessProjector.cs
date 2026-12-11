@@ -13,7 +13,7 @@ namespace Autonomics.Analytics.Projections;
 public static class DailyWellnessProjector
 {
 	/// <summary>The projector version stored in <c>daily_wellness.projector_version</c>.</summary>
-	public const int Version = 1;
+	public const int Version = 2;
 
 	private const decimal MinutesPerHour = 60m;
 	private const decimal MaxNumeric41 = 1000m;
@@ -94,6 +94,9 @@ public static class DailyWellnessProjector
 			HrvLastNightMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "lastNightAvg")),
 			Hrv7dAvgMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "weeklyAvg")),
 			HrvStatus = JsonPath.Text(JsonPath.Find(hrv, "hrvSummary", "status")),
+			HrvBaselineLowUpperMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "baseline", "lowUpper")),
+			HrvBaselineBalancedLowMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "baseline", "balancedLow")),
+			HrvBaselineBalancedUpperMs = JsonPath.Integer(JsonPath.Find(hrv, "hrvSummary", "baseline", "balancedUpper")),
 			SleepScore = JsonPath.Integer(JsonPath.Find(sleep, [.. SleepScores, "overall", "value"])),
 			SleepS = JsonPath.Integer(JsonPath.Find(sleep, "dailySleepDTO", "sleepTimeSeconds")),
 			SleepDeepPercent = JsonPath.Integer(JsonPath.Find(sleep, [.. SleepScores, "deepPercentage", "value"])),
@@ -106,9 +109,21 @@ public static class DailyWellnessProjector
 			FitnessAge = OneDecimal(JsonPath.Number(JsonPath.Find(Root("fitnessage"), "fitnessAge"))),
 			HeatAcclimationPercent = JsonPath.Integer(JsonPath.Find(acclimation, "heatAcclimationPercentage")),
 			AltitudeAcclimationPercent = JsonPath.Integer(JsonPath.Find(acclimation, "acclimationPercentage")),
-			LoadAerobicLow = device.Load("monthlyLoadAerobicLow"),
-			LoadAerobicHigh = device.Load("monthlyLoadAerobicHigh"),
-			LoadAnaerobic = device.Load("monthlyLoadAnaerobic"),
+			LoadAerobicLow = JsonPath.Number(device.Load("monthlyLoadAerobicLow")),
+			LoadAerobicHigh = JsonPath.Number(device.Load("monthlyLoadAerobicHigh")),
+			LoadAnaerobic = JsonPath.Number(device.Load("monthlyLoadAnaerobic")),
+			LoadAerobicLowTargetMin = JsonPath.Number(device.Load("monthlyLoadAerobicLowTargetMin")),
+			LoadAerobicLowTargetMax = JsonPath.Number(device.Load("monthlyLoadAerobicLowTargetMax")),
+			LoadAerobicHighTargetMin = JsonPath.Number(device.Load("monthlyLoadAerobicHighTargetMin")),
+			LoadAerobicHighTargetMax = JsonPath.Number(device.Load("monthlyLoadAerobicHighTargetMax")),
+			LoadAnaerobicTargetMin = JsonPath.Number(device.Load("monthlyLoadAnaerobicTargetMin")),
+			LoadAnaerobicTargetMax = JsonPath.Number(device.Load("monthlyLoadAnaerobicTargetMax")),
+			LoadBalanceFeedback = JsonPath.Text(device.Load("trainingBalanceFeedbackPhrase")),
+			AcuteLoad = JsonPath.Number(device.Status("acuteTrainingLoadDTO", "dailyTrainingLoadAcute")),
+			ChronicLoad = JsonPath.Number(device.Status("acuteTrainingLoadDTO", "dailyTrainingLoadChronic")),
+			AcuteLoadOptimalMin = JsonPath.Number(device.Status("acuteTrainingLoadDTO", "minTrainingLoadChronic")),
+			AcuteLoadOptimalMax = JsonPath.Number(device.Status("acuteTrainingLoadDTO", "maxTrainingLoadChronic")),
+			AcwrStatus = JsonPath.Text(device.Status("acuteTrainingLoadDTO", "acwrStatus")),
 			Acwr = JsonPath.Number(device.Status("acuteTrainingLoadDTO", "dailyAcuteChronicWorkloadRatio")),
 			TrainingStatus = JsonPath.Integer(device.Status("trainingStatus")),
 			FitnessTrend = JsonPath.Integer(device.Status("fitnessTrend")),
@@ -219,7 +234,7 @@ public static class DailyWellnessProjector
 
 	private sealed record TrainingDevice(long? Id, string? LoadKey, string? StatusKey, JsonElement? LoadMap, JsonElement? StatusMap)
 	{
-		public decimal? Load(string name) => LoadKey is null ? null : JsonPath.Number(JsonPath.Find(LoadMap, LoadKey, name));
+		public JsonElement? Load(string name) => LoadKey is null ? null : JsonPath.Find(LoadMap, LoadKey, name);
 
 		public JsonElement? Status(params string[] path) => StatusKey is null ? null : JsonPath.Find(StatusMap, [StatusKey, .. path]);
 	}

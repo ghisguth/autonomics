@@ -51,6 +51,15 @@ public sealed record DailyWellnessRow
 	/// <summary>Gets the Garmin's HRV status text.</summary>
 	public string? HrvStatus { get; init; }
 
+	/// <summary>Gets the upper end of the HRV baseline's low band, milliseconds.</summary>
+	public int? HrvBaselineLowUpperMs { get; init; }
+
+	/// <summary>Gets the lower end of the HRV baseline's balanced band, milliseconds.</summary>
+	public int? HrvBaselineBalancedLowMs { get; init; }
+
+	/// <summary>Gets the upper end of the HRV baseline's balanced band, milliseconds.</summary>
+	public int? HrvBaselineBalancedUpperMs { get; init; }
+
 	/// <summary>Gets the overall sleep score.</summary>
 	public int? SleepScore { get; init; }
 
@@ -95,6 +104,42 @@ public sealed record DailyWellnessRow
 
 	/// <summary>Gets the monthly anaerobic load of the training device.</summary>
 	public decimal? LoadAnaerobic { get; init; }
+
+	/// <summary>Gets the lower bound of the monthly low aerobic load target.</summary>
+	public decimal? LoadAerobicLowTargetMin { get; init; }
+
+	/// <summary>Gets the upper bound of the monthly low aerobic load target.</summary>
+	public decimal? LoadAerobicLowTargetMax { get; init; }
+
+	/// <summary>Gets the lower bound of the monthly high aerobic load target.</summary>
+	public decimal? LoadAerobicHighTargetMin { get; init; }
+
+	/// <summary>Gets the upper bound of the monthly high aerobic load target.</summary>
+	public decimal? LoadAerobicHighTargetMax { get; init; }
+
+	/// <summary>Gets the lower bound of the monthly anaerobic load target.</summary>
+	public decimal? LoadAnaerobicTargetMin { get; init; }
+
+	/// <summary>Gets the upper bound of the monthly anaerobic load target.</summary>
+	public decimal? LoadAnaerobicTargetMax { get; init; }
+
+	/// <summary>Gets the Garmin's load balance feedback code, as delivered.</summary>
+	public string? LoadBalanceFeedback { get; init; }
+
+	/// <summary>Gets the acute training load.</summary>
+	public decimal? AcuteLoad { get; init; }
+
+	/// <summary>Gets the chronic training load.</summary>
+	public decimal? ChronicLoad { get; init; }
+
+	/// <summary>Gets the lower bound of the optimal acute load band.</summary>
+	public decimal? AcuteLoadOptimalMin { get; init; }
+
+	/// <summary>Gets the upper bound of the optimal acute load band.</summary>
+	public decimal? AcuteLoadOptimalMax { get; init; }
+
+	/// <summary>Gets the Garmin's acute to chronic workload status code, as delivered.</summary>
+	public string? AcwrStatus { get; init; }
 
 	/// <summary>Gets the acute to chronic workload ratio of the training device.</summary>
 	public decimal? Acwr { get; init; }
