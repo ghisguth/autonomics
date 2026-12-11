@@ -66,7 +66,7 @@ batches:
   milestone: M1
   status: open
   base: 5f97ddb08da23259b70fae997acb0baa3012d666
-  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20]
+  tasks: [M1.52, M3.14, M3.15, M3.16, M1.53, M3.17, M4.20, M4.21]
   openedAt: 2026-12-10T22:18-08:00
 tasks:
 - id: M0.1
@@ -2891,4 +2891,25 @@ tasks:
     (steps)''; columns null on every row in range are hidden with a muted footnote naming them; right-edge fade while
     the table scrolls sideways (sticky first column exists). Families keep their header strings until their own tasks;
     this task only adds the capability and its tests.'
+  batch: B003
+- id: M4.21
+  milestone: M4
+  title: 'UX polish: shell density (sr-only page titles, one-row scrolling family tabs, date stepper, diagnostics into
+    Settings)'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
+    the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
+    at 375 px, both themes. Measured on autonomics.example at 375 px: Wellness Load balance''s first chart starts at 683 px of
+    812; header 89 px, h1 at 157 px, family tabs wrap to 3 rows. Scope: shell/*, components/FamilyTabs.tsx (Wellness and
+    Body), dateRange/*, the h1 line of each page (Dashboard, Summary, Runs, Strength, Wellness, Body, Settings: keep the
+    h1 for a11y as sr-only, the active nav tab names the page; page meta such as ''Data on 90 of 90 days'' stays as one
+    slim line). (1) FamilyTabs: one row, horizontal scroll with an edge fade, 44 px tap height, active tab scrolled into
+    view; underline style on desktop. (2) Date range: previous and next period buttons beside the picker that shift the
+    window by its length, never past today. (3) StatusBar diagnostics (Version, Environment, Database, Blob database)
+    leave the global footer and become a read-only System status card at the bottom of Settings; the header''s Synced
+    chip stays. (4) Interactive controls use :focus-visible, no ring after a mouse or tap. The page tasks that follow
+    depend on this one because it edits every page''s title line.'
   batch: B003
