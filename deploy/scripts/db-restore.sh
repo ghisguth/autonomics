@@ -5,8 +5,12 @@
 # (ALLOW_LIVE_RESTORE=1 into autonomics or autonomics-blobs) stops the app meanwhile and always starts it again.
 set -euo pipefail
 
-: "${RESTORE_OVERRIDES?usage: db-restore.sh <kube-context> (env DUMP TARGET_DB ALLOW_LIVE_RESTORE RESTORE_OVERRIDES)}"
-ctx="${1:?usage: db-restore.sh <kube-context> (env DUMP TARGET_DB ALLOW_LIVE_RESTORE RESTORE_OVERRIDES)}"
+usage="usage: db-restore.sh <kube-context> (env DUMP TARGET_DB ALLOW_LIVE_RESTORE RESTORE_OVERRIDES)"
+if [ -z "${1:-}" ] || [ -z "${RESTORE_OVERRIDES+x}" ]; then
+	echo "${usage}" >&2
+	exit 2
+fi
+ctx="$1"
 dump="${DUMP:-}"
 target="${TARGET_DB:-autonomics-restore-check}"
 allow_live="${ALLOW_LIVE_RESTORE:-0}"
