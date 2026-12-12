@@ -7,7 +7,9 @@ endpoint of one day, every profile payload and two activity meta files, with nam
 serials and uuids replaced by placeholders (the rules live in check.py, which also fails make check on a sample that
 still holds one). Each of the two activities also gets `<synthetic id>.zip` holding `<synthetic id>_ACTIVITY.fit`: the
 FIT file scrubbed by the keep-list of fit.py (training fields byte for byte, every other field, every developer field
-and every undocumented message set to its invalid value, the CRC written again), in a zip with fixed metadata. An
+and every undocumented message set to its invalid value, the CRC written again), in a zip with fixed metadata. The
+meta files get synthetic elevation (gain and loss 60.0, min, max and average elevation and max vertical speed null,
+split elevation 0.0). An
 activity whose FIT cannot be read or has developer fields is not selected. Output that fails the check, or that still
 holds a replaced value (the real activity id, a serial in the FIT), is refused and nothing is written. Stdout carries
 the day, the counts and the synthetic activity ids only, never a real value.
@@ -37,6 +39,10 @@ MAX_SYNTHETIC = 999
 MIN_DIGITS = 5
 RUN_DISTANCE = 5000
 SHOWN = 10
+SYNTHETIC_GAIN = 60.0
+NULL_ELEVATION = ("minElevation", "maxElevation", "avgElevation", "maxVerticalSpeed")
+GAIN_KEYS = ("elevationGain", "elevationLoss")
+SPLIT_KEYS = ("totalAscent", "maxElevationGain", "averageElevationGain", "elevationLoss")
 POOLS = {"id": "id", "serial": "id", "uuid": "uuid"}
 
 
@@ -118,6 +124,22 @@ def pick_activities(source, files, day):
     return chosen
 
 
+def synthetic_elevation(meta):
+    """A copy of an activity meta with every elevation value replaced by a fixed synthetic one (existing keys only)."""
+    out = dict(meta)
+    for key in GAIN_KEYS:
+        if key in out:
+            out[key] = SYNTHETIC_GAIN
+    for key in NULL_ELEVATION:
+        if key in out:
+            out[key] = None
+    if isinstance(out.get("splitSummaries"), list):
+        out["splitSummaries"] = [
+            {k: (0.0 if k in SPLIT_KEYS else v) for k, v in split.items()} if isinstance(split, dict) else split
+            for split in out["splitSummaries"]]
+    return out
+
+
 def select(source, date):
     """(day, {relative path: parsed payload}, [(activity id, type)], {activity id: FIT bytes}) of what to sample."""
     files, _ = data_archive.scan(source)
@@ -129,7 +151,7 @@ def select(source, date):
             chosen[rel] = load_json(Path(source, rel))
     activities = pick_activities(source, files, day)
     for activity_id, meta in activities:
-        chosen["garmin/activities/%s_meta.json" % activity_id] = meta
+        chosen["garmin/activities/%s_meta.json" % activity_id] = synthetic_elevation(meta)
     fits = {activity_id: sample_fit(source, activity_id) for activity_id, _ in activities}
     return day, chosen, [(i, m["activityType"]["typeKey"]) for i, m in activities], fits
 

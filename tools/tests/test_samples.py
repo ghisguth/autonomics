@@ -259,6 +259,34 @@ class ScrubTest(SamplesCase):
             for value in (USER, DEVICE, RUN, STRENGTH, SERIAL):
                 self.assertNotIn(value, rel)
 
+    def test_activity_meta_elevation_is_synthetic_and_no_real_value_survives(self):
+        invented = {"elevationGain": 111.25, "elevationLoss": 222.5, "minElevation": 333.75, "maxElevation": 444.125,
+                    "avgElevation": 555.375, "maxVerticalSpeed": 6.8125}
+        split = {"totalAscent": 71.5, "maxElevationGain": 82.25, "averageElevationGain": 93.75, "elevationLoss": 104.5,
+                 "distance": 1000.0}
+        write(self.source, "garmin/activities/%s_meta.json" % RUN,
+              meta(RUN, "running", "2026-01-02 08:00:00", avgPower=250.0, distance=6000.0,
+                   splitSummaries=[dict(split), dict(split, totalAscent=11.5)], **invented))
+        self.run_samples()
+        out = self.outputs()
+        metas = {rel: json.loads(data) for rel, data in out.items() if rel.endswith("_meta.json")}
+        run = next(m for m in metas.values() if m["activityType"]["typeKey"] == "running" and "elevationGain" in m)
+        self.assertEqual((run["elevationGain"], run["elevationLoss"]), (60.0, 60.0))
+        self.assertIsInstance(run["elevationGain"], float)
+        for key in ("minElevation", "maxElevation", "avgElevation", "maxVerticalSpeed"):
+            self.assertIsNone(run[key])
+        self.assertEqual(len(run["splitSummaries"]), 2)
+        for entry in run["splitSummaries"]:
+            for key in ("totalAscent", "maxElevationGain", "averageElevationGain", "elevationLoss"):
+                self.assertEqual(entry[key], 0.0)
+            self.assertEqual(entry["distance"], 1000.0)
+        for other in metas.values():
+            if other["activityType"]["typeKey"] == "strength_training":
+                self.assertFalse([k for k in other if "levation" in k or k == "maxVerticalSpeed"])
+        text = self.text()
+        for number in list(invented.values()) + [71.5, 82.25, 93.75, 104.5, 11.5]:
+            self.assertNotIn(str(number), text)
+
     def test_one_device_id_gives_one_synthetic_id_everywhere_with_the_same_digits(self):
         self.run_samples()
         out = self.outputs()
