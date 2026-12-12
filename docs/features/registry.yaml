@@ -3404,6 +3404,7 @@ tasks:
   batch: B006
   startedAt: 2026-12-11T23:53-08:00
   brief: docs/features/briefs/M5.4.md
+  rejections: {tests: 1}
 - id: M5.5
   milestone: M5
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
