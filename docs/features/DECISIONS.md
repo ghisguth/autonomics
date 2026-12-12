@@ -236,3 +236,16 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     (`batch(B006): opened`) FAILs naming `test_a_shared_file_after_the_stamp_fails`; at 7a7e3b5 it is green. Accepted
     gap: a C# test added outside a task is still first judged by `make check-batch`. Now impossible: a Python test
     that passes at BASE lands from a session that leaves `make check` green.
+
+40. **The report gate refuses commit ids that main does not contain** (M4.15, 2026-12-12). `make land` rebases the
+    lane, so a report written in the lane named pre-rebase commits: `reports/M1.40.md` cites 08740ca and M1.41
+    0d04a04d, neither on main. README §3 already told main to refresh the report's commits after the land; nothing
+    checked it. Now `check_report` (`make end-task`, on main after the land) fails on a 7-40 hex token that resolves to
+    a commit not reachable from HEAD, naming it. Not read: blockquote lines and the falsifier quotes (they carry the
+    lane's history verbatim), all-digit tokens, tokens that name no commit (agent ids). Lane ids are not cited in the
+    report even when labelled "lane": the lane's history lives in `falsifier.md` and `runs/<ID>/lanes.log`. Option (b),
+    rewriting the report inside `make land`, was not taken: the report is a draft in main, not a lane file. The
+    screenshot half of the row's notes was settled by decision 37. Red proof: the check on today's M1.40 and M1.41
+    reports names 08740ca and 0d04a04d; 36 citations in older reports would fail too, but a report is checked only at
+    its own end-task. Accepted gap: a lane commit already pruned from the object store passes. Now impossible: a
+    landed report that cites a commit id main does not contain.
