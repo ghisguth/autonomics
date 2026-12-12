@@ -4275,8 +4275,7 @@ tasks:
     and accept the leg-curl delta change.'
 - id: M6.8
   milestone: M6
-  title: 'Activities with moving time 0 count as 0 minutes: fall back to the duration, and derive pace when the average
-    speed is missing'
+  title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
   tier: T1
   kind: fix
   status: ready
@@ -4285,7 +4284,9 @@ tasks:
     against the code. Local database: 36 activities have moving_s = 0 (2 of them runs). TrainingRollup.cs:22 and RunComparisons.cs:91
     use MovingS ?? DurationS, which keeps 0. Do: treat MovingS > 0 as moving time, else DurationS, in the rollups and
     run comparisons (StrengthProgression keeps moving time only, as the user decided in M4.26, but ignores 0); RunComparisons.Pace
-    falls back to duration/distance when AvgSpeedMps is null or 0. Tests for each.'
+    falls back to duration/distance when AvgSpeedMps is null or 0. Tests for each. [2026-12-12 retitle] was ''Activities
+    with moving time 0 count as 0 minutes: fall back to the duration, and derive pace when the average speed is missing'':
+    Match the brief''s title (120 columns)'
 - id: M6.9
   milestone: M6
   title: 'Two rules from ANALYTICS.md broken by one operator: a null HR delta reads as easier-at-slower-pace, and zero
