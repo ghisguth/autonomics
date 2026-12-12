@@ -78,7 +78,8 @@ kubectl --context=production -n autonomics-storage get pods
 
 Fix what the output shows:
 
-- CronJob `SUSPEND` is `True`: resume it (first command below).
+- CronJob `SUSPEND` is `True` and it was not suspended on purpose before the restore: resume it (first command
+  below). A CronJob suspended before the restore stays suspended.
 - The app shows `0/1` after a live restore: scale it back (second command).
 - A pod `aut-pg-restore-<pid>` is left over: remove its staged `restore-from-<pid>-*` file and `.partial` from
   `/backups` with `kubectl exec` into it, then delete the pod (third command).
@@ -89,7 +90,8 @@ kubectl --context=production -n autonomics scale deploy/autonomics --replicas=1
 kubectl --context=production -n autonomics-storage delete pod aut-pg-restore-<pid>
 ```
 
-Then run the restore again. Never start these changes without the user's go-ahead.
+If `pg_restore` is still running in the left-over pod (killing the local `kubectl exec` does not stop it), deleting
+the pod stops it. Then run the restore again. Never start these changes without the user's go-ahead.
 
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
 the live database, including `data_protection_keys` like any table. The drill also restores the newest Mac copy
