@@ -4233,7 +4233,7 @@ tasks:
   tier: T1
   kind: docs
   status: ready
-  depends_on: []
+  depends_on: [M5.16]
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-024, F-028 and the short-term
     half of F-025; verified by the architect against the code. The hands-on trial failed first with 28P01: docker-compose.mock.yml:5
     pins the project name, so a second clone (or a regenerated .env) reuses a volume created with another password, and
@@ -4241,7 +4241,8 @@ tasks:
     the mock stack running. Nothing says the first sync loads only the last 60 days. Do: .env.example and docs/infra/DOCKER.md
     say the password is fixed at the first start, how to change it (ALTER USER through docker compose exec postgres psql)
     and COMPOSE_PROJECT_NAME for a second copy; README stop command gets MOCK=1; README Scope and limits says history
-    starts 60 days back. Runs after M5.16 (both edit README.md). Touch: .env.example, docs/infra/DOCKER.md, README.md.'
+    starts 60 days back. Runs after M5.16 (both edit README.md). Touch: .env.example, docs/infra/DOCKER.md, README.md.
+    [2026-12-12 depends] added M5.16; removed -'
   batch: B008
 - id: M6.7
   milestone: M6
