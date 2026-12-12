@@ -4294,7 +4294,7 @@ tasks:
   title: 'backup-pull writes world-readable dumps that hold the key ring and the encrypted Garmin tokens: umask 077'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-029; verified by the architect
     against the code. deploy/scripts/backup-pull.sh:121-131 creates the folder and the dumps with the default umask (755/644
@@ -4305,6 +4305,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T14:01-08:00
   brief: docs/features/briefs/M6.5.md
+  doneAt: 2026-12-12T14:10-08:00
+  report: docs/features/reports/M6.5.md
+  commits: [bb64a081]
+  falsifierGoSha: bb64a081
 - id: M6.6
   milestone: M6
   title: ARCHITECTURE.md describes the pre-M2.9 sync contract and a route that does not exist; API.md contradicts itself
