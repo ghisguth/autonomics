@@ -3867,32 +3867,41 @@ tasks:
     one-liner (from the repo root) in Site settings'
   tier: T1
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: deploy/site.env:4 says DEPLOY.md Site settings explains the export step; DEPLOY.md:8-31 has none. BACKUP-RESTORE.md:77
     has the only one (bash -c with site.sh, repo root). M5.11 brief:31 assumed it; reports/M5.11.md:25.
   batch: B007
+  startedAt: 2026-12-12T08:41-08:00
+  brief: docs/features/briefs/M5.12.md
+  group: M3.31,M5.12,M5.13
 - id: M5.13
   milestone: M5
   title: 'THIRD-PARTY-NOTICES: name the licences of the four container images listed as unverified (dotnet aspnet and
     sdk, postgres, alpine) from upstream sources'
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'THIRD-PARTY-NOTICES.md:56-60 (M5.6, 16a9815); reports/M5.6.md Found, not fixed: no image licence label, read
     offline only.'
   batch: B007
+  startedAt: 2026-12-12T08:41-08:00
+  brief: docs/features/briefs/M5.13.md
+  group: M3.31,M5.12,M5.13
 - id: M3.31
   milestone: M3
   title: arg-implement still says start-task commits the brief with the registry (stale since M3.25)
   tier: T1
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: .claude/skills/arg-implement/SKILL.md:37-38; M3.25 (6d86d4f) made start-task require a committed brief; M3.29
     (b065207) fixed the tool texts only, the skill was outside its T1 scope.
   batch: B007
+  startedAt: 2026-12-12T08:41-08:00
+  brief: docs/features/briefs/M3.31.md
+  group: M3.31,M5.12,M5.13
 - id: M3.32
   milestone: M3
   title: 'A /arg-process commit lands a test that passes at BASE unseen until check-batch: B006 check-batch RED at ff726bf'
