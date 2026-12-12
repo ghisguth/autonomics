@@ -4810,3 +4810,15 @@ tasks:
     shared state exists (encoder in FitZipBuilder, or the decoder). Do: reproduce with two file-based tests in parallel,
     name the shared state; if the decode path (FitReader/FitScalarExtractor, used by sync and reprocess) is affected,
     fix it there with a red test, else fix the test builder and restore one file-based M4.17 fallback test.'
+- id: M3.35
+  milestone: M3
+  title: 'No-regression guard tests in a code task pass at BASE and turn check-task RED on main: say when the passes-at-base
+    waiver applies and let the implementer see it before the stamp'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B008 review. check-task RED fixed on main twice in B008 by orchestrator commits: f50f20b (M4.16 keep-first blob
+    test) and 78b9abf (M6.3 own-Origin and internal-route guards); B007 had the same trap for a test-only task (M2.31).
+    arg-implement SKILL.md:66-70 names the passes-at-base comment only for a pure refactor or a test-only task, so implementers
+    of code tasks never mark a guard that must pass at BASE. For arg-process.'
