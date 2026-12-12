@@ -261,7 +261,7 @@ public sealed class MarkdownReportTests
 			To = To,
 			Activities =
 			[
-				new ActivityDto { ActivityId = 1, Date = From, StartTimeLocal = morning, Kind = ActivityKind.Run, TypeKey = "running", WorkoutType = "longZ2", HrSource = "strap", DistanceM = 12340m, DurationS = 3900m, MovingS = 3850m, AvgPaceSPerKm = 325m, ElevationGainM = 55.5m, AvgHrBpm = 150, MaxHrBpm = 170, Fastest1kS = 290m, AerobicTe = 3.5m, TrainingLoad = 120.5m, Z1Min = 1.5m, Exercises = [] },
+				new ActivityDto { ActivityId = 1, Date = From, StartTimeLocal = morning, Kind = ActivityKind.Run, TypeKey = "running", WorkoutType = "longZ2", HrSource = "strap", DistanceM = 12345m, DurationS = 3900m, MovingS = 3850m, AvgPaceSPerKm = 325m, ElevationGainM = 55.5m, AvgHrBpm = 150, MaxHrBpm = 170, Fastest1kS = 290m, AerobicTe = 3.5m, TrainingLoad = 120.5m, Z1Min = 1.5m, Exercises = [] },
 				new ActivityDto
 				{
 					ActivityId = 2,
@@ -297,7 +297,7 @@ public sealed class MarkdownReportTests
 		lines.ShouldContain("### Other (1)");
 		lines.ShouldContain("| Date | Start | Workout | Dist km | Duration | Moving | Avg Pace /km | Elev m | Avg HR | Max HR | Resp | Avg Pwr | W/bpm | Decoupling % | Fast 1km | Fast 5km | Aerobic TE | Anaer TE | Load | HR source | Zones min |");
 		lines.ShouldContain("|" + string.Concat(Enumerable.Repeat(" :-- |", 3)) + string.Concat(Enumerable.Repeat(" ---: |", 16)) + " :-- | :-- |");
-		lines.ShouldContain("| 2026-12-07 | 07:30 | longZ2 | 12.34 | 1:05 | 1:04 | 5:25 | 55.5 | 150 | 170 | — | — | — | — | 4:50 | — | 3.5 | — | 120.5 | strap | 1.5/—/—/—/— |");
+		lines.ShouldContain("| 2026-12-07 | 07:30 | longZ2 | 12.35 | 1:05 | 1:04 | 5:25 | 55.5 | 150 | 170 | — | — | — | — | 4:50 | — | 3.5 | — | 120.5 | strap | 1.5/—/—/—/— |");
 		lines.ShouldContain("| 2026-12-07 | 07:30 | 1:00 | — | 6 | 54 | 3720 | 112 | 141 | — | 1.0 | 40 | unknown | — |");
 		lines.ShouldContain("| 2026-12-07 | 18:00 | — | — | — | — | — | — | — | — | — | — | unknown | — |");
 		lines.ShouldContain("**Exercises (2026-12-07 07:30):** Row \\| Cable 2×10 @ 35 kg; Pull Up 3×— BW");

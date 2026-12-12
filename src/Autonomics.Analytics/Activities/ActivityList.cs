@@ -42,7 +42,7 @@ public static class ActivityList
 			StartTimeLocal = a.StartTimeLocal,
 			Kind = kind,
 			TypeKey = a.TypeKey,
-			WorkoutType = kind == ActivityKind.Run ? a.WorkoutType : null,
+			WorkoutType = a.WorkoutType,
 			DistanceM = Rounded(a.DistanceM, 0),
 			DurationS = Rounded(a.DurationS, 0),
 			MovingS = Rounded(a.MovingS, 0),
