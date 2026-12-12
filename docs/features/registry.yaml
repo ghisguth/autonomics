@@ -3825,8 +3825,12 @@ tasks:
   title: Stamp clash message calls a shared file "inside the Scope"; its test passes at BASE and fails check-batch
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   batch: B006
   startedAt: 2026-12-12T01:21-08:00
   brief: docs/features/briefs/M3.30.md
+  doneAt: 2026-12-12T01:29-08:00
+  report: docs/features/reports/M3.30.md
+  commits: [7a7e3b57]
+  falsifierGoSha: 7a7e3b57
