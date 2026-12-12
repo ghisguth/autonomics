@@ -3762,7 +3762,7 @@ tasks:
     with synthetic values'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B005 review; M5.8 report Found, not fixed. resources/samples/garmin/activities/90000000010_meta.json still holds
     real elevationGain 79.45, elevationLoss 93.45 (lines 28-29), minElevation/maxElevation/avgElevation (113-115) and
@@ -3776,6 +3776,10 @@ tasks:
   batch: B007
   startedAt: 2026-12-12T08:54-08:00
   brief: docs/features/briefs/M5.10.md
+  doneAt: 2026-12-12T09:04-08:00
+  report: docs/features/reports/M5.10.md
+  commits: [7eda3f14, c026215a, a99fd038]
+  falsifierGoSha: a99fd038
 - id: M4.35
   milestone: M4
   title: 'Runs judging panel: a test fails when only the effect cleanup in JudgingInfo is removed (listeners left after
