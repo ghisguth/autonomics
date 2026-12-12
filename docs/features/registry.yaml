@@ -4431,3 +4431,16 @@ tasks:
     architect against the code. index.css:19 light --brand is about 3.6-3.75:1 on the background and surface (links, white-on-brand
     buttons); index.css:45 dark --text-faint is about 3.0-3.7:1. Do: adjust both tokens to reach 4.5:1 and keep the look;
     visual baselines change (list them in the report).'
+- id: M6.22
+  milestone: M6
+  title: 'Multi-year ranges are slow on a phone: quadratic helpers, a 10-year fallback query on Body, and one 844 KB bundle'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-019; verified by the architect
+    against the code. WellnessView.tsx:42-46 trailingMean filters all days for each day (O(N^2)); TimeSeriesChart seriesDot
+    scans rows per point; BodyPage.tsx:26 fetches /api/body over MAX_RANGE_DAYS only to find the last reading date when
+    the range has none; App.tsx imports every page and Recharts eagerly (one 844 KB chunk); ThrottleStripView month ticks
+    repeat without a year. Do: sliding-window mean, a cheap last-reading lookup (a field on the body response or a dedicated
+    query), lazy routes with a separate charts chunk, year on January ticks. Measure before and after on a 3-year range.'
