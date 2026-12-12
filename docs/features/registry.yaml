@@ -4018,7 +4018,7 @@ tasks:
     end)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review of M2.24/M2.25, verified 2026-12-12 by the architect. SyncService.cs:169 records a CoolingDown
     skip as its own sync_runs row (AddSkippedRunAsync), and StatusBar.tsx:179 and SyncNowButton.tsx:27 read only syncRunsQuery(1),
@@ -4030,6 +4030,8 @@ tasks:
     started the cool-down and its end time (and say the latest attempt was skipped); one wording for the cool-down everywhere.
     SPA only unless the brief finds the API lacks a field. Tests: vitest red at BASE.'
   batch: B008
+  startedAt: 2026-12-12T10:51-08:00
+  brief: docs/features/briefs/M2.30.md
 - id: M5.15
   milestone: M5
   title: 'Time zone gate: an API error on first load blocks the app until a reload; retry on its own and offer Retry'
