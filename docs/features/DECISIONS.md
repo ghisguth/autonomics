@@ -183,3 +183,16 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     test-only change is an INFO, waived tests are counted apart. Rule retired: the "not implemented yet" stub and
     "bootstrap until M3.1". Now impossible: a C# test that cannot fail lands, and a one-line comment edit does not
     need a test change to pass the gate.
+
+36. **The falsifier stamp carries over main commits outside the Scope to end-task, as `make land` does** (M3.26,
+    2026-12-11). M3.22 stamped ee6f1843; three main commits with no task (`arg.py milestone-add`) landed before its
+    end-task, and the report gate refused because code had changed since the stamp, so a whole round 2 was run; it found
+    those commits touched only AGENTS.md, README.md, registry.yaml, `tools/arg.py` and its test, none of M3.22's files.
+    With lanes, main-only commits (process, architect) between land and end-task are routine. Now the report gate
+    (`falsifier_findings`) and `make land` share `check.scope_clash_paths`: code changed since the stamp fails only
+    when it is inside the unit's brief Scope or an implicitly shared file (soft paths excepted); the rest is an INFO
+    naming the files carried over. A unit with no Scope keeps the old rule (any code). Accepted gap: a post-stamp edit
+    by the implementer outside its own Scope is carried too; `make check-task` still runs on HEAD and `arg-review`
+    reads the whole batch. Rule retired: "Production code changed after the stamp needs a new round" (AGENTS.md).
+    Now impossible: a commit on main outside a task's Scope and the shared files forces that task's new falsifier
+    round.
