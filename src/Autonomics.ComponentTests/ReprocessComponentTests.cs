@@ -83,7 +83,7 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		rows[1].HydrationMl.ShouldBe(1500m);
 		rows[1].RestingHr.ShouldBeNull();
 		rows[2].SleepS.ShouldBe(27000);
-		rows.ShouldAllBe(r => r.ProjectorVersion == 2 && r.ProjectedAt == _time.GetUtcNow());
+		rows.ShouldAllBe(r => r.ProjectorVersion == 3 && r.ProjectedAt == _time.GetUtcNow());
 	}
 
 	[Fact]
