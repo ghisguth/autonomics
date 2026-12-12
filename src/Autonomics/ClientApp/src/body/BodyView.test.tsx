@@ -149,8 +149,8 @@ describe("BodyView", () => {
 		const { container } = renderView("tape");
 
 		expect(screen.getByRole("table", { name: "Tape change" })).toBeInTheDocument();
-		expect(changeRow("Waist")).toEqual(["Waist", "84.5", "84.5", "—"]);
-		expect(changeRow("Waist-hip ratio")).toEqual(["Waist-hip ratio", "0.85", "0.85", "—"]);
+		expect(changeRow("Waist")).toEqual(["Waist", "—", "84.5", "—"]);
+		expect(changeRow("Waist-hip ratio")).toEqual(["Waist-hip ratio", "—", "0.85", "—"]);
 		expect(container.querySelectorAll("figure")).toHaveLength(0);
 		expect(screen.getByRole("checkbox", { name: "Show charts" })).not.toBeChecked();
 	});
