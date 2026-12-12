@@ -126,7 +126,7 @@ batches:
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
   tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
-    M6.3, M6.4, M6.5, M6.6, M5.19]
+    M6.3, M6.4, M6.5, M6.6, M5.19, M3.33]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4760,3 +4760,11 @@ tasks:
   depends_on: [M4.38]
   notes: 'Follow-up named by the M4.38 brief: ExportData.Weekly already carries the digest after M4.38; MarkdownReport.cs
     prints it as a short section (formatting only), omitted when empty.'
+- id: M3.33
+  milestone: M3
+  title: 'test_check: the commit-id report test fails when the commit-tree sha prefix is all digits (about 1 run in 27)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  batch: B008
