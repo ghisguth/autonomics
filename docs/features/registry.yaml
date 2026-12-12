@@ -4261,6 +4261,7 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T13:41-08:00
   brief: docs/features/briefs/M6.3.md
+  rejections: {tests: 1}
 - id: M6.4
   milestone: M6
   title: 'Garmin negative sentinels (stress -1/-2) are stored as real values: project them as null and reprocess'
