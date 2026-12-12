@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StatusResponse } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
-import { createQueryClient } from "../api/queries";
+import { createQueryClient, statusQuery } from "../api/queries";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { TimeZoneGate } from "./TimeZoneGate";
 import { json } from "./testFixtures";
@@ -59,6 +59,26 @@ describe("TimeZoneGate", () => {
 
 		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
 		expect(screen.queryByText(/zone/)).not.toBeInTheDocument();
+	});
+
+	it("keeps its children when a later status refetch fails", async () => {
+		const client = createQueryClient(false);
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(status));
+		render(
+			<QueryClientProvider client={client}>
+				<TimeZoneGate>
+					<Child />
+				</TimeZoneGate>
+			</QueryClientProvider>,
+		);
+		await screen.findByText("zone Europe/Berlin");
+
+		fetchMock.mockImplementation(async () => new Response("", { status: 503 }));
+		await client.refetchQueries({ queryKey: statusQuery().queryKey });
+
+		expect(client.getQueryState(statusQuery().queryKey)?.status).toBe("error");
+		expect(screen.getByText("zone Europe/Berlin")).toBeInTheDocument();
+		expect(screen.queryByText(/API unreachable/)).not.toBeInTheDocument();
 	});
 
 	it("names a zone Intl does not know instead of throwing", async () => {

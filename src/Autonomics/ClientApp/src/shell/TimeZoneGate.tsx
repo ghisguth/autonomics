@@ -16,12 +16,9 @@ function isKnownZone(timeZone: string): boolean {
 export function TimeZoneGate({ children }: { children: ReactNode }) {
 	const { data: status, error } = useQuery(statusQuery());
 
-	if (error) {
-		return <p className="text-bad p-4">API unreachable: {error.message}</p>;
-	}
-
+	// A later refetch failure keeps the known zone (and the app) on screen; only a missing zone shows the error.
 	if (!status) {
-		return <p className="text-muted p-4">Loading…</p>;
+		return error ? <p className="text-bad p-4">API unreachable: {error.message}</p> : <p className="text-muted p-4">Loading…</p>;
 	}
 
 	if (!isKnownZone(status.timeZone)) {

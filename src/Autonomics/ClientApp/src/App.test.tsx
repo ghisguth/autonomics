@@ -46,7 +46,10 @@ describe("App", () => {
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
 	});
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
 
 	it("asks for the default range ending on the day in the configured zone", async () => {
 		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T23:30:00Z") });
@@ -58,7 +61,6 @@ describe("App", () => {
 		await screen.findByRole("group", { name: "Avg HRV" });
 		const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
 		expect(urls.some((url) => url.startsWith("/autonomics/api/summary?from=2026-09-12&to=2026-12-10"))).toBe(true);
-		vi.useRealTimers();
 	});
 
 	it("shows the System status card on Settings, fetched from the base path", async () => {
@@ -228,9 +230,10 @@ describe("App", () => {
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 	});
 
-	it("hides the range control on Settings", () => {
+	it("hides the range control on Settings", async () => {
 		renderAt("/autonomics/settings");
 
+		await screen.findByRole("heading", { level: 1, name: "Settings" });
 		expect(screen.queryByRole("combobox", { name: "Date range" })).not.toBeInTheDocument();
 	});
 
