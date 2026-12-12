@@ -11,6 +11,8 @@ const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
 
 const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
+/** Narrow screens cap the Exercise column and wrap long names so Δ kg and the sessions stay visible; from sm up it is one line. */
+const exerciseWidth = "max-w-40 break-words whitespace-normal sm:max-w-none sm:whitespace-nowrap";
 
 /** A number or a dash saying there is no data. */
 const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={noData} />;
@@ -162,7 +164,7 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 				<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
 					<thead>
 						<tr>
-							<th scope="col" className={`${th} sticky left-0 z-10 text-left`}>
+							<th scope="col" className={`bg-surface text-secondary px-3 py-2 font-medium ${exerciseWidth} sticky left-0 z-10 text-left`}>
 								Exercise
 							</th>
 							<th scope="col" className={`${th} text-right`}>
@@ -178,7 +180,7 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 					<tbody>
 						{routine.exercises.map((exercise) => (
 							<tr key={exercise.exercise} className="border-hairline border-t">
-								<th scope="row" className="bg-surface sticky left-0 px-3 py-2 text-left font-normal whitespace-nowrap">
+								<th scope="row" className={`bg-surface sticky left-0 px-3 py-2 text-left font-normal ${exerciseWidth}`}>
 									{exercise.exercise}
 								</th>
 								<DeltaCell exercise={exercise} />

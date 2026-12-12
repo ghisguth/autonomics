@@ -21,6 +21,17 @@ describe("StrengthRoutineView", () => {
 		expect(summary).toHaveClass("list-none");
 	});
 
+	it("caps the Exercise column on narrow screens and wraps long names", () => {
+		render(<StrengthRoutineView index={0} routine={routine({ exercises: [exercise("Single Arm Incline Dumbbell Bench Press With Pause", [cell(5001)])] })} />);
+
+		const header = within(matrix()).getByRole("columnheader", { name: "Exercise" });
+		const name = within(matrix()).getByRole("rowheader", { name: /^Single Arm/ });
+		for (const el of [header, name]) {
+			expect(el).toHaveClass("max-w-40", "whitespace-normal", "sm:max-w-none", "sm:whitespace-nowrap");
+			expect(el).not.toHaveClass("whitespace-nowrap");
+		}
+	});
+
 	it("names the routine with its session count", () => {
 		render(<StrengthRoutineView index={0} routine={routine()} />);
 

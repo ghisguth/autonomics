@@ -37,7 +37,7 @@ const plans: readonly RoutinePlan[] = [
 		exercises: [
 			{ name: "Deadlift", startKg: 90, stepKg: 1.25, reps: 5 },
 			{ name: "Bench Press", startKg: 62.5, stepKg: 0.5, reps: 6 },
-			{ name: "Bent Over Row", startKg: 52.5, stepKg: 0.5, reps: 8 },
+			{ name: "Single Arm Incline Dumbbell Row With Pause", startKg: 52.5, stepKg: 0.5, reps: 8 },
 		],
 	},
 ];
