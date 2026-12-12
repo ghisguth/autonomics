@@ -35,6 +35,9 @@ or generate the value; the app reads them key-per-file from `/etc/secrets` (a pr
 
 ### Rotating the Postgres password
 The order matters: the server first, then the Secret. Nothing here puts the value into the shell history or argv.
+Between steps 2 and 3 the app and every CronJob still hold the old value, so do those two steps back to back at a quiet
+minute, away from the sync CronJob minutes (`deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml`) and the backup
+CronJob; a sync that fails in that window is retried by the next scheduled run.
 1. `make db-backup` (production; locally there is nothing to keep).
 2. In `psql -U postgres` through
    `kubectl --context=<ctx> -n autonomics-storage exec -it deploy/postgres -- psql -U postgres`, run
