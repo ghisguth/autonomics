@@ -3635,12 +3635,14 @@ tasks:
     before end-task'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B004 review. M3.22 stamped at ee6f1843 (round 1 GO); 9e9df50/ca15d67/aeb5f7d (arg.py milestone-add, no task)
     landed on main before end-task, so round 2 at 8ea7c169 was needed; it found git diff ee6f1843..8ea7c169 touched only
     AGENTS.md, docs/features/README.md, registry.yaml, tools/arg.py, tools/test_arg.py (docs/features/runs/M3.22/falsifier.md
-    Round 2). arg-process decides: rule, or tolerate.'
+    Round 2). arg-process decides: rule, or tolerate. [2026-12-11 cancelled] settled by arg-process as a rule (DECISIONS.md
+    36): 35dbb97 tools, d78a100/068baca/5fca144 workflow; the end-task gate carries the stamp over main commits outside
+    the Scope, as make land does'
   batch: B006
 - id: M4.33
   milestone: M4
