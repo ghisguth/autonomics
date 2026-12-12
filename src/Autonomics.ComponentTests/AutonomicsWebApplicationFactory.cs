@@ -118,6 +118,7 @@ public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Prog
 				services.RemoveAll<IWellnessStore>();
 				services.RemoveAll<IRunComparisonStore>();
 				services.RemoveAll<IStrengthStore>();
+				services.RemoveAll<IActivityStore>();
 				services.RemoveAll<IGarminAuthStore>();
 				services.RemoveAll<IGarminSession>();
 				services.RemoveAll<IGarminConnectClient>();

@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Autonomics.Analytics.Activities;
+using Autonomics.Analytics.Strength;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Autonomics.Storage;
+
+/// <summary>EF Core implementation of <see cref="IActivityStore"/>: read-only, untracked, and the activity name is never selected. The strength entries of every activity in the range are read; the calculator uses them for strength sessions only.</summary>
+public sealed class ActivityStore : IActivityStore
+{
+	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
+
+	/// <summary>Initializes a new instance of the <see cref="ActivityStore"/> class.</summary>
+	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
+	public ActivityStore(IDbContextFactory<AutonomicsDbContext> contextFactory)
+	{
+		_contextFactory = contextFactory;
+	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<ActivityFacts>> GetActivitiesAsync(DateOnly firstDay, DateOnly lastDay, CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var activities = context.Activities.AsNoTracking().Where(e => e.Date >= firstDay && e.Date <= lastDay);
+		var rows = await activities
+			.OrderBy(e => e.StartTimeLocal)
+			.ThenBy(e => e.ActivityId)
+			.Select(e => new
+			{
+				e.ActivityId,
+				e.StartTimeLocal,
+				e.Date,
+				e.TypeKey,
+				e.WorkoutType,
+				e.DistanceM,
+				e.DurationS,
+				e.MovingS,
+				e.ElevationGainM,
+				e.AvgSpeedMps,
+				e.TrainingLoad,
+				e.AerobicTe,
+				e.AnaerobicTe,
+				e.AvgRespiration,
+				e.AvgHrBpm,
+				e.MaxHrBpm,
+				e.AvgPowerW,
+				e.WPerBpm,
+				e.DecouplingPercent,
+				e.Fastest1kS,
+				e.Fastest5kS,
+				e.HrSource,
+				e.Z1S,
+				e.Z2S,
+				e.Z3S,
+				e.Z4S,
+				e.Z5S,
+			})
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+		var entries = await context.StrengthSets.AsNoTracking()
+			.Join(activities, s => s.ActivityId, a => a.ActivityId, (s, _) => s)
+			.OrderBy(s => s.ActivityId)
+			.ThenBy(s => s.Ordinal)
+			.Select(s => new { s.ActivityId, Facts = new StrengthSetFacts { Category = s.Category, Exercise = s.Exercise, Sets = s.Sets, Reps = s.Reps, MaxWeightKg = s.MaxWeightKg, VolumeKg = s.VolumeKg } })
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+		var byActivity = entries.ToLookup(e => e.ActivityId, e => e.Facts);
+		return [.. rows.Select(a => new ActivityFacts
+		{
+			ActivityId = a.ActivityId,
+			StartTimeLocal = a.StartTimeLocal,
+			Date = a.Date,
+			TypeKey = a.TypeKey,
+			WorkoutType = a.WorkoutType,
+			DistanceM = a.DistanceM,
+			DurationS = a.DurationS,
+			MovingS = a.MovingS,
+			ElevationGainM = a.ElevationGainM,
+			AvgSpeedMps = a.AvgSpeedMps,
+			TrainingLoad = a.TrainingLoad,
+			AerobicTe = a.AerobicTe,
+			AnaerobicTe = a.AnaerobicTe,
+			AvgRespiration = a.AvgRespiration,
+			AvgHrBpm = a.AvgHrBpm,
+			MaxHrBpm = a.MaxHrBpm,
+			AvgPowerW = a.AvgPowerW,
+			WPerBpm = a.WPerBpm,
+			DecouplingPercent = a.DecouplingPercent,
+			Fastest1kS = a.Fastest1kS,
+			Fastest5kS = a.Fastest5kS,
+			HrSource = a.HrSource,
+			Z1S = a.Z1S,
+			Z2S = a.Z2S,
+			Z3S = a.Z3S,
+			Z4S = a.Z4S,
+			Z5S = a.Z5S,
+			Sets = [.. byActivity[a.ActivityId]],
+		})];
+	}
+}

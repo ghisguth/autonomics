@@ -432,6 +432,54 @@ export interface StrengthResponse {
 	routines: StrengthRoutineDto[];
 }
 
+export interface ActivityExerciseDto {
+	exercise: string;
+	sets: number | null;
+	reps: number | null;
+	maxWeightKg: number | null;
+}
+
+export interface ActivityDto {
+	activityId: number;
+	date: string;
+	startTimeLocal: string;
+	kind: ActivityKind;
+	typeKey: string | null;
+	workoutType: string | null;
+	distanceM: number | null;
+	durationS: number | null;
+	movingS: number | null;
+	avgPaceSPerKm: number | null;
+	elevationGainM: number | null;
+	avgHrBpm: number | null;
+	maxHrBpm: number | null;
+	avgPowerW: number | null;
+	avgRespiration: number | null;
+	aerobicTe: number | null;
+	anaerobicTe: number | null;
+	trainingLoad: number | null;
+	fastest1kS: number | null;
+	fastest5kS: number | null;
+	wPerBpm: number | null;
+	decouplingPercent: number | null;
+	hrSource: string;
+	z1Min: number | null;
+	z2Min: number | null;
+	z3Min: number | null;
+	z4Min: number | null;
+	z5Min: number | null;
+	sets: number | null;
+	reps: number | null;
+	tonnageKg: number | null;
+	exercises: ActivityExerciseDto[];
+}
+
+export interface ActivitiesResponse {
+	from: string;
+	to: string;
+	activities: ActivityDto[];
+}
+
 export interface DailyWellnessDto {
 	date: string;
 	bpSystolic: number | null;

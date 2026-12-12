@@ -16,6 +16,51 @@
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
   "types": {
+    "ActivitiesResponse": {
+      "from": "string",
+      "to": "string",
+      "activities": "ActivityDto[]"
+    },
+    "ActivityDto": {
+      "activityId": "number",
+      "date": "string",
+      "startTimeLocal": "string",
+      "kind": "ActivityKind",
+      "typeKey": "string | null",
+      "workoutType": "string | null",
+      "distanceM": "number | null",
+      "durationS": "number | null",
+      "movingS": "number | null",
+      "avgPaceSPerKm": "number | null",
+      "elevationGainM": "number | null",
+      "avgHrBpm": "number | null",
+      "maxHrBpm": "number | null",
+      "avgPowerW": "number | null",
+      "avgRespiration": "number | null",
+      "aerobicTe": "number | null",
+      "anaerobicTe": "number | null",
+      "trainingLoad": "number | null",
+      "fastest1kS": "number | null",
+      "fastest5kS": "number | null",
+      "wPerBpm": "number | null",
+      "decouplingPercent": "number | null",
+      "hrSource": "string",
+      "z1Min": "number | null",
+      "z2Min": "number | null",
+      "z3Min": "number | null",
+      "z4Min": "number | null",
+      "z5Min": "number | null",
+      "sets": "number | null",
+      "reps": "number | null",
+      "tonnageKg": "number | null",
+      "exercises": "ActivityExerciseDto[]"
+    },
+    "ActivityExerciseDto": {
+      "exercise": "string",
+      "sets": "number | null",
+      "reps": "number | null",
+      "maxWeightKg": "number | null"
+    },
     "BodyMeasurementDto": {
       "kind": "FitIndexKind",
       "measuredLocal": "string",

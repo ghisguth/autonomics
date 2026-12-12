@@ -43,6 +43,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/weekly", NeedsDatabase: true, Controller: true),
 		new("GET", "api/runs/comparisons", NeedsDatabase: true, Controller: true),
 		new("GET", "api/strength", NeedsDatabase: true, Controller: true),
+		new("GET", "api/activities", NeedsDatabase: true, Controller: true),
 		new("GET", "api/wellness", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body", NeedsDatabase: true, Controller: true),
 		new("GET", "api/export/markdown", NeedsDatabase: true, Controller: true),
@@ -346,7 +347,7 @@ public sealed class EndpointInventoryComponentTests
 	private static HttpRequestMessage Build(string method, string pattern, bool withPathBase)
 	{
 		var path = (withPathBase ? "/autonomics/" : "/") + pattern.Replace("{validFrom}", "2017-01-01", StringComparison.Ordinal);
-		var isRange = pattern is "api/throttle" or "api/throttle/history" or "api/summary" or "api/weekly" or "api/runs/comparisons" or "api/strength" or "api/wellness" or "api/body" or "api/export/markdown";
+		var isRange = pattern is "api/throttle" or "api/throttle/history" or "api/summary" or "api/weekly" or "api/runs/comparisons" or "api/strength" or "api/activities" or "api/wellness" or "api/body" or "api/export/markdown";
 		var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path + (isRange ? Range : string.Empty), UriKind.Relative));
 		switch (pattern)
 		{

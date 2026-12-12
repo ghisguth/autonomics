@@ -59,6 +59,24 @@ public static class StrengthProgression
 		};
 	}
 
+	internal static int? SumOrNull(IEnumerable<int?> counts)
+	{
+		var present = counts.OfType<int>().ToList();
+		return present.Count == 0 ? null : present.Sum();
+	}
+
+	internal static decimal? PositiveSum(IEnumerable<StrengthSetFacts> entries)
+	{
+		var volumes = entries.Select(e => e.VolumeKg).OfType<decimal>().Where(v => v > 0m).ToList();
+		return volumes.Count == 0 ? null : volumes.Sum();
+	}
+
+	internal static bool IsExercise(StrengthSetFacts e) =>
+		!string.Equals(e.Exercise, "Unknown", StringComparison.Ordinal)
+		&& !string.Equals(e.Category, "UNKNOWN", StringComparison.OrdinalIgnoreCase)
+		&& !string.Equals(e.Category, "CARDIO", StringComparison.OrdinalIgnoreCase)
+		&& !string.Equals(e.Category, "REST", StringComparison.OrdinalIgnoreCase);
+
 	private static string RoutineName(StrengthSessionFacts s) => string.IsNullOrWhiteSpace(s.Name) ? DefaultRoutine : s.Name.Trim();
 
 	private static StrengthRoutineDto Routine(string name, List<StrengthSessionFacts> sessions) => new()
@@ -90,26 +108,8 @@ public static class StrengthProgression
 		};
 	}
 
-	private static int? SumOrNull(IEnumerable<int?> counts)
-	{
-		var present = counts.OfType<int>().ToList();
-		return present.Count == 0 ? null : present.Sum();
-	}
-
 	/// <summary>The tonnage over every stored entry, the noise categories included; null without a positive volume.</summary>
 	private static decimal? Tonnage(StrengthSessionFacts s) => PositiveSum(s.Sets);
-
-	private static decimal? PositiveSum(IEnumerable<StrengthSetFacts> entries)
-	{
-		var volumes = entries.Select(e => e.VolumeKg).OfType<decimal>().Where(v => v > 0m).ToList();
-		return volumes.Count == 0 ? null : volumes.Sum();
-	}
-
-	private static bool IsExercise(StrengthSetFacts e) =>
-		!string.Equals(e.Exercise, "Unknown", StringComparison.Ordinal)
-		&& !string.Equals(e.Category, "UNKNOWN", StringComparison.OrdinalIgnoreCase)
-		&& !string.Equals(e.Category, "CARDIO", StringComparison.OrdinalIgnoreCase)
-		&& !string.Equals(e.Category, "REST", StringComparison.OrdinalIgnoreCase);
 
 	private static StrengthExerciseDto Exercise(string exercise, List<StrengthSessionFacts> sessions)
 	{

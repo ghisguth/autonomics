@@ -34,6 +34,7 @@ public sealed class ApiGoldenSnapshotTests(GoldenDataset dataset) : IClassFixtur
 		("api-weekly", "api/weekly?" + Range, "api/weekly"),
 		("api-runs-comparisons", "api/runs/comparisons?" + Range, "api/runs/comparisons"),
 		("api-strength", "api/strength?" + Range, "api/strength"),
+		("api-activities", "api/activities?" + Range, "api/activities"),
 		("api-wellness", "api/wellness?" + Range, "api/wellness"),
 		("api-wellness-vo2", "api/wellness?" + Range + "&metrics=vo2Max", "api/wellness"),
 		("api-body", "api/body?" + Range, "api/body"),
