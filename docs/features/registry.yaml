@@ -4087,7 +4087,7 @@ tasks:
   title: 'THIRD-PARTY-NOTICES and README: built images and binaries are never published (Garmin FIT SDK terms)'
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External review of M5.6, verified 2026-12-12 by the architect. THIRD-PARTY-NOTICES.md:15-19 says a built image
     or publish folder contains Garmin.FIT.Sdk.dll and to read the agreement before redistributing; it never says the plain
@@ -4099,6 +4099,9 @@ tasks:
   startedAt: 2026-12-12T11:16-08:00
   brief: docs/features/briefs/M5.16.md
   group: M5.16,M5.18
+  doneAt: 2026-12-12T11:33-08:00
+  report: docs/features/reports/M5.16.md
+  commits: [89ed0899, be22b2ab, e474127a]
 - id: M2.31
   milestone: M2
   title: 'check-batch RED: the two M2.28 lock tests pass at the batch base (test-only at check-task, judged at check-batch)'
@@ -4155,7 +4158,7 @@ tasks:
     the dotnet images
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B007 review, M3.31 fix group falsifier round 1 Observations (docs/features/runs/M3.31/falsifier.md). THIRD-PARTY-NOTICES.md:4-5
     says licences were read from package metadata including image labels and unverified otherwise; since c8a7d88 (M5.13)
@@ -4167,6 +4170,9 @@ tasks:
   startedAt: 2026-12-12T11:16-08:00
   brief: docs/features/briefs/M5.18.md
   group: M5.16,M5.18
+  doneAt: 2026-12-12T11:33-08:00
+  report: docs/features/reports/M5.18.md
+  commits: [89ed0899, be22b2ab, e474127a]
 - id: M6.1
   milestone: M6
   title: 'Restore after a disk loss works: db-restore scales the app only when it exists, a failed live restore leaves
