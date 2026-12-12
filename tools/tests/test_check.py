@@ -1119,6 +1119,7 @@ class TestsChangedTest(CtxCase):
         self.write("src/Autonomics/ClientApp/src/a.ts", "/** a */\n// b\nexport const a = 1;\n")
         self.assertEqual(check.check_tests_changed(self.ctx(), "full"), [])
 
+    # passes-at-base: guard, BASE failed every code change without a test; the comment rule must not weaken it
     def test_a_code_line_next_to_a_comment_still_fails(self):
         self.committed("src/Autonomics/A.cs", "class A\n{\n}\n")
         self.committed("tools/x.py", "VALUE = 1\n")
@@ -1128,6 +1129,7 @@ class TestsChangedTest(CtxCase):
         self.assertEqual(names(found), ["tests-changed"])
         self.assertIn("2 code files changed", found[0][4])
 
+    # passes-at-base: guard, BASE counted every changed file as code; pins the comment rule's edges
     def test_python_docstring_and_block_comment_code_after_it_count_as_code(self):
         self.committed("tools/x.py", "VALUE = 1\n")
         self.committed("src/Autonomics/A.cs", "class A {}\n")
