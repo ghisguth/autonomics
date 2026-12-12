@@ -59,11 +59,12 @@ internal sealed class SyncHarness : IAsyncDisposable
 	{
 		ArgumentNullException.ThrowIfNull(postgres);
 		var connection = await postgres.CreateDatabaseAsync();
+		var blobConnection = await postgres.CreateBlobDatabaseAsync();
 		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
 		var garmin = new FakeGarminConnectClient();
 		var session = new FakeGarminSession();
 		var logs = new ListLoggerProvider();
-		var inner = new AutonomicsWebApplicationFactory(connection, time);
+		var inner = new AutonomicsWebApplicationFactory(connection, time, blobConnection);
 		var factory = inner.WithWebHostBuilder(builder =>
 		{
 			builder.UseSetting("Sync:RequestDelay", requestDelay);
