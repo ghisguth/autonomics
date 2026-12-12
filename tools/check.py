@@ -1943,7 +1943,7 @@ CS_NAMESPACE = re.compile(r"^\s*namespace\s+([\w.]+)")
 CS_CLASS = re.compile(r"^\s*(?:(?:public|internal|private|protected|sealed|static|abstract|partial|file)\s+)*"
                       r"(?:class|record|struct)\s+(\w+)")
 CS_METHOD = re.compile(r"(\w+)\s*(?:<[^>()]*>)?\s*\(")
-CS_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+CS_STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\'')
 CS_TEST_PROJECT = re.compile(r"^((?:[^/]+/)*?[^/]+\.(?:Tests|ComponentTests))/")
 DOTNET_STEP_TIMEOUT = 1800
 DOTNET_ENV = {"NO_COLOR": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"}
@@ -2016,9 +2016,11 @@ def new_cs_tests(ctx):
 
 def cs_waived(lines, first, decl):
     """True when a C# test carries a passes-at-base reason on the line above its attributes or as the first line of
-    its body (after the declaration, blank lines and a lone brace are skipped)."""
+    its body (after the declaration, blank lines and a lone brace are skipped; an expression body has no such line)."""
     if passes_at_base_waived(lines, first):
         return True
+    if "=>" in lines[decl - 1]:
+        return False
     body = [text for text in lines[decl:] if text.strip() not in ("", "{")]
     return bool(body) and PASSES_AT_BASE.search(body[0]) is not None
 

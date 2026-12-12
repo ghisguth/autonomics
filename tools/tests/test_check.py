@@ -1216,6 +1216,18 @@ class CsParserTest(CtxCase):
         self.assertEqual(found["Demo.Tests.WidgetTests.B"], (10, 10, 18))
         self.assertEqual(found["Demo.Tests.WidgetTests.A"], (5, 5, 6))
 
+    def test_a_char_literal_bracket_does_not_hide_the_tests_after_it(self):
+        lines = ("namespace N;\n\npublic class C\n{\n\t[Theory]\n\t[InlineData('[')]\n\t[InlineData(\"]]\")]\n"
+                 "\tpublic void A(char c)\n\t{\n\t}\n\n\t[Fact]\n\tpublic void B()\n\t{\n\t}\n}\n").splitlines()
+        self.assertEqual(sorted(check.cs_test_methods(lines)), ["N.C.A", "N.C.B"])
+
+    def test_an_expression_bodied_test_does_not_read_the_next_tests_waiver(self):
+        lines = ("namespace N;\n\npublic class C\n{\n\t[Fact]\n\tpublic void A() => X();\n\n"
+                 "\t// passes-at-base: for B\n\t[Fact]\n\tpublic void B()\n\t{\n\t}\n}\n").splitlines()
+        found = check.cs_test_methods(lines)
+        self.assertFalse(check.cs_waived(lines, found["N.C.A"][1], found["N.C.A"][2]))
+        self.assertTrue(check.cs_waived(lines, found["N.C.B"][1], found["N.C.B"][2]))
+
     def test_new_existing_and_renamed_methods(self):
         self.write(CS_FILE, CS_BASE)
         self.commit("tests: seed")
@@ -1280,12 +1292,16 @@ class CsAtBaseTest(CtxCase):
         self.restore = self.build = 0
         self.results = {}
         self.write_report = True
+        self.timeout = ""
+        self.build_text = ""
         real = check.run_cmd
 
         def fake(cmd, cwd, env=None, timeout=None):
             if cmd[0] != "dotnet":
                 return real(cmd, cwd, env, timeout)
             self.calls.append(cmd[1])
+            if cmd[1] == self.timeout:
+                raise subprocess.TimeoutExpired(cmd, 1)
             if cmd[1] == "test":
                 ids = [cmd[i + 1] for i, word in enumerate(cmd) if word == "--filter-method"]
                 results = cmd[cmd.index("--results-directory") + 1]
@@ -1298,7 +1314,8 @@ class CsAtBaseTest(CtxCase):
                         f.write("<assemblies><assembly>%s</assembly></assemblies>" % body)
                 return subprocess.CompletedProcess(cmd, 0, "", "")
             code = self.restore if cmd[1] == "restore" else self.build
-            text = {"restore": "error NU1101: unable to find", "build": "Foo.cs(1,1): error CS0103: nope"}[cmd[1]]
+            text = self.build_text or {"restore": "error NU1101: unable to find",
+                                       "build": "Foo.cs(1,1): error CS0103: nope"}[cmd[1]]
             return subprocess.CompletedProcess(cmd, code, text if code else "", "")
 
         patcher = mock.patch.object(check, "run_cmd", fake)
@@ -1343,6 +1360,23 @@ class CsAtBaseTest(CtxCase):
         self.assertEqual(names(found), ["tests-fail-at-base"])
         self.assertIn("dotnet restore failed at BASE", found[0][4])
         self.assertEqual(self.calls, ["restore"])
+
+    def test_a_build_failure_without_a_compile_error_and_a_timeout_are_fails_not_red_tests(self):
+        self.build = 2
+        self.build_text = "MSB4018: the task failed unexpectedly"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("without a compile error", found[0][4])
+        self.build = 0
+        self.timeout = "build"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("timeout", found[0][4])
+        self.timeout = "test"
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Pass"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("timeout", found[0][4])
 
     def test_a_missing_report_and_an_id_absent_from_it_fail(self):
         self.write_report = False
