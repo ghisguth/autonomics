@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 import zipfile
+import zlib
 from unittest import mock
 
 from fitdata import SERIAL, invented
@@ -175,6 +176,68 @@ class ContentTest(CtxCase):
         found = [f for f in check.check_content(self.ctx()) if f[0] == "redact"]
         self.assertEqual(len(found), 1)
         self.assertNotIn("Secret", found[0][4])
+
+
+def png(*chunks):
+    """A PNG byte string with an IHDR and the given (type, body) chunks."""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + b"\0\0\0\0"
+    ihdr = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+    return check.PNG_SIGNATURE + ihdr + b"".join(chunk(k, b) for k, b in chunks) + chunk(b"IEND", b"")
+
+
+class ImagesTest(CtxCase):
+    SHOT = "docs/features/runs/M1.1/throttle.png"
+
+    def put(self, path, data):
+        """Write a binary file in the repository."""
+        full = os.path.join(self.repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(data)
+
+    def test_a_clean_png_with_real_metrics_passes(self):
+        self.put(self.SHOT, png((b"tEXt", b"Software\0screenshot"), (b"IDAT", b"VO2 max 52")))
+        self.assertEqual(check.check_images(self.ctx()), [])
+
+    def test_mail_in_a_text_chunk_fails_even_in_the_workflow_folders(self):
+        self.put(self.SHOT, png((b"tEXt", b"Author\0" + MAIL.encode())))
+        self.assertEqual([(f[0], f[2]) for f in check.check_images(self.ctx())], [("images", self.SHOT)])
+
+    def test_compressed_and_international_chunks_are_read(self):
+        z = b"Comment\0\0" + zlib.compress(HOME.encode())
+        i = b"XML:com.adobe.xmp\0\1\0\0\0" + zlib.compress(MAIL.encode())
+        self.put("docs/a.png", png((b"zTXt", z)))
+        self.put("docs/b.png", png((b"iTXt", i)))
+        self.assertEqual(sorted(f[2] for f in check.check_images(self.ctx())), ["docs/a.png", "docs/b.png"])
+
+    def test_a_redact_rule_in_the_file_name_fails(self):
+        self.write("resources/redact.json", '[["ali[c]e", "the owner"]]')
+        self.put("docs/alice-sleep.png", png())
+        found = check.check_images(self.ctx())
+        self.assertEqual(len(found), 1)
+        self.assertIn("file name", found[0][4])
+
+    def test_exif_and_other_formats_fail(self):
+        self.put("docs/a.png", png((b"eXIf", b"MM\0*")))
+        self.put("docs/b.jpg", b"\xff\xd8\xff")
+        self.put("docs/c.png", b"not a png")
+        messages = sorted(f[2] + ": " + f[4] for f in check.check_images(self.ctx()))
+        self.assertEqual([m.split(":")[0] for m in messages], ["docs/a.png", "docs/b.jpg", "docs/c.png"])
+        self.assertIn("Exif", messages[0])
+
+    def test_visual_baselines_are_left_to_their_own_check(self):
+        self.put(check.BASELINES + "x.png", b"not a png")
+        self.assertEqual(check.check_images(self.ctx()), [])
+
+    def test_make_check_runs_it(self):
+        self.assertIn((("images",), check.check_images), [(n, f) for n, f, _ in check.QUICK_CHECKS])
+
+    def test_an_image_no_falsifier_round_names_fails(self):
+        self.put(self.SHOT, png())
+        found = check.unnamed_image_findings(self.repo, self.base, "## Round 1\nI opened other.png")
+        self.assertEqual([f[2] for f in found], [self.SHOT])
+        self.assertEqual(check.unnamed_image_findings(self.repo, self.base, "I opened throttle.png: no name"), [])
 
 
 class SamplesTest(CtxCase):
@@ -897,6 +960,12 @@ class ReportTest(FalsifierTest):
     def test_consistent_report_passes(self):
         self.ready()
         self.assertEqual(check.check_report(self.repo, ["M1.1"]), [])
+
+    def test_an_added_image_the_falsifier_does_not_name_fails(self):
+        self.ready()
+        ImagesTest.put(self, "docs/features/runs/M1.1/sleep.png", png())
+        found = check.check_report(self.repo, ["M1.1"])
+        self.assertEqual([(f[0], f[2]) for f in found], [("images", "docs/features/runs/M1.1/sleep.png")])
 
     def test_invented_quote_fails(self):
         self.ready()

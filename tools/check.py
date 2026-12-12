@@ -2,8 +2,9 @@
 
 Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 usage error)
   quick [--base SHA] [-v]     about a minute: Python (ruff, strict ruff, waivers, AST checks), Markdown, history,
-                              personal data, AGENTS.md size, registry lint, make targets named in docs, C# build and
-                              whitespace format, solution and package rules, SPA type check, eslint and prettier
+                              personal data (image metadata included), AGENTS.md size, registry lint, make targets
+                              named in docs, C# build and whitespace format, solution and package rules, SPA type
+                              check, eslint and prettier
   task [--base SHA] [-v]      minutes: quick, full dotnet format, C#, Python and vitest suites, tree unchanged, new
                               Python and C# tests fail at BASE, tests-changed; writes <arg>/check-task.pass
   batch [--base SHA] [-v]     task from the batch base, then make deploy (Rancher Desktop, e2e) and the Traefik smoke
@@ -12,7 +13,8 @@ Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 
                               Markdown and personal-data rules of make end-task (the falsifier runs it before answering)
   stamp --task ID[,ID]        record HEAD in <arg>/falsifier-go when verdict is clean and the newest round says
                               TASK: GO (and CODE: GO for T2)
-  report --task ID[,ID]       validate the task report(s) against the markers, the stamp and falsifier.md
+  report --task ID[,ID]       validate the task report(s) against the markers, the stamp and falsifier.md (which
+                              names every image added since BASE)
   deploy-gate [--why TEXT]    refuse a production deploy unless check-batch.pass is HEAD (inert commits allowed)
 
 <arg> is `git rev-parse --git-path arg`. BASE comes from --base, the BASE environment variable, <arg>/base (written by
@@ -62,6 +64,8 @@ SMOKE_URL = "https://localhost/autonomics"
 BASELINES = CLIENT + "/visual/baselines/"
 VISUAL_SECTION = re.compile(r"^## Visual baselines[ \t]*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 PNG_NAME = re.compile(r"[\w./@+-]+\.png")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+RASTER_OTHER = (".jpg", ".jpeg", ".heic", ".heif", ".webp", ".gif", ".tif", ".tiff", ".bmp")
 INERT_DIRS = ("docs/features/briefs/", "docs/features/reports/", "docs/features/runs/", "docs/features/batches/")
 TASK_MARKERS = ("falsifier-go", "check-task.pass")  # what the previous task left in the arg folder
 HARNESS_DIRS = (".claude/", ".agents/", ".omp/")
@@ -169,6 +173,8 @@ MEANINGS = {
     "samples": ("a committed sample holds personal data or is not an archive JSON file",
                 "run make samples, or scrub the file the finding names"),
     "redact": ("an added line matches a rule of resources/redact.json", "remove or rewrite that text"),
+    "images": ("an added image is not a PNG, carries Exif or personal data in its name or text chunks, or no "
+               "falsifier round names it", "save a clean PNG (no metadata); the falsifier opens and names each one"),
     "agents-size": ("AGENTS.md is over the 24,000 bytes Antigravity accepts", "shorten AGENTS.md"),
     "registry": ("docs/features/registry.yaml breaks a registry rule", "fix the row; tools/arg.py check lists all"),
     "make-targets": ("a doc names a make target the Makefile does not have", "fix the name or add the target"),
@@ -1749,6 +1755,75 @@ def baseline_findings(repo, base, reports):
                     for name in listed if not any(p == name or p.endswith("/" + name) for p in changed)]
 
 
+def png_chunks(data):
+    """(text of every tEXt/zTXt/iTXt chunk, True when an eXIf chunk is present), or None when data is no PNG."""
+    if not data.startswith(PNG_SIGNATURE):
+        return None
+    texts, exif, at = [], False, len(PNG_SIGNATURE)
+    while at + 8 <= len(data):
+        size, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + size]
+        at += 12 + size
+        if kind == b"eXIf":
+            exif = True
+        elif kind in (b"tEXt", b"zTXt", b"iTXt"):
+            texts.append(png_text(kind, body))
+    return texts, exif
+
+
+def png_text(kind, body):
+    """The keyword and text of one PNG text chunk ('<unreadable>' when its compressed text does not inflate)."""
+    keyword, _, rest = body.partition(b"\0")
+    try:
+        if kind == b"zTXt":
+            rest = zlib.decompress(rest[1:])
+        elif kind == b"iTXt":
+            compressed, rest = rest[:1] == b"\1", rest[2:].split(b"\0", 2)[-1]
+            rest = zlib.decompress(rest) if compressed else rest
+    except zlib.error:
+        return "<unreadable>"
+    return "%s %s" % (keyword.decode("latin-1"), rest.decode("utf-8", errors="replace"))
+
+
+def is_image(path):
+    """True for a raster image outside the synthetic visual baselines."""
+    return path.lower().endswith((".png",) + RASTER_OTHER) and not path.startswith(BASELINES)
+
+
+def image_findings(repo, paths, rules):
+    """Personal-data findings for the added images among paths: PNG only, no Exif, name and text chunks clean."""
+    found = []
+    for path in [p for p in paths if is_image(p)]:
+        data = read_bytes(os.path.join(repo, path))
+        if data is None:
+            continue
+        chunks = None if path.lower().endswith(RASTER_OTHER) else png_chunks(data)
+        if chunks is None:
+            found.append(fail("images", path, 0, "not a PNG: save screenshots as PNG (the check reads PNG metadata)"))
+            continue
+        texts, exif = chunks
+        if exif:
+            found.append(fail("images", path, 0, "carries an Exif chunk (it can hold a place or a device): strip it"))
+        found += [fail("images", path, 0, "the %s holds personal data (%s)" % (where, rule))
+                  for where, rule in [("file name", text_problem(path, rules))]
+                  + [("text chunk", text_problem(t, rules)) for t in texts] if rule]
+    return found
+
+
+def unnamed_image_findings(repo, base, falsifier_text):
+    """An image added since base that no falsifier round names: nobody looked at its pixels for identifiers."""
+    return [fail("images", p, 0, "no falsifier round names it: the falsifier opens every added image and checks it "
+                                 "shows no identifier (a T0 task has no falsifier: retier it T1)")
+            for p in changed_paths(repo, base)
+            if is_image(p) and os.path.isfile(os.path.join(repo, p)) and os.path.basename(p) not in falsifier_text]
+
+
+def check_images(ctx):
+    """Every image added since BASE (workflow folders included) against the image rules."""
+    paths = [p for p in changed_paths(ctx.repo, ctx.base) if os.path.isfile(os.path.join(ctx.repo, p))]
+    return image_findings(ctx.repo, paths, redact_rules(ctx.repo))
+
+
 def started_task_ids(repo):
     """The task this tree works on: the lane branch's id, else the unit main is landing, else every in-progress task
     of the registry."""
@@ -1788,6 +1863,7 @@ QUICK_CHECKS = (
     (("markdown",), check_markdown, "scanning added lines of changed .md files"),
     (("history",), check_history, "git log BASE..HEAD: subjects and merges"),
     (("paths", "email", "redact"), check_content, "scanning added lines for personal data"),
+    (("images",), check_images, "every image added since BASE against the image rules"),
     (("samples",), check_samples, "every file under resources/samples/ against the personal-data rules"),
     (("agents-size",), check_agents_size, "size of AGENTS.md against the rule loaders' limit"),
     (("registry",), check_registry, "tools/arg.py check"),
@@ -2553,7 +2629,8 @@ def check_report(repo, ids):
         if tier != "T0":
             found += experiment_findings(path, body, falsifier_text)
     bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
-    return found + baseline_findings(repo, resolve_base(repo)[0], bodies)
+    base = resolve_base(repo)[0]
+    return found + baseline_findings(repo, base, bodies) + unnamed_image_findings(repo, base, falsifier_text)
 
 
 def check_deploy_gate(repo, why):

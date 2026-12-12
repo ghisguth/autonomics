@@ -906,6 +906,14 @@ class EndTest(ArgCase):
                    '> **Experiment:** *"%s"*\n' % QUOTE)
         self.assertIn("e-mail address", self.refused("end", "M0.2"))
 
+    def test_end_refuses_an_image_with_exif_in_the_run_folder(self):
+        self.started()
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2 + "\nI opened shot.png: metrics only.\n")
+        exif = b"\0\0\0\4eXIfMM\0*\0\0\0\0"
+        with open(os.path.join(self.repo, "docs/features/runs/M0.2/shot.png"), "wb") as f:
+            f.write(check.PNG_SIGNATURE + exif)
+        self.assertIn("Exif", self.refused("end", "M0.2"))
+
     def test_end_refuses_a_task_not_started(self):
         self.assertIn("is ready, not in-progress", self.refused("end", "M0.3"))
 

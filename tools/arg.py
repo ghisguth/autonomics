@@ -1773,10 +1773,11 @@ def workflow_files(repo, ids):
 
 
 def lint_workflow_files(repo, paths):
-    """Markdown and personal-data findings on whole workflow files (they are never seen by make check)."""
+    """Markdown and personal-data findings on whole workflow files (they are never seen by make check); images get the
+    image rules instead."""
     rules = check.redact_rules(repo)
-    found = []
-    for path in paths:
+    found = check.image_findings(repo, paths, rules)
+    for path in [p for p in paths if not check.is_image(p)]:
         lines = check.read_text(os.path.join(repo, path)).splitlines()
         numbers = range(1, len(lines) + 1)
         if path.endswith(".md"):
