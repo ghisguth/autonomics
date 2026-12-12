@@ -6,6 +6,7 @@ using Autonomics.Storage;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -141,6 +142,13 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		var rateLimited = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "RateLimited at sleep 2026-12-11"), seeded);
 		var serverError = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{\"daily\":[],\"activities\":\"x\"}", "ServerError at stats_and_body 2026-12-11"), seeded);
 		var succeeded = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Succeeded, null, 3, 0, 0, "{}", null), seeded);
+		var partialStop = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 1, 0, 1, "{}", "RateLimited at sleep 2026-12-11"), seeded);
+		var otherSource = new SyncRunStore(factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>(), _time, Microsoft.Extensions.Options.Options.Create(new SyncSourceOptions { Source = "mock" }));
+		var lastStop = await runs.GetLastStopAsync(token);
+		var mock = await otherSource.StartRunAsync(SyncTrigger.Schedule, from, Window, "Connected", token);
+		_time.Advance(TimeSpan.FromMinutes(1));
+		await otherSource.FinishRunAsync(mock.Id, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "RateLimited at sleep 2026-12-11"), token);
+		(await runs.GetLastStopAsync(token)).ShouldBe(lastStop);
 		using var client = CreateClient(factory);
 
 		// Act
@@ -162,12 +170,15 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 			(json[id]["coolDownUntil"] is not null).ShouldBe(picked);
 		}
 
-		seeded.Select(s => s.Picked).ShouldBe([false, true, true, false, false]);
+		seeded.Select(s => s.Picked).ShouldBe([false, true, true, false, false, false]);
 		json[blocked]["finishedAt"]!.GetValue<DateTimeOffset>().AddMinutes(30).ShouldBe(json[blocked]["coolDownUntil"]!.GetValue<DateTimeOffset>());
 		json[rateLimited]["finishedAt"]!.GetValue<DateTimeOffset>().AddMinutes(30).ShouldBe(json[rateLimited]["coolDownUntil"]!.GetValue<DateTimeOffset>());
 		json[serverError]["coolDownUntil"].ShouldBeNull();
 		json[serverError]["failedEndpoints"]!.AsArray().ShouldBeEmpty();
 		json[succeeded]["coolDownUntil"].ShouldBeNull();
+		json[partialStop]["coolDownUntil"].ShouldBeNull();
+		json[mock.Id]["status"]!.GetValue<string>().ShouldBe("failed");
+		json[mock.Id]["coolDownUntil"].ShouldBeNull();
 	}
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
