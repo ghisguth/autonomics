@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import urllib.parse
 
 import yaml
 
@@ -1370,8 +1371,10 @@ class DatabaseSecretTests(unittest.TestCase):
                                "POSTGRES_PASSWORD"),
             "postgres prod": (self._container("storage/postgres-deployment-prod.yaml", "Deployment", "postgres"),
                               "POSTGRES_PASSWORD"),
-            "app local": (self._container("autonomics/deployment-local.yaml", "Deployment", "autonomics"), "PGPASSWORD"),
-            "app prod": (self._container("autonomics/deployment-prod.yaml", "Deployment", "autonomics"), "PGPASSWORD"),
+            "app local": (self._container("autonomics/deployment-local.yaml", "Deployment", "autonomics"),
+                          "PGPASSWORD"),
+            "app prod": (self._container("autonomics/deployment-prod.yaml", "Deployment", "autonomics"),
+                         "PGPASSWORD"),
             "schema job": (self._container("autonomics/schema-migration-job.yaml", "Job", "dbmate"), "PGPASSWORD"),
             "blobs job": (self._container("autonomics/blobs-migration-job.yaml", "Job", "dbmate"), "PGPASSWORD"),
             "backup": (self._container("storage/postgres-backup-cronjob.yaml", "CronJob", "pg-dump"), "PGPASSWORD"),
@@ -1394,7 +1397,9 @@ class DatabaseSecretTests(unittest.TestCase):
             with self.subTest(name):
                 container = self._container(f"autonomics/{name}", "Job", "dbmate")
                 url = secret_env(container, "DATABASE_URL")["value"]
-                self.assertTrue(url.startswith("postgres://postgres@postgres.autonomics-storage"), url)
+                parts = urllib.parse.urlsplit(url)
+                self.assertEqual(("postgres", None), (parts.username, parts.password), url)
+                self.assertEqual("postgres.autonomics-storage.svc.cluster.local", parts.hostname)
 
 
 class DbSecretScriptTests(unittest.TestCase):
