@@ -44,6 +44,7 @@ import {
 	type StrengthResponse,
 	type StrengthRoutineDto,
 	type StrengthSessionDto,
+	type SyncFailedEndpointDto,
 	type SyncRunDto,
 	type SyncRunStatus,
 	type SyncTrigger,
@@ -156,7 +157,9 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																								? "ThrottleShortSleepDto"
 																																								: [T] extends [ThrottleDayDto]
 																																									? "ThrottleDayDto"
-																																									: never;
+																																									: [T] extends [SyncFailedEndpointDto]
+																																										? "SyncFailedEndpointDto"
+																																										: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -219,7 +222,15 @@ const syncRunDto: Descriptor<SyncRunDto> = {
 	dailyUpserts: "number",
 	activitiesAdded: "number",
 	error: "string | null",
+	windowFrom: "string | null",
+	windowTo: "string | null",
+	resumeFrom: "string | null",
+	failures: "number",
+	failedEndpoints: "SyncFailedEndpointDto[]",
+	coolDownUntil: "string | null",
 };
+
+const syncFailedEndpointDto: Descriptor<SyncFailedEndpointDto> = { section: "string", name: "string", failed: "number" };
 
 const throttleSettings: Descriptor<ThrottleSettings> = {
 	minimumSignals: "number",
@@ -702,6 +713,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	StrengthRoutineDto: strengthRoutineDto,
 	StrengthSessionDto: strengthSessionDto,
 	SummaryResponse: summaryResponse,
+	SyncFailedEndpointDto: syncFailedEndpointDto,
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
 	ThrottleDayDto: throttleDayDto,

@@ -82,6 +82,18 @@ export interface SyncRunDto {
 	dailyUpserts: number;
 	activitiesAdded: number;
 	error: string | null;
+	windowFrom: string | null;
+	windowTo: string | null;
+	resumeFrom: string | null;
+	failures: number;
+	failedEndpoints: SyncFailedEndpointDto[];
+	coolDownUntil: string | null;
+}
+
+export interface SyncFailedEndpointDto {
+	section: string;
+	name: string;
+	failed: number;
 }
 
 export interface ThrottleSettings {

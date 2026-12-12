@@ -278,7 +278,22 @@ describe("api client", () => {
 	});
 
 	describe("startSync", () => {
-		const running: SyncRunDto = { id: 9, trigger: "manual", status: "running", startedAt: "2026-12-10T08:00:00Z", finishedAt: null, dailyUpserts: 0, activitiesAdded: 0, error: null };
+		const running: SyncRunDto = {
+			id: 9,
+			trigger: "manual",
+			status: "running",
+			startedAt: "2026-12-10T08:00:00Z",
+			finishedAt: null,
+			dailyUpserts: 0,
+			activitiesAdded: 0,
+			error: null,
+			windowFrom: null,
+			windowTo: null,
+			resumeFrom: null,
+			failures: 0,
+			failedEndpoints: [],
+			coolDownUntil: null,
+		};
 
 		it("returns the run of a 202", async () => {
 			const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(running), { status: 202 }));

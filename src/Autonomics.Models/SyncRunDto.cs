@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Autonomics.Models;
 
@@ -28,4 +29,22 @@ public sealed class SyncRunDto
 
 	/// <summary>Gets the error that stopped the run, never containing tokens or the password.</summary>
 	public string? Error { get; init; }
+
+	/// <summary>Gets the first day of the daily re-fetch window, or <see langword="null"/> for a run that has none.</summary>
+	public DateOnly? WindowFrom { get; init; }
+
+	/// <summary>Gets the last day of the daily re-fetch window, or <see langword="null"/> for a run that has none.</summary>
+	public DateOnly? WindowTo { get; init; }
+
+	/// <summary>Gets the day the next full window starts from (the oldest day without a successful daily call), or <see langword="null"/>.</summary>
+	public DateOnly? ResumeFrom { get; init; }
+
+	/// <summary>Gets the number of failed calls and stores of the run (failures are not stored one by one).</summary>
+	public int Failures { get; init; }
+
+	/// <summary>Gets the endpoints with at least one failed call, by section then name.</summary>
+	public IReadOnlyList<SyncFailedEndpointDto> FailedEndpoints { get; init; } = [];
+
+	/// <summary>Gets when Garmin calls resume after this run, or <see langword="null"/> when the run started no cool-down.</summary>
+	public DateTimeOffset? CoolDownUntil { get; init; }
 }

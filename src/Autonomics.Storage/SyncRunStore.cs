@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,6 +24,11 @@ public sealed class SyncRunStore : ISyncRunStore
 
 	/// <summary>The error prefix of a run that stopped on a Cloudflare block (followed by <c> at &lt;step&gt;</c>).</summary>
 	public const string BlockedError = "Blocked";
+
+	/// <summary>How long Garmin calls stay paused after a run that stopped on a rate limit or a block (equal to <c>SyncService.CoolDown</c>, locked by a test).</summary>
+	public static readonly TimeSpan CoolDown = TimeSpan.FromMinutes(30);
+
+	private static readonly string[] CountSections = ["daily", "profile"];
 
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly TimeProvider _timeProvider;
@@ -163,7 +169,48 @@ public sealed class SyncRunStore : ISyncRunStore
 			.ConfigureAwait(false);
 	}
 
-	private static SyncRunDto ToDto(SyncRunEntity entity) => new()
+	private static List<SyncFailedEndpointDto> ParseFailedEndpoints(string counts)
+	{
+		try
+		{
+			if (JsonNode.Parse(counts) is not JsonObject root)
+			{
+				return [];
+			}
+
+			var found = new List<SyncFailedEndpointDto>();
+			foreach (var section in CountSections)
+			{
+				if (root[section] is not JsonObject endpoints)
+				{
+					continue;
+				}
+
+				foreach (var (name, node) in endpoints.OrderBy(p => p.Key, StringComparer.Ordinal))
+				{
+					if (FailedOf(node) is { } failed and > 0)
+					{
+						found.Add(new SyncFailedEndpointDto { Section = section, Name = name, Failed = failed });
+					}
+				}
+			}
+
+			if (root["activities"] is { } activities && FailedOf(activities) is { } activityFailures and > 0)
+			{
+				found.Add(new SyncFailedEndpointDto { Section = "activities", Name = "activities", Failed = activityFailures });
+			}
+
+			return found;
+		}
+		catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException)
+		{
+			return [];
+		}
+	}
+
+	private static int? FailedOf(JsonNode? node) => node is JsonObject { } counts && counts["failed"] is JsonValue value && value.TryGetValue<int>(out var failed) ? failed : null;
+
+	private SyncRunDto ToDto(SyncRunEntity entity) => new()
 	{
 		Id = entity.Id,
 		Trigger = WireValues.ParseTrigger(entity.Trigger),
@@ -173,5 +220,19 @@ public sealed class SyncRunStore : ISyncRunStore
 		DailyUpserts = entity.DailyUpserts,
 		ActivitiesAdded = entity.ActivitiesAdded,
 		Error = entity.Error,
+		WindowFrom = entity.WindowFrom,
+		WindowTo = entity.WindowTo,
+		ResumeFrom = entity.ResumeFrom,
+		Failures = entity.Failures,
+		FailedEndpoints = ParseFailedEndpoints(entity.Counts),
+		CoolDownUntil = StartsCoolDown(entity) ? entity.FinishedAt + CoolDown : null,
 	};
+
+	/// <summary>The in-memory twin of the <see cref="GetLastStopAsync"/> predicate; a component test keeps the two in step.</summary>
+	private bool StartsCoolDown(SyncRunEntity entity) =>
+		entity.Source == _source
+		&& entity.Status == WireValues.ToText(SyncRunStatus.Failed)
+		&& entity.FinishedAt != null
+		&& entity.Error != null
+		&& (entity.Error.StartsWith(RateLimitedError, StringComparison.Ordinal) || entity.Error.StartsWith(BlockedError, StringComparison.Ordinal));
 }

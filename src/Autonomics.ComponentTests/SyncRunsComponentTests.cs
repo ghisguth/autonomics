@@ -125,6 +125,51 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		(await ReadAsync(response)).ShouldBeEmpty();
 	}
 
+	[Fact]
+	public async Task EveryRunShouldCarryItsWindowFailedEndpointsAndCoolDownAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		var runs = factory.Services.GetRequiredService<ISyncRunStore>();
+		var token = TestContext.Current.CancellationToken;
+		var from = Window.AddDays(-6);
+		const string counts = """{"requests":9,"profile":{"profile":{"stored":1,"empty":0,"noData":0,"failed":0}},"daily":{"sleep":{"stored":3,"empty":0,"noData":0,"failed":0},"respiration":{"stored":2,"empty":0,"noData":0,"failed":1},"stats_and_body":{"stored":3,"empty":0,"noData":0,"failed":0}},"activities":{"listed":4,"added":1,"updated":0,"noFile":0,"failed":2}}""";
+		var seeded = new List<(long Id, bool Picked)>();
+		var partial = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 8, 1, 3, counts, "3 failures; first: Transport at respiration 2026-12-08", Window.AddDays(-2)), seeded);
+		var blocked = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "Blocked at stats_and_body 2026-12-11"), seeded);
+		var rateLimited = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "RateLimited at sleep 2026-12-11"), seeded);
+		var serverError = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{\"daily\":[],\"activities\":\"x\"}", "ServerError at stats_and_body 2026-12-11"), seeded);
+		var succeeded = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Succeeded, null, 3, 0, 0, "{}", null), seeded);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/api/sync/runs", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = (await ReadAsync(response)).ToDictionary(r => r!["id"]!.GetValue<long>(), r => r!.AsObject());
+		var partialJson = json[partial];
+		partialJson["windowFrom"]!.GetValue<string>().ShouldBe("2026-12-03");
+		partialJson["windowTo"]!.GetValue<string>().ShouldBe("2026-12-09");
+		partialJson["resumeFrom"]!.GetValue<string>().ShouldBe("2026-12-07");
+		partialJson["failures"]!.GetValue<int>().ShouldBe(3);
+		partialJson["failedEndpoints"]!.AsArray().Select(e => $"{e!["section"]}/{e["name"]}/{e["failed"]}").ShouldBe(["daily/respiration/1", "activities/activities/2"]);
+		partialJson["coolDownUntil"].ShouldBeNull();
+		json[blocked]["failedEndpoints"]!.AsArray().ShouldBeEmpty();
+		foreach (var (id, picked) in seeded)
+		{
+			(json[id]["coolDownUntil"] is not null).ShouldBe(picked);
+		}
+
+		seeded.Select(s => s.Picked).ShouldBe([false, true, true, false, false]);
+		json[blocked]["finishedAt"]!.GetValue<DateTimeOffset>().AddMinutes(30).ShouldBe(json[blocked]["coolDownUntil"]!.GetValue<DateTimeOffset>());
+		json[rateLimited]["finishedAt"]!.GetValue<DateTimeOffset>().AddMinutes(30).ShouldBe(json[rateLimited]["coolDownUntil"]!.GetValue<DateTimeOffset>());
+		json[serverError]["coolDownUntil"].ShouldBeNull();
+		json[serverError]["failedEndpoints"]!.AsArray().ShouldBeEmpty();
+		json[succeeded]["coolDownUntil"].ShouldBeNull();
+	}
+
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
@@ -133,6 +178,19 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		var json = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
 		json.ShouldNotBeNull();
 		return json;
+	}
+
+	/// <summary>Records a finished run and whether <see cref="ISyncRunStore.GetLastStopAsync"/> moved to it.</summary>
+	private async Task<long> FinishAsync(ISyncRunStore runs, DateOnly from, SyncRunFinish finish, List<(long Id, bool Picked)> seeded)
+	{
+		var token = TestContext.Current.CancellationToken;
+		_time.Advance(TimeSpan.FromMinutes(1));
+		var before = await runs.GetLastStopAsync(token);
+		var run = await runs.StartRunAsync(SyncTrigger.Schedule, from, Window, "Connected", token);
+		_time.Advance(TimeSpan.FromMinutes(1));
+		await runs.FinishRunAsync(run.Id, finish, token);
+		seeded.Add((run.Id, await runs.GetLastStopAsync(token) != before));
+		return run.Id;
 	}
 
 	/// <summary>Seeds three runs five minutes apart (oldest first); the clock ends on the newest run's finish.</summary>
