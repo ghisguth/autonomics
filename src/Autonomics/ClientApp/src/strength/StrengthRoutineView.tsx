@@ -12,7 +12,7 @@ const outlierTitle = "Flagged outlier (excluded from delta)";
 
 const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
 /** Narrow screens cap the Exercise column and wrap long names so Δ kg and the sessions stay visible; from sm up it is one line. */
-const exerciseWidth = "max-w-40 break-words whitespace-normal sm:max-w-none sm:whitespace-nowrap";
+const exerciseWidth = "w-40 max-w-40 min-w-40 break-words whitespace-normal sm:w-auto sm:max-w-none sm:min-w-0 sm:whitespace-nowrap";
 
 /** A number or a dash saying there is no data. */
 const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={noData} />;

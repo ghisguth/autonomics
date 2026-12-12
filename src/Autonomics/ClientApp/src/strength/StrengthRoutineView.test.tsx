@@ -27,7 +27,7 @@ describe("StrengthRoutineView", () => {
 		const header = within(matrix()).getByRole("columnheader", { name: "Exercise" });
 		const name = within(matrix()).getByRole("rowheader", { name: /^Single Arm/ });
 		for (const el of [header, name]) {
-			expect(el).toHaveClass("max-w-40", "whitespace-normal", "sm:max-w-none", "sm:whitespace-nowrap");
+			expect(el).toHaveClass("w-40", "min-w-40", "max-w-40", "whitespace-normal", "sm:w-auto", "sm:min-w-0", "sm:max-w-none", "sm:whitespace-nowrap");
 			expect(el).not.toHaveClass("whitespace-nowrap");
 		}
 	});
