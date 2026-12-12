@@ -3428,6 +3428,7 @@ tasks:
   batch: B006
   startedAt: 2026-12-12T00:18-08:00
   brief: docs/features/briefs/M5.5.md
+  rejections: {work: 1}
 - id: M5.6
   milestone: M5
   title: 'README for a stranger: what it is, single-user LAN-only scope, Garmin and FitIndex only, unofficial-client disclaimer,
