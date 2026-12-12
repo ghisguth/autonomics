@@ -3441,7 +3441,7 @@ tasks:
     the personal-data check reads'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. For arg-process. The user''s words
@@ -3452,7 +3452,9 @@ tasks:
     A gitignored local denylist that make check reads if present is one idea; arg-process owns the design. [2026-12-11
     note] External review 2026-12-11, checked by the architect. The gitignored resources/redact.json already exists and
     check.py reads it (redact_rules, check ''redact'', this tree''s else the main worktree''s): extend that rather than
-    adding a second local PII file.'
+    adding a second local PII file. [2026-12-11 cancelled] Done by arg-process 2026-12-11 outside start-task: ceca394
+    (images check, red-proved) and ce6cc61 (AGENTS.md rule, arg-falsify, DATA.md, DECISIONS 37). Real metrics allowed
+    in screenshots, identifiers never; M5.6 may now link real-data screenshots that pass images and a falsifier.'
   batch: B006
 - id: M5.8
   milestone: M5
