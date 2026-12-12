@@ -3568,7 +3568,7 @@ tasks:
   title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Prod run 31, 2026-12-11 23:01 UTC: three endpoints timed out with HTTP 504 (JSON, about 10 s each), then stats_and_body
     returned HTTP 503 with an HTML body in 59 ms and no cf-mitigated header. GarminResponse.Failure (src/Autonomics.Garmin/Auth/GarminResponse.cs:89)
@@ -3578,6 +3578,8 @@ tasks:
     change, and the cool-down query must still match the new prefix. The brief decides the name and whether a 403 HTML
     stays Blocked. Proposed for the next batch (B005); the M2.11 live week has already spanned several builds.'
   batch: B005
+  startedAt: 2026-12-11T17:05-08:00
+  brief: docs/features/briefs/M2.25.md
 - id: M3.25
   milestone: M3
   title: 'start-task accepts a brief that is on disk but not committed (save-brief still refusing it): require the brief
