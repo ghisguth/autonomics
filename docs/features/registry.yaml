@@ -3385,7 +3385,7 @@ tasks:
     defaults'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: autonomics.example as image registry
@@ -3405,6 +3405,10 @@ tasks:
   startedAt: 2026-12-11T23:53-08:00
   brief: docs/features/briefs/M5.4.md
   rejections: {tests: 1}
+  doneAt: 2026-12-12T00:18-08:00
+  report: docs/features/reports/M5.4.md
+  commits: [a91c3281, 28a8a847, 26984b52, bbf9e958, 547f49e0, a5a613a0, a6975c82]
+  falsifierGoSha: a6975c82
 - id: M5.5
   milestone: M5
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
