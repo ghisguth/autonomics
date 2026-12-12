@@ -4037,7 +4037,7 @@ tasks:
   title: 'Time zone gate: an API error on first load blocks the app until a reload; retry on its own and offer Retry'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review of M5.9, verified 2026-12-12 by the architect. shell/TimeZoneGate.tsx renders ''API unreachable''
     when GET /api/status fails before any zone is known; statusQuery (api/queries.ts:36) has no refetchInterval, so after
@@ -4046,6 +4046,8 @@ tasks:
     and show a Retry button; once a zone is known nothing changes (a later failure keeps the app, as today). Tests: vitest
     red at BASE. Touch: src/Autonomics/ClientApp/src/shell/TimeZoneGate.tsx and its test.'
   batch: B008
+  startedAt: 2026-12-12T10:51-08:00
+  brief: docs/features/briefs/M5.15.md
 - id: M5.16
   milestone: M5
   title: 'THIRD-PARTY-NOTICES and README: built images and binaries are never published (Garmin FIT SDK terms)'
