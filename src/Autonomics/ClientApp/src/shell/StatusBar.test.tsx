@@ -307,7 +307,46 @@ describe("StatusBar", () => {
 		renderWithProviders(<StatusBar />);
 
 		expect(await screen.findByText(/Sync stub, Garmin not contacted/)).toBeInTheDocument();
-		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/sync/runs?limit=1");
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/sync/runs?limit=5");
+	});
+
+	it("shows the run that started the cool-down behind a cool-down skip, and says the latest attempt was skipped", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now });
+		const blocked = run({ id: 5, status: "failed", error: "Blocked at stats_and_body 2026-12-11", failedEndpoints: [{ section: "daily", name: "stats_and_body", failed: 1 }], coolDownUntil: "2026-12-09T14:30:00Z" });
+		const skip = run({ id: 6, trigger: "manual", status: "skipped", error: "CoolingDown", startedAt: "2026-12-09T13:00:00Z", finishedAt: "2026-12-09T13:00:00Z" });
+		routeFetch(() => new Response(JSON.stringify([skip, blocked])));
+		renderWithProviders(<StatusBar />);
+
+		const pill = await screen.findByRole("button", { name: "Sync failed · 2 h ago, latest attempt skipped" });
+		expect(pill).toHaveAttribute("title", "2026-12-09 04:00 PST: Blocked at stats_and_body 2026-12-11 (latest attempt skipped)");
+		await userEvent.click(pill);
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("Garmin answered stats_and_body for 2026-12-11 with an HTML error page; Garmin calls stop for 30 minutes.")).toBeInTheDocument();
+		expect(within(sheet).getByText("Blocked at stats_and_body 2026-12-11")).toBeInTheDocument();
+		expect(within(sheet).getByText("stats_and_body: 1 failed")).toBeInTheDocument();
+		expect(within(sheet).getByText("Garmin calls paused until 2026-12-09 06:30 PST")).toBeInTheDocument();
+		expect(within(sheet).getByText("Skipped at 2026-12-09 05:00 PST: Skipped: Garmin calls are paused after a rate limit, a block or an outage.")).toBeInTheDocument();
+	});
+
+	// passes-at-base: locks that a plain newest run shows as before
+	it("shows a plain newest run as it is, without a skipped-attempt line", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now });
+		routeFetch(() => new Response(JSON.stringify([run({ id: 6, status: "failed", error: "Abandoned" }), run({ id: 5 })])));
+		renderWithProviders(<StatusBar />);
+
+		await userEvent.click(await screen.findByRole("button", { name: "Sync failed · 2 h ago" }));
+
+		expect(screen.queryByText("Latest attempt")).not.toBeInTheDocument();
+	});
+
+	// passes-at-base: locks the fallback when no cool-down cause is found
+	it("keeps the skip itself when no read run started a cool-down", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now });
+		routeFetch(() => new Response(JSON.stringify([run({ id: 6, status: "skipped", error: "CoolingDown" }), run({ id: 5 })])));
+		renderWithProviders(<StatusBar />);
+
+		expect(await screen.findByRole("button", { name: "Sync skipped · 2 h ago" })).toBeInTheDocument();
 	});
 
 	it("shows No sync yet for an empty list", async () => {

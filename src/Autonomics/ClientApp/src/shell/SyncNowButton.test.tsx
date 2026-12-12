@@ -93,7 +93,7 @@ describe("SyncNowButton", () => {
 	});
 
 	it.each([
-		["CoolingDown", "Sync skipped: cool-down after a rate limit"],
+		["CoolingDown", "Sync skipped: Garmin calls are paused after a rate limit, a block or an outage."],
 		["Expired", "Sync skipped: Expired"],
 		[null, "Sync skipped: no reason was recorded"],
 	])("says why a 202 skipped run did not start (%s)", async (error, text) => {

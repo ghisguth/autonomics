@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { describeError, startSync, type StartSyncResult } from "../api/client";
 import { garminAuthQuery, syncRunsQuery } from "../api/queries";
+import { describeSyncError } from "./syncError";
 
 /** Why a run was skipped, from the error the API records on it. */
 function skipReason(error: string | null): string {
@@ -9,7 +10,7 @@ function skipReason(error: string | null): string {
 		return "no reason was recorded";
 	}
 
-	return error === "CoolingDown" ? "cool-down after a rate limit" : error;
+	return error;
 }
 
 function startedMessage({ run, alreadyRunning }: StartSyncResult): string {
@@ -17,7 +18,11 @@ function startedMessage({ run, alreadyRunning }: StartSyncResult): string {
 		return "A sync is already running";
 	}
 
-	return run.status === "skipped" ? `Sync skipped: ${skipReason(run.error)}` : "Sync started";
+	if (run.status === "skipped") {
+		return run.error === "CoolingDown" ? `Sync ${describeSyncError(run)?.replace(/^Skipped: /, "skipped: ")}` : `Sync skipped: ${skipReason(run.error)}`;
+	}
+
+	return "Sync started";
 }
 
 /** The "Sync now" button and a status region with the outcome of the last click. */

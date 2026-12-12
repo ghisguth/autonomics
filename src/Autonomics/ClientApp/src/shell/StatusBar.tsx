@@ -36,6 +36,26 @@ interface StatusBarViewProps {
 	timeZone: string;
 	/** The next scheduled sync (ISO instant), or `null` while the status is unknown or failed. */
 	nextScheduledSyncAt: string | null;
+	/** The newest run when it is a cool-down skip shown behind `latestRun` (the run that started the cool-down), else `null`. */
+	skippedAttempt?: SyncRunDto | null;
+}
+
+/** The runs read for the status: enough to find the run behind a cool-down skip. */
+const RUNS_READ = 5;
+
+function isCoolDownSkip(run: SyncRunDto): boolean {
+	return run.status === "skipped" && run.error === "CoolingDown";
+}
+
+/** The run to show, newest first: a cool-down skip gives way to the run that started the cool-down and is reported as the skipped attempt. */
+function pickShownRun(runs: readonly SyncRunDto[] | undefined): { shown: SyncRunDto | null; skippedAttempt: SyncRunDto | null } {
+	const newest = runs?.[0] ?? null;
+	if (!runs || !newest || !isCoolDownSkip(newest)) {
+		return { shown: newest, skippedAttempt: null };
+	}
+
+	const cause = runs.find((run) => !isCoolDownSkip(run) && run.coolDownUntil !== null);
+	return cause ? { shown: cause, skippedAttempt: newest } : { shown: newest, skippedAttempt: null };
 }
 
 const pillClass = "inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap max-sm:pl-2";
@@ -77,7 +97,7 @@ function formatWindow(run: SyncRunDto): string {
 }
 
 /** The newest run in full: what it did, what failed, where the next one resumes and whether Garmin calls are paused. */
-function SyncDetails({ run, now, timeZone, nextScheduledSyncAt }: { run: SyncRunDto; now: Date; timeZone: string; nextScheduledSyncAt: string | null }) {
+function SyncDetails({ run, now, timeZone, nextScheduledSyncAt, skippedAttempt }: { run: SyncRunDto; now: Date; timeZone: string; nextScheduledSyncAt: string | null; skippedAttempt: SyncRunDto | null }) {
 	const sentence = describeSyncError(run);
 	const running = run.status === "running";
 	const seconds = run.finishedAt ? Math.round((new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()) / 1000) : null;
@@ -115,13 +135,14 @@ function SyncDetails({ run, now, timeZone, nextScheduledSyncAt }: { run: SyncRun
 			)}
 			{!running && run.resumeFrom && <Row label="Next run">Next run resumes from {formatLocalDay(run.resumeFrom)}</Row>}
 			{!running && pausedUntil && <Row label="Cool-down">{pausedUntil}</Row>}
+			{skippedAttempt && <Row label="Latest attempt">{`Skipped at ${formatInstant(skippedAttempt.finishedAt ?? skippedAttempt.startedAt, timeZone)}: ${describeSyncError(skippedAttempt)}`}</Row>}
 			{nextScheduledSyncAt && <Row label="Next scheduled run">{`${formatInstant(nextScheduledSyncAt, timeZone)}${new Date(nextScheduledSyncAt) > now ? "" : " (due)"}`}</Row>}
 		</dl>
 	);
 }
 
 /** The last sync as an icon, a token colour, its age and, in the tooltip, the exact instant (and the error of a failed run). */
-export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSyncAt }: StatusBarViewProps) {
+export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSyncAt, skippedAttempt = null }: StatusBarViewProps) {
 	if (error) {
 		return <Pill icon={CircleAlert} tone="text-caution" text="Sync status unavailable" title={error.message} />;
 	}
@@ -132,11 +153,13 @@ export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSy
 
 	const look = looks[latestRun.status];
 	const instant = (look.from === "finishedAt" ? latestRun.finishedAt : null) ?? latestRun.startedAt;
-	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant, timeZone)}: ${latestRun.error}` : formatInstant(instant, timeZone);
+	const base = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant, timeZone)}: ${latestRun.error}` : formatInstant(instant, timeZone);
+	const title = skippedAttempt ? `${base} (latest attempt skipped)` : base;
+	const attempt = skippedAttempt ? ", latest attempt skipped" : "";
 	return (
 		<Dialog.Root>
 			<Dialog.Trigger className={`${pillClass} ${look.tone} focus-visible:outline-brand cursor-pointer rounded-md outline-none focus-visible:outline-2`} title={title}>
-				<PillContent icon={look.icon} text={`${look.text} · ${formatAge(instant, now)}`} short={formatShortAge(instant, now)} />
+				<PillContent icon={look.icon} text={`${look.text} · ${formatAge(instant, now)}${attempt}`} short={formatShortAge(instant, now)} />
 			</Dialog.Trigger>
 			<Dialog.Portal>
 				<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
@@ -153,7 +176,7 @@ export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSy
 							<X className="h-4 w-4" aria-hidden />
 						</Dialog.Close>
 					</div>
-					<SyncDetails run={latestRun} now={now} timeZone={timeZone} nextScheduledSyncAt={nextScheduledSyncAt} />
+					<SyncDetails run={latestRun} now={now} timeZone={timeZone} nextScheduledSyncAt={nextScheduledSyncAt} skippedAttempt={skippedAttempt} />
 				</Dialog.Content>
 			</Dialog.Portal>
 		</Dialog.Root>
@@ -172,13 +195,14 @@ function useNow(): Date {
 	return now;
 }
 
-/** Reads `GET /api/sync/runs?limit=1`, follows a running sync closely, and refreshes the page's data when a run finishes. */
+/** Reads `GET /api/sync/runs?limit=5`, follows a running sync closely, and refreshes the page's data when a run finishes. */
 export function StatusBar() {
 	const queryClient = useQueryClient();
 	const timeZone = useTimeZone();
-	const { data, error, isPending, isSuccess } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
+	const { data, error, isPending, isSuccess } = useQuery({ ...syncRunsQuery(RUNS_READ), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
 	const status = useQuery({ ...statusQuery(), refetchInterval: STATUS_REFETCH_MS });
 	const latest = data?.[0];
+	const { shown, skippedAttempt } = pickShownRun(data);
 	const now = useNow();
 	const previous = useRef<SyncRunDto | null | undefined>(undefined);
 
@@ -205,5 +229,5 @@ export function StatusBar() {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;
 	}
 
-	return <StatusBarView latestRun={latest ?? null} error={error} now={now} timeZone={timeZone} nextScheduledSyncAt={status.data?.nextScheduledSyncAt ?? null} />;
+	return <StatusBarView latestRun={shown} skippedAttempt={skippedAttempt} error={error} now={now} timeZone={timeZone} nextScheduledSyncAt={status.data?.nextScheduledSyncAt ?? null} />;
 }
