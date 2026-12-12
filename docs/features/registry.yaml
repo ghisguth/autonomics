@@ -3865,3 +3865,12 @@ tasks:
   depends_on: []
   notes: 'THIRD-PARTY-NOTICES.md:56-60 (M5.6, 16a9815); reports/M5.6.md Found, not fixed: no image licence label, read
     offline only.'
+- id: M3.31
+  milestone: M3
+  title: arg-implement still says start-task commits the brief with the registry (stale since M3.25)
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: .claude/skills/arg-implement/SKILL.md:37-38; M3.25 (6d86d4f) made start-task require a committed brief; M3.29
+    (b065207) fixed the tool texts only, the skill was outside its T1 scope.
