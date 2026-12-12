@@ -3414,7 +3414,7 @@ tasks:
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: [M5.4]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: POSTGRES_PASSWORD value postgres
@@ -3429,6 +3429,10 @@ tasks:
   startedAt: 2026-12-12T00:18-08:00
   brief: docs/features/briefs/M5.5.md
   rejections: {work: 1}
+  doneAt: 2026-12-12T00:53-08:00
+  report: docs/features/reports/M5.5.md
+  commits: [5a65617a, 071a0422, 592bd024, 15093c96, ca4a9010, 7db5f776, 01ccc167, fe154c75, 1b2868f3]
+  falsifierGoSha: 1b2868f3
 - id: M5.6
   milestone: M5
   title: 'README for a stranger: what it is, single-user LAN-only scope, Garmin and FitIndex only, unofficial-client disclaimer,
