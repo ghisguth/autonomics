@@ -1,8 +1,8 @@
 # Third-party notices
 
 Autonomics' own code is under the MIT licence ([LICENSE](LICENSE)). It depends on the components below, each under its
-own licence. Licences were read from package metadata (NuGet nuspec, npm `package.json`, image labels); anything that
-could not be read says "unverified". This file summarises and is not legal advice.
+own licence. Package licences were read from package metadata (NuGet nuspec, npm `package.json`); image licences from the
+upstream repositories cited below the image table. Anything that could not be read says "unverified". This file summarises and is not legal advice.
 
 ## Garmin FIT SDK (not open source)
 | Package | Version | Licensor | Licence |
@@ -62,7 +62,9 @@ The production dependency tree of the SPA has 87 packages, all with an SPDX lice
 | `alpine:3.21` | the compose scheduler | MIT (image repository); Alpine packages carry their own licences |
 
 Sources, read on the public pages only (no image pulled, no container run):
-- .NET images: https://raw.githubusercontent.com/dotnet/dotnet-docker/main/LICENSE (MIT).
+- .NET images: https://raw.githubusercontent.com/dotnet/dotnet-docker/main/LICENSE (MIT). For the `aspnet` and `sdk`
+  rows the .NET product licence is in the dotnet/core licence information page
+  https://raw.githubusercontent.com/dotnet/core/main/license-information.md (product distributions on Linux are MIT).
 - `postgres`: https://raw.githubusercontent.com/docker-library/postgres/master/LICENSE (MIT) and
   https://raw.githubusercontent.com/postgres/postgres/master/COPYRIGHT (PostgreSQL License).
 - `alpine`: https://raw.githubusercontent.com/alpinelinux/docker-alpine/master/LICENSE (MIT).
