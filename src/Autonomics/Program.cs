@@ -26,6 +26,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.Configure<ApiTokenOptions>(builder.Configuration.GetSection(ApiTokenOptions.Section));
+builder.Services.Configure<SameOriginOptions>(builder.Configuration.GetSection(SameOriginOptions.Section));
 
 // One NpgsqlDataSource per database, shared by EF Core and raw Npgsql; a database without a connection string is
 // left out and reported as notConfigured by /api/status.
@@ -81,6 +82,7 @@ app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = SetSpaCacheHeader
 app.UseRouting();
 
 app.UseMiddleware<ApiTokenMiddleware>();
+app.UseMiddleware<SameOriginMiddleware>();
 
 app.MapDefaultEndpoints();
 

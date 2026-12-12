@@ -86,6 +86,115 @@ public sealed class EndpointInventoryComponentTests
 		}
 	}
 
+	public static TheoryData<string, string> UnsafeSpaRoutes
+	{
+		get
+		{
+			var data = new TheoryData<string, string>();
+			foreach (var entry in Inventory.Where(e => e.Method is not ("GET" or "*" or "HEAD") && !e.Pattern.StartsWith("api/internal/", StringComparison.Ordinal)))
+			{
+				data.Add(entry.Method, entry.Pattern);
+			}
+
+			return data;
+		}
+	}
+
+	[Theory]
+	[MemberData(nameof(UnsafeSpaRoutes))]
+	public async Task EveryUnsafeSpaRouteWithAForeignOriginShouldAnswer403Async(string method, string pattern)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(pattern);
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		using var request = Build(method, pattern, withPathBase: true);
+		request.Headers.Add("Origin", "https://evil.example");
+
+		// Act
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+		var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+		problem!["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:cross-origin");
+		(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotContain("evil.example");
+	}
+
+	[Theory]
+	[MemberData(nameof(UnsafeSpaRoutes))]
+	public async Task EveryUnsafeSpaRouteWithTheOwnOriginShouldNotAnswer403Async(string method, string pattern)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(pattern);
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+		using var request = Build(method, pattern, withPathBase: true);
+		request.Headers.Add("Origin", "https://localhost");
+
+		// Act
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	[Fact]
+	public async Task InternalSyncWithAForeignOriginShouldBeAnsweredLikeWithoutOneAsync()
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+		using var plain = Build("POST", "api/internal/sync/garmin", withPathBase: true);
+		using var foreign = Build("POST", "api/internal/sync/garmin", withPathBase: true);
+		foreign.Headers.Add("Origin", "https://evil.example");
+
+		// Act
+		using var expected = await client.SendAsync(plain, TestContext.Current.CancellationToken);
+		using var response = await client.SendAsync(foreign, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
+		response.StatusCode.ShouldBe(expected.StatusCode);
+	}
+
+	[Theory]
+	[InlineData("api/sync/garmin", null)]
+	[InlineData("api/sync/garmin", "text/plain")]
+	[InlineData("api/reprocess", "text/plain")]
+	public async Task SyncAndReprocessWithoutJsonShouldAnswer415Async(string pattern, string? contentType)
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+		using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/autonomics/" + pattern, UriKind.Relative));
+		if (contentType is not null)
+		{
+			request.Content = new StringContent(string.Empty, Encoding.UTF8, contentType);
+		}
+
+		// Act
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.UnsupportedMediaType);
+	}
+
+	[Fact]
+	public async Task ReprocessWithJsonShouldNotAnswer415Async()
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+		using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/autonomics/api/reprocess", UriKind.Relative)) { Content = Json("{}") };
+
+		// Act
+		using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldNotBe(HttpStatusCode.UnsupportedMediaType);
+	}
+
 	[Fact]
 	public async Task EveryMappedEndpointShouldBeInTheInventoryAsync()
 	{
@@ -240,6 +349,9 @@ public sealed class EndpointInventoryComponentTests
 		{
 			case "api/internal/sync/garmin":
 				request.Headers.Add("X-Autonomics-Token", AutonomicsWebApplicationFactory.ApiToken);
+				break;
+			case "api/sync/garmin":
+				request.Content = Json("{}");
 				break;
 			case "api/auth/garmin/login":
 				request.Content = Json("""{"password":"inventory-password"}""");

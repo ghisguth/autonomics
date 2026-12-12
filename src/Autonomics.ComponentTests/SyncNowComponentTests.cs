@@ -30,7 +30,8 @@ public sealed class SyncNowComponentTests
 		using var client = host.CreateClient();
 
 		// Act
-		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content, TestContext.Current.CancellationToken);
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
@@ -50,7 +51,8 @@ public sealed class SyncNowComponentTests
 		using var client = host.CreateClient();
 
 		// Act
-		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content, TestContext.Current.CancellationToken);
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -70,7 +72,8 @@ public sealed class SyncNowComponentTests
 		using var client = host.CreateClient();
 
 		// Act
-		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content, TestContext.Current.CancellationToken);
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
@@ -87,7 +90,8 @@ public sealed class SyncNowComponentTests
 		using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
 		// Act
-		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri(Path, UriKind.Relative), content, TestContext.Current.CancellationToken);
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
