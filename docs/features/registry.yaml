@@ -3965,3 +3965,16 @@ tasks:
     outside its resources: block never names CronJob or a CronJob name (patches, replacements targets, images). Red proof:
     add a replacements target kind CronJob, the test fails; remove it, green. Extend the existing Fact (a new Fact passes
     at BASE). Touch: src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs.'
+- id: M5.14
+  milestone: M5
+  title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'External review of M5.5, verified 2026-12-12 by the architect. docs/infra/SECRETS.md ''Rotating the Postgres
+    password'' (lines 36-46): between step 2 (\password postgres) and step 3 (postgres-secret-update[-prod], which restarts
+    the app) the app and every CronJob still hold the old value, so a garmin-sync run or the 03:00 backup in that window
+    fails to connect. Add one sentence: do steps 2 and 3 back to back at a quiet minute, away from the sync CronJob minutes
+    (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml) and the 03:00 backup; a sync that fails in the window is
+    retried by the next scheduled run. Touch: docs/infra/SECRETS.md.'
