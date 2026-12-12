@@ -3976,7 +3976,9 @@ tasks:
     this guard (SkaffoldShouldListEachCronJobOnceAndNeverPatchOne: no profile mentions cronjob). Do: the kustomization
     outside its resources: block never names CronJob or a CronJob name (patches, replacements targets, images). Red proof:
     add a replacements target kind CronJob, the test fails; remove it, green. Extend the existing Fact (a new Fact passes
-    at BASE). Touch: src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs.'
+    at BASE). Touch: src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs. [2026-12-12 note] M2.31 waives ProdKustomizationShouldListEachCronJobOnceAndNoOther
+    (passes-at-base). M2.29 extends that test: keep the waiver and widen its reason to cover the patches and replacements
+    guard (user 2026-12-12).'
 - id: M5.14
   milestone: M5
   title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
