@@ -1,26 +1,53 @@
 # Deploying Autonomics
 
-Two clusters: **`rancher-desktop`** (local, `https://localhost/autonomics/`) and **`production`** (prodserver.Home,
-`https://autonomics.example/autonomics/`). Everything is declarative under `deploy/` (see the `k8s-declarative` skill) and runs
-through make targets, which take the queue lock (`local-cluster` or `prod`).
+Two clusters: the local one (Rancher Desktop, `https://localhost/autonomics/`) and production (the site's own hosts).
+Their kube contexts, the image registry and the production hosts are the site settings below. Everything is
+declarative under `deploy/` (see the `k8s-declarative` skill) and runs through make targets, which take the queue lock
+(`local-cluster` or `prod`).
+
+## Site settings
+`deploy/site.env` is the one committed file that names this deployment. It holds four `KEY=VALUE` lines (no quotes, no
+`$`, no spaces around `=`; never `source` it, the host rule has backticks):
+
+| Key | Meaning |
+| :-- | :-- |
+| `AUTONOMICS_REGISTRY` | the image registry; the scripts export it as `SKAFFOLD_DEFAULT_REPO`, and the artifact names are bare |
+| `AUTONOMICS_PROD_CONTEXT` | the kube context of production; `deploy.sh`, `e2e.sh` and `migrate.sh` take `prod` from it |
+| `AUTONOMICS_LOCAL_CONTEXT` | the kube context of the local cluster (Rancher Desktop by default) |
+| `AUTONOMICS_PROD_HOST_RULE` | the Traefik host expression of the production IngressRoute, parentheses included |
+
+Readers: the Makefile (`include`), `deploy/scripts/site.sh` (`site_value KEY`, which fails on a missing or empty key
+before any call) and `deploy/kustomize/prod/kustomization.yaml` (a ConfigMap generator and two replacements fill the
+IngressRoute `match` and the app's `CLUSTER` variable; the prod profile of `skaffold-autonomics.yaml` builds its
+manifests from there). The two base files carry the visible placeholders `site.invalid` and `set-from-deploy-site-env`.
+
+To deploy somewhere else, run `cp deploy/site.example.env deploy/site.env` and set the four values. The example holds
+neutral RFC 2606 names. Profiles are never chosen by kube context: the scripts and the Makefile pass `-p prod,<name>`
+for production and `-p verify,local` for the local end-to-end gate.
+
+**Render proof.** A change to any of this must render the same manifests as before. Render every config in both modes
+(`skaffold build --dry-run`, then `skaffold render --offline=true --digest-source=tag`, with `SKAFFOLD_DEFAULT_REPO`
+set from the site file and an empty `KUBECONFIG`) on the old and on the new tree, and `diff -r` the outputs: it prints
+nothing. The same run with the registry left empty must differ in the image lines, and a different host rule must
+differ in the IngressRoute `match`.
 
 ## 1. What gets deployed
 
 | Namespace | Resource | Notes |
 | :-- | :-- | :-- |
 | `autonomics` | Deployment + Service `autonomics` | 1 replica, `Recreate`; port 8080; probes `/autonomics/livez`, `/autonomics/readyz` |
-| `autonomics` | IngressRoute | local `Host(localhost) && PathPrefix(/autonomics)`, prod `(Host(autonomics.example) \|\| Host(autonomics.example)) && PathPrefix(/autonomics)`; TLS secret `tls` |
+| `autonomics` | IngressRoute | local `Host(localhost) && PathPrefix(/autonomics)`, prod `<AUTONOMICS_PROD_HOST_RULE> && PathPrefix(/autonomics)`; TLS secret `tls` |
 | `autonomics` | ConfigMap `autonomics-config` | the in-cluster `appsettings.json`, mounted at `/etc/autonomics/` |
 | `autonomics` | CronJobs `garmin-sync-morning`, `garmin-sync-day` | Pacific schedule, `curl` POST to `/api/internal/sync/garmin` with the token; fire and forget (`--max-time 60`, `activeDeadlineSeconds: 300`): the route answers `202` at once, so a Job fails only when the trigger itself failed (`401`, `5xx`, unreachable, timeout) |
-| `autonomics` | Deployment + Service `mock-garmin` | local only (`mock-garmin-*-local.yaml`, image `autonomics.example/autonomics-mock-garmin`): the Garmin stand-in behind `Garmin__BaseUrls__*`; never built, applied or referenced in production |
+| `autonomics` | Deployment + Service `mock-garmin` | local only (`mock-garmin-*-local.yaml`, image `autonomics-mock-garmin`): the Garmin stand-in behind `Garmin__BaseUrls__*`; never built, applied or referenced in production |
 | `autonomics` | LimitRange `default-resources` | default request 50m / 128Mi and memory limit 1Gi (no CPU limit) for a container that sets none (the e2e verify Job); pods with their own `resources` keep them |
 | `autonomics` | Jobs `schema-migration`, `blobs-migration` | dbmate `up` for both databases, run before each deploy |
 | `autonomics-storage` | Deployment + Service `postgres` (ClusterIP 5432) | `postgres:17`; local: emptyDir and Service `postgres-host` (LoadBalancer on **5440**); prod: PV/PVC at `/data/k3s-pv/autonomics-postgres` |
 | `autonomics-storage` | CronJob `postgres-backup` | prod only, 03:00 Pacific, see [BACKUP-RESTORE.md](BACKUP-RESTORE.md) |
 
-Images: `autonomics.example/autonomics` (API + SPA), `autonomics.example/autonomics-migration` (dbmate + SQL),
-`autonomics.example/autonomics-e2e` (end-to-end tests). Locally they load into Rancher Desktop's docker; for prod they are
-built for `linux/amd64` and pushed to the shared registry `autonomics.example`.
+Images, under `AUTONOMICS_REGISTRY`: `autonomics` (API + SPA), `autonomics-migration` (dbmate + SQL), `autonomics-e2e`
+(end-to-end tests) and the local `autonomics-mock-garmin`. Locally they load into Rancher Desktop's docker; for prod
+they are built for `linux/amd64` and pushed to the shared registry.
 
 **Shared infrastructure** (installed by LetUsCook, not by Autonomics): Traefik with its timeouts config, the registry,
 and observability (aspire-dashboard locally, otel-collector + Grafana in prod). `make infra-check` verifies they exist
@@ -30,8 +57,9 @@ and prints the LetUsCook target to run when one is missing.
 `skaffold.yaml` (root) only routes profiles to `deploy/skaffold-*.yaml`: `autonomics` (default: app, CronJobs),
 `config` (ConfigMap), `storage`, `storage-volume` (prod PV/PVC, kept separate so teardowns never delete data),
 `migration`, `verify` (end-to-end Job), `mock-garmin` (local only: its `prod` profile builds and applies nothing, and
-`deploy.sh` runs it only without the `prod` prefix). Every sub-config has a `prod` profile activated by the kube-context
-`production` that swaps in the `-prod` manifests and turns on push.
+`deploy.sh` runs it only without the `prod` prefix). Every sub-config has a `prod` profile that swaps in the `-prod`
+manifests and turns on push. Nothing activates it by kube context: the scripts and the Makefile always pass
+`-p prod,<name>`.
 
 Host directories on prodserver are never made by hand: the PV (`/data/k3s-pv/autonomics-postgres`) and the backup volume
 (`/data/k3s-pv/autonomics-backups`) are `hostPath` with `type: DirectoryOrCreate`, so the kubelet (root) creates them
@@ -63,16 +91,16 @@ the `autonomics` namespace.
 - `make deploy` — build, test, migrate, deploy, verify on Rancher Desktop. Locally it also deploys MockGarmin and ends
   with `deploy/scripts/sync-e2e.sh`: restart the mock, log in (`mock-password`), create a Job from `garmin-sync-day`,
   and pass only when its run ends `succeeded` (`ok    sync run <id> succeeded (...)`). It refuses every context but
-  `rancher-desktop`; the C# e2e suite never runs a sync, because it also runs against production. That suite reads
+  the local context; the C# e2e suite never runs a sync, because it also runs against production. That suite reads
   every read model and mutates one thing: `PUT /api/settings`, captured first and restored in `finally`. Its one
   rewriting test (reprocess of a fixed past week, twice) runs only where the local verify profile sets
-  `AUTONOMICS_E2E_LOCAL=1`; `make check-batch` reports the suite's test count and fails on none. If the login
-  answers `notConfigured`, run `make garmin-secret-upload`. The local CronJobs keep firing against the mock; after a
-  mock restart their ticks are `skipped` until the next login.
+  `AUTONOMICS_E2E_LOCAL=1` (`-p verify,local`, passed only for the local context); `make check-batch` reports the
+  suite's test count and fails on none. If the login answers `notConfigured`, run `make garmin-secret-upload`. The
+  local CronJobs keep firing against the mock; after a mock restart their ticks are `skipped` until the next login.
 - `make check-batch` — the gate before production: `check-task` from the batch base, `make deploy`, then smoke requests
   through Traefik (`/autonomics/`, `/autonomics/api/status`, `/autonomics/swagger`); writes the marker
   `make deploy-prod` requires.
-- `make deploy-prod` — the same pipeline on prodserver, only with the user's go-ahead.
+- `make deploy-prod` — the same pipeline in production, only with the user's go-ahead.
 - `make migrate` / `make migrate-prod` — migrations alone.
 - `make sync-run` / `make sync-run-prod` — trigger the day CronJob once (`kubectl create job --from=cronjob/...`).
 - `make e2e` / `make e2e-prod` — the end-to-end suite alone.
