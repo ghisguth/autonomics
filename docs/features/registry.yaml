@@ -3546,7 +3546,7 @@ tasks:
   title: 'Sync status: tap the status pill to see the last run''s details (error, failed steps, window, next run)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'User 2026-12-11, prod showed ''Sync failed · 11 min ago'' with no way to see why on a phone: StatusBar.tsx:61
     puts the error only in a title tooltip (hover only, nothing on touch). SyncRunDto (Autonomics.Models) exposes error
@@ -3556,6 +3556,8 @@ tasks:
     (endpoint, date, kind, HTTP status), the cool-down if one applies, and when the next run is due. Wire contract change
     (DTO + wireContract.json + TS type). No personal data in the payload. Proposed for the next batch (B005).'
   batch: B005
+  startedAt: 2026-12-11T16:35-08:00
+  brief: docs/features/briefs/M2.24.md
 - id: M2.25
   milestone: M2
   title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
