@@ -21,7 +21,7 @@ Garmin integration in [GARMIN.md](GARMIN.md), the calculators in [ANALYTICS.md](
                       │  CronJob postgres-backup (prod, 03:00 PT) ─▶ /data/k3s-pv/autonomics-backups
                       └─────────────────────────────────────────────────────────────┘
  Garmin Connect (internet) ◀── HTTPS ── Autonomics.Garmin (inside the API process; MockGarmin locally)
- Shared, installed by LetUsCook: Traefik, registry autonomics.example, observability (aspire-dashboard / otel-collector, Grafana)
+ Shared, installed by LetUsCook: Traefik, the image registry, observability (aspire-dashboard / otel-collector, Grafana)
 ```
 
 - **One process** serves the API, the SPA and the sync. A single replica with the `Recreate` strategy keeps the
@@ -107,8 +107,9 @@ locally and the otel-collector in production when `OTEL_EXPORTER_OTLP_ENDPOINT` 
 `/readyz` (both databases), `/health` (JSON detail). Sync health metrics and alerts arrive in M3.
 
 ## 6. Deployment view
-Skaffold builds three images (`autonomics.example/autonomics`, `-migration`, `-e2e`) and deploys per kube-context; a `prod`
-profile per config activates on `production`. `deploy/scripts/deploy.sh` runs: build → unit/component tests →
+Skaffold builds three images (`autonomics`, `-migration`, `-e2e`, in the `AUTONOMICS_REGISTRY` registry) and
+deploys per kube context; a `prod` profile per config is chosen by the scripts for the `AUTONOMICS_PROD_CONTEXT`
+context (`deploy/site.env`). `deploy/scripts/deploy.sh` runs: build → unit/component tests →
 dbmate migration Jobs → deploy → `skaffold verify` (end-to-end tests in-cluster). Details in
 [../infra/DEPLOY.md](../infra/DEPLOY.md).
 

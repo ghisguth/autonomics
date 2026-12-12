@@ -12,7 +12,8 @@ dbmate owns every table. EF Core maps existing tables and never creates or alter
   DROP TABLE ...;
   ```
   Every migration has a working `down`. Never edit a migration that has run on prodserver; add a new one.
-- The image `autonomics.example/autonomics-migration` (`db/Dockerfile`, a pinned dbmate) carries both folders. The Jobs
+- The image `autonomics-migration` (`db/Dockerfile`, a pinned dbmate; in the `AUTONOMICS_REGISTRY` registry) carries
+  both folders. The Jobs
   `schema-migration` and `blobs-migration` run `dbmate up` (dbmate creates `autonomics-blobs` if it is missing).
 - `make migrate` (local) / `make migrate-prod` delete and re-create the Jobs and wait for completion; `make deploy`
   runs them before every rollout.

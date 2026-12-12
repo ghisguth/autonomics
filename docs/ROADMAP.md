@@ -12,8 +12,8 @@ LetUsCook's order, which worked: **schema + seed → UX against real seeded data
 3. Only then talk to Garmin (M2): the sync writes into a schema and projections that are already proven.
 4. Turn the strictness all the way up (M3) once the code works end to end.
 
-Two clusters from day one: every milestone deploys to Rancher Desktop first and to prodserver.Home after the user's
-go-ahead (`make check-batch` must pass before `make deploy-prod`).
+Two clusters from day one: every milestone deploys to Rancher Desktop first and to production (`docs/infra/DEPLOY.md`,
+"Site settings") after the user's go-ahead (`make check-batch` must pass before `make deploy-prod`).
 
 ### Per-task gate
 Every task runs the workflow in [features/README.md](features/README.md): a brief, `make start-task`, implementation
@@ -43,7 +43,7 @@ a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in L
 **Exit.** Both schemas migrated on both clusters; `make db-seed` and `make blob-seed` import the full archive with
 before/after tables; `make db-sync` + `make blob-sync` reproduce the archive as a fixed point (a second round-trip is
 byte-identical); a backup restored into `autonomics-restore-check` on prodserver; the app serves on
-`https://autonomics.example/autonomics/`.
+the production host of `AUTONOMICS_PROD_HOST_RULE` under `/autonomics/`.
 
 ## M1 — Analytics & report UX
 **Goal.** Every section of the POC progress report exists as a live, interactive view computed by the API from the

@@ -76,9 +76,10 @@ $POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync
   unknown to the manifest; the list hides FitIndex file names); `FORCE=1` overrides that. It also refuses when
   `git status` of the destination repository shows changes under that directory, so every export is reviewable and
   revertible with git; `FORCE=1` does not override this. A new export updates the manifest.
-- Every data target accepts `DRY_RUN=1`. Against production: open the forward
-  (`kubectl --context=production -n autonomics-storage port-forward svc/postgres 5441:5432`, checked by
-  `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
+- Every data target accepts `DRY_RUN=1`. Against production: set `AUTONOMICS_PROD_CONTEXT` from `deploy/site.env` as
+  in `docs/infra/BACKUP-RESTORE.md` ("After a killed restore"), open the forward
+  (`kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage port-forward svc/postgres 5441:5432`, checked
+  by `make prod-pf-check`) and pass `TARGET=prod`; the target then takes the `prod` lock.
 
 `make db-seed` (M0.5) is real: one transaction, counted progress per table, then one Before / Inserted / Updated /
 Kept / Unchanged / After table (6 columns); a run that finds nothing new prints Inserted 0 and Updated 0 and leaves

@@ -24,7 +24,8 @@ is the fix, and it is manual: nothing runs it for you.
 ## Off-host copy (manual)
 `make backup-pull` copies the newest complete dump pair from prodserver to this Mac. The dumps are root-owned (mode 600), so
 it reads them through a temporary `postgres:17` pod with the backup folder mounted read-only (the `db-restore` pattern,
-over the `production` context; no host name, user or key is involved). It holds the `prod` lock and:
+over the production context, `AUTONOMICS_PROD_CONTEXT`; no host name, user or key is involved). It holds the `prod`
+lock and:
 1. picks the newest STAMP that has a published `.dump` for every database in `BACKUP_DATABASES`; a newer lone dump or
    a `*.partial` is ignored;
 2. when `<dir>/<STAMP>/` exists and passes `shasum -a 256 -c SHA256SUMS`, prints `up to date <STAMP>` and copies
@@ -68,12 +69,27 @@ rules unchanged) and removes the staged file in its exit trap.
 
 ### After a killed restore
 The exit trap of `db-restore.sh` does not run when the process is killed with SIGKILL (a closed terminal that
-escalates, `kill -9`, a power loss). Then check by hand, read-only first:
+escalates, `kill -9`, a power loss). Then check by hand, read-only first. Set the context first, from the
+repo root, the way the scripts read `deploy/site.env` (`docs/infra/DEPLOY.md`, "Site settings"; never `source` the
+file):
 
 ```bash
-kubectl --context=production -n autonomics-storage get cronjob postgres-backup
-kubectl --context=production -n autonomics get deploy autonomics
-kubectl --context=production -n autonomics-storage get pods
+. deploy/scripts/site.sh
+AUTONOMICS_PROD_CONTEXT=$(site_value AUTONOMICS_PROD_CONTEXT)
+```
+
+From the repo root, read the context from `deploy/site.env` the way the scripts do (`docs/infra/DEPLOY.md`, "Site
+settings"; never `source` the file):
+
+```bash
+. deploy/scripts/site.sh
+AUTONOMICS_PROD_CONTEXT=$(site_value AUTONOMICS_PROD_CONTEXT)
+```
+
+```bash
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage get cronjob postgres-backup
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics get deploy autonomics
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage get pods
 ```
 
 Fix what the output shows:
@@ -85,9 +101,10 @@ Fix what the output shows:
   `/backups` with `kubectl exec` into it, then delete the pod (third command).
 
 ```bash
-kubectl --context=production -n autonomics-storage patch cronjob postgres-backup -p '{"spec":{"suspend":false}}'
-kubectl --context=production -n autonomics scale deploy/autonomics --replicas=1
-kubectl --context=production -n autonomics-storage delete pod aut-pg-restore-<pid>
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage patch cronjob postgres-backup \
+  -p '{"spec":{"suspend":false}}'
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics scale deploy/autonomics --replicas=1
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage delete pod aut-pg-restore-<pid>
 ```
 
 If `pg_restore` is still running in the left-over pod (killing the local `kubectl exec` does not stop it), deleting

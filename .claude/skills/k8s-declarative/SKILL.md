@@ -1,12 +1,13 @@
 ---
 name: k8s-declarative
-description: Use for anything under deploy/ or touching a cluster (rancher-desktop, production). Enforces Infrastructure-as-Code — strictly no manual or ad-hoc kubectl apply/edit/create changes — and the Autonomics namespace, image and lock conventions. Adapted from LetUsCook.
+description: Use for anything under deploy/ or touching a cluster (the local and the production kube contexts). Enforces Infrastructure-as-Code — strictly no manual or ad-hoc kubectl apply/edit/create changes — and the Autonomics namespace, image and lock conventions. Adapted from LetUsCook.
 ---
 
 # Kubernetes Declarative Management
 
-Clusters: `rancher-desktop` (local) and `production` (prodserver.Home, production). Autonomics owns two namespaces,
-`autonomics` (app, CronJobs) and `autonomics-storage` (Postgres, backups). Traefik, the image registry (`autonomics.example`)
+Clusters: `rancher-desktop` (local) and the production context `AUTONOMICS_PROD_CONTEXT` (`deploy/site.env`).
+Autonomics owns two namespaces, `autonomics` (app, CronJobs) and `autonomics-storage` (Postgres, backups). Traefik,
+the image registry (`AUTONOMICS_REGISTRY`)
 and observability are shared infrastructure installed by LetUsCook's make targets: Autonomics never edits them.
 
 1. **NEVER** change cluster state with a hand-typed `kubectl apply`, `kubectl edit`, `kubectl create`, `kubectl patch`
@@ -27,5 +28,6 @@ and observability are shared infrastructure installed by LetUsCook's make target
    `make check-batch` passed at HEAD.
 7. Cluster-wide work goes through the queue locks (`tools/resource-lock.sh`, `local-cluster` / `prod`); the make
    targets already take them. Never break a lock held by a live process.
-8. Images are `autonomics.example/autonomics`, `autonomics.example/autonomics-migration`, `autonomics.example/autonomics-e2e`; local builds
-   load into Rancher Desktop's docker, prod builds are `linux/amd64` and pushed to `autonomics.example`.
+8. Images are `autonomics`, `autonomics-migration`, `autonomics-e2e` in the `AUTONOMICS_REGISTRY` registry; local builds
+   load into Rancher Desktop's docker, prod builds are `linux/amd64` and pushed to it. The site settings are listed in
+   `docs/infra/DEPLOY.md`, "Site settings".

@@ -3,8 +3,8 @@
 Autonomics is a private, single-user health and fitness system: Garmin Connect and FitIndex data land verbatim in
 Postgres, get projected into daily, activity and body-composition tables, and feed an interactive report (Readiness
 Throttle, weekly rollups, like-for-like runs, strength progression). .NET 11 API + React 19 SPA on k3s: Rancher Desktop
-locally (`https://localhost/autonomics/`), prodserver.Home in production (`https://autonomics.example/autonomics/`). It replaces the
-Python proof of concept (the POC checkout, `POC_DIR`). User documentation starts at `README.md`.
+locally (`https://localhost/autonomics/`), the production cluster named in `deploy/site.env`. It
+replaces the Python proof of concept (the POC checkout, `POC_DIR`). User documentation starts at `README.md`.
 
 ## Where the knowledge lives
 | Question | Read |
@@ -68,7 +68,8 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
   a hostname naming the owner, a GPS map. The owner's identifiers go in the gitignored `resources/redact.json`;
   `images` checks PNG metadata and names, and a falsifier round must name each added image it opened.
 - **Never call the real Garmin API from development or tests**: use `tools/Autonomics.MockGarmin`. Never deploy to
-  production (`production`) or touch its database without the user's go-ahead in this session.
+  production (the `AUTONOMICS_PROD_CONTEXT` context of `deploy/site.env`) or touch its database without the user's
+  go-ahead in this session.
 - Heavy shared work (deploys, end-to-end runs, `make check-batch`, `make check-task` on the `tests` lock) goes through
   `tools/resource-lock.sh`; the make targets already do. Never poll or `sleep` in a loop: run long commands once in
   the background and wait for the completion notice.
