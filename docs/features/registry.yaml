@@ -3983,7 +3983,7 @@ tasks:
   title: 'CronJob schedule lock: the prod kustomization must not patch or replace a CronJob'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review of M2.28, verified 2026-12-12 by the architect. ProdKustomizationShouldListEachCronJobOnceAndNoOther
     (src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs:98) reads only the resources: block of deploy/kustomize/prod/kustomization.yaml.
@@ -3996,6 +3996,8 @@ tasks:
     (passes-at-base). M2.29 extends that test: keep the waiver and widen its reason to cover the patches and replacements
     guard (user 2026-12-12).'
   batch: B008
+  startedAt: 2026-12-12T10:51-08:00
+  brief: docs/features/briefs/M2.29.md
 - id: M5.14
   milestone: M5
   title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
