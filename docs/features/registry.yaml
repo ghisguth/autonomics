@@ -2430,7 +2430,7 @@ tasks:
     to the Markdown export'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'From M1.42''s open question 1, user 2026-12-10 accepted leaving it out of M1.42. The POC report listed each
     activity (export_progress.py:844-1034: run, strength, swim, other blocks); today only like-for-like runs and strength
