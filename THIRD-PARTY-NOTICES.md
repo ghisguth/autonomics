@@ -1,8 +1,9 @@
 # Third-party notices
 
 Autonomics' own code is under the MIT licence ([LICENSE](LICENSE)). It depends on the components below, each under its
-own licence. Package licences were read from package metadata (NuGet nuspec, npm `package.json`); image licences from the
-upstream repositories cited below the image table. Anything that could not be read says "unverified". This file summarises and is not legal advice.
+own licence. Package licences were read from package metadata (NuGet nuspec, npm `package.json`); image
+licences from the upstream repositories cited below the image table. Anything that could not be read says
+"unverified". This file summarises and is not legal advice.
 
 ## Garmin FIT SDK (not open source)
 | Package | Version | Licensor | Licence |
