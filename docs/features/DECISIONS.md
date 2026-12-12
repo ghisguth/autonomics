@@ -196,3 +196,18 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     reads the whole batch. Rule retired: "Production code changed after the stamp needs a new round" (AGENTS.md).
     Now impossible: a commit on main outside a task's Scope and the shared files forces that task's new falsifier
     round.
+
+37. **Screenshots may show real metrics, never identifiers** (M5.7, 2026-12-11). The user, 2026-12-11: "I do not
+    mind having screenshots with real data like vo2 max or sleep scores, but not PII, like email or user names." The
+    old rule (AGENTS.md: screenshots of real data never go into git, `docs/features/runs/` included) is retired. The
+    pixels cannot be read by the stdlib gate, so the split is: a check for what bytes show, a role boundary for what
+    pixels show. Check `images` (`make check`, over every path changed since BASE, workflow folders included, and
+    `make end-task` on the run folder's files): an added raster image outside the visual baselines must be a PNG, carry
+    no `eXIf` chunk, and its file name and every `tEXt`/`zTXt`/`iTXt` chunk must pass the e-mail, home-path and
+    `resources/redact.json` rules. The report gate (`check_report`) refuses an image added since BASE whose file name
+    no round of the unit's `falsifier.md` contains, so a T0 task cannot add one (no falsifier) and the falsifier, not
+    the implementer, judges the pixels (arg-falsify TASK pass: a visible identifier is NO-GO). The owner's identifiers
+    (real name, Garmin display name, owner hostnames) live in the existing gitignored `resources/redact.json`, not a
+    second file. Accepted gap: an identifier drawn into the pixels is caught only by the falsifier's eyes. Now
+    impossible: an image lands with no reviewer having opened it, or with an e-mail, home path or redact match in its
+    name or metadata, or as a JPEG whose Exif can carry a place.

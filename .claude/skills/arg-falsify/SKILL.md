@@ -52,6 +52,9 @@ Build and test there only from the physical path (`cd "$(realpath /tmp/autonomic
   old version from `git show <BASE>:<path>`, or the diff in `make visual-report`) and compare it with the report's
   `## Visual baselines` line for it. A changed baseline the report does not explain, or one the brief did not ask for
   (a layout shift beside the intended one), is NO-GO. A baseline accept mixed into a code commit is NO-GO.
+- Images: open every PNG added since BASE outside the baselines and name it in your round (`make end-task` refuses an
+  image no round names). Real metrics are fine; a visible identifier (e-mail, real or Garmin display name, home path,
+  a hostname naming the owner, a map or route) is TASK NO-GO.
 - Check the brief's Scope and Contracts against `git diff --stat`: work outside the scope, or a Done-when item quietly
   dropped, is NO-GO.
 

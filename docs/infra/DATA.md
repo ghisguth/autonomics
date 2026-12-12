@@ -12,7 +12,10 @@
   once sync runs (M2), backed up nightly on prodserver.
 - **`resources/samples/`** — small, scrubbed samples committed for tests and the mock: no names, ids that
   identify the account, GPS points or e-mail addresses. `make samples` writes them (see below);
-  `resources/redact.json` (gitignored) holds extra local redaction rules for the PII check and the generator.
+  `resources/redact.json` (gitignored) holds extra local redaction rules for the PII check and the generator: a JSON
+  list of `[pattern, replacement]` pairs, and the place for the owner's identifiers (real name, Garmin display name,
+  hostnames naming the owner), which no built-in rule can know. The checks also apply them to image file names and
+  PNG text chunks.
 
 ## The flows
 ```
