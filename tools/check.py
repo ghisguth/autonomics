@@ -2603,6 +2603,30 @@ def quote_findings(report_path, body, evidence):
     return found
 
 
+def unlanded_commit_findings(repo, report_path, body):
+    """Commit ids a report cites that HEAD's history lacks: a lane's pre-rebase commits after make land (M4.15). The
+    falsifier quotes (blockquote lines and QUOTES spans) keep the lane's history verbatim and are not read; a token that
+    is all digits or names no commit (an agent id, a pruned object) is not a commit id here."""
+    found, seen = [], set()
+    for number, line in enumerate(body.splitlines(), 1):
+        if line.lstrip().startswith(">"):
+            continue
+        text = line
+        for pattern in QUOTES:
+            text = pattern.sub("", text)
+        for token in re.findall(r"\b[0-9a-f]{7,40}\b", text):
+            if token.isdigit() or token in seen:
+                continue
+            seen.add(token)
+            proc = git(repo, "rev-parse", "--verify", "--quiet", token + "^{commit}", check=False)
+            if proc.returncode != 0:
+                continue
+            if git(repo, "merge-base", "--is-ancestor", proc.stdout.strip(), "HEAD", check=False).returncode == 1:
+                found.append(fail("report", report_path, number, "cites commit %s, which is not on HEAD's history (a "
+                                  "lane's pre-rebase commit?): cite the landed one from git log" % token))
+    return found
+
+
 def rejection_findings(repo, ids):
     """Each id's falsifier NO-GO rounds (CODE and TASK in one round count once) against its recorded rejections."""
     text = read_text(os.path.join(workflow_root(repo), run_dir(ids), "falsifier.md"))
@@ -2642,6 +2666,7 @@ def check_report(repo, ids):
         shas = re.findall(r"\b[0-9a-f]{7,40}\b", body)
         if not any(head.startswith(s) for s in shas):
             found.append(fail("report", path, 0, "the report does not contain HEAD's sha (%s)" % head[:8]))
+        found += unlanded_commit_findings(repo, path, body)
         if tier != "T0":
             found += experiment_findings(path, body, falsifier_text)
     bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]

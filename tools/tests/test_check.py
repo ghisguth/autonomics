@@ -967,6 +967,17 @@ class ReportTest(FalsifierTest):
         found = check.check_report(self.repo, ["M1.1"])
         self.assertEqual([(f[0], f[2]) for f in found], [("images", "docs/features/runs/M1.1/sleep.png")])
 
+    def test_a_commit_id_not_on_head_fails_outside_the_falsifier_quote(self):
+        # M4.15: make land rebased the lane, so the report named pre-rebase commits that main does not contain.
+        sha = self.ready()
+        lane = check.git(self.repo, "commit-tree", sha + "^{tree}", "-p", sha, "-m", "lane: pre-rebase").stdout.strip()
+        report = self.read("docs/features/reports/M1.1.md")
+        self.write("docs/features/reports/M1.1.md", report + "make check GREEN at %s; 1234567 rows.\n"
+                   '> *"round 2 at %s"*\n' % (lane[:7], lane[:8]))
+        found = check.check_report(self.repo, ["M1.1"])
+        self.assertEqual([(f[2], f[3], f[4].split(",")[0]) for f in found],
+                         [("docs/features/reports/M1.1.md", 4, "cites commit %s" % lane[:7])])
+
     def test_invented_quote_fails(self):
         self.ready()
         text = self.read("docs/features/reports/M1.1.md").replace("401 != 202", "all good, nothing failed")
