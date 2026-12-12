@@ -3492,7 +3492,7 @@ tasks:
     dates per site, 3-column Training strip'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Post-merge audit of B003 polish, 2026-12-11, checked against the code by the architect. (1) Max HR is a bar
     series (wellnessFamilies.ts:237) and yScale gives bars [0, auto] (yDomain.ts:69-70), so 110-190 bpm sits squashed
@@ -3510,6 +3510,8 @@ tasks:
     table fade''s ResizeObserver (present), the client-side 7-day steps mean and basal median (display smoothing of a
     projected column, not analytics).'
   batch: B005
+  startedAt: 2026-12-11T16:03-08:00
+  brief: docs/features/briefs/M4.32.md
 - id: M3.24
   milestone: M3
   title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
