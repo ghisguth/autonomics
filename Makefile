@@ -182,7 +182,7 @@ report: ## A task's report through mdcat (a task id or a file)
 ##  ID=M1.4  ARGS=--cat  (plain text)
 	@$(PYTHON) tools/arg.py report '$(ID)' $(ARGS)
 
-start-task: ## Start a task or fix group: checks, in-progress, commit brief + registry, record BASE, print R=
+start-task: ## Start a task or fix group: checks (brief committed), in-progress, commit registry, record BASE, print R=
 ##  ID=M1.4  (a fix group: ID=M1.7,M1.8)
 	@$(PYTHON) tools/arg.py start '$(ID)'
 

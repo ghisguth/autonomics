@@ -22,7 +22,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
                               open in list order, so it runs after the last one before it); --why goes to a note
   save-brief ID               commit docs/features/briefs/<ID>.md the moment it is written (never rewritten after)
   depends ID [--add IDS] [--remove IDS]   change a task's dependencies (cycles refused)
-  start ID[,ID] [--force REASON]   make start-task: checks, in-progress, commit brief + registry, then BASE and
+  start ID[,ID] [--force REASON]   make start-task: checks (brief committed), in-progress, commit registry, BASE and
                               markers; --force (the user's word): start in a lane despite a Scope clash with a unit
                               in progress (the reason is printed, noted on the task and in lanes.log)
   end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
@@ -1022,7 +1022,7 @@ def start_stage(tasks, ids):
         return ["%s%s is %s since %s" % (STAGE_INDENT, paint(Clr.BYEL, ids), status_cell("in-progress", 0),
                                         first.get("startedAt", "?"))]
     return (["%sYOU: %s" % (STAGE_INDENT, paint(Clr.CYN, "make start-task ID=%s" % ids))]
-            + detail("(commits the brief + registry, records BASE)", Clr.DIM))
+            + detail("(brief already committed; commits the registry, records BASE)", Clr.DIM))
 
 
 def lanes(ids, tier):

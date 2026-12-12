@@ -920,7 +920,7 @@ class EndTest(ArgCase):
     def test_a_start_end_cycle_at_one_lane_changes_the_registry_as_before(self):
         self.write("docs/features/briefs/M0.4.md", "# M0.4\nbrief\n")
         self.started()
-        before = sh(self.repo, "rev-parse", "HEAD~2").strip()  # batch(B001): opened, the registry as arg.py saves it
+        before = sh(self.repo, "rev-parse", "HEAD~2").strip()  # task(M0.2): brief (save-brief)
         self.assertIn("in progress already: M0.2 (cap 1)", self.refused("start", "M0.4"))
         self.ok("end", "M0.2")
         diff = sh(self.repo, "diff", "-U0", before, "HEAD", "--", check.REGISTRY).split("@@", 1)[1]

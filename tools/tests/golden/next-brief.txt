@@ -19,7 +19,7 @@ why     first ready task of B001 in run order
 
   2. START       [ ]
                  YOU: make start-task ID=M0.3
-                 (commits the brief + registry, records BASE)
+                 (brief already committed; commits the registry, records BASE)
 
   3. IMPLEMENT   [ ]   pick ONE lane, in this checkout on main
 
