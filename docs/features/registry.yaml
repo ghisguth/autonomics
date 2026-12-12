@@ -2449,7 +2449,7 @@ tasks:
     to the Markdown export'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'From M1.42''s open question 1, user 2026-12-10 accepted leaving it out of M1.42. The POC report listed each
     activity (export_progress.py:844-1034: run, strength, swim, other blocks); today only like-for-like runs and strength
@@ -2460,6 +2460,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T14:38-08:00
   brief: docs/features/briefs/M4.14.md
+  doneAt: 2026-12-12T15:03-08:00
+  report: docs/features/reports/M4.14.md
+  commits: [9befaeb4, 1a19bfb3, d19660f5, aeac6424, 5729a251]
+  falsifierGoSha: 5729a251
 - id: M1.45
   milestone: M1
   title: 'Body charts that show change: readings joined by a line, weight trend, fat and lean mass stacked, each composition
