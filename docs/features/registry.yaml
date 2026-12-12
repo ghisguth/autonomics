@@ -4164,6 +4164,7 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T15:03-08:00
   brief: docs/features/briefs/M4.36.md
+  rejections: {work: 1}
 - id: M5.17
   milestone: M5
   title: 'First run: a Garmin account never connected reads ''Garmin session expired''; say ''connect Garmin to start
