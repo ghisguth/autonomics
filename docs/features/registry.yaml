@@ -3668,3 +3668,20 @@ tasks:
     is on the wire. Do: an Outage outcome/failure for HTML 5xx without cf-mitigated on refresh and login, keeping the
     stop and cool-down (SyncRunStore.GetLastStopAsync, StartsCoolDown), wire contract and syncError.ts in step, GARMIN.md.
     Read the M2.11 live-week logs first: if no refresh 5xx was seen, keep in backlog.'
+- id: M5.10
+  milestone: M5
+  title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
+    with synthetic values'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B005 review; M5.8 report Found, not fixed. resources/samples/garmin/activities/90000000010_meta.json still holds
+    real elevationGain 79.45, elevationLoss 93.45 (lines 28-29), minElevation/maxElevation/avgElevation (113-115) and
+    per-split elevationGain/Loss, max/averageElevationGain in splitSummaries (144-220); written by tools/samples.py:132.
+    Users: ActivitiesComponentTests.cs:71 (projection elevation_gain_m equals the meta value) and :168-183 plus ReprocessComponentTests.cs:463
+    (rule Hilly, minElevationGainMPerKm 5, needs at least 47.6 m over the 9520.94 m distance). Do: tools/samples.py writes
+    fixed synthetic values instead (elevationGain and elevationLoss a round 60.0 so Hilly still matches at about 6.3 m/km;
+    minElevation, maxElevation, avgElevation null; split and splitSummaries elevation fields 0.0 or null), make samples
+    regenerates the meta, a tools/tests case asserts no real elevation is copied, the C# tests keep reading the meta (no
+    literal change needed). DATA.md keep-list line. Old bytes stay in history.'
