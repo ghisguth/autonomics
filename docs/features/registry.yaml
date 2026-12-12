@@ -4295,3 +4295,15 @@ tasks:
     as Z4/Z5 time (z4Min, zone rules in RunClassifier). Do: read timer events and stop the hold at a stop; keep the 300
     s cap only while the timer runs; bump the FIT scalar version; a test with a 2-minute pause between stop and start.
     Production needs an activities reprocess after the deploy.'
+- id: M6.11
+  milestone: M6
+  title: Markdown export prints run deltas as unsigned clock times; the short-sleep threshold shows a minute too few
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-008; verified by the architect
+    against the code. MarkdownReport.cs:302-304 formats the Δ median pace and fastest-1k/5k deltas with Clock (+4.4 s
+    prints 0:04, -0.4 s prints 0:00), unlike VerdictSummary and the Runs page (+4.4 s); the other delta columns drop the
+    + sign. ThrottleCardView.tsx:104 computes shortSleepHours*3600 in float, so 5.7 h shows 5h 41m. Do: signed seconds
+    with one decimal and a unit in that row, + on positive deltas; Math.round on the threshold. Tests for both.'
