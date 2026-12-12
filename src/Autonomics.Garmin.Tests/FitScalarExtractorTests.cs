@@ -190,6 +190,32 @@ public sealed class FitScalarExtractorTests
 	}
 
 	[Fact]
+	public void DecouplingShouldFallBackToSpeedWhenFewerThanOneHundredRecordsHavePower()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, i >= 190 ? 200 : null)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	// passes-at-base: locks the power path when enough records carry both power and heart rate
+	[Fact]
+	public void DecouplingShouldStillUsePowerWhenEnoughRecordsCarryPowerAndHeartRate()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 150).Select(i => new FitSample((uint)i, i < 75 ? 100 : 125, null, i < 75 ? 3 : 6, 200)));
+
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+	}
+
+	// passes-at-base: locks the null result when neither power nor speed has one hundred records
+	[Fact]
+	public void DecouplingShouldBeNullWhenFewerThanOneHundredRecordsHaveEitherOutput()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 150).Select(i => new FitSample((uint)i, i < 75 ? 100 : 125, null, i < 90 ? 3 : null, i >= 90 ? 200 : null)));
+
+		Extract(zip).DecouplingPercent.ShouldBeNull();
+	}
+
+	[Fact]
 	public void DecouplingShouldPreferEnhancedSpeedOverPlainSpeed()
 	{
 		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, null, i < 100 ? 3 : 6)));

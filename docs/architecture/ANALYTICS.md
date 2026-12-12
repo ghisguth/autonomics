@@ -118,8 +118,9 @@ trends use all of them.
   - `hr_source`: strap when any `device_info` has `device_type` 120, else optical when a record has HR, else unknown.
   - Fastest 1 km / 5 km: records with a distance never below the running maximum; for each start the first record
     that is a length further, end time interpolated linearly; the minimum, one decimal; null when never reached.
-  - Decoupling: ratio of power (else speed) to HR per record with HR above 0, at least 100 records, halves by record
-    count, `(first - second) / first * 100`, two decimals, for every sport.
+  - Decoupling: ratio of power to HR per record with HR above 0 (speed instead unless at least 100 records carry both
+    power and HR), at least 100 records, halves by record count, `(first - second) / first * 100`, two decimals, for
+    every sport.
   - Session: exactly one session gives average HR, average power and `w_per_bpm` (two decimals); otherwise null.
 - Strength sets: one row per `summarizedExerciseSets` entry of any activity, with `exercise` = non-empty
   subcategory, else category, else `UNKNOWN`, split on `_` and title-cased (`export_progress.py:245-282`). One unit:

@@ -9,12 +9,12 @@ internal static class AerobicDecoupling
 {
 	private const int MinSamples = 100;
 
-	/// <summary>Computes <c>(first half - second half) / first half</c> in percent, from power when any record has it, else from speed.</summary>
+	/// <summary>Computes <c>(first half - second half) / first half</c> in percent, from power when at least <see cref="MinSamples"/> records carry both power and heart rate, else from speed.</summary>
 	/// <param name="points">The records in file order.</param>
 	/// <returns>The percentage rounded to two decimals, or null.</returns>
 	public static decimal? Compute(IReadOnlyList<FitPoint> points)
 	{
-		var usePower = points.Any(p => p.Power is not null);
+		var usePower = points.Count(p => p.HeartRate is > 0 && p.Power is not null) >= MinSamples;
 		var ratios = new List<double>();
 		foreach (var point in points)
 		{
