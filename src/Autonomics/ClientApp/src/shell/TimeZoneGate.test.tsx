@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StatusResponse } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
@@ -75,6 +75,8 @@ describe("TimeZoneGate", () => {
 
 		fetchMock.mockImplementation(async () => new Response("", { status: 503 }));
 		await client.refetchQueries({ queryKey: statusQuery().queryKey });
+
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 		expect(client.getQueryState(statusQuery().queryKey)?.status).toBe("error");
 		expect(screen.getByText("zone Europe/Berlin")).toBeInTheDocument();
