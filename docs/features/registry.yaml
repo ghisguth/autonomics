@@ -4769,6 +4769,8 @@ tasks:
   title: 'test_check: the commit-id report test fails when the commit-tree sha prefix is all digits (about 1 run in 27)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   batch: B008
+  startedAt: 2026-12-12T14:30-08:00
+  brief: docs/features/briefs/M3.33.md
