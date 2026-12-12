@@ -58,9 +58,8 @@ network: it receives rows and returns rows, which keeps it unit-testable and ide
 1. CronJob (Pacific schedule) → `POST /autonomics/api/internal/sync/garmin` with `X-Autonomics-Token`.
 2. `SyncService` takes the single in-process sync gate (a second start returns the running run); if
    `garmin_auth_state.status != Connected` it records a `skipped` row in `sync_runs` and returns
-   `202 { status: "skipped_auth_expired" }` without contacting Garmin (the CronJob Job never fails on
-   expired tokens;
-   `401` is only for a bad internal token).
+   `202` with the `SyncRunDto` (status `skipped`) without contacting Garmin (the CronJob Job never fails on
+   expired tokens; `401` is only for a bad internal token).
 3. Refresh the OAuth2 token if needed; a `401/403` or failed refresh flips status to `Expired`, records `last_error`,
    and stops (the next ticks short-circuit at step 2).
 4. Store new activities oldest first (FIT zip in `activity_fit_blobs`, then the raw row), fetch the daily endpoints
@@ -70,11 +69,10 @@ network: it receives rows and returns rows, which keeps it unit-testable and ide
 5. Re-project the affected days and activities (`Analytics` projectors), record counts in `sync_runs`.
 
 ### 3.2 Re-auth with MFA
-`GET /api/sync/status` drives the banner. `POST /api/auth/garmin/login` (password used once, never stored) either
-completes and stores encrypted tokens, or parks the in-flight SSO state in a 5-minute in-memory cache and returns
-`{ mfaRequired, challengeId }`; `POST /api/auth/garmin/mfa` completes the login through the pluggable provider
-(the M2.1 spike decides it; a manual token import in the modal is a spike option), stores the DI-OAuth2 tokens, sets
-`Connected` and starts a catch-up sync. Details in [GARMIN.md](GARMIN.md).
+`GET /api/auth/garmin/status` drives the banner. `POST /api/auth/garmin/login` (password used once, never stored)
+either completes and stores encrypted tokens, or parks the in-flight SSO state in a 5-minute in-memory cache and
+answers `GarminLoginResponse` with status `mfaPending` and a `challengeId`; `POST /api/auth/garmin/mfa` completes the
+login, stores the DI-OAuth2 tokens, sets `Connected` and starts a catch-up sync. Details in [GARMIN.md](GARMIN.md).
 
 ### 3.3 Reprocess
 `POST /api/reprocess` (or the seeder after an import) streams raw rows and FIT blobs through the projectors and
@@ -104,7 +102,7 @@ in the browser.
 ## 5. Observability
 OpenTelemetry for traces, metrics and logs (`Autonomics.ServiceDefaults`), exported to the shared aspire-dashboard
 locally and the otel-collector in production when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Health: `/livez` (process),
-`/readyz` (both databases), `/health` (JSON detail). Sync health metrics and alerts arrive in M3.
+`/readyz` (both databases), `/health` (JSON detail). Sync health metrics and alerts are backlog task M4.8.
 
 ## 6. Deployment view
 Skaffold builds three images (`autonomics`, `-migration`, `-e2e`, in the `AUTONOMICS_REGISTRY` registry) and

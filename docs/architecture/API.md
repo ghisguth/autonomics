@@ -32,7 +32,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
 
 There is no `GET /api/sync/status`: the Garmin connection is `GET /api/auth/garmin/status` (§4), the last sync is
-`GET /api/sync/runs`, and the app cannot see the CronJob schedule, so there is no "next scheduled run".
+`GET /api/sync/runs`, and the next scheduled run is `nextScheduledSyncAt` in `GET /api/status`.
 
 ## 4. Garmin authentication (exists)
 | Method | Route | Purpose |
