@@ -107,6 +107,12 @@ batches:
   review: docs/features/batches/B006.review.md
   verdict: CONTINUE
   proposal: [M2.28, M3.31, M5.12, M5.13, M5.10, M4.15, M3.28, M3.32]
+- id: B007
+  milestone: M2
+  status: open
+  base: c0e131dcd449a7469c5ddbdcff41a82fe937566e
+  tasks: [M2.28, M3.31, M5.12, M5.13, M5.10, M4.15, M3.28, M3.32]
+  openedAt: 2026-12-12T08:40-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -2497,7 +2503,7 @@ tasks:
   title: 'Lane reports cite landed shas: make land rewrites or check_report flags commit ids not on main'
   tier: T1
   kind: process
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'External review of the first lanes run, verified 2026-12-10: reports/M1.40.md cites 08740ca twice and M1.41
     cites 0d04a04d; neither is on main (make land rebased the lane, so the report''s Proof and Falsifier lines name pre-rebase
@@ -2508,6 +2514,7 @@ tasks:
     user''s call, 2026-12-10). Workflow change: /arg-process, plan mode. [2026-12-10 note] User 2026-12-10: screenshots
     of real data stay out of git (AGENTS.md rule). Add a check: make check fails on an added image file outside the visual
     baselines folder (ClientApp/visual/baselines/, M3.6), naming the file.'
+  batch: B007
 - id: M1.48
   milestone: M1
   title: Tables list the newest date first on every page; charts stay oldest to newest
@@ -3759,6 +3766,7 @@ tasks:
     minElevation, maxElevation, avgElevation null; split and splitSummaries elevation fields 0.0 or null), make samples
     regenerates the meta, a tools/tests case asserts no real elevation is copied, the C# tests keep reading the meta (no
     literal change needed). DATA.md keep-list line. Old bytes stay in history.'
+  batch: B007
 - id: M4.35
   milestone: M4
   title: 'Runs judging panel: a test fails when only the effect cleanup in JudgingInfo is removed (listeners left after
@@ -3784,6 +3792,7 @@ tasks:
     (class tests) with no defect found; Round 3 ran the nine mutations. M2.25 wall clock 1.9 h against 0.2-0.5 h for every
     other task. For /arg-process (user decides the permission rules): let the falsifier edit and restore files inside
     its own worktrees/falsify-<ID>, or name the fallback when it cannot.'
+  batch: B007
 - id: M5.11
   milestone: M5
   title: Docs and skills name the deploy site settings (deploy/site.env), not the homelab hosts
@@ -3849,6 +3858,7 @@ tasks:
   notes: 'M2.27 falsifier round 1 (docs/features/runs/M2.27/falsifier.md:13,38-42): op remove on /manifests/rawYaml/6,
     or replace with a file without cronjob in its name, survives the lock; reports/M2.27.md Found, not fixed. A dropped
     CronJob in prod would cost M2.11 syncs silently.'
+  batch: B007
 - id: M5.12
   milestone: M5
   title: 'deploy/site.env header points to an export step docs/infra/DEPLOY.md does not have: document the site_value
@@ -3859,6 +3869,7 @@ tasks:
   depends_on: []
   notes: deploy/site.env:4 says DEPLOY.md Site settings explains the export step; DEPLOY.md:8-31 has none. BACKUP-RESTORE.md:77
     has the only one (bash -c with site.sh, repo root). M5.11 brief:31 assumed it; reports/M5.11.md:25.
+  batch: B007
 - id: M5.13
   milestone: M5
   title: 'THIRD-PARTY-NOTICES: name the licences of the four container images listed as unverified (dotnet aspnet and
@@ -3869,6 +3880,7 @@ tasks:
   depends_on: []
   notes: 'THIRD-PARTY-NOTICES.md:56-60 (M5.6, 16a9815); reports/M5.6.md Found, not fixed: no image licence label, read
     offline only.'
+  batch: B007
 - id: M3.31
   milestone: M3
   title: arg-implement still says start-task commits the brief with the registry (stale since M3.25)
@@ -3878,6 +3890,7 @@ tasks:
   depends_on: []
   notes: .claude/skills/arg-implement/SKILL.md:37-38; M3.25 (6d86d4f) made start-task require a committed brief; M3.29
     (b065207) fixed the tool texts only, the skill was outside its T1 scope.
+  batch: B007
 - id: M3.32
   milestone: M3
   title: 'A /arg-process commit lands a test that passes at BASE unseen until check-batch: B006 check-batch RED at ff726bf'
@@ -3888,3 +3901,4 @@ tasks:
   notes: 'Problem only, for /arg-process: 35dbb97 (21:54) added a test that already passed at the batch base; no check-task
     ran on it, tests-fail-at-base caught it in make check-batch at ff726bf (RED), fixed by M3.30 (7a7e3b5) about 3.5 h
     later. Cost: one RED check-batch and one extra task.'
+  batch: B007
