@@ -1351,6 +1351,22 @@ class DatabaseSecretTests(unittest.TestCase):
     def _container(self, relative, kind, name):
         return next(c for c in pod_spec(self._document(relative, kind))["containers"] if c["name"] == name)
 
+    def test_initialize_targets_create_the_secret_and_check_it_before_storage(self):
+        site = read_site(SITE_ENV)
+        for target, context, flag in (("initialize-storage", site["AUTONOMICS_LOCAL_CONTEXT"], " --no-server"),
+                                      ("initialize-storage-prod", site["AUTONOMICS_PROD_CONTEXT"], "")):
+            with self.subTest(target):
+                plan = subprocess.run(["make", "-n", target], cwd=ROOT, capture_output=True, text=True,
+                                      check=False).stdout
+                check = f"db-secret.sh check {context}{flag}\n"
+                self.assertIn(check, plan + "\n")
+                self.assertLess(plan.index("db-secret.sh check"), plan.index("skaffold run"))
+        for target, upload in (("initialize-rancher", "upload generate"), ("initialize-prod", "upload prompt")):
+            with self.subTest(target):
+                plan = subprocess.run(["make", "-n", target], cwd=ROOT, capture_output=True, text=True,
+                                      check=False).stdout
+                self.assertLess(plan.index(f"db-secret.sh {upload}"), plan.index("db-secret.sh check"))
+
     def test_the_literal_scan_can_fail(self):
         for seeded in ("Host=h;Password=postgres", "postgres://postgres:postgres@host/db", "PGPASSWORD: postgres",
                        "PGPASSWORD=postgres make x", "- name: POSTGRES_PASSWORD\n  value: postgres"):
