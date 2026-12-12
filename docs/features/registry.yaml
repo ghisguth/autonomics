@@ -3685,3 +3685,16 @@ tasks:
     minElevation, maxElevation, avgElevation null; split and splitSummaries elevation fields 0.0 or null), make samples
     regenerates the meta, a tools/tests case asserts no real elevation is copied, the C# tests keep reading the meta (no
     literal change needed). DATA.md keep-list line. Old bytes stay in history.'
+- id: M4.35
+  milestone: M4
+  title: 'Runs judging panel: a test fails when only the effect cleanup in JudgingInfo is removed (listeners left after
+    close or unmount)'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'B005 review; M4.32 report Found, not fixed, falsifier observation (docs/features/runs/M4.32/falsifier.md Round
+    2). src/Autonomics/ClientApp/src/runs/RunGroupView.tsx:196 JudgingInfo adds keydown and pointerdown listeners in an
+    effect; deleting only its return cleanup keeps every RunGroupView test green. Do: a vitest case in the RunGroupView
+    tests that opens then closes (or unmounts) the panel and asserts a later Escape / outside pointerdown does nothing
+    (or spies removeEventListener), red with the cleanup deleted. Test only, no production change.'
