@@ -101,7 +101,7 @@ batches:
   milestone: M2
   status: open
   base: 23b33aa7be3e1e730d6259f1928c586033d4dedc
-  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7, M3.29]
+  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7, M3.29, M5.11]
   openedAt: 2026-12-11T20:08-08:00
 tasks:
 - id: M0.1
@@ -3781,6 +3781,7 @@ tasks:
     docs/architecture/{ARCHITECTURE,GARMIN}.md, .claude/skills/k8s-declarative/SKILL.md (lines 3 and 8), .claude/skills/csharp-testing/SKILL.md:114,
     tools/tests/test_poc_parity.py:351 (its autonomics.example fixture URL becomes an .example host). T1, not T0: it edits .claude/
     and a test. Workflow history under docs/features/ stays. Line numbers are from base e99fcac; re-check.'
+  batch: B006
 - id: M3.29
   milestone: M3
   title: start-task help texts still say it commits the brief (stale since M3.25)
