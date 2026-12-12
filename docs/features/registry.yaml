@@ -3995,3 +3995,16 @@ tasks:
     a block or an outage''). Do: when the newest run is a CoolingDown skip, the status line and sheet show the run that
     started the cool-down and its end time (and say the latest attempt was skipped); one wording for the cool-down everywhere.
     SPA only unless the brief finds the API lacks a field. Tests: vitest red at BASE.'
+- id: M5.15
+  milestone: M5
+  title: 'Time zone gate: an API error on first load blocks the app until a reload; retry on its own and offer Retry'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External review of M5.9, verified 2026-12-12 by the architect. shell/TimeZoneGate.tsx renders ''API unreachable''
+    when GET /api/status fails before any zone is known; statusQuery (api/queries.ts:36) has no refetchInterval, so after
+    react-query''s default retries the whole app (Settings included) stays on that line until a window focus or a reload.
+    Happens when the app is opened during a deploy or a Postgres restart. Do: while no zone is known, refetch on an interval
+    and show a Retry button; once a zone is known nothing changes (a later failure keeps the app, as today). Tests: vitest
+    red at BASE. Touch: src/Autonomics/ClientApp/src/shell/TimeZoneGate.tsx and its test.'
