@@ -4573,3 +4573,16 @@ tasks:
     machine'' (or ''the server'') in docs/infra and docs/architecture; add a short docs/infra/PUBLIC-EXPORT.md: publish
     a fresh-history export of a tag, never this repository; leave out docs/features, .claude, .agents, .omp, AGENTS.md
     and deploy/site.env (ship site.example.env); built images and binaries are never published (M5.16).'
+- id: M5.22
+  milestone: M5
+  title: 'Compose backups: make compose-backup and make compose-restore'
+  tier: T1
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-002; verified by the architect
+    against the code. docs/infra/DOCKER.md gives two raw pg_dump lines and says to restore ''as BACKUP-RESTORE.md does
+    for k3s'', but db-restore speaks only to k3s; on compose the app and scheduler hold connections that block DROP DATABASE,
+    and postgres alone creates autonomics without autonomics-blobs. Do: compose-backup writes both dumps with SHA256SUMS
+    to a folder (umask 077); compose-restore stops app and scheduler, checks the sums, recreates both databases, restores,
+    runs both migrations and starts the app again. Document both in DOCKER.md.'
