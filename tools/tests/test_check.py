@@ -912,6 +912,37 @@ class ReportTest(FalsifierTest):
         self.assertIn("changed since the falsifier stamp", messages)
         self.assertIn("check-task.pass", messages)
 
+    def stamped_with_scope(self):
+        """ready() with a brief whose Scope is tools/x.py, and check-task.pass moved to HEAD after a commit."""
+        self.write("docs/features/briefs/M1.1.md", "# M1.1\n\n## Scope\nTouch: `tools/x.py`.\n")
+        self.ready()
+
+    def report_after(self, path):
+        """Commit one code file after the stamp, move check-task.pass to HEAD, return the report findings."""
+        self.write(path, "changed = 1\n")
+        sha = self.commit("tools: after the stamp")
+        check.write_arg(self.repo, "check-task.pass", sha)
+        text = self.read("docs/features/reports/M1.1.md").replace("(HEAD ", "(HEAD %s, was " % sha[:8])
+        self.write("docs/features/reports/M1.1.md", text)
+        return check.check_report(self.repo, ["M1.1"])
+
+    def test_code_outside_the_scope_after_the_stamp_is_carried(self):
+        self.stamped_with_scope()
+        found = self.report_after("tools/other.py")
+        self.assertEqual([f for f in found if f[1] == "FAIL"], [])
+        self.assertIn("carries over 1 code file(s) changed outside the Scope", " ".join(f[4] for f in found))
+
+    def test_code_inside_the_scope_after_the_stamp_fails(self):
+        self.stamped_with_scope()
+        messages = " ".join(f[4] for f in self.report_after("tools/x.py") if f[1] == "FAIL")
+        self.assertIn("changed since the falsifier stamp", messages)
+        self.assertIn("inside the Scope", messages)
+
+    def test_a_shared_file_after_the_stamp_fails(self):
+        self.stamped_with_scope()
+        failed = [f for f in self.report_after("Makefile") if f[1] == "FAIL"]
+        self.assertIn("Makefile", [f[2] for f in failed])
+
     def test_unlisted_baseline_png_fails_the_report(self):
         self.ready()
         png = check.CLIENT + "/visual/baselines/pages.spec.ts/runs-mobile-light.png"

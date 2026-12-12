@@ -1334,15 +1334,8 @@ def branch_exists(repo, branch):
 
 
 def unit_scope(repo, ids):
-    """The union of the briefs' Scope paths of a unit; a bare <DOC>.md under docs/architecture/ is named in full."""
-    found = []
-    for task_id in ids:
-        for token in check.brief_scope(check.read_text(os.path.join(repo, brief_path(task_id)))):
-            doc = "docs/architecture/" + token
-            path = doc if "/" not in token and token.endswith(".md") and exists(repo, doc) else token
-            if path not in found:
-                found.append(path)
-    return found
+    """The union of the briefs' Scope paths of a unit (check.unit_scope)."""
+    return check.unit_scope(repo, ids)
 
 
 def scope_clash(mine, theirs):
@@ -1540,10 +1533,8 @@ def restamp_problem(repo, lane, ids, old, new):
         before = patch_id(lane, *old)
         if not before or before != patch_id(lane, *new):
             return "the lane's patch-id changed in the rebase onto %s" % new[0][:8]
-    scope = unit_scope(repo, ids)
-    moved = [p for p in check.git(repo, "diff", "--name-only", old[0], new[0]).stdout.split() if check.is_code(p)]
-    clash = [p for p in moved if not check.is_soft(p)
-             and (check.is_shared(p) or any(check.scope_covers(s, p) for s in scope))]
+    moved = check.git(repo, "diff", "--name-only", old[0], new[0]).stdout.split()
+    clash = check.scope_clash_paths(moved, unit_scope(repo, ids))
     if clash:
         return "main brought in code inside the scope of %s: %s" % (",".join(ids), ", ".join(clash[:5]))
     return None

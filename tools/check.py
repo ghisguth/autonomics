@@ -516,6 +516,27 @@ def scope_covers(pattern, path):
     return path == pattern
 
 
+def unit_scope(repo, ids):
+    """The union of the briefs' Scope paths of a unit, read from the main worktree; a bare <DOC>.md under
+    docs/architecture/ is named in full."""
+    root, found = workflow_root(repo), []
+    for task_id in ids:
+        for token in brief_scope(read_text(os.path.join(root, "docs/features/briefs/%s.md" % task_id))):
+            doc = "docs/architecture/" + token
+            path = doc if "/" not in token and token.endswith(".md") and os.path.isfile(os.path.join(root, doc)) \
+                else token
+            if path not in found:
+                found.append(path)
+    return found
+
+
+def scope_clash_paths(paths, scope):
+    """The code paths a falsifier stamp cannot carry across for a unit with this Scope: inside it or an implicitly
+    shared file, never a soft one (DECISIONS.md #36). make land and the end-task gate apply the same rule."""
+    return [p for p in paths if is_code(p) and not is_soft(p)
+            and (is_shared(p) or any(scope_covers(s, p) for s in scope))]
+
+
 def patterns_overlap(first, second):
     """True when two Scope tokens may name the same file."""
     return scope_covers(first, second) or scope_covers(second, first)
@@ -2464,8 +2485,14 @@ def falsifier_findings(repo, ids):
     elif git(repo, "merge-base", "--is-ancestor", stamp, "HEAD", check=False).returncode != 0:
         found.append(fail("report", "", 0, "falsifier-go %s is not an ancestor of HEAD" % stamp[:8]))
     else:
-        found += [fail("report", p, 0, "changed since the falsifier stamp (%s): a new round is needed" % stamp[:8])
-                  for p in changed_since(repo, stamp, is_code)]
+        moved, scope = changed_since(repo, stamp, is_code), unit_scope(repo, ids)
+        clash = scope_clash_paths(moved, scope) if scope else moved  # no Scope: every code change counts
+        found += [fail("report", p, 0, "changed since the falsifier stamp (%s)%s: a new round is needed"
+                       % (stamp[:8], ", inside the Scope" if scope else "")) for p in clash]
+        carried = [p for p in moved if p not in clash]
+        if carried:
+            found.append(info("report", "the falsifier stamp %s carries over %d code file(s) changed outside the Scope "
+                                        "of %s: %s" % (stamp[:8], len(carried), ",".join(ids), ", ".join(carried[:5]))))
     path = os.path.join(run_dir(ids), "falsifier.md")
     tier = group_tier(task_rows(repo, ids))
     text = read_text(os.path.join(workflow_root(repo), path))
