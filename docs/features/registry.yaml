@@ -3759,7 +3759,7 @@ tasks:
     it an outage on the auth path too'
   tier: T2
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'B005 review. M2.25 renamed only the Connect-call path (GarminConnectSession Classify -> Outage); docs/features/reports/M2.25.md
     Known limitations: a refresh answered with an HTML 503 still maps to StepOutcome.Blocked -> GarminAuthFailure.Blocked
