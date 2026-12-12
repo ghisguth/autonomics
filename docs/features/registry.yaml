@@ -2798,13 +2798,15 @@ tasks:
   title: Aerobic decoupling falls back to speed when fewer than 100 records carry both power and HR
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External code review 2026-12-10, verified: AerobicDecoupling.Compute picks power when any record has power (points.Any),
     so a file with a few stray power samples and enough speed+HR samples returns null instead of the speed-based value.
     Use power only when at least MinSamples records have HR > 0 and power. ANALYTICS.md decoupling line updated; report
     counts the archive activities whose value changes after a reprocess.'
   batch: B008
+  startedAt: 2026-12-12T11:27-08:00
+  brief: docs/features/briefs/M4.17.md
 - id: M4.18
   milestone: M4
   title: end-task refuses when the falsifier file has more NO-GO rounds than the task's recorded rejections
