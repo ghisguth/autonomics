@@ -66,6 +66,31 @@ rules unchanged) and removes the staged file in its exit trap.
 - a live restore of either database stops the app first (`scale --replicas=0`), restores, and starts it again also on
   failure; the app is down for the whole restore. The logic is in `deploy/scripts/db-restore.sh`.
 
+### After a killed restore
+The exit trap of `db-restore.sh` does not run when the process is killed with SIGKILL (a closed terminal that
+escalates, `kill -9`, a power loss). Then check by hand, read-only first:
+
+```bash
+kubectl --context=production -n autonomics-storage get cronjob postgres-backup
+kubectl --context=production -n autonomics get deploy autonomics
+kubectl --context=production -n autonomics-storage get pods
+```
+
+Fix what the output shows:
+
+- CronJob `SUSPEND` is `True`: resume it (first command below).
+- The app shows `0/1` after a live restore: scale it back (second command).
+- A pod `aut-pg-restore-<pid>` is left over: remove its staged `restore-from-<pid>-*` file and `.partial` from
+  `/backups` with `kubectl exec` into it, then delete the pod (third command).
+
+```bash
+kubectl --context=production -n autonomics-storage patch cronjob postgres-backup -p '{"spec":{"suspend":false}}'
+kubectl --context=production -n autonomics scale deploy/autonomics --replicas=1
+kubectl --context=production -n autonomics-storage delete pod aut-pg-restore-<pid>
+```
+
+Then run the restore again. Never start these changes without the user's go-ahead.
+
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
 the live database, including `data_protection_keys` like any table. The drill also restores the newest Mac copy
 (`make db-restore FROM=…`) into `autonomics-restore-check`. The `autonomics` dump carries the Data Protection key ring
