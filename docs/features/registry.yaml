@@ -4020,7 +4020,7 @@ tasks:
   title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review of M5.5, verified 2026-12-12 by the architect. docs/infra/SECRETS.md ''Rotating the Postgres
     password'' (lines 36-46): between step 2 (\password postgres) and step 3 (postgres-secret-update[-prod], which restarts
@@ -4029,6 +4029,8 @@ tasks:
     (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml) and the 03:00 backup; a sync that fails in the window is
     retried by the next scheduled run. Touch: docs/infra/SECRETS.md.'
   batch: B008
+  startedAt: 2026-12-12T11:05-08:00
+  brief: docs/features/briefs/M5.14.md
 - id: M2.30
   milestone: M2
   title: 'Status bar after a cool-down skip: keep showing the run that stopped (its error, failed steps and cool-down
