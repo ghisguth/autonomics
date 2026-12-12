@@ -2,6 +2,9 @@
 // models and wireContract.test.ts compares with these types. After changing a DTO or enum, follow the `cp` command the
 // C# test WireContractTests prints, then `make format`.
 
+export const ACTIVITY_KINDS = ["other", "run", "strength", "swim"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
 export const DEPENDENCY_STATUSES = ["notConfigured", "reachable", "unreachable"] as const;
 export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 

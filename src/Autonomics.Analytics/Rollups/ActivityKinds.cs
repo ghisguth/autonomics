@@ -1,5 +1,7 @@
 using System;
 
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Rollups;
 
 /// <summary>Decides the <see cref="ActivityKind"/> of an activity; one owner for every report that counts runs, strength sessions and swims.</summary>

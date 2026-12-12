@@ -1,5 +1,6 @@
 {
   "enums": {
+    "ActivityKind": ["other", "run", "strength", "swim"],
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
     "FitIndexKind": ["scale", "tape"],
     "GarminConnectionStatus": ["notConfigured", "connected", "expired", "mfaPending", "failed"],
