@@ -15,7 +15,8 @@ Commit(s): <sha subject> (HEAD <sha>)
 
 ## Falsifier (T1/T2)
 > **Verdict:** <CODE: GO,> TASK: GO (round <n>)
-> **Experiment:** *"<copied verbatim from falsifier.md>"*
+> **Experiment:** *"<the newest round's whole Experiment paragraph from falsifier.md, verbatim, wrapped over `>`
+> lines at 120 columns>"*
 
 ## Visual baselines
 <optional: only when a PNG under ClientApp/visual/baselines/ was added, changed or deleted; one line per PNG with the

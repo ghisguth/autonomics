@@ -148,9 +148,10 @@ round. Tasks never run `make check-batch` or deploy; the orchestrator does at th
 
 ## 8. Report
 Write `<repo>/docs/features/reports/<ID>.md` from `docs/features/templates/report.md`. When a falsifier ran, the
-Falsifier section quotes the latest round's Experiment line verbatim from `$R/falsifier.md` (`make end-task` checks the
-quote). **Lane mode** stops here: the report is a draft with the lane's pre-land commits, the Red/Green/Done-when
-outputs and `make check-task: pending (main, after make land)`; stop every process you started and hand back a first
+Falsifier section quotes the newest round's whole Experiment paragraph verbatim from `$R/falsifier.md`, wrapped over
+`>` lines at 120 columns (`make end-task` refuses a truncated or older-round quote). **Lane mode** stops here: the
+report is a draft with the lane's pre-land commits, the Red/Green/Done-when outputs and
+`make check-task: pending (main, after make land)`; stop every process you started and hand back a first
 line `READY-TO-LAND <ID> <lane HEAD sha>` (`<ID>` as given to `make start-task`) with at most 9 more lines. At
 `caps.lanes` 1: `make end-task ID=<ID>`: it checks `check-task.pass` = HEAD, the stamp, one recorded rejection per NO-GO
 round, the report (HEAD's sha, the quotes) and the Markdown/personal-data rules on the workflow files, then marks
@@ -173,7 +174,7 @@ Commit(s): <sha subject> (HEAD <sha>)
 <none | each one>
 ## Falsifier (T1/T2)
 > **Verdict:** <CODE: GO,> TASK: GO (round <n>)
-> **Experiment:** *"<copied verbatim from falsifier.md>"*
+> **Experiment:** *"<the newest round's whole Experiment paragraph, verbatim, wrapped over `>` lines at 120 columns>"*
 ## Found, not fixed
 <none | one line each>
 ```
