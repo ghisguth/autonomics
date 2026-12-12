@@ -147,7 +147,12 @@ update)
 	LOCAL_CONTEXT=$(site_value AUTONOMICS_LOCAL_CONTEXT)
 	[[ ${context} == "${LOCAL_CONTEXT}" && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
 	prompt_value
-	# Rotation order is enforced: ALTER ROLE first (docs/infra/SECRETS.md), then the Secret.
+	# Rotation order is enforced: ALTER ROLE first (docs/infra/SECRETS.md), then the Secret. With no ready server there
+	# is nothing to prove the order against, so nothing is written.
+	if [[ -z $(server_ip) ]]; then
+		echo "❌ No ready Postgres pod on ${context}: the new value cannot be checked against the server; nothing written. Start it (make initialize-storage${suffix}) and rotate with the runbook (docs/infra/SECRETS.md)." >&2
+		exit 1
+	fi
 	if ! server_accepts "${value}"; then
 		echo "❌ The running Postgres on ${context} rejects that value; nothing written. Change the role's password first (rotation runbook, docs/infra/SECRETS.md), then run ${update_target} again." >&2
 		exit 1

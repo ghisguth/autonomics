@@ -1437,6 +1437,10 @@ class DatabaseSecretTests(unittest.TestCase):
                 context = read_site(SITE_ENV)["AUTONOMICS_PROD_CONTEXT" if extra else "AUTONOMICS_LOCAL_CONTEXT"]
                 capture = f"bash deploy/scripts/db-secret.sh password {context})"
                 self.assertIn(capture, plan)
+                verb = {"db-seed": "seed", "blob-seed": "blobs-seed", "db-sync": "sync", "blob-sync": "blobs-sync",
+                        "mock-clean": "mock-clean"}.get(target)
+                if verb:
+                    self.assertIn(f"-- {verb} --connection '", plan)
                 self.assertIn("|| exit 1", plan.split(capture, 1)[1].split("export", 1)[0])
                 self.assertIn('PGPASSWORD="$pw"', plan)
                 # The password is exported before the command that needs it runs.
@@ -1529,6 +1533,10 @@ class DbSecretScriptTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         exec_call = next(call for call in calls if " exec -i " in call)
         self.assertTrue(exec_call.endswith(" 10.1.2.3"), exec_call)
+        # The inner psql dials that argument (the pod IP), never loopback, which is trust in the image.
+        self.assertIn('psql -h "$1"', exec_call)
+        self.assertNotIn("127.0.0.1", exec_call)
+        self.assertNotIn("localhost", exec_call)
         self.assertNotIn(self.PASSWORD, exec_call)
         with open(self.stdin, encoding="utf-8") as handle:
             self.assertEqual(self.PASSWORD + "\n", handle.read())
@@ -1607,6 +1615,11 @@ class DbSecretScriptTests(unittest.TestCase):
 
     def test_update_writes_nothing_until_the_server_accepts_then_restarts_the_app_last(self):
         stdin = f"{self.PASSWORD}\n{self.PASSWORD}\n"
+        result, calls = self._run("update", self.LOCAL, stdin=stdin)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("No ready Postgres pod", result.stderr)
+        self.assertEqual([], self._writes(calls))
+        self.assertFalse(any("rollout" in call for call in calls), calls)
         result, calls = self._run("update", self.LOCAL, stdin=stdin, POD_IP="10.1.2.3", EXEC_RC="2")
         self.assertEqual(1, result.returncode, result.stderr)
         self.assertIn("rotation runbook", result.stderr)

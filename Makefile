@@ -233,19 +233,19 @@ samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, id
 
 db-seed: ## Load data/ into the main database (raw tables, settings and HR zone profiles, idempotent, before/after table)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
-	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed--connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verbatim with their sha256; DRY_RUN=1 writes nothing)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
-	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed--connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 db-sync: ## Write the raw tables, settings and HR zone profiles back into data/ as canonical files (fixed point; never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
-	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync--connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
-	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync--connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mock' in the raw tables, sync_runs and FIT blobs), then reprocess
 ##  DRY_RUN=1 counts without deleting and skips the reprocess; BASE_URL=https://localhost:5201/autonomics targets make dev-server; no TARGET=prod form
