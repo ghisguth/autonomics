@@ -4373,3 +4373,16 @@ tasks:
     architect against the code. Local database: 68 strength sets have reps = 0 (the watch missed the reps). StrengthRoutineView.tsx:84-86
     repsPerSet returns 0 and the cell prints ×0. Do: return null when reps is 0 so the cell shows the weight alone (the
     title keeps the set count); a test.'
+- id: M6.17
+  milestone: M6
+  title: 'Date range picker: typing a year snaps the range back to 90 days, and an open tab never rolls over at midnight'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-018.1-2; verified by the
+    architect against the code. RangePicker.tsx and RangeSheet.tsx write every <input type=date> change straight to the
+    URL; an intermediate value while typing a year (0002-06-01) fails parseCustom (range.ts:72) and resolveRange (:87)
+    silently falls back to the last 90 days with the bad query left in the URL. useDateRange.ts:9 reads new Date() only
+    on render, so a tab left open overnight keeps yesterday as today and max. Do: keep a draft until blur or a valid date;
+    refresh today on focus and visibility change. Tests for both.'
