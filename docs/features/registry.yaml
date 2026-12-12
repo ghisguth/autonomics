@@ -4346,6 +4346,7 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T14:10-08:00
   brief: docs/features/briefs/M5.19.md
+  rejections: {work: 1}
 - id: M6.7
   milestone: M6
   title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
