@@ -89,10 +89,14 @@ batches:
   proposal: [M3.1, M5.1, M5.2, M5.9, M5.8, M4.32, M2.24, M2.25]
 - id: B005
   milestone: M2
-  status: open
+  status: closed
   base: 3814c75d3b865bbe36d19ec13c9784d09f2783e8
   tasks: [M3.1, M5.1, M5.2, M5.9, M5.8, M4.32, M2.24, M2.25]
   openedAt: 2026-12-11T15:30-08:00
+  closedAt: 2026-12-11T20:08-08:00
+  review: docs/features/batches/B005.review.md
+  verdict: CONTINUE
+  proposal: [M3.25, M3.27, M3.26, M5.7, M2.27, M5.3, M5.4, M5.5, M5.6, M4.35]
 tasks:
 - id: M0.1
   milestone: M0
