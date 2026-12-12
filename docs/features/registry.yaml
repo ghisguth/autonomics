@@ -4503,14 +4503,14 @@ tasks:
   tier: T2
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M2.11]
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-009; verified by the architect
     against the code. A deliberate rule (docs/architecture/GARMIN.md section 4, lines 228-232; SyncComponentTests.PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync)
     taken to its extreme: on a day outside the 7-day minimum, 19 failed endpoints and one NoData answer still mark the
     day covered (SyncRunner.cs:288-317). Production run 31 on 2026-12-11 had wellness endpoints failing with 504. Do:
     a day counts as covered only when the endpoints the projections need (DailyWellnessProjector.Endpoints) all answered,
     while one permanently broken non-core endpoint still never wedges the cursor; change the doc line and the test. After
-    M2.11 closes (no sync rule changes during the live week).'
+    M2.11 closes (no sync rule changes during the live week). [2026-12-12 depends] added M2.11; removed -'
 - id: M6.28
   milestone: M6
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
