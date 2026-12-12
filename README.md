@@ -1,6 +1,6 @@
 # Autonomics
 
-![The Readiness Throttle on the dashboard, rendered from synthetic data](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-desktop-light.png)
+![The Readiness Throttle on the dashboard, rendered from synthetic data][dashboard]
 
 Autonomics is a private health and fitness system for one person. It pulls Garmin Connect data (daily wellness,
 activities, FIT files) and FitIndex smart-scale exports into Postgres, keeps the raw payloads untouched, and projects
@@ -12,16 +12,22 @@ single-page app.
 ## Screenshots
 The data in every image is synthetic: invented fixtures, not anyone's real activity.
 
-![Summary page: cards, weekly charts and the rollup table](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/summary-desktop-light.png)
+![Summary page: cards, weekly charts and the rollup table][summary]
 
-![Dashboard on a phone, dark theme](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-mobile-dark.png)
+![Dashboard on a phone, dark theme][phone]
 
-The like-for-like run groups are a tall image: [runs page](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/runs-desktop-light.png).
+The like-for-like run groups are a tall image: [runs page][runs].
+
+[dashboard]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-desktop-light.png
+[summary]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/summary-desktop-light.png
+[phone]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-mobile-dark.png
+[runs]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/runs-desktop-light.png
 
 ## Scope and limits
 - **One user.** There are no accounts and no multi-tenancy.
 - **No login.** Anyone who can reach the app can read the data and trigger actions, syncs and reprocessing included.
-  Only the internal routes need a token (`X-Autonomics-Token`). See [docs/architecture/API.md](docs/architecture/API.md).
+  Only the internal routes need a token (`X-Autonomics-Token`). See
+  [docs/architecture/API.md](docs/architecture/API.md).
 - **LAN only.** Run it on a trusted home network and never expose it to the internet.
 - **Sources:** Garmin Connect and FitIndex CSV exports (scale and tape), nothing else.
 - **Units:** metric (SI), with pace in min/km.
@@ -32,8 +38,8 @@ The like-for-like run groups are a tall image: [runs page](src/Autonomics/Client
 - It signs in with your own Garmin account. The password is used once to sign in and is never stored. MFA works.
 - Tokens are encrypted at rest, but the key ring sits in the same database, so treat database backups as secrets
   ([docs/infra/SECRETS.md](docs/infra/SECRETS.md)).
-- It uses unofficial Garmin endpoints. A change at Garmin can break the sync until the client is fixed, and scheduled
-  syncs stop when the sign-in expires, until you log in again.
+- It uses unofficial Garmin endpoints. A change at Garmin can break the sync until the client is fixed, and
+  scheduled syncs stop when the sign-in expires, until you log in again.
 - Garmin's terms of use may restrict automated access. Use it with your own account and at your own risk.
 
 ## Quick start
