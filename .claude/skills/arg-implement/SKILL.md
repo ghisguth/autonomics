@@ -144,7 +144,8 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
 test failures. It takes minutes: run it once with a long timeout or in the background and wait for it to finish
 (Claude Code: `run_in_background`, then the completion notice); never poll it. Red: fix with new commits; if
 your fix changed code after the stamp, go back to step 4 and a new falsifier round (the end-task gate refuses code
-changed since the stamp inside the Scope or a shared file; with no Scope, any code). Tasks never run `make check-batch` or deploy; the orchestrator does at the end of the batch.
+changed since the stamp inside the Scope or a shared file; with no Scope, any code). Tasks never run
+`make check-batch` or deploy; the orchestrator does at the end of the batch.
 
 ## 8. Report
 Write `<repo>/docs/features/reports/<ID>.md` from `docs/features/templates/report.md`. When a falsifier ran, the
