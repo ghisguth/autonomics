@@ -1,0 +1,72 @@
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { StatusResponse } from "../api/types";
+import { useTimeZone } from "../dateRange/timeZone";
+import { createQueryClient } from "../api/queries";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { TimeZoneGate } from "./TimeZoneGate";
+import { json } from "./testFixtures";
+
+const status: StatusResponse = {
+	application: "Autonomics",
+	version: "1.0.0+test",
+	commit: null,
+	environment: "Development",
+	serverTimeUtc: "2026-12-08T12:00:00Z",
+	database: "reachable",
+	blobDatabase: "notConfigured",
+	timeZone: "Europe/Berlin",
+};
+
+function Child() {
+	return <p>zone {useTimeZone()}</p>;
+}
+
+function renderGate() {
+	return render(
+		<QueryClientProvider client={createQueryClient(false)}>
+			<TimeZoneGate>
+				<Child />
+			</TimeZoneGate>
+		</QueryClientProvider>,
+	);
+}
+
+describe("TimeZoneGate", () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it("renders none of its children while the status is pending", () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+
+		renderGate();
+
+		expect(screen.getByText("Loading…")).toBeInTheDocument();
+		expect(screen.queryByText(/zone/)).not.toBeInTheDocument();
+	});
+
+	it("provides the published zone to its children", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(status));
+
+		renderGate();
+
+		expect(await screen.findByText("zone Europe/Berlin")).toBeInTheDocument();
+	});
+
+	it("says the API is unreachable when the status fails", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 503 }));
+
+		renderGate();
+
+		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
+		expect(screen.queryByText(/zone/)).not.toBeInTheDocument();
+	});
+
+	it("names a zone Intl does not know instead of throwing", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ ...status, timeZone: "Pacific Standard Time" }));
+
+		renderGate();
+
+		expect(await screen.findByText("Unknown time zone: Pacific Standard Time")).toBeInTheDocument();
+		expect(screen.queryByText(/^zone/)).not.toBeInTheDocument();
+	});
+});

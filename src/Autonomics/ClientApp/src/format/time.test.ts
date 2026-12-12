@@ -37,6 +37,10 @@ describe("formatInstant", () => {
 		expect(formatInstant("2026-07-01T12:00:00Z", TEST_TIME_ZONE)).toBe("2026-07-01 05:00 PDT");
 	});
 
+	it("prints the wall clock of the given zone", () => {
+		expect(formatInstant("2026-12-09T12:00:00Z", "Europe/Berlin")).toBe("2026-12-09 13:00 GMT+1");
+	});
+
 	it("never prints hour 24", () => {
 		expect(formatInstant("2026-12-09T08:05:00Z", TEST_TIME_ZONE)).toBe("2026-12-09 00:05 PST");
 	});

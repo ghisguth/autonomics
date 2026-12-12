@@ -21,6 +21,15 @@ describe("todayIn", () => {
 	});
 });
 
+describe("todayIn in another zone", () => {
+	it("is the Berlin day at 2026-12-09T23:30:00Z, a day after Los Angeles", () => {
+		const instant = new Date("2026-12-09T23:30:00Z");
+
+		expect(todayIn(instant, "Europe/Berlin")).toBe("2026-12-10");
+		expect(todayIn(instant, TEST_TIME_ZONE)).toBe("2026-12-09");
+	});
+});
+
 describe("addDays", () => {
 	it("steps calendar days across a daylight-saving change and a month end", () => {
 		expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
@@ -38,6 +47,12 @@ describe("resolveRange", () => {
 		const range = resolve("range=30d", new Date("2026-03-10T20:00:00Z"));
 
 		expect(range).toEqual({ from: "2026-02-09", to: "2026-03-10", preset: 30 });
+	});
+
+	it("defaults to the last 90 days ending on the day in the given zone", () => {
+		const instant = new Date("2026-12-09T23:30:00Z");
+
+		expect(resolveRange(new URLSearchParams(""), instant, "Europe/Berlin")).toEqual({ from: "2026-09-12", to: "2026-12-10", preset: 90 });
 	});
 
 	it("defaults to the last 90 days in Pacific days", () => {
