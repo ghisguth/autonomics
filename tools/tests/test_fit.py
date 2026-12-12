@@ -10,8 +10,8 @@ KEPT_NAMES = {
     0: {"type": 0, "manufacturer": 1, "product": 2, "time_created": 4},
     23: {"device_index": 0, "device_type": 1, "manufacturer": 2, "product": 4, "software_version": 5,
          "source_type": 25, "timestamp": 253},
-    20: {"altitude": 2, "heart_rate": 3, "cadence": 4, "distance": 5, "speed": 6, "power": 7,
-         "fractional_cadence": 53, "enhanced_speed": 73, "enhanced_altitude": 78, "timestamp": 253},
+    20: {"heart_rate": 3, "cadence": 4, "distance": 5, "speed": 6, "power": 7,
+         "fractional_cadence": 53, "enhanced_speed": 73, "timestamp": 253},
     21: {"event": 0, "event_type": 1, "data": 3, "event_group": 4, "timestamp": 253},
     34: {"total_timer_time": 0, "num_sessions": 1, "type": 2, "event": 3, "event_type": 4, "local_timestamp": 5,
          "event_group": 6, "timestamp": 253},
@@ -19,23 +19,22 @@ KEPT_NAMES = {
     18: {"event": 0, "event_type": 1, "start_time": 2, "sport": 5, "sub_sport": 6, "total_elapsed_time": 7,
          "total_timer_time": 8, "total_distance": 9, "total_calories": 11, "avg_speed": 14, "max_speed": 15,
          "avg_heart_rate": 16, "max_heart_rate": 17, "avg_cadence": 18, "max_cadence": 19, "avg_power": 20,
-         "max_power": 21, "total_ascent": 22, "total_descent": 23, "enhanced_avg_speed": 124,
+         "max_power": 21, "enhanced_avg_speed": 124,
          "enhanced_max_speed": 125, "message_index": 254, "timestamp": 253},
     19: {"event": 0, "event_type": 1, "start_time": 2, "total_elapsed_time": 7, "total_timer_time": 8,
          "total_distance": 9, "total_calories": 11, "avg_speed": 13, "max_speed": 14, "avg_heart_rate": 15,
          "max_heart_rate": 16, "avg_cadence": 17, "max_cadence": 18, "avg_power": 19, "max_power": 20,
-         "total_ascent": 21, "total_descent": 22, "sport": 25, "sub_sport": 39, "enhanced_avg_speed": 110,
+         "sport": 25, "sub_sport": 39, "enhanced_avg_speed": 110,
          "enhanced_max_speed": 111, "message_index": 254, "timestamp": 253},
     225: {"duration": 0, "repetitions": 3, "weight": 4, "set_type": 5, "start_time": 6, "category": 7,
           "category_subtype": 8, "weight_display_unit": 9, "message_index": 10, "wkt_step_index": 11,
           "timestamp": 254},
     312: {"split_type": 0, "total_elapsed_time": 1, "total_timer_time": 2, "total_distance": 3, "avg_speed": 4,
-          "start_time": 9, "total_ascent": 13, "total_descent": 14, "max_speed": 25, "avg_vert_speed": 26,
-          "end_time": 27, "total_calories": 28, "start_elevation": 74, "active_time": 78,
+          "start_time": 9, "max_speed": 25, "end_time": 27, "total_calories": 28, "active_time": 78,
           "total_moving_time": 110, "message_index": 254},
     313: {"split_type": 0, "num_splits": 3, "total_timer_time": 4, "total_distance": 5, "avg_speed": 6,
-          "max_speed": 7, "total_ascent": 8, "total_descent": 9, "avg_heart_rate": 10, "max_heart_rate": 11,
-          "avg_vert_speed": 12, "total_calories": 13, "active_time": 65, "total_moving_time": 77,
+          "max_speed": 7, "avg_heart_rate": 10, "max_heart_rate": 11, "total_calories": 13, "active_time": 65,
+          "total_moving_time": 77,
           "message_index": 254},
     216: {"reference_mesg": 0, "reference_index": 1, "time_in_hr_zone": 2, "time_in_speed_zone": 3,
           "time_in_cadence_zone": 4, "time_in_power_zone": 5, "hr_zone_high_boundary": 6,
@@ -135,14 +134,20 @@ class ScrubTest(unittest.TestCase):
                     _, _, offset, size, _ = spot
                     self.assertEqual(clean[offset:offset + size], self.expected(big, spot, data), (big, spot[:2]))
 
+    def test_no_elevation_field_is_kept(self):
+        elevation = ((20, 2), (20, 78), (18, 22), (18, 23), (19, 21), (19, 22), (312, 13), (312, 14), (312, 26),
+                     (312, 74), (313, 8), (313, 9), (313, 12))
+        for message, number in elevation:
+            self.assertNotIn(number, fit.KEEP[message], (message, number))
+
     def test_the_known_kept_fields_are_in_the_output_with_their_values(self):
         data, b = invented()
         clean = fit.scrub(data)
         kept = {(m, f): clean[o:o + s] for m, f, o, s, _ in b.found}
         self.assertEqual(int.from_bytes(kept[(20, 3)], "little"), 142)
         self.assertEqual(int.from_bytes(kept[(20, 7)], "little"), 252)
-        self.assertEqual(int.from_bytes(kept[(20, 78)], "little"), 2603)
-        self.assertEqual(int.from_bytes(kept[(19, 21)], "little"), 77)
+        self.assertEqual(kept[(20, 78)], bytes([0xFF, 0xFF, 0xFF, 0xFF]))
+        self.assertEqual(kept[(19, 21)], bytes([0xFF, 0xFF]))
         self.assertEqual(int.from_bytes(kept[(225, 3)], "little"), 10)
         self.assertEqual(kept[(20, 0)], bytes([0xFF, 0xFF, 0xFF, 0x7F]))
 

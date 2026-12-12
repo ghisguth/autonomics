@@ -31,16 +31,16 @@ MIN_SECRET = 1 << 24  # a smaller value is a count or a flag: it occurs by chanc
 KEEP = {
     0: frozenset((0, 1, 2, 4)),
     12: frozenset((0, 1)),
-    18: frozenset((0, 1, 2, 5, 6, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 124, 125, 253, 254)),
-    19: frozenset((0, 1, 2, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 39, 110, 111, 253, 254)),
-    20: frozenset((2, 3, 4, 5, 6, 7, 53, 73, 78, 253)),
+    18: frozenset((0, 1, 2, 5, 6, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19, 20, 21, 124, 125, 253, 254)),
+    19: frozenset((0, 1, 2, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20, 25, 39, 110, 111, 253, 254)),
+    20: frozenset((3, 4, 5, 6, 7, 53, 73, 253)),
     21: frozenset((0, 1, 3, 4, 253)),
     23: frozenset((0, 1, 2, 4, 5, 25, 253)),
     34: frozenset((0, 1, 2, 3, 4, 5, 6, 253)),
     216: frozenset(range(16)) | {253},
     225: frozenset((0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 254)),
-    312: frozenset((0, 1, 2, 3, 4, 9, 13, 14, 25, 26, 27, 28, 74, 78, 110, 254)),
-    313: frozenset((0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 65, 77, 254)),
+    312: frozenset((0, 1, 2, 3, 4, 9, 25, 27, 28, 78, 110, 254)),
+    313: frozenset((0, 3, 4, 5, 6, 7, 10, 11, 13, 65, 77, 254)),
 }
 # kept fields that are arrays on purpose: the zone times of time_in_zone, the exercise category and subtype of a set
 ARRAYS = {216: KEEP[216], 225: frozenset((7, 8))}
