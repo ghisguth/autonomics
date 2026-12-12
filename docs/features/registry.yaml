@@ -125,7 +125,7 @@ batches:
   milestone: M2
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
-  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1]
+  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4149,4 +4149,18 @@ tasks:
     down with a clear message when the restore failed after DROP, sweep restore-from-* leftovers older than an hour in
     the backup CronJob, and make the runbook say migrate-prod then deploy-prod after both dumps. The fake kubectl in DbRestoreTests
     (test_manifests.py:544-556) gains a missing-deployment switch.'
+  batch: B008
+- id: M6.2
+  milestone: M6
+  title: 'Strength matrix on a phone: long exercise names wrap and the sticky Exercise column has a max width, so Δ kg
+    and the sessions stay visible'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-021; verified by the architect
+    against the code. StrengthRoutineView.tsx:181 row headers are sticky left-0 with whitespace-nowrap; real names of
+    35-46 characters fill a 390 px card, so Δ kg and every session column sit under the sticky column (screenshot in data/reviews/screens).
+    Do: cap the Exercise column width on narrow screens and let names wrap (header :165 and rows :181). The visual fixtures
+    use short names: add one long name so the baseline shows it.'
   batch: B008
