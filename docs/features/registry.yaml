@@ -4656,3 +4656,13 @@ tasks:
     and readiness within a range, a few red days) and a handful of synthetic runs and strength sessions across the window.
     Careful: sync-e2e.sh and the component tests read fixed sample values, so the variation must be opt-in or the tests
     updated.'
+- id: M4.39
+  milestone: M4
+  title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.38]
+  notes: 'Follow-up named by the M4.38 brief (docs/features/briefs/M4.38.md): M4.38 adds digestWeekStart and digest to
+    GET /api/weekly; this row renders them on Summary (src/Autonomics/ClientApp/src/summary/), empty digest renders nothing,
+    visual baselines updated with a fixture digest.'
