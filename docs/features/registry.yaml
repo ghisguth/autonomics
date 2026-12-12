@@ -3551,7 +3551,7 @@ tasks:
     per exercise'
   tier: T1
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: External review 2026-12-11, checked by the architect. M4.26 added setsPerWeek, workMinutesPerWeek and cell sets/reps
     to the Strength API and page; MarkdownReport.cs still prints weight only, so the export the user pastes into AI chats
