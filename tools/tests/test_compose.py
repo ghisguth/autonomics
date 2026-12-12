@@ -62,8 +62,8 @@ def env_example():
 
 
 def git_ignored(path):
-    """True when git ignores the path (exit 0 of git check-ignore), False on exit 1."""
-    done = subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT, check=False)
+    """True when the .gitignore rules ignore the path (exit 0), False on exit 1; --no-index so a tracked file counts."""
+    done = subprocess.run(["git", "check-ignore", "--no-index", "-q", path], cwd=ROOT, check=False)
     return done.returncode == 0
 
 
