@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
@@ -192,6 +192,58 @@ function noSummary(group: RunWorkoutGroupDto): string {
 	return group.basis === "peak" ? "No peak data in a comparison window" : "No pace data in a comparison window";
 }
 
+/** The info button of a workout type and the panel that says what it is judged on; closes on Escape, on a second click and on a pointer down outside. */
+function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
+	const panelId = useId();
+	const [open, setOpen] = useState(false);
+	const button = useRef<HTMLButtonElement>(null);
+	const panel = useRef<HTMLParagraphElement>(null);
+
+	useEffect(() => {
+		if (!open) {
+			return undefined;
+		}
+
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as Node;
+			if (!button.current?.contains(target) && !panel.current?.contains(target)) {
+				setOpen(false);
+			}
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setOpen(false);
+				button.current?.focus();
+			}
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [open]);
+
+	return (
+		<>
+			<button
+				ref={button}
+				type="button"
+				aria-label="How this type is judged"
+				aria-expanded={open}
+				aria-controls={panelId}
+				onClick={() => setOpen((value) => !value)}
+				className="text-muted hover:text-primary focus-visible:outline-brand flex h-11 w-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:outline-2 sm:h-8 sm:w-8"
+			>
+				<Info aria-hidden="true" className="h-4 w-4" />
+			</button>
+			<p ref={panel} id={panelId} hidden={!open} className="border-hairline bg-surface text-secondary absolute top-full left-0 z-30 mt-2 w-full max-w-sm rounded-lg border p-3 text-xs shadow-lg">
+				{basisLines[basis]}
+			</p>
+		</>
+	);
+}
+
 /** One workout type: its verdict as the API judged it, the first-to-latest change and the session table. */
 export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 	const headingId = useId();
@@ -207,15 +259,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 					<Icon aria-hidden="true" className="h-4 w-4" />
 					{verdictLabel}
 				</span>
-				<details>
-					<summary
-						aria-label="How this type is judged"
-						className="text-muted hover:text-primary focus-visible:outline-brand flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full outline-none focus-visible:outline-2 sm:h-8 sm:w-8 [&::-webkit-details-marker]:hidden"
-					>
-						<Info aria-hidden="true" className="h-4 w-4" />
-					</summary>
-					<p className="border-hairline bg-surface text-secondary absolute top-full left-0 z-50 mt-2 w-full max-w-sm rounded-lg border p-3 text-xs shadow-lg">{basisLines[group.basis]}</p>
-				</details>
+				<JudgingInfo basis={group.basis} />
 				<span className="text-secondary">{group.verdictSummary ?? noSummary(group)}</span>
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}

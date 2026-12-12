@@ -35,19 +35,55 @@ describe("RunGroupView heading and basis", () => {
 		render(<RunGroupView group={group({ basis: "peak" })} />);
 		const sentence = "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).";
 
-		const info = screen.getByLabelText("How this type is judged");
-		expect(info.closest("details")).not.toHaveAttribute("open");
-		expect(screen.getByText(sentence).closest("details")).toBe(info.closest("details"));
+		const info = screen.getByRole("button", { name: "How this type is judged" });
+		expect(info).toHaveAttribute("aria-expanded", "false");
+		expect(screen.getByText(sentence)).not.toBeVisible();
 		await userEvent.click(info);
 
-		expect(info.closest("details")).toHaveAttribute("open");
+		expect(info).toHaveAttribute("aria-expanded", "true");
 		expect(screen.getByText(sentence)).toBeVisible();
+		expect(info).toHaveAttribute("aria-controls", screen.getByText(sentence).id);
+
+		await userEvent.click(info);
+		expect(info).toHaveAttribute("aria-expanded", "false");
+		expect(screen.getByText(sentence)).not.toBeVisible();
 	});
 
 	it("says a steady-state group is judged on steady-state pace, HR and respiration", () => {
 		render(<RunGroupView group={group({ basis: "steadyState" })} />);
 
-		expect(screen.getByText("Judged on steady-state pace, HR and respiration.").closest("details")).not.toHaveAttribute("open");
+		expect(screen.getByText("Judged on steady-state pace, HR and respiration.")).not.toBeVisible();
+	});
+
+	it("closes the judging panel on Escape and gives the focus back to its button", async () => {
+		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		const info = screen.getByRole("button", { name: "How this type is judged" });
+		await userEvent.click(info);
+		screen.getByRole("heading", { level: 2 }).focus();
+
+		await userEvent.keyboard("{Escape}");
+
+		expect(info).toHaveAttribute("aria-expanded", "false");
+		expect(info).toHaveFocus();
+	});
+
+	it("closes the judging panel on a pointer down outside it and keeps it open on one inside", async () => {
+		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		const info = screen.getByRole("button", { name: "How this type is judged" });
+		const panel = screen.getByText("Judged on steady-state pace, HR and respiration.");
+		await userEvent.click(info);
+
+		await userEvent.pointer({ keys: "[MouseLeft>]", target: panel });
+		expect(info).toHaveAttribute("aria-expanded", "true");
+
+		await userEvent.pointer({ keys: "[MouseLeft>]", target: screen.getByRole("heading", { level: 2 }) });
+		expect(info).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("sits below the sticky header", () => {
+		render(<RunGroupView group={group({ basis: "peak" })} />);
+
+		expect(screen.getByText(/^Judged on the peak/)).toHaveClass("z-30");
 	});
 
 	it("gives the section a stable id for the strip", () => {
