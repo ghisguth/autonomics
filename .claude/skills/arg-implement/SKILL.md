@@ -65,9 +65,9 @@ The brief, and the files it names. That is the complete list. Load the one conve
 
 ## 2. Red first
 Write the test(s) the brief's Done-when needs and run them: they must fail on the current code. Keep the command and
-its failing output for the report. A test that passes now is not a test of this change (exceptions: a test-only
-change, which the gate does not judge at BASE, and a pure refactor, marked with a `// passes-at-base: <reason>` or
-`# passes-at-base: <reason>` comment on the test).
+its failing output for the report. A test that passes now is not a test of this change (exceptions: a pure refactor,
+or a test-only task's lock of existing behaviour, which the gate judges at the batch base: each marked with a
+`// passes-at-base: <reason>` or `# passes-at-base: <reason>` comment on the test).
 
 ## 3. Implement
 Only the brief's scope. The rules that no check can enforce:

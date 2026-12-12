@@ -39,7 +39,7 @@ C# (`dotnet-cli-tools`). The rules are agent-replay-benchmark's, where they were
   temporary git repo (`tempfile.TemporaryDirectory` + `git init`), and leave `git status` clean.
 - **Every check has a red proof**: a test that seeds the violation and asserts the check fails, next to the test that
   shows the clean case passes. A check that cannot fail is assumed vacuous.
-- New tests must fail at BASE: `make check` runs them against a worktree of BASE (not for a test-only change).
-  A pure refactor's test that passes at BASE carries `# passes-at-base: <reason>` on its `def` line.
+- New tests must fail at BASE: `make check` runs them against a worktree of BASE (a test-only change: of the batch
+  base). A pure refactor's or a lock's test that passes there carries `# passes-at-base: <reason>` on its `def` line.
 - Strings the scanners look for (`# no` + `qa`, home paths, e-mail addresses) are built in pieces inside tests so the
   test file does not trip the check it tests.

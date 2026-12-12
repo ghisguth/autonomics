@@ -135,7 +135,7 @@ differ from the first draft.
     follows the same rule. `ClientApp/visual/` specs and fixtures are not `is_test_path`, so a test-only visual fix
     takes the normal BASE-worktree path. Rule retired: none (the `arg-implement` and `python-tools` exception lines
     name the test-only case). Now impossible: a test-only fix that needs a waiver or an extra gate run to pass a check
-    that could never pass.
+    that could never pass. Superseded in part by #42: with a batch open, a test-only change is judged at its base.
 32. **`tools/check.py verdict --task <ID>`: the falsifier lints its own file; the stamp refuses a broken one** (M3.20).
     Three falsifier files in B003 split a code span across lines, were stamped, and `make end-task` refused them; the
     orchestrator re-wrapped them by hand inside done commits. `verdict` is read-only: the newest round's verdict lines
@@ -249,3 +249,46 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     reports names 08740ca and 0d04a04d; 36 citations in older reports would fail too, but a report is checked only at
     its own end-task. Accepted gap: a lane commit already pruned from the object store passes. Now impossible: a
     landed report that cites a commit id main does not contain.
+
+## Two recurring gate gaps (2026-12-12, arg-process)
+Not a cool-down case: both failures recur across earlier sessions (six briefs; M3.13 and M2.31), and both are checks
+that pass when they should fail. The user approved the plan with two amendments (a bare name with no tracked match is
+a new root file; a C# test that does not compile at the batch base counts as failing there, as at check-batch).
+
+41. **`save-brief` and `make start-task` refuse a Touch: line the lane check cannot read** (2026-12-12). `brief_scope`
+    keeps any backticked token with a `/` or an extension, and `scope_covers` matches it by equality, so a short path
+    never matches a changed file: lane overlaps, `make land`'s NEW ROUND and the stamp carry-over (#36) were blind to
+    it. M4.14 named `src/Autonomics.Models` (a directory without `/`) and bare `ExportData.cs`; M4.34 bare
+    `GarminResponse.cs` and `ClientApp/src/...`; M4.16 left every path unbackticked; M5.3-M5.5 wrote `Touch (14):`,
+    which the parser does not read at all, plus brace sets and bare manifest names. The architect rewrote each by hand
+    after `make start-task` refused it, or never noticed. Now `check.scope_findings` names each problem, with the full
+    path when tracked files end with the short one: a Scope with no `Touch:` line, no backticked path, an unbackticked
+    path, a brace set, an absolute or `./` path, a first folder not at the repo root, a bare name of a tracked file
+    elsewhere, a directory without its trailing `/`. Legal: a bare name with no tracked match (a new root file, M5.6's
+    `LICENSE`), a bare `docs/architecture/<DOC>.md`, the shared tails. `save-brief` refuses before it commits, and
+    `start_problems` refuses at every lane count (the stamp carry-over reads the Scope at caps.lanes 1 too). Red proof:
+    the first committed versions of all six briefs are refused (M4.34 e30a36b names `GarminResponse.cs` with
+    `src/Autonomics.Garmin/Auth/GarminResponse.cs` suggested); no open task's brief is refused today; 60 done briefs
+    would be. Tests: `ScopeFindingsTest`, `SaveBriefTest`. Rule retired: none (the template line only shows the
+    shape). Now impossible: a brief is committed through `save-brief`, or a task started, with a Touch: path that the
+    lane check cannot match to a file.
+42. **A test-only change's new tests are judged at the open batch's base** (2026-12-12). #31 made a test-only change
+    an INFO at `make check` and `make check-task`, because BASE with the changed tests copied in is HEAD. But
+    `make check-batch` judges the same tests from the batch base, where the batch's other tasks make the change no
+    longer test-only. A test that locks behaviour older than the batch passes there and turns the batch gate RED: M3.13,
+    then M2.28's two CronJob lock tests (fix row M2.31). #31 did not remove the judgment, it moved it to the most
+    expensive gate. Now `check_tests_fail_at_base`, for a test-only change with a batch open (the main worktree's
+    `batch-base` marker, an ancestor of HEAD, not BASE itself), runs the tests new since BASE in a worktree at the
+    batch base, copying what check-batch copies. A pass FAILs: "passes at the batch base, so make check-batch will fail
+    it", and a lock of existing behaviour carries `passes-at-base: <what it locks>`. A test of an earlier batch task's
+    code fails there and passes the check; a C# project that does not compile there counts its new tests as failing
+    (INFO), as at check-batch. With no batch open, or at check-batch itself (an all-test-only batch), #31's INFO
+    stays. Cost: seconds for Python at `make check`; one C# build at the batch base in `make check-task`. Red proof:
+    the check in a worktree at 238a8c6 (M2.28's last test commit, BASE 1ccab64) FAILs both
+    `ProdKustomizationShouldListEachCronJobOnceAndNoOther` and
+    `SkaffoldProdProfileShouldHoldOnlyTheKustomizeSwapPatches` at the batch base 0d991a31; with a `// passes-at-base:`
+    line on each it reports "0 fail, 2 waived". Tests:
+    `FailAtBaseTest` (lock, waiver, earlier task's code, all-test-only batch) and `CsAtBaseTest` (pass at the batch
+    base, no compile there). Rule retired: the "a test-only change is not judged" exception in `arg-implement` and
+    `python-tools`. Now impossible: a test-only task whose new test passes at the batch base reaches
+    `make check-batch` without a waiver.

@@ -17,7 +17,8 @@ Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
 - [ ] `make check` then `make check-task` green
 
 ## Scope
-Touch: <1–4 files or one new project>.  Do not touch: <files/areas>.  Reuse: <existing helpers>.
+Touch: `<path from the repo root>`, … (1–4 files or one new project).
+Do not touch: <files/areas>.  Reuse: <existing helpers>.
 Existing tests on this path: <list>.
 
 ## Contracts
