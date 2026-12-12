@@ -1064,7 +1064,9 @@ tasks:
   kind: feature
   status: backlog
   depends_on: []
-  notes: F-401.
+  notes: 'F-401. [2026-12-12 note] Project review 2026-12-12 I-006.1: 1-tap day tags (illness, travel, alcohol, injury,
+    race) with an option to leave tagged days out of the 60-day Throttle baseline, so a five-day flu does not lower the
+    HRV floor for two months.'
 - id: M4.2
   milestone: M4
   title: FIT telemetry inspector
