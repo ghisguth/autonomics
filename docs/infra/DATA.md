@@ -42,7 +42,9 @@ $POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync
   values of lap, session, set, split, event, activity, sport and time-in-zone) stay, and every other field is set
   to the invalid value of its base type (positions, serials, ANT ids, MAC-sized fields, strings, every developer
   field and every undocumented message), sizes unchanged and the CRC written again. Altitude, ascent, descent,
-  vertical speed and split elevation are removed (M5.8); no position remains. A new field a golden test needs is
+  vertical speed and split elevation are removed (M5.8); no position remains. The activity meta gets
+  synthetic elevation (gain and loss 60.0, min, max and average elevation and max vertical speed null, split
+  elevation 0.0). A new field a golden test needs is
   one line in `KEEP` and `make samples`. Scrub rules
   (`tools/check.py`, one list for the generator and the check): GPS numbers become null; name and place keys
   (`ownerDisplayName`, `ownerFullName`, `displayName`, `deviceName`, `activityName`, `locationName`, `description`,
