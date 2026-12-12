@@ -31,8 +31,6 @@ deploy:
     defaultNamespace: autonomics
 profiles:
   - name: prod
-    activation:
-      - kubeContext: production
     build:
       platforms: ["linux/amd64"]
       local:
@@ -45,5 +43,3 @@ profiles:
       - op: replace
         path: /manifests/rawYaml/4
         value: manifests/autonomics/ingressroute-prod.yaml
-    deploy:
-      kubeContext: production

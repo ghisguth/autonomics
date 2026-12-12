@@ -34,18 +34,15 @@ verify:
         overrides: '{ "metadata": { "namespace": "autonomics" } }'
 profiles:
   - name: prod
-    activation:
-      - kubeContext: production
     build:
       platforms: ["linux/amd64"]
       local:
         useBuildkit: true
         push: true
-  # Local only (fail-closed): the base env and the prod profile never set it. The suite runs on production after every
-  # deploy, so the test that rewrites projections runs only where this variable is 1.
+  # Local only (fail-closed): the base env and the prod profile never set it, and nothing activates it by context: the
+  # local branch of deploy.sh and e2e.sh passes `-p verify,local`. The suite runs on production after every deploy, so
+  # the test that rewrites projections runs only where this variable is 1.
   - name: local
-    activation:
-      - kubeContext: rancher-desktop
     patches:
       - op: add
         path: /verify/0/container/env/-

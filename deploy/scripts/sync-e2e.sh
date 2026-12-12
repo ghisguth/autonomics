@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # The CronJob-triggered sync proof against the in-cluster MockGarmin (local only; docs/infra/DEPLOY.md).
 # A Job made from the garmin-sync-day CronJob must start a real sync run that ends `succeeded`.
-# Usage: deploy/scripts/sync-e2e.sh rancher-desktop        (deploy.sh and e2e.sh call it at their end)
+# Usage: deploy/scripts/sync-e2e.sh <local-context>        (deploy.sh and e2e.sh call it at their end)
 # Env:   SYNC_E2E_BASE_URL (default https://localhost/autonomics), SYNC_E2E_STEP (poll step seconds, default 2),
 #        SYNC_E2E_DEADLINE (seconds each wait may take, default 300).
 set -euo pipefail
+source "$(dirname "$0")/site.sh"
+LOCAL_CONTEXT=$(site_value AUTONOMICS_LOCAL_CONTEXT)
 # Never against production: the mock exists only on the local cluster, and the proof logs in with a mock password.
-if [[ ${1:-} != rancher-desktop ]]; then
-	echo "sync-e2e.sh runs against rancher-desktop only (got '${1:-}')" >&2
+if [[ ${1:-} != "${LOCAL_CONTEXT}" ]]; then
+	echo "sync-e2e.sh runs against ${LOCAL_CONTEXT} only (got '${1:-}')" >&2
 	exit 2
 fi
 [[ -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"

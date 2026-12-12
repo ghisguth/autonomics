@@ -3,23 +3,31 @@
 # build (app + e2e images) -> unit and component tests -> migrations -> deploy -> rollout -> in-cluster e2e.
 # Usage: deploy/scripts/deploy.sh <kube-context> [prod]       Adapted from LetUsCook.
 set -euo pipefail
-# The registry comes from the site file: the artifact names are bare, skaffold prefixes them (docs/infra/DEPLOY.md).
+# The registry and both contexts come from the site file (docs/infra/DEPLOY.md, "Site settings"), read before the
+# guard and the lock. The artifact names are bare: skaffold prefixes them with the registry.
 source "$(dirname "$0")/site.sh"
 SKAFFOLD_DEFAULT_REPO=$(site_value AUTONOMICS_REGISTRY)
 export SKAFFOLD_DEFAULT_REPO
+PROD_CONTEXT=$(site_value AUTONOMICS_PROD_CONTEXT)
+LOCAL_CONTEXT=$(site_value AUTONOMICS_LOCAL_CONTEXT)
 # Production mode comes from the context; an optional second argument must agree with it (checked before the lock).
-if [[ -n ${1:-} ]] && { [[ ${1} == production && -n ${2:-} && ${2} != prod ]] || [[ ${1} != production && ${2:-} == prod ]]; }; then
-	echo "refusing: kube context '${1}' and argument '${2}' disagree about production (production takes 'prod' or nothing)." >&2
+if [[ -n ${1:-} ]] && { [[ ${1} == "${PROD_CONTEXT}" && -n ${2:-} && ${2} != prod ]] || [[ ${1} != "${PROD_CONTEXT}" && ${2:-} == prod ]]; }; then
+	echo "refusing: kube context '${1}' and argument '${2}' disagree about production (${PROD_CONTEXT} takes 'prod' or nothing)." >&2
 	exit 2
 fi
 # Shared-resource queue (docs/infra/RESOURCE-LOCKS.md): production and the local cluster take one user at a time.
-[[ ${1:-} == production && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
-[[ ${1:-} == rancher-desktop && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
+[[ ${1:-} == "${PROD_CONTEXT}" && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
+[[ ${1:-} == "${LOCAL_CONTEXT}" && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
 
 KUBE_CONTEXT="${1:?usage: deploy.sh <kube-context> [prod]}"
 PROFILE_PREFIX=""
-if [ "${KUBE_CONTEXT}" = "production" ]; then
+# The local e2e gate (AUTONOMICS_E2E_LOCAL) is set by the `local` profile, only for the configured local context.
+VERIFY_PROFILE="verify"
+if [ "${KUBE_CONTEXT}" = "${PROD_CONTEXT}" ]; then
 	PROFILE_PREFIX="prod,"
+	VERIFY_PROFILE="prod,verify"
+elif [ "${KUBE_CONTEXT}" = "${LOCAL_CONTEXT}" ]; then
+	VERIFY_PROFILE="verify,local"
 fi
 
 cd "$(dirname "$0")/../.."
@@ -36,7 +44,7 @@ trap 'rm -f "$_BUILD_APP" "$_BUILD_E2E" "$_BUILD_MOCK" "$_BUILD_JSON" "$_BUILD_J
 echo "🔨 Building the app image for [${KUBE_CONTEXT}]..."
 skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p "${PROFILE_PREFIX}autonomics" -q > "$_BUILD_APP"
 echo "🔨 Building the end-to-end test image..."
-skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p "${PROFILE_PREFIX}verify" -q > "$_BUILD_E2E"
+skaffold --kube-context="${KUBE_CONTEXT}" build --cache-artifacts=false -p "${VERIFY_PROFILE}" -q > "$_BUILD_E2E"
 jq -s '.[0].builds += .[1].builds | .[0]' "$_BUILD_APP" "$_BUILD_E2E" > "$_BUILD_JSON"
 # MockGarmin exists on the local cluster only (the stand-in the local app and CronJobs call): never built for prod.
 if [ -z "$PROFILE_PREFIX" ]; then
@@ -63,7 +71,7 @@ fi
 echo "🔬 Running end-to-end tests in-cluster..."
 kubectl --context="${KUBE_CONTEXT}" -n autonomics delete job autonomics-e2e --ignore-not-found
 kubectl config view --minify --flatten --context="${KUBE_CONTEXT}" > "$_KUBECONFIG"
-KUBECONFIG="$_KUBECONFIG" skaffold verify -p "${PROFILE_PREFIX}verify" -a "$_BUILD_JSON"
+KUBECONFIG="$_KUBECONFIG" skaffold verify -p "${VERIFY_PROFILE}" -a "$_BUILD_JSON"
 
 if [ -z "$PROFILE_PREFIX" ]; then
 	echo "🔁 Proving the CronJob-triggered sync against MockGarmin..."

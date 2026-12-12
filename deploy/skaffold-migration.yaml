@@ -23,12 +23,8 @@ deploy:
     defaultNamespace: autonomics
 profiles:
   - name: prod
-    activation:
-      - kubeContext: production
     build:
       platforms: ["linux/amd64"]
       local:
         useBuildkit: true
         push: true
-    deploy:
-      kubeContext: production

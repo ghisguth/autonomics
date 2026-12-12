@@ -6,8 +6,12 @@ CLIENT := src/Autonomics/ClientApp
 SLN    := Autonomics.slnx
 
 LOCK      := bash tools/resource-lock.sh
-CTX_LOCAL := rancher-desktop
-CTX_PROD  := production
+# The registry, the production hosts and both kube contexts are this site's settings (docs/infra/DEPLOY.md).
+include deploy/site.env
+CTX_LOCAL := $(AUTONOMICS_LOCAL_CONTEXT)
+CTX_PROD  := $(AUTONOMICS_PROD_CONTEXT)
+$(if $(CTX_LOCAL),,$(error AUTONOMICS_LOCAL_CONTEXT is empty or missing in deploy/site.env))
+$(if $(CTX_PROD),,$(error AUTONOMICS_PROD_CONTEXT is empty or missing in deploy/site.env))
 
 # Data targets: TARGET=local (default, Rancher Desktop Postgres on localhost:5440) or TARGET=prod (through the
 # port-forward on localhost:5441, see `make prod-pf-check`).
@@ -273,7 +277,7 @@ infra-check: ## Check the shared infrastructure LetUsCook installs on Rancher De
 	@kubectl --context=$(CTX_LOCAL) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing (telemetry export will fail quietly): make initialize-observability in ../LetUsCook."; }
 	@echo "✅ $(CTX_LOCAL) shared infrastructure present."
 
-infra-check-prod: ## Check the shared infrastructure on prodserver.Home (Traefik, registry, observability)
+infra-check-prod: ## Check the shared infrastructure in production (Traefik, registry, observability)
 	@kubectl --context=$(CTX_PROD) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_PROD) is not reachable."; exit 1; }
 	@kubectl --context=$(CTX_PROD) get namespace registry >/dev/null 2>&1 || { echo "❌ registry namespace missing: make initialize-registry in ../LetUsCook."; exit 1; }
 	@kubectl --context=$(CTX_PROD) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing: make initialize-observability-prod in ../LetUsCook."; }
@@ -286,7 +290,7 @@ deploy-dev-cert: ## Export the .NET dev certificate into the local autonomics na
 	kubectl --context=$(CTX_LOCAL) -n autonomics create secret tls tls --cert="$$_TMP/tls.crt" --key="$$_TMP/tls.key" --dry-run=client -o yaml | kubectl --context=$(CTX_LOCAL) apply -f - >/dev/null; \
 	echo "✅ TLS secret 'tls' deployed to autonomics on $(CTX_LOCAL)."
 
-prod-tls-copy: ## Copy the shared TLS secret from default into autonomics on prodserver.Home
+prod-tls-copy: ## Copy the shared TLS secret from default into autonomics in production
 	@kubectl --context=$(CTX_PROD) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(CTX_PROD) apply -f - >/dev/null
 	@kubectl --context=$(CTX_PROD) -n default get secret tls -o json \
 		| jq 'del(.metadata.namespace, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations)' \
@@ -297,7 +301,7 @@ initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage; 
 	@$(LOCK) local-cluster run $@ skaffold run --profile storage --kube-context=$(CTX_LOCAL)
 
 initialize-storage-prod: ## Deploy the production volume, Postgres and the nightly backup CronJob
-	@$(LOCK) prod run $@ bash -c 'skaffold run --profile storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
+	@$(LOCK) prod run $@ bash -c 'skaffold run --profile prod,storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
 
 initialize-rancher: infra-check deploy-dev-cert initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
 	@echo "✅ Autonomics is up: https://localhost/autonomics/"
@@ -308,13 +312,13 @@ initialize-prod: infra-check-prod initialize-storage-prod prod-tls-copy api-toke
 migrate: ## Run the dbmate migration Jobs on Rancher Desktop
 	@bash deploy/scripts/migrate.sh $(CTX_LOCAL)
 
-migrate-prod: ## Run the dbmate migration Jobs on prodserver.Home
+migrate-prod: ## Run the dbmate migration Jobs in production
 	@bash deploy/scripts/migrate.sh $(CTX_PROD)
 
 deploy: ## Build, test, migrate, deploy and verify (e2e) on Rancher Desktop
 	@bash deploy/scripts/deploy.sh $(CTX_LOCAL)
 
-deploy-prod: ## The same pipeline on prodserver.Home; refuses unless make check-batch passed at HEAD
+deploy-prod: ## The same pipeline in production; refuses unless make check-batch passed at HEAD
 ##  WHY='reason'  (deploy without the marker; the reason is printed)
 	@$(PYTHON) tools/check.py deploy-gate $(if $(WHY),--why '$(WHY)')
 	@bash deploy/scripts/deploy.sh $(CTX_PROD) prod
@@ -331,7 +335,7 @@ sync-run: ## Trigger the day sync CronJob once on Rancher Desktop and show its l
 	@kubectl --context=$(CTX_LOCAL) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
 	@kubectl --context=$(CTX_LOCAL) -n autonomics logs job/sync-run-manual
 
-sync-run-prod: ## Trigger the day sync CronJob once on prodserver.Home and show its log
+sync-run-prod: ## Trigger the day sync CronJob once in production and show its log
 	@kubectl --context=$(CTX_PROD) -n autonomics delete job sync-run-manual --ignore-not-found >/dev/null
 	@kubectl --context=$(CTX_PROD) -n autonomics create job sync-run-manual --from=cronjob/garmin-sync-day
 	@kubectl --context=$(CTX_PROD) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
@@ -347,7 +351,7 @@ db-backup: ## Run the production backup CronJob now and print its log
 
 RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"DirectoryOrCreate"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
 TARGET_DB ?= autonomics-restore-check
-db-restore: ## List production dumps, or restore DUMP (on prodserver) or FROM (a local copy) into TARGET_DB (scratch by default)
+db-restore: ## List production dumps, or restore DUMP (in production) or FROM (a local copy) into TARGET_DB (scratch by default)
 ##  DUMP=autonomics-20261209-030000.dump  or  FROM=<dir>/<STAMP>/<file>.dump (needs its SHA256SUMS)
 ##  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
 	@DUMP='$(DUMP)' FROM='$(FROM)' TARGET_DB='$(TARGET_DB)' ALLOW_LIVE_RESTORE='$(or $(ALLOW_LIVE_RESTORE),0)' RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)' bash deploy/scripts/db-restore.sh $(CTX_PROD)

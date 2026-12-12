@@ -15,12 +15,8 @@ deploy:
 
 profiles:
   - name: prod
-    activation:
-      - kubeContext: production
     manifests:
       rawYaml:
         - manifests/storage/namespace.yaml
         - manifests/storage/postgres-pv.yaml
         - manifests/storage/postgres-pvc.yaml
-    deploy:
-      kubeContext: production

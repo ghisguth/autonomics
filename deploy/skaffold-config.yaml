@@ -9,8 +9,5 @@ manifests:
 deploy:
   kubectl: {}
 profiles:
+  # Empty on purpose: `-p prod,config` stays valid next to the other configs.
   - name: prod
-    activation:
-      - kubeContext: production
-    deploy:
-      kubeContext: production

@@ -164,7 +164,7 @@ class OverridesTest(unittest.TestCase):
         setting = {p["name"] for p in config["profiles"] if gate in json.dumps(p.get("patches", []))}
         self.assertEqual({"local"}, setting)
         local = next(p for p in config["profiles"] if p["name"] == "local")
-        self.assertEqual([{"kubeContext": "rancher-desktop"}], local["activation"])
+        self.assertNotIn("activation", local, "nothing turns the gate on by context: the scripts pass `verify,local`")
         self.assertEqual([{"op": "add", "path": "/verify/0/container/env/-", "value": {"name": gate, "value": "1"}}],
                          local["patches"])
 
@@ -209,7 +209,6 @@ class LocalMockGarminTests(unittest.TestCase):
         for path in ("/build/artifacts", "/manifests/rawYaml"):
             self.assertEqual("replace", patches[path]["op"], path)
             self.assertEqual([], patches[path]["value"], path)
-        self.assertEqual("production", self._prod(config)["activation"][0]["kubeContext"])
 
     def test_root_config_routes_the_mock_profile(self):
         profile = next(p for p in self._config("../skaffold.yaml")["profiles"] if p["name"] == "mock-garmin")
@@ -367,7 +366,7 @@ class SyncE2EScriptTests(unittest.TestCase):
                                    r'"\$\{KUBE_CONTEXT\}"\nfi\n', name)
 
     def test_refuses_production_and_a_missing_context_before_any_call(self):
-        for args in (("production",), ()):
+        for args in ((read_site(SITE_ENV)["AUTONOMICS_PROD_CONTEXT"],), ()):
             result = self._run(*args)
             self.assertEqual(2, result.returncode, args)
             self.assertEqual([], self._calls(), args)
@@ -1014,10 +1013,68 @@ class SiteSettingsTests(unittest.TestCase):
             self.assertNotEqual(site[key], example[key], key)
 
 
+class SiteProfileTests(unittest.TestCase):
+    """The profiles are chosen by the scripts and the Makefile, never by the kube context."""
+
+    def test_no_skaffold_profile_activates_by_context(self):
+        configs = glob.glob(os.path.join(ROOT, "deploy", "skaffold-*.yaml")) + [os.path.join(ROOT, "skaffold.yaml")]
+        for path in sorted(configs):
+            with open(path, encoding="utf-8") as handle:
+                config = yaml.safe_load(handle)
+            for profile in config.get("profiles", []):
+                name = f"{os.path.basename(path)} {profile['name']}"
+                self.assertNotIn("activation", profile, name)
+                self.assertNotIn("kubeContext", profile.get("deploy") or {}, name)
+            if os.path.basename(path) != "skaffold.yaml":
+                self.assertIn("prod", [p["name"] for p in config["profiles"]], path)
+
+
+class SiteMakefileTests(unittest.TestCase):
+    """The Makefile takes both kube contexts from deploy/site.env and runs nothing under `make -n`."""
+
+    TARGETS = ("deploy", "deploy-prod", "migrate-prod", "initialize-storage-prod", "db-backup")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        os.makedirs(os.path.join(self.tmp.name, "deploy"))
+        shutil.copy(os.path.join(ROOT, "Makefile"), self.tmp.name)
+
+    def _site(self, prod="test-prod", local="test-local"):
+        with open(os.path.join(self.tmp.name, "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write(f"AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT={prod}\n"
+                         f"AUTONOMICS_LOCAL_CONTEXT={local}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+
+    def _make(self, *targets):
+        return subprocess.run(["make", "-n", *targets], cwd=self.tmp.name, capture_output=True, text=True, check=False)
+
+    def test_make_dry_run_takes_contexts_from_the_site(self):
+        self._site()
+        result = self._make(*self.TARGETS)
+        self.assertEqual(0, result.returncode, result.stderr)
+        out = result.stdout
+        self.assertIn("deploy/scripts/deploy.sh test-local\n", out)
+        self.assertIn("deploy/scripts/deploy.sh test-prod prod\n", out)
+        self.assertIn("deploy/scripts/migrate.sh test-prod\n", out)
+        self.assertIn("--profile prod,storage-volume --kube-context=test-prod", out)
+        self.assertIn("--profile prod,storage --kube-context=test-prod", out)
+        self.assertIn("backup-guard.sh test-prod", out)
+        self.assertNotIn("--profile storage-volume", out, "the volume profile is always chosen together with prod")
+
+    def test_an_empty_context_stops_make_before_any_recipe(self):
+        for key, args in (("AUTONOMICS_PROD_CONTEXT", {"prod": ""}), ("AUTONOMICS_LOCAL_CONTEXT", {"local": ""})):
+            with self.subTest(key=key):
+                self._site(**args)
+                result = self._make("deploy")
+                self.assertEqual(2, result.returncode, result.stdout)
+                self.assertIn(key, result.stderr)
+                self.assertEqual("", result.stdout)
+
+
 class ProdModeFromContextTests(unittest.TestCase):
     """deploy.sh and e2e.sh derive production from the kube context and refuse a disagreeing second argument."""
 
-    PROD, LOCAL, REGISTRY = "production", "rancher-desktop", "registry.test"
+    PROD, LOCAL, REGISTRY = "test-prod", "test-local", "registry.test"
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1034,13 +1091,15 @@ class ProdModeFromContextTests(unittest.TestCase):
             handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
                          f"AUTONOMICS_LOCAL_CONTEXT={self.LOCAL}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
         self.scripts = scripts
-        # Every external command only logs; skaffold then fails, so a run stops at its first build.
+        # Every external command only logs; skaffold fails on the first call that names the verify profile, so a run
+        # builds the app image and stops at the end-to-end image.
         for name in ("skaffold", "kubectl", "jq", "dotnet", "mktemp", "git"):
             path = os.path.join(self.bin, name)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n')
                 if name == "skaffold":
-                    handle.write(f'echo "repo ${{SKAFFOLD_DEFAULT_REPO-unset}}" >> "{self.calls}"\nexit 7\n')
+                    handle.write(f'echo "repo ${{SKAFFOLD_DEFAULT_REPO-unset}}" >> "{self.calls}"\n'
+                                 'case "$*" in *verify*) exit 7;; esac\n')
                 if name == "mktemp":
                     handle.write(f'echo "{self.tmp.name}/tmpfile"\n')
                 if name == "git":
@@ -1082,6 +1141,30 @@ class ProdModeFromContextTests(unittest.TestCase):
         self.assertIn("deploy/scripts/deploy.sh $(CTX_PROD) prod\n", makefile)
         self.assertIn("deploy/scripts/e2e.sh $(CTX_LOCAL)\n", makefile)
         self.assertIn("deploy/scripts/e2e.sh $(CTX_PROD) prod\n", makefile)
+
+    def _verify_profiles(self, script, context):
+        """The `-p` values of the skaffold build and verify calls for the verify config."""
+        if os.path.exists(self.calls):
+            os.remove(self.calls)
+        _, calls = self._run(script, context)
+        return [m.group(1) for call in calls for m in [re.search(r" -p (\S*verify\S*)", call)] if m]
+
+    def test_only_the_configured_local_context_sets_the_local_e2e_gate(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                self.assertEqual(["verify,local"], self._verify_profiles(script, self.LOCAL))
+                self.assertEqual(["prod,verify"], self._verify_profiles(script, self.PROD))
+                self.assertEqual(["verify"], self._verify_profiles(script, "other-context"))
+
+    def test_the_guard_follows_the_configured_prod_context(self):
+        # The literal names of the real site must mean nothing here: only the fake site file decides.
+        real = read_site(SITE_ENV)["AUTONOMICS_PROD_CONTEXT"]
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, real, "prod")
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn(self.PROD, result.stderr)
+                self.assertEqual([], calls)
 
     def test_the_guard_runs_before_the_lock_lines(self):
         for script in ("deploy.sh", "e2e.sh"):
