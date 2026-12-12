@@ -190,6 +190,7 @@ const statusResponse: Descriptor<StatusResponse> = {
 	database: "DependencyStatus",
 	blobDatabase: "DependencyStatus",
 	timeZone: "string",
+	nextScheduledSyncAt: "string",
 };
 
 const garminAuthStatusResponse: Descriptor<GarminAuthStatusResponse> = {

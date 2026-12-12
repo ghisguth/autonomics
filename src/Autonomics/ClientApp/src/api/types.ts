@@ -50,6 +50,7 @@ export interface StatusResponse {
 	database: DependencyStatus;
 	blobDatabase: DependencyStatus;
 	timeZone: string;
+	nextScheduledSyncAt: string;
 }
 
 export interface GarminAuthStatusResponse {

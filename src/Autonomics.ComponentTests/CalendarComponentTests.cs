@@ -37,7 +37,9 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		inBerlin.StatusCode.ShouldBe(HttpStatusCode.OK);
 		(await ReadAsync(inBerlin))["date"]!.GetValue<string>().ShouldBe("2026-12-10");
 		(await ReadAsync(inLosAngeles))["date"]!.GetValue<string>().ShouldBe("2026-12-09");
-		(await ReadAsync(status))["timeZone"]!.GetValue<string>().ShouldBe("Europe/Berlin");
+		var statusBody = await ReadAsync(status);
+		statusBody["timeZone"]!.GetValue<string>().ShouldBe("Europe/Berlin");
+		statusBody["nextScheduledSyncAt"]!.GetValue<string>().ShouldBe("2026-12-10T04:30:00+00:00");
 	}
 
 	[Fact]

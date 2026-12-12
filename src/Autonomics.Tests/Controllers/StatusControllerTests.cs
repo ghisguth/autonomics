@@ -42,5 +42,6 @@ public sealed class StatusControllerTests
 		body.Version.ShouldNotBeNullOrWhiteSpace();
 		body.Commit.ShouldBe(AppVersion.Commit);
 		body.TimeZone.ShouldBe("Europe/Berlin");
+		body.NextScheduledSyncAt.ShouldBe(new DateTimeOffset(2026, 12, 8, 14, 0, 0, TimeSpan.Zero));
 	}
 }

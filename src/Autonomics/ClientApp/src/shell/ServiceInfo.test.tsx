@@ -17,6 +17,7 @@ function status(commit: string | null): StatusResponse {
 		database: "reachable",
 		blobDatabase: "reachable",
 		timeZone: "America/Los_Angeles",
+		nextScheduledSyncAt: "2026-11-18T23:00:00.000Z",
 	};
 }
 

@@ -16,6 +16,7 @@ const status: StatusResponse = {
 	database: "reachable",
 	blobDatabase: "notConfigured",
 	timeZone: "Europe/Berlin",
+	nextScheduledSyncAt: "2026-11-18T23:00:00.000Z",
 };
 
 function Child() {

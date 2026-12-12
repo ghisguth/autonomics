@@ -42,16 +42,18 @@ public sealed class StatusController : ControllerBase
 	{
 		var database = await _probe.MainAsync(cancellationToken).ConfigureAwait(false);
 		var blobDatabase = await _probe.BlobsAsync(cancellationToken).ConfigureAwait(false);
+		var now = _timeProvider.GetUtcNow();
 		return Ok(new StatusResponse
 		{
 			Application = "Autonomics",
 			Version = AppVersion.Current,
 			Commit = AppVersion.Commit,
 			Environment = _environment.EnvironmentName,
-			ServerTimeUtc = _timeProvider.GetUtcNow(),
+			ServerTimeUtc = now,
 			Database = database,
 			BlobDatabase = blobDatabase,
 			TimeZone = _calendar.ZoneId,
+			NextScheduledSyncAt = SyncSchedule.NextAfter(now, _calendar.Zone),
 		});
 	}
 }

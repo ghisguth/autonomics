@@ -250,7 +250,8 @@
       "serverTimeUtc": "string",
       "database": "DependencyStatus",
       "blobDatabase": "DependencyStatus",
-      "timeZone": "string"
+      "timeZone": "string",
+      "nextScheduledSyncAt": "string"
     },
     "StrengthCellDto": {
       "activityId": "number",
