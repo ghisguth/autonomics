@@ -4223,7 +4223,7 @@ tasks:
     and the sessions stay visible'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-021; verified by the architect
     against the code. StrengthRoutineView.tsx:181 row headers are sticky left-0 with whitespace-nowrap; real names of
@@ -4231,6 +4231,8 @@ tasks:
     Do: cap the Exercise column width on narrow screens and let names wrap (header :165 and rows :181). The visual fixtures
     use short names: add one long name so the baseline shows it.'
   batch: B008
+  startedAt: 2026-12-12T13:36-08:00
+  brief: docs/features/briefs/M6.2.md
 - id: M6.3
   milestone: M6
   title: 'Cross-site requests cannot write: non-GET /api routes refuse a foreign Origin, and sync and reprocess require
