@@ -3588,7 +3588,7 @@ tasks:
     per exercise'
   tier: T1
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: External review 2026-12-11, checked by the architect. M4.26 added setsPerWeek, workMinutesPerWeek and cell sets/reps
     to the Strength API and page; MarkdownReport.cs still prints weight only, so the export the user pastes into AI chats
@@ -3596,6 +3596,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T11:52-08:00
   brief: docs/features/briefs/M4.31.md
+  doneAt: 2026-12-12T13:40-08:00
+  report: docs/features/reports/M4.31.md
+  commits: [33c24951]
+  falsifierGoSha: 33c24951
 - id: M5.9
   milestone: M5
   title: 'SPA takes the time zone from /api/status: today, the default range and the wall clock in the configured zone'
