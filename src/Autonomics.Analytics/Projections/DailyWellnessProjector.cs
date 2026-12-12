@@ -13,7 +13,7 @@ namespace Autonomics.Analytics.Projections;
 public static class DailyWellnessProjector
 {
 	/// <summary>The projector version stored in <c>daily_wellness.projector_version</c>.</summary>
-	public const int Version = 2;
+	public const int Version = 3;
 
 	private const decimal MinutesPerHour = 60m;
 	private const decimal MaxNumeric41 = 1000m;
@@ -101,8 +101,8 @@ public static class DailyWellnessProjector
 			SleepS = JsonPath.Integer(JsonPath.Find(sleep, "dailySleepDTO", "sleepTimeSeconds")),
 			SleepDeepPercent = JsonPath.Integer(JsonPath.Find(sleep, [.. SleepScores, "deepPercentage", "value"])),
 			SleepRemPercent = JsonPath.Integer(JsonPath.Find(sleep, [.. SleepScores, "remPercentage", "value"])),
-			SleepStressAvg = JsonPath.Number(JsonPath.Find(sleep, "dailySleepDTO", "avgSleepStress")),
-			StressAvg = JsonPath.Integer(JsonPath.Find(Root("stress"), "avgStressLevel")),
+			SleepStressAvg = JsonPath.Number(JsonPath.Find(sleep, "dailySleepDTO", "avgSleepStress")) is >= 0 and var sleepStress ? sleepStress : null,
+			StressAvg = JsonPath.Integer(JsonPath.Find(Root("stress"), "avgStressLevel")) is >= 0 and var stress ? stress : null,
 			BodyBatteryCharged = JsonPath.Integer(JsonPath.Find(bodyBattery, JsonPath.First, "charged")),
 			BodyBatteryDrained = JsonPath.Integer(JsonPath.Find(bodyBattery, JsonPath.First, "drained")),
 			Vo2Max = OneDecimal(vo2),

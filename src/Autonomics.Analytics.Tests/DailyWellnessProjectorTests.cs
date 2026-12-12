@@ -450,6 +450,25 @@ public sealed class DailyWellnessProjectorTests
 		row.TrainingStatus.ShouldBeNull();
 	}
 
+	[Theory]
+	[InlineData("-1", null)]
+	[InlineData("-2", null)]
+	[InlineData("-0.5", null)]
+	[InlineData("0", 0)]
+	[InlineData("31", 31)]
+	public void ProjectShouldTurnGarminNegativeStressSentinelsIntoNull(string value, int? expected)
+	{
+		// Arrange
+		var day = Raw(("stress", $$"""{"avgStressLevel":{{value}}}"""), ("sleep", $$$"""{"dailySleepDTO":{"avgSleepStress":{{{value}}}}}"""));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.StressAvg.ShouldBe(expected);
+		row.SleepStressAvg.ShouldBe(expected is null ? null : (decimal)expected);
+	}
+
 	[Fact]
 	public void ProjectShouldNameItsSourceEndpointsSortedAndIgnoreOtherEndpoints()
 	{
@@ -476,8 +495,8 @@ public sealed class DailyWellnessProjectorTests
 
 		// Assert
 		row.SourceEndpoints.ShouldBeEmpty();
-		row.ProjectorVersion.ShouldBe(2);
-		DailyWellnessProjector.Version.ShouldBe(2);
+		row.ProjectorVersion.ShouldBe(3);
+		DailyWellnessProjector.Version.ShouldBe(3);
 		DailyWellnessProjector.Endpoints.Count.ShouldBe(14);
 	}
 
