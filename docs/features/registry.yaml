@@ -4038,3 +4038,15 @@ tasks:
   status: ready
   depends_on: []
   batch: B007
+- id: M4.36
+  milestone: M4
+  title: 'POC parity: the per-activity reason goes stale once GET /api/activities exists'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: [M4.14]
+  notes: 'Follow-up named by the M4.14 brief (lines 67-68). tools/poc_parity.py OTHER_REASON says per-activity detail
+    has no read route; after M4.14 lands that is false. Do: update or drop the reason and, where the route now covers
+    it, compare instead of skipping; regenerate the tool''s golden output in the same commit (tools keep stdout bytes
+    as a contract, so the golden change is the reviewed diff). Touch: tools/poc_parity.py, its golden file and tests under
+    tools/tests/.'
