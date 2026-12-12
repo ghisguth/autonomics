@@ -3385,7 +3385,7 @@ tasks:
     defaults'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: autonomics.example as image registry
@@ -3402,6 +3402,8 @@ tasks:
     find it, as check.py does for resources/redact.json (this tree''s, else the main worktree''s). tools/tests/test_manifests.py
     asserts production and rancher-desktop directly (M3.11): those tests read the site settings too.'
   batch: B006
+  startedAt: 2026-12-11T23:53-08:00
+  brief: docs/features/briefs/M5.4.md
 - id: M5.5
   milestone: M5
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
