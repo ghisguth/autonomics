@@ -4611,3 +4611,16 @@ tasks:
     not rebuild history older than the backups without that folder. Do: POST /api/sync/garmin (or a make target) with
     an explicit from date that walks daily endpoints and activity pages backwards with the existing pacing and cool-downs,
     writing raw rows like a sync. Backlog: Garmin request volume and rate limits need care; the owner has the archive.'
+- id: M5.25
+  milestone: M5
+  title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-007.3; verified by the
+    architect against the code. MockGarmin answers every day with the same sample (only the date rewritten), so the demo
+    is 60 identical days with SD 0, one run and one strength session. Do: a deterministic per-date variation (HRV, sleep
+    and readiness within a range, a few red days) and a handful of synthetic runs and strength sessions across the window.
+    Careful: sync-e2e.sh and the component tests read fixed sample values, so the variation must be opt-in or the tests
+    updated.'
