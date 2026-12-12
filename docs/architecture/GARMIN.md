@@ -193,8 +193,8 @@ request is sent.
 
 What the client returns for a call: `Fetched` (the body bytes decoded as UTF-8, a leading BOM dropped, never
 re-serialized; `{}` and `[]` included), `NoData` (a 204, a blank body or `null`; a 404 on the FIT download) or
-`Failed` with a kind (`RateLimited`, `Blocked`, `Unauthorized`, `Rejected`, `ServerError`, `Transport`, `Unexpected`,
-`PrivacyProtected`). A `summary` or `stats_and_body` answer with `"privacyProtected": true` is `PrivacyProtected`, so a
+`Failed` with a kind (`RateLimited`, `Blocked`, `Outage`, `Unauthorized`, `Rejected`, `ServerError`, `Transport`,
+`Unexpected`, `PrivacyProtected`). A `summary` or `stats_and_body` answer with `"privacyProtected": true` is `PrivacyProtected`, so a
 masked day never overwrites a good one. The activity list must be an array of objects with an integer `activityId`, and
 a download must start with the zip signature, otherwise `Unexpected`; `gear` without a `profileId` is `Unexpected`
 without a request.
@@ -249,8 +249,11 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 - **Pacing**: requests are sequential, `Sync:RequestDelay` (default 1 s) apart, the opening profile call included: a
   full run is about 155 requests (about 3 minutes), a short one about 50. There are no quiet hours in code: the
   CronJob schedule leaves 23:00-05:00 empty, and a manual trigger is the user's call.
-- **Stop and status**: a `429`, a Cloudflare block or an unrecoverable `401` (the session reports it stopped) ends the
-  run at once with no further request: `failed`, `error = "<Failure> at <step>"`. A Connect `401` gets one forced
+- **Stop and status**: a `429`, a Cloudflare block, an `Outage` or an unrecoverable `401` (the session reports it
+  stopped) ends the run at once with no further request: `failed`, `error = "<Failure> at <step>"`. An `Outage` is
+  an HTML error page on a `5xx` without a `cf-mitigated` header (Garmin is down, not blocking: a `4xx` page or any
+  `cf-mitigated` answer stays `Blocked`, a JSON `5xx` stays `ServerError`); it is not the outage stop below, which
+  counts repeated calls and has no cool-down. A Connect `401` gets one forced
   refresh per run (`IGarminSession.RefreshRejectedAsync`, the social profile call included); a second `401` stops the
   run with the status unchanged. An **outage stop**: after `Sync:MaxConsecutiveOutages` (default 5, at least 1; a lower
   value stops the app at start) calls in a row that fail with `ServerError` or `Transport`, the run ends at once with no
@@ -266,13 +269,14 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   never counts as a success, so it gets the same window and the activities resume at the oldest unstored one). The
   step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>` or
   `profile <kind>`. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
-- **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit or a block records `skipped`
-  (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A token
+- **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit, a block or an `Outage` records
+  `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A token
   refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
   `RateLimited` or `Blocked` ends `failed` with `error = "<RateLimited|Blocked> at refresh"`, and so does a run whose
   forced refresh after a `401` on the opening social-profile call or during the run (a daily, profile, activity or
   download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their exact
-  names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down.
+  names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. The auth path
+  does not tell an outage from a block: a refresh answered with an HTML `503` still reads `Blocked at refresh`.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
