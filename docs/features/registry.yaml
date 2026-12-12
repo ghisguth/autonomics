@@ -2807,6 +2807,7 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T11:27-08:00
   brief: docs/features/briefs/M4.17.md
+  rejections: {tests: 1}
 - id: M4.18
   milestone: M4
   title: end-task refuses when the falsifier file has more NO-GO rounds than the task's recorded rejections
