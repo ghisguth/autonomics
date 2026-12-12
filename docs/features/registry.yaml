@@ -4845,3 +4845,14 @@ tasks:
     (cae4abc task(M6.1): added, d5cb7ea task(M3.33): added), while batch-add (around :2127-2131) writes "## Added <date>"
     to docs/features/batches/<B>.md. B008.md lists the 13 opening rows plus M5.18; M6.1-M6.6, M5.19 and M3.33 are missing.
     For arg-process.'
+- id: M6.29
+  milestone: M6
+  title: ARCHITECTURE.md project table names ApiTokenMiddleware but not SameOriginMiddleware and its SameOrigin:AllowedOrigins
+    setting
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'B008 review. 46cfd49 (M6.3) added SameOriginMiddleware after ApiTokenMiddleware in Program.cs and SameOrigin:AllowedOrigins
+    in appsettings.Development.json; API.md:12-22 documents it, docs/architecture/ARCHITECTURE.md:38 (src/Autonomics composition
+    root) still lists only ApiTokenMiddleware. Do: name both middlewares in that row. Touch: docs/architecture/ARCHITECTURE.md.'
