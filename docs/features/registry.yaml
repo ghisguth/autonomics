@@ -3801,13 +3801,15 @@ tasks:
   title: 'Falsifier mutation step denied by the permission system: two empty NO-GO rounds on M2.25 before a real experiment'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B005 review. docs/features/runs/M2.25/falsifier.md Round 1 (36f4d373) and Round 2 (f9d8065e): the permission
     system denied Edit/git restore in /private/tmp/autonomics/Autonomics/worktrees/falsify-M2.25, so CODE stayed NO-GO
     (class tests) with no defect found; Round 3 ran the nine mutations. M2.25 wall clock 1.9 h against 0.2-0.5 h for every
     other task. For /arg-process (user decides the permission rules): let the falsifier edit and restore files inside
-    its own worktrees/falsify-<ID>, or name the fallback when it cannot.'
+    its own worktrees/falsify-<ID>, or name the fallback when it cannot. [2026-12-12 cancelled] settled by arg-process
+    as permission rules and a skill rule (DECISIONS.md 38): 49d8cd5 workflow, 9aca378 docs; the falsifier edits and restores
+    in worktrees/falsify-<ID> by four named git -C commands, BLOCKED when denied'
   batch: B007
 - id: M5.11
   milestone: M5
