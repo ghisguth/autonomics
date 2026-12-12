@@ -4261,7 +4261,9 @@ tasks:
     No Origin or antiforgery check exists in src/Autonomics. Do: one middleware for non-GET /api/** except /api/internal/**
     (token-protected): 403 when Origin is present and its host differs from the request host (X-Forwarded-Host behind
     Traefik); require application/json on /api/reprocess and /api/sync/garmin (the SPA already sends it). A component
-    test per route; the e2e suite must stay green (same-origin SPA requests carry a matching Origin).'
+    test per route; the e2e suite must stay green (same-origin SPA requests carry a matching Origin). [2026-12-12 relane]
+    lane/M6.3 kept as lane-old/M6.3-1; make land fast-forward aborted: arg-process committed 98f4ace on main during the
+    land; the rebased lane then carried main workflow commits and a stale stamp (orchestrator)'
   batch: B008
   startedAt: 2026-12-12T13:41-08:00
   brief: docs/features/briefs/M6.3.md
