@@ -1,10 +1,12 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, X, XCircle, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
-import { formatAge, formatInstant, formatShortAge } from "../format/time";
+import { formatAge, formatDurationCompact, formatInstant, formatLocalDay, formatShortAge } from "../format/time";
+import { describeSyncError } from "./syncError";
 import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
 interface StatusLook {
@@ -34,10 +36,12 @@ interface StatusBarViewProps {
 	timeZone: string;
 }
 
+const pillClass = "inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap max-sm:pl-2";
+
 /** The icon and the full text; below `sm` the text is screen-reader only and `short` (a narrow age) shows instead. */
-function Pill({ icon: Icon, tone, text, short, title }: { icon: LucideIcon; tone: string; text: string; short?: string; title?: string }) {
+function PillContent({ icon: Icon, text, short }: { icon: LucideIcon; text: string; short?: string }) {
 	return (
-		<span className={`inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap max-sm:pl-2 ${tone}`} title={title}>
+		<>
 			<Icon className="h-4 w-4 shrink-0" aria-hidden />
 			<span className="sr-only sm:not-sr-only">{text}</span>
 			{short !== undefined && (
@@ -45,7 +49,71 @@ function Pill({ icon: Icon, tone, text, short, title }: { icon: LucideIcon; tone
 					{short}
 				</span>
 			)}
+		</>
+	);
+}
+
+function Pill({ icon, tone, text, short, title }: { icon: LucideIcon; tone: string; text: string; short?: string; title?: string }) {
+	return (
+		<span className={`${pillClass} ${tone}`} title={title}>
+			<PillContent icon={icon} text={text} short={short} />
 		</span>
+	);
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+	return (
+		<div className="flex flex-col gap-0.5">
+			<dt className="text-muted text-xs">{label}</dt>
+			<dd className="text-sm">{children}</dd>
+		</div>
+	);
+}
+
+function formatWindow(run: SyncRunDto): string {
+	return run.windowFrom && run.windowTo ? `${formatLocalDay(run.windowFrom)} – ${formatLocalDay(run.windowTo)}` : "—";
+}
+
+/** The newest run in full: what it did, what failed, where the next one resumes and whether Garmin calls are paused. */
+function SyncDetails({ run, now, timeZone }: { run: SyncRunDto; now: Date; timeZone: string }) {
+	const sentence = describeSyncError(run);
+	const running = run.status === "running";
+	const seconds = run.finishedAt ? Math.round((new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()) / 1000) : null;
+	const pausedUntil = run.coolDownUntil ? `Garmin calls paused until ${formatInstant(run.coolDownUntil, timeZone)}${new Date(run.coolDownUntil) > now ? "" : " (over)"}` : null;
+	return (
+		<dl className="flex flex-col gap-3">
+			<Row label="Status">
+				{looks[run.status].text.replace(", started", "")} · {run.trigger}
+			</Row>
+			<Row label="Started">{formatInstant(run.startedAt, timeZone)}</Row>
+			{!running && <Row label="Finished">{run.finishedAt ? `${formatInstant(run.finishedAt, timeZone)}${seconds === null ? "" : ` (${formatDurationCompact(seconds)})`}` : "—"}</Row>}
+			<Row label="Window">{formatWindow(run)}</Row>
+			{!running && (
+				<Row label="Stored">
+					{run.dailyUpserts} daily {run.dailyUpserts === 1 ? "payload" : "payloads"}, {run.activitiesAdded} {run.activitiesAdded === 1 ? "activity" : "activities"} added
+				</Row>
+			)}
+			{!running && run.error && (
+				<Row label="Error">
+					{sentence && <p>{sentence}</p>}
+					<p className="text-muted mt-1 font-mono text-xs break-words">{run.error}</p>
+				</Row>
+			)}
+			{!running && sentence && !run.error && <Row label="Note">{sentence}</Row>}
+			{!running && run.failedEndpoints.length > 0 && (
+				<Row label="Failed endpoints">
+					<ul>
+						{run.failedEndpoints.map((e) => (
+							<li key={`${e.section}/${e.name}`}>
+								{e.name}: {e.failed} failed
+							</li>
+						))}
+					</ul>
+				</Row>
+			)}
+			{!running && run.resumeFrom && <Row label="Next run">Next run resumes from {formatLocalDay(run.resumeFrom)}</Row>}
+			{!running && pausedUntil && <Row label="Cool-down">{pausedUntil}</Row>}
+		</dl>
 	);
 }
 
@@ -62,7 +130,31 @@ export function StatusBarView({ latestRun, error, now, timeZone }: StatusBarView
 	const look = looks[latestRun.status];
 	const instant = (look.from === "finishedAt" ? latestRun.finishedAt : null) ?? latestRun.startedAt;
 	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant, timeZone)}: ${latestRun.error}` : formatInstant(instant, timeZone);
-	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} short={formatShortAge(instant, now)} title={title} />;
+	return (
+		<Dialog.Root>
+			<Dialog.Trigger className={`${pillClass} ${look.tone} focus-visible:outline-brand cursor-pointer rounded-md outline-none focus-visible:outline-2`} title={title}>
+				<PillContent icon={look.icon} text={`${look.text} · ${formatAge(instant, now)}`} short={formatShortAge(instant, now)} />
+			</Dialog.Trigger>
+			<Dialog.Portal>
+				<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
+				<Dialog.Content
+					aria-describedby={undefined}
+					className="bg-surface border-hairline text-primary fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg border-t p-4 shadow-lg sm:inset-x-auto sm:right-4 sm:left-auto sm:w-96 sm:rounded-lg sm:border"
+				>
+					<div className="flex items-center justify-between gap-2">
+						<Dialog.Title className="text-lg font-semibold">Last sync</Dialog.Title>
+						<Dialog.Close
+							aria-label="Close dialog"
+							className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2"
+						>
+							<X className="h-4 w-4" aria-hidden />
+						</Dialog.Close>
+					</div>
+					<SyncDetails run={latestRun} now={now} timeZone={timeZone} />
+				</Dialog.Content>
+			</Dialog.Portal>
+		</Dialog.Root>
+	);
 }
 
 const ageTickMs = 30_000;

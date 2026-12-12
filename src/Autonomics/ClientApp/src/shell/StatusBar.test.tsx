@@ -1,4 +1,5 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TimeZoneContext } from "../dateRange/timeZone";
 import { TEST_TIME_ZONE } from "../test/timeZone";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -117,6 +118,117 @@ describe("StatusBarView", () => {
 	}
 });
 
+describe("StatusBarView sync details", () => {
+	const partial = run({
+		status: "partial",
+		error: "3 failures; first: Transport at respiration 2026-12-08",
+		windowFrom: "2026-12-03",
+		windowTo: "2026-12-09",
+		resumeFrom: "2026-12-07",
+		failures: 3,
+		failedEndpoints: [
+			{ section: "daily", name: "respiration", failed: 1 },
+			{ section: "activities", name: "activities", failed: 2 },
+		],
+	});
+	const blocked = run({
+		status: "failed",
+		trigger: "manual",
+		error: "Blocked at stats_and_body 2026-12-11",
+		windowFrom: "2026-12-05",
+		windowTo: "2026-12-11",
+		failures: 1,
+		coolDownUntil: "2026-12-09T14:30:00Z",
+	});
+
+	function show(latestRun: SyncRunDto) {
+		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
+	}
+
+	it("makes the pill a button named by its status text", () => {
+		show(partial);
+
+		expect(screen.getByRole("button", { name: "Sync partly done · 2 h ago" })).toHaveAttribute("title", "2026-12-09 04:00 PST: 3 failures; first: Transport at respiration 2026-12-08");
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("opens the last sync of a partial run on a tap", async () => {
+		show(partial);
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("Sync partly done · schedule")).toBeInTheDocument();
+		expect(within(sheet).getByText("2026-12-09 03:59 PST")).toBeInTheDocument();
+		expect(within(sheet).getByText("2026-12-09 04:00 PST (1m)")).toBeInTheDocument();
+		expect(within(sheet).getByText("Thu, Dec 3 – Wed, Dec 9")).toBeInTheDocument();
+		expect(within(sheet).getByText("3 daily payloads, 1 activity added")).toBeInTheDocument();
+		expect(within(sheet).getByText("3 calls failed. The first: The connection to Garmin failed or timed out at respiration for 2026-12-08.")).toBeInTheDocument();
+		expect(within(sheet).getByText("3 failures; first: Transport at respiration 2026-12-08")).toHaveClass("font-mono");
+		expect(within(sheet).getByText("respiration: 1 failed")).toBeInTheDocument();
+		expect(within(sheet).getByText("activities: 2 failed")).toBeInTheDocument();
+		expect(within(sheet).getByText("Next run resumes from Mon, Dec 7")).toBeInTheDocument();
+		expect(within(sheet).queryByText(/paused until/)).not.toBeInTheDocument();
+	});
+
+	it("opens a failed run with the pause that is still running, and says when it is over", async () => {
+		show(blocked);
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync failed/ }));
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("Garmin answered stats_and_body for 2026-12-11 with an HTML error page; Garmin calls stop for 30 minutes.")).toBeInTheDocument();
+		expect(within(sheet).getByText("Garmin calls paused until 2026-12-09 06:30 PST")).toBeInTheDocument();
+		expect(within(sheet).queryByText(/resumes from/)).not.toBeInTheDocument();
+	});
+
+	it("marks a pause that has passed", async () => {
+		show({ ...blocked, coolDownUntil: "2026-12-09T13:00:00Z" });
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync failed/ }));
+
+		expect(screen.getByText("Garmin calls paused until 2026-12-09 05:00 PST (over)")).toBeInTheDocument();
+	});
+
+	it("shows only the start and the window of a running sync, with a dash for a missing window", async () => {
+		show(run({ status: "running", finishedAt: null, startedAt: "2026-12-09T13:55:00Z" }));
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync running/ }));
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("2026-12-09 05:55 PST")).toBeInTheDocument();
+		expect(within(sheet).getByText("—")).toBeInTheDocument();
+		expect(within(sheet).queryByText("Finished")).not.toBeInTheDocument();
+		expect(within(sheet).queryByText("Stored")).not.toBeInTheDocument();
+	});
+
+	it("explains a skipped run without an error", async () => {
+		show(run({ status: "skipped", error: null }));
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync skipped/ }));
+
+		expect(screen.getByText("Skipped: Garmin is not connected.")).toBeInTheDocument();
+	});
+
+	it("closes on Escape and gives the focus back to the pill", async () => {
+		show(partial);
+		const pill = screen.getByRole("button", { name: /Sync partly done/ });
+		await userEvent.click(pill);
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+		await userEvent.keyboard("{Escape}");
+
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		expect(pill).toHaveFocus();
+	});
+
+	it("keeps the plain pills of the states without a run", () => {
+		renderWithProviders(<StatusBarView latestRun={null} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
+
+		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+	});
+});
+
 describe("StatusBar", () => {
 	afterEach(() => vi.restoreAllMocks());
 
@@ -135,6 +247,16 @@ describe("StatusBar", () => {
 		renderWithProviders(<StatusBar />);
 
 		expect(await screen.findByText("No sync yet")).toBeInTheDocument();
+	});
+
+	it("opens the sheet from the polled run without another request", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ status: "failed", error: "Abandoned" })])));
+		renderWithProviders(<StatusBar />);
+
+		await userEvent.click(await screen.findByRole("button", { name: /Sync failed/ }));
+
+		expect(screen.getByText("The run was interrupted before it could record its end.")).toBeInTheDocument();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows the problem title when the API has no database", async () => {
