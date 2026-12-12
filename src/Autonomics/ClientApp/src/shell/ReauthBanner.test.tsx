@@ -40,6 +40,16 @@ describe("ReauthBannerView", () => {
 		expect(onLogin).toHaveBeenCalledTimes(1);
 	});
 
+	it("says Garmin is not connected yet when no session was ever stored", async () => {
+		const onLogin = renderView(authStatus({ status: "expired", updatedAt: null }));
+
+		const region = screen.getByRole("region", { name: "Garmin connection" });
+		expect(within(region).getByText("Garmin is not connected yet. Connect Garmin to start syncing.")).toBeInTheDocument();
+		expect(within(region).queryByText(/session expired/)).not.toBeInTheDocument();
+		await userEvent.setup().click(within(region).getByRole("button", { name: "Connect Garmin" }));
+		expect(onLogin).toHaveBeenCalledTimes(1);
+	});
+
 	it("offers to start over while a login waits for its MFA code", () => {
 		renderView(authStatus({ status: "mfaPending" }));
 

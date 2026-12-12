@@ -22,6 +22,8 @@ interface Look {
 	tone: string;
 	text: string;
 	login: boolean;
+	/** The button label. */
+	action?: string;
 }
 
 function lookOf(auth: GarminAuthStatusResponse): Look | null {
@@ -31,6 +33,10 @@ function lookOf(auth: GarminAuthStatusResponse): Look | null {
 		case "notConfigured":
 			return { icon: Info, tone: "text-muted", text: "Garmin is not configured: no e-mail is set.", login: false };
 		case "expired":
+			// No session row was ever written (updatedAt stays null until the first transition): never connected, not expired.
+			if (auth.updatedAt === null) {
+				return { icon: Info, tone: "text-muted", text: "Garmin is not connected yet. Connect Garmin to start syncing.", login: true, action: "Connect Garmin" };
+			}
 			return { icon: TriangleAlert, tone: "text-caution", text: "Garmin session expired. Log in to resume syncing.", login: true };
 		case "mfaPending":
 			return { icon: TriangleAlert, tone: "text-caution", text: "Garmin login is waiting for an MFA code.", login: true };
@@ -60,7 +66,7 @@ export function ReauthBannerView({ auth, onLogin }: ReauthBannerViewProps) {
 				<span className="text-secondary mr-auto">{look.text}</span>
 				{look.login && (
 					<button type="button" className="bg-brand text-background focus-visible:outline-brand inline-flex h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:outline-2 sm:h-9" onClick={onLogin}>
-						Log in
+						{look.action ?? "Log in"}
 					</button>
 				)}
 			</div>
