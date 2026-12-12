@@ -1,39 +1,61 @@
 # Autonomics
 
-A private, single-user health and fitness system. It pulls Garmin Connect data (daily wellness, activities, FIT files)
-and FitIndex smart-scale exports into Postgres, projects them into clean daily, activity and body-composition tables,
-and turns them into an interactive report: a Readiness Throttle (train hard today or not), weekly rollups,
-like-for-like run comparisons and strength progression.
+![The Readiness Throttle on the dashboard, rendered from synthetic data](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-desktop-light.png)
 
-It replaces a Python proof of concept (`FitnessHealth`: a set of scripts that exported Garmin data to files and wrote a
-Markdown progress report) with a .NET service that syncs on a schedule and keeps the raw data, so every derived number
-can be recomputed.
+Autonomics is a private health and fitness system for one person. It pulls Garmin Connect data (daily wellness,
+activities, FIT files) and FitIndex smart-scale exports into Postgres, keeps the raw payloads untouched, and projects
+them into daily, activity and body-composition tables. On top sits an interactive report: a Readiness Throttle (train
+hard today or not), weekly rollups, like-for-like run comparisons and strength progression. Because the raw data is
+kept, every derived number can be recomputed. It began as a Python proof of concept and is now a .NET API with a React
+single-page app.
 
-## Stack
+## Screenshots
+The data in every image is synthetic: invented fixtures, not anyone's real activity.
 
-- **API + SPA**: .NET 11 Web API (`src/Autonomics`) serving a React 19 / TypeScript / Vite / Tailwind CSS 4 app.
-- **Libraries**: `Autonomics.Models` (wire DTOs), `Autonomics.Garmin` (Garmin SSO/API client, FIT extraction),
-  `Autonomics.Analytics` (calculators), `Autonomics.Storage` (EF Core + blob store), `Autonomics.ServiceDefaults`
-  (OpenTelemetry, health endpoints), `Autonomics.Console` (rich console output for tools).
-- **Tools**: `tools/Autonomics.Seeder` (load and sync the data archive), `tools/Autonomics.MockGarmin` (local mock of
-  the Garmin APIs), Python workflow tools (`tools/check.py`, `tools/arg.py`).
-- **Data**: Postgres 17, two databases (`autonomics`, `autonomics-blobs`), schema owned by dbmate migrations.
-- **Runtime**: k3s. Rancher Desktop locally (`https://localhost/autonomics/`), prodserver.Home in production
-  (`https://autonomics.example/autonomics/`), namespaces `autonomics` and `autonomics-storage`, deployed with skaffold.
+![Summary page: cards, weekly charts and the rollup table](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/summary-desktop-light.png)
+
+![Dashboard on a phone, dark theme](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-mobile-dark.png)
+
+The like-for-like run groups are a tall image: [runs page](src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/runs-desktop-light.png).
+
+## Scope and limits
+- **One user.** There are no accounts and no multi-tenancy.
+- **No login.** Anyone who can reach the app can read the data and trigger actions, syncs and reprocessing included.
+  Only the internal routes need a token (`X-Autonomics-Token`). See [docs/architecture/API.md](docs/architecture/API.md).
+- **LAN only.** Run it on a trusted home network and never expose it to the internet.
+- **Sources:** Garmin Connect and FitIndex CSV exports (scale and tape), nothing else.
+- **Units:** metric (SI), with pace in min/km.
+
+## Garmin
+**Unofficial: not affiliated with or endorsed by Garmin Ltd.**
+
+- It signs in with your own Garmin account. The password is used once to sign in and is never stored. MFA works.
+- Tokens are encrypted at rest, but the key ring sits in the same database, so treat database backups as secrets
+  ([docs/infra/SECRETS.md](docs/infra/SECRETS.md)).
+- It uses unofficial Garmin endpoints. A change at Garmin can break the sync until the client is fixed, and scheduled
+  syncs stop when the sign-in expires, until you log in again.
+- Garmin's terms of use may restrict automated access. Use it with your own account and at your own risk.
 
 ## Quick start
+You need Docker with Compose v2 and `make`.
 
 ```bash
-make bootstrap          # Python venv, npm packages, dotnet restore
-make check              # quick gate: lint, format, build (about a minute)
-make check-task         # check + all unit and component tests
-make visual             # visual regression in a pinned container (docs/features/visual-testing.md)
-make dev-server         # API on https://localhost:5201, SPA through the Vite proxy
-make initialize-rancher # first local deploy to Rancher Desktop
-make help               # every target
+cp .env.example .env     # fill in the empty values; .env is gitignored
+make compose-up          # builds, migrates, starts, and waits until the app is healthy
 ```
 
-## Where to read next
+The app answers on `http://localhost:8080/autonomics/`. To try it without a Garmin account, run
+`make compose-up MOCK=1`, which starts a local mock of the Garmin APIs. Stop it with `make compose-down`. Details,
+required values and backups: [docs/infra/DOCKER.md](docs/infra/DOCKER.md).
+
+To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) and
+[docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts) live in
+`deploy/site.env`, copied from `deploy/site.example.env`.
+
+## Development
+`make bootstrap` sets up the toolchain and `make check` is the quick gate (lint, format, build; about a minute).
+`make help` lists every target. The agent workflow and its rules are in [AGENTS.md](AGENTS.md) and
+[docs/features/README.md](docs/features/README.md).
 
 | Question | Read |
 | :-- | :-- |
@@ -42,3 +64,10 @@ make help               # every target
 | How is it built? | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
 | How do agents and I work on it? | [AGENTS.md](AGENTS.md), [docs/features/README.md](docs/features/README.md) |
 | How do I deploy and operate it? | [docs/infra/](docs/infra/) |
+
+## Licence
+MIT, see [LICENSE](LICENSE). The Garmin FIT SDK is a separate component under Garmin's own terms and is not covered by
+it.
+
+## Third-party notices
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
