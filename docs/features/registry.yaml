@@ -3475,7 +3475,7 @@ tasks:
   title: 'SPA takes the time zone from /api/status: today, the default range and the wall clock in the configured zone'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M5.2]
   notes: '[2026-12-11 depends] added M5.2; removed - [2026-12-11 note] Split from M5.2 (its brief covers the server half).
     Drop TIME_ZONE in ClientApp/src/dateRange/range.ts:2; a useTimeZone() context filled from statusQuery() (api/queries.ts:33),
@@ -3487,6 +3487,10 @@ tasks:
   startedAt: 2026-12-11T16:03-08:00
   brief: docs/features/briefs/M5.9.md
   rejections: {work: 1, tests: 1}
+  doneAt: 2026-12-11T16:23-08:00
+  report: docs/features/reports/M5.9.md
+  commits: [1017e9f0, 44aabdbe, fe87fdd9, 47017f3d]
+  falsifierGoSha: 47017f3d
 - id: M4.32
   milestone: M4
   title: 'UX polish follow-ups: Max HR on a zoomed axis, Runs judging popover dismissable under the header, tape table
