@@ -4362,3 +4362,14 @@ tasks:
     with the same numbers right below. workoutRule is on every session DTO but never shown, so a run in Other or one of
     two long-run rules cannot be explained. With no zone profile every Z4 cell is a dash with no hint. Do: a small rule
     badge per session, one delta line, and a one-line hint linking to Settings when HR exists but every Z4 value is null.'
+- id: M6.16
+  milestone: M6
+  title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.1; verified by the
+    architect against the code. Local database: 68 strength sets have reps = 0 (the watch missed the reps). StrengthRoutineView.tsx:84-86
+    repsPerSet returns 0 and the cell prints ×0. Do: return null when reps is 0 so the cell shows the weight alone (the
+    title keeps the set count); a test.'
