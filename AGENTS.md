@@ -114,9 +114,10 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   (`tools/check.py stamp --task <ID>`), then runs `make check-task`. Code changed after the stamp inside the Scope
   (or a shared file; with no Scope, any code) needs a new round. Re-checks resume the same falsifier (its verdict file
   `docs/features/runs/<ID>/falsifier.md` keeps every round), never a cold one. The stamp reads only the newest
-  `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a fix group: one `**TASK (<ID>):**` line per item) and an `**Experiment:**` line, never its sha: stamp only a fresh
-  round that names HEAD, so after a fix or a `NEW ROUND` an old GO is never stamped again. The falsifier runs
-  `tools/check.py verdict --task <ID>` before answering; the stamp refuses a file it fails.
+  `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a fix group: one `**TASK (<ID>):**` line per item) and an
+  `**Experiment:**` line, never its sha: stamp only a fresh round that names HEAD, so after a fix or a `NEW ROUND` an
+  old GO is never stamped again. The falsifier runs `tools/check.py verdict --task <ID>` before answering; the stamp
+  refuses a file it fails.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
   `cancel`, `relane`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
   `batch-move`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. The
