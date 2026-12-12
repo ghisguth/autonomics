@@ -3792,7 +3792,11 @@ tasks:
     5xx seen in the live week: keep in backlog or run now? If run: login outage answered 502 garmin-outage with the login
     cool-down (recommended) or 503 without it? [2026-12-12 note] User 2026-12-12: back to the backlog, out of B008 (no
     refresh 5xx seen in the live week). Kept blocked until a review proposes it; decision 2 recorded in the brief (502
-    garmin-outage, cool-down kept).'
+    garmin-outage, cool-down kept). [2026-12-12 note] Project review 2026-12-12 F-011, verified: GarminAuthClient.cs:106
+    IsRefusal accepts any Rejected 4xx, and GarminResponse.cs:94 maps every non-HTML 4xx without cf-mitigated to Rejected,
+    so a plain-text or empty 400/403/408 from a proxy on di-refresh is read as Garmin refusing the token and wipes a valid
+    session to Expired. GARMIN.md section 2 says only an OAuth JSON refusal is Rejected. When M4.34 leaves the backlog,
+    fix this neighbour in the same task: require Body Json (and 400, 401 or 403) for a refusal; anything else is transient.'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
