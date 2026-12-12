@@ -53,11 +53,17 @@ The production dependency tree of the SPA has 87 packages, all with an SPDX lice
 ## Container images
 | Image | Used for | Licence |
 | :-- | :-- | :-- |
-| `mcr.microsoft.com/dotnet/aspnet:11.0` | the app runtime | unverified (no licence label) |
-| `mcr.microsoft.com/dotnet/sdk:11.0` | building the app | unverified (no licence label) |
-| `postgres:17` | the database | unverified (no licence label) |
+| `mcr.microsoft.com/dotnet/aspnet:11.0` | the app runtime | MIT (image repository and .NET); the Linux base layer carries its own package licences |
+| `mcr.microsoft.com/dotnet/sdk:11.0` | building the app | MIT (image repository and .NET SDK); the Linux base layer carries its own package licences |
+| `postgres:17` | the database | MIT (image repository); PostgreSQL License (PostgreSQL itself) |
 | `amacneil/dbmate:2` | migrations | MIT |
-| `alpine:3.21` | the compose scheduler | unverified (no licence label) |
+| `alpine:3.21` | the compose scheduler | MIT (image repository); Alpine packages carry their own licences |
+
+Sources, read on the public pages only (no image pulled, no container run):
+- .NET images: https://raw.githubusercontent.com/dotnet/dotnet-docker/main/LICENSE (MIT).
+- `postgres`: https://raw.githubusercontent.com/docker-library/postgres/master/LICENSE (MIT) and
+  https://raw.githubusercontent.com/postgres/postgres/master/COPYRIGHT (PostgreSQL License).
+- `alpine`: https://raw.githubusercontent.com/alpinelinux/docker-alpine/master/LICENSE (MIT).
 
 ## Build and test tools (not shipped)
 - MIT: StyleCop.Analyzers, Microsoft.VisualStudio.Threading.Analyzers, Testcontainers, xunit.DependencyInjection, and
