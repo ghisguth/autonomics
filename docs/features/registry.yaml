@@ -4243,3 +4243,16 @@ tasks:
     and COMPOSE_PROJECT_NAME for a second copy; README stop command gets MOCK=1; README Scope and limits says history
     starts 60 days back. Runs after M5.16 (both edit README.md). Touch: .env.example, docs/infra/DOCKER.md, README.md.'
   batch: B008
+- id: M6.7
+  milestone: M6
+  title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-005 and F-031.2; verified
+    by the architect against the code. StrengthProgression.cs:148-166: bound = max(3*MAD, 0.35*median). With [20 x6, 30
+    x4] MAD is 0, the bound is 7, and all four 30 kg sessions are outliers, so FirstThird = LastThird = 20 and DeltaKg
+    = 0. Do: keep the filter for isolated slips (a lb/kg or one-vs-two dumbbell typo) but never flag a weight that recurs
+    (at least 2 sessions, or within 10% of another flagged one); ANALYTICS.md section 6 says the new rule; a test with
+    that series asserting no outlier and DeltaKg 10.'
