@@ -4057,3 +4057,19 @@ tasks:
     it, compare instead of skipping; regenerate the tool''s golden output in the same commit (tools keep stdout bytes
     as a contract, so the golden change is the reviewed diff). Touch: tools/poc_parity.py, its golden file and tests under
     tools/tests/.'
+- id: M5.17
+  milestone: M5
+  title: 'First run: a Garmin account never connected reads ''Garmin session expired''; say ''connect Garmin to start
+    syncing'''
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Seen by the user 2026-12-12 on a fresh make compose-up MOCK=1 stack: GET /api/auth/garmin/status answers {status:
+    expired, updatedAt: null, lastError: null} and the banner says ''Garmin session expired. Log in to resume syncing.'',
+    with ''No sync yet'' in the header. Nothing ever expired: there is no session row yet. The wire has no never-connected
+    state (GarminConnectionStatus: notConfigured only when no e-mail is set). Do: when status is expired and updatedAt
+    is null (no session ever stored), the banner says Garmin is not connected yet and the button reads Connect Garmin;
+    an expired session keeps today''s text. SPA-only unless the brief finds updatedAt is not reliable for this, in which
+    case a wire state is a T2 contract change (say so). Matters for the open-source first run (M5). Touch: src/Autonomics/ClientApp/src/shell/ReauthBanner.tsx
+    and its test.'
