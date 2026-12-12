@@ -35,11 +35,12 @@ $POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync
   newest complete day of whichever archive is read is sampled (local `data/` holds an older import, the POC folder
   keeps growing) and the golden tests break. Moving to another day is a deliberate change of this line and the tests.
   The FIT is scrubbed by a keep-list, not a denylist (`tools/fit.py` `KEEP`): the bytes of the training fields
-  (record timestamp, heart rate, speed and enhanced speed, distance, power, cadence and fractional cadence; the values of lap, session, set, split, event, activity, sport and time-in-zone) stay, and
-  every other field is set to the invalid value of its base type (positions, serials, ANT ids, MAC-sized fields,
-  strings, every developer field and every undocumented message), sizes unchanged and the CRC written again. Altitude,
-  ascent, descent, vertical speed and split elevation are removed (M5.8); no position remains. A new field a golden test needs is one line in `KEEP` and
-  `make samples`. Scrub rules
+  (record timestamp, heart rate, speed and enhanced speed, distance, power, cadence and fractional cadence; the
+  values of lap, session, set, split, event, activity, sport and time-in-zone) stay, and every other field is set
+  to the invalid value of its base type (positions, serials, ANT ids, MAC-sized fields, strings, every developer
+  field and every undocumented message), sizes unchanged and the CRC written again. Altitude, ascent, descent,
+  vertical speed and split elevation are removed (M5.8); no position remains. A new field a golden test needs is
+  one line in `KEEP` and `make samples`. Scrub rules
   (`tools/check.py`, one list for the generator and the check): GPS numbers become null; name and place keys
   (`ownerDisplayName`, `ownerFullName`, `displayName`, `deviceName`, `activityName`, `locationName`, `description`,
   `postalCode`, ...) become `Sample <key>`; `ownerProfileImageUrl*` null; `birthDate` `1990-01-01`; every uuid
