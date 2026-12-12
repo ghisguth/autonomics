@@ -4546,3 +4546,16 @@ tasks:
     against the code. For example '7-day HRV fell 9 ms while load rose 22%', 'long-run Z2 pace improved 14 s/km at 4 bpm
     less', 'weight trend -0.3 kg/week with fat-free mass holding'. No LLM; pure functions in Autonomics.Analytics with
     tests. Related ideas from the same item went to M4.1 (context tags) and M4.2 (activity detail).
+- id: M5.20
+  milestone: M5
+  title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-027.3; verified by the
+    architect against the code. make initialize-rancher runs infra-check, which tells a stranger to run make initialize-traefik
+    in ../LetUsCook; make initialize-prod runs prod-tls-copy, which copies the TLS secret from the default namespace
+    and fails without it (Makefile:280-283, 299-301); docs/infra/LOCAL-DEV.md Prerequisites names neither. Do: infra-check
+    says what is missing in general terms (Traefik with its CRDs, as Rancher Desktop ships it); the TLS source namespace
+    and secret become site settings in deploy/site.env with today''s values; LOCAL-DEV.md and DEPLOY.md list the prerequisites.'
