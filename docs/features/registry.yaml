@@ -4523,3 +4523,15 @@ tasks:
     windows, so a two-to-three-week dip pulls the baseline and the 20th-percentile floor down and the throttle turns green
     while HRV is still well below the earlier normal. ANALYTICS.md:245 calls this a later choice and points to a ''November
     note below'' that is missing. A rule change: backlog until the user decides; fix the dangling reference with it.'
+- id: M4.37
+  milestone: M4
+  title: 'Travel: the calendar day follows the watch''s time zone, so an eastward trip does not lag a day all morning'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-002; verified by the architect
+    against the code. Sync window, default throttle day and the SPA''s today all use Calendar:TimeZone; after flying east,
+    Garmin stores the morning''s sleep and HRV under a date that is still tomorrow at home, so Sync now and the card miss
+    them until the home zone catches up. Options in the review: probe today+1 when UTC is past it, read the current zone
+    from Garmin, or a temporary zone override in Settings. Backlog until travel matters.'
