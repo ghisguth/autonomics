@@ -4206,7 +4206,7 @@ tasks:
     it down, and the runbook migrates and deploys after'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-010 and F-031.5; verified
     by the architect against the code. deploy/scripts/db-restore.sh:111-113 sets scaled=1 and runs scale deploy/autonomics
@@ -4221,6 +4221,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T13:30-08:00
   brief: docs/features/briefs/M6.1.md
+  doneAt: 2026-12-12T13:47-08:00
+  report: docs/features/reports/M6.1.md
+  commits: [7970a208, 611b116f]
+  falsifierGoSha: 611b116f
 - id: M6.2
   milestone: M6
   title: 'Strength matrix on a phone: long exercise names wrap and the sticky Exercise column has a max width, so Δ kg
