@@ -3941,9 +3941,10 @@ tasks:
   title: 'A /arg-process commit lands a test that passes at BASE unseen until check-batch: B006 check-batch RED at ff726bf'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Problem only, for /arg-process: 35dbb97 (21:54) added a test that already passed at the batch base; no check-task
     ran on it, tests-fail-at-base caught it in make check-batch at ff726bf (RED), fixed by M3.30 (7a7e3b5) about 3.5 h
-    later. Cost: one RED check-batch and one extra task.'
+    later. Cost: one RED check-batch and one extra task. [2026-12-12 cancelled] settled by arg-process as a check (DECISIONS.md
+    39): a739a42 tools, 14e879e docs; make check now runs new Python tests at BASE, red-proved at 35dbb97 against caca83f'
   batch: B007
