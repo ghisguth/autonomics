@@ -4263,7 +4263,7 @@ tasks:
   title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
   tier: T2
   kind: fix
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-005 and F-031.2; verified
     by the architect against the code. StrengthProgression.cs:148-166: bound = max(3*MAD, 0.35*median). With [20 x6, 30
@@ -4272,7 +4272,8 @@ tasks:
     (at least 2 sessions, or within 10% of another flagged one); ANALYTICS.md section 6 says the new rule; a test with
     that series asserting no outlier and DeltaKg 10. [2026-12-12 blocked] Brief decision for the user: does a weight that
     recurs at about 2x (or half) count as progress? A as the row says, B keep flags at >=1.8x or <=0.55x the median (recommended);
-    and accept the leg-curl delta change.'
+    and accept the leg-curl delta change. [2026-12-12 ready] User 2026-12-12: decisions 1 B and 2 accept, recorded in
+    the brief'
 - id: M6.8
   milestone: M6
   title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
