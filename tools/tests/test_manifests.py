@@ -1260,7 +1260,8 @@ class ProdModeFromContextTests(unittest.TestCase):
                     with self.subTest(script=script, context=context, inherited=inherited):
                         if os.path.exists(self.calls):
                             os.remove(self.calls)
-                        result, calls = self._run(script, context, env=inherited and {"SKAFFOLD_DEFAULT_REPO": inherited})
+                        extra = {"SKAFFOLD_DEFAULT_REPO": inherited} if inherited else None
+                        result, calls = self._run(script, context, env=extra)
                         self.assertEqual(7, result.returncode, result.stderr)
                         self.assertIn(f"repo {self.REGISTRY}", calls)
                         self.assertNotIn("repo elsewhere.test", calls)
