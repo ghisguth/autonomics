@@ -17,6 +17,8 @@ dbmate owns every table. EF Core maps existing tables and never creates or alter
 - `make migrate` (local) / `make migrate-prod` delete and re-create the Jobs and wait for completion; `make deploy`
   runs them before every rollout.
 - There is no hand-maintained `schema.sql` (it went stale in LetUsCook); the migrations are the schema. To inspect:
-  `psql "postgres://postgres:postgres@localhost:5440/autonomics" -c '\d+ <table>'`.
+  `PGPASSWORD="$(bash deploy/scripts/db-secret.sh password <ctx>)"` in front of
+  `psql -h localhost -p 5440 -U postgres autonomics -c '\d+ <table>'` (`<ctx>` is the local kube context of
+  `deploy/site.env`; the password is in the Secret `postgres-credentials`).
 - A schema change is a contract change: name it in the brief, update [../architecture/DATA-MODEL.md](
   ../architecture/DATA-MODEL.md) in the same task, and map it in `Autonomics.Storage`.

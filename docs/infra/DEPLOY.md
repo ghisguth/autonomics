@@ -76,13 +76,21 @@ and PVC come from `make initialize-storage-prod` (profile `storage-volume`, part
 
 ## 3. First time on a cluster
 ```bash
-make initialize-rancher      # local: infra check, dev cert, storage, API token, migrations, app
+make initialize-rancher      # local: infra check, dev cert, Postgres Secret, storage, API token, migrations, app
 ```
+`make initialize-rancher` first runs `make postgres-secret-upload`, which generates the Postgres password into the
+Secret `postgres-credentials` (both namespaces; [SECRETS.md](SECRETS.md)). A local cluster that ran before M5.5 is
+switched by `make postgres-secret-upload` then `make initialize-storage` (a fresh Postgres, local data is lost).
 ```bash
 make garmin-secret-upload-prod   # prompts for the Garmin account e-mail (never stored in git)
-make initialize-prod             # infra check, storage volume + storage, TLS copy, API token, migrations
+make postgres-secret-upload-prod # prompts for the Postgres password (silent, twice); the running server must accept it
+make initialize-prod             # infra check, Postgres Secret, storage volume + storage, TLS copy, API token, migrations
 make deploy-prod                 # needs make check-batch at HEAD; WHY='…' to override (printed)
 ```
+An existing production database keeps the password it was created with (`POSTGRES_PASSWORD` acts only at initdb), so
+`make postgres-secret-upload-prod` takes that current value; `make deploy-prod` and `make migrate-prod` run
+`deploy/scripts/db-secret.sh check` first and stop when the Secret is missing or wrong.
+
 `make prod-tls-copy` copies the shared `tls` secret from the `default` namespace into `autonomics` (TLS secrets are
 namespaced; LetUsCook created its copy by hand). Locally `make deploy-dev-cert` exports the .NET dev certificate into
 the `autonomics` namespace.

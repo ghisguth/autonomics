@@ -15,8 +15,10 @@ make test          # C# unit + component tests
 - `make dev-server` runs the API on `https://localhost:5201` with the SPA proxied from Vite on `https://localhost:5273`
   (ports chosen so LetUsCook's 5001/5173 can run alongside). Open `https://localhost:5201/autonomics/`.
 - The API reads `ConnectionStrings:Postgres` / `PostgresBlobs` from `appsettings.Development.json`, defaulting to the
-  Rancher Desktop Postgres on `localhost:5440` (`make initialize-storage` once). Without a reachable database the API
-  still starts; `/readyz` reports the databases as unhealthy.
+  Rancher Desktop Postgres on `localhost:5440` (`make initialize-rancher` or `make postgres-secret-upload` and
+  `make initialize-storage` once). The strings carry no password: `make dev-server` (and the data targets) set
+  `PGPASSWORD` from the local Secret `postgres-credentials`, or keep a `PGPASSWORD` you already export. Without a
+  reachable database the API still starts; `/readyz` reports the databases as unhealthy.
 - Garmin is always `tools/Autonomics.MockGarmin` locally, never the real service. `make dev-server` starts it on
   `http://localhost:5299` itself when nothing listens there (and stops it with the API); `make mock-garmin` runs it on
   its own. So `make dev-server` alone gives the API, Vite and MockGarmin against the local Postgres on `5440`.
