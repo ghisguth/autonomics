@@ -1,7 +1,8 @@
 # Strictness profile of tools/check.py (docs/features/DECISIONS.md, entry 21).
-#   bootstrap: tests-changed and the C# tests-fail-at-base check are INFO, so working features land fast.
-#   full:      both FAIL. Task M3.1 switches the profile (and implements the C# check).
-profile = "bootstrap"
+#   bootstrap: tests-changed is INFO, so working features land fast.
+#   full:      tests-changed FAILs (a file whose added lines are all comments does not count as code). The Python and
+#              C# tests-fail-at-base check runs in both profiles. Task M3.1 switched the profile to full.
+profile = "full"
 
 # Floor commit for cs-suppressions (DECISIONS 28): suppressions already committed before this point in B001
 # are grandfathered so make check-batch stays green; every change after it is strictly gated.

@@ -1136,6 +1136,9 @@ class TestsChangedTest(CtxCase):
         self.assertEqual(names(check.check_tests_changed(self.ctx(), "full")), ["tests-changed"])
         self.assertIn("2 code files changed", check.check_tests_changed(self.ctx(), "full")[0][4])
 
+    def test_the_repository_profile_is_full(self):
+        self.assertEqual(check.profile(ROOT), "full")
+
     def test_profile_is_read_and_validated(self):
         self.assertEqual(check.profile(self.repo), "full")
         self.write("tools/check.toml", 'profile = "bootstrap"\n')

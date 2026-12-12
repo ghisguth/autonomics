@@ -43,8 +43,8 @@ entry here. Entries carried over from LetUsCook (LUC) and agent-replay-benchmark
 19. **Batch review replaces the referee.** `arg-review` writes the facts first, files findings as rows, proposes the
     next batch and gives CONTINUE / MILESTONE-DONE / ASK; the user approves. Agents never pick scope alone.
 20. **No fixup commits** (private repo). Fixes are plain commits; autosquash, release notes and versions are dropped.
-21. **Strictness profile.** `bootstrap` until M3.1 (tests-changed and C# tests-fail-at-base are INFO) so working code
-    lands fast; `full` afterwards.
+21. **Strictness profile.** `bootstrap` until M3.1 (tests-changed was INFO) so working code lands fast; `full` since
+    M3.1 (see 35).
 22. **`make check-batch` gates production.** A local deploy plus end-to-end tests and smoke requests through Traefik at
     the batch end; `make deploy-prod` refuses without its marker.
 23. **The implementer spawns and resumes the falsifier itself in Claude Code** (smoke test, 2026-12-08). A Sonnet
@@ -169,3 +169,17 @@ differ from the first draft.
 B004's M3.19, M3.20 and M3.21 are cancelled with a pointer to these commits (the work was not run through
 start-task, a falsifier and check-task); the orchestrator then closes B004 as usual: `make check-batch`, `arg-review`,
 `make end-batch`.
+
+35. **Strictness profile `full`; `tests-fail-at-base` covers C# too** (M3.1, 2026-12-11). `tools/check.toml` says
+    `profile = "full"`: a code change with no test change FAILs `tests-changed`, except a file whose added lines are all
+    blank or comments (`//`, `///`, `/* */`; `#` in Python, a docstring is code), so a T0 comment edit passes. The C#
+    check follows the Python one and DECISIONS 31: a new `[Fact]` or `[Theory]` (attribute or declaration line added,
+    `Namespace.Class.Method` absent at BASE) in a `*.Tests` or `*.ComponentTests` project is run in the BASE worktree
+    (changed project files copied in, `dotnet restore`, `build --no-restore`, `dotnet test --no-build --filter-method`,
+    the xunit report read with `xml.etree`) and FAILs if it passes there, unless `// passes-at-base: reason` sits above
+    its attributes or as the first body line. A Theory passes only when every case does; a skip counts as a pass. A
+    project that does not compile at BASE counts its new tests as failing (INFO naming it); a restore error, a build
+    failure without a compile error, a timeout, a missing report or an id absent from it is a FAIL of the check. A
+    test-only change is an INFO, waived tests are counted apart. Rule retired: the "not implemented yet" stub and
+    "bootstrap until M3.1". Now impossible: a C# test that cannot fail lands, and a one-line comment edit does not
+    need a test change to pass the gate.

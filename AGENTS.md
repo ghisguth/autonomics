@@ -142,7 +142,7 @@ Check levels (`tools/check.py`; style and content checks look at lines added sin
   `check-batch.pass`; `make deploy-prod` refuses without it (`WHY='…'` overrides, only on the user's word).
 
 There are no warnings: a finding fails or is an INFO note, and an old problem on a line you touch is yours.
-`tools/check.toml` holds the strictness profile (`bootstrap` until M3.1 turns it `full`). A `# noqa: CODE` needs a
+`tools/check.toml` holds the strictness profile (`full`). A `# noqa: CODE` needs a
 reason after the code; a deliberate exception is `# arg-allow: <C901|dup-func|getattr-default> <reason>`.
 `make check V=1` shows every finding.
 
