@@ -4666,3 +4666,12 @@ tasks:
   notes: 'Follow-up named by the M4.38 brief (docs/features/briefs/M4.38.md): M4.38 adds digestWeekStart and digest to
     GET /api/weekly; this row renders them on Summary (src/Autonomics/ClientApp/src/summary/), empty digest renders nothing,
     visual baselines updated with a fixture digest.'
+- id: M4.40
+  milestone: M4
+  title: 'Markdown export: a Weekly digest section'
+  tier: T1
+  kind: feature
+  status: backlog
+  depends_on: [M4.38]
+  notes: 'Follow-up named by the M4.38 brief: ExportData.Weekly already carries the digest after M4.38; MarkdownReport.cs
+    prints it as a short section (formatting only), omitted when empty.'
