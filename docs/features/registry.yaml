@@ -3852,7 +3852,7 @@ tasks:
     close or unmount)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B005 review; M4.32 report Found, not fixed, falsifier observation (docs/features/runs/M4.32/falsifier.md Round
     2). src/Autonomics/ClientApp/src/runs/RunGroupView.tsx:196 JudgingInfo adds keydown and pointerdown listeners in an
@@ -3862,6 +3862,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T11:47-08:00
   brief: docs/features/briefs/M4.35.md
+  doneAt: 2026-12-12T13:36-08:00
+  report: docs/features/reports/M4.35.md
+  commits: [f723b660]
+  falsifierGoSha: f723b660
 - id: M3.28
   milestone: M3
   title: 'Falsifier mutation step denied by the permission system: two empty NO-GO rounds on M2.25 before a real experiment'
