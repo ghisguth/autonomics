@@ -4020,7 +4020,7 @@ tasks:
   title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External review of M5.5, verified 2026-12-12 by the architect. docs/infra/SECRETS.md ''Rotating the Postgres
     password'' (lines 36-46): between step 2 (\password postgres) and step 3 (postgres-secret-update[-prod], which restarts
@@ -4031,6 +4031,9 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T11:05-08:00
   brief: docs/features/briefs/M5.14.md
+  doneAt: 2026-12-12T11:20-08:00
+  report: docs/features/reports/M5.14.md
+  commits: [24ea5de4]
 - id: M2.30
   milestone: M2
   title: 'Status bar after a cool-down skip: keep showing the run that stopped (its error, failed steps and cool-down
