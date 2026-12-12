@@ -34,6 +34,16 @@ describe("SummaryCardsView", () => {
 		expect(names("Training")).toEqual(["Running", "Strength", "Swimming", "Total Load"]);
 	});
 
+	it("sizes the Training grid to its cards: three columns without swims, four with", () => {
+		const { rerender } = render(<SummaryCardsView summary={summary} />);
+		const grid = () => screen.getByRole("region", { name: "Training" }).querySelector("div");
+		expect(grid()).toHaveClass("xl:grid-cols-4");
+
+		rerender(<SummaryCardsView summary={{ ...summary, swimSessions: 0 }} />);
+		expect(grid()).toHaveClass("xl:grid-cols-3");
+		expect(grid()).not.toHaveClass("xl:grid-cols-4");
+	});
+
 	it("colours a rising VO2 Max good and a falling one bad", () => {
 		const { rerender } = render(<SummaryCardsView summary={summary} />);
 		expect(within(card("VO2 Max")).getByText("+1.5")).toHaveClass("text-good");

@@ -85,7 +85,7 @@ export function SummaryCardsView({ summary }: { summary: SummaryResponse }) {
 				<Average name="Avg Readiness" value={summary.readinessScoreAvg} suffix=" / 100" />
 				<Average name="Avg Stress" value={summary.stressAvg} suffix="" />
 			</Strip>
-			<Strip id="summary-training" label="Training" grid="xl:grid-cols-4">
+			<Strip id="summary-training" label="Training" grid={summary.swimSessions > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"}>
 				<Card name="Running">
 					<Big>{formatKm(summary.runDistanceKm)}</Big>
 					<Sub>
