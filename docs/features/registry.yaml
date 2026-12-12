@@ -3834,3 +3834,14 @@ tasks:
   report: docs/features/reports/M3.30.md
   commits: [7a7e3b57]
   falsifierGoSha: 7a7e3b57
+- id: M2.28
+  milestone: M2
+  title: 'CronJob schedule lock: a prod skaffold patch that removes or swaps a CronJob rawYaml entry passes; pin the profiles
+    patch paths'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'M2.27 falsifier round 1 (docs/features/runs/M2.27/falsifier.md:13,38-42): op remove on /manifests/rawYaml/6,
+    or replace with a file without cronjob in its name, survives the lock; reports/M2.27.md Found, not fixed. A dropped
+    CronJob in prod would cost M2.11 syncs silently.'
