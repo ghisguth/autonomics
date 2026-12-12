@@ -2509,7 +2509,7 @@ tasks:
   title: 'Lane reports cite landed shas: make land rewrites or check_report flags commit ids not on main'
   tier: T1
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'External review of the first lanes run, verified 2026-12-10: reports/M1.40.md cites 08740ca twice and M1.41
     cites 0d04a04d; neither is on main (make land rebased the lane, so the report''s Proof and Falsifier lines name pre-rebase
@@ -2523,7 +2523,9 @@ tasks:
     screenshot part of the 2026-12-10 note is superseded by M5.7 (decision 37, ceca394/ce6cc61): real-metric screenshots
     may be committed, the images check reads PNG metadata and the report gate wants a falsifier round naming each added
     image. Do not add a check that fails on every added image. What is left for /arg-process here is only the landed-sha
-    question (option a or b).'
+    question (option a or b). [2026-12-12 cancelled] settled by arg-process as a check (DECISIONS.md 40): cc43fd9 tools,
+    7e90476 docs; check_report refuses a cited commit not on HEAD''s history (option a); the screenshot half was settled
+    by decision 37'
   batch: B007
 - id: M1.48
   milestone: M1
