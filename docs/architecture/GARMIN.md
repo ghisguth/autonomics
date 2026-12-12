@@ -192,9 +192,9 @@ a JSON object (`NoData`, `PrivacyProtected`, a failure, `[]`) that result is ret
 request is sent.
 
 What the client returns for a call: `Fetched` (the body bytes decoded as UTF-8, a leading BOM dropped, never
-re-serialized; `{}` and `[]` included), `NoData` (a 204, a blank body or `null`; a 404 on the FIT download) or
-`Failed` with a kind (`RateLimited`, `Blocked`, `Outage`, `Unauthorized`, `Rejected`, `ServerError`, `Transport`,
-`Unexpected`, `PrivacyProtected`). A `summary` or `stats_and_body` answer with `"privacyProtected": true` is `PrivacyProtected`, so a
+re-serialized; `{}` and `[]` included), `NoData` (a 204, a blank body or `null`; a 404 on the FIT download) or `Failed`
+with a kind (`RateLimited`, `Blocked`, `Outage`, `Unauthorized`, `Rejected`, `ServerError`, `Transport`, `Unexpected`,
+`PrivacyProtected`). A `summary` or `stats_and_body` answer with `"privacyProtected": true` is `PrivacyProtected`, so a
 masked day never overwrites a good one. The activity list must be an array of objects with an integer `activityId`, and
 a download must start with the zip signature, otherwise `Unexpected`; `gear` without a `profileId` is `Unexpected`
 without a request.
@@ -270,13 +270,13 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>` or
   `profile <kind>`. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
 - **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit, a block or an `Outage` records
-  `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A token
-  refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
+  `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A
+  token refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
   `RateLimited` or `Blocked` ends `failed` with `error = "<RateLimited|Blocked> at refresh"`, and so does a run whose
   forced refresh after a `401` on the opening social-profile call or during the run (a daily, profile, activity or
-  download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their exact
-  names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. The auth path
-  does not tell an outage from a block: a refresh answered with an HTML `503` still reads `Blocked at refresh`.
+  download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their exact names;
+  any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. The auth path does not
+  tell an outage from a block: a refresh answered with an HTML `503` still reads `Blocked at refresh`.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
