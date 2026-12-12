@@ -126,7 +126,7 @@ batches:
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
   tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
-    M6.3, M6.4, M6.5, M6.6]
+    M6.3, M6.4, M6.5, M6.6, M5.19]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4225,4 +4225,21 @@ tasks:
     exist; GET /api/auth/garmin/status does) and still treats MFA as a spike question; :107 says sync metrics and alerts
     arrive in M3 (M4.8 backlog). docs/architecture/API.md:35 says there is no next scheduled run, six lines after documenting
     nextScheduledSyncAt. Touch: docs/architecture/ARCHITECTURE.md, docs/architecture/API.md.'
+  batch: B008
+- id: M5.19
+  milestone: M5
+  title: 'Compose first run: the Postgres password is fixed at the first start, a second copy needs its own project name,
+    the mock stack stops with MOCK=1, and the first sync loads 60 days'
+  tier: T1
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-024, F-028 and the short-term
+    half of F-025; verified by the architect against the code. The hands-on trial failed first with 28P01: docker-compose.mock.yml:5
+    pins the project name, so a second clone (or a regenerated .env) reuses a volume created with another password, and
+    the only documented fix (down --volumes) deletes the data. README.md:54 says stop with make compose-down, which leaves
+    the mock stack running. Nothing says the first sync loads only the last 60 days. Do: .env.example and docs/infra/DOCKER.md
+    say the password is fixed at the first start, how to change it (ALTER USER through docker compose exec postgres psql)
+    and COMPOSE_PROJECT_NAME for a second copy; README stop command gets MOCK=1; README Scope and limits says history
+    starts 60 days back. Runs after M5.16 (both edit README.md). Touch: .env.example, docs/infra/DOCKER.md, README.md.'
   batch: B008
