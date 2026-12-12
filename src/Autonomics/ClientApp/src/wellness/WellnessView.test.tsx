@@ -272,9 +272,9 @@ describe("WellnessView", () => {
 				.getAllByRole("columnheader")
 				.map((c) => c.textContent),
 		).toEqual(["Date", "Steps (steps)", "7-day mean (steps)"]);
-		expect(cells(rows[3])).toEqual(["Tue, Nov 3", "3000.0", "\u2014"]);
-		expect(cells(rows[4])).toEqual(["Wed, Nov 4", "4000.0", "2500.0"]);
-		expect(cells(rows[5])).toEqual(["Fri, Nov 20", "9000.0", "\u2014"]);
+		expect(cells(rows[3])).toEqual(["Tue, Nov 3", "3000", "\u2014"]);
+		expect(cells(rows[4])).toEqual(["Wed, Nov 4", "4000", "2500"]);
+		expect(cells(rows[5])).toEqual(["Fri, Nov 20", "9000", "\u2014"]);
 	});
 
 	it("ends the steps window after 7 calendar days: a reading on day 8 is outside it", () => {
@@ -291,7 +291,7 @@ describe("WellnessView", () => {
 			within(row)
 				.getAllByRole("cell")
 				.map((cell) => cell.textContent);
-		expect(cells(rows[4])).toEqual(["Sun, Nov 8", "4000.0", "\u2014"]);
+		expect(cells(rows[4])).toEqual(["Sun, Nov 8", "4000", "\u2014"]);
 	});
 
 	it("starts the steps window 6 days back: a fourth reading on the first day of the 7 still counts", () => {
@@ -308,7 +308,7 @@ describe("WellnessView", () => {
 			within(rows[4])
 				.getAllByRole("cell")
 				.map((cell) => cell.textContent),
-		).toEqual(["Sun, Nov 8", "8000.0", "4250.0"]);
+		).toEqual(["Sun, Nov 8", "8000", "4250"]);
 	});
 
 	it("takes the mean of the two middle basal values on an even count", () => {
@@ -386,8 +386,8 @@ describe("WellnessView", () => {
 
 		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Aerobic low", "Aerobic high", "Anaerobic", "Acute load"]);
 		const low = within(screen.getByRole("table", { name: "Aerobic low" }));
-		expect(low.getAllByText("250.5–400.0")[0]).toBeInTheDocument();
-		expect(within(screen.getByRole("table", { name: "Acute load" })).getAllByText("500.0–700.0")[0]).toBeInTheDocument();
+		expect(low.getAllByText("251–400")[0]).toBeInTheDocument();
+		expect(within(screen.getByRole("table", { name: "Acute load" })).getAllByText("500–700")[0]).toBeInTheDocument();
 		expect([...container.querySelectorAll(".recharts-area-area")].filter((area) => (area.getAttribute("d") ?? "") !== "")).toHaveLength(2);
 		expect(within(screen.getByRole("table", { name: "Daily wellness" })).getAllByText("Very high")[0]).toHaveClass("rounded-full", "text-bad");
 	});
@@ -399,8 +399,8 @@ describe("WellnessView", () => {
 
 		const table = within(screen.getByRole("table", { name: "Heart rate variability" }));
 		expect(table.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Overnight HRV (ms)", "7-day average (ms)", "Low threshold (ms)", "Balanced range (ms)"]);
-		expect(table.getByText("55.0 (Balanced)")).toBeInTheDocument();
-		expect(table.getByText("45.0–60.0")).toBeInTheDocument();
+		expect(table.getByText("55 (Balanced)")).toBeInTheDocument();
+		expect(table.getByText("45–60")).toBeInTheDocument();
 		expect(screen.getByRole("list", { name: "Heart rate variability point colours" })).toHaveTextContent("Balanced");
 	});
 });

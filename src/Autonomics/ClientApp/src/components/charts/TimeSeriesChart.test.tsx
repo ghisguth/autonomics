@@ -662,7 +662,7 @@ describe("TimeSeriesChart ranges", () => {
 			.getAllByRole("row")
 			.slice(1)
 			.map((row) => within(row).getAllByRole("cell")[2].textContent);
-		expect(cells).toEqual(["45.2\u201360.0", "\u2014"]);
+		expect(cells).toEqual(["45\u201360", "\u2014"]);
 	});
 
 	it("shows the empty state when only the band has values", () => {
@@ -746,6 +746,17 @@ describe("TimeSeriesChart status points and line styles", () => {
 		).toContain("bg-muted");
 	});
 
+	it("formats the hidden table values with the decimals of the unit, like the tooltip", () => {
+		const bpm: ChartSeries[] = [{ key: "bpm", label: "Resting", color: 1, kind: "line" }];
+		const kg: ChartSeries[] = [{ key: "kg", label: "Weight", color: 1, kind: "line" }];
+		const cell = (container: HTMLElement) => container.querySelector("tbody tr td:nth-child(2)")?.textContent;
+
+		const heart = render(<TimeSeriesChart title="Heart rate" unit="bpm" series={bpm} data={[{ date: "2026-08-10", values: { bpm: 55 } }]} />);
+		expect(cell(heart.container)).toBe("55");
+		const weight = render(<TimeSeriesChart title="Body weight" unit="kg" series={kg} data={[{ date: "2026-08-10", values: { kg: 80 } }]} />);
+		expect(cell(weight.container)).toBe("80.0");
+	});
+
 	it("names the status in the hidden table cell", () => {
 		render(<TimeSeriesChart title="HRV" unit="ms" series={dots} data={data} />);
 
@@ -753,7 +764,7 @@ describe("TimeSeriesChart status points and line styles", () => {
 			.getAllByRole("row")
 			.slice(1)
 			.map((row) => within(row).getAllByRole("cell")[1].textContent);
-		expect(cells).toEqual(["55.0 (Balanced)", "48.0 (Unbalanced)", "40.0 (Low)", "51.0 (Unknown)", "52.0", "56.0 (Balanced)"]);
+		expect(cells).toEqual(["55 (Balanced)", "48 (Unbalanced)", "40 (Low)", "51 (Unknown)", "52", "56 (Balanced)"]);
 	});
 
 	it("rejects a series key `status` that the rows own", () => {

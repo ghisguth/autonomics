@@ -220,20 +220,21 @@ function hasValue(data: readonly ChartPoint[], series: readonly ChartSeries[]): 
 	return data.some((point) => series.some((s) => point.values[s.key] != null));
 }
 
-/** A series value in the hidden table: `55.0`, `55.0 (Balanced)` for a status point, `—` without a value. */
-function cellText(point: ChartPoint, key: string): string {
+/** A series value in the hidden table: `55`, `55 (Balanced)` for a status point, `—` without a value. */
+function cellText(point: ChartPoint, key: string, unit: string): string {
 	const value = point.values[key];
 	if (value == null) {
 		return "—";
 	}
 
 	const status = point.status?.[key];
-	return status === undefined ? formatDecimal(value) : `${formatDecimal(value)} (${status.label})`;
+	const text = formatDecimal(value, decimalsOf(unit));
+	return status === undefined ? text : `${text} (${status.label})`;
 }
 
-function rangeText(point: ChartPoint, range: ChartRange): string {
+function rangeText(point: ChartPoint, range: ChartRange, unit: string): string {
 	const value = rangeOf(point, range);
-	return value === null ? "—" : `${formatDecimal(value[0])}–${formatDecimal(value[1])}`;
+	return value === null ? "—" : `${formatDecimal(value[0], decimalsOf(unit))}–${formatDecimal(value[1], decimalsOf(unit))}`;
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
@@ -442,10 +443,10 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 									<tr key={index}>
 										<td>{point.partial === undefined ? formatLocalDay(point.date) : `${formatLocalDay(point.date)} (${point.partial})`}</td>
 										{series.map((s) => (
-											<td key={s.key}>{cellText(point, s.key)}</td>
+											<td key={s.key}>{cellText(point, s.key, unit)}</td>
 										))}
 										{ranges.map((range) => (
-											<td key={range.key}>{rangeText(point, range)}</td>
+											<td key={range.key}>{rangeText(point, range, unit)}</td>
 										))}
 									</tr>
 								))}
