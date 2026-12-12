@@ -4583,7 +4583,9 @@ tasks:
     with tests. Related ideas from the same item went to M4.1 (context tags) and M4.2 (activity detail). [2026-12-12 retitle]
     was ''Weekly digest: three or four plain-words observations on Summary, computed deterministically from the analytics'':
     Brief splits the feature: this row is the analytics and wire part [2026-12-12 note] Decision open for the user (brief):
-    A leave the run-pace sentence out (recommended), B add a fifth sentence from the long-Z2 run deltas.'
+    A leave the run-pace sentence out (recommended), B add a fifth sentence from the long-Z2 run deltas. [2026-12-12 note]
+    User 2026-12-12: decision B, the digest gets a fifth sentence from the long-Z2 run deltas; the brief needs an amendment
+    with its design before the task starts.'
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
