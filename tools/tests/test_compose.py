@@ -166,6 +166,27 @@ class StackTests(unittest.TestCase):
         )
         self.assertEqual({"app": "service_healthy"}, conditions("scheduler"))
 
+    def test_overlay_runs_development_against_the_mock_and_never_garmin_com(self):
+        text = read("docker-compose.mock.yml")
+        overlay = yaml.safe_load(text)
+        self.assertEqual("autonomics-mock", overlay["name"])
+        env = environment(overlay["services"]["app"])
+        self.assertEqual("Development", env["ASPNETCORE_ENVIRONMENT"])
+        self.assertEqual("dev@example.com", env["Garmin__Email"])
+        urls = {key: value for key, value in env.items() if key.startswith("Garmin__BaseUrls__")}
+        self.assertEqual({"Sso", "DiAuth", "ConnectApi"}, {key.rsplit("__", 1)[1] for key in urls})
+        self.assertEqual({"http://mock-garmin:8080"}, set(urls.values()))
+        self.assertNotIn("garmin.com", text)
+        self.assertEqual({"condition": "service_started"}, overlay["services"]["app"]["depends_on"]["mock-garmin"])
+
+    def test_overlay_builds_mock_garmin_without_a_published_port(self):
+        mock = load_yaml("docker-compose.mock.yml")["services"]["mock-garmin"]
+        self.assertEqual("tools/Autonomics.MockGarmin/Dockerfile", mock["build"]["dockerfile"])
+        self.assertEqual(".", mock["build"]["context"])
+        self.assertNotIn("ports", mock)
+        self.assertNotIn("image", mock)
+        self.assertNotIn("ports", load_yaml("docker-compose.mock.yml")["services"]["app"])
+
     def test_git_ignores_env_but_not_env_example(self):
         self.assertTrue(git_ignored(".env"))
         self.assertFalse(git_ignored(".env.example"))

@@ -1,0 +1,23 @@
+# Overlay for `make compose-up MOCK=1`: the same stack against MockGarmin (login password: mock-password).
+# Its own project name gives mock rows (source 'mock') their own volume, so they never mix with real data.
+# Development is the only environment that allows the mock source (SyncSourceOptionsValidator); ports are not touched
+# here because ports lists merge across files, so the real and the mock stack cannot run at the same time.
+name: autonomics-mock
+
+services:
+  mock-garmin:
+    build:
+      context: .
+      dockerfile: tools/Autonomics.MockGarmin/Dockerfile
+    restart: unless-stopped
+
+  app:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Garmin__Email: dev@example.com
+      Garmin__BaseUrls__Sso: http://mock-garmin:8080
+      Garmin__BaseUrls__DiAuth: http://mock-garmin:8080
+      Garmin__BaseUrls__ConnectApi: http://mock-garmin:8080
+    depends_on:
+      mock-garmin:
+        condition: service_started
