@@ -117,6 +117,12 @@ batches:
   review: docs/features/batches/B007.review.md
   verdict: CONTINUE
   proposal: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36]
+- id: B008
+  milestone: M2
+  status: open
+  base: e862db59e77d977b11ef81bd0a64fa2330dfee77
+  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36]
+  openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -2442,6 +2448,7 @@ tasks:
     in the Markdown export. [2026-12-12 blocked] 1 which POC fields (A existing columns, B project missing meta fields);
     2 activity name on the wire (A omit, B trimmed name); 3 export layout (A one table per kind, B POC per-activity blocks)
     [2026-12-12 ready] user 2026-12-12: 1A no migration, 2A no activity name, 3A one table per kind plus exercises line'
+  batch: B008
 - id: M1.45
   milestone: M1
   title: 'Body charts that show change: readings joined by a line, weight trend, fat and lean mass stacked, each composition
@@ -2774,6 +2781,7 @@ tasks:
     makes sha256 UNIQUE across activities, so two activities with byte-identical zips would fail both AddAsync and ActivityFitBlobSeedTable.
     Fix: INSERT ... ON CONFLICT (activity_id) DO NOTHING then re-read; a dbmate migration replacing the unique index with
     a plain one; component tests on the real blob database.'
+  batch: B008
 - id: M4.17
   milestone: M4
   title: Aerobic decoupling falls back to speed when fewer than 100 records carry both power and HR
@@ -2785,6 +2793,7 @@ tasks:
     so a file with a few stray power samples and enough speed+HR samples returns null instead of the speed-based value.
     Use power only when at least MinSamples records have HR > 0 and power. ANALYTICS.md decoupling line updated; report
     counts the archive activities whose value changes after a reprocess.'
+  batch: B008
 - id: M4.18
   milestone: M4
   title: end-task refuses when the falsifier file has more NO-GO rounds than the task's recorded rejections
@@ -3562,6 +3571,7 @@ tasks:
   notes: External review 2026-12-11, checked by the architect. M4.26 added setsPerWeek, workMinutesPerWeek and cell sets/reps
     to the Strength API and page; MarkdownReport.cs still prints weight only, so the export the user pastes into AI chats
     lags the page. Reuse the same read model, no second computation; update the export golden baseline.
+  batch: B008
 - id: M5.9
   milestone: M5
   title: 'SPA takes the time zone from /api/status: today, the default range and the wall clock in the configured zone'
@@ -3716,6 +3726,7 @@ tasks:
   notes: B004 review, from the M4.30 report (Found, not fixed). src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.tsx:231
     calls formatDecimal(value) with the default 1 decimal, while ChartTooltip now uses decimalsOf(unit) (51ee9a2) and
     the reference list at :203-204 already does. Expect WellnessView/TimeSeriesChart test text churn (55.0 ms -> 55 ms).
+  batch: B008
 - id: M3.27
   milestone: M3
   title: 'Report Falsifier quote is not checked against falsifier.md: the M4.30 report quotes only the first line of the
@@ -3814,6 +3825,7 @@ tasks:
     effect; deleting only its return cleanup keeps every RunGroupView test green. Do: a vitest case in the RunGroupView
     tests that opens then closes (or unmounts) the panel and asserts a later Escape / outside pointerdown does nothing
     (or spies removeEventListener), red with the cleanup deleted. Test only, no production change.'
+  batch: B008
 - id: M3.28
   milestone: M3
   title: 'Falsifier mutation step denied by the permission system: two empty NO-GO rounds on M2.25 before a real experiment'
@@ -3983,6 +3995,7 @@ tasks:
     at BASE). Touch: src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs. [2026-12-12 note] M2.31 waives ProdKustomizationShouldListEachCronJobOnceAndNoOther
     (passes-at-base). M2.29 extends that test: keep the waiver and widen its reason to cover the patches and replacements
     guard (user 2026-12-12).'
+  batch: B008
 - id: M5.14
   milestone: M5
   title: 'SECRETS.md Postgres rotation: run steps 2-3 away from the sync and backup minutes'
@@ -3996,6 +4009,7 @@ tasks:
     fails to connect. Add one sentence: do steps 2 and 3 back to back at a quiet minute, away from the sync CronJob minutes
     (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml) and the 03:00 backup; a sync that fails in the window is
     retried by the next scheduled run. Touch: docs/infra/SECRETS.md.'
+  batch: B008
 - id: M2.30
   milestone: M2
   title: 'Status bar after a cool-down skip: keep showing the run that stopped (its error, failed steps and cool-down
@@ -4013,6 +4027,7 @@ tasks:
     a block or an outage''). Do: when the newest run is a CoolingDown skip, the status line and sheet show the run that
     started the cool-down and its end time (and say the latest attempt was skipped); one wording for the cool-down everywhere.
     SPA only unless the brief finds the API lacks a field. Tests: vitest red at BASE.'
+  batch: B008
 - id: M5.15
   milestone: M5
   title: 'Time zone gate: an API error on first load blocks the app until a reload; retry on its own and offer Retry'
@@ -4026,6 +4041,7 @@ tasks:
     Happens when the app is opened during a deploy or a Postgres restart. Do: while no zone is known, refetch on an interval
     and show a Retry button; once a zone is known nothing changes (a later failure keeps the app, as today). Tests: vitest
     red at BASE. Touch: src/Autonomics/ClientApp/src/shell/TimeZoneGate.tsx and its test.'
+  batch: B008
 - id: M5.16
   milestone: M5
   title: 'THIRD-PARTY-NOTICES and README: built images and binaries are never published (Garmin FIT SDK terms)'
@@ -4039,6 +4055,7 @@ tasks:
     only; never publish a built container image, a publish folder or a release binary (registry, Docker Hub, GitHub Releases),
     because the FIT SDK licence forbids redistribution; whoever builds restores the package under Garmin''s terms. Touch:
     THIRD-PARTY-NOTICES.md, README.md.'
+  batch: B008
 - id: M2.31
   milestone: M2
   title: 'check-batch RED: the two M2.28 lock tests pass at the batch base (test-only at check-task, judged at check-batch)'
@@ -4058,13 +4075,14 @@ tasks:
   title: 'POC parity: the per-activity reason goes stale once GET /api/activities exists'
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: [M4.14]
   notes: 'Follow-up named by the M4.14 brief (lines 67-68). tools/poc_parity.py OTHER_REASON says per-activity detail
     has no read route; after M4.14 lands that is false. Do: update or drop the reason and, where the route now covers
     it, compare instead of skipping; regenerate the tool''s golden output in the same commit (tools keep stdout bytes
     as a contract, so the golden change is the reviewed diff). Touch: tools/poc_parity.py, its golden file and tests under
     tools/tests/.'
+  batch: B008
 - id: M5.17
   milestone: M5
   title: 'First run: a Garmin account never connected reads ''Garmin session expired''; say ''connect Garmin to start
@@ -4081,6 +4099,7 @@ tasks:
     an expired session keeps today''s text. SPA-only unless the brief finds updatedAt is not reliable for this, in which
     case a wire state is a T2 contract change (say so). Matters for the open-source first run (M5). Touch: src/Autonomics/ClientApp/src/shell/ReauthBanner.tsx
     and its test.'
+  batch: B008
 - id: M5.18
   milestone: M5
   title: THIRD-PARTY-NOTICES intro still says image licences come from image labels; cite the .NET product licence for
