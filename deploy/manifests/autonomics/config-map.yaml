@@ -22,7 +22,7 @@ data:
         "TimeZone": "America/Los_Angeles"
       },
       "ConnectionStrings": {
-        "Postgres": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics;Username=postgres;Password=postgres",
-        "PostgresBlobs": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics-blobs;Username=postgres;Password=postgres"
+        "Postgres": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics;Username=postgres",
+        "PostgresBlobs": "Host=postgres.autonomics-storage.svc.cluster.local;Port=5432;Database=autonomics-blobs;Username=postgres"
       }
     }

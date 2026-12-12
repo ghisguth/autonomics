@@ -1314,6 +1314,89 @@ class ProdModeFromContextTests(unittest.TestCase):
                 self.assertEqual([], calls)
 
 
+SECRET_REF = {"secretKeyRef": {"name": "postgres-credentials", "key": "password"}}
+LITERAL_PASSWORDS = (
+    re.compile(r"Password=(?![$\s;\"'])\S"),
+    re.compile(r"postgres(?:ql)?://[^:@/\s]+:(?![$\s])[^@\s]+@"),
+    re.compile(r"(?<![{$])\b(?:PGPASSWORD|POSTGRES_PASSWORD)[ \t]*[:=][ \t]*(?![$\s\"'])\S"),
+    re.compile(r"name:\s*(?:PGPASSWORD|POSTGRES_PASSWORD)\s*\n\s*value:"),
+)
+
+
+def tracked_files(*patterns):
+    """Tracked files of the repository that match one of the glob patterns (relative to ROOT)."""
+    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+    names = [name for name in listed.split("\0") if name]
+    return [name for name in names if any(glob.fnmatch.fnmatch(name, pattern) for pattern in patterns)]
+
+
+def literal_password_lines(text):
+    """The matches of a literal database password in a text; `${...}`, `$(...)` and `$VAR` references are fine."""
+    return [match.group(0) for pattern in LITERAL_PASSWORDS for match in pattern.finditer(text)]
+
+
+def secret_env(container, name):
+    """The env entry of a container by name, or None."""
+    return next((entry for entry in container.get("env", []) if entry.get("name") == name), None)
+
+
+class DatabaseSecretTests(unittest.TestCase):
+    """No tracked file holds a database password: every consumer reads postgres-credentials."""
+
+    def _document(self, relative, kind):
+        with open(os.path.join(MANIFESTS, relative), encoding="utf-8") as handle:
+            return next(doc for doc in yaml.safe_load_all(handle) if doc and doc.get("kind") == kind)
+
+    def _container(self, relative, kind, name):
+        return next(c for c in pod_spec(self._document(relative, kind))["containers"] if c["name"] == name)
+
+    def test_the_literal_scan_can_fail(self):
+        for seeded in ("Host=h;Password=postgres", "postgres://postgres:postgres@host/db", "PGPASSWORD: postgres",
+                       "PGPASSWORD=postgres make x", "- name: POSTGRES_PASSWORD\n  value: postgres"):
+            with self.subTest(seeded=seeded):
+                self.assertNotEqual([], literal_password_lines(seeded))
+        for fine in ("Password=${POSTGRES_PASSWORD}", "Password=$$POSTGRES_PASSWORD", "postgres://postgres@h/db",
+                     "postgres://postgres:${POSTGRES_PASSWORD}@h/db", "postgres://postgres:$(PGPASSWORD)@h/db",
+                     'pw="$${PGPASSWORD:-}"', "POSTGRES_PASSWORD="):
+            with self.subTest(fine=fine):
+                self.assertEqual([], literal_password_lines(fine))
+
+    def test_every_consumer_reads_the_secret(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            line = next(row for row in handle if row.startswith("RESTORE_OVERRIDES"))
+        restore = json.loads(line.split("=", 1)[1])["spec"]["containers"][0]
+        consumers = {
+            "postgres local": (self._container("storage/postgres-deployment-local.yaml", "Deployment", "postgres"),
+                               "POSTGRES_PASSWORD"),
+            "postgres prod": (self._container("storage/postgres-deployment-prod.yaml", "Deployment", "postgres"),
+                              "POSTGRES_PASSWORD"),
+            "app local": (self._container("autonomics/deployment-local.yaml", "Deployment", "autonomics"), "PGPASSWORD"),
+            "app prod": (self._container("autonomics/deployment-prod.yaml", "Deployment", "autonomics"), "PGPASSWORD"),
+            "schema job": (self._container("autonomics/schema-migration-job.yaml", "Job", "dbmate"), "PGPASSWORD"),
+            "blobs job": (self._container("autonomics/blobs-migration-job.yaml", "Job", "dbmate"), "PGPASSWORD"),
+            "backup": (self._container("storage/postgres-backup-cronjob.yaml", "CronJob", "pg-dump"), "PGPASSWORD"),
+            "restore": (restore, "PGPASSWORD"),
+        }
+        for label, (container, variable) in consumers.items():
+            with self.subTest(label):
+                entry = secret_env(container, variable)
+                self.assertIsNotNone(entry, f"{label} has no {variable}")
+                # Equality also proves there is no `optional` and no literal `value` next to the reference.
+                self.assertEqual({"name": variable, "valueFrom": SECRET_REF}, entry)
+        for path, doc in load_documents():
+            if doc.get("kind") == "ConfigMap":
+                with self.subTest(os.path.relpath(path, ROOT)):
+                    self.assertNotIn("PGPASSWORD", doc.get("data", {}))
+                    self.assertNotIn("Password=", json.dumps(doc))
+
+    def test_the_migration_jobs_carry_no_password_in_the_url(self):
+        for name in ("schema-migration-job.yaml", "blobs-migration-job.yaml"):
+            with self.subTest(name):
+                container = self._container(f"autonomics/{name}", "Job", "dbmate")
+                url = secret_env(container, "DATABASE_URL")["value"]
+                self.assertTrue(url.startswith("postgres://postgres@postgres.autonomics-storage"), url)
+
+
 class DbSecretScriptTests(unittest.TestCase):
     """deploy/scripts/db-secret.sh against a stub kubectl: checks, prompts, rotation order, nothing in argv."""
 

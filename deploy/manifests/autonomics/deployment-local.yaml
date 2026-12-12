@@ -46,6 +46,12 @@ spec:
           env:
             - name: ASPNETCORE_ENVIRONMENT
               value: "Development"
+            # Npgsql falls back to PGPASSWORD when the connection string (config-map.yaml) has no Password.
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://aspire-dashboard.observability:18889"
             - name: OTEL_RESOURCE_ATTRIBUTES

@@ -17,9 +17,15 @@ spec:
               memory: 128Mi
           args: ["--migrations-dir", "/db/blobs/migrations", "up"]
           env:
+            # dbmate's driver (lib/pq) takes the password from PGPASSWORD, so the URL carries none.
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
             # dbmate creates the autonomics-blobs database if it does not exist.
             - name: DATABASE_URL
-              value: "postgres://postgres:postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics-blobs?sslmode=disable"
+              value: "postgres://postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics-blobs?sslmode=disable"
       restartPolicy: Never
   backoffLimit: 4
   # Auto-delete the finished Job so the next `make migrate` creates a fresh one that re-runs dbmate (a Job's pod

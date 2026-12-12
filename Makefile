@@ -352,7 +352,7 @@ db-backup: ## Run the production backup CronJob now and print its log
 		kubectl --context=$(CTX_PROD) -n autonomics-storage wait --for=condition=complete --timeout=900s job/postgres-backup-manual && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage logs "$$(kubectl --context=$(CTX_PROD) -n autonomics-storage get pods -l job-name=postgres-backup-manual --field-selector=status.phase=Succeeded -o name | tail -n 1)"'
 
-RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"DirectoryOrCreate"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
+RESTORE_OVERRIDES = {"spec":{"volumes":[{"name":"backups","hostPath":{"path":"/data/k3s-pv/autonomics-backups","type":"DirectoryOrCreate"}}],"containers":[{"name":"restore","image":"postgres:17","command":["sleep","1800"],"envFrom":[{"configMapRef":{"name":"postgres-backup-config"}}],"env":[{"name":"PGPASSWORD","valueFrom":{"secretKeyRef":{"name":"postgres-credentials","key":"password"}}}],"volumeMounts":[{"name":"backups","mountPath":"/backups"}],"resources":{"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"memory":"1Gi"}}}]}}
 TARGET_DB ?= autonomics-restore-check
 db-restore: ## List production dumps, or restore DUMP (in production) or FROM (a local copy) into TARGET_DB (scratch by default)
 ##  DUMP=autonomics-20261209-030000.dump  or  FROM=<dir>/<STAMP>/<file>.dump (needs its SHA256SUMS)

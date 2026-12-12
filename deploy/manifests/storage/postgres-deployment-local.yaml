@@ -32,11 +32,16 @@ spec:
           ports:
             - containerPort: 5432
           env:
-            # In-cluster credentials as in LetUsCook; task M0.9 moves the password into a Secret.
             - name: POSTGRES_USER
               value: postgres
+            # The Secret `postgres-credentials` (make postgres-secret-upload[-prod]). POSTGRES_PASSWORD acts only at
+            # initdb: on an existing data directory the server keeps its password, so changing the Secret alone
+            # breaks the app. Rotation runbook: docs/infra/SECRETS.md.
             - name: POSTGRES_PASSWORD
-              value: postgres
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
             - name: POSTGRES_DB
               value: autonomics
           readinessProbe:

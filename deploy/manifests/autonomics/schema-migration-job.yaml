@@ -17,8 +17,14 @@ spec:
               memory: 128Mi
           args: ["up"]
           env:
+            # dbmate's driver (lib/pq) takes the password from PGPASSWORD, so the URL carries none.
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
             - name: DATABASE_URL
-              value: "postgres://postgres:postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics?sslmode=disable"
+              value: "postgres://postgres@postgres.autonomics-storage.svc.cluster.local:5432/autonomics?sslmode=disable"
       restartPolicy: Never
   backoffLimit: 4
   # Auto-delete the finished Job so the next `make migrate` creates a fresh one that re-runs dbmate (a Job's pod

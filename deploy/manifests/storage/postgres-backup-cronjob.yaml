@@ -1,7 +1,6 @@
 apiVersion: v1
-# Connection surface for the nightly dump. Mirrors the credentials in deploy/manifests/autonomics/config-map.yaml and
-# the Postgres Deployment. The in-cluster default password stays on purpose (M0.9 was cancelled; LetUsCook does the
-# same), so there is no Secret for it.
+# Connection surface for the nightly dump (host, port, user). The password is not here: the pg-dump container reads it
+# from the Secret `postgres-credentials` (docs/infra/SECRETS.md), like the Postgres Deployment and the app.
 kind: ConfigMap
 metadata:
   name: postgres-backup-config
@@ -12,7 +11,6 @@ data:
   PGHOST: postgres.autonomics-storage.svc.cluster.local
   PGPORT: "5432"
   PGUSER: postgres
-  PGPASSWORD: postgres
   # Space-separated list. BOTH databases are dumped every run: raw payloads and projections live in `autonomics`, the
   # FIT archives in `autonomics-blobs`, and after M2 neither is regenerable from files.
   BACKUP_DATABASES: autonomics autonomics-blobs
@@ -60,6 +58,13 @@ spec:
               envFrom:
                 - configMapRef:
                     name: postgres-backup-config
+              # An explicit `env` wins over `envFrom`, so the Secret also holds while an older ConfigMap still exists.
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credentials
+                      key: password
               command:
                 - /bin/bash
                 - -c
