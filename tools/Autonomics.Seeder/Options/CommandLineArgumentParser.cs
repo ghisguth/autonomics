@@ -8,11 +8,11 @@ namespace Autonomics.Seeder.Options;
 /// <summary>Turns the seeder's command line into configuration keys under <see cref="SeederOptions.SectionName"/>.</summary>
 public static class CommandLineArgumentParser
 {
-	/// <summary>The local main database (Rancher Desktop Postgres on port 5440).</summary>
-	public const string DefaultMainConnection = "Host=localhost;Port=5440;Database=autonomics;Username=postgres;Password=postgres";
+	/// <summary>The local main database (Rancher Desktop Postgres on port 5440). The password comes from PGPASSWORD, which the make targets set from the cluster Secret.</summary>
+	public const string DefaultMainConnection = "Host=localhost;Port=5440;Database=autonomics;Username=postgres";
 
-	/// <summary>The local blob database.</summary>
-	public const string DefaultBlobsConnection = "Host=localhost;Port=5440;Database=autonomics-blobs;Username=postgres;Password=postgres";
+	/// <summary>The local blob database (the password comes from PGPASSWORD too).</summary>
+	public const string DefaultBlobsConnection = "Host=localhost;Port=5440;Database=autonomics-blobs;Username=postgres";
 
 	/// <summary>Parses the arguments.</summary>
 	/// <param name="args">The command line.</param>

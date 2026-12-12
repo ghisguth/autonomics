@@ -19,8 +19,13 @@ TARGET   ?= local
 # The POC checkout (the Python proof of concept); no default. data-import, data-export and parity derive from it.
 POC_DIR  ?=
 PG_PORT  := $(if $(filter prod,$(TARGET)),5441,5440)
-PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres;Password=postgres
-PG_BLOBS ?= Host=localhost;Port=$(PG_PORT);Database=autonomics-blobs;Username=postgres;Password=postgres
+PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres
+PG_BLOBS ?= Host=localhost;Port=$(PG_PORT);Database=autonomics-blobs;Username=postgres
+# The connection strings carry no password: Npgsql reads PGPASSWORD. $(call pg_env,<context>) puts it in the recipe's
+# shell, from an existing PGPASSWORD or else from the cluster Secret (docs/infra/SECRETS.md). It is captured first: an
+# assignment prefix such as PGPASSWORD="$(cmd)" would go on when cmd fails.
+PG_CTX    := $(if $(filter prod,$(TARGET)),$(CTX_PROD),$(CTX_LOCAL))
+pg_env     = pw="$${PGPASSWORD:-}"; [ -n "$$pw" ] || pw=$$(bash deploy/scripts/db-secret.sh password $(1)) || exit 1; export PGPASSWORD="$$pw";
 DATA_LOCK = $(LOCK) $(if $(filter prod,$(TARGET)),prod,local-cluster) run $@
 SEEDER    = dotnet run --project tools/Autonomics.Seeder --
 COMPOSE   = docker compose$(if $(MOCK), -f docker-compose.yml -f docker-compose.mock.yml)
@@ -121,7 +126,7 @@ format: ## Format C# (dotnet format) and the SPA (prettier, eslint --fix)
 	cd $(CLIENT) && npm run prettify && npm run lint:fix
 
 dev-server: ## Run the API on https://localhost:5201 with the Vite dev server and MockGarmin on :5299 (holds the dev-server lock)
-	@$(LOCK) dev-server run $@ bash -c '\
+	@$(call pg_env,$(CTX_LOCAL)) $(LOCK) dev-server run $@ bash -c '\
 		if ! nc -z localhost 5299 2>/dev/null; then \
 			dotnet build tools/Autonomics.MockGarmin/Autonomics.MockGarmin.csproj --nologo -v q || exit 1; \
 			dotnet tools/Autonomics.MockGarmin/bin/Debug/net11.0/Autonomics.MockGarmin.dll --urls http://localhost:5299 & \
@@ -228,23 +233,23 @@ samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, id
 
 db-seed: ## Load data/ into the main database (raw tables, settings and HR zone profiles, idempotent, before/after table)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
-	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed--connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verbatim with their sha256; DRY_RUN=1 writes nothing)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
-	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed--connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 db-sync: ## Write the raw tables, settings and HR zone profiles back into data/ as canonical files (fixed point; never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
-	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync--connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)
 ##  TARGET=local|prod  DRY_RUN=1
-	@$(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-sync--connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mock' in the raw tables, sync_runs and FIT blobs), then reprocess
 ##  DRY_RUN=1 counts without deleting and skips the reprocess; BASE_URL=https://localhost:5201/autonomics targets make dev-server; no TARGET=prod form
-	@$(if $(filter prod,$(TARGET)),$(error mock-clean is local only: production never holds mock rows))$(LOCK) local-cluster run $@ $(SEEDER) mock-clean --connection '$(PG_MAIN)' --blobs-connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
+	@$(if $(filter prod,$(TARGET)),$(error mock-clean is local only: production never holds mock rows))$(call pg_env,$(CTX_LOCAL)) $(LOCK) local-cluster run $@ $(SEEDER) mock-clean --connection '$(PG_MAIN)' --blobs-connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 	@$(if $(DRY_RUN),:,curl -sfk -X POST $(or $(BASE_URL),https://localhost/autonomics)/api/reprocess -H 'Content-Type: application/json' -d '{}' >/dev/null && echo "Reprocessed the projections.")
 
 prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441

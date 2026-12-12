@@ -1401,6 +1401,36 @@ class DatabaseSecretTests(unittest.TestCase):
                 self.assertEqual(("postgres", None), (parts.username, parts.password), url)
                 self.assertEqual("postgres.autonomics-storage.svc.cluster.local", parts.hostname)
 
+    def test_no_tracked_config_holds_a_literal_database_password(self):
+        files = tracked_files("deploy/*", "Makefile", "src/*appsettings*.json", "tools/Autonomics.Seeder/*.cs",
+                              "docker-compose*.yml", ".env.example")
+        self.assertIn("Makefile", files)
+        self.assertTrue(any(name.endswith("config-map.yaml") for name in files), files)
+        findings = []
+        for name in files:
+            with open(os.path.join(ROOT, name), encoding="utf-8") as handle:
+                findings.extend(f"{name}: {hit}" for hit in literal_password_lines(handle.read()))
+        self.assertEqual([], findings)
+
+    def test_data_targets_and_dev_server_take_pgpassword_from_the_secret(self):
+        for target, extra in (("db-seed", []), ("blob-seed", []), ("db-sync", []), ("blob-sync", []),
+                              ("mock-clean", []), ("dev-server", []), ("db-seed", ["TARGET=prod"])):
+            with self.subTest(target=target, extra=extra):
+                plan = subprocess.run(["make", "-n", target, *extra], cwd=ROOT, capture_output=True, text=True,
+                                      check=False).stdout
+                context = read_site(SITE_ENV)["AUTONOMICS_PROD_CONTEXT" if extra else "AUTONOMICS_LOCAL_CONTEXT"]
+                capture = f"bash deploy/scripts/db-secret.sh password {context})"
+                self.assertIn(capture, plan)
+                self.assertIn("|| exit 1", plan.split(capture, 1)[1].split("export", 1)[0])
+                self.assertIn('PGPASSWORD="$pw"', plan)
+                # The password is exported before the command that needs it runs.
+                self.assertLess(plan.index(capture), plan.index("dotnet run"))
+                self.assertNotIn("Password=", plan)
+
+    def test_an_existing_pgpassword_wins_over_the_cluster_secret(self):
+        plan = subprocess.run(["make", "-n", "db-seed"], cwd=ROOT, capture_output=True, text=True, check=False).stdout
+        self.assertIn('pw="${PGPASSWORD:-}"; [ -n "$pw" ] ||', plan)
+
 
 class DbSecretScriptTests(unittest.TestCase):
     """deploy/scripts/db-secret.sh against a stub kubectl: checks, prompts, rotation order, nothing in argv."""
