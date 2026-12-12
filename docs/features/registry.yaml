@@ -4397,3 +4397,15 @@ tasks:
     architect against the code. WeeklyRollupsView.tsx:13-16 calls a week empty when it has no wellness days and no sessions,
     ignoring week.body, so a range with only FitIndex readings says ''No weekly data in this range''. Do: a week with
     any body value is not empty; a test.'
+- id: M6.19
+  milestone: M6
+  title: 'Copy as Markdown fails over plain HTTP (the compose stack on a LAN address): fall back or say why'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.1; verified by the
+    architect against the code. ExportMenu.tsx:38 calls navigator.clipboard.writeText without checking navigator.clipboard,
+    which is undefined outside a secure context (http://<lan-ip>:8080), so Copy throws a TypeError. Do: when the clipboard
+    API is missing, say ''Copying needs HTTPS or localhost; use Download Markdown'' (or a textarea fallback), and clear
+    the previous outcome when a new export starts. A test with no clipboard.'
