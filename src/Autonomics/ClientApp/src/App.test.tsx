@@ -114,7 +114,9 @@ describe("App", () => {
 
 	it("shows the re-auth banner under the header when the Garmin session expired", async () => {
 		const answer = vi.mocked(fetch).getMockImplementation()!;
-		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/auth/garmin/status" ? new Response(JSON.stringify({ status: "expired", updatedAt: null, lastError: null })) : answer(input, init)));
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			String(input) === "/autonomics/api/auth/garmin/status" ? new Response(JSON.stringify({ status: "expired", updatedAt: "2026-12-10T07:00:00Z", lastError: null })) : answer(input, init),
+		);
 
 		renderAt("/autonomics/");
 
