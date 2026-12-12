@@ -3439,7 +3439,7 @@ tasks:
     third-party notices'
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: [M5.3]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Today README.md (44 lines) is written
@@ -3455,6 +3455,8 @@ tasks:
     M5.3 for the compose make targets. [2026-12-11 ready] User 2026-12-12: ''Yes, as recommended'' (MIT, The Autonomics
     contributors, LICENSE with the README); recorded in brief 9e8a1c42. Starts once M5.3 is on main.'
   batch: B006
+  startedAt: 2026-12-12T01:01-08:00
+  brief: docs/features/briefs/M5.6.md
 - id: M5.7
   milestone: M5
   title: 'PII rules for an eventual public export: real metrics allowed in screenshots, identifiers never; a local denylist
