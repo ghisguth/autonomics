@@ -3874,3 +3874,13 @@ tasks:
   depends_on: []
   notes: .claude/skills/arg-implement/SKILL.md:37-38; M3.25 (6d86d4f) made start-task require a committed brief; M3.29
     (b065207) fixed the tool texts only, the skill was outside its T1 scope.
+- id: M3.32
+  milestone: M3
+  title: 'A /arg-process commit lands a test that passes at BASE unseen until check-batch: B006 check-batch RED at ff726bf'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'Problem only, for /arg-process: 35dbb97 (21:54) added a test that already passed at the batch base; no check-task
+    ran on it, tests-fail-at-base caught it in make check-batch at ff726bf (RED), fixed by M3.30 (7a7e3b5) about 3.5 h
+    later. Cost: one RED check-batch and one extra task.'
