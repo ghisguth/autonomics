@@ -3414,7 +3414,7 @@ tasks:
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M5.4]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: POSTGRES_PASSWORD value postgres
@@ -3426,6 +3426,8 @@ tasks:
     only and hands the prod commands to the user. Docker compose reads the same password from .env. [2026-12-11 depends]
     added M5.4; removed -'
   batch: B006
+  startedAt: 2026-12-12T00:18-08:00
+  brief: docs/features/briefs/M5.5.md
 - id: M5.6
   milestone: M5
   title: 'README for a stranger: what it is, single-user LAN-only scope, Garmin and FitIndex only, unofficial-client disclaimer,
