@@ -16,7 +16,9 @@ NuGet by whoever builds the project, under Garmin's terms, which ship in the pac
 publish folder contains `Garmin.FIT.Sdk.dll`, so the same terms apply to it. In summary, the agreement grants a
 non-transferable, non-sublicensable right to use the SDK for internal purposes, forbids distributing or sublicensing
 it, forbids distributing it under a licence that requires source disclosure, and treats it as confidential
-information. Read the agreement in the package before redistributing anything that contains it.
+information. Read the agreement in the package before redistributing anything that contains it. Distribute source
+only: never publish a built container image, a publish folder or a release binary (a registry, Docker Hub, GitHub
+Releases), because the FIT SDK licence forbids redistribution; whoever builds restores the package under Garmin's terms.
 
 ## Shipped NuGet packages
 | Package | Version | Licence |

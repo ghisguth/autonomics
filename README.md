@@ -73,7 +73,9 @@ To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) an
 
 ## Licence
 MIT, see [LICENSE](LICENSE). The Garmin FIT SDK is a separate component under Garmin's own terms and is not covered by
-it.
+it. Distribute source only: never publish a built container image, a publish folder or a release binary (a registry,
+Docker Hub, GitHub Releases), because the FIT SDK licence forbids redistribution; whoever builds restores the package
+under Garmin's terms.
 
 ## Third-party notices
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
