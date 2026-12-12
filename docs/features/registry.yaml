@@ -3842,7 +3842,7 @@ tasks:
     close or unmount)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B005 review; M4.32 report Found, not fixed, falsifier observation (docs/features/runs/M4.32/falsifier.md Round
     2). src/Autonomics/ClientApp/src/runs/RunGroupView.tsx:196 JudgingInfo adds keydown and pointerdown listeners in an
@@ -3850,6 +3850,8 @@ tasks:
     tests that opens then closes (or unmounts) the panel and asserts a later Escape / outside pointerdown does nothing
     (or spies removeEventListener), red with the cleanup deleted. Test only, no production change.'
   batch: B008
+  startedAt: 2026-12-12T11:47-08:00
+  brief: docs/features/briefs/M4.35.md
 - id: M3.28
   milestone: M3
   title: 'Falsifier mutation step denied by the permission system: two empty NO-GO rounds on M2.25 before a real experiment'
