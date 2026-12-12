@@ -1,0 +1,66 @@
+# Autonomics on docker compose
+An alternative to k3s for running Autonomics on one machine: Postgres 17 with both databases, both dbmate migrations,
+the app and a scheduled sync, started with plain docker. **Production stays k3s** (`DEPLOY.md`); nothing under
+`deploy/` changes for compose. The stack is one project, `autonomics`, with the files `docker-compose.yml` (the real
+stack), `docker-compose.mock.yml` (the MockGarmin overlay) and `tools/compose/scheduler/`.
+
+## Prerequisites
+Docker with Compose v2 (Rancher Desktop, Docker Desktop or Docker Engine). `make compose-proof` also needs `jq` and
+`curl`. Nothing else: the images build from the repository (`src/Autonomics/Dockerfile`, `db/Dockerfile`).
+
+## First run
+```bash
+cp .env.example .env     # then fill in the empty values; .env is gitignored
+make compose-up          # builds, migrates, starts and waits until the app is healthy
+```
+Three values are required in `.env`: `POSTGRES_PASSWORD` and `AUTONOMICS_API_TOKEN` (both plain letters and digits, for
+example `openssl rand -hex 24`: the password goes into a connection string and a URL) and `AUTONOMICS_TIME_ZONE` (an
+IANA zone such as `America/Los_Angeles`). `GARMIN_EMAIL` is optional and the Garmin password is never stored: log in
+from the app. The app answers on `http://localhost:8080/autonomics/` (`AUTONOMICS_HTTP_PORT`). `make compose-down`
+stops the stack and keeps the `postgres-data` volume. To wipe the data too, run `docker compose down --volumes`
+yourself: it is not a make target on purpose.
+
+## Mock mode
+`make compose-up MOCK=1` adds the overlay: a `mock-garmin` service, the app in `Development` and all three
+`Garmin__BaseUrls__*` pointing at it. Log in from the app with the password `mock-password` (the e-mail is
+`dev@example.com`). The overlay is its own project, `autonomics-mock`, so mock rows (`source = 'mock'`) live in their
+own volume and never mix with real data. The real and the mock stack publish the same ports and cannot run at the same
+time: stop one (`make compose-down`, or `make compose-down MOCK=1`) before starting the other.
+
+## The zone and the schedule
+The `scheduler` service runs busybox `crond` with `tools/compose/scheduler/crontab`: the two schedules of the
+`garmin-sync-*` CronJobs (`docs/architecture/GARMIN.md` section 4), each calling `trigger-sync`, which posts to the
+internal sync route with `X-Autonomics-Token`. Its `TZ` and the app's `Calendar__TimeZone` come from the one variable
+`AUTONOMICS_TIME_ZONE`, and the image installs `tzdata` (the `curlimages/curl` image of the CronJobs has none, so a cron
+container built on it would silently run in UTC). `tools/tests/test_compose.py` locks the crontab to the manifests.
+With no Garmin login, a scheduled run is recorded `skipped`.
+
+## Seeding
+`make compose-seed` loads `data/` into the compose Postgres (`localhost:POSTGRES_HOST_PORT`, default 5442, loopback
+only), then reprocesses the projections: `DATA.md` describes the archive. `DRY_RUN=1` writes nothing. It refuses
+`MOCK=1`, because the mock stack never holds real data.
+
+## Backups by hand
+There is no backup CronJob. Dump both databases from the running stack:
+```bash
+docker compose exec -T postgres pg_dump -U postgres -Fc --compress=6 --no-owner --no-acl autonomics > autonomics.dump
+docker compose exec -T postgres pg_dump -U postgres -Fc --compress=6 --no-owner --no-acl autonomics-blobs > blobs.dump
+```
+Restore with `pg_restore` into a fresh database, as `BACKUP-RESTORE.md` does for k3s.
+
+## Upgrades
+`make compose-up` rebuilds the images and re-runs both migrations before the app starts; pull the new code, run it
+again. The volume is kept.
+
+## What it lacks
+TLS (the app answers plain http on loopback; put a reverse proxy in front for anything else), the OpenTelemetry
+collector (`OTEL_EXPORTER_OTLP_ENDPOINT` is unset, so telemetry stays off) and the backup CronJob.
+
+## The proof
+`make compose-proof` (minutes, once, in the background) runs the mock stack in a throwaway project,
+`autonomics-proof`, on ports 18080 and 15442, and always removes it with its volume. It checks that both compose
+files resolve, the app answers `readyz` and reports the zone, the scheduler's clock is in that zone, the mock login
+connects, the internal route refuses a call without the token, `trigger-sync` starts a `schedule` run that
+`succeeds`, and an every-minute crontab makes `crond` start a new run. It never calls the real Garmin API and is not
+part of `make check-batch`. It shares the docker daemon with the k3s deploys, so it queues on the `local-cluster`
+lock (`RESOURCE-LOCKS.md`).

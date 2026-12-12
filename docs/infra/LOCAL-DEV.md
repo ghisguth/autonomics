@@ -3,6 +3,7 @@
 ## Prerequisites
 .NET SDK 11 (`global.json`), Node 22+, Python 3.11+, Rancher Desktop (k3s + docker), skaffold, kubectl. No dbmate on
 the host: migrations run as Jobs in the cluster.
+No cluster? `docs/infra/DOCKER.md` runs the app on plain docker compose (`make compose-up`).
 
 ```bash
 make bootstrap     # .venv (ruff, PyYAML), npm ci in src/Autonomics/ClientApp, dotnet restore

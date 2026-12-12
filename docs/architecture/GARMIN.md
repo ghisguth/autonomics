@@ -215,6 +215,8 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   `0 9,12,15,17,19,21,23 * * *`; nothing between 23:00 and 05:00. "Sync now" in the SPA runs the same code with
   `trigger = manual`. The app's copy of these times is `SyncSchedule` (`src/Autonomics/ReadModels/SyncSchedule.cs`),
   which `SyncScheduleTests` locks to both manifests and to `Calendar:TimeZone`; a change edits all of them together.
+  The docker compose stack's `tools/compose/scheduler/crontab` repeats the same two lines; `test_compose.py` locks it
+  to the manifests, and a change edits it too.
 - **Window** (`SyncWindow.Plan`, local calendar, the zone of `Calendar:TimeZone`): `lastSuccess` is the newest run that
   ended `succeeded` or `partial`. When it started on the local `today` and its `resume_from` is null, the window is
   **short**, `[today-1, today]`. Otherwise it is **full**: `From = max(today-59, min(today-6, cursor))`, `To = today`,
