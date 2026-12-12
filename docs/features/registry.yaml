@@ -4077,3 +4077,17 @@ tasks:
     an expired session keeps today''s text. SPA-only unless the brief finds updatedAt is not reliable for this, in which
     case a wire state is a T2 contract change (say so). Matters for the open-source first run (M5). Touch: src/Autonomics/ClientApp/src/shell/ReauthBanner.tsx
     and its test.'
+- id: M5.18
+  milestone: M5
+  title: THIRD-PARTY-NOTICES intro still says image licences come from image labels; cite the .NET product licence for
+    the dotnet images
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'B007 review, M3.31 fix group falsifier round 1 Observations (docs/features/runs/M3.31/falsifier.md). THIRD-PARTY-NOTICES.md:4-5
+    says licences were read from package metadata including image labels and unverified otherwise; since c8a7d88 (M5.13)
+    the four image rows are read from upstream repositories. The dotnet aspnet/sdk MIT rows cite only the dotnet-docker
+    LICENSE (the Dockerfiles), not the .NET product; dotnet/core license-information.md (Linux distributions are MIT)
+    is the source. Do: reword the intro sentence to name upstream repository licences for images; add the dotnet/core
+    licence URL to the two dotnet rows. Same file as M5.16: can run as a fix group with it. Touch: THIRD-PARTY-NOTICES.md.'
