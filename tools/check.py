@@ -4,9 +4,9 @@ Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 
   quick [--base SHA] [-v]     about a minute: Python (ruff, strict ruff, waivers, AST checks), Markdown, history,
                               personal data (image metadata included), AGENTS.md size, registry lint, make targets
                               named in docs, C# build and whitespace format, solution and package rules, SPA type
-                              check, eslint and prettier
+                              check, eslint and prettier, new Python tests fail at BASE
   task [--base SHA] [-v]      minutes: quick, full dotnet format, C#, Python and vitest suites, tree unchanged, new
-                              Python and C# tests fail at BASE, tests-changed; writes <arg>/check-task.pass
+                              C# tests fail at BASE, tests-changed; writes <arg>/check-task.pass
   batch [--base SHA] [-v]     task from the batch base, then make deploy (Rancher Desktop, e2e) and the Traefik smoke
                               requests; writes <arg>/check-batch.pass
   verdict --task ID[,ID]      read-only: runs/<ID>/falsifier.md has the newest round's verdict lines and passes the
@@ -1875,6 +1875,8 @@ QUICK_CHECKS = (
      "scanning added C# and .editorconfig changes for analyzer suppressions"),
     (("spa-types", "spa-lint", "spa-format"), check_spa, "npm run typecheck, lint and ispretty in ClientApp"),
     (("visual-baselines",), check_visual_baselines, "changed baseline PNGs against the report's Visual baselines"),
+    (("tests-fail-at-base",), lambda ctx: check_tests_fail_at_base(ctx, cs=False),
+     "new Python tests against a BASE worktree"),
 )
 
 
@@ -2233,18 +2235,23 @@ def python_at_base(ctx, root, tests):
                           (count - waived, waived))]
 
 
-def check_tests_fail_at_base(ctx):
+def check_tests_fail_at_base(ctx, python=True, cs=True):
     """Every new Python and C# test must fail at BASE; one that passes there tests nothing of the change. A test-only
     change (every changed path a test or a workflow file) is not judged: BASE with the changed tests copied in is HEAD,
-    so every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31)."""
-    files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
-    python_tests = {path: new_test_methods(ctx, path) for path in files}
-    python_tests = {path: methods for path, methods in python_tests.items() if methods}
-    cs_tests = new_cs_tests(ctx)
+    so every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31). make check
+    judges the Python tests (seconds, and every session leaves make check green), make check-task the C# ones
+    (DECISIONS.md #39)."""
+    python_tests = {}
+    if python:
+        files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
+        python_tests = {path: new_test_methods(ctx, path) for path in files}
+        python_tests = {path: methods for path, methods in python_tests.items() if methods}
+    cs_tests = new_cs_tests(ctx) if cs else {}
     python_count = sum(len(methods) for methods in python_tests.values())
     cs_count = sum(len(tests) for files in cs_tests.values() for tests in files.values())
     if not python_count and not cs_count:
-        return [info("tests-fail-at-base", "no new Python or C# tests")]
+        return [info("tests-fail-at-base", "no new %s tests" % " or ".join(
+            name for name, on in (("Python", python), ("C#", cs)) if on))]
     if all(is_test_path(p) or is_inert(p) for p in changed_paths(ctx.repo, ctx.base)):
         return [info("tests-fail-at-base", "test-only change, %d new Python tests, %d new C# tests: red at BASE cannot "
                      "apply (BASE with the changed tests is HEAD); the falsifier's experiment is the evidence" %
@@ -2323,8 +2330,8 @@ def run_task(report, repo, base, visual_always=False):
                doing="make visual against the baselines (only when the SPA changed)")
     report.run(["tree-unchanged"], snapshot_findings, "tree-unchanged", before, tree_snapshot(repo), "the tests",
                doing="git status and file hashes against the start of the tests")
-    report.run(["tests-fail-at-base"], check_tests_fail_at_base, ctx,
-               doing="new Python and C# tests against a BASE worktree")
+    report.run(["tests-fail-at-base"], lambda c: check_tests_fail_at_base(c, python=False), ctx,
+               doing="new C# tests against a BASE worktree")
     report.run(["tests-changed"], check_tests_changed, ctx, level, doing="code changes against test changes")
     return ctx
 

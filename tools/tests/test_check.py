@@ -1308,6 +1308,20 @@ class FailAtBaseTest(CtxCase):
         self.assertEqual([(f[0], f[4].split()[0]) for f in found if f[1] == "FAIL"],
                          [("tests-fail-at-base", "test_x.T.test_vacuous")])
 
+    def test_make_check_runs_new_python_tests_at_base_and_check_task_only_csharp(self):
+        # M3.32: a process commit's Python test that passed at BASE was seen only by check-batch.
+        self.old_test_file()
+        self.write("tools/x.py", "VALUE = 2\n")
+        self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                   "    def test_old(self):\n        pass\n\n"
+                   "    def test_vacuous(self):\n        self.assertTrue(True)\n")
+        quick = {names[0]: func for names, func, _ in check.QUICK_CHECKS}["tests-fail-at-base"]
+        with mock.patch.object(check, "new_cs_tests", side_effect=AssertionError("C# judged by make check")):
+            found = quick(self.ctx())
+        self.assertEqual([(f[1], f[4].split()[0]) for f in found], [("FAIL", "test_x.T.test_vacuous")])
+        found = check.check_tests_fail_at_base(self.ctx(), python=False)
+        self.assertEqual([(f[1], f[4]) for f in found], [("INFO", "no new C# tests")])
+
     def old_test_file(self):
         """A committed test file with one test; BASE is that commit."""
         self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
