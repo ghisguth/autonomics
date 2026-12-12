@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, TriangleAlert, X, XCircle, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { syncRunsQuery, syncResources } from "../api/queries";
+import { STATUS_REFETCH_MS, statusQuery, syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
 import { formatAge, formatDurationCompact, formatInstant, formatLocalDay, formatShortAge } from "../format/time";
@@ -34,6 +34,8 @@ interface StatusBarViewProps {
 	now: Date;
 	/** The calendar zone the tooltip's wall clock is shown in. */
 	timeZone: string;
+	/** The next scheduled sync (ISO instant), or `null` while the status is unknown or failed. */
+	nextScheduledSyncAt: string | null;
 }
 
 const pillClass = "inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap max-sm:pl-2";
@@ -75,7 +77,7 @@ function formatWindow(run: SyncRunDto): string {
 }
 
 /** The newest run in full: what it did, what failed, where the next one resumes and whether Garmin calls are paused. */
-function SyncDetails({ run, now, timeZone }: { run: SyncRunDto; now: Date; timeZone: string }) {
+function SyncDetails({ run, now, timeZone, nextScheduledSyncAt }: { run: SyncRunDto; now: Date; timeZone: string; nextScheduledSyncAt: string | null }) {
 	const sentence = describeSyncError(run);
 	const running = run.status === "running";
 	const seconds = run.finishedAt ? Math.round((new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()) / 1000) : null;
@@ -113,12 +115,13 @@ function SyncDetails({ run, now, timeZone }: { run: SyncRunDto; now: Date; timeZ
 			)}
 			{!running && run.resumeFrom && <Row label="Next run">Next run resumes from {formatLocalDay(run.resumeFrom)}</Row>}
 			{!running && pausedUntil && <Row label="Cool-down">{pausedUntil}</Row>}
+			{nextScheduledSyncAt && <Row label="Next scheduled run">{`${formatInstant(nextScheduledSyncAt, timeZone)}${new Date(nextScheduledSyncAt) > now ? "" : " (due)"}`}</Row>}
 		</dl>
 	);
 }
 
 /** The last sync as an icon, a token colour, its age and, in the tooltip, the exact instant (and the error of a failed run). */
-export function StatusBarView({ latestRun, error, now, timeZone }: StatusBarViewProps) {
+export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSyncAt }: StatusBarViewProps) {
 	if (error) {
 		return <Pill icon={CircleAlert} tone="text-caution" text="Sync status unavailable" title={error.message} />;
 	}
@@ -150,7 +153,7 @@ export function StatusBarView({ latestRun, error, now, timeZone }: StatusBarView
 							<X className="h-4 w-4" aria-hidden />
 						</Dialog.Close>
 					</div>
-					<SyncDetails run={latestRun} now={now} timeZone={timeZone} />
+					<SyncDetails run={latestRun} now={now} timeZone={timeZone} nextScheduledSyncAt={nextScheduledSyncAt} />
 				</Dialog.Content>
 			</Dialog.Portal>
 		</Dialog.Root>
@@ -174,6 +177,7 @@ export function StatusBar() {
 	const queryClient = useQueryClient();
 	const timeZone = useTimeZone();
 	const { data, error, isPending, isSuccess } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
+	const status = useQuery({ ...statusQuery(), refetchInterval: STATUS_REFETCH_MS });
 	const latest = data?.[0];
 	const now = useNow();
 	const previous = useRef<SyncRunDto | null | undefined>(undefined);
@@ -201,5 +205,5 @@ export function StatusBar() {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;
 	}
 
-	return <StatusBarView latestRun={latest ?? null} error={error} now={now} timeZone={timeZone} />;
+	return <StatusBarView latestRun={latest ?? null} error={error} now={now} timeZone={timeZone} nextScheduledSyncAt={status.data?.nextScheduledSyncAt ?? null} />;
 }

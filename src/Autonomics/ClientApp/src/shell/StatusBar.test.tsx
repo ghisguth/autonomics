@@ -5,13 +5,34 @@ import { TEST_TIME_ZONE } from "../test/timeZone";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderPlain } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createQueryClient } from "../api/queries";
-import type { SyncRunDto } from "../api/types";
+import { createQueryClient, STATUS_REFETCH_MS } from "../api/queries";
+import type { StatusResponse, SyncRunDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { StatusBar, StatusBarView } from "./StatusBar";
 import { syncRunsRefetchInterval } from "./syncPolling";
 
 const now = new Date("2026-12-09T14:00:00Z");
+const statusUrl = "/autonomics/api/status";
+
+const status: StatusResponse = {
+	application: "Autonomics",
+	version: "1.0.0",
+	commit: null,
+	environment: "Production",
+	serverTimeUtc: "2026-12-09T14:00:00Z",
+	database: "reachable",
+	blobDatabase: "reachable",
+	timeZone: "America/Los_Angeles",
+	nextScheduledSyncAt: "2026-12-09T17:00:00Z",
+};
+
+/** Answers `/api/status` with a status and every other URL with `runs(n)`, `n` counting the sync-run reads only. */
+function routeFetch(runs: (n: number) => Response) {
+	let runReads = 0;
+	return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => (String(input) === statusUrl ? new Response(JSON.stringify(status)) : runs(runReads++)));
+}
+
+const runCalls = (fetchMock: { mock: { calls: unknown[][] } }) => fetchMock.mock.calls.filter((call) => String(call[0]).includes("/sync/runs"));
 
 function run(overrides: Partial<SyncRunDto>): SyncRunDto {
 	return {
@@ -106,19 +127,22 @@ describe("StatusBarView", () => {
 	});
 
 	it("says when the status is unavailable and why", () => {
-		renderWithProviders(<StatusBarView latestRun={null} error={new Error("No database is configured.")} now={now} timeZone={TEST_TIME_ZONE} />);
+		renderWithProviders(<StatusBarView latestRun={null} error={new Error("No database is configured.")} now={now} timeZone={TEST_TIME_ZONE} nextScheduledSyncAt={nextScheduledSyncAt} />);
 
 		const text = screen.getByText("Sync status unavailable");
 		expect(text.parentElement).toHaveAttribute("title", "No database is configured.");
 		expect(screen.queryByText("No sync yet")).not.toBeInTheDocument();
 	});
 
+	const nextScheduledSyncAt = "2026-12-09T17:00:00Z";
+
 	function render(latestRun: SyncRunDto | null) {
-		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
+		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={TEST_TIME_ZONE} nextScheduledSyncAt={nextScheduledSyncAt} />);
 	}
 });
 
 describe("StatusBarView sync details", () => {
+	const nextScheduledSyncAt = "2026-12-09T17:00:00Z";
 	const partial = run({
 		status: "partial",
 		error: "3 failures; first: Transport at respiration 2026-12-08",
@@ -141,8 +165,8 @@ describe("StatusBarView sync details", () => {
 		coolDownUntil: "2026-12-09T14:30:00Z",
 	});
 
-	function show(latestRun: SyncRunDto) {
-		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
+	function show(latestRun: SyncRunDto, next: string | null = nextScheduledSyncAt, timeZone = TEST_TIME_ZONE) {
+		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={timeZone} nextScheduledSyncAt={next} />);
 	}
 
 	it("makes the pill a button named by its status text", () => {
@@ -210,6 +234,48 @@ describe("StatusBarView sync details", () => {
 		expect(screen.getByText("Skipped: Garmin is not connected.")).toBeInTheDocument();
 	});
 
+	it("shows when the next scheduled run is due in the configured zone", async () => {
+		show(partial);
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		expect(within(screen.getByRole("dialog", { name: "Last sync" })).getByText("2026-12-09 09:00 PST")).toBeInTheDocument();
+	});
+
+	it("shows the next scheduled run in another zone, whatever the runner's zone is", async () => {
+		show(partial, nextScheduledSyncAt, "Europe/Berlin");
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		expect(within(screen.getByRole("dialog", { name: "Last sync" })).getByText("2026-12-09 18:00 GMT+1")).toBeInTheDocument();
+	});
+
+	it("marks a next scheduled run that is not after now as due", async () => {
+		show(partial, "2026-12-09T13:30:00Z");
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		expect(screen.getByText("2026-12-09 05:30 PST (due)")).toBeInTheDocument();
+	});
+
+	it("hides the next scheduled run while the status is unknown", async () => {
+		show(partial, null);
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		expect(screen.queryByText("Next scheduled run")).not.toBeInTheDocument();
+	});
+
+	it("shows the next scheduled run of a running sync", async () => {
+		show(run({ status: "running", finishedAt: null, startedAt: "2026-12-09T13:55:00Z" }));
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync running/ }));
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("Next scheduled run")).toBeInTheDocument();
+		expect(within(sheet).getByText("2026-12-09 09:00 PST")).toBeInTheDocument();
+	});
+
 	it("closes on Escape and gives the focus back to the pill", async () => {
 		show(partial);
 		const pill = screen.getByRole("button", { name: /Sync partly done/ });
@@ -223,17 +289,20 @@ describe("StatusBarView sync details", () => {
 	});
 
 	it("keeps the plain pills of the states without a run", () => {
-		renderWithProviders(<StatusBarView latestRun={null} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
+		renderWithProviders(<StatusBarView latestRun={null} error={null} now={now} timeZone={TEST_TIME_ZONE} nextScheduledSyncAt={nextScheduledSyncAt} />);
 
 		expect(screen.queryByRole("button")).not.toBeInTheDocument();
 	});
 });
 
 describe("StatusBar", () => {
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
 
 	it("reads the newest sync run from the base path", async () => {
-		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ status: "stub" })])));
+		const fetchMock = routeFetch(() => new Response(JSON.stringify([run({ status: "stub" })])));
 
 		renderWithProviders(<StatusBar />);
 
@@ -242,7 +311,7 @@ describe("StatusBar", () => {
 	});
 
 	it("shows No sync yet for an empty list", async () => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+		routeFetch(() => new Response("[]"));
 
 		renderWithProviders(<StatusBar />);
 
@@ -250,13 +319,36 @@ describe("StatusBar", () => {
 	});
 
 	it("opens the sheet from the polled run without another request", async () => {
-		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ status: "failed", error: "Abandoned" })])));
+		const fetchMock = routeFetch(() => new Response(JSON.stringify([run({ status: "failed", error: "Abandoned" })])));
 		renderWithProviders(<StatusBar />);
+		const pill = await screen.findByRole("button", { name: /Sync failed/ });
+		await vi.waitFor(() => expect(fetchMock.mock.calls.map((call) => String(call[0]))).toContain(statusUrl));
+		const before = fetchMock.mock.calls.length;
 
-		await userEvent.click(await screen.findByRole("button", { name: /Sync failed/ }));
+		await userEvent.click(pill);
 
 		expect(screen.getByText("The run was interrupted before it could record its end.")).toBeInTheDocument();
-		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls.length).toBe(before);
+	});
+
+	it("shows the next scheduled run from the status in the sheet", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now });
+		routeFetch(() => new Response(JSON.stringify([run({})])));
+		renderWithProviders(<StatusBar />);
+
+		await userEvent.click(await screen.findByRole("button", { name: /Synced/ }));
+
+		expect(await screen.findByText("2026-12-09 09:00 PST")).toBeInTheDocument();
+	});
+
+	it("hides the next scheduled run when the status cannot be read", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => (String(input) === statusUrl ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : new Response(JSON.stringify([run({})]))));
+		renderWithProviders(<StatusBar />);
+
+		await userEvent.click(await screen.findByRole("button", { name: /Synced/ }));
+
+		expect(screen.getByRole("dialog", { name: "Last sync" })).toBeInTheDocument();
+		expect(screen.queryByText("Next scheduled run")).not.toBeInTheDocument();
 	});
 
 	it("shows the problem title when the API has no database", async () => {
@@ -277,7 +369,7 @@ describe("StatusBar age", () => {
 
 	it("moves the age on while the query data is unchanged, and stops ticking on unmount", async () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: new Date("2026-12-09T12:05:00Z") });
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ finishedAt: "2026-12-09T12:00:00Z" })])));
+		const fetchMock = routeFetch(() => new Response(JSON.stringify([run({ finishedAt: "2026-12-09T12:00:00Z" })])));
 
 		const view = renderWithProviders(<StatusBar />);
 		expect(await screen.findByText("Synced · 5 min ago")).toBeInTheDocument();
@@ -289,6 +381,23 @@ describe("StatusBar age", () => {
 
 		view.unmount();
 		expect(vi.getTimerCount()).toBe(0);
+		expect(fetchMock).toBeDefined();
+	});
+
+	it("re-reads the status every 60 s", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: new Date("2026-12-09T12:05:00Z") });
+		const fetchMock = routeFetch(() => new Response(JSON.stringify([run({})])));
+		renderWithProviders(<StatusBar />);
+		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
+		const statusReads = () => fetchMock.mock.calls.filter((call) => String(call[0]) === statusUrl).length;
+		await vi.waitFor(() => expect(statusReads()).toBe(1));
+
+		await act(async () => {
+			vi.advanceTimersByTime(STATUS_REFETCH_MS);
+		});
+
+		await vi.waitFor(() => expect(statusReads()).toBe(2));
+		expect(runCalls(fetchMock).length).toBeGreaterThanOrEqual(1);
 	});
 });
 
@@ -318,8 +427,7 @@ describe("StatusBar refreshing", () => {
 		const client = createQueryClient(false);
 		const invalidate = vi.spyOn(client, "invalidateQueries");
 		const answers = [[run({ id: 7 })], [run({ id: 8, startedAt: "2026-12-09T13:00:00Z", finishedAt: "2026-12-09T13:00:01Z" })]];
-		let fetchCount = 0;
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(answers[Math.min(fetchCount++, 1)])));
+		routeFetch((n) => new Response(JSON.stringify(answers[Math.min(n, 1)])));
 
 		mountWithClient(client);
 		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
@@ -332,7 +440,7 @@ describe("StatusBar refreshing", () => {
 	it("does not refresh anything on the first load", async () => {
 		const client = createQueryClient(false);
 		const invalidate = vi.spyOn(client, "invalidateQueries");
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([run({ id: 7 })])));
+		routeFetch(() => new Response(JSON.stringify([run({ id: 7 })])));
 
 		mountWithClient(client);
 
@@ -343,8 +451,7 @@ describe("StatusBar refreshing", () => {
 	it("refreshes once when the first run appears already finished after an empty list", async () => {
 		const client = createQueryClient(false);
 		const invalidate = vi.spyOn(client, "invalidateQueries");
-		let fetchCount = 0;
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(fetchCount++ === 0 ? [] : [run({ id: 1 })])));
+		routeFetch((n) => new Response(JSON.stringify(n === 0 ? [] : [run({ id: 1 })])));
 
 		mountWithClient(client);
 		expect(await screen.findByText("No sync yet")).toBeInTheDocument();
@@ -358,8 +465,7 @@ describe("StatusBar refreshing", () => {
 	it("does not count a failed read as an empty list", async () => {
 		const client = createQueryClient(false);
 		const invalidate = vi.spyOn(client, "invalidateQueries");
-		let fetchCount = 0;
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => (fetchCount++ === 0 ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : new Response(JSON.stringify([run({ id: 1 })]))));
+		routeFetch((n) => (n === 0 ? new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }) : new Response(JSON.stringify([run({ id: 1 })]))));
 
 		mountWithClient(client);
 		expect(await screen.findByText("Sync status unavailable")).toBeInTheDocument();

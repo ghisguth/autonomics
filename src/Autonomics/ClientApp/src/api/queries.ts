@@ -30,6 +30,9 @@ export const syncResources = ["throttle", "summary", "weekly", "runs", "strength
 /** How often the Garmin connection state is re-read (ms). */
 export const GARMIN_AUTH_REFETCH_MS = 60_000;
 
+/** How often the status bar re-reads `GET /api/status` for the next scheduled sync (ms). */
+export const STATUS_REFETCH_MS = 60_000;
+
 export const statusQuery = () => queryOptions({ queryKey: queryKeys.status(), queryFn: ({ signal }) => fetchStatus(signal) });
 
 export const syncRunsQuery = (limit: number) => queryOptions({ queryKey: queryKeys.syncRuns(limit), queryFn: ({ signal }) => fetchSyncRuns(limit, signal) });
