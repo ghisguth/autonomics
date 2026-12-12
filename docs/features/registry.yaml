@@ -3580,6 +3580,7 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T17:05-08:00
   brief: docs/features/briefs/M2.25.md
+  rejections: {tests: 1}
 - id: M3.25
   milestone: M3
   title: 'start-task accepts a brief that is on disk but not committed (save-brief still refusing it): require the brief
