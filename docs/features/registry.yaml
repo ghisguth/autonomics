@@ -4266,7 +4266,7 @@ tasks:
   title: 'Garmin negative sentinels (stress -1/-2) are stored as real values: project them as null and reprocess'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-006 and F-031.3; verified
     by the architect against the code. Local database: 105 daily_wellness rows have stress_avg or sleep_stress_avg below
@@ -4276,6 +4276,8 @@ tasks:
     and a test with avgStressLevel -1 and -2. Production needs POST /api/reprocess {scope: wellness} after the deploy
     (the user runs it).'
   batch: B008
+  startedAt: 2026-12-12T13:47-08:00
+  brief: docs/features/briefs/M6.4.md
 - id: M6.5
   milestone: M6
   title: 'backup-pull writes world-readable dumps that hold the key ring and the encrypted Garmin tokens: umask 077'
