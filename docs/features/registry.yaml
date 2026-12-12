@@ -97,6 +97,12 @@ batches:
   review: docs/features/batches/B005.review.md
   verdict: CONTINUE
   proposal: [M3.25, M3.27, M3.26, M5.7, M2.27, M5.3, M5.4, M5.5, M5.6, M4.35]
+- id: B006
+  milestone: M2
+  status: open
+  base: 23b33aa7be3e1e730d6259f1928c586033d4dedc
+  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7]
+  openedAt: 2026-12-11T20:08-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -3366,6 +3372,7 @@ tasks:
     under deploy/ changes. [2026-12-11 note] External review 2026-12-11, checked by the architect. Correction to the notes:
     no Data Protection key volume. The key ring lives in Postgres (db/migrations/20261209000500_data_protection_keys.sql,
     PersistKeysToDbContext, M2.4); compose needs nothing for it beyond the database volume.'
+  batch: B006
 - id: M5.4
   milestone: M5
   title: 'Homelab names in one place: registry host, ingress hosts and kube contexts become per-site settings with neutral
@@ -3388,6 +3395,7 @@ tasks:
     file (lane and scratch worktrees see it without copying); if gitignored, worktree creation and check-batch must still
     find it, as check.py does for resources/redact.json (this tree''s, else the main worktree''s). tools/tests/test_manifests.py
     asserts production and rancher-desktop directly (M3.11): those tests read the site settings too.'
+  batch: B006
 - id: M5.5
   milestone: M5
   title: Database credentials from a Secret, not literal postgres/postgres in manifests and connection strings
@@ -3404,6 +3412,7 @@ tasks:
     Production rotation is a user-run, documented step with a backup first; the task itself changes the local cluster
     only and hands the prod commands to the user. Docker compose reads the same password from .env. [2026-12-11 depends]
     added M5.4; removed -'
+  batch: B006
 - id: M5.6
   milestone: M5
   title: 'README for a stranger: what it is, single-user LAN-only scope, Garmin and FitIndex only, unofficial-client disclaimer,
@@ -3422,6 +3431,7 @@ tasks:
     (NuGet, Directory.Packages.props:15, its FIT SDK licence terms) and the main npm and NuGet licences. The LICENSE choice
     is the user''s: the brief asks (MIT recommended) and the file is added only on the answer. [2026-12-11 depends] added
     M5.3; removed -'
+  batch: B006
 - id: M5.7
   milestone: M5
   title: 'PII rules for an eventual public export: real metrics allowed in screenshots, identifiers never; a local denylist
@@ -3440,6 +3450,7 @@ tasks:
     note] External review 2026-12-11, checked by the architect. The gitignored resources/redact.json already exists and
     check.py reads it (redact_rules, check ''redact'', this tree''s else the main worktree''s): extend that rather than
     adding a second local PII file.'
+  batch: B006
 - id: M5.8
   milestone: M5
   title: 'Sample FIT files carry no elevation profile: scrub altitude, ascent and descent from resources/samples activity
@@ -3608,6 +3619,7 @@ tasks:
   notes: 'B004 review. M3.24: 7405a97 task(M3.24): started at 12:17 precedes 0fa9b97 task(M3.24): brief, while save-brief
     refused the brief for a line over 120 (orchestrator note). start_problems (tools/arg.py:1710) only checks exists(brief_path);
     docs/features/ is inert, so the dirty check passes an uncommitted brief.'
+  batch: B006
 - id: M3.26
   milestone: M3
   title: 'Falsifier stamp: a main commit that touches none of the task files after the stamp forces a whole new round
@@ -3620,6 +3632,7 @@ tasks:
     landed on main before end-task, so round 2 at 8ea7c169 was needed; it found git diff ee6f1843..8ea7c169 touched only
     AGENTS.md, docs/features/README.md, registry.yaml, tools/arg.py, tools/test_arg.py (docs/features/runs/M3.22/falsifier.md
     Round 2). arg-process decides: rule, or tolerate.'
+  batch: B006
 - id: M4.33
   milestone: M4
   title: TimeSeriesChart sr-only table formats every value with 1 decimal; use the per-unit decimals like the tooltip
@@ -3641,6 +3654,7 @@ tasks:
   notes: 'B004 review. docs/features/reports/M4.30.md ## Falsifier: Experiment ends at "I made nine mutations," while
     docs/features/runs/M4.30/falsifier.md Round 1 lists all nine. end-task accepted it. Related backlog M4.15 (report
     cites lane shas; hit again: M3.24 report names 6bd75d4, a lane commit not on main, main has 51b803b).'
+  batch: B006
 - id: M2.26
   milestone: M2
   title: Sync runs store each failed step (endpoint, day, kind, HTTP status) and the sync details sheet lists them; after
@@ -3658,6 +3672,7 @@ tasks:
   kind: feature
   status: ready
   depends_on: []
+  batch: B006
 - id: M4.34
   milestone: M4
   title: 'Garmin auth: a token refresh answered with an HTML 5xx without cf-mitigated reads "Blocked at refresh"; name
