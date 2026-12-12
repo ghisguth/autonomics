@@ -7,6 +7,7 @@ import { addDays } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
 import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
+import { frozenDate } from "./clock";
 import { answerApi, API_PREFIX, routes, UnmappedRequestError } from "./routes";
 import { FAILING_PATHS, SCENARIOS, type Scenario } from "./scenarios";
 import { defaultRange, isRed, signal } from "./throttle";
@@ -188,6 +189,14 @@ describe("scenarios", () => {
 	it("garmin-expired answers an expired session", () => {
 		expect((ask("auth/garmin/status", "garmin-expired").body as { status: string }).status).toBe("expired");
 		expect((ask("auth/garmin/status").body as { status: string }).status).toBe("connected");
+	});
+
+	it("sync-failed answers a partial run with failed endpoints and a running pause, normal a clean one", () => {
+		const [failed] = ask("sync/runs?limit=1", "sync-failed").body as { status: string; failedEndpoints: unknown[]; coolDownUntil: string }[];
+		expect(failed.status).toBe("partial");
+		expect(failed.failedEndpoints).toHaveLength(3);
+		expect(new Date(failed.coolDownUntil).getTime()).toBeGreaterThan(frozenDate.getTime());
+		expect((ask("sync/runs?limit=1").body as { status: string }[])[0].status).toBe("succeeded");
 	});
 
 	it("empty answers every range endpoint with its empty shape", () => {

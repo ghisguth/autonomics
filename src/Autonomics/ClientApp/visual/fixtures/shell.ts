@@ -36,5 +36,29 @@ export const syncRuns: SyncRunDto[] = [
 	},
 ];
 
+/** `GET /api/sync/runs?limit=1` in the `sync-failed` scenario: a partial run with failed endpoints and a pause that is still running. */
+export const syncRunsFailed: SyncRunDto[] = [
+	{
+		id: 42,
+		trigger: "schedule",
+		status: "partial",
+		startedAt: minutesBeforeNow(12),
+		finishedAt: minutesBeforeNow(11),
+		dailyUpserts: 5,
+		activitiesAdded: 0,
+		error: "3 failures; first: Blocked at stats_and_body 2026-12-09",
+		windowFrom: "2026-12-03",
+		windowTo: "2026-12-09",
+		resumeFrom: "2026-12-07",
+		failures: 3,
+		failedEndpoints: [
+			{ section: "daily", name: "respiration", failed: 1 },
+			{ section: "daily", name: "stats_and_body", failed: 1 },
+			{ section: "activities", name: "activities", failed: 1 },
+		],
+		coolDownUntil: minutesBeforeNow(-19),
+	},
+];
+
 /** `GET /api/auth/garmin/status` in the `garmin-expired` scenario: the stored session ran out. */
 export const garminAuthExpired: GarminAuthStatusResponse = { status: "expired", updatedAt: minutesBeforeNow(60 * 80), lastError: null };

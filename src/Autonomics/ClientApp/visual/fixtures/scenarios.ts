@@ -1,5 +1,5 @@
 /** The variants of the fixture set a test selects with `test.use({ scenario })`; `normal` is the default. */
-export const SCENARIOS = ["normal", "red-day", "empty", "garmin-expired", "api-error"] as const;
+export const SCENARIOS = ["normal", "red-day", "empty", "garmin-expired", "sync-failed", "api-error"] as const;
 
 export type Scenario = (typeof SCENARIOS)[number];
 

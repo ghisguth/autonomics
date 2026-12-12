@@ -3,7 +3,7 @@ import { bodyReadings, earlierBodyReadings } from "./body";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
 import { settings } from "./settings";
-import { garminAuth, garminAuthExpired, status, syncRuns } from "./shell";
+import { garminAuth, garminAuthExpired, status, syncRuns, syncRunsFailed } from "./shell";
 import { strength, strengthEmpty } from "./strength";
 import { summary, summaryEmpty, weekly, weeklyEmpty } from "./summary";
 import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday } from "./throttle";
@@ -53,7 +53,7 @@ const get = (path: string, query: Query, dto: string, body: FixtureRoute["body"]
 export const routes: readonly FixtureRoute[] = [
 	get("status", {}, "StatusResponse", () => status),
 	get("auth/garmin/status", {}, "GarminAuthStatusResponse", (scenario) => (scenario === "garmin-expired" ? garminAuthExpired : garminAuth)),
-	get("sync/runs", { limit: 1 }, "SyncRunDto[]", () => syncRuns),
+	get("sync/runs", { limit: 1 }, "SyncRunDto[]", (scenario) => (scenario === "sync-failed" ? syncRunsFailed : syncRuns)),
 	get("settings", {}, "SettingsDto", () => settings),
 	get("settings/hr-zones", {}, "HrZoneProfileDto[]", () => hrZoneProfiles),
 	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "red-day" ? throttleRedToday : throttleToday)),
