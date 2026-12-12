@@ -3978,3 +3978,20 @@ tasks:
     fails to connect. Add one sentence: do steps 2 and 3 back to back at a quiet minute, away from the sync CronJob minutes
     (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml) and the 03:00 backup; a sync that fails in the window is
     retried by the next scheduled run. Touch: docs/infra/SECRETS.md.'
+- id: M2.30
+  milestone: M2
+  title: 'Status bar after a cool-down skip: keep showing the run that stopped (its error, failed steps and cool-down
+    end)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External review of M2.24/M2.25, verified 2026-12-12 by the architect. SyncService.cs:169 records a CoolingDown
+    skip as its own sync_runs row (AddSkippedRunAsync), and StatusBar.tsx:179 and SyncNowButton.tsx:27 read only syncRunsQuery(1),
+    the newest row. So after a Blocked, Outage or RateLimited run, the user''s next ''Sync now'' within the 30-minute
+    cool-down replaces the failure in the status line and the Last sync sheet with ''Skipped'', hiding the error, the
+    failed steps and coolDownUntil exactly when the user is looking for them. Also SyncNowButton.tsx:12 still says ''cool-down
+    after a rate limit'' though M2.25 made blocks and outages start one too (syncError.ts:17 already says ''a rate limit,
+    a block or an outage''). Do: when the newest run is a CoolingDown skip, the status line and sheet show the run that
+    started the cool-down and its end time (and say the latest attempt was skipped); one wording for the cool-down everywhere.
+    SPA only unless the brief finds the API lacks a field. Tests: vitest red at BASE.'
