@@ -221,7 +221,10 @@ public sealed class GarminConnectClientTests
 	[Theory]
 	[InlineData(429, "{}", "text/html", GarminFetchFailure.RateLimited)]
 	[InlineData(403, "<html><head><title>Just a moment...</title></head></html>", "text/html", GarminFetchFailure.Blocked)]
-	[InlineData(503, "<html>Service Unavailable</html>", "text/html", GarminFetchFailure.Blocked)]
+	[InlineData(403, "<html>Forbidden</html>", "text/html", GarminFetchFailure.Blocked)]
+	[InlineData(500, "<html>Internal Server Error</html>", "text/html", GarminFetchFailure.Outage)]
+	[InlineData(502, "<html>Bad Gateway</html>", "text/html", GarminFetchFailure.Outage)]
+	[InlineData(503, "<html>Service Unavailable</html>", "text/html", GarminFetchFailure.Outage)]
 	public async Task RateLimitAndHtmlBlockShouldStopTheSessionAsync(int status, string body, string contentType, GarminFetchFailure expected)
 	{
 		// Arrange
@@ -262,6 +265,22 @@ public sealed class GarminConnectClientTests
 		next.ShouldBeOfType<GarminFetchFailed<string>>().Failure.ShouldBe(GarminFetchFailure.Blocked);
 		fixture.Session.Stopped.ShouldBe(new GarminConnectStop(GarminFetchFailure.Blocked, null));
 		stub.Requests.Count.ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task AnHtmlServerErrorWithACloudflareMitigationHeaderShouldStayBlockedAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(SummaryUrl, 503, "<html>Service Unavailable</html>", "text/html", ("cf-mitigated", "challenge"));
+		using var fixture = await OpenAsync(stub);
+
+		// Act
+		var first = await fixture.Session.GetDailyAsync("summary", Day, TestContext.Current.CancellationToken);
+
+		// Assert
+		first.ShouldBeOfType<GarminFetchFailed<string>>().Failure.ShouldBe(GarminFetchFailure.Blocked);
+		fixture.Session.Stopped.ShouldBe(new GarminConnectStop(GarminFetchFailure.Blocked, null));
 	}
 
 	[Theory]

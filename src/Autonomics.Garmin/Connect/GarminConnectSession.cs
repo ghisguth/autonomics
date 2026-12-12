@@ -175,6 +175,12 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 			return null;
 		}
 
+		// Garmin's own HTML error page on a 5xx is an outage; any mitigation header, or a 4xx page, is still a block.
+		if (response.Status >= 500 && response.Kind == BodyKind.Html && response.CfMitigated is null)
+		{
+			return GarminFetchFailure.Outage;
+		}
+
 		var outcome = GarminResponse.Failure(response.Status, response.CfMitigated, response.Kind);
 		if (outcome == StepOutcome.RateLimited)
 		{
@@ -287,7 +293,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 			var failure = Classify(response);
 			if (failure != GarminFetchFailure.Unauthorized)
 			{
-				if (failure is GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked)
+				if (failure is GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Outage)
 				{
 					Stopped = new GarminConnectStop(failure.Value, null);
 				}

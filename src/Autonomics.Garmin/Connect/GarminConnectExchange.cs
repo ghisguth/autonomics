@@ -26,7 +26,7 @@ internal sealed class GarminConnectExchange(string step, GarminResponse? respons
 		GarminFetchFailure.RateLimited => StepOutcome.RateLimited,
 		GarminFetchFailure.Blocked => StepOutcome.Blocked,
 		GarminFetchFailure.Unauthorized or GarminFetchFailure.Rejected => StepOutcome.Rejected,
-		GarminFetchFailure.ServerError or GarminFetchFailure.Transport or GarminFetchFailure.Unexpected or GarminFetchFailure.PrivacyProtected => StepOutcome.Unexpected,
+		GarminFetchFailure.ServerError or GarminFetchFailure.Outage or GarminFetchFailure.Transport or GarminFetchFailure.Unexpected or GarminFetchFailure.PrivacyProtected => StepOutcome.Unexpected,
 		_ => throw new ArgumentOutOfRangeException(nameof(failure), failure, null),
 	};
 }
