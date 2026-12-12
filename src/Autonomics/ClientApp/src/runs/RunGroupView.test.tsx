@@ -88,6 +88,26 @@ describe("RunGroupView heading and basis", () => {
 		expect(elsewhere).toHaveFocus();
 	});
 
+	// passes-at-base: locks the existing effect cleanup; the falsifier's red proof deletes only that cleanup return and this case fails
+	it("stops listening for Escape once the panel was opened and closed again", async () => {
+		render(
+			<>
+				<button type="button">elsewhere</button>
+				<RunGroupView group={group({ basis: "steadyState" })} />
+			</>,
+		);
+		const info = screen.getByRole("button", { name: "How this type is judged" });
+		await userEvent.click(info);
+		await userEvent.click(info);
+		expect(info).toHaveAttribute("aria-expanded", "false");
+		const elsewhere = screen.getByRole("button", { name: "elsewhere" });
+		elsewhere.focus();
+
+		await userEvent.keyboard("{Escape}");
+
+		expect(elsewhere).toHaveFocus();
+	});
+
 	it("closes the judging panel on a pointer down outside it and keeps it open on one inside", async () => {
 		render(<RunGroupView group={group({ basis: "steadyState" })} />);
 		const info = screen.getByRole("button", { name: "How this type is judged" });
