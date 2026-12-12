@@ -2773,7 +2773,7 @@ tasks:
   title: Aerobic decoupling falls back to speed when fewer than 100 records carry both power and HR
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'External code review 2026-12-10, verified: AerobicDecoupling.Compute picks power when any record has power (points.Any),
     so a file with a few stray power samples and enough speed+HR samples returns null instead of the speed-based value.
