@@ -3355,7 +3355,7 @@ tasks:
     to k3s'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. User asked for docker-compose.yml
@@ -3373,6 +3373,8 @@ tasks:
     no Data Protection key volume. The key ring lives in Postgres (db/migrations/20261209000500_data_protection_keys.sql,
     PersistKeysToDbContext, M2.4); compose needs nothing for it beyond the database volume.'
   batch: B006
+  startedAt: 2026-12-11T23:39-08:00
+  brief: docs/features/briefs/M5.3.md
 - id: M5.4
   milestone: M5
   title: 'Homelab names in one place: registry host, ingress hosts and kube contexts become per-site settings with neutral
