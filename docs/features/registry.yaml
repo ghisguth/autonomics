@@ -3734,12 +3734,14 @@ tasks:
   title: TimeSeriesChart sr-only table formats every value with 1 decimal; use the per-unit decimals like the tooltip
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: B004 review, from the M4.30 report (Found, not fixed). src/Autonomics/ClientApp/src/components/charts/TimeSeriesChart.tsx:231
     calls formatDecimal(value) with the default 1 decimal, while ChartTooltip now uses decimalsOf(unit) (51ee9a2) and
     the reference list at :203-204 already does. Expect WellnessView/TimeSeriesChart test text churn (55.0 ms -> 55 ms).
   batch: B008
+  startedAt: 2026-12-12T11:33-08:00
+  brief: docs/features/briefs/M4.33.md
 - id: M3.27
   milestone: M3
   title: 'Report Falsifier quote is not checked against falsifier.md: the M4.30 report quotes only the first line of the
