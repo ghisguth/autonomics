@@ -929,6 +929,46 @@ class ReportTest(FalsifierTest):
         self.write("docs/features/reports/M1.1.md", "# M1.1 — GO\nno sha here\n")
         self.assertIn("HEAD's sha", check.check_report(self.repo, ["M1.1"])[0][4])
 
+    def experiment_report(self, lines):
+        """The ready report (call ready() first) with its Experiment replaced by the given report lines."""
+        head = self.head()[:8]
+        self.write("docs/features/reports/M1.1.md", "# M1.1 — GO\nCommit(s): %s tools: x (HEAD %s)\n%s\n"
+                   % (head, head, "\n".join(lines)))
+        return " ".join(f[4] for f in check.check_report(self.repo, ["M1.1"]))
+
+    def two_line_round(self):
+        """falsifier.md whose newest round has a two-line Experiment paragraph; returns its two lines."""
+        first = "I reverted the fix hunk again; I expected the new test to fail;"
+        second = 'it failed with 401 != 202, and "test_guard" went red as well.'
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO.replace(
+            "I reverted the fix hunk again; I expected the new test to fail; it failed with 401 != 202.",
+            first + "\n" + second))
+        return first, second
+
+    def test_truncated_experiment_quote_fails(self):
+        self.ready()
+        first, _ = self.two_line_round()
+        messages = self.experiment_report(['> **Experiment:** *"%s"*' % first])
+        self.assertIn("not round 2's Experiment paragraph", messages)
+
+    def test_older_round_experiment_fails(self):
+        self.ready()
+        self.ready()
+        old = "I removed the guard; I expected a red test; the test went red."
+        messages = self.experiment_report(['> **Experiment:** *"%s"*' % old])
+        self.assertIn("not round 2's Experiment paragraph", messages)
+
+    def test_missing_experiment_fails(self):
+        self.ready()
+        messages = self.experiment_report(["> **Verdict:** TASK: GO (round 2)"])
+        self.assertIn("has no '> **Experiment:**' line", messages)
+
+    def test_wrapped_full_experiment_passes(self):  # passes-at-base: the new rule must keep accepting a full quote
+        self.ready()
+        first, second = self.two_line_round()
+        self.assertEqual(self.experiment_report(['> **Verdict:** TASK: GO (round 2)', '> **Experiment:** *"' + first,
+                                                 "> " + second + '"*']), "")
+
     def test_t0_needs_no_falsifier(self):
         self.write("docs/x.md", "x\n")
         sha = self.commit("docs: x")

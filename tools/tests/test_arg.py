@@ -902,7 +902,8 @@ class EndTest(ArgCase):
 
     def test_end_refuses_personal_data_in_the_report(self):
         work = self.started()
-        self.write("docs/features/reports/M0.2.md", "# M0.2 — GO\n%s by alice" % work[:8] + "@" + "corp.com\n")
+        self.write("docs/features/reports/M0.2.md", '# M0.2 — GO\n%s by alice' % work[:8] + "@" + "corp.com\n"
+                   '> **Experiment:** *"%s"*\n' % QUOTE)
         self.assertIn("e-mail address", self.refused("end", "M0.2"))
 
     def test_end_refuses_a_task_not_started(self):

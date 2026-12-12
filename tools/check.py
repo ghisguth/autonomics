@@ -117,6 +117,10 @@ MAKE_TARGET = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_-]*)\s*:(?!=)")
 ROUND = re.compile(r"^## Round (\d+)\b.*$", re.MULTILINE)
 VERDICT = re.compile(r"^\*\*(CODE|TASK)(?: \(([^)]*)\))?:\*\*\s*(GO|NO-GO|n/a)\b", re.MULTILINE)
 EXPERIMENT = re.compile(r"^\*\*Experiment:\*\*\s*\S", re.MULTILINE)
+EXPERIMENT_PARAGRAPH = re.compile(r"^\*\*Experiment:\*\*(.*?)(?=^\s*$|^#|^\*\*[^*\n]+:\*\*|\Z)",
+                                  re.MULTILINE | re.DOTALL)
+REPORT_EXPERIMENT = re.compile(r"^>\s*\*\*Experiment:\*\*(.*)$")
+REPORT_FIELD = re.compile(r"^>\s*\*\*[^*\n]+:\*\*")
 QUOTES = (re.compile(r"""^\s*>\s*["“]([^"”\n]{20,})["”]""", re.MULTILINE),
           re.compile(r"""\*["“]([^"”\n]{20,})["”]\*"""))
 BUILD_ERROR = re.compile(r"^\s*(?P<path>[^\s(][^(]*?)\((?P<line>\d+),\d+\): error (?P<msg>[^\[]*)")
@@ -2356,6 +2360,46 @@ def newest_round(text):
     return int(rounds[-1].group(1)), text[rounds[-1].start():]
 
 
+def experiment_paragraph(section):
+    """The text after '**Experiment:**' in a falsifier round, up to a blank line, heading or next field."""
+    m = EXPERIMENT_PARAGRAPH.search(section)
+    return normalise_space(m.group(1)) if m else ""
+
+
+def report_experiment(body):
+    """The report's '> **Experiment:**' blockquote (its '>' lines up to the next '> **Field:**'), without the
+    prefixes and the outer *"..."* pair; None when the report has no such line."""
+    taken = None
+    for line in body.splitlines():
+        if taken is None:
+            m = REPORT_EXPERIMENT.match(line)
+            if m:
+                taken = [m.group(1)]
+        elif line.startswith(">") and not REPORT_FIELD.match(line):
+            taken.append(line[1:])
+        else:
+            break
+    if taken is None:
+        return None
+    text = normalise_space(" ".join(taken))
+    for opening, closing in (('*"', '"*'), ("*“", "”*")):
+        if text.startswith(opening) and text.endswith(closing) and len(text) >= 4:
+            return text[2:-2].strip()
+    return text
+
+
+def experiment_findings(path, body, falsifier_text):
+    """For T1/T2: the report's Experiment is the newest round's whole Experiment paragraph."""
+    quoted = report_experiment(body)
+    if quoted is None:
+        return [fail("report", path, 0, "the report has no '> **Experiment:**' line")]
+    number, section = newest_round(falsifier_text)
+    if quoted != experiment_paragraph(section):
+        return [fail("report", path, 0, "the report's Experiment is not round %d's Experiment paragraph in "
+                                        "falsifier.md (copy it whole)" % number)]
+    return []
+
+
 def verdict_problems(text, tier, ids):
     """What the newest falsifier round lacks for a stamp: CODE: GO for T2, TASK: GO (per item for a group)."""
     number, section = newest_round(text)
@@ -2466,7 +2510,8 @@ def check_report(repo, ids):
     if tier != "T0":
         found += falsifier_findings(repo, ids) + rejection_findings(repo, ids)
     root = workflow_root(repo)
-    evidence = normalise_space(read_text(os.path.join(root, run_dir(ids), "falsifier.md")))
+    falsifier_text = read_text(os.path.join(root, run_dir(ids), "falsifier.md"))
+    evidence = normalise_space(falsifier_text)
     for task_id in ids:
         path = "docs/features/reports/%s.md" % task_id
         body = read_text(os.path.join(root, path))
@@ -2478,6 +2523,8 @@ def check_report(repo, ids):
         shas = re.findall(r"\b[0-9a-f]{7,40}\b", body)
         if not any(head.startswith(s) for s in shas):
             found.append(fail("report", path, 0, "the report does not contain HEAD's sha (%s)" % head[:8]))
+        if tier != "T0":
+            found += experiment_findings(path, body, falsifier_text)
     bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
     return found + baseline_findings(repo, resolve_base(repo)[0], bodies)
 
