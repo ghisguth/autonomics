@@ -4154,7 +4154,7 @@ tasks:
   title: 'POC parity: the per-activity reason goes stale once GET /api/activities exists'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M4.14]
   notes: 'Follow-up named by the M4.14 brief (lines 67-68). tools/poc_parity.py OTHER_REASON says per-activity detail
     has no read route; after M4.14 lands that is false. Do: update or drop the reason and, where the route now covers
@@ -4165,6 +4165,10 @@ tasks:
   startedAt: 2026-12-12T15:03-08:00
   brief: docs/features/briefs/M4.36.md
   rejections: {work: 1}
+  doneAt: 2026-12-12T15:17-08:00
+  report: docs/features/reports/M4.36.md
+  commits: [e5296ddb, a7c4364e, c62be4bd, 82f98295]
+  falsifierGoSha: 82f98295
 - id: M5.17
   milestone: M5
   title: 'First run: a Garmin account never connected reads ''Garmin session expired''; say ''connect Garmin to start
