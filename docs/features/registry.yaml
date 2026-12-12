@@ -3950,3 +3950,18 @@ tasks:
     later. Cost: one RED check-batch and one extra task. [2026-12-12 cancelled] settled by arg-process as a check (DECISIONS.md
     39): a739a42 tools, 14e879e docs; make check now runs new Python tests at BASE, red-proved at 35dbb97 against caca83f'
   batch: B007
+- id: M2.29
+  milestone: M2
+  title: 'CronJob schedule lock: the prod kustomization must not patch or replace a CronJob'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External review of M2.28, verified 2026-12-12 by the architect. ProdKustomizationShouldListEachCronJobOnceAndNoOther
+    (src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs:98) reads only the resources: block of deploy/kustomize/prod/kustomization.yaml.
+    A patches: entry or a replacements: target of kind CronJob there could change a schedule, suspend or drop a job, and
+    SyncSchedule.cs (/api/status nextScheduledSyncAt) would drift with every test green. The skaffold side already has
+    this guard (SkaffoldShouldListEachCronJobOnceAndNeverPatchOne: no profile mentions cronjob). Do: the kustomization
+    outside its resources: block never names CronJob or a CronJob name (patches, replacements targets, images). Red proof:
+    add a replacements target kind CronJob, the test fails; remove it, green. Extend the existing Fact (a new Fact passes
+    at BASE). Touch: src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs.'
