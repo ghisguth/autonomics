@@ -1080,9 +1080,15 @@ tasks:
   title: Export to files or Google Drive
   tier: T2
   kind: feature
-  status: backlog
+  status: cancelled
   depends_on: []
-  notes: F-405.
+  notes: 'F-405. [2026-12-12 cancelled] User 2026-12-12: no Google credentials in the cluster, no second Google account,
+    no paid service. Research the same day: every write into the owner''s Drive or Sheets needs the owner''s OAuth; Advanced
+    Protection blocks unverified apps, the owner''s own Apps Script web app included (Error 400 policy_enforced, seen
+    by the user), and third-party Drive clients (rclone, Cyberduck) likewise. Left: a public Google Form posting text
+    rows (undocumented endpoint, no secret, no files) or a public-write GCS bucket (billing): both rejected. The export
+    itself exists (GET /api/export/markdown?from=&to=); getting it to an async agent is a client-side job, not an app
+    feature.'
 - id: M0.12
   milestone: M0
   title: 'Quiet C# test output: no host logs or Seeder progress bars on stdout during dotnet test'
