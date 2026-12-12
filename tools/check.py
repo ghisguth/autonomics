@@ -5,7 +5,7 @@ Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 
                               personal data, AGENTS.md size, registry lint, make targets named in docs, C# build and
                               whitespace format, solution and package rules, SPA type check, eslint and prettier
   task [--base SHA] [-v]      minutes: quick, full dotnet format, C#, Python and vitest suites, tree unchanged, new
-                              Python tests fail at BASE, tests-changed; writes <arg>/check-task.pass
+                              Python and C# tests fail at BASE, tests-changed; writes <arg>/check-task.pass
   batch [--base SHA] [-v]     task from the batch base, then make deploy (Rancher Desktop, e2e) and the Traefik smoke
                               requests; writes <arg>/check-batch.pass
   verdict --task ID[,ID]      read-only: runs/<ID>/falsifier.md has the newest round's verdict lines and passes the
@@ -40,6 +40,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
@@ -1918,10 +1919,12 @@ def new_test_methods(ctx, path):
             if line in ctx.added[path] and tid not in existing]
 
 
+PASSES_AT_BASE = re.compile(r"(?:#|//)\s*passes-at-base:\s*\S")
+
+
 def passes_at_base_waived(lines, line):
     """True when a test's def line or the line above carries a passes-at-base reason."""
-    marker = re.compile(r"(?:#|//)\s*passes-at-base:\s*\S")
-    return any(marker.search(lines[i]) for i in (line - 1, line - 2) if 0 <= i < len(lines))
+    return any(PASSES_AT_BASE.search(lines[i]) for i in (line - 1, line - 2) if 0 <= i < len(lines))
 
 
 def run_tests_at(python, root, ids):
@@ -1935,26 +1938,186 @@ def run_tests_at(python, root, ids):
     return set()
 
 
-def check_tests_fail_at_base(ctx):
-    """Every new Python test must fail at BASE; one that passes there tests nothing of the change. A test-only change
-    (every changed path a test or a workflow file) is not judged: BASE with the changed tests copied in is HEAD, so
-    every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31)."""
-    files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
-    tests = {path: new_test_methods(ctx, path) for path in files}
-    ids = [test for methods in tests.values() for test, _ in methods]
-    if not ids:
-        return [info("tests-fail-at-base", "no new Python tests")]
-    if all(is_test_path(p) or is_inert(p) for p in changed_paths(ctx.repo, ctx.base)):
-        return [info("tests-fail-at-base", "test-only change, %d new Python tests: red at BASE cannot apply (BASE with "
-                     "the changed tests is HEAD); the falsifier's experiment is the evidence" % len(ids))]
+CS_TEST_ATTRIBUTE = re.compile(r"^\s*\[\s*(?:Fact|Theory)\b")
+CS_NAMESPACE = re.compile(r"^\s*namespace\s+([\w.]+)")
+CS_CLASS = re.compile(r"^\s*(?:(?:public|internal|private|protected|sealed|static|abstract|partial|file)\s+)*"
+                      r"(?:class|record|struct)\s+(\w+)")
+CS_METHOD = re.compile(r"(\w+)\s*(?:<[^>()]*>)?\s*\(")
+CS_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+CS_TEST_PROJECT = re.compile(r"^((?:[^/]+/)*?[^/]+\.(?:Tests|ComponentTests))/")
+DOTNET_STEP_TIMEOUT = 1800
+DOTNET_ENV = {"NO_COLOR": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"}
+
+
+def cs_attribute_end(lines, index):
+    """Index of the last line of the C# attribute list that starts on lines[index]: where its brackets balance."""
+    depth = 0
+    for i in range(index, len(lines)):
+        text = CS_STRING.sub('""', lines[i])
+        depth += text.count("[") - text.count("]")
+        if depth <= 0:
+            return i
+    return len(lines) - 1
+
+
+def cs_declaration(lines, index):
+    """Index of the method declaration of the test attribute on lines[index]: blank lines, comments and any number of
+    further (multi-line) attribute lists are skipped."""
+    decl = cs_attribute_end(lines, index) + 1
+    while decl < len(lines) and (not lines[decl].strip() or lines[decl].lstrip().startswith(("//", "["))):
+        decl = cs_attribute_end(lines, decl) + 1 if lines[decl].lstrip().startswith("[") else decl + 1
+    return decl
+
+
+def cs_test_methods(lines):
+    """{Namespace.Class.Method: (attribute line, first attribute line, declaration line)} of the [Fact] and [Theory]
+    methods of a C# file (lines 1-based; file-scoped or block namespace, one class level)."""
+    found = {}
+    namespace = cls = ""
+    index = 0
+    while index < len(lines):
+        space, klass = CS_NAMESPACE.match(lines[index]), CS_CLASS.match(lines[index])
+        namespace = space.group(1) if space else namespace
+        cls = klass.group(1) if klass else cls
+        if not CS_TEST_ATTRIBUTE.match(lines[index]):
+            index += 1
+            continue
+        decl = cs_declaration(lines, index)
+        method = CS_METHOD.search(lines[decl]) if decl < len(lines) else None
+        first = index
+        while first > 0 and lines[first - 1].lstrip().startswith("["):
+            first -= 1
+        if method:
+            name = ".".join(part for part in (namespace, cls, method.group(1)) if part)
+            found[name] = (index + 1, first + 1, decl + 1)
+        index = max(decl, index + 1)
+    return found
+
+
+def new_cs_methods(ctx, path):
+    """(Namespace.Class.Method, attribute line, first attribute line, declaration line) of the NEW C# tests of a
+    file: an attribute or declaration line the change added (a rename adds one), for a method absent at BASE."""
+    existing = cs_test_methods(git(ctx.repo, "show", "%s:%s" % (ctx.base, path), check=False).stdout.splitlines())
+    return [(tid, *where) for tid, where in cs_test_methods(ctx.lines(path)).items()
+            if ctx.added[path] & set(range(where[1], where[2] + 1)) and tid not in existing]
+
+
+def new_cs_tests(ctx):
+    """{test project dir: {path: new C# tests}} of the changed *.Tests and *.ComponentTests projects (EndToEndTests
+    need the deployed app and are left out)."""
+    found = {}
+    for path in ctx.changed(lambda p: p.endswith(".cs")):
+        match = CS_TEST_PROJECT.match(path)
+        methods = new_cs_methods(ctx, path) if match else []
+        if methods:
+            found.setdefault(match.group(1), {})[path] = methods
+    return found
+
+
+def cs_waived(lines, first, decl):
+    """True when a C# test carries a passes-at-base reason on the line above its attributes or as the first line of
+    its body (after the declaration, blank lines and a lone brace are skipped)."""
+    if passes_at_base_waived(lines, first):
+        return True
+    body = [text for text in lines[decl:] if text.strip() not in ("", "{")]
+    return bool(body) and PASSES_AT_BASE.search(body[0]) is not None
+
+
+def xunit_passes(report):
+    """{Namespace.Class.Method: True when every case passed or was skipped} of an xunit v3 report. A skip tests
+    nothing, so it counts as a pass; a method with no <test> element is absent."""
+    outcome = {}
+    for test in ET.parse(report).getroot().iter("test"):
+        tid = "%s.%s" % (test.get("type"), test.get("method"))
+        outcome[tid] = outcome.get(tid, True) and test.get("result") in ("Pass", "Skip")
+    return outcome
+
+
+def dotnet_step(args, cwd):
+    """A dotnet command's CompletedProcess; None when it ran out of time."""
+    try:
+        return run_cmd(["dotnet"] + args, cwd, env=dict(os.environ, **DOTNET_ENV), timeout=DOTNET_STEP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def cs_base_outcome(ctx, root, project, ids):
+    """(outcome, findings) of one test project at BASE: {id: passed} from its xunit report, or None when the project
+    does not compile there (then every new test of it counts as failing, an INFO). A restore error, a build that fails
+    without a compile error, a timeout or a missing report is a FAIL of the check, never read as a red test."""
+    name = os.path.basename(project)
+    csproj = os.path.join(root, project, name + ".csproj")
+    if not os.path.isfile(csproj):
+        return None, [info("tests-fail-at-base", "%s does not exist at BASE: its new tests count as failing there" %
+                           name)]
+    restore = dotnet_step(["restore", csproj, "-nologo", "-v:q", "-p:SkipClientApp=true"], root)
+    if restore is None or restore.returncode != 0:
+        why = "timeout" if restore is None else " | ".join(output_tail(restore.stdout + restore.stderr, 3))
+        return None, [fail("tests-fail-at-base", project, 0, "dotnet restore failed at BASE: " + why)]
+    build = dotnet_step(["build", csproj, "--no-restore", "-nologo", "-v:q", "-clp:NoSummary",
+                         "-p:SkipClientApp=true"], root)
+    text = "" if build is None else build.stdout + build.stderr
+    if build is None or (build.returncode != 0 and not re.search(r"error CS\d+", text)):
+        return None, [fail("tests-fail-at-base", project, 0, "dotnet build failed at BASE without a compile error: %s" %
+                           ("timeout" if build is None else " | ".join(output_tail(text, 3))))]
+    if build.returncode != 0:
+        return None, [info("tests-fail-at-base", "%s does not compile at BASE: its %d new tests count as failing "
+                           "there" % (name, len(ids)))]
+    results = os.path.join(work_dir(ctx.repo, "logs"), "cs-base-" + name)
+    shutil.rmtree(results, ignore_errors=True)
+    args = ["test", "--project", os.path.join(root, project), "--no-build", "--report-xunit", "--report-xunit-filename",
+            "report.xml", "--results-directory", results] + [arg for tid in ids for arg in ("--filter-method", tid)]
+    run = dotnet_step(args, root)
+    report = os.path.join(results, "report.xml")
+    try:
+        return xunit_passes(report), []
+    except (OSError, ET.ParseError):
+        return None, [fail("tests-fail-at-base", project, 0, "no readable xunit report at BASE (%s)" %
+                           ("timeout" if run is None else "dotnet test exit %d: %s" % (run.returncode, " | ".join(
+                               output_tail(run.stdout + run.stderr, 3)))))]
+
+
+def cs_at_base(ctx, root, projects):
+    """Findings for the new C# tests: those that pass at BASE (a Theory only when every case does) and are not waived
+    FAIL at their attribute line; one with no entry in the BASE report is a FAIL too (a parser or filter bug)."""
+    found = []
+    failing = waived = 0
+    for project, files in projects.items():
+        copy_to_base(ctx, root, ctx.changed(lambda p, prefix=project + "/": p.startswith(prefix)))
+        entries = [(path, test) for path, tests in files.items() for test in tests]
+        outcome, notes = cs_base_outcome(ctx, root, project, [test[0] for _, test in entries])
+        found += notes
+        for path, (tid, line, first, decl) in entries:
+            if outcome is None or outcome.get(tid) is False:
+                failing += 1
+            elif tid not in outcome:
+                found.append(fail("tests-fail-at-base", path, line, "%s has no entry in the BASE test report "
+                                  "(parser or filter bug)" % tid))
+            elif cs_waived(ctx.lines(path), first, decl):
+                waived += 1
+            else:
+                found.append(fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change "
+                                  "(or add '// passes-at-base: reason')" % tid))
+    if any(f[1] == "FAIL" for f in found):
+        return found
+    return found + [info("tests-fail-at-base", "%d new C# tests fail at BASE, %d waived (passes-at-base)" %
+                         (failing, waived))]
+
+
+def copy_to_base(ctx, root, paths):
+    """Copy working-tree files into the BASE worktree at the same paths."""
+    for path in paths:
+        target = os.path.join(root, path)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(os.path.join(ctx.repo, path), target)
+
+
+def python_at_base(ctx, root, tests):
+    """Findings for the new Python tests ({path: [(id, line)]}), run in the BASE worktree at root."""
+    copy_to_base(ctx, root, tests)
+    passed = run_tests_at(ctx.python, root, [test for methods in tests.values() for test, _ in methods])
     found = []
     waived = 0
-    with throwaway_worktree(ctx.repo, ctx.base) as root:
-        for path in files:
-            target = os.path.join(root, path)
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            shutil.copyfile(os.path.join(ctx.repo, path), target)
-        passed = run_tests_at(ctx.python, root, ids)
     for path, methods in tests.items():
         for test, line in [(t, n) for t, n in methods if t in passed]:
             if passes_at_base_waived(ctx.lines(path), line):
@@ -1962,15 +2125,30 @@ def check_tests_fail_at_base(ctx):
             else:
                 found.append(fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change "
                                   "(or add '# passes-at-base: reason')" % test))
+    count = sum(len(methods) for methods in tests.values())
     return found or [info("tests-fail-at-base", "%d new Python tests fail at BASE, %d waived (passes-at-base)" %
-                          (len(ids) - waived, waived))]
+                          (count - waived, waived))]
 
 
-def check_cs_fail_at_base(level):
-    """The C# counterpart of tests-fail-at-base: not built until M3.1 (a note in bootstrap, a failure in full)."""
-    message = "C# new-tests-fail-at-base is not implemented yet (task M3.1)"
-    return [info("tests-fail-at-base", message)] if level == "bootstrap" else [fail("tests-fail-at-base", "", 0,
-                                                                                    message)]
+def check_tests_fail_at_base(ctx):
+    """Every new Python and C# test must fail at BASE; one that passes there tests nothing of the change. A test-only
+    change (every changed path a test or a workflow file) is not judged: BASE with the changed tests copied in is HEAD,
+    so every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31)."""
+    files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
+    python_tests = {path: new_test_methods(ctx, path) for path in files}
+    python_tests = {path: methods for path, methods in python_tests.items() if methods}
+    cs_tests = new_cs_tests(ctx)
+    python_count = sum(len(methods) for methods in python_tests.values())
+    cs_count = sum(len(tests) for files in cs_tests.values() for tests in files.values())
+    if not python_count and not cs_count:
+        return [info("tests-fail-at-base", "no new Python or C# tests")]
+    if all(is_test_path(p) or is_inert(p) for p in changed_paths(ctx.repo, ctx.base)):
+        return [info("tests-fail-at-base", "test-only change, %d new Python tests, %d new C# tests: red at BASE cannot "
+                     "apply (BASE with the changed tests is HEAD); the falsifier's experiment is the evidence" %
+                     (python_count, cs_count))]
+    with throwaway_worktree(ctx.repo, ctx.base) as root:
+        return (python_at_base(ctx, root, python_tests) if python_count else []) + \
+            (cs_at_base(ctx, root, cs_tests) if cs_count else [])
 
 
 def is_test_path(path):
@@ -1979,9 +2157,42 @@ def is_test_path(path):
         bool(re.search(r"\.test\.tsx?$", path))
 
 
+def comment_lines(lines, python):
+    """1-based numbers of the lines that are blank or only a comment: `#` in Python (a docstring is code), `//`, `///`
+    and `/* */` blocks (also across lines) in C# and TypeScript."""
+    found = set()
+    in_block = False
+    for number, text in enumerate(lines, 1):
+        if python:
+            code = text.strip() != "" and not text.lstrip().startswith("#")
+        else:
+            code, i = False, 0
+            while i < len(text) and not code:
+                end = text.find("*/", i) if in_block else -1
+                if in_block:
+                    in_block, i = end < 0, len(text) if end < 0 else end + 2
+                elif text.startswith("//", i):
+                    break
+                elif text.startswith("/*", i):
+                    in_block, i = True, i + 2
+                else:
+                    code, i = not text[i].isspace(), i + 1
+        if not code:
+            found.add(number)
+    return found
+
+
+def has_code_change(ctx, path):
+    """True when a changed file adds a line that is not blank or a comment (a file that cannot be read counts)."""
+    lines = ctx.lines(path)
+    return lines is None or bool(ctx.added[path] - comment_lines(lines, path.endswith(".py")))
+
+
 def check_tests_changed(ctx, level):
-    """Code changed (C#, Python tools, SPA sources) but no test did: INFO in bootstrap, FAIL in full."""
-    code = [p for p in ctx.added if p.endswith((".cs", ".py", ".ts", ".tsx")) and not is_test_path(p)]
+    """Code changed (C#, Python tools, SPA sources) but no test did: INFO in bootstrap, FAIL in full. A file whose added
+    lines are all blank or comments is not code (a comment edit needs no test)."""
+    code = [p for p in ctx.added if p.endswith((".cs", ".py", ".ts", ".tsx")) and not is_test_path(p)
+            and has_code_change(ctx, p)]
     if not code or any(is_test_path(p) for p in ctx.added):
         return []
     message = "%d code files changed (%s) and no test did" % (len(code), ", ".join(sorted(code)[:3]))
@@ -2009,8 +2220,8 @@ def run_task(report, repo, base, visual_always=False):
                doing="make visual against the baselines (only when the SPA changed)")
     report.run(["tree-unchanged"], snapshot_findings, "tree-unchanged", before, tree_snapshot(repo), "the tests",
                doing="git status and file hashes against the start of the tests")
-    report.run(["tests-fail-at-base"], lambda: check_tests_fail_at_base(ctx) + check_cs_fail_at_base(level),
-               doing="new Python tests against a BASE worktree")
+    report.run(["tests-fail-at-base"], check_tests_fail_at_base, ctx,
+               doing="new Python and C# tests against a BASE worktree")
     report.run(["tests-changed"], check_tests_changed, ctx, level, doing="code changes against test changes")
     return ctx
 

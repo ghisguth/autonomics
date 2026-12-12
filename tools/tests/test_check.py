@@ -682,7 +682,7 @@ class VisualWiringTest(unittest.TestCase):
         """Run run_task or run_batch with every other check stubbed; the visual check's `always` argument."""
         seen = []
         quiet = {name: mock.Mock(return_value=[]) for name in (
-            "check_command", "check_python_suite", "check_tests_fail_at_base", "check_cs_fail_at_base",
+            "check_command", "check_python_suite", "check_tests_fail_at_base",
             "check_tests_changed", "check_deploy", "check_smoke")}
         with (mock.patch.multiple(check, run_quick=mock.Mock(return_value=mock.Mock(python="py")),
                                   profile=mock.Mock(return_value="bootstrap"), tree_snapshot=mock.Mock(),
@@ -1103,6 +1103,39 @@ class TestsChangedTest(CtxCase):
         self.write("src/Autonomics.Tests/ATests.cs", "class T {}\n")
         self.assertEqual(check.check_tests_changed(self.ctx(), "full"), [])
 
+    def committed(self, path, text):
+        """A committed file; BASE is that commit."""
+        self.write(path, text)
+        self.commit("tools: seed")
+        self.base = self.head()
+
+    def test_a_comment_only_change_is_not_code(self):
+        self.committed("src/Autonomics/A.cs", "class A\n{\n}\n")
+        self.committed("tools/x.py", "VALUE = 1\n")
+        self.committed("src/Autonomics/ClientApp/src/a.ts", "export const a = 1;\n")
+        self.write("src/Autonomics/A.cs", "// the type\n/// <summary>A.</summary>\n/* one\n * two */\n\n"
+                   "class A\n{\n}\n")
+        self.write("tools/x.py", "# a note\n\nVALUE = 1\n")
+        self.write("src/Autonomics/ClientApp/src/a.ts", "/** a */\n// b\nexport const a = 1;\n")
+        self.assertEqual(check.check_tests_changed(self.ctx(), "full"), [])
+
+    def test_a_code_line_next_to_a_comment_still_fails(self):
+        self.committed("src/Autonomics/A.cs", "class A\n{\n}\n")
+        self.committed("tools/x.py", "VALUE = 1\n")
+        self.write("src/Autonomics/A.cs", "// the type\nclass A\n{\n\tint x;\n}\n")
+        self.write("tools/x.py", "# a note\nVALUE = 2\n")
+        found = check.check_tests_changed(self.ctx(), "full")
+        self.assertEqual(names(found), ["tests-changed"])
+        self.assertIn("2 code files changed", found[0][4])
+
+    def test_python_docstring_and_block_comment_code_after_it_count_as_code(self):
+        self.committed("tools/x.py", "VALUE = 1\n")
+        self.committed("src/Autonomics/A.cs", "class A {}\n")
+        self.write("tools/x.py", '"""A docstring."""\nVALUE = 1\n')
+        self.write("src/Autonomics/A.cs", "/* a\n b */ int x;\nclass A {}\n")
+        self.assertEqual(names(check.check_tests_changed(self.ctx(), "full")), ["tests-changed"])
+        self.assertIn("2 code files changed", check.check_tests_changed(self.ctx(), "full")[0][4])
+
     def test_profile_is_read_and_validated(self):
         self.assertEqual(check.profile(self.repo), "full")
         self.write("tools/check.toml", 'profile = "bootstrap"\n')
@@ -1157,6 +1190,183 @@ class FailAtBaseTest(CtxCase):
         found = check.check_tests_fail_at_base(self.ctx())
         self.assertEqual([f[1] for f in found], ["INFO"])
         self.assertEqual(found[0][4], "0 new Python tests fail at BASE, 1 waived (passes-at-base)")
+
+
+CS_BASE = ("namespace Demo.Tests;\n\npublic class WidgetTests\n{\n\t[Fact]\n\tpublic void Old()\n\t{\n\t}\n}\n")
+CS_PROJECT = "src/Demo.Tests"
+CS_FILE = CS_PROJECT + "/WidgetTests.cs"
+
+
+def cs_head(*methods):
+    """WidgetTests.cs at HEAD: the old test plus the given method sources (each one a tab-indented block)."""
+    return "namespace Demo.Tests;\n\npublic class WidgetTests\n{\n\t[Fact]\n\tpublic void Old()\n\t{\n\t}\n" + \
+        "".join("\n" + m for m in methods) + "}\n"
+
+
+class CsParserTest(CtxCase):
+    def test_fact_and_theory_with_many_attribute_lines_are_found(self):
+        lines = ("namespace Demo.Tests;\n\npublic class WidgetTests\n{\n\t[Fact]\n\tpublic void A()\n\t{\n\t}\n\n"
+                 "\t[Theory]\n\t[InlineData(1)]\n\t[InlineData(2)]\n\n\t// a note\n\t[InlineData(\n\t\t3)]\n"
+                 "\t[Trait(\"Kind\", \"x\")]\n\tpublic async Task<int> B(int n)\n\t{\n\t}\n}\n").splitlines()
+        found = check.cs_test_methods(lines)
+        self.assertEqual(sorted(found), ["Demo.Tests.WidgetTests.A", "Demo.Tests.WidgetTests.B"])
+        self.assertEqual(found["Demo.Tests.WidgetTests.B"], (10, 10, 18))
+        self.assertEqual(found["Demo.Tests.WidgetTests.A"], (5, 5, 6))
+
+    def test_new_existing_and_renamed_methods(self):
+        self.write(CS_FILE, CS_BASE)
+        self.commit("tests: seed")
+        self.base = self.head()
+        head = cs_head("\t[Fact]\n\tpublic void Added()\n\t{\n\t}\n",
+                       "\t[Theory]\n\t[InlineData(1)]\n\tpublic void AlsoAdded(int n)\n\t{\n\t}\n")
+        self.write(CS_FILE, head.replace("public void Old()", "public void Renamed()"))
+        found = check.new_cs_methods(self.ctx(), CS_FILE)
+        self.assertEqual([m[0] for m in found], ["Demo.Tests.WidgetTests.Renamed", "Demo.Tests.WidgetTests.Added",
+                                                 "Demo.Tests.WidgetTests.AlsoAdded"])
+
+    def test_a_method_whose_attribute_line_was_not_added_is_not_new(self):
+        self.write(CS_FILE, CS_BASE)
+        self.commit("tests: seed")
+        self.base = self.head()
+        self.write(CS_FILE, CS_BASE.replace("\t{\n\t}", "\t{\n\t\tvar x = 1;\n\t}"))
+        self.assertEqual(check.new_cs_methods(self.ctx(), CS_FILE), [])
+
+    def test_both_waiver_placements_waive_and_a_bare_marker_does_not(self):
+        head = "namespace N;\n\npublic class C\n{\n"
+        above = head + "\t// passes-at-base: pins the contract\n\t[Fact]\n\tpublic void A()\n\t{\n\t}\n}\n"
+        body = head + "\t[Fact]\n\tpublic void A()\n\t{\n\t\t// passes-at-base: pins it\n\t}\n}\n"
+        bare = above.replace("passes-at-base: pins the contract", "passes-at-base:")
+        for text, waived in ((above, True), (body, True), (bare, False)):
+            lines = text.splitlines()
+            _, (_, first, decl) = next(iter(check.cs_test_methods(lines).items()))
+            self.assertEqual(check.cs_waived(lines, first, decl), waived, text)
+
+
+class XunitReportTest(unittest.TestCase):
+    def report(self, *cases):
+        """The path of an xunit report holding (type, method, result) cases."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        body = "".join('<test name="n" type="%s" method="%s" result="%s" />' % case for case in cases)
+        path = os.path.join(tmp.name, "report.xml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("<assemblies><assembly><collection>%s</collection></assembly></assemblies>" % body)
+        return path
+
+    def test_a_theory_passes_only_when_every_case_passed_and_a_skip_is_a_pass(self):
+        outcome = check.xunit_passes(self.report(("N.C", "T", "Pass"), ("N.C", "T", "Fail"), ("N.C", "U", "Pass"),
+                                                 ("N.C", "U", "Pass"), ("N.C", "S", "Skip")))
+        self.assertEqual(outcome, {"N.C.T": False, "N.C.U": True, "N.C.S": True})
+
+    def test_an_id_with_no_test_element_is_absent(self):
+        self.assertNotIn("N.C.Missing", check.xunit_passes(self.report(("N.C", "T", "Pass"))))
+
+
+class CsAtBaseTest(CtxCase):
+    """The orchestration with dotnet faked: restore, build and test answer per scenario, git runs for real."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(CS_PROJECT + "/Demo.Tests.csproj", "<Project />\n")
+        self.write(CS_FILE, CS_BASE)
+        self.write("src/Demo/Widget.cs", "class Widget {}\n")
+        self.commit("tests: seed")
+        self.base = self.head()
+        self.write("src/Demo/Widget.cs", "class Widget { int x; }\n")
+        self.calls = []
+        self.restore = self.build = 0
+        self.results = {}
+        self.write_report = True
+        real = check.run_cmd
+
+        def fake(cmd, cwd, env=None, timeout=None):
+            if cmd[0] != "dotnet":
+                return real(cmd, cwd, env, timeout)
+            self.calls.append(cmd[1])
+            if cmd[1] == "test":
+                ids = [cmd[i + 1] for i, word in enumerate(cmd) if word == "--filter-method"]
+                results = cmd[cmd.index("--results-directory") + 1]
+                if self.write_report:
+                    os.makedirs(results, exist_ok=True)
+                    body = "".join('<test type="%s" method="%s" result="%s" />' % (
+                        tid.rpartition(".")[0], tid.rpartition(".")[2], self.results[tid])
+                        for tid in ids if tid in self.results)
+                    with open(os.path.join(results, "report.xml"), "w", encoding="utf-8") as f:
+                        f.write("<assemblies><assembly>%s</assembly></assemblies>" % body)
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            code = self.restore if cmd[1] == "restore" else self.build
+            text = {"restore": "error NU1101: unable to find", "build": "Foo.cs(1,1): error CS0103: nope"}[cmd[1]]
+            return subprocess.CompletedProcess(cmd, code, text if code else "", "")
+
+        patcher = mock.patch.object(check, "run_cmd", fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_check(self, *methods):
+        """check_tests_fail_at_base over a WidgetTests.cs that adds the given methods."""
+        self.write(CS_FILE, cs_head(*methods))
+        return check.check_tests_fail_at_base(self.ctx())
+
+    VACUOUS = "\t[Fact]\n\tpublic void Vacuous()\n\t{\n\t}\n"
+
+    def test_a_vacuous_test_fails_at_its_attribute_line(self):
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Pass"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual([(f[0], f[1], f[2], f[3]) for f in found], [("tests-fail-at-base", "FAIL", CS_FILE, 10)])
+        self.assertIn("Demo.Tests.WidgetTests.Vacuous passes at BASE", found[0][4])
+        self.assertEqual(self.calls, ["restore", "build", "test"])
+
+    def test_a_red_test_leaves_only_the_count_and_a_waived_one_is_counted_apart(self):
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Fail"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual([(f[1], f[4]) for f in found],
+                         [("INFO", "1 new C# tests fail at BASE, 0 waived (passes-at-base)")])
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Pass"
+        found = self.run_check("\t// passes-at-base: pins the contract\n" + self.VACUOUS)
+        self.assertEqual([(f[1], f[4]) for f in found],
+                         [("INFO", "0 new C# tests fail at BASE, 1 waived (passes-at-base)")])
+
+    def test_a_project_that_does_not_compile_counts_its_tests_as_failing_and_names_itself(self):
+        self.build = 1
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Pass"
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual([f[1] for f in found], ["INFO", "INFO"])
+        self.assertIn("Demo.Tests does not compile at BASE", found[0][4])
+        self.assertNotIn("test", self.calls)
+
+    def test_a_restore_error_is_a_fail_of_the_check_and_never_builds(self):
+        self.restore = 1
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("dotnet restore failed at BASE", found[0][4])
+        self.assertEqual(self.calls, ["restore"])
+
+    def test_a_missing_report_and_an_id_absent_from_it_fail(self):
+        self.write_report = False
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("no readable xunit report", found[0][4])
+        self.write_report = True
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(names(found), ["tests-fail-at-base"])
+        self.assertIn("no entry in the BASE test report", found[0][4])
+
+    def test_a_test_only_change_is_not_judged_and_end_to_end_projects_are_left_out(self):
+        self.write("src/Demo/Widget.cs", "class Widget {}\n")
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual([f[1] for f in found], ["INFO"])
+        self.assertIn("test-only change, 0 new Python tests, 1 new C# tests", found[0][4])
+        self.assertEqual(self.calls, [])
+        self.write("src/Demo.EndToEndTests/E2eTests.cs",
+                   "namespace E;\npublic class T\n{\n\t[Fact]\n\tpublic void X()\n\t{\n\t}\n}\n")
+        self.assertEqual(list(check.new_cs_tests(self.ctx())), [CS_PROJECT])
+
+
+class RunTaskWiringTest(unittest.TestCase):
+    def test_the_gate_runs_one_tests_fail_at_base_check_and_no_stub_remains(self):
+        self.assertFalse(hasattr(check, "check_cs_fail_at_base"))
+        with open(check.__file__, encoding="utf-8") as f:
+            self.assertNotIn("not implemented yet", f.read())
 
 
 class PassesAtBaseMarkerTest(unittest.TestCase):
