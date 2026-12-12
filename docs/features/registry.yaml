@@ -4337,3 +4337,15 @@ tasks:
     seconds. SettingsPage.tsx:42 also clears the ''Reprocess activities'' prompt on any later save. Do: decide in the
     brief between an automatic activities reprocess after a rules or zones change (it takes seconds) and a persisted needs-reprocess
     flag shown until a reprocess succeeds; either way the prompt cannot vanish before the reprocess ran.'
+- id: M6.14
+  milestone: M6
+  title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
+  tier: T1
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-023; verified by the architect
+    against the code. Settings saves weightMinKg, weightMaxKg and leanMassFloorKg (fields.ts:67-69), but nothing outside
+    Settings reads them, so saving them changes nothing visible. Do: BodyPage reads settings and draws the weight band
+    as a shaded area on the Weight chart and the floor as a dashed line on the fat-free mass chart, both only when set.
+    M4.4 (goal tracker) builds on this later.'
