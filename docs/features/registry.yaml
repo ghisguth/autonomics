@@ -3672,12 +3672,16 @@ tasks:
     both manifests'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   batch: B006
   startedAt: 2026-12-11T20:08-08:00
   brief: docs/features/briefs/M2.27.md
   rejections: {tests: 1}
+  doneAt: 2026-12-11T20:32-08:00
+  report: docs/features/reports/M2.27.md
+  commits: [d2dc168e, e824c860, d2e94cac, 2a01d5ab]
+  falsifierGoSha: 2a01d5ab
 - id: M4.34
   milestone: M4
   title: 'Garmin auth: a token refresh answered with an HTML 5xx without cf-mitigated reads "Blocked at refresh"; name
