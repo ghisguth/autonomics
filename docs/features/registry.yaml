@@ -3865,6 +3865,7 @@ tasks:
   batch: B007
   startedAt: 2026-12-12T08:41-08:00
   brief: docs/features/briefs/M2.28.md
+  rejections: {tests: 1}
 - id: M5.12
   milestone: M5
   title: 'deploy/site.env header points to an export step docs/infra/DEPLOY.md does not have: document the site_value
