@@ -1,6 +1,6 @@
 import type { SyncRunDto } from "../api/types";
 
-/** Minutes Garmin calls stay paused after a rate limit or a block (`SyncRunStore.CoolDown`, 30 min). */
+/** Minutes Garmin calls stay paused after a rate limit, a block or an outage (`SyncRunStore.CoolDown`, 30 min). */
 const COOL_DOWN_TEXT = "Garmin calls stop for 30 minutes.";
 
 const DAY = /^(.*?)\s*(\d{4}-\d{2}-\d{2})$/;
@@ -14,7 +14,7 @@ function target(step: string): string {
 const bare: Record<string, string> = {
 	Abandoned: "The run was interrupted before it could record its end.",
 	Cancelled: "The app stopped while the sync was running.",
-	CoolingDown: "Skipped: Garmin calls are paused after a rate limit or a block.",
+	CoolingDown: "Skipped: Garmin calls are paused after a rate limit, a block or an outage.",
 	Unavailable: "Garmin access was not available, so nothing was fetched.",
 	ProjectionFailed: "The data was stored, but building the daily tables from it failed; Reprocess repairs it.",
 };
@@ -22,6 +22,7 @@ const bare: Record<string, string> = {
 const atStep: Record<string, (t: string) => string> = {
 	RateLimited: (t) => `Garmin answered ${t} with a rate limit; ${COOL_DOWN_TEXT}`,
 	Blocked: (t) => `Garmin answered ${t} with an HTML error page; ${COOL_DOWN_TEXT}`,
+	Outage: (t) => `Garmin answered ${t} with an HTML error page (Garmin is down); ${COOL_DOWN_TEXT}`,
 	Unauthorized: (t) => `Garmin refused the login at ${t}, even after a token refresh; connect Garmin again.`,
 	Rejected: (t) => `Garmin rejected the request for ${t}.`,
 	ServerError: (t) => `Garmin had a server error at ${t}.`,

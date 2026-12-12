@@ -5,10 +5,11 @@ import { describeSyncError } from "./syncError";
 const cases: [string, SyncRunStatus, string | null, string | null][] = [
 	["abandoned", "failed", "Abandoned", "The run was interrupted before it could record its end."],
 	["cancelled", "failed", "Cancelled", "The app stopped while the sync was running."],
-	["cooling down", "skipped", "CoolingDown", "Skipped: Garmin calls are paused after a rate limit or a block."],
+	["cooling down", "skipped", "CoolingDown", "Skipped: Garmin calls are paused after a rate limit, a block or an outage."],
 	["not connected", "skipped", null, "Skipped: Garmin is not connected."],
 	["rate limited", "failed", "RateLimited at sleep 2026-12-11", "Garmin answered sleep for 2026-12-11 with a rate limit; Garmin calls stop for 30 minutes."],
 	["blocked", "failed", "Blocked at stats_and_body 2026-12-11", "Garmin answered stats_and_body for 2026-12-11 with an HTML error page; Garmin calls stop for 30 minutes."],
+	["outage", "failed", "Outage at stats_and_body 2026-12-11", "Garmin answered stats_and_body for 2026-12-11 with an HTML error page (Garmin is down); Garmin calls stop for 30 minutes."],
 	["unauthorized", "failed", "Unauthorized at open", "Garmin refused the login at open, even after a token refresh; connect Garmin again."],
 	["rejected", "failed", "Rejected at hrv 2026-12-10", "Garmin rejected the request for hrv for 2026-12-10."],
 	["server error", "failed", "ServerError at steps 2026-12-09", "Garmin had a server error at steps for 2026-12-09."],
