@@ -94,6 +94,45 @@ public sealed partial class SyncScheduleTests
 		profiles.ShouldNotContain("cronjob", Case.Insensitive, "a profile swaps a CronJob manifest; " + Together);
 	}
 
+	[Fact]
+	public void ProdKustomizationShouldListEachCronJobOnceAndNoOther()
+	{
+		// Arrange
+		var text = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy/kustomize/prod/kustomization.yaml"));
+		var start = text.IndexOf("\nresources:", StringComparison.Ordinal);
+		start.ShouldBeGreaterThanOrEqualTo(0, "deploy/kustomize/prod/kustomization.yaml needs a resources list; " + Together);
+		var block = text[(start + "\nresources:".Length)..];
+		var next = Regex.Match(block, @"^\S", RegexOptions.Multiline);
+		var resources = (next.Success ? block[..next.Index] : block).Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..].Trim()).ToList();
+
+		// Act
+		var listed = resources.Where(r => r.Contains("cronjob", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToList();
+
+		// Assert
+		List<string> expected = [.. SyncSchedule.Jobs.Select(j => $"../../manifests/autonomics/{j.CronJobName}-cronjob.yaml").Order(StringComparer.Ordinal)];
+		listed.ShouldBe(expected, "deploy/kustomize/prod/kustomization.yaml must list each CronJob exactly once and no other; " + Together);
+	}
+
+	[Fact]
+	public void SkaffoldProdProfileShouldHoldOnlyTheKustomizeSwapPatches()
+	{
+		// Arrange
+		var text = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy/skaffold-autonomics.yaml"));
+		var profiles = text[text.IndexOf("\nprofiles:", StringComparison.Ordinal)..];
+
+		// Act
+		var ops = Regex.Matches(profiles, @"^\s*- op:\s*(\S+)\s*$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+		var paths = Regex.Matches(profiles, @"^\s*path:\s*(\S+)\s*$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+		var values = Regex.Matches(profiles, @"^\s*value:(.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim()).ToList();
+
+		// Assert
+		var because = "deploy/skaffold-autonomics.yaml prod profile may only swap rawYaml for kustomize/prod; " + Together;
+		ops.ShouldBe(["replace", "add"], because);
+		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize"], because);
+		values.ShouldBe(["[]", string.Empty], because);
+		Regex.Count(profiles, @"^\s*- name:\s*\S+\s*$", RegexOptions.Multiline).ShouldBe(1, because);
+	}
+
 	[Theory]
 	[MemberData(nameof(NextAfterCases))]
 	public void NextAfterShouldReturnTheFirstTickStrictlyAfterTheInstant(string zoneId, string instant, string expected)
