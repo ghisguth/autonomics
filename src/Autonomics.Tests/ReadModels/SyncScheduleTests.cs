@@ -123,12 +123,15 @@ public sealed partial class SyncScheduleTests
 		// Act
 		var ops = Regex.Matches(profiles, @"^\s*- op:\s*(\S+)\s*$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
 		var paths = Regex.Matches(profiles, @"^\s*path:\s*(\S+)\s*$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+		var kustomizeDirs = Regex.Match(profiles, @"^\s*paths:\s*\n((?:\s*- \S+\s*\n)+)", RegexOptions.Multiline).Groups[1].Value
+			.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..]).ToList();
 		var values = Regex.Matches(profiles, @"^\s*value:(.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim()).ToList();
 
 		// Assert
 		var because = "deploy/skaffold-autonomics.yaml prod profile may only swap rawYaml for kustomize/prod; " + Together;
 		ops.ShouldBe(["replace", "add"], because);
 		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize"], because);
+		kustomizeDirs.ShouldBe(["kustomize/prod"], because);
 		values.ShouldBe(["[]", string.Empty], because);
 		Regex.Count(profiles, @"^\s*- name:\s*\S+\s*$", RegexOptions.Multiline).ShouldBe(1, because);
 	}
