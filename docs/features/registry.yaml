@@ -3654,3 +3654,17 @@ tasks:
   kind: feature
   status: ready
   depends_on: []
+- id: M4.34
+  milestone: M4
+  title: 'Garmin auth: a token refresh answered with an HTML 5xx without cf-mitigated reads "Blocked at refresh"; name
+    it an outage on the auth path too'
+  tier: T2
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'B005 review. M2.25 renamed only the Connect-call path (GarminConnectSession Classify -> Outage); docs/features/reports/M2.25.md
+    Known limitations: a refresh answered with an HTML 503 still maps to StepOutcome.Blocked -> GarminAuthFailure.Blocked
+    (GarminResponse.cs:81-91, DiTokenClient.cs:60-63, GarminAuthClient.cs:110-113), on purpose because GarminAuthFailure
+    is on the wire. Do: an Outage outcome/failure for HTML 5xx without cf-mitigated on refresh and login, keeping the
+    stop and cool-down (SyncRunStore.GetLastStopAsync, StartsCoolDown), wire contract and syncError.ts in step, GARMIN.md.
+    Read the M2.11 live-week logs first: if no refresh 5xx was seen, keep in backlog.'
