@@ -4795,3 +4795,18 @@ tasks:
   report: docs/features/reports/M3.33.md
   commits: [4069f91e]
   falsifierGoSha: 4069f91e
+- id: M3.34
+  milestone: M3
+  title: 'FIT: synthetic files whose records carry different field sets decode wrong when tests run in parallel despite
+    the SDK warm-up; find the shared state and whether sync and reprocess decoding are affected'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B008 review. docs/features/reports/M4.17.md "Found, not fixed": file-based decoupling variants with mixed field
+    sets were green alone and red together (parallel test run), so M4.17 fell back to FitPoint-built tests; M4.17 falsifier
+    round 2 Observations call it a builder or decoder quirk worth its own look. FitReader.cs:16-24 already warms Profile.GetMesg
+    for the known lazy static Dictionary and TestAssemblyInitializer runs it; this failure survived that warm-up, so another
+    shared state exists (encoder in FitZipBuilder, or the decoder). Do: reproduce with two file-based tests in parallel,
+    name the shared state; if the decode path (FitReader/FitScalarExtractor, used by sync and reprocess) is affected,
+    fix it there with a red test, else fix the test builder and restore one file-based M4.17 fallback test.'
