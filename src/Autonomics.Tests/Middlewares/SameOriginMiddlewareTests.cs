@@ -193,8 +193,9 @@ public sealed class SameOriginMiddlewareTests
 	public async Task ForeignOriginShouldBeRefusedBeforeTheContentTypeAsync()
 	{
 		// Arrange
-		var (middleware, called, _) = Create();
+		var (middleware, called, problems) = Create();
 		var context = Request("POST", "/api/reprocess", "localhost", "https://evil.example");
+		context.Request.ContentType = "text/plain";
 
 		// Act
 		await middleware.InvokeAsync(context);
@@ -202,6 +203,7 @@ public sealed class SameOriginMiddlewareTests
 		// Assert
 		called().ShouldBeFalse();
 		context.Response.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+		problems().Single().ProblemDetails.Type.ShouldBe(SameOriginMiddleware.CrossOriginProblemType);
 	}
 
 	private static (SameOriginMiddleware Middleware, Func<bool> Called, Func<List<ProblemDetailsContext>> Problems) Create(params string[] allowedOrigins)
