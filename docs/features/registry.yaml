@@ -4243,7 +4243,7 @@ tasks:
     JSON'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-026; verified by the architect
     against the code. Reproduced on a throwaway compose stack: a page on another origin can send simple requests with
@@ -4254,6 +4254,8 @@ tasks:
     Traefik); require application/json on /api/reprocess and /api/sync/garmin (the SPA already sends it). A component
     test per route; the e2e suite must stay green (same-origin SPA requests carry a matching Origin).'
   batch: B008
+  startedAt: 2026-12-12T13:41-08:00
+  brief: docs/features/briefs/M6.3.md
 - id: M6.4
   milestone: M6
   title: 'Garmin negative sentinels (stress -1/-2) are stored as real values: project them as null and reprocess'
