@@ -101,7 +101,7 @@ batches:
   milestone: M2
   status: open
   base: 23b33aa7be3e1e730d6259f1928c586033d4dedc
-  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7]
+  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7, M3.29]
   openedAt: 2026-12-11T20:08-08:00
 tasks:
 - id: M0.1
@@ -3766,3 +3766,16 @@ tasks:
     docs/architecture/{ARCHITECTURE,GARMIN}.md, .claude/skills/k8s-declarative/SKILL.md (lines 3 and 8), .claude/skills/csharp-testing/SKILL.md:114,
     tools/tests/test_poc_parity.py:351 (its autonomics.example fixture URL becomes an .example host). T1, not T0: it edits .claude/
     and a test. Workflow history under docs/features/ stays. Line numbers are from base e99fcac; re-check.'
+- id: M3.29
+  milestone: M3
+  title: start-task help texts still say it commits the brief (stale since M3.25)
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'From M3.25''s report, ''Found, not fixed''; the user approved filing it 2026-12-11. Since M3.25, start-task
+    refuses a brief that is not committed and lint-clean, and commits only the registry. Still stale: the start usage
+    in tools/arg.py:25 (''commit brief + registry''), the start-task help at Makefile:173 (same words), and the comment
+    at tools/tests/test_arg.py:915 calling HEAD~2 ''batch(B001): opened'' (check what HEAD~2 is now and say so, or drop
+    the comment). Wording only: no behaviour change, no test assertion changes. Touch: tools/arg.py, Makefile, tools/tests/test_arg.py.'
+  batch: B006
