@@ -1146,7 +1146,7 @@ class ProdModeFromContextTests(unittest.TestCase):
         # The scripts run from a temp tree next to a fake site file: they read their contexts and registry from it.
         scripts = os.path.join(self.tmp.name, "tree", "deploy", "scripts")
         os.makedirs(scripts)
-        for name in ("deploy.sh", "e2e.sh", "migrate.sh", "site.sh"):
+        for name in ("deploy.sh", "e2e.sh", "migrate.sh", "site.sh", "db-secret.sh"):
             shutil.copy(os.path.join(ROOT, "deploy", "scripts", name), scripts)
         with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
             handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
@@ -1161,6 +1161,9 @@ class ProdModeFromContextTests(unittest.TestCase):
                 if name == "skaffold":
                     handle.write(f'echo "repo ${{SKAFFOLD_DEFAULT_REPO-unset}}" >> "{self.calls}"\n'
                                  'case "$*" in *verify*) exit 7;; esac\n')
+                if name == "kubectl":
+                    # The postgres-credentials query: the same value in both namespaces unless SECRET_VALUE is set.
+                    handle.write('case "$*" in *"get secret"*) printf %s "${SECRET_VALUE-test-pw-123}";; esac\n')
                 if name == "mktemp":
                     handle.write(f'echo "{self.tmp.name}/tmpfile"\n')
                 if name == "git":
@@ -1280,6 +1283,23 @@ class ProdModeFromContextTests(unittest.TestCase):
                     self.assertIn(f"repo {self.REGISTRY}", calls)
                     self.assertNotIn("repo elsewhere.test", calls)
 
+    def test_deploy_and_migrate_check_the_secret_before_any_build_or_apply(self):
+        for script, first in (("deploy.sh", "skaffold"), ("migrate.sh", "delete job")):
+            for context in (self.PROD, self.LOCAL):
+                with self.subTest(script=script, context=context):
+                    if os.path.exists(self.calls):
+                        os.remove(self.calls)
+                    refused, calls = self._run(script, context, env={"SECRET_VALUE": ""})
+                    self.assertEqual(1, refused.returncode, refused.stderr)
+                    self.assertIn("postgres-secret-upload" + ("-prod" if context == self.PROD else ""), refused.stderr)
+                    self.assertTrue(calls and all("get secret" in call for call in calls), calls)
+                    self.assertFalse(any(first in call for call in calls), calls)
+                    # With the Secret in place the same run reaches the work, and the check came first.
+                    os.remove(self.calls)
+                    _, calls = self._run(script, context)
+                    self.assertLess(next(i for i, call in enumerate(calls) if "get secret" in call),
+                                    next(i for i, call in enumerate(calls) if first in call), calls)
+
     def test_an_empty_registry_stops_every_script_before_any_call(self):
         site = os.path.join(self.tmp.name, "tree", "deploy", "site.env")
         with open(site, encoding="utf-8") as handle:
@@ -1292,6 +1312,197 @@ class ProdModeFromContextTests(unittest.TestCase):
                 self.assertEqual(2, result.returncode, result.stderr)
                 self.assertIn("AUTONOMICS_REGISTRY", result.stderr)
                 self.assertEqual([], calls)
+
+
+class DbSecretScriptTests(unittest.TestCase):
+    """deploy/scripts/db-secret.sh against a stub kubectl: checks, prompts, rotation order, nothing in argv."""
+
+    PROD, LOCAL, PASSWORD = "test-prod", "test-local", "test-pw-123"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp.name, "calls.log")
+        self.stdin = os.path.join(self.tmp.name, "stdin.log")
+        self.written = os.path.join(self.tmp.name, "written.log")
+        scripts = os.path.join(self.tmp.name, "tree", "deploy", "scripts")
+        os.makedirs(scripts)
+        for name in ("db-secret.sh", "site.sh"):
+            shutil.copy(os.path.join(ROOT, "deploy", "scripts", name), scripts)
+        with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write(f"AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
+                         f"AUTONOMICS_LOCAL_CONTEXT={self.LOCAL}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        self.script = os.path.join(scripts, "db-secret.sh")
+        body = (
+            f'echo "$*" >> "{self.calls}"\n'
+            'case "$*" in\n'
+            '*"-n autonomics get secret"*) printf %s "${SECRET_MAIN-}";;\n'
+            '*"-n autonomics-storage get secret"*) printf %s "${SECRET_STORAGE-}";;\n'
+            '*"get pods"*) printf %s "${POD_IP-}";;\n'
+            f'*" exec -i "*) cat >> "{self.stdin}"; exit "${{EXEC_RC:-0}}";;\n'
+            f'*"create secret"*) cat >> "{self.written}";;\n'
+            '*" apply "*) cat > /dev/null;;\n'
+            'esac\n'
+        )
+        path = os.path.join(self.bin, "kubectl")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(path, 0o755)
+
+    def _run(self, *args, stdin="", **extra):
+        for log in (self.calls, self.stdin, self.written):
+            if os.path.exists(log):
+                os.remove(log)
+        env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_")}
+        env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1", AUT_LOCK_local_cluster="1",
+                   LOCK_ROOT=os.path.join(self.tmp.name, "locks"))
+        env.update(extra)
+        result = subprocess.run(["bash", self.script, *args], env=env, input=stdin, capture_output=True, text=True,
+                                check=False)
+        calls = []
+        if os.path.exists(self.calls):
+            with open(self.calls, encoding="utf-8") as handle:
+                calls = handle.read().splitlines()
+        return result, calls
+
+    def _writes(self, calls):
+        return [call for call in calls if "create secret" in call]
+
+    def test_check_fails_and_names_the_target_when_the_secret_is_missing_or_differs(self):
+        cases = (("missing", {}, "make postgres-secret-upload"),
+                 ("one namespace", {"SECRET_MAIN": self.PASSWORD}, "make postgres-secret-upload"),
+                 ("other namespace", {"SECRET_STORAGE": self.PASSWORD}, "make postgres-secret-upload"),
+                 ("different", {"SECRET_MAIN": self.PASSWORD, "SECRET_STORAGE": "other-pw-456"},
+                  "make postgres-secret-update"))
+        for label, env, target in cases:
+            with self.subTest(label):
+                result, _ = self._run("check", self.LOCAL, **env)
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertIn(target, result.stderr)
+                self.assertNotIn("-prod", result.stderr)
+                self.assertNotIn(self.PASSWORD, result.stdout + result.stderr)
+        result, _ = self._run("check", self.PROD)
+        self.assertIn("make postgres-secret-upload-prod", result.stderr)
+
+    def test_check_passes_without_a_running_server_and_opens_the_server_over_the_pod_ip(self):
+        both = {"SECRET_MAIN": self.PASSWORD, "SECRET_STORAGE": self.PASSWORD}
+        result, calls = self._run("check", self.LOCAL, **both)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse(any(" exec " in call for call in calls), calls)
+        result, calls = self._run("check", self.LOCAL, POD_IP="10.1.2.3", **both)
+        self.assertEqual(0, result.returncode, result.stderr)
+        exec_call = next(call for call in calls if " exec -i " in call)
+        self.assertTrue(exec_call.endswith(" 10.1.2.3"), exec_call)
+        self.assertNotIn(self.PASSWORD, exec_call)
+        with open(self.stdin, encoding="utf-8") as handle:
+            self.assertEqual(self.PASSWORD + "\n", handle.read())
+
+    def test_check_refuses_a_value_the_server_rejects_but_not_when_told_to_skip_the_server(self):
+        both = {"SECRET_MAIN": self.PASSWORD, "SECRET_STORAGE": self.PASSWORD, "POD_IP": "10.1.2.3", "EXEC_RC": "2"}
+        result, _ = self._run("check", self.LOCAL, **both)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("rejects", result.stderr)
+        self.assertIn("make postgres-secret-update", result.stderr)
+        result, calls = self._run("check", self.LOCAL, "--no-server", **both)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse(any(" exec " in call for call in calls), calls)
+
+    def test_password_prints_the_value_and_fails_when_it_is_missing(self):
+        result, _ = self._run("password", self.LOCAL, SECRET_STORAGE=self.PASSWORD)
+        self.assertEqual((0, self.PASSWORD + "\n"), (result.returncode, result.stdout))
+        result, _ = self._run("password", self.LOCAL)
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("PGPASSWORD", result.stderr)
+
+    def test_generate_refuses_the_prod_context_and_writes_a_random_value_locally(self):
+        result, calls = self._run("upload", "generate", self.PROD)
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertEqual([], self._writes(calls))
+        result, calls = self._run("upload", "generate", self.LOCAL)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(2, len(self._writes(calls)), calls)
+        self.assertIn("make initialize-storage", result.stdout)
+        with open(self.written, encoding="utf-8") as handle:
+            written = handle.read()
+        self.assertRegex(written, r"^[0-9a-f]{96}$", "the same 48 hex characters went into both namespaces")
+        self.assertEqual(written[:48], written[48:])
+        self.assertNotIn(written[:48], result.stdout + result.stderr + "".join(calls))
+
+    def test_upload_skips_when_both_secrets_exist(self):
+        for mode in ("generate", "prompt"):
+            with self.subTest(mode):
+                result, calls = self._run("upload", mode, self.LOCAL, stdin="x\nx\n",
+                                          SECRET_MAIN=self.PASSWORD, SECRET_STORAGE=self.PASSWORD)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual([], self._writes(calls))
+
+    def test_prompt_refuses_a_bad_value_before_any_write(self):
+        for label, stdin in (("short", "abc\nabc\n"), ("symbol", "test pw 123!\ntest pw 123!\n"),
+                             ("mismatch", f"{self.PASSWORD}\nother-pw-456\n"), ("empty", "")):
+            with self.subTest(label):
+                result, calls = self._run("upload", "prompt", self.PROD, stdin=stdin)
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual([], self._writes(calls))
+                self.assertFalse(any(" apply " in call for call in calls), calls)
+
+    def test_prompt_refuses_a_value_the_server_rejects_before_any_write(self):
+        result, calls = self._run("upload", "prompt", self.PROD, stdin=f"{self.PASSWORD}\n{self.PASSWORD}\n",
+                                  POD_IP="10.1.2.3", EXEC_RC="2")
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("rejects", result.stderr)
+        self.assertTrue(any(" exec -i " in call for call in calls), calls)
+        self.assertEqual([], self._writes(calls))
+        self.assertFalse(any(" apply " in call for call in calls), calls)
+
+    def test_prompt_writes_both_namespaces_through_stdin_never_argv(self):
+        result, calls = self._run("upload", "prompt", self.PROD, stdin=f"{self.PASSWORD}\n{self.PASSWORD}\n",
+                                  POD_IP="10.1.2.3")
+        self.assertEqual(0, result.returncode, result.stderr)
+        writes = self._writes(calls)
+        self.assertEqual(2, len(writes), calls)
+        self.assertTrue(all("--from-file=password=/dev/stdin" in call for call in writes), writes)
+        self.assertEqual({"autonomics", "autonomics-storage"},
+                         {call.split(" -n ")[1].split()[0] for call in writes}, writes)
+        self.assertFalse(any(self.PASSWORD in call for call in calls), calls)
+        self.assertNotIn(self.PASSWORD, result.stdout + result.stderr)
+        with open(self.written, encoding="utf-8") as handle:
+            self.assertEqual(self.PASSWORD * 2, handle.read())
+
+    def test_update_writes_nothing_until_the_server_accepts_then_restarts_the_app_last(self):
+        stdin = f"{self.PASSWORD}\n{self.PASSWORD}\n"
+        result, calls = self._run("update", self.LOCAL, stdin=stdin, POD_IP="10.1.2.3", EXEC_RC="2")
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("rotation runbook", result.stderr)
+        self.assertEqual([], self._writes(calls))
+        self.assertFalse(any("rollout" in call for call in calls), calls)
+        result, calls = self._run("update", self.LOCAL, stdin=stdin, POD_IP="10.1.2.3")
+        self.assertEqual(0, result.returncode, result.stderr)
+        last_write = max(i for i, call in enumerate(calls) if "create secret" in call or " apply " in call)
+        restart = next(i for i, call in enumerate(calls) if "rollout restart deploy/autonomics" in call)
+        status = next(i for i, call in enumerate(calls) if "rollout status deploy/autonomics" in call)
+        self.assertEqual(2, len(self._writes(calls)), calls)
+        self.assertLess(last_write, restart)
+        self.assertLess(restart, status)
+        self.assertEqual(len(calls) - 1, status, "the rollout wait is the last call")
+
+    def test_update_takes_the_cluster_lock(self):
+        tools = os.path.join(self.tmp.name, "tree", "tools")
+        os.makedirs(tools)
+        shutil.copy(os.path.join(ROOT, "tools", "resource-lock.sh"), tools)
+        for context, resource in ((self.PROD, "prod"), (self.LOCAL, "local-cluster")):
+            with self.subTest(context):
+                env = {key: value for key, value in os.environ.items() if not key.startswith("AUT_LOCK_")}
+                env.update(PATH=self.bin + os.pathsep + os.environ["PATH"],
+                           LOCK_ROOT=os.path.join(self.tmp.name, "locks"))
+                result = subprocess.run(["bash", self.script, "update", context], env=env, input="x\nx\n",
+                                        capture_output=True, text=True, check=False)
+                # The lock wrapper ran the script: the password is too short, so it refused, but inside the lock.
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertIn("lock", result.stdout + result.stderr)
+                self.assertIn(resource, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

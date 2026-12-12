@@ -30,6 +30,10 @@ elif [ "${KUBE_CONTEXT}" = "${LOCAL_CONTEXT}" ]; then
 	VERIFY_PROFILE="verify,local"
 fi
 
+# Fail fast: without the postgres-credentials Secret (equal in both namespaces, and accepted by the running server) the
+# new pods could not start, so nothing is built or applied (docs/infra/SECRETS.md).
+bash "$(dirname "$0")/db-secret.sh" check "${KUBE_CONTEXT}"
+
 cd "$(dirname "$0")/../.."
 # The commit the app image reports in /api/status (skaffold-autonomics.yaml passes it as the SOURCE_REVISION build arg).
 AUTONOMICS_SOURCE_REVISION="$(git rev-parse HEAD)"

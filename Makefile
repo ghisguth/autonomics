@@ -35,6 +35,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
+.PHONY: postgres-secret-upload postgres-secret-upload-prod postgres-secret-update postgres-secret-update-prod
 .PHONY: compose-up compose-down compose-seed compose-proof
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
@@ -298,15 +299,17 @@ prod-tls-copy: ## Copy the shared TLS secret from default into autonomics in pro
 	@echo "✅ TLS secret copied into autonomics on $(CTX_PROD)."
 
 initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage; on the host at localhost:5440)
+	@bash deploy/scripts/db-secret.sh check $(CTX_LOCAL) --no-server
 	@$(LOCK) local-cluster run $@ skaffold run --profile storage --kube-context=$(CTX_LOCAL)
 
 initialize-storage-prod: ## Deploy the production volume, Postgres and the nightly backup CronJob
+	@bash deploy/scripts/db-secret.sh check $(CTX_PROD)
 	@$(LOCK) prod run $@ bash -c 'skaffold run --profile prod,storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
 
-initialize-rancher: infra-check deploy-dev-cert initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
+initialize-rancher: infra-check deploy-dev-cert postgres-secret-upload initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
 	@echo "✅ Autonomics is up: https://localhost/autonomics/"
 
-initialize-prod: infra-check-prod initialize-storage-prod prod-tls-copy api-token-secret-upload-prod migrate-prod ## First production setup (then make deploy-prod)
+initialize-prod: infra-check-prod postgres-secret-upload-prod initialize-storage-prod prod-tls-copy api-token-secret-upload-prod migrate-prod ## First production setup (then make deploy-prod)
 	@echo "✅ Production prepared. Next: make garmin-secret-upload-prod (if not done) and make deploy-prod."
 
 migrate: ## Run the dbmate migration Jobs on Rancher Desktop
@@ -361,6 +364,18 @@ backup-pull: ## Copy the newest production dump pair to this Mac, verified (manu
 	@bash deploy/scripts/backup-pull.sh $(CTX_PROD)
 
 ##@ 🔐 Secrets (docs/infra/SECRETS.md; nothing secret or personal is ever committed)
+postgres-secret-upload: ## Create the local postgres-credentials secret with a generated password (skips if it exists)
+	@bash deploy/scripts/db-secret.sh upload generate $(CTX_LOCAL)
+
+postgres-secret-upload-prod: ## Store the production Postgres password in postgres-credentials (prompts; the server must accept it; skips if it exists)
+	@bash deploy/scripts/db-secret.sh upload prompt $(CTX_PROD)
+
+postgres-secret-update: ## Replace the local Postgres password in postgres-credentials (prompts; ALTER ROLE first, see SECRETS.md) and restart the app
+	@bash deploy/scripts/db-secret.sh update $(CTX_LOCAL)
+
+postgres-secret-update-prod: ## Replace the production Postgres password in postgres-credentials (prompts; ALTER ROLE first, see SECRETS.md) and restart the app
+	@bash deploy/scripts/db-secret.sh update $(CTX_PROD)
+
 api-token-secret-upload: ## Create the local API token secret with a random value (skips if it exists)
 	@$(call upload_token,$(CTX_LOCAL),skip)
 

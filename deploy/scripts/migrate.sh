@@ -20,6 +20,9 @@ if [ "${KUBE_CONTEXT}" = "${PROD_CONTEXT}" ]; then
 	PROFILE="prod,migration"
 fi
 
+# The Jobs read the password from the postgres-credentials Secret: check it before deleting anything.
+bash "$(dirname "$0")/db-secret.sh" check "${KUBE_CONTEXT}"
+
 cd "$(dirname "$0")/../.."
 echo "🗄️  Running migrations on [${KUBE_CONTEXT}]..."
 kubectl --context="${KUBE_CONTEXT}" -n autonomics delete job schema-migration blobs-migration --ignore-not-found
