@@ -4,8 +4,6 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
-using Autonomics.Storage.Entities;
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -42,15 +40,11 @@ public sealed class ActivityFitBlobStore : IActivityFitBlobStore
 	{
 		ArgumentNullException.ThrowIfNull(zipBytes);
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-		var existing = await context.ActivityFitBlobs.AsNoTracking().Where(e => e.ActivityId == activityId).Select(e => e.Sha256).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-		if (existing is not null)
-		{
-			return existing;
-		}
-
 		var sha256 = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
-		context.ActivityFitBlobs.Add(new ActivityFitBlobEntity { ActivityId = activityId, Sha256 = sha256, ZipBytes = zipBytes, CreatedAt = _timeProvider.GetUtcNow(), Source = _source });
-		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		return sha256;
+		var createdAt = _timeProvider.GetUtcNow();
+
+		// The first blob wins, also against a concurrent writer: the conflict on the primary key is absorbed here, never raised.
+		await context.Database.ExecuteSqlAsync($"INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes, created_at, source) VALUES ({activityId}, {sha256}, {zipBytes}, {createdAt}, {_source}) ON CONFLICT (activity_id) DO NOTHING", cancellationToken).ConfigureAwait(false);
+		return await context.ActivityFitBlobs.AsNoTracking().Where(e => e.ActivityId == activityId).Select(e => e.Sha256).FirstAsync(cancellationToken).ConfigureAwait(false);
 	}
 }

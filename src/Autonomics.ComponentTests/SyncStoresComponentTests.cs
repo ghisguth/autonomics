@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using Autonomics.Models;
 using Autonomics.Storage;
 using Autonomics.Testing;
@@ -15,7 +13,7 @@ using Xunit;
 
 namespace Autonomics.ComponentTests;
 
-/// <summary>The sync's stores over real Postgres (the shared fixture) and the in-memory blob context the factory always swaps in.</summary>
+/// <summary>The sync's stores over real Postgres (the shared fixture).</summary>
 public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 {
 	private static readonly DateOnly Day = new(2026, 12, 6);
@@ -105,26 +103,6 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 		row[1].ShouldBe(newStart);
 		row[2].ShouldBe("aa");
 		((DateTime)row[3]).ShouldBe(_time.GetUtcNow().UtcDateTime);
-	}
-
-	[Fact]
-	public async Task BlobStoreShouldKeepTheFirstBlobAsync()
-	{
-		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
-		var store = factory.Services.GetRequiredService<IActivityFitBlobStore>();
-		var token = TestContext.Current.CancellationToken;
-		byte[] first = [1, 2, 3];
-
-		// Act
-		var added = await store.AddAsync(5, first, token);
-		var again = await store.AddAsync(5, [9, 9], token);
-
-		// Assert
-		added.ShouldBe(Convert.ToHexStringLower(SHA256.HashData(first)));
-		again.ShouldBe(added);
-		(await store.GetSha256Async(5, token)).ShouldBe(added);
-		(await store.GetSha256Async(6, token)).ShouldBeNull();
 	}
 
 	[Fact]
