@@ -3439,7 +3439,7 @@ tasks:
     third-party notices'
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: [M5.3]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Today README.md (44 lines) is written
@@ -3457,6 +3457,9 @@ tasks:
   batch: B006
   startedAt: 2026-12-12T01:01-08:00
   brief: docs/features/briefs/M5.6.md
+  doneAt: 2026-12-12T01:06-08:00
+  report: docs/features/reports/M5.6.md
+  commits: [58e9bbf7, 16a9815a, 5041934a, 938d78a5]
 - id: M5.7
   milestone: M5
   title: 'PII rules for an eventual public export: real metrics allowed in screenshots, identifiers never; a local denylist
