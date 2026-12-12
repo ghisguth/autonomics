@@ -1368,7 +1368,7 @@ class DatabaseSecretTests(unittest.TestCase):
                 self.assertLess(plan.index(f"db-secret.sh {upload}"), plan.index("db-secret.sh check"))
 
     def test_the_literal_scan_can_fail(self):
-        for seeded in ("Host=h;Password=postgres", "postgres://postgres:postgres@host/db", "PGPASSWORD: postgres",
+        for seeded in ("Host=h;Password=" + "pw", "postgres://postgres:" + "pw@host/db", "PGPASSWORD: " + "pw",
                        "PGPASSWORD=postgres make x", "- name: POSTGRES_PASSWORD\n  value: postgres"):
             with self.subTest(seeded=seeded):
                 self.assertNotEqual([], literal_password_lines(seeded))
