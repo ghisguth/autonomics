@@ -73,7 +73,6 @@ describe("wellnessFamilies", () => {
 				.charts.find((chart) => chart.title === title)
 				?.series.map((s) => [s.key, s.kind, s.stack]);
 
-		expect(kinds("vitals", "Maximum heart rate")).toEqual([["maxHrBpm", "bar", undefined]]);
 		expect(kinds("acclimation", "Acclimation")).toEqual([
 			["heatAcclimationPercent", "bar", undefined],
 			["altitudeAcclimationPercent", "bar", undefined],
@@ -82,6 +81,12 @@ describe("wellnessFamilies", () => {
 			["hydrationMl", "line", undefined],
 			["sweatLossMl", "bar", undefined],
 		]);
+	});
+
+	it("draws Max HR as plain points so the axis fits 110-190 bpm", () => {
+		const chart = familyFor("vitals").charts.find((c) => c.title === "Maximum heart rate");
+
+		expect(chart?.series.map((s) => [s.key, s.kind, s.status])).toEqual([["maxHrBpm", "point", undefined]]);
 	});
 
 	it("moves the Drained body battery series off the green next to the teal Charged", () => {

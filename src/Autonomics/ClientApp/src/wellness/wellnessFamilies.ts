@@ -100,6 +100,10 @@ function dashedLine(source: WellnessKey, label: string, color: ChartSeries["colo
 	return { ...line(source, label, color), dashed: true };
 }
 
+function point(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
+	return { key: source, source, label, color, kind: "point" };
+}
+
 function statusPoint(source: WellnessKey, label: string, color: ChartSeries["color"], status: WellnessSeries["status"]): WellnessSeries {
 	return { key: source, source, label, color, kind: "point", status };
 }
@@ -234,7 +238,7 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		label: "Vitals",
 		charts: [
 			{ title: "Blood pressure", unit: "mmHg", series: [line("bpSystolic", "Systolic", 1), line("bpDiastolic", "Diastolic", 2)] },
-			{ title: "Maximum heart rate", unit: "bpm", series: [bar("maxHrBpm", "Max HR", 5)] },
+			{ title: "Maximum heart rate", unit: "bpm", series: [point("maxHrBpm", "Max HR", 5)] },
 			{ title: "Blood oxygen", unit: "%", series: [line("spo2AvgPercent", "Average", 1), line("spo2LowestPercent", "Lowest", 5), line("spo2SleepAvgPercent", "Sleep average", 4)] },
 			{ title: "Respiration", unit: "brpm", series: [line("respirationWakingAvg", "Waking", 3), line("respirationSleepAvg", "Sleep", 2)] },
 			{ title: "Stress", unit: "score", series: [line("stressAvg", "Stress", 6)] },
