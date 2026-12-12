@@ -1146,7 +1146,7 @@ class ProdModeFromContextTests(unittest.TestCase):
         # The scripts run from a temp tree next to a fake site file: they read their contexts and registry from it.
         scripts = os.path.join(self.tmp.name, "tree", "deploy", "scripts")
         os.makedirs(scripts)
-        for name in ("deploy.sh", "e2e.sh", "site.sh"):
+        for name in ("deploy.sh", "e2e.sh", "migrate.sh", "site.sh"):
             shutil.copy(os.path.join(ROOT, "deploy", "scripts", name), scripts)
         with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
             handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
@@ -1266,6 +1266,19 @@ class ProdModeFromContextTests(unittest.TestCase):
                         self.assertIn(f"repo {self.REGISTRY}", calls)
                         self.assertNotIn("repo elsewhere.test", calls)
                         self.assertNotIn("repo unset", calls)
+
+    def test_migrate_selects_prod_by_context_and_exports_the_site_registry(self):
+        for context, profile in ((self.PROD, "prod,migration"), (self.LOCAL, "migration")):
+            for inherited in (None, "elsewhere.test"):
+                with self.subTest(context=context, inherited=inherited):
+                    if os.path.exists(self.calls):
+                        os.remove(self.calls)
+                    extra = {"SKAFFOLD_DEFAULT_REPO": inherited} if inherited else None
+                    result, calls = self._run("migrate.sh", context, env=extra)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertIn(f"skaffold run --profile {profile} --kube-context={context}", calls)
+                    self.assertIn(f"repo {self.REGISTRY}", calls)
+                    self.assertNotIn("repo elsewhere.test", calls)
 
     def test_an_empty_registry_stops_every_script_before_any_call(self):
         site = os.path.join(self.tmp.name, "tree", "deploy", "site.env")
