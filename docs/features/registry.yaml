@@ -4332,7 +4332,7 @@ tasks:
     the mock stack stops with MOCK=1, and the first sync loads 60 days'
   tier: T1
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: [M5.16]
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-024, F-028 and the short-term
     half of F-025; verified by the architect against the code. The hands-on trial failed first with 28P01: docker-compose.mock.yml:5
@@ -4344,6 +4344,8 @@ tasks:
     starts 60 days back. Runs after M5.16 (both edit README.md). Touch: .env.example, docs/infra/DOCKER.md, README.md.
     [2026-12-12 depends] added M5.16; removed -'
   batch: B008
+  startedAt: 2026-12-12T14:10-08:00
+  brief: docs/features/briefs/M5.19.md
 - id: M6.7
   milestone: M6
   title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
