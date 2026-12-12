@@ -970,7 +970,13 @@ class ReportTest(FalsifierTest):
     def test_a_commit_id_not_on_head_fails_outside_the_falsifier_quote(self):
         # M4.15: make land rebased the lane, so the report named pre-rebase commits that main does not contain.
         sha = self.ready()
-        lane = check.git(self.repo, "commit-tree", sha + "^{tree}", "-p", sha, "-m", "lane: pre-rebase").stdout.strip()
+        # The gate skips an all-digit token, so the commit's 7-character prefix must hold a letter: vary the message.
+        for attempt in range(200):
+            message = "lane: pre-rebase %d" % attempt
+            lane = check.git(self.repo, "commit-tree", sha + "^{tree}", "-p", sha, "-m", message).stdout.strip()
+            if not lane[:7].isdigit():
+                break
+        self.assertFalse(lane[:7].isdigit())
         report = self.read("docs/features/reports/M1.1.md")
         self.write("docs/features/reports/M1.1.md", report + "make check GREEN at %s; 1234567 rows.\n"
                    '> *"round 2 at %s"*\n' % (lane[:7], lane[:8]))
