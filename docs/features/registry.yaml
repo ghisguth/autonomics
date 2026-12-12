@@ -4496,3 +4496,18 @@ tasks:
     while docs/architecture/GARMIN.md:190-192 says [] is returned as it is with no dateRange request (counted empty, not
     failed); the dateRange call at :224 goes out with no RequestDelay. Do: follow the doc for a non-object summary and
     pace the second call; tests. Sync code: deploy only after M2.11 closes.'
+- id: M6.27
+  milestone: M6
+  title: 'Sync: a catch-up day counts as covered when one endpoint answered, so endpoints that failed on older days are
+    never fetched again'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-009; verified by the architect
+    against the code. A deliberate rule (docs/architecture/GARMIN.md section 4, lines 228-232; SyncComponentTests.PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync)
+    taken to its extreme: on a day outside the 7-day minimum, 19 failed endpoints and one NoData answer still mark the
+    day covered (SyncRunner.cs:288-317). Production run 31 on 2026-12-11 had wellness endpoints failing with 504. Do:
+    a day counts as covered only when the endpoints the projections need (DailyWellnessProjector.Endpoints) all answered,
+    while one permanently broken non-core endpoint still never wedges the cursor; change the doc line and the test. After
+    M2.11 closes (no sync rule changes during the live week).'
