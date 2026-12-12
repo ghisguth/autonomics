@@ -126,7 +126,7 @@ batches:
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
   tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
-    M6.3, M6.4]
+    M6.3, M6.4, M6.5]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4196,4 +4196,18 @@ tasks:
     stress, and check the other physiological columns against the sample payloads), bump DailyWellnessProjector.Version,
     and a test with avgStressLevel -1 and -2. Production needs POST /api/reprocess {scope: wellness} after the deploy
     (the user runs it).'
+  batch: B008
+- id: M6.5
+  milestone: M6
+  title: 'backup-pull writes world-readable dumps that hold the key ring and the encrypted Garmin tokens: umask 077'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-029; verified by the architect
+    against the code. deploy/scripts/backup-pull.sh:121-131 creates the folder and the dumps with the default umask (755/644
+    on macOS); each dump holds every health record plus data_protection_keys and garmin_auth_state. Do: umask 077 at the
+    top and chmod 700 on the folder, and one sentence in docs/infra/BACKUP-RESTORE.md (Off-host copy) that the pulled
+    folder is a secret and stays out of synced folders. Touch: deploy/scripts/backup-pull.sh, docs/infra/BACKUP-RESTORE.md,
+    its test in tools/tests if one covers backup-pull.'
   batch: B008
