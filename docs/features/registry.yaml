@@ -4420,3 +4420,14 @@ tasks:
     architect against the code. GarminLoginOverlay.tsx:35-46 keeps counting down while verifyGarminMfa is pending; when
     the timer sets the expired error and the verify then succeeds, accept() (:51-55) switches to connected without clearing
     the error. Do: no expiry while a verify is pending, and clear the error on success. A fake-timer test.'
+- id: M6.21
+  milestone: M6
+  title: 'Contrast: the light brand colour and the dark faint text miss 4.5:1'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.4; verified by the
+    architect against the code. index.css:19 light --brand is about 3.6-3.75:1 on the background and surface (links, white-on-brand
+    buttons); index.css:45 dark --text-faint is about 3.0-3.7:1. Do: adjust both tokens to reach 4.5:1 and keep the look;
+    visual baselines change (list them in the report).'
