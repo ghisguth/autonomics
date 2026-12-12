@@ -1011,6 +1011,8 @@ class ReportTest(FalsifierTest):
         self.stamped_with_scope()
         failed = [f for f in self.report_after("Makefile") if f[1] == "FAIL"]
         self.assertIn("Makefile", [f[2] for f in failed])
+        self.assertIn("an implicitly shared file", " ".join(f[4] for f in failed))
+        self.assertNotIn("inside the Scope", " ".join(f[4] for f in failed))
 
     def test_unlisted_baseline_png_fails_the_report(self):
         self.ready()

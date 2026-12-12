@@ -2552,6 +2552,15 @@ def normalise_space(text):
     return " ".join(text.split())
 
 
+def clash_place(path, scope):
+    """Why a clash path counts, for the report: in the Scope, an implicitly shared file outside it, or no Scope."""
+    if not scope:
+        return ""
+    if any(scope_covers(s, path) for s in scope):
+        return ", inside the Scope"
+    return ", an implicitly shared file"
+
+
 def falsifier_findings(repo, ids):
     """For T1/T2: the falsifier-go stamp still describes the code, and the verdict file allows it."""
     found = []
@@ -2564,7 +2573,7 @@ def falsifier_findings(repo, ids):
         moved, scope = changed_since(repo, stamp, is_code), unit_scope(repo, ids)
         clash = scope_clash_paths(moved, scope) if scope else moved  # no Scope: every code change counts
         found += [fail("report", p, 0, "changed since the falsifier stamp (%s)%s: a new round is needed"
-                       % (stamp[:8], ", inside the Scope" if scope else "")) for p in clash]
+                       % (stamp[:8], clash_place(p, scope))) for p in clash]
         carried = [p for p in moved if p not in clash]
         if carried:
             found.append(info("report", "the falsifier stamp %s carries over %d code file(s) changed outside the Scope "
