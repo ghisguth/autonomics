@@ -31,7 +31,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`: also `windowFrom`, `windowTo`, `resumeFrom`, `failures`, `failedEndpoints` (endpoint and failed count, from the run's counts) and `coolDownUntil`, set when the run started a Garmin cool-down); failures are not stored one by one, only their count per endpoint and the first one as text in `error` |
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
 
-There is no `GET /api/sync/status`: the Garmin connection is `GET /api/auth/garmin/status` (§4), the last sync is
+The Garmin connection is `GET /api/auth/garmin/status` (§4), the last sync is
 `GET /api/sync/runs`, and the next scheduled run is `nextScheduledSyncAt` in `GET /api/status`.
 
 ## 4. Garmin authentication (exists)
