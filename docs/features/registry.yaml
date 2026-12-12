@@ -125,7 +125,8 @@ batches:
   milestone: M2
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
-  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2]
+  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
+    M6.3]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4163,4 +4164,21 @@ tasks:
     35-46 characters fill a 390 px card, so Δ kg and every session column sit under the sticky column (screenshot in data/reviews/screens).
     Do: cap the Exercise column width on narrow screens and let names wrap (header :165 and rows :181). The visual fixtures
     use short names: add one long name so the baseline shows it.'
+  batch: B008
+- id: M6.3
+  milestone: M6
+  title: 'Cross-site requests cannot write: non-GET /api routes refuse a foreign Origin, and sync and reprocess require
+    JSON'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-026; verified by the architect
+    against the code. Reproduced on a throwaway compose stack: a page on another origin can send simple requests with
+    no preflight: a multipart FitIndex upload stored a forged 150 kg reading (raw is immutable, there is no delete route),
+    a body-less POST /api/sync/garmin started a sync, and POST /api/reprocess with text/plain reprocessed everything.
+    No Origin or antiforgery check exists in src/Autonomics. Do: one middleware for non-GET /api/** except /api/internal/**
+    (token-protected): 403 when Origin is present and its host differs from the request host (X-Forwarded-Host behind
+    Traefik); require application/json on /api/reprocess and /api/sync/garmin (the SPA already sends it). A component
+    test per route; the e2e suite must stay green (same-origin SPA requests carry a matching Origin).'
   batch: B008
