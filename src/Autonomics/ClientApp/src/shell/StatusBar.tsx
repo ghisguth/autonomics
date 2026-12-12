@@ -3,6 +3,7 @@ import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, Tr
 import { useEffect, useRef, useState } from "react";
 import { syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
+import { useTimeZone } from "../dateRange/timeZone";
 import { formatAge, formatInstant, formatShortAge } from "../format/time";
 import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
@@ -29,6 +30,8 @@ interface StatusBarViewProps {
 	/** Why the runs could not be read, or `null`. */
 	error: Error | null;
 	now: Date;
+	/** The calendar zone the tooltip's wall clock is shown in. */
+	timeZone: string;
 }
 
 /** The icon and the full text; below `sm` the text is screen-reader only and `short` (a narrow age) shows instead. */
@@ -47,7 +50,7 @@ function Pill({ icon: Icon, tone, text, short, title }: { icon: LucideIcon; tone
 }
 
 /** The last sync as an icon, a token colour, its age and, in the tooltip, the exact instant (and the error of a failed run). */
-export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
+export function StatusBarView({ latestRun, error, now, timeZone }: StatusBarViewProps) {
 	if (error) {
 		return <Pill icon={CircleAlert} tone="text-caution" text="Sync status unavailable" title={error.message} />;
 	}
@@ -58,7 +61,7 @@ export function StatusBarView({ latestRun, error, now }: StatusBarViewProps) {
 
 	const look = looks[latestRun.status];
 	const instant = (look.from === "finishedAt" ? latestRun.finishedAt : null) ?? latestRun.startedAt;
-	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant)}: ${latestRun.error}` : formatInstant(instant);
+	const title = (latestRun.status === "failed" || latestRun.status === "partial") && latestRun.error ? `${formatInstant(instant, timeZone)}: ${latestRun.error}` : formatInstant(instant, timeZone);
 	return <Pill icon={look.icon} tone={look.tone} text={`${look.text} · ${formatAge(instant, now)}`} short={formatShortAge(instant, now)} title={title} />;
 }
 
@@ -77,6 +80,7 @@ function useNow(): Date {
 /** Reads `GET /api/sync/runs?limit=1`, follows a running sync closely, and refreshes the page's data when a run finishes. */
 export function StatusBar() {
 	const queryClient = useQueryClient();
+	const timeZone = useTimeZone();
 	const { data, error, isPending, isSuccess } = useQuery({ ...syncRunsQuery(1), refetchInterval: (query) => syncRunsRefetchInterval(query.state.data?.[0]) });
 	const latest = data?.[0];
 	const now = useNow();
@@ -105,5 +109,5 @@ export function StatusBar() {
 		return <Pill icon={Clock} tone="text-muted" text="Checking sync…" />;
 	}
 
-	return <StatusBarView latestRun={latest ?? null} error={error} now={now} />;
+	return <StatusBarView latestRun={latest ?? null} error={error} now={now} timeZone={timeZone} />;
 }

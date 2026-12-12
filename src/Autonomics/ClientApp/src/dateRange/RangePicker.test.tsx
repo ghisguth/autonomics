@@ -1,6 +1,8 @@
 import { fireEvent, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { TEST_TIME_ZONE } from "../test/timeZone";
+import { TimeZoneContext } from "./timeZone";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -98,7 +100,11 @@ describe("RangePicker and useDateRange", () => {
 	});
 
 	it("returns from, to and preset for the API", () => {
-		const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/runs?range=30d"]}>{children}</MemoryRouter>;
+		const wrapper = ({ children }: { children: ReactNode }) => (
+			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>
+				<MemoryRouter initialEntries={["/runs?range=30d"]}>{children}</MemoryRouter>
+			</TimeZoneContext.Provider>
+		);
 
 		const { result } = renderHook(() => useDateRange(), { wrapper });
 

@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
+import { TEST_TIME_ZONE } from "../test/timeZone";
 import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
 
 const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
 
 function resolve(search: string, at: Date = now) {
-	return resolveRange(new URLSearchParams(search), at);
+	return resolveRange(new URLSearchParams(search), at, TEST_TIME_ZONE);
 }
 
 describe("todayIn", () => {
 	it("is the Pacific day, not the UTC day", () => {
-		expect(todayIn(new Date("2026-12-09T03:00:00Z"))).toBe("2026-12-08");
-		expect(todayIn(new Date("2026-12-09T08:30:00Z"))).toBe("2026-12-09");
+		expect(todayIn(new Date("2026-12-09T03:00:00Z"), TEST_TIME_ZONE)).toBe("2026-12-08");
+		expect(todayIn(new Date("2026-12-09T08:30:00Z"), TEST_TIME_ZONE)).toBe("2026-12-09");
 	});
 
 	it("follows daylight-saving time", () => {
-		expect(todayIn(new Date("2026-07-01T06:59:00Z"))).toBe("2026-06-30");
-		expect(todayIn(new Date("2026-07-01T07:00:00Z"))).toBe("2026-07-01");
+		expect(todayIn(new Date("2026-07-01T06:59:00Z"), TEST_TIME_ZONE)).toBe("2026-06-30");
+		expect(todayIn(new Date("2026-07-01T07:00:00Z"), TEST_TIME_ZONE)).toBe("2026-07-01");
 	});
 });
 

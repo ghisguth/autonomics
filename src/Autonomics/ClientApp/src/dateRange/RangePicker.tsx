@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
+import { useTimeZone } from "./timeZone";
 import { RangeStepButton } from "./RangeStepper";
 import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
@@ -74,8 +75,9 @@ export function RangePickerView({ range, today, onPreset, onDates, onShift }: Ra
 /** Reads the range from the URL and pushes every change back into it. */
 export function RangePicker() {
 	const [params, setParams] = useSearchParams();
+	const timeZone = useTimeZone();
 	const range = useDateRange();
-	const today = todayIn(new Date());
+	const today = todayIn(new Date(), timeZone);
 	const onShift = useRangeShift();
 
 	return <RangePickerView range={range} today={today} onPreset={(preset) => setParams(withPreset(params, preset))} onDates={(from, to) => setParams(withCustomRange(params, from, to))} onShift={onShift} />;

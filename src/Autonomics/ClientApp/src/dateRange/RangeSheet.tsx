@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatDayRange } from "../format/time";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
+import { useTimeZone } from "./timeZone";
 import { RangeStepButton } from "./RangeStepper";
 import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
@@ -80,8 +81,9 @@ export function RangePanelView({ range, today, onPreset, onDates }: RangePanelVi
 export function RangeSheet() {
 	const [params, setParams] = useSearchParams();
 	const [open, setOpen] = useState(false);
+	const timeZone = useTimeZone();
 	const range = useDateRange();
-	const today = todayIn(new Date());
+	const today = todayIn(new Date(), timeZone);
 	const onShift = useRangeShift();
 
 	return (

@@ -1,5 +1,3 @@
-import { TIME_ZONE } from "../dateRange/range";
-
 const MINUTE_S = 60;
 const HOUR_S = 3600;
 const DAY_S = 86_400;
@@ -36,10 +34,10 @@ export function formatShortAge(instant: string | Date, now: Date): string {
 	return seconds < DAY_S ? `${Math.floor(seconds / HOUR_S)}h` : `${Math.floor(seconds / DAY_S)}d`;
 }
 
-/** The exact instant in the user's zone, `2026-12-09 04:00 PST`. */
-export function formatInstant(instant: string | Date): string {
+/** The exact instant in the configured calendar zone, `2026-12-09 04:00 PST`. */
+export function formatInstant(instant: string | Date, timeZone: string): string {
 	const parts = new Intl.DateTimeFormat("en-US", {
-		timeZone: TIME_ZONE,
+		timeZone,
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",

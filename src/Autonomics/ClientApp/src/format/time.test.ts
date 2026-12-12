@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEST_TIME_ZONE } from "../test/timeZone";
 import { formatAge, formatClock, formatDayRange, formatDurationCompact, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay, formatSignedDuration } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
@@ -32,12 +33,12 @@ describe("formatShortAge", () => {
 
 describe("formatInstant", () => {
 	it("prints the Pacific wall clock with its zone", () => {
-		expect(formatInstant("2026-12-09T12:00:00Z")).toBe("2026-12-09 04:00 PST");
-		expect(formatInstant("2026-07-01T12:00:00Z")).toBe("2026-07-01 05:00 PDT");
+		expect(formatInstant("2026-12-09T12:00:00Z", TEST_TIME_ZONE)).toBe("2026-12-09 04:00 PST");
+		expect(formatInstant("2026-07-01T12:00:00Z", TEST_TIME_ZONE)).toBe("2026-07-01 05:00 PDT");
 	});
 
 	it("never prints hour 24", () => {
-		expect(formatInstant("2026-12-09T08:05:00Z")).toBe("2026-12-09 00:05 PST");
+		expect(formatInstant("2026-12-09T08:05:00Z", TEST_TIME_ZONE)).toBe("2026-12-09 00:05 PST");
 	});
 });
 

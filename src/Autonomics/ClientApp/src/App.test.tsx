@@ -66,7 +66,6 @@ describe("App", () => {
 		await screen.findByText("No sync yet");
 		expect(screen.queryByRole("region", { name: "System status" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
-		expect(fetch).not.toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
 	});
 
 	it.each([
@@ -119,7 +118,7 @@ describe("App", () => {
 	it("renders the wellness families on /wellness with the VO2 keys requested", async () => {
 		renderAt("/autonomics/wellness?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Wellness" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Wellness" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Wellness" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("button", { name: "VO2 and ACWR" })).toHaveAttribute("aria-pressed", "true");
@@ -134,7 +133,7 @@ describe("App", () => {
 	it("renders the body readings on /body with the range query", async () => {
 		renderAt("/autonomics/body?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Body" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Body" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Body" })).toHaveAttribute("aria-current", "page");
 		expect(await screen.findByRole("button", { name: "Scale" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.getByRole("table", { name: "Daily body measurements" })).toBeInTheDocument();
@@ -144,7 +143,7 @@ describe("App", () => {
 	it("renders the run comparisons on /runs with the range queries", async () => {
 		renderAt("/autonomics/runs?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("heading", { level: 2, name: /Threshold/ })).toBeInTheDocument();
@@ -154,7 +153,7 @@ describe("App", () => {
 	it("renders the strength progression on /strength with the range queries", async () => {
 		renderAt("/autonomics/strength?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Strength" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Strength" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Strength" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("heading", { level: 2, name: /Full Body A/ })).toBeInTheDocument();
@@ -164,7 +163,7 @@ describe("App", () => {
 	it("renders the summary page on /summary with its range queries", async () => {
 		renderAt("/autonomics/summary?range=30d");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Summary" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Summary" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Summary" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("group", { name: "Avg HRV" })).toBeInTheDocument();
@@ -173,23 +172,23 @@ describe("App", () => {
 	it("renders the dashboard with the Readiness Throttle first", async () => {
 		renderAt("/autonomics/");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
 		expect(await screen.findByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 	});
 
-	it("marks only the current nav link", () => {
+	it("marks only the current nav link", async () => {
 		renderAt("/autonomics/runs");
 
-		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+		expect(await screen.findByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
 	});
 
 	it("renders Page not found with a link back to the dashboard", async () => {
 		renderAt("/autonomics/nowhere");
 
-		expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
 		await userEvent.click(screen.getByRole("link", { name: "Go to Dashboard" }));
 		expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
 		expect(window.location.pathname).toBe("/autonomics");
@@ -198,7 +197,7 @@ describe("App", () => {
 	it("shows the range from the URL and keeps it on nav links", async () => {
 		renderAt("/autonomics/runs?range=30d&tab=a");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 30 days");
 
@@ -211,7 +210,7 @@ describe("App", () => {
 	it("renders the settings form on /settings", async () => {
 		renderAt("/autonomics/settings");
 
-		expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 	});
@@ -222,9 +221,9 @@ describe("App", () => {
 		expect(screen.queryByRole("combobox", { name: "Date range" })).not.toBeInTheDocument();
 	});
 
-	it("shows the range control on the dashboard", () => {
+	it("shows the range control on the dashboard", async () => {
 		renderAt("/autonomics/");
 
-		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 90 days");
+		expect(await screen.findByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 90 days");
 	});
 });

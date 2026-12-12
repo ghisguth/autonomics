@@ -1,4 +1,6 @@
 import { act, screen } from "@testing-library/react";
+import { TimeZoneContext } from "../dateRange/timeZone";
+import { TEST_TIME_ZONE } from "../test/timeZone";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderPlain } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,7 +89,7 @@ describe("StatusBarView", () => {
 	});
 
 	it("says when the status is unavailable and why", () => {
-		renderWithProviders(<StatusBarView latestRun={null} error={new Error("No database is configured.")} now={now} />);
+		renderWithProviders(<StatusBarView latestRun={null} error={new Error("No database is configured.")} now={now} timeZone={TEST_TIME_ZONE} />);
 
 		const text = screen.getByText("Sync status unavailable");
 		expect(text.parentElement).toHaveAttribute("title", "No database is configured.");
@@ -95,7 +97,7 @@ describe("StatusBarView", () => {
 	});
 
 	function render(latestRun: SyncRunDto | null) {
-		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} />);
+		renderWithProviders(<StatusBarView latestRun={latestRun} error={null} now={now} timeZone={TEST_TIME_ZONE} />);
 	}
 });
 
@@ -166,9 +168,11 @@ describe("StatusBar refreshing", () => {
 
 	function mountWithClient(client: QueryClient) {
 		renderPlain(
-			<QueryClientProvider client={client}>
-				<StatusBar />
-			</QueryClientProvider>,
+			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>
+				<QueryClientProvider client={client}>
+					<StatusBar />
+				</QueryClientProvider>
+			</TimeZoneContext.Provider>,
 		);
 	}
 

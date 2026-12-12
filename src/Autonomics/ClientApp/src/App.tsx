@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { createQueryClient } from "./api/queries";
+import { TimeZoneGate } from "./shell/TimeZoneGate";
 import { AppShell } from "./shell/AppShell";
 import { SettingsPage } from "./settings/SettingsPage";
 import { DashboardPage } from "./shell/DashboardPage";
@@ -40,16 +41,18 @@ export default function App({ client }: { client?: QueryClient }) {
 
 	return (
 		<QueryClientProvider client={client ?? ownClient}>
-			<BrowserRouter basename={routerBasename}>
-				<Routes>
-					<Route element={<AppShell />}>
-						{routes.map((route) => (
-							<Route key={route.path} path={route.path} element={<PageFor route={route} />} />
-						))}
-						<Route path="*" element={<NotFoundPage />} />
-					</Route>
-				</Routes>
-			</BrowserRouter>
+			<TimeZoneGate>
+				<BrowserRouter basename={routerBasename}>
+					<Routes>
+						<Route element={<AppShell />}>
+							{routes.map((route) => (
+								<Route key={route.path} path={route.path} element={<PageFor route={route} />} />
+							))}
+							<Route path="*" element={<NotFoundPage />} />
+						</Route>
+					</Routes>
+				</BrowserRouter>
+			</TimeZoneGate>
 		</QueryClientProvider>
 	);
 }
