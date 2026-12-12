@@ -56,15 +56,36 @@ describe("RunGroupView heading and basis", () => {
 	});
 
 	it("closes the judging panel on Escape and gives the focus back to its button", async () => {
-		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		render(
+			<>
+				<button type="button">elsewhere</button>
+				<RunGroupView group={group({ basis: "steadyState" })} />
+			</>,
+		);
 		const info = screen.getByRole("button", { name: "How this type is judged" });
 		await userEvent.click(info);
-		screen.getByRole("heading", { level: 2 }).focus();
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		expect(info).not.toHaveFocus();
 
 		await userEvent.keyboard("{Escape}");
 
 		expect(info).toHaveAttribute("aria-expanded", "false");
 		expect(info).toHaveFocus();
+	});
+
+	it("listens for Escape only while the panel is open", async () => {
+		render(
+			<>
+				<button type="button">elsewhere</button>
+				<RunGroupView group={group({ basis: "steadyState" })} />
+			</>,
+		);
+		const elsewhere = screen.getByRole("button", { name: "elsewhere" });
+		elsewhere.focus();
+
+		await userEvent.keyboard("{Escape}");
+
+		expect(elsewhere).toHaveFocus();
 	});
 
 	it("closes the judging panel on a pointer down outside it and keeps it open on one inside", async () => {

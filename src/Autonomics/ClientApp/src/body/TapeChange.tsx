@@ -29,34 +29,29 @@ function sideOf(readings: readonly BodyMeasurementDto[], key: TapeSite["keys"][n
 	return [{ text: formatDecimal(over.latest - over.change, digits), day: over.startDate }, last, { text: formatSigned(over.change, digits), day: null }];
 }
 
-/** The sides of a site joined as `left / right`; a site with no value on any side is one dash. The day is the first side's own day, which any header does not already show. */
-function join(parts: readonly Cell[], headerDay: string | null): Cell {
-	if (parts.every((part) => part.text === NONE)) {
-		return dash;
-	}
-
-	const day = parts.find((part) => part.day !== null && part.day !== headerDay)?.day ?? null;
-	return { text: parts.map((part) => part.text).join(" / "), day };
+/** The sides of a site as one cell; a site with no value on any side is one dash. */
+function join(parts: readonly Cell[]): readonly Cell[] {
+	return parts.every((part) => part.text === NONE) ? [dash] : parts;
 }
 
-function rowOf(readings: readonly BodyMeasurementDto[], site: TapeSite): readonly Cell[] {
+function rowOf(readings: readonly BodyMeasurementDto[], site: TapeSite): readonly (readonly Cell[])[] {
 	const sides = site.keys.map((key) => sideOf(readings, key, site.digits));
-	const headers = [readings[0].date, readings[readings.length - 1].date, null];
-	return [0, 1, 2].map((column) =>
-		join(
-			sides.map((side) => side[column]),
-			headers[column],
-		),
-	);
+	return [0, 1, 2].map((column) => join(sides.map((side) => side[column])));
 }
 
 const cell = "px-2 sm:px-3 py-2 whitespace-nowrap text-right tabular-nums";
 
-function ValueCell({ value }: { value: Cell }) {
+/** The sides of a cell as `left / right`, each followed by its own day when that is not the day of the column header. */
+function ValueCell({ sides, headerDay }: { sides: readonly Cell[]; headerDay: string | null }) {
 	return (
 		<td className={cell}>
-			{value.text}
-			{value.day !== null && <span className="text-faint ml-1 text-xs">{formatShortDay(value.day)}</span>}
+			{sides.map((side, index) => (
+				<span key={index}>
+					{index > 0 && " / "}
+					{side.text}
+					{side.day !== null && side.day !== headerDay && <span className="text-faint ml-1 text-xs">{formatShortDay(side.day)}</span>}
+				</span>
+			))}
 		</td>
 	);
 }
@@ -102,9 +97,9 @@ export function TapeChange({ readings }: TapeChangeProps) {
 								<th scope="row" className="px-2 py-2 text-left font-normal sm:px-3 sm:whitespace-nowrap">
 									{site.title}
 								</th>
-								<ValueCell value={from} />
-								<ValueCell value={to} />
-								<ValueCell value={change} />
+								<ValueCell sides={from} headerDay={first.date} />
+								<ValueCell sides={to} headerDay={last.date} />
+								<ValueCell sides={change} headerDay={null} />
 							</tr>
 						);
 					})}

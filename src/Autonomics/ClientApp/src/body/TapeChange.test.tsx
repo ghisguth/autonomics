@@ -32,4 +32,10 @@ describe("TapeChange", () => {
 
 		expect(row("Neck")).toEqual(["Neck", "—", "38.0", "—"]);
 	});
+
+	it("puts each side's own date after that side's value on a limb measured on different readings", () => {
+		render(<TapeChange readings={[tapeAt("2026-11-10 08:00:00", { waistCm: 84.5, bicepsLeftCm: 38 }), tapeAt("2026-11-12 08:00:00", { waistCm: 84, bicepsRightCm: 37 })]} />);
+
+		expect(row("Biceps")).toEqual(["Biceps", "—", "38.0Nov 10 / 37.0", "—"]);
+	});
 });
