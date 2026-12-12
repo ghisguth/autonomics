@@ -2430,12 +2430,13 @@ tasks:
     to the Markdown export'
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'From M1.42''s open question 1, user 2026-12-10 accepted leaving it out of M1.42. The POC report listed each
     activity (export_progress.py:844-1034: run, strength, swim, other blocks); today only like-for-like runs and strength
     progression have read models. Add GET /api/activities?from=&to= over the activities table, then an Activities section
-    in the Markdown export.'
+    in the Markdown export. [2026-12-12 blocked] 1 which POC fields (A existing columns, B project missing meta fields);
+    2 activity name on the wire (A omit, B trimmed name); 3 export layout (A one table per kind, B POC per-activity blocks)'
 - id: M1.45
   milestone: M1
   title: 'Body charts that show change: readings joined by a line, weight trend, fat and lean mass stacked, each composition
