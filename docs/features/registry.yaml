@@ -3657,12 +3657,14 @@ tasks:
     Experiment'
   tier: T1
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B004 review. docs/features/reports/M4.30.md ## Falsifier: Experiment ends at "I made nine mutations," while
     docs/features/runs/M4.30/falsifier.md Round 1 lists all nine. end-task accepted it. Related backlog M4.15 (report
     cites lane shas; hit again: M3.24 report names 6bd75d4, a lane commit not on main, main has 51b803b).'
   batch: B006
+  startedAt: 2026-12-11T20:42-08:00
+  brief: docs/features/briefs/M3.27.md
 - id: M2.26
   milestone: M2
   title: Sync runs store each failed step (endpoint, day, kind, HTTP status) and the sync details sheet lists them; after
