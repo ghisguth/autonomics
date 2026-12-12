@@ -12,13 +12,25 @@ function isKnownZone(timeZone: string): boolean {
 	}
 }
 
+/** How often the gate re-asks `GET /api/status` while no zone is known (ms). */
+const ZONE_RETRY_MS = 5000;
+
 /** Renders nothing of the app until `GET /api/status` has said which calendar zone applies, then provides it to the tree. */
 export function TimeZoneGate({ children }: { children: ReactNode }) {
-	const { data: status, error } = useQuery(statusQuery());
+	const { data: status, error, refetch } = useQuery({ ...statusQuery(), refetchInterval: (query) => (query.state.data ? false : ZONE_RETRY_MS) });
 
 	// A later refetch failure keeps the known zone (and the app) on screen; only a missing zone shows the error.
 	if (!status) {
-		return error ? <p className="text-bad p-4">API unreachable: {error.message}</p> : <p className="text-muted p-4">Loading…</p>;
+		return error ? (
+			<div className="flex items-center gap-3 p-4">
+				<p className="text-bad">API unreachable: {error.message}</p>
+				<button type="button" className="border-border rounded border px-2 py-1" onClick={() => void refetch()}>
+					Retry
+				</button>
+			</div>
+		) : (
+			<p className="text-muted p-4">Loading…</p>
+		);
 	}
 
 	if (!isKnownZone(status.timeZone)) {

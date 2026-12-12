@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StatusResponse } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
@@ -82,6 +82,37 @@ describe("TimeZoneGate", () => {
 		expect(client.getQueryState(statusQuery().queryKey)?.status).toBe("error");
 		expect(screen.getByText("zone Europe/Berlin")).toBeInTheDocument();
 		expect(screen.queryByText(/API unreachable/)).not.toBeInTheDocument();
+	});
+
+	it("refetches on its own after a failed first load and then renders the app", async () => {
+		vi.useFakeTimers();
+		try {
+			const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 503 }));
+			renderGate();
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(screen.getByText(/API unreachable/)).toBeInTheDocument();
+
+			fetchMock.mockImplementation(async () => json(status));
+			await act(() => vi.advanceTimersByTimeAsync(5000));
+			await act(() => vi.advanceTimersByTimeAsync(100));
+
+			expect(screen.getByText("zone Europe/Berlin")).toBeInTheDocument();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("retries at once when Retry is pressed", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 503 }));
+		renderGate();
+		await screen.findByText(/API unreachable/);
+		const calls = fetchMock.mock.calls.length;
+
+		fetchMock.mockImplementation(async () => json(status));
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+		expect(await screen.findByText("zone Europe/Berlin")).toBeInTheDocument();
+		expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
 	});
 
 	it("names a zone Intl does not know instead of throwing", async () => {
