@@ -3759,14 +3759,16 @@ tasks:
     it an outage on the auth path too'
   tier: T2
   kind: fix
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'B005 review. M2.25 renamed only the Connect-call path (GarminConnectSession Classify -> Outage); docs/features/reports/M2.25.md
     Known limitations: a refresh answered with an HTML 503 still maps to StepOutcome.Blocked -> GarminAuthFailure.Blocked
     (GarminResponse.cs:81-91, DiTokenClient.cs:60-63, GarminAuthClient.cs:110-113), on purpose because GarminAuthFailure
     is on the wire. Do: an Outage outcome/failure for HTML 5xx without cf-mitigated on refresh and login, keeping the
     stop and cool-down (SyncRunStore.GetLastStopAsync, StartsCoolDown), wire contract and syncError.ts in step, GARMIN.md.
-    Read the M2.11 live-week logs first: if no refresh 5xx was seen, keep in backlog.'
+    Read the M2.11 live-week logs first: if no refresh 5xx was seen, keep in backlog. [2026-12-12 blocked] No refresh
+    5xx seen in the live week: keep in backlog or run now? If run: login outage answered 502 garmin-outage with the login
+    cool-down (recommended) or 503 without it?'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
