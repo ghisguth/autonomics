@@ -1,0 +1,50 @@
+# The production manifests: the same eight files, in the same order, as the app config's rawYaml list (with the prod
+# variants swapped in), plus the two values that come from deploy/site.env (docs/infra/DEPLOY.md, "Site settings").
+# Built through the prod profile of deploy/skaffold-autonomics.yaml with `--load-restrictor LoadRestrictionsNone`,
+# because the files live outside this directory. fifo keeps the output order the list order, as rawYaml did.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+sortOptions:
+  order: fifo
+resources:
+  - ../../manifests/autonomics/namespace.yaml
+  - ../../manifests/autonomics/config-map.yaml
+  - ../../manifests/autonomics/deployment-prod.yaml
+  - ../../manifests/autonomics/service.yaml
+  - ../../manifests/autonomics/ingressroute-prod.yaml
+  - ../../manifests/autonomics/garmin-sync-morning-cronjob.yaml
+  - ../../manifests/autonomics/garmin-sync-day-cronjob.yaml
+  - ../../manifests/autonomics/limit-range.yaml
+# The site file as a ConfigMap that is only a source for the replacements: local-config keeps it out of the output.
+configMapGenerator:
+  - name: site
+    envs:
+      - ../../site.env
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        config.kubernetes.io/local-config: "true"
+replacements:
+  - source:
+      kind: ConfigMap
+      name: site
+      fieldPath: data.AUTONOMICS_PROD_HOST_RULE
+    targets:
+      - select:
+          kind: IngressRoute
+          name: autonomics-ingressroute-prod
+        fieldPaths:
+          - spec.routes.0.match
+        options:
+          delimiter: " && "
+          index: 0
+  - source:
+      kind: ConfigMap
+      name: site
+      fieldPath: data.AUTONOMICS_PROD_CONTEXT
+    targets:
+      - select:
+          kind: Deployment
+          name: autonomics
+        fieldPaths:
+          - spec.template.spec.containers.[name=autonomics].env.[name=CLUSTER].value

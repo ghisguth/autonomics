@@ -24,7 +24,7 @@ manifests:
     - manifests/autonomics/ingressroute-local.yaml
     - manifests/autonomics/garmin-sync-morning-cronjob.yaml
     - manifests/autonomics/garmin-sync-day-cronjob.yaml
-    # Last, so the prod profile's index patches above stay valid.
+    # Last, as in kustomize/prod/kustomization.yaml (the prod profile builds the same list from there).
     - manifests/autonomics/limit-range.yaml
 deploy:
   kubectl:
@@ -36,10 +36,17 @@ profiles:
       local:
         useBuildkit: true
         push: true
+    # Production builds its manifests with kustomize (kustomize/prod lists the same files as rawYaml, with the prod
+    # variants, and fills the host rule and the cluster name from site.env).
     patches:
       - op: replace
-        path: /manifests/rawYaml/2
-        value: manifests/autonomics/deployment-prod.yaml
-      - op: replace
-        path: /manifests/rawYaml/4
-        value: manifests/autonomics/ingressroute-prod.yaml
+        path: /manifests/rawYaml
+        value: []
+      - op: add
+        path: /manifests/kustomize
+        value:
+          paths:
+            - kustomize/prod
+          buildArgs:
+            - "--load-restrictor"
+            - LoadRestrictionsNone

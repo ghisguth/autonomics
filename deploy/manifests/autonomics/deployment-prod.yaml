@@ -53,7 +53,7 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: "autonomics"
             - name: CLUSTER
-              value: "production"
+              value: "set-from-deploy-site-env"
           volumeMounts:
             - name: config
               mountPath: /etc/autonomics

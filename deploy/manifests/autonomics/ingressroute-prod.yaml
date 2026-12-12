@@ -8,7 +8,8 @@ spec:
     - websecure
   routes:
     # No strip-prefix middleware: the app owns its /autonomics path base.
-    - match: (Host(`autonomics.example`)) && PathPrefix(`/autonomics`)
+    # The Host part is a placeholder: deploy/kustomize/prod replaces it with AUTONOMICS_PROD_HOST_RULE (deploy/site.env).
+    - match: Host(`site.invalid`) && PathPrefix(`/autonomics`)
       kind: Rule
       services:
         - name: autonomics

@@ -133,7 +133,8 @@ class ManifestResourcesTest(unittest.TestCase):
         with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
             listed = yaml.safe_load(handle)["manifests"]["rawYaml"]
         self.assertIn("manifests/autonomics/limit-range.yaml", listed)
-        # The prod profile replaces entries 2 and 4 by index: the LimitRange must not shift them.
+        # deploy/kustomize/prod lists the same files, in this order, with the prod variants: the LimitRange stays last.
+        self.assertEqual("manifests/autonomics/limit-range.yaml", listed[-1])
         self.assertEqual("manifests/autonomics/deployment-local.yaml", listed[2])
         self.assertEqual("manifests/autonomics/ingressroute-local.yaml", listed[4])
 
@@ -196,11 +197,12 @@ class LocalMockGarminTests(unittest.TestCase):
     # passes-at-base: guard, the mock does not exist at BASE and must never enter the production file list
     def test_prod_manifests_of_the_app_name_no_mock_file(self):
         config = self._config("skaffold-autonomics.yaml")
-        raw = list(config["manifests"]["rawYaml"])
-        for patch in self._prod(config)["patches"]:
-            self.assertEqual("replace", patch["op"])
-            raw[int(patch["path"].rsplit("/", 1)[1])] = patch["value"]
-        self.assertEqual([], [r for r in raw if "mock-garmin" in r])
+        self.assertEqual([], [r for r in config["manifests"]["rawYaml"] if "mock-garmin" in r])
+        patches = {p["path"]: p for p in self._prod(config)["patches"]}
+        self.assertEqual([], patches["/manifests/rawYaml"]["value"])
+        with open(KUSTOMIZATION, encoding="utf-8") as handle:
+            resources = yaml.safe_load(handle)["resources"]
+        self.assertEqual([], [r for r in resources if "mock-garmin" in r])
 
     def test_mock_config_prod_profile_builds_and_applies_nothing(self):
         config = self._config("skaffold-mock-garmin.yaml")
@@ -976,6 +978,7 @@ class BackupPullScriptTests(unittest.TestCase):
         self.assertRegex(text, r"(?m)^\.PHONY:.*\bbackup-pull\b")
 
 
+KUSTOMIZATION = os.path.join(ROOT, "deploy", "kustomize", "prod", "kustomization.yaml")
 SITE_ENV = os.path.join(ROOT, "deploy", "site.env")
 SITE_EXAMPLE = os.path.join(ROOT, "deploy", "site.example.env")
 
@@ -1011,6 +1014,64 @@ class SiteSettingsTests(unittest.TestCase):
         self.assertNotEqual(site["AUTONOMICS_REGISTRY"], example["AUTONOMICS_REGISTRY"])
         for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"):
             self.assertNotEqual(site[key], example[key], key)
+
+
+def tracked_deploy_files():
+    """Every file under deploy/ plus skaffold.yaml and the Makefile, except the two site files."""
+    found = [os.path.join(ROOT, "skaffold.yaml"), os.path.join(ROOT, "Makefile")]
+    for folder, _, names in os.walk(os.path.join(ROOT, "deploy")):
+        found.extend(os.path.join(folder, n) for n in names if n not in ("site.env", "site.example.env"))
+    return sorted(found)
+
+
+class SiteNamesTests(unittest.TestCase):
+    """Nothing but the site files names this site: the registry, the production context and hosts, the local context."""
+
+    def test_no_deploy_file_names_a_site_value(self):
+        site = read_site(SITE_ENV)
+        hosts = re.findall(r"Host\(`([^`]+)`\)", site["AUTONOMICS_PROD_HOST_RULE"])
+        self.assertTrue(hosts)
+        banned = [site["AUTONOMICS_REGISTRY"], site["AUTONOMICS_PROD_CONTEXT"], *hosts]
+        local = site["AUTONOMICS_LOCAL_CONTEXT"]
+        for path in tracked_deploy_files():
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            name = os.path.relpath(path, ROOT)
+            for value in banned:
+                self.assertNotIn(value, text, f"{name} names the site value {value}")
+            if os.path.basename(path) != "deployment-local.yaml":
+                self.assertNotIn(local, text, f"{name} names the local context")
+
+    def test_prod_kustomization_mirrors_the_local_list_and_reads_the_site(self):
+        with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+        local = config["manifests"]["rawYaml"]
+        with open(KUSTOMIZATION, encoding="utf-8") as handle:
+            kustomization = yaml.safe_load(handle)
+        expected = ["../../" + path.replace("-local.yaml", "-prod.yaml") for path in local]
+        self.assertEqual(expected, kustomization["resources"])
+        for resource in kustomization["resources"]:
+            self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(KUSTOMIZATION), resource))))
+        self.assertEqual({"order": "fifo"}, kustomization["sortOptions"], "the output order is the list order")
+        generator = kustomization["configMapGenerator"][0]
+        self.assertEqual(["../../site.env"], generator["envs"])
+        self.assertTrue(generator["options"]["disableNameSuffixHash"])
+        self.assertEqual("true", generator["options"]["annotations"]["config.kubernetes.io/local-config"])
+        fields = {r["source"]["fieldPath"]: [(t["select"]["kind"], *t["fieldPaths"]) for t in r["targets"]]
+                  for r in kustomization["replacements"]}
+        self.assertEqual({"data.AUTONOMICS_PROD_HOST_RULE": [("IngressRoute", "spec.routes.0.match")],
+                          "data.AUTONOMICS_PROD_CONTEXT": [("Deployment", "spec.template.spec.containers."
+                                                            "[name=autonomics].env.[name=CLUSTER].value")]}, fields)
+        prod = next(p for p in config["profiles"] if p["name"] == "prod")
+        patches = {p["path"]: p for p in prod["patches"]}
+        self.assertEqual([], patches["/manifests/rawYaml"]["value"])
+        self.assertEqual(["kustomize/prod"], patches["/manifests/kustomize"]["value"]["paths"])
+        build_args = patches["/manifests/kustomize"]["value"]["buildArgs"]
+        self.assertEqual(["--load-restrictor", "LoadRestrictionsNone"], build_args)
+        placeholders = {"ingressroute-prod.yaml": "site.invalid", "deployment-prod.yaml": "set-from-deploy-site-env"}
+        for name, placeholder in placeholders.items():
+            with open(os.path.join(MANIFESTS, "autonomics", name), encoding="utf-8") as handle:
+                self.assertIn(placeholder, handle.read(), name)
 
 
 class SiteProfileTests(unittest.TestCase):
