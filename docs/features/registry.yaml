@@ -4323,3 +4323,17 @@ tasks:
     when it is before the judged day; strip days are tappable (and keyboard-selectable) and show that day''s card with
     a way back to today. Decision for the user in the brief: label only (recommended), or Unknown until today''s data
     lands (a rule change in ANALYTICS.md). Wire contract change.'
+- id: M6.13
+  milestone: M6
+  title: 'Settings: saving run rules or HR zone profiles leaves older activities on the old rules; reprocess them, and
+    keep the prompt until done'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-013 and F-020.3; verified
+    by the architect against the code. SettingsController.cs saves rules and zone profiles without reprocessing; activities
+    store no rule or profile revision, so new syncs use the new rules and old rows keep the old workout_type and zone
+    seconds. SettingsPage.tsx:42 also clears the ''Reprocess activities'' prompt on any later save. Do: decide in the
+    brief between an automatic activities reprocess after a rules or zones change (it takes seconds) and a persisted needs-reprocess
+    flag shown until a reprocess succeeds; either way the prompt cannot vanish before the reprocess ran.'
