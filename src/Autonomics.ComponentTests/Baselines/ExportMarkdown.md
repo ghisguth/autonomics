@@ -47,14 +47,14 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 | Run distance (km) | 28.6 |
 | Run time (h:mm) | 2:14 |
 | Strength sessions | 3 |
-| Swim sessions | 0 |
-| Total load | 459.5 |
+| Swim sessions | 1 |
+| Total load | 514.5 |
 
 ## Weekly Summary
 
 | Week (Mon) | Days | VO2 Max | Avg HRV | Avg RHR | Sleep Total | Avg Readiness | Run km | Runs | Strength | Swim m | Total Load |
 | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2026-12-07 | 7 | 52.5 | 59.3 | 49 | 20:55 | 76.8 | 28.6 | 3 | 3 | 0 | 459.5 |
+| 2026-12-07 | 7 | 52.5 | 59.3 | 49 | 20:55 | 76.8 | 28.6 | 3 | 3 | 1500 | 514.5 |
 
 ## VO2 Max & Training Status
 
@@ -173,3 +173,41 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 | Pull Up | BW ×5 | BW ×4 | BW ×4 | — | — | — |
 | Row \| Cable | 35 ×10 | — | — | — | — | — |
 | Squat | 20 ×10 | 20 ×10 | 60 ×10* | 20 | 20 | 0 |
+
+## Activities
+
+_Not projected, so not listed: calories, cadence, running dynamics, session VO2 max, swim lengths and strokes._
+
+### Runs (3)
+
+| Date | Start | Workout | Dist km | Duration | Moving | Avg Pace /km | Elev m | Avg HR | Max HR | Resp | Avg Pwr | W/bpm | Decoupling % | Fast 1km | Fast 5km | Aerobic TE | Anaer TE | Load | HR source | Zones min |
+| :-- | :-- | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :-- | :-- |
+| 2026-12-07 | 07:30 | threshold | 8.4 | 0:30 | 0:30 | 3:33 | — | 152 | 171 | 14.5 | 240 | 1.6 | 3.2 | 3:30 | 18:20 | — | — | 120.5 | unknown | —/—/—/30.1/— |
+| 2026-12-08 | 07:30 | trail | 12 | 1:15 | 1:15 | 6:10 | — | 140 | 165 | — | — | — | — | — | — | — | — | 95.0 | unknown | — |
+| 2026-12-12 | 07:30 | threshold | 8.2 | 0:29 | 0:29 | 3:33 | — | 150 | 169 | 14.0 | 238 | 1.65 | 2.9 | 3:25 | 18:10 | — | — | 118.0 | unknown | —/—/—/25/— |
+
+### Strength (3)
+
+| Date | Start | Duration | Moving | Sets | Reps | Tonnage kg | Avg HR | Max HR | Aerobic TE | Anaer TE | Load | HR source | Zones min |
+| :-- | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :-- | :-- |
+| 2026-12-07 | 07:30 | 1:00 | 1:00 | 7 | 60 | 1300 | 110 | 140 | — | 1.5 | 40 | unknown | — |
+| 2026-12-09 | 07:30 | 0:50 | 0:50 | 6 | 42 | 600 | 112 | 142 | — | 1.5 | 42 | unknown | — |
+| 2026-12-11 | 07:30 | 0:45 | 0:45 | 5 | 38 | 1800 | 114 | 144 | — | 1.5 | 44 | unknown | — |
+
+**Exercises (2026-12-07 07:30):** Squat 3×10 @ 20 kg; Pull Up 2×5 BW; Row \| Cable 2×10 @ 35 kg
+
+**Exercises (2026-12-09 07:30):** Squat 3×10 @ 20 kg; Pull Up 3×4 BW
+
+**Exercises (2026-12-11 07:30):** Squat 3×10 @ 60 kg; Pull Up 2×4 BW
+
+### Swims (1)
+
+| Date | Start | Type | Dist m | Duration | Moving | Avg Pace /km | Avg HR | Max HR | Aerobic TE | Anaer TE | Load | HR source | Zones min |
+| :-- | :-- | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :-- | :-- |
+| 2026-12-10 | 07:30 | lap_swimming | 1500 | 0:40 | 0:38 | 20:50 | 128 | — | 2.4 | — | 55 | unknown | — |
+
+### Other (1)
+
+| Date | Start | Type | Dist km | Duration | Moving | Avg Pace /km | Elev m | Avg HR | Max HR | Aerobic TE | Anaer TE | Load | HR source | Zones min |
+| :-- | :-- | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :-- | :-- |
+| 2026-12-12 | 07:30 | hiking | 6.2 | 1:30 | — | — | 310 | 118 | — | — | — | — | unknown | — |

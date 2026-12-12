@@ -17,6 +17,7 @@ namespace Autonomics.ReadModels;
 /// <param name="Body">The scale and tape readings (<c>GET /api/body</c>).</param>
 /// <param name="Runs">The like-for-like run comparisons (<c>GET /api/runs/comparisons</c>).</param>
 /// <param name="Strength">The strength progression (<c>GET /api/strength</c>).</param>
+/// <param name="Activities">Every activity of the range with its detail (<c>GET /api/activities</c>).</param>
 public sealed record ExportData(
 	DateOnly From,
 	DateOnly To,
@@ -28,4 +29,5 @@ public sealed record ExportData(
 	IReadOnlyList<DailyWellnessDto> Days,
 	IReadOnlyList<BodyMeasurementDto> Body,
 	RunComparisonsResponse Runs,
-	StrengthResponse Strength);
+	StrengthResponse Strength,
+	ActivitiesResponse Activities);

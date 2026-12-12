@@ -40,6 +40,7 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 		"## Body Composition",
 		"## Run Workout Comparison (like-for-like)",
 		"## Strength Training — Progression by Routine",
+		"## Activities",
 	];
 
 	[Fact]
@@ -161,6 +162,7 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 		JsonNode.DeepEquals(Serialize(data.Weekly, options), await GetJsonAsync(client, "/autonomics/api/weekly" + query)).ShouldBeTrue("weekly");
 		JsonNode.DeepEquals(Serialize(data.Runs, options), await GetJsonAsync(client, "/autonomics/api/runs/comparisons" + query)).ShouldBeTrue("runs");
 		JsonNode.DeepEquals(Serialize(data.Strength, options), await GetJsonAsync(client, "/autonomics/api/strength" + query)).ShouldBeTrue("strength");
+		JsonNode.DeepEquals(Serialize(data.Activities, options), await GetJsonAsync(client, "/autonomics/api/activities" + query)).ShouldBeTrue("activities");
 		JsonNode.DeepEquals(Serialize(data.Days, options), (await GetJsonAsync(client, "/autonomics/api/wellness" + query))!["days"]).ShouldBeTrue("wellness");
 		JsonNode.DeepEquals(Serialize(data.Body, options), await GetJsonAsync(client, "/autonomics/api/body" + query)).ShouldBeTrue("body");
 		JsonNode.DeepEquals(Serialize(data.ThrottleDays, options), await GetJsonAsync(client, "/autonomics/api/throttle/history" + query)).ShouldBeTrue("throttle history");
@@ -262,6 +264,21 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 			RollupSeed.StrengthSet(s2, 1, "Pull Up", null, null, sets: 3, reps: 12),
 			RollupSeed.StrengthSet(s3, 0, "Squat", 60m, 1800m, sets: 3, reps: 30),
 			RollupSeed.StrengthSet(s3, 1, "Pull Up", null, null, sets: 2, reps: 8));
+
+		var swim = RollupSeed.Activity(Monday.AddDays(3), "lap_swimming");
+		swim.DistanceM = 1500m;
+		swim.DurationS = 2400m;
+		swim.MovingS = 2300m;
+		swim.AvgSpeedMps = 0.8m;
+		swim.AvgHrBpm = 128;
+		swim.AerobicTe = 2.4m;
+		swim.TrainingLoad = 55m;
+		var hike = RollupSeed.Activity(Monday.AddDays(5), "hiking");
+		hike.DistanceM = 6200m;
+		hike.DurationS = 5400m;
+		hike.ElevationGainM = 310m;
+		hike.AvgHrBpm = 118;
+		await RollupSeed.AddActivitiesAsync(factory, swim, hike);
 
 		var scale = RollupSeed.Body(Monday.AddDays(1), 7, 0);
 		scale.WeightKg = 80.6m;

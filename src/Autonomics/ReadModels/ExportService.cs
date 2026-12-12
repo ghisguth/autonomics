@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Autonomics.Analytics.Activities;
 using Autonomics.Analytics.Rollups;
 using Autonomics.Analytics.Runs;
 using Autonomics.Analytics.Strength;
@@ -16,6 +17,7 @@ public sealed class ExportService
 	private readonly IWellnessStore _wellness;
 	private readonly IRunComparisonStore _runs;
 	private readonly IStrengthStore _strength;
+	private readonly IActivityStore _activities;
 	private readonly ThrottleService _throttle;
 	private readonly TimeProvider _time;
 	private readonly LocalCalendar _calendar;
@@ -25,15 +27,17 @@ public sealed class ExportService
 	/// <param name="wellness">The wellness store.</param>
 	/// <param name="runs">The run store.</param>
 	/// <param name="strength">The strength store.</param>
+	/// <param name="activityStore">The activity store.</param>
 	/// <param name="throttle">The throttle service.</param>
 	/// <param name="time">The clock.</param>
 	/// <param name="calendar">The calendar that says which day is today.</param>
-	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, ThrottleService throttle, TimeProvider time, LocalCalendar calendar)
+	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, IActivityStore activityStore, ThrottleService throttle, TimeProvider time, LocalCalendar calendar)
 	{
 		_rollups = rollups;
 		_wellness = wellness;
 		_runs = runs;
 		_strength = strength;
+		_activities = activityStore;
 		_throttle = throttle;
 		_time = time;
 		_calendar = calendar;
@@ -56,6 +60,7 @@ public sealed class ExportService
 		var body = await _wellness.GetBodyAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var runs = await _runs.GetRunsAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var sessions = await _strength.GetSessionsAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var everyActivity = await _activities.GetActivitiesAsync(from, to, cancellationToken).ConfigureAwait(false);
 		return new ExportData(
 			from,
 			to,
@@ -67,6 +72,7 @@ public sealed class ExportService
 			days,
 			body,
 			RunComparisons.Calculate(from, to, runs),
-			StrengthProgression.Calculate(from, to, sessions));
+			StrengthProgression.Calculate(from, to, sessions),
+			ActivityList.Calculate(from, to, everyActivity));
 	}
 }

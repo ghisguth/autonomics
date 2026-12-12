@@ -242,10 +242,79 @@ public sealed class MarkdownReportTests
 			"## Body Composition",
 			"## Run Workout Comparison (like-for-like)",
 			"## Strength Training — Progression by Routine",
+			"## Activities",
 		]);
 		text.ShouldContain("**Version:** <version>");
 		text.ShouldContain("**Generated:** 2026-12-10 14:03 -08:00 (America/Los_Angeles)");
 		text.ShouldContain("_No data in range._");
+	}
+
+	[Fact]
+	public void RenderShouldPrintOneTablePerActivityKindWithAMissingValueAsADashAndAnEscapedExerciseName()
+	{
+		// Arrange
+		var morning = new DateTime(2026, 12, 7, 7, 30, 0, DateTimeKind.Unspecified);
+		var evening = new DateTime(2026, 12, 7, 18, 0, 0, DateTimeKind.Unspecified);
+		var activities = new ActivitiesResponse
+		{
+			From = From,
+			To = To,
+			Activities =
+			[
+				new ActivityDto { ActivityId = 1, Date = From, StartTimeLocal = morning, Kind = ActivityKind.Run, TypeKey = "running", WorkoutType = "longZ2", HrSource = "strap", DistanceM = 12340m, DurationS = 3900m, MovingS = 3850m, AvgPaceSPerKm = 325m, ElevationGainM = 55.5m, AvgHrBpm = 150, MaxHrBpm = 170, Fastest1kS = 290m, AerobicTe = 3.5m, TrainingLoad = 120.5m, Z1Min = 1.5m, Exercises = [] },
+				new ActivityDto
+				{
+					ActivityId = 2,
+					Date = From,
+					StartTimeLocal = morning,
+					Kind = ActivityKind.Strength,
+					TypeKey = "strength_training",
+					HrSource = "unknown",
+					DurationS = 3600m,
+					Sets = 6,
+					Reps = 54,
+					TonnageKg = 3720m,
+					AvgHrBpm = 112,
+					MaxHrBpm = 141,
+					AnaerobicTe = 1.0m,
+					TrainingLoad = 40m,
+					Exercises = [new ActivityExerciseDto { Exercise = "Row | Cable", Sets = 2, Reps = 20, MaxWeightKg = 35m }, new ActivityExerciseDto { Exercise = "Pull Up", Sets = 3 }],
+				},
+				new ActivityDto { ActivityId = 3, Date = From, StartTimeLocal = evening, Kind = ActivityKind.Strength, TypeKey = "strength_training", HrSource = "unknown", Exercises = [] },
+				new ActivityDto { ActivityId = 4, Date = From.AddDays(1), StartTimeLocal = morning.AddDays(1), Kind = ActivityKind.Swim, TypeKey = "lap_swimming", HrSource = "unknown", DistanceM = 1500m, DurationS = 2400m, AvgPaceSPerKm = 1250m, Exercises = [] },
+				new ActivityDto { ActivityId = 5, Date = To, StartTimeLocal = morning.AddDays(2), Kind = ActivityKind.Other, TypeKey = "hiking", HrSource = "unknown", Exercises = [] },
+			],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Activities = activities }, "<version>", Calendar);
+
+		// Assert
+		var lines = text.Split('\n');
+		lines.ShouldContain("### Runs (1)");
+		lines.ShouldContain("### Strength (2)");
+		lines.ShouldContain("### Swims (1)");
+		lines.ShouldContain("### Other (1)");
+		lines.ShouldContain("| Date | Start | Workout | Dist km | Duration | Moving | Avg Pace /km | Elev m | Avg HR | Max HR | Resp | Avg Pwr | W/bpm | Decoupling % | Fast 1km | Fast 5km | Aerobic TE | Anaer TE | Load | HR source | Zones min |");
+		lines.ShouldContain("|" + string.Concat(Enumerable.Repeat(" :-- |", 3)) + string.Concat(Enumerable.Repeat(" ---: |", 16)) + " :-- | :-- |");
+		lines.ShouldContain("| 2026-12-07 | 07:30 | longZ2 | 12.34 | 1:05 | 1:04 | 5:25 | 55.5 | 150 | 170 | — | — | — | — | 4:50 | — | 3.5 | — | 120.5 | strap | 1.5/—/—/—/— |");
+		lines.ShouldContain("| 2026-12-07 | 07:30 | 1:00 | — | 6 | 54 | 3720 | 112 | 141 | — | 1.0 | 40 | unknown | — |");
+		lines.ShouldContain("| 2026-12-07 | 18:00 | — | — | — | — | — | — | — | — | — | — | unknown | — |");
+		lines.ShouldContain("**Exercises (2026-12-07 07:30):** Row \\| Cable 2×10 @ 35 kg; Pull Up 3×— BW");
+		lines.Count(l => l.StartsWith("**Exercises (", StringComparison.Ordinal)).ShouldBe(1);
+		lines.ShouldContain("| 2026-12-08 | 07:30 | lap_swimming | 1500 | 0:40 | — | 20:50 | — | — | — | — | — | unknown | — |");
+		lines.ShouldContain("| 2026-12-09 | 07:30 | hiking | — | — | — | — | — | — | — | — | — | — | unknown | — |");
+	}
+
+	[Fact]
+	public void RenderShouldPrintOnlyTheNoDataLineUnderTheActivitiesHeadingWithoutActivities()
+	{
+		// Arrange / Act
+		var text = MarkdownReport.Render(Data(), "<version>", Calendar);
+
+		// Assert
+		text.ShouldEndWith("## Activities\n\n_No data in range._\n");
+		text.ShouldNotContain("### Runs (");
 	}
 
 	private static ExportData Data()
@@ -264,6 +333,7 @@ public sealed class MarkdownReportTests
 			[],
 			[],
 			new RunComparisonsResponse { From = From, To = To, TotalRuns = 0, Groups = [] },
-			new StrengthResponse { From = From, To = To, Sessions = 0, SpanDays = 3, Routines = [] });
+			new StrengthResponse { From = From, To = To, Sessions = 0, SpanDays = 3, Routines = [] },
+			new ActivitiesResponse { From = From, To = To, Activities = [] });
 	}
 }

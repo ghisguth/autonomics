@@ -71,6 +71,7 @@ public static class MarkdownReport
 		Body(output, data.Body);
 		Runs(output, data.Runs);
 		Strength(output, data.Strength);
+		Activities(output, data.Activities);
 		return output.ToString().TrimEnd('\n') + "\n";
 	}
 
@@ -357,6 +358,65 @@ public static class MarkdownReport
 		}
 	}
 
+	private static void Activities(StringBuilder output, ActivitiesResponse activities)
+	{
+		Heading(output, "## Activities");
+		if (activities.Activities.Count == 0)
+		{
+			Line(output, NoData);
+			Line(output);
+			return;
+		}
+
+		Line(output, "_Not projected, so not listed: calories, cadence, running dynamics, session VO2 max, swim lengths and strokes._");
+		Line(output);
+		ActivityKindTable(output, "### Runs", activities.Activities, ActivityKind.Run, ["Date", "Start", "Workout", "Dist km", "Duration", "Moving", "Avg Pace /km", "Elev m", "Avg HR", "Max HR", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Fast 1km", "Fast 5km", "Aerobic TE", "Anaer TE", "Load", "HR source", "Zones min"], a =>
+			[Day(a.Date), Start(a), Text(a.WorkoutType), Kilometres(a), Duration(a.DurationS), Duration(a.MovingS), Clock(a.AvgPaceSPerKm), Number(a.ElevationGainM), Number(a.AvgHrBpm), Number(a.MaxHrBpm), Number(a.AvgRespiration), Number(a.AvgPowerW), Number(a.WPerBpm), Number(a.DecouplingPercent), Clock(a.Fastest1kS), Clock(a.Fastest5kS), Number(a.AerobicTe), Number(a.AnaerobicTe), Number(a.TrainingLoad), Text(a.HrSource), Zones(a)]);
+		ActivityKindTable(output, "### Strength", activities.Activities, ActivityKind.Strength, ["Date", "Start", "Duration", "Moving", "Sets", "Reps", "Tonnage kg", "Avg HR", "Max HR", "Aerobic TE", "Anaer TE", "Load", "HR source", "Zones min"], a =>
+			[Day(a.Date), Start(a), Duration(a.DurationS), Duration(a.MovingS), Number(a.Sets), Number(a.Reps), Number(a.TonnageKg), Number(a.AvgHrBpm), Number(a.MaxHrBpm), Number(a.AerobicTe), Number(a.AnaerobicTe), Number(a.TrainingLoad), Text(a.HrSource), Zones(a)]);
+		foreach (var session in activities.Activities.Where(a => a.Kind == ActivityKind.Strength && a.Exercises.Count > 0))
+		{
+			Line(output, $"**Exercises ({Day(session.Date)} {Start(session)}):** {string.Join("; ", session.Exercises.Select(Exercise))}");
+			Line(output);
+		}
+
+		ActivityKindTable(output, "### Swims", activities.Activities, ActivityKind.Swim, ["Date", "Start", "Type", "Dist m", "Duration", "Moving", "Avg Pace /km", "Avg HR", "Max HR", "Aerobic TE", "Anaer TE", "Load", "HR source", "Zones min"], a =>
+			[Day(a.Date), Start(a), Text(a.TypeKey), Number(a.DistanceM), Duration(a.DurationS), Duration(a.MovingS), Clock(a.AvgPaceSPerKm), Number(a.AvgHrBpm), Number(a.MaxHrBpm), Number(a.AerobicTe), Number(a.AnaerobicTe), Number(a.TrainingLoad), Text(a.HrSource), Zones(a)]);
+		ActivityKindTable(output, "### Other", activities.Activities, ActivityKind.Other, ["Date", "Start", "Type", "Dist km", "Duration", "Moving", "Avg Pace /km", "Elev m", "Avg HR", "Max HR", "Aerobic TE", "Anaer TE", "Load", "HR source", "Zones min"], a =>
+			[Day(a.Date), Start(a), Text(a.TypeKey), Kilometres(a), Duration(a.DurationS), Duration(a.MovingS), Clock(a.AvgPaceSPerKm), Number(a.ElevationGainM), Number(a.AvgHrBpm), Number(a.MaxHrBpm), Number(a.AerobicTe), Number(a.AnaerobicTe), Number(a.TrainingLoad), Text(a.HrSource), Zones(a)]);
+	}
+
+	/// <summary>One kind's table under its heading; a kind without an activity prints nothing.</summary>
+	private static void ActivityKindTable(StringBuilder output, string heading, IReadOnlyList<ActivityDto> activities, ActivityKind kind, string[] header, Func<ActivityDto, string[]> row)
+	{
+		var rows = activities.Where(a => a.Kind == kind).Select(row).ToList();
+		if (rows.Count == 0)
+		{
+			return;
+		}
+
+		Line(output, $"{heading} ({rows.Count.ToString(Invariant)})");
+		Line(output);
+		Table(output, header, rows);
+	}
+
+	private static string Start(ActivityDto activity) => activity.StartTimeLocal.ToString("HH:mm", Invariant);
+
+	private static string Kilometres(ActivityDto activity) => Number(activity.DistanceM is { } metres ? Math.Round(metres / 1000m, 2, MidpointRounding.AwayFromZero) : null);
+
+	private static string Zones(ActivityDto activity) => activity.Z1Min is null && activity.Z2Min is null && activity.Z3Min is null && activity.Z4Min is null && activity.Z5Min is null
+		? Dash
+		: string.Join('/', new[] { activity.Z1Min, activity.Z2Min, activity.Z3Min, activity.Z4Min, activity.Z5Min }.Select(z => Number(z)));
+
+	/// <summary>One exercise as <c>name sets×reps-per-set @ kg</c>, <c>BW</c> for body weight; reps per set is rounded as in the strength matrix.</summary>
+	private static string Exercise(ActivityExerciseDto exercise)
+	{
+		var volume = exercise.Sets is > 0 and var sets
+			? $"{sets.ToString(Invariant)}×{(exercise.Reps is { } reps ? Math.Round((double)reps / sets, MidpointRounding.AwayFromZero).ToString("0", Invariant) : Dash)}"
+			: Dash;
+		return $"{Text(exercise.Exercise)} {volume} {(exercise.MaxWeightKg is null ? "BW" : "@ " + Number(exercise.MaxWeightKg) + " kg")}";
+	}
+
 	/// <summary>The matrix column of each session: its date, with <c>#2</c>, <c>#3</c> for further sessions on the same date.</summary>
 	private static IEnumerable<string> SessionColumns(IReadOnlyList<StrengthSessionDto> sessions)
 	{
@@ -413,7 +473,7 @@ public static class MarkdownReport
 
 	private static void Table(StringBuilder output, IReadOnlyList<string> header, IEnumerable<string[]> rows) => Table(output, header, rows.Select(r => (IReadOnlyList<string>)r));
 
-	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Week (Mon)" or "Verdict" or "Status" or "Exercise" or "HR source" or "HRV verdict" or "Sleep verdict" or "Readiness verdict" or "Short sleep");
+	private static bool IsNumeric(string header) => header is not ("Date" or "Metric" or "Signal" or "Condition" or "Week (Mon)" or "Verdict" or "Status" or "Exercise" or "HR source" or "Start" or "Workout" or "Type" or "Zones min" or "HRV verdict" or "Sleep verdict" or "Readiness verdict" or "Short sleep");
 
 	private static void Line(StringBuilder output, string text = "") => output.Append(text).Append('\n');
 
