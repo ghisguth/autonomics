@@ -6,7 +6,7 @@ public enum GarminFetchFailure
 	/// <summary>Garmin answered 429; the session stops.</summary>
 	RateLimited,
 
-	/// <summary>A Cloudflare challenge or an HTML error page on a 4xx; the session stops.</summary>
+	/// <summary>A Cloudflare challenge (any <c>cf-mitigated</c> answer) or an HTML error page on a 4xx; the session stops.</summary>
 	Blocked,
 
 	/// <summary>An HTML error page on a 5xx without <c>cf-mitigated</c>: Garmin is down, not blocking; the session stops.</summary>
