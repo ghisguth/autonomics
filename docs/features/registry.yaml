@@ -126,7 +126,7 @@ batches:
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
   tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
-    M6.3, M6.4, M6.5]
+    M6.3, M6.4, M6.5, M6.6]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4210,4 +4210,19 @@ tasks:
     top and chmod 700 on the folder, and one sentence in docs/infra/BACKUP-RESTORE.md (Off-host copy) that the pulled
     folder is a secret and stays out of synced folders. Touch: deploy/scripts/backup-pull.sh, docs/infra/BACKUP-RESTORE.md,
     its test in tools/tests if one covers backup-pull.'
+  batch: B008
+- id: M6.6
+  milestone: M6
+  title: ARCHITECTURE.md describes the pre-M2.9 sync contract and a route that does not exist; API.md contradicts itself
+    on the next scheduled run
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-030; verified by the architect
+    against the code. docs/architecture/ARCHITECTURE.md:61 says an expired-auth sync answers 202 {status: skipped_auth_expired}
+    (the code answers a SyncRunDto with status skipped); :73 says GET /api/sync/status drives the banner (it does not
+    exist; GET /api/auth/garmin/status does) and still treats MFA as a spike question; :107 says sync metrics and alerts
+    arrive in M3 (M4.8 backlog). docs/architecture/API.md:35 says there is no next scheduled run, six lines after documenting
+    nextScheduledSyncAt. Touch: docs/architecture/ARCHITECTURE.md, docs/architecture/API.md.'
   batch: B008
