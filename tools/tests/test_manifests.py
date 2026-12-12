@@ -276,6 +276,12 @@ class BackupSafetyTests(unittest.TestCase):
                       and d["metadata"]["name"] == "postgres-backup" for c in pod_spec(d)["containers"])
         self.assertRegex(script, r"find \"\$\{BACKUP_DIR\}\"[^\n]*-name '\*\.dump\.partial' -mmin \+60 [^\n]*-delete")
 
+    def test_backup_script_sweeps_staged_restore_leftovers_older_than_an_hour(self):
+        script = next(c["command"][-1] for _, d in load_documents() if d.get("kind") == "CronJob"
+                      and d["metadata"]["name"] == "postgres-backup" for c in pod_spec(d)["containers"])
+        self.assertRegex(script, r"find \"\$\{BACKUP_DIR\}\" -maxdepth 1 -name 'restore-from-\*' -mmin \+60 -type f "
+                         r"-print -delete \|\| true")
+
     def _guard(self, jobs):
         with tempfile.TemporaryDirectory() as tmp:
             stub = os.path.join(tmp, "kubectl")
@@ -482,8 +488,11 @@ class PgRestoreScriptTests(unittest.TestCase):
                    'case "$*" in *--list*)\n'
                    '  printf %s "$FIXTURE_TOC"\n'
                    '  if [ "${LIST_RC:-0}" != 0 ]; then echo "not a valid archive" >&2; exit "$LIST_RC"; fi;;\n'
+                   '*--no-owner*) exit "${RESTORE_RC:-0}";;\n'
                    'esac\n')
-        self._stub("psql", f'echo "psql $*" >> "{self.calls}"\n')
+        self._stub("psql", f'echo "psql $*" >> "{self.calls}"\n'
+                   'case "$*" in\n*"DROP DATABASE"*) exit "${DROP_RC:-0}";;\n'
+                   '*"CREATE DATABASE"*) exit "${CREATE_RC:-0}";;\nesac\n')
 
     def _stub(self, name, body):
         path = os.path.join(self.bin, name)
@@ -491,8 +500,9 @@ class PgRestoreScriptTests(unittest.TestCase):
             handle.write("#!/bin/sh\n" + body)
         os.chmod(path, 0o755)
 
-    def _run(self, toc, list_rc="0"):
-        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], FIXTURE_TOC=toc, LIST_RC=list_rc)
+    def _run(self, toc, list_rc="0", **extra):
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], FIXTURE_TOC=toc, LIST_RC=list_rc,
+                   **extra)
         result = subprocess.run(["bash", self.script, "x.dump", "scratch-db", "0"], env=env, capture_output=True,
                                 text=True, check=False)
         calls = []
@@ -525,6 +535,15 @@ class PgRestoreScriptTests(unittest.TestCase):
         self.assertEqual(positions, sorted(positions), calls)
         self.assertIn("--dbname=scratch-db", calls[positions[-1]])
 
+    def test_a_failure_after_the_drop_exits_3_naming_the_empty_target(self):
+        for name in ("DROP_RC", "CREATE_RC", "RESTORE_RC"):
+            with self.subTest(name):
+                result, calls = self._run(self.GOOD_TOC, **{name: "1"})
+                self.assertEqual(result.returncode, 3, result.stderr)
+                self.assertIn("'scratch-db' is empty or partial", result.stderr)
+                self.assertTrue(any("DROP DATABASE" in call for call in calls), calls)
+                os.remove(self.calls)
+
     def test_entry_count_ignores_comment_lines(self):
         result, _ = self._run(self.GOOD_TOC)
         self.assertIn("table of contents entries: 2\n", result.stdout)
@@ -544,6 +563,7 @@ class DbRestoreScriptTests(unittest.TestCase):
         body = (
             f'echo "${{AUT_LOCK_prod:-}}|$*" >> "{self.calls}"\n'
             'case "$*" in\n'
+            '*" get deploy"*) [ -z "${DEPLOY_MISSING:-}" ] || { echo "NotFound: autonomics" >&2; exit 1; };;\n'
             '*" get jobs "*) printf %s "${FIXTURE_JOBS:-}";;\n'
             '*" get pods "*) printf %s "${PODS_LEFT:-}";;\n'
             '*" get cronjob "*) printf %s "${CRON_SUSPENDED:-false}";;\n'
@@ -551,7 +571,8 @@ class DbRestoreScriptTests(unittest.TestCase):
             '*sha256sum*) printf "%s  /backups/x\\n" "${FIXTURE_SHA:-}";;\n'
             '*"wait --for=condition=ready"*) exit "${WAIT_RC:-0}";;\n'
             '*"wait --for=delete"*) exit "${DELETE_WAIT_RC:-0}";;\n'
-            '*" exec -i "*) cat > /dev/null; exit "${EXEC_RC:-0}";;\n'
+            '*"bash -s"*) cat > /dev/null; exit "${EXEC_RC:-0}";;\n'
+            '*" exec -i "*) cat > /dev/null;;\n'
             'esac\n'
         )
         path = os.path.join(self.bin, "kubectl")
@@ -642,11 +663,49 @@ class DbRestoreScriptTests(unittest.TestCase):
     def test_live_blobs_restore_stops_the_app_too(self):
         self._assert_live_sequence("autonomics-blobs")
 
-    def test_failed_live_exec_still_starts_the_app_again(self):
+    # passes-at-base: the renamed guard for a failure before DROP, which keeps scaling the app back up
+    def test_a_live_restore_failure_before_drop_still_starts_the_app_again(self):
         result, calls = self._run(dump="x.dump", target="autonomics", live="1", EXEC_RC="1")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertGreater(self._index(calls, "scale", "--replicas=1"), self._index(calls, "exec -i"))
         self.assertGreater(self._index(calls, "rollout status"), self._index(calls, "exec -i"))
+
+    def test_a_live_restore_without_the_app_deployment_skips_the_scale(self):
+        result, calls = self._run(dump="x.dump", target="autonomics", live="1", DEPLOY_MISSING="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self._index(calls, "exec -i")
+        self.assertFalse(any(" scale " in call or "rollout status" in call or "wait --for=delete" in call
+                             for call in calls), calls)
+        self.assertIn("deploy/autonomics does not exist", result.stdout + result.stderr)
+
+    def test_a_live_restore_that_fails_after_drop_leaves_the_app_down(self):
+        for target in ("autonomics", "autonomics-blobs"):
+            with self.subTest(target):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                result, calls = self._run(dump="x.dump", target=target, live="1", EXEC_RC="3")
+                self.assertEqual(result.returncode, 3, result.stderr)
+                exec_at = self._index(calls, "exec -i")
+                self.assertFalse(any("--replicas=1" in call or "rollout status" in call for call in calls), calls)
+                self.assertIn(target, result.stderr)
+                self.assertIn("stays down", result.stderr)
+                self.assertIn("scale deploy/autonomics --replicas=1", result.stderr)
+                patches = self._patches(calls)
+                self.assertEqual(['"suspend":true' in call for _, call in patches], [True, False], calls)
+                self.assertGreater(patches[1][0], exec_at)
+                self.assertTrue(any("delete pod" in call for call in calls), calls)
+
+    def test_a_live_restore_that_fails_after_drop_removes_the_staged_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dump = os.path.join(tmp, "x.dump")
+            with open(dump, "w", encoding="utf-8") as handle:
+                handle.write("data")
+            with open(os.path.join(tmp, "SHA256SUMS"), "w", encoding="utf-8") as handle:
+                handle.write("abc  x.dump\n")
+            result, calls = self._run(target="autonomics", live="1", EXEC_RC="3", FROM=dump, FIXTURE_SHA="abc")
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertTrue(any("rm -f /backups/restore-from-" in call for call in calls), calls)
+        self.assertFalse(any("--replicas=1" in call for call in calls), calls)
 
     def test_app_pods_that_do_not_go_away_fail_before_the_exec_and_scale_back_up(self):
         result, calls = self._run(dump="x.dump", target="autonomics", live="1", DELETE_WAIT_RC="1",

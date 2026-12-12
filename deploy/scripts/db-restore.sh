@@ -3,9 +3,10 @@
 # FROM=<local .dump> (the off-host copy of BACKUP-RESTORE.md, with its SHA256SUMS beside it) is staged into the pod instead.
 # Usage: DUMP=<file> | FROM=<local file> TARGET_DB=<db> ALLOW_LIVE_RESTORE=<0|1> RESTORE_OVERRIDES=<json> db-restore.sh <kube-context>
 # A restore holds the prod lock, refuses while a backup Job runs and stops at the first failing step. A live restore
-# (ALLOW_LIVE_RESTORE=1 into autonomics or autonomics-blobs) stops the app meanwhile and always starts it again. The
-# nightly backup CronJob is suspended for the whole restore (a runtime patch, manifests unchanged) and resumed on every
-# exit path, unless it was already suspended before.
+# (ALLOW_LIVE_RESTORE=1 into autonomics or autonomics-blobs) stops the app meanwhile (when it exists) and starts it
+# again, except after a failure past DROP DATABASE (exit 3): the target is empty or partial, so the app stays down.
+# The nightly backup CronJob is suspended for the whole restore (a runtime patch, manifests unchanged) and resumed on
+# every exit path, unless it was already suspended before.
 set -euo pipefail
 
 usage="usage: db-restore.sh <kube-context> (env DUMP TARGET_DB ALLOW_LIVE_RESTORE RESTORE_OVERRIDES)"
@@ -109,15 +110,27 @@ if [ -n "${stage}" ]; then
 fi
 
 if [ "${allow_live}" = 1 ] && { [ "${target}" = autonomics ] || [ "${target}" = autonomics-blobs ]; }; then
-	scaled=1
-	k -n autonomics scale deploy/autonomics --replicas=0
-	if ! k -n autonomics wait --for=delete pod -l app=autonomics --timeout=120s; then
-		left="$(k -n autonomics get pods -l app=autonomics -o name)"
-		if [ -n "${left}" ]; then
-			echo "FATAL: the app pods did not stop (${left}); nothing was restored." >&2
-			exit 1
+	# After a disk loss the app is not deployed yet (`make initialize-prod` never deploys it): nothing to stop.
+	if k -n autonomics get deploy/autonomics >/dev/null 2>&1; then
+		scaled=1
+		k -n autonomics scale deploy/autonomics --replicas=0
+		if ! k -n autonomics wait --for=delete pod -l app=autonomics --timeout=120s; then
+			left="$(k -n autonomics get pods -l app=autonomics -o name)"
+			if [ -n "${left}" ]; then
+				echo "FATAL: the app pods did not stop (${left}); nothing was restored." >&2
+				exit 1
+			fi
 		fi
+	else
+		echo "deploy/autonomics does not exist in namespace autonomics; nothing to stop (deploy it after the restore)."
 	fi
 fi
 
-k -n autonomics-storage exec -i "${pod}" -- bash -s -- "${dump}" "${target}" "${allow_live}" < "$(dirname "$0")/pg-restore.sh"
+restore_rc=0
+k -n autonomics-storage exec -i "${pod}" -- bash -s -- "${dump}" "${target}" "${allow_live}" < "$(dirname "$0")/pg-restore.sh" || restore_rc=$?
+if [ "${restore_rc}" -eq 3 ] && [ "${scaled}" = 1 ]; then
+	# pg-restore.sh exits 3 only after DROP DATABASE ran: the target is empty or partial, so the app must not start on it.
+	scaled=0
+	echo "FAILED after DROP: ${target} is empty or partial and the app stays down. Fix the restore, then run by hand: kubectl --context=${ctx} -n autonomics scale deploy/autonomics --replicas=1" >&2
+fi
+exit "${restore_rc}"

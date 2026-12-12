@@ -6,6 +6,7 @@
 # backup directory and PGHOST/PGPORT/PGUSER/PGPASSWORD come from the postgres-backup-config ConfigMap.
 #
 # Usage (inside the helper pod): bash -s -- <dump-file> <target-db> [allow-live]
+# Exit codes: 1 and 2 refuse before anything is dropped; 3 means DROP DATABASE was reached and a step then failed.
 set -euo pipefail
 
 DUMP_NAME="${1:-}"
@@ -57,11 +58,16 @@ ls -lh "${DUMP_PATH}"
 echo "    table of contents entries: ${entries}"
 
 echo "==> (re)creating target database ${TARGET_DB}"
-psql -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"${TARGET_DB}\" WITH (FORCE);"
-psql -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"${TARGET_DB}\";"
+# From the DROP on, any failure exits 3: the target is empty or partial (db-restore.sh then leaves the app down).
+fatal_after_drop() {
+	echo "FATAL: $1 failed after the DROP; '${TARGET_DB}' is empty or partial." >&2
+	exit 3
+}
+psql -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"${TARGET_DB}\" WITH (FORCE);" || fatal_after_drop "DROP DATABASE"
+psql -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"${TARGET_DB}\";" || fatal_after_drop "CREATE DATABASE"
 
 echo "==> restoring into ${TARGET_DB}"
-pg_restore --no-owner --no-acl --exit-on-error --dbname="${TARGET_DB}" "${DUMP_PATH}"
+pg_restore --no-owner --no-acl --exit-on-error --dbname="${TARGET_DB}" "${DUMP_PATH}" || fatal_after_drop "pg_restore"
 
 echo "==> largest restored tables"
 psql -d "${TARGET_DB}" -c \

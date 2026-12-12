@@ -89,6 +89,9 @@ spec:
                   # manual Job is not covered by concurrencyPolicy). A file under its final name is,
                   # by construction, a verified and complete run.
                   find "${BACKUP_DIR}" -maxdepth 1 -name '*.dump.partial' -mmin +60 -type f -print -delete || true
+                  # Same for a staged `make db-restore FROM=` copy that a killed restore left behind
+                  # (restore-from-<pid>-<name>, also *.partial); the prune glob below never matches it.
+                  find "${BACKUP_DIR}" -maxdepth 1 -name 'restore-from-*' -mmin +60 -type f -print -delete || true
 
                   # Dump every database to a *.partial name first. A run is published all-or-nothing
                   # (the loop below), so a failure on the second database can never leave a lone
