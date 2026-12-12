@@ -5,7 +5,7 @@ import { TEST_TIME_ZONE } from "../test/timeZone";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderPlain } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createQueryClient, STATUS_REFETCH_MS } from "../api/queries";
+import { createQueryClient } from "../api/queries";
 import type { StatusResponse, SyncRunDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { StatusBar, StatusBarView } from "./StatusBar";
@@ -393,7 +393,7 @@ describe("StatusBar age", () => {
 		await vi.waitFor(() => expect(statusReads()).toBe(1));
 
 		await act(async () => {
-			vi.advanceTimersByTime(STATUS_REFETCH_MS);
+			vi.advanceTimersByTime(60_000);
 		});
 
 		await vi.waitFor(() => expect(statusReads()).toBe(2));
