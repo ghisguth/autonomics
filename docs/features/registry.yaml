@@ -4307,3 +4307,19 @@ tasks:
     prints 0:04, -0.4 s prints 0:00), unlike VerdictSummary and the Runs page (+4.4 s); the other delta columns drop the
     + sign. ThrottleCardView.tsx:104 computes shortSleepHours*3600 in float, so 5.7 h shows 5h 41m. Do: signed seconds
     with one decimal and a unit in that row, + on positive deltas; Math.round on the threshold. Tests for both.'
+- id: M6.12
+  milestone: M6
+  title: 'Readiness Throttle: say when today''s overnight data has not arrived, and let a tap on a strip day show that
+    day''s verdict'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-001, I-003 and F-031.1;
+    verified by the architect against the code. ANALYTICS.md section 8 skips a missing judged day on purpose, so before
+    the watch syncs in the morning the card shows a Green or Red directive dated today from yesterday''s windows, with
+    nothing saying so (reproduced locally: /api/throttle for a day two days past the newest row answers green). Do: the
+    day DTO carries the latest overnight date used; the card shows ''Overnight data through <date>'' in a caution tone
+    when it is before the judged day; strip days are tappable (and keyboard-selectable) and show that day''s card with
+    a way back to today. Decision for the user in the brief: label only (recommended), or Unknown until today''s data
+    lands (a rule change in ANALYTICS.md). Wire contract change.'
