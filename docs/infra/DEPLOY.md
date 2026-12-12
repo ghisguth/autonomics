@@ -21,6 +21,14 @@ before any call) and `deploy/kustomize/prod/kustomization.yaml` (a ConfigMap gen
 IngressRoute `match` and the app's `CLUSTER` variable; the prod profile of `skaffold-autonomics.yaml` builds its
 manifests from there). The two base files carry the visible placeholders `site.invalid` and `set-from-deploy-site-env`.
 
+To use a value in a command you run by hand, read it from the repo root with `site_value`, never with `source`:
+
+```bash
+AUTONOMICS_PROD_CONTEXT=$(bash -c '. deploy/scripts/site.sh && site_value AUTONOMICS_PROD_CONTEXT')
+```
+
+The relative path `deploy/scripts/site.sh` only resolves from the repo root.
+
 To deploy somewhere else, run `cp deploy/site.example.env deploy/site.env` and set the four values. The example holds
 neutral RFC 2606 names. Profiles are never chosen by kube context: the scripts and the Makefile pass `-p prod,<name>`
 for production and `-p verify,local` for the local end-to-end gate.
