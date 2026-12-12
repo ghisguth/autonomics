@@ -4269,3 +4269,16 @@ tasks:
     use MovingS ?? DurationS, which keeps 0. Do: treat MovingS > 0 as moving time, else DurationS, in the rollups and
     run comparisons (StrengthProgression keeps moving time only, as the user decided in M4.26, but ignores 0); RunComparisons.Pace
     falls back to duration/distance when AvgSpeedMps is null or 0. Tests for each.'
+- id: M6.9
+  milestone: M6
+  title: 'Two rules from ANALYTICS.md broken by one operator: a null HR delta reads as easier-at-slower-pace, and zero
+    FIT power gives W/bpm 0'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-007; verified by the architect
+    against the code. RunComparisons.cs:138 uses !(avgHrBpm >= Step), true when the delta is null (ANALYTICS.md section
+    5: a null delta compares false). FitScalarExtractor.cs:36 accepts avgPower 0 (section 3: a missing value is null,
+    never 0; ActivityProjector.cs:69 already checks > 0). Do: avgHrBpm < Step, and avgPower is > 0; a test each. The FIT
+    change bumps FitActivityScalars.Version if the stored value changes.'
