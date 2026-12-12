@@ -111,7 +111,7 @@ batches:
   milestone: M2
   status: open
   base: c0e131dcd449a7469c5ddbdcff41a82fe937566e
-  tasks: [M2.28, M3.31, M5.12, M5.13, M5.10, M4.15, M3.28, M3.32]
+  tasks: [M2.28, M3.31, M5.12, M5.13, M5.10, M4.15, M3.28, M3.32, M2.31]
   openedAt: 2026-12-12T08:40-08:00
 tasks:
 - id: M0.1
@@ -4027,3 +4027,11 @@ tasks:
     only; never publish a built container image, a publish folder or a release binary (registry, Docker Hub, GitHub Releases),
     because the FIT SDK licence forbids redistribution; whoever builds restores the package under Garmin''s terms. Touch:
     THIRD-PARTY-NOTICES.md, README.md.'
+- id: M2.31
+  milestone: M2
+  title: 'check-batch RED: the two M2.28 lock tests pass at the batch base (test-only at check-task, judged at check-batch)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  batch: B007
