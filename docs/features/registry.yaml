@@ -3853,12 +3853,14 @@ tasks:
     patch paths'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'M2.27 falsifier round 1 (docs/features/runs/M2.27/falsifier.md:13,38-42): op remove on /manifests/rawYaml/6,
     or replace with a file without cronjob in its name, survives the lock; reports/M2.27.md Found, not fixed. A dropped
     CronJob in prod would cost M2.11 syncs silently.'
   batch: B007
+  startedAt: 2026-12-12T08:41-08:00
+  brief: docs/features/briefs/M2.28.md
 - id: M5.12
   milestone: M5
   title: 'deploy/site.env header points to an export step docs/infra/DEPLOY.md does not have: document the site_value
