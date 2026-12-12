@@ -134,7 +134,7 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		var runs = factory.Services.GetRequiredService<ISyncRunStore>();
 		var token = TestContext.Current.CancellationToken;
 		var from = Window.AddDays(-6);
-		const string counts = """{"requests":9,"profile":{"profile":{"stored":1,"empty":0,"noData":0,"failed":0}},"daily":{"sleep":{"stored":3,"empty":0,"noData":0,"failed":0},"respiration":{"stored":2,"empty":0,"noData":0,"failed":1},"stats_and_body":{"stored":3,"empty":0,"noData":0,"failed":0}},"activities":{"listed":4,"added":1,"updated":0,"noFile":0,"failed":2}}""";
+		const string counts = """{"requests":9,"profile":{"profile":{"stored":1,"empty":0,"noData":0,"failed":0}},"daily":{"heart_rate_variability":{"stored":0,"empty":0,"noData":0,"failed":3},"sleep":{"stored":3,"empty":0,"noData":0,"failed":0},"respiration":{"stored":2,"empty":0,"noData":0,"failed":1},"stats_and_body":{"stored":3,"empty":0,"noData":0,"failed":0}},"activities":{"listed":4,"added":1,"updated":0,"noFile":0,"failed":2}}""";
 		var seeded = new List<(long Id, bool Picked)>();
 		var partial = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 8, 1, 3, counts, "3 failures; first: Transport at respiration 2026-12-08", Window.AddDays(-2)), seeded);
 		var blocked = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "Blocked at stats_and_body 2026-12-11"), seeded);
@@ -154,7 +154,7 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		partialJson["windowTo"]!.GetValue<string>().ShouldBe("2026-12-09");
 		partialJson["resumeFrom"]!.GetValue<string>().ShouldBe("2026-12-07");
 		partialJson["failures"]!.GetValue<int>().ShouldBe(3);
-		partialJson["failedEndpoints"]!.AsArray().Select(e => $"{e!["section"]}/{e["name"]}/{e["failed"]}").ShouldBe(["daily/respiration/1", "activities/activities/2"]);
+		partialJson["failedEndpoints"]!.AsArray().Select(e => $"{e!["section"]}/{e["name"]}/{e["failed"]}").ShouldBe(["daily/heart_rate_variability/3", "daily/respiration/1", "activities/activities/2"]);
 		partialJson["coolDownUntil"].ShouldBeNull();
 		json[blocked]["failedEndpoints"]!.AsArray().ShouldBeEmpty();
 		foreach (var (id, picked) in seeded)
