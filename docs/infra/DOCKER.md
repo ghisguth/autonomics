@@ -25,7 +25,10 @@ The Postgres password is fixed at the first start, in the `postgres-data` volume
 change the password and keep the data, run
 `docker compose exec postgres psql -U postgres -c "ALTER USER postgres PASSWORD 'new-value'"`, then put the same value
 in `.env` and restart. A second copy of the repository needs its own project name, or it reuses the first copy's
-volume: set `COMPOSE_PROJECT_NAME` in its `.env`.
+volume: set `COMPOSE_PROJECT_NAME` in its `.env`, and give it its own `AUTONOMICS_HTTP_PORT` and
+`POSTGRES_HOST_PORT`. The variable also replaces the mock stack's own name (`autonomics-mock`), which would merge the
+mock data into the real volume: in that copy start the mock with
+`COMPOSE_PROJECT_NAME=autonomics-two-mock make compose-up MOCK=1` and stop it the same way with `make compose-down`.
 
 ## Mock mode
 `make compose-up MOCK=1` adds the overlay: a `mock-garmin` service, the app in `Development` and all three
