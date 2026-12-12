@@ -1252,6 +1252,25 @@ class SaveBriefTest(ArgCase):
         os.remove(os.path.join(self.repo, "src/x.cs"))
         self.ok("start", "M0.2")  # a committed brief still starts
 
+    def test_save_brief_and_start_refuse_a_touch_line_the_lane_check_cannot_read(self):
+        # M4.34: a bare file name on Touch: never matches a changed path, so lanes and make land were blind to it.
+        self.write("src/App/Auth/GarminResponse.cs", "class R {}\n")
+        sh(self.repo, "add", "src/App/Auth/GarminResponse.cs")
+        sh(self.repo, "commit", "-q", "-m", "api: response")
+        self.ok("batch-start", "--ids", "M0.2")
+        brief = "# M0.2\n\n## Scope\nTouch: `GarminResponse.cs`.\nDo not touch: nothing.\n"
+        self.write("docs/features/briefs/M0.2.md", brief)
+        err = self.refused("save-brief", "M0.2")
+        self.assertIn("did you mean `src/App/Auth/GarminResponse.cs`?", err)
+        self.assertIn("??", sh(self.repo, "status", "--porcelain", "--", "docs/features/briefs/M0.2.md"))
+        sh(self.repo, "add", "docs/features/briefs/M0.2.md")  # committed by hand, past save-brief
+        sh(self.repo, "commit", "-q", "-m", "task(M0.2): brief")
+        self.assertIn("M0.2: `GarminResponse.cs` is not a path from the repo root", self.refused("start", "M0.2"))
+        self.write("docs/features/briefs/M0.2.md", brief.replace("`GarminResponse.cs`",
+                                                                 "`src/App/Auth/GarminResponse.cs`"))
+        self.ok("save-brief", "M0.2")
+        self.ok("start", "M0.2")
+
     def test_save_brief_refuses_personal_data(self):
         self.write("docs/features/briefs/M0.2.md", "# M0.2\nask alice" + "@" + "corp.com\n")
         self.assertIn("e-mail address", self.refused("save-brief", "M0.2"))

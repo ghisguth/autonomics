@@ -1303,6 +1303,47 @@ class TestsChangedTest(CtxCase):
             check.profile(self.repo)
 
 
+class ScopeFindingsTest(RepoCase):
+    """The Touch: line of a brief names paths the lane check can match (M4.14, M4.16, M4.34, M5.3-M5.5)."""
+
+    def setUp(self):
+        super().setUp()
+        for path in ("Makefile", "docs/architecture/GARMIN.md", "src/App.Garmin/Auth/GarminResponse.cs",
+                     "src/App/ClientApp/src/shell/Banner.tsx", "src/App.Models/Dto.cs", "tools/x.py"):
+            self.write(path, "x\n")
+        self.commit("chore: tree")
+
+    def findings(self, touch):
+        """scope_findings of a brief whose Scope is the given lines."""
+        return check.scope_findings(self.repo, "# M9.1\n\n## Scope\n%s\nDo not touch: `deploy/`.\n" % touch)
+
+    def test_each_unreadable_shape_is_named_once(self):
+        for touch, expected in (
+                ("Touch (2): `Makefile`, `src/App.Garmin/x.cs`", "has no `Touch:` line"),
+                ("Touch: src/App.Garmin/Auth/GarminResponse.cs and `Makefile`",
+                 "`src/App.Garmin/Auth/GarminResponse.cs` is not backticked"),
+                ("Touch: the files above", "names no path"),
+                ("Touch: `GarminResponse.cs`", "did you mean `src/App.Garmin/Auth/GarminResponse.cs`?"),
+                ("Touch: `ClientApp/src/shell/Banner.tsx`", "did you mean `src/App/ClientApp/src/shell/Banner.tsx`?"),
+                ("Touch: `shell/`", "did you mean `src/App/ClientApp/src/shell/`?"),
+                ("Touch: `deploy/scripts/{deploy,migrate}.sh`", "is a brace set"),
+                ("Touch: `src/App.Models`", "is a directory: end it with /"),
+                ("Touch: `/data/x.json`", "is not a path from the repo root"),
+                ("Touch: `api/new.ts`", "its first folder is not there")):
+            found = self.findings(touch)
+            self.assertEqual(len(found), 1, (touch, found))
+            self.assertIn(expected, found[0], touch)
+
+    def test_full_paths_new_files_and_the_legal_short_forms_pass(self):
+        self.assertEqual(self.findings(
+            "Touch: `src/App.Garmin/Auth/GarminResponse.cs`, `src/App.Garmin/Auth/NewFile.cs` (new),\n"
+            "`tools/compose/scheduler/Dockerfile` (new), `src/App.Models/`, `src/App/ClientApp/src/shell/*.tsx`,\n"
+            "`Makefile`, `GARMIN.md`, `LICENSE` (new), `wireContract.json`,\n"
+            "`src/App.Garmin/Auth/GarminResponse.cs:12`"),
+            [])
+        self.assertEqual(check.scope_findings(self.repo, "# M9.1\nno scope section\n"), [])
+
+
 class FailAtBaseTest(CtxCase):
     def test_new_test_passing_at_base_fails_and_red_one_passes(self):
         self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
@@ -1340,7 +1381,7 @@ class FailAtBaseTest(CtxCase):
         self.commit("tests: old")
         self.base = self.head()
 
-    def test_a_test_only_change_is_not_judged_at_base(self):
+    def test_a_test_only_change_with_no_batch_open_is_not_judged_at_base(self):
         # M3.18: the fix lives in a test helper, so BASE with the changed tests copied in is HEAD.
         self.old_test_file()
         self.write("tools/tests/helpers.py", "def fold(text):\n    return text.strip()\n")
@@ -1351,6 +1392,46 @@ class FailAtBaseTest(CtxCase):
         found = check.check_tests_fail_at_base(self.ctx())
         self.assertEqual([f[1] for f in found], ["INFO"])
         self.assertIn("test-only change, 1 new Python tests", found[0][4])
+        self.assertIn("no batch base is open", found[0][4])
+
+    def lock_test(self, waiver=""):
+        """A batch opened before tools/lock.toml existed; an earlier task added tools/x.py; this task (BASE after it)
+        adds only tests: a lock of the old config and a test of the earlier task's module."""
+        self.write("tools/lock.toml", "value = 1\n")
+        self.commit("tools: config")
+        check.write_arg(self.repo, "batch-base", self.head())
+        self.write("tools/x.py", "VALUE = 2\n")
+        self.old_test_file()
+        self.write("tools/tests/test_x.py", "import os\nimport sys\nimport unittest\n\n"
+                   "ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')\n"
+                   "sys.path.insert(0, os.path.join(ROOT, 'tools'))\n\n\n"
+                   "class T(unittest.TestCase):\n    def test_old(self):\n        pass\n\n%s"
+                   "    def test_lock(self):\n"
+                   "        with open(os.path.join(ROOT, 'tools/lock.toml'), encoding='utf-8') as f:\n"
+                   "            self.assertEqual(f.read(), 'value = 1\\n')\n\n"
+                   "    def test_earlier_task(self):\n        import x\n        self.assertEqual(x.VALUE, 2)\n"
+                   % waiver)
+        return check.check_tests_fail_at_base(self.ctx())
+
+    def test_a_test_only_lock_that_passes_at_the_batch_base_fails_now(self):
+        # M3.13, M2.31: a test-only task's lock of existing config was INFO at check-task and RED at check-batch.
+        found = self.lock_test()
+        self.assertEqual([(f[1], f[4].split()[0]) for f in found if f[1] == "FAIL"], [("FAIL", "test_x.T.test_lock")])
+        self.assertIn("make check-batch will fail it", [f for f in found if f[1] == "FAIL"][0][4])
+
+    def test_a_waived_test_only_lock_passes_and_is_counted_apart(self):
+        found = self.lock_test("    # passes-at-base: locks the config value\n")
+        self.assertEqual([f[1] for f in found], ["INFO", "INFO"])
+        self.assertRegex(found[1][4], r"^1 new Python tests fail at the batch base \w{8}, 1 waived")
+
+    def test_at_check_batch_an_all_test_only_batch_stays_unjudged(self):
+        self.old_test_file()
+        check.write_arg(self.repo, "batch-base", self.base)
+        self.write("tools/tests/test_x.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                   "    def test_old(self):\n        pass\n\n    def test_new(self):\n        pass\n")
+        found = check.check_tests_fail_at_base(self.ctx())
+        self.assertEqual([f[1] for f in found], ["INFO"])
+        self.assertIn("no batch base is open", found[0][4])
 
     def test_a_waived_test_is_counted_apart(self):
         self.old_test_file()
@@ -1556,6 +1637,28 @@ class CsAtBaseTest(CtxCase):
         found = self.run_check(self.VACUOUS)
         self.assertEqual(names(found), ["tests-fail-at-base"])
         self.assertIn("no entry in the BASE test report", found[0][4])
+
+    def test_a_test_only_change_is_judged_at_the_batch_base(self):
+        # M2.31: a C# lock test of existing config, test-only at check-task, passes at the batch base.
+        check.write_arg(self.repo, "batch-base", self.base)
+        self.commit("tests: an earlier task changes Widget")
+        self.base = self.head()
+        self.results = {"Demo.Tests.WidgetTests.Vacuous": "Pass"}
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(self.calls, ["restore", "build", "test"])
+        self.assertEqual([f[1] for f in found], ["INFO", "FAIL"])
+        self.assertIn("passes at the batch base", found[1][4])
+
+    def test_a_test_only_change_that_does_not_compile_at_the_batch_base_counts_as_failing(self):
+        # The test uses a type an earlier task of the batch added: check-batch reads that as red, so does check-task.
+        check.write_arg(self.repo, "batch-base", self.base)
+        self.commit("tests: an earlier task changes Widget")
+        self.base = self.head()
+        self.build = 1
+        found = self.run_check(self.VACUOUS)
+        self.assertEqual(self.calls, ["restore", "build"])
+        self.assertEqual([f[1] for f in found], ["INFO", "INFO", "INFO"])
+        self.assertRegex(found[1][4], r"does not compile at the batch base \w{8}: its 1 new tests count as failing")
 
     def test_a_test_only_change_is_not_judged_and_end_to_end_projects_are_left_out(self):
         self.write("src/Demo/Widget.cs", "class Widget {}\n")

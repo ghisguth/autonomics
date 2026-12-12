@@ -109,6 +109,7 @@ SCOPE_TOUCH = re.compile(r"^\s*(?:[-*]\s+)?Touch:", re.MULTILINE)
 SCOPE_END = re.compile(r"^\s*(?:[-*]\s+)?(?:Do not touch:|Reuse:|Existing tests)|^## ", re.MULTILINE)
 SCOPE_SECTION = re.compile(r"\s*§.*$")
 SCOPE_LINES = re.compile(r":\d+(?:-\d+)?$")
+LOOSE_PATH = re.compile(r"(?<![\w./-])([A-Za-z][\w.-]*/[\w.*/-]*[\w*/])")
 FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]+$")
 SHARED_FILES = (PACKAGES, SOLUTION, "Makefile", "AGENTS.md", CLIENT + "/src/api/wireContract.json",
                 CLIENT + "/src/api/types.ts")  # in every lane's scope: no two lanes change them at once
@@ -496,21 +497,89 @@ def brief_scope(text):
     up to Do not touch: / Reuse: / Existing tests: / the next heading, with a § section or :line suffix cut; a token is
     a path when it has no whitespace, does not start with -, and holds a / or a file extension or is Makefile (a
     trailing / is a directory, * a glob)."""
+    found = []
+    for region in touch_regions(text):
+        for span in CODE_SPAN.findall(region):
+            token = SCOPE_LINES.sub("", SCOPE_SECTION.sub("", span.strip()))
+            if (token and not re.search(r"\s", token) and not token.startswith("-") and token not in found
+                    and ("/" in token or FILE_EXTENSION.search(token) or token == "Makefile")):
+                found.append(token)
+    return found
+
+
+def touch_regions(text):
+    """The text of each Touch: line of a brief's `## Scope`, up to Do not touch: / Reuse: / Existing tests: / the
+    next heading."""
     head = SCOPE_HEAD.search(text)
     if not head:
         return []
     section = text[head.end():]
     end = re.search(r"^## ", section, re.MULTILINE)
     section = section[:end.start()] if end else section
-    found = []
+    regions = []
     for touch in SCOPE_TOUCH.finditer(section):
         stop = SCOPE_END.search(section, touch.end())
-        for span in CODE_SPAN.findall(section[touch.end():stop.start() if stop else len(section)]):
-            token = SCOPE_LINES.sub("", SCOPE_SECTION.sub("", span.strip()))
-            if (token and not re.search(r"\s", token) and not token.startswith("-") and token not in found
-                    and ("/" in token or FILE_EXTENSION.search(token) or token == "Makefile")):
-                found.append(token)
+        regions.append(section[touch.end():stop.start() if stop else len(section)])
+    return regions
+
+
+def scope_findings(repo, text):
+    """What makes a brief's Touch: paths unreadable for the lane check (overlaps, make land's NEW ROUND, the stamp
+    carry-over), one message each: a Scope with no Touch: line (`Touch (14):` is not one), no backticked path, a path
+    left unbackticked, a brace set, an absolute or ./ path,
+    a path whose first folder is not at the repo root, a bare name of a tracked file elsewhere, a directory without its
+    trailing /. A bare name with no tracked match is a new root file; a bare docs/architecture/<DOC>.md and the shared
+    tails (wireContract.json, api/types.ts) stay legal (DECISIONS.md #41)."""
+    regions = touch_regions(text)
+    if not regions:
+        return ["the ## Scope has no `Touch:` line (spelled so, at the start of a line)"] if SCOPE_HEAD.search(text) \
+            else []
+    tokens = brief_scope(text)
+    found = [] if tokens else ["the Touch: line names no path: backtick each one, from the repo root"]
+    for region in regions:
+        for loose in LOOSE_PATH.findall(CODE_SPAN.sub(" ", region)):
+            word = loose.rstrip(".,;:)")
+            if (FILE_EXTENSION.search(word) or word.endswith("/")) and \
+                    os.path.isdir(os.path.join(repo, word.split("/")[0])):
+                found.append("`%s` is not backticked: Touch: reads only backticked paths" % word)
+    tracked = None
+    for token in tokens:
+        if is_shared(token):
+            continue
+        if "{" in token or "}" in token:
+            found.append("`%s` is a brace set: name each file in its own backticks" % token)
+            continue
+        if token.startswith(("/", "./", "../")):
+            found.append("`%s` is not a path from the repo root" % token)
+            continue
+        first = token.split("/")[0]
+        if "/" not in token and (os.path.exists(os.path.join(repo, token))
+                                 or os.path.isfile(os.path.join(repo, "docs/architecture", token))):
+            continue
+        if "/" in token and os.path.exists(os.path.join(repo, first)):
+            if not token.endswith("/") and not any(c in token for c in "*?[") and \
+                    os.path.isdir(os.path.join(repo, token)):
+                found.append("`%s` is a directory: end it with / so it covers the files in it" % token)
+            continue
+        if tracked is None:
+            tracked = git(repo, "ls-files").stdout.splitlines()
+        matches = list(dict.fromkeys(m for m in (full_path(p, token) for p in tracked) if m))
+        if "/" not in token and not matches:
+            continue  # a new file at the repo root
+        found.append("`%s` is not a path from the repo root%s" % (token, ": did you mean %s?" % ", ".join(
+            "`%s`" % m for m in matches[:3]) if matches else " (its first folder is not there)"))
     return found
+
+
+def full_path(tracked, token):
+    """The repo-root form of a short Scope token that a tracked path ends with (a file) or holds (a directory), or
+    None."""
+    tail, prefixed = "/" + token.rstrip("/"), "/" + tracked
+    if prefixed.endswith(tail) and not token.endswith("/"):
+        return tracked
+    cut = prefixed.find(tail + "/")
+    return None if cut < 0 or "/" not in token.rstrip("/") and not token.endswith("/") else \
+        tracked[:cut - 1 + len(tail)] + "/"
 
 
 def scope_covers(pattern, path):
@@ -2146,28 +2215,28 @@ def dotnet_step(args, cwd):
         return None
 
 
-def cs_base_outcome(ctx, root, project, ids):
+def cs_base_outcome(ctx, root, project, ids, where="BASE"):
     """(outcome, findings) of one test project at BASE: {id: passed} from its xunit report, or None when the project
     does not compile there (then every new test of it counts as failing, an INFO). A restore error, a build that fails
     without a compile error, a timeout or a missing report is a FAIL of the check, never read as a red test."""
     name = os.path.basename(project)
     csproj = os.path.join(root, project, name + ".csproj")
     if not os.path.isfile(csproj):
-        return None, [info("tests-fail-at-base", "%s does not exist at BASE: its new tests count as failing there" %
-                           name)]
+        return None, [info("tests-fail-at-base", "%s does not exist at %s: its new tests count as failing there" %
+                           (name, where))]
     restore = dotnet_step(["restore", csproj, "-nologo", "-v:q", "-p:SkipClientApp=true"], root)
     if restore is None or restore.returncode != 0:
         why = "timeout" if restore is None else " | ".join(output_tail(restore.stdout + restore.stderr, 3))
-        return None, [fail("tests-fail-at-base", project, 0, "dotnet restore failed at BASE: " + why)]
+        return None, [fail("tests-fail-at-base", project, 0, "dotnet restore failed at %s: %s" % (where, why))]
     build = dotnet_step(["build", csproj, "--no-restore", "-nologo", "-v:q", "-clp:NoSummary",
                          "-p:SkipClientApp=true"], root)
     text = "" if build is None else build.stdout + build.stderr
     if build is None or (build.returncode != 0 and not re.search(r"error CS\d+", text)):
-        return None, [fail("tests-fail-at-base", project, 0, "dotnet build failed at BASE without a compile error: %s" %
-                           ("timeout" if build is None else " | ".join(output_tail(text, 3))))]
+        return None, [fail("tests-fail-at-base", project, 0, "dotnet build failed at %s without a compile error: %s" %
+                           (where, "timeout" if build is None else " | ".join(output_tail(text, 3))))]
     if build.returncode != 0:
-        return None, [info("tests-fail-at-base", "%s does not compile at BASE: its %d new tests count as failing "
-                           "there" % (name, len(ids)))]
+        return None, [info("tests-fail-at-base", "%s does not compile at %s: its %d new tests count as failing "
+                           "there" % (name, where, len(ids)))]
     results = os.path.join(work_dir(ctx.repo, "logs"), "cs-base-" + name)
     shutil.rmtree(results, ignore_errors=True)
     args = ["test", "--project", os.path.join(root, project), "--no-build", "--report-xunit", "--report-xunit-filename",
@@ -2177,12 +2246,12 @@ def cs_base_outcome(ctx, root, project, ids):
     try:
         return xunit_passes(report), []
     except (OSError, ET.ParseError):
-        return None, [fail("tests-fail-at-base", project, 0, "no readable xunit report at BASE (%s)" %
-                           ("timeout" if run is None else "dotnet test exit %d: %s" % (run.returncode, " | ".join(
-                               output_tail(run.stdout + run.stderr, 3)))))]
+        why = "timeout" if run is None else "dotnet test exit %d: %s" % (
+            run.returncode, " | ".join(output_tail(run.stdout + run.stderr, 3)))
+        return None, [fail("tests-fail-at-base", project, 0, "no readable xunit report at %s (%s)" % (where, why))]
 
 
-def cs_at_base(ctx, root, projects):
+def cs_at_base(ctx, root, projects, where="BASE"):
     """Findings for the new C# tests: those that pass at BASE (a Theory only when every case does) and are not waived
     FAIL at their attribute line; one with no entry in the BASE report is a FAIL too (a parser or filter bug)."""
     found = []
@@ -2190,23 +2259,22 @@ def cs_at_base(ctx, root, projects):
     for project, files in projects.items():
         copy_to_base(ctx, root, ctx.changed(lambda p, prefix=project + "/": p.startswith(prefix)))
         entries = [(path, test) for path, tests in files.items() for test in tests]
-        outcome, notes = cs_base_outcome(ctx, root, project, [test[0] for _, test in entries])
+        outcome, notes = cs_base_outcome(ctx, root, project, [test[0] for _, test in entries], where)
         found += notes
         for path, (tid, line, first, decl) in entries:
             if outcome is None or outcome.get(tid) is False:
                 failing += 1
             elif tid not in outcome:
-                found.append(fail("tests-fail-at-base", path, line, "%s has no entry in the BASE test report "
-                                  "(parser or filter bug)" % tid))
+                found.append(fail("tests-fail-at-base", path, line, "%s has no entry in the %s test report "
+                                  "(parser or filter bug)" % (tid, where)))
             elif cs_waived(ctx.lines(path), first, decl):
                 waived += 1
             else:
-                found.append(fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change "
-                                  "(or add '// passes-at-base: reason')" % tid))
+                found.append(fail("tests-fail-at-base", path, line, passes_message(tid, where, "//")))
     if any(f[1] == "FAIL" for f in found):
         return found
-    return found + [info("tests-fail-at-base", "%d new C# tests fail at BASE, %d waived (passes-at-base)" %
-                         (failing, waived))]
+    return found + [info("tests-fail-at-base", "%d new C# tests fail at %s, %d waived (passes-at-base)" %
+                         (failing, where, waived))]
 
 
 def copy_to_base(ctx, root, paths):
@@ -2217,7 +2285,15 @@ def copy_to_base(ctx, root, paths):
         shutil.copyfile(os.path.join(ctx.repo, path), target)
 
 
-def python_at_base(ctx, root, tests):
+def passes_message(test, where, marker):
+    """The FAIL text for a new test that passes at BASE, or at the batch base for a test-only change."""
+    if where == "BASE":
+        return "%s passes at BASE: it does not test the change (or add '%s passes-at-base: reason')" % (test, marker)
+    return ("%s passes at %s, so make check-batch will fail it: a lock of existing behaviour carries "
+            "'%s passes-at-base: <what it locks>'" % (test, where, marker))
+
+
+def python_at_base(ctx, root, tests, where="BASE"):
     """Findings for the new Python tests ({path: [(id, line)]}), run in the BASE worktree at root."""
     copy_to_base(ctx, root, tests)
     passed = run_tests_at(ctx.python, root, [test for methods in tests.values() for test, _ in methods])
@@ -2228,17 +2304,17 @@ def python_at_base(ctx, root, tests):
             if passes_at_base_waived(ctx.lines(path), line):
                 waived += 1
             else:
-                found.append(fail("tests-fail-at-base", path, line, "%s passes at BASE: it does not test the change "
-                                  "(or add '# passes-at-base: reason')" % test))
+                found.append(fail("tests-fail-at-base", path, line, passes_message(test, where, "#")))
     count = sum(len(methods) for methods in tests.values())
-    return found or [info("tests-fail-at-base", "%d new Python tests fail at BASE, %d waived (passes-at-base)" %
-                          (count - waived, waived))]
+    return found or [info("tests-fail-at-base", "%d new Python tests fail at %s, %d waived (passes-at-base)" %
+                          (count - waived, where, waived))]
 
 
 def check_tests_fail_at_base(ctx, python=True, cs=True):
     """Every new Python and C# test must fail at BASE; one that passes there tests nothing of the change. A test-only
-    change (every changed path a test or a workflow file) is not judged: BASE with the changed tests copied in is HEAD,
-    so every new test would pass there; the falsifier's experiment is its evidence (DECISIONS.md #31). make check
+    change (every changed path a test or a workflow file) cannot be judged at BASE (BASE with the changed tests copied
+    in is HEAD), so it is judged at the open batch's base, as make check-batch will judge it (DECISIONS.md #42); with
+    no batch open it is an INFO and the falsifier's experiment is its evidence (DECISIONS.md #31). make check
     judges the Python tests (seconds, and every session leaves make check green), make check-task the C# ones
     (DECISIONS.md #39)."""
     python_tests = {}
@@ -2253,12 +2329,52 @@ def check_tests_fail_at_base(ctx, python=True, cs=True):
         return [info("tests-fail-at-base", "no new %s tests" % " or ".join(
             name for name, on in (("Python", python), ("C#", cs)) if on))]
     if all(is_test_path(p) or is_inert(p) for p in changed_paths(ctx.repo, ctx.base)):
+        batch = open_batch_base(ctx.repo, ctx.base)
+        if batch:
+            return tests_at_batch_base(ctx, batch, python_tests, cs_tests)
         return [info("tests-fail-at-base", "test-only change, %d new Python tests, %d new C# tests: red at BASE cannot "
-                     "apply (BASE with the changed tests is HEAD); the falsifier's experiment is the evidence" %
-                     (python_count, cs_count))]
+                     "apply (BASE with the changed tests is HEAD) and no batch base is open; the falsifier's "
+                     "experiment is the evidence" % (python_count, cs_count))]
     with throwaway_worktree(ctx.repo, ctx.base) as root:
         return (python_at_base(ctx, root, python_tests) if python_count else []) + \
             (cs_at_base(ctx, root, cs_tests) if cs_count else [])
+
+
+def open_batch_base(repo, base):
+    """The open batch's base (the main worktree's batch-base marker) when it is an ancestor of HEAD and not BASE
+    itself, else None: at make check-batch BASE is the batch base, and an all-test-only batch stays unjudged."""
+    stored = read_arg(workflow_root(repo), "batch-base")
+    sha = stored and git(repo, "rev-parse", "--verify", "--quiet", stored + "^{commit}", check=False).stdout.strip()
+    if not sha or sha == git(repo, "rev-parse", base).stdout.strip():
+        return None
+    return sha if git(repo, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0 else None
+
+
+def tests_at_batch_base(ctx, batch, python_tests, cs_tests):
+    """A test-only change's new tests judged as make check-batch will judge them: in a worktree at the batch base,
+    with every test file changed since then copied in; a pass there FAILs now instead of at the batch gate, where it
+    costs a fix row (M3.13, M2.31; DECISIONS.md #42). The tests judged are the ones new since BASE; the files copied
+    are those check-batch copies."""
+    wide = Ctx(ctx.repo, batch, ruff=ctx.ruff, python=ctx.python)
+    mine = {test for methods in python_tests.values() for test, _ in methods}
+    python_wide = {path: new_test_methods(wide, path) for path in python_tests}
+    python_wide = {path: [m for m in methods if m[0] in mine] for path, methods in python_wide.items()}
+    python_wide = {path: methods for path, methods in python_wide.items() if methods}
+    mine_cs = {test[0] for files in cs_tests.values() for tests in files.values() for test in tests}
+    cs_wide = {}
+    for project, files in (new_cs_tests(wide) if mine_cs else {}).items():
+        for path, tests in files.items():
+            kept = [test for test in tests if test[0] in mine_cs]
+            if kept:
+                cs_wide.setdefault(project, {})[path] = kept
+    where = "the batch base %s" % batch[:8]
+    note = info("tests-fail-at-base", "test-only change: its new tests are judged at %s, as make check-batch will "
+                "judge them" % where)
+    with throwaway_worktree(ctx.repo, batch) as root:
+        copy_to_base(wide, root, [path for path in wide.changed(lambda p: p.startswith("tools/tests/") and
+                                                                 p.endswith(".py")) if new_test_methods(wide, path)])
+        return [note] + (python_at_base(wide, root, python_wide, where) if python_wide else []) + \
+            (cs_at_base(wide, root, cs_wide, where) if cs_wide else [])
 
 
 def is_test_path(path):
