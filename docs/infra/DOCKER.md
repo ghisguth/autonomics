@@ -20,6 +20,13 @@ from the app. The app answers on `http://localhost:8080/autonomics/` (`AUTONOMIC
 stops the stack and keeps the `postgres-data` volume. To wipe the data too, run `docker compose down --volumes`
 yourself: it is not a make target on purpose.
 
+The Postgres password is fixed at the first start, in the `postgres-data` volume. A changed `POSTGRES_PASSWORD` in
+`.env` (or a fresh `.env` next to an old volume) makes the app fail with `28P01` (password authentication failed). To
+change the password and keep the data, run
+`docker compose exec postgres psql -U postgres -c "ALTER USER postgres PASSWORD 'new-value'"`, then put the same value
+in `.env` and restart. A second copy of the repository needs its own project name, or it reuses the first copy's
+volume: set `COMPOSE_PROJECT_NAME` in its `.env`.
+
 ## Mock mode
 `make compose-up MOCK=1` adds the overlay: a `mock-garmin` service, the app in `Development` and all three
 `Garmin__BaseUrls__*` pointing at it. Log in from the app with the password `mock-password` (the e-mail is

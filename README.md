@@ -31,6 +31,7 @@ The like-for-like run groups are a tall image: [runs page][runs].
 - **LAN only.** Run it on a trusted home network and never expose it to the internet.
 - **Sources:** Garmin Connect and FitIndex CSV exports (scale and tape), nothing else.
 - **Units:** metric (SI), with pace in min/km.
+- **History:** the first sync loads only the last 60 days; older days are not fetched.
 
 ## Garmin
 **Unofficial: not affiliated with or endorsed by Garmin Ltd.**
@@ -51,8 +52,8 @@ make compose-up          # builds, migrates, starts, and waits until the app is 
 ```
 
 The app answers on `http://localhost:8080/autonomics/`. To try it without a Garmin account, run
-`make compose-up MOCK=1`, which starts a local mock of the Garmin APIs. Stop it with `make compose-down`. Details,
-required values and backups: [docs/infra/DOCKER.md](docs/infra/DOCKER.md).
+`make compose-up MOCK=1`, which starts a local mock of the Garmin APIs. Stop it with `make compose-down MOCK=1`.
+Details, required values and backups: [docs/infra/DOCKER.md](docs/infra/DOCKER.md).
 
 To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) and
 [docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts) live in
