@@ -11,7 +11,7 @@ build:
     useBuildkit: true
     push: false
   artifacts:
-    - image: autonomics.example/autonomics-mock-garmin
+    - image: autonomics-mock-garmin
       context: ../
       docker:
         dockerfile: tools/Autonomics.MockGarmin/Dockerfile

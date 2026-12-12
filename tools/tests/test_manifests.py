@@ -3,6 +3,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -203,7 +204,7 @@ class LocalMockGarminTests(unittest.TestCase):
 
     def test_mock_config_prod_profile_builds_and_applies_nothing(self):
         config = self._config("skaffold-mock-garmin.yaml")
-        self.assertEqual("autonomics.example/autonomics-mock-garmin", config["build"]["artifacts"][0]["image"])
+        self.assertEqual("autonomics-mock-garmin", config["build"]["artifacts"][0]["image"])
         patches = {p["path"]: p for p in self._prod(config)["patches"]}
         for path in ("/build/artifacts", "/manifests/rawYaml"):
             self.assertEqual("replace", patches[path]["op"], path)
@@ -242,7 +243,7 @@ class LocalMockGarminTests(unittest.TestCase):
         with open(os.path.join(MANIFESTS, "autonomics", "mock-garmin-deployment-local.yaml"), encoding="utf-8") as h:
             deployment = yaml.safe_load(h)
         container = deployment["spec"]["template"]["spec"]["containers"][0]
-        self.assertEqual("autonomics.example/autonomics-mock-garmin", container["image"])
+        self.assertEqual("autonomics-mock-garmin", container["image"])
         self.assertEqual("/health", container["readinessProbe"]["httpGet"]["path"])
         self.assertEqual("/health", container["livenessProbe"]["httpGet"]["path"])
         self.assertEqual(1, deployment["spec"]["replicas"])
@@ -976,10 +977,47 @@ class BackupPullScriptTests(unittest.TestCase):
         self.assertRegex(text, r"(?m)^\.PHONY:.*\bbackup-pull\b")
 
 
+SITE_ENV = os.path.join(ROOT, "deploy", "site.env")
+SITE_EXAMPLE = os.path.join(ROOT, "deploy", "site.example.env")
+
+
+def read_site(path):
+    """The KEY=VALUE lines of a site file (comments and blank lines skipped, values taken verbatim)."""
+    values = {}
+    with open(path, encoding="utf-8") as handle:
+        for row in handle.read().splitlines():
+            if row and not row.startswith("#"):
+                key, _, value = row.partition("=")
+                values[key] = value
+    return values
+
+
+class SiteSettingsTests(unittest.TestCase):
+    """deploy/site.env is the one place that names the registry, the production hosts and the kube contexts."""
+
+    KEYS = {"AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_LOCAL_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"}
+
+    def test_site_and_example_have_the_same_keys_and_the_example_is_neutral(self):
+        site, example = read_site(SITE_ENV), read_site(SITE_EXAMPLE)
+        self.assertEqual(self.KEYS, set(site))
+        self.assertEqual(self.KEYS, set(example))
+        for values in (site, example):
+            for key, value in values.items():
+                self.assertTrue(value, key)
+                self.assertNotRegex(value, r"[\"'$ ]" if key != "AUTONOMICS_PROD_HOST_RULE" else r"[\"'$]", key)
+        for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_HOST_RULE"):
+            self.assertRegex(example[key], r"\.example\b", key)
+        self.assertEqual("production", example["AUTONOMICS_PROD_CONTEXT"])
+        self.assertEqual("rancher-desktop", example["AUTONOMICS_LOCAL_CONTEXT"])
+        self.assertNotEqual(site["AUTONOMICS_REGISTRY"], example["AUTONOMICS_REGISTRY"])
+        for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"):
+            self.assertNotEqual(site[key], example[key], key)
+
+
 class ProdModeFromContextTests(unittest.TestCase):
     """deploy.sh and e2e.sh derive production from the kube context and refuse a disagreeing second argument."""
 
-    PROD, LOCAL = "production", "rancher-desktop"
+    PROD, LOCAL, REGISTRY = "production", "rancher-desktop", "registry.test"
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -987,22 +1025,33 @@ class ProdModeFromContextTests(unittest.TestCase):
         self.bin = os.path.join(self.tmp.name, "bin")
         os.makedirs(self.bin)
         self.calls = os.path.join(self.tmp.name, "calls.log")
+        # The scripts run from a temp tree next to a fake site file: they read their contexts and registry from it.
+        scripts = os.path.join(self.tmp.name, "tree", "deploy", "scripts")
+        os.makedirs(scripts)
+        for name in ("deploy.sh", "e2e.sh", "site.sh"):
+            shutil.copy(os.path.join(ROOT, "deploy", "scripts", name), scripts)
+        with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
+                         f"AUTONOMICS_LOCAL_CONTEXT={self.LOCAL}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        self.scripts = scripts
         # Every external command only logs; skaffold then fails, so a run stops at its first build.
-        for name in ("skaffold", "kubectl", "jq", "dotnet", "mktemp"):
+        for name in ("skaffold", "kubectl", "jq", "dotnet", "mktemp", "git"):
             path = os.path.join(self.bin, name)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n')
                 if name == "skaffold":
-                    handle.write("exit 7\n")
+                    handle.write(f'echo "repo ${{SKAFFOLD_DEFAULT_REPO-unset}}" >> "{self.calls}"\nexit 7\n')
                 if name == "mktemp":
                     handle.write(f'echo "{self.tmp.name}/tmpfile"\n')
+                if name == "git":
+                    handle.write("echo 0123456789abcdef\n")
             os.chmod(path, 0o755)
 
-    def _run(self, script, *args):
+    def _run(self, script, *args, env=None):
         # The lock variables are preset so resource-lock.sh is never reached (no real lock on either cluster).
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1",
-                   AUT_LOCK_local_cluster="1")
-        result = subprocess.run(["bash", os.path.join(ROOT, "deploy", "scripts", script), *args], env=env,
+                   AUT_LOCK_local_cluster="1", **(env or {}))
+        result = subprocess.run(["bash", os.path.join(self.scripts, script), *args], env=env,
                                 capture_output=True, text=True, check=False)
         calls = []
         if os.path.exists(self.calls):
@@ -1056,6 +1105,31 @@ class ProdModeFromContextTests(unittest.TestCase):
                 result, calls = self._run(script, self.PROD, "local")
                 self.assertEqual(2, result.returncode, result.stderr)
                 self.assertIn(self.PROD, result.stderr)
+                self.assertEqual([], calls)
+
+    def test_scripts_hand_skaffold_the_site_registry(self):
+        for script in ("deploy.sh", "e2e.sh"):
+            for context in (self.PROD, self.LOCAL):
+                with self.subTest(script=script, context=context):
+                    if os.path.exists(self.calls):
+                        os.remove(self.calls)
+                    # A registry already in the environment must not win over the site file.
+                    result, calls = self._run(script, context, env={"SKAFFOLD_DEFAULT_REPO": "elsewhere.test"})
+                    self.assertEqual(7, result.returncode, result.stderr)
+                    self.assertIn(f"repo {self.REGISTRY}", calls)
+                    self.assertNotIn("repo elsewhere.test", calls)
+
+    def test_an_empty_registry_stops_every_script_before_any_call(self):
+        site = os.path.join(self.tmp.name, "tree", "deploy", "site.env")
+        with open(site, encoding="utf-8") as handle:
+            text = handle.read().replace(f"AUTONOMICS_REGISTRY={self.REGISTRY}", "AUTONOMICS_REGISTRY=")
+        with open(site, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        for script in ("deploy.sh", "e2e.sh"):
+            with self.subTest(script=script):
+                result, calls = self._run(script, self.LOCAL)
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn("AUTONOMICS_REGISTRY", result.stderr)
                 self.assertEqual([], calls)
 
 

@@ -8,7 +8,7 @@ spec:
     spec:
       containers:
         - name: dbmate
-          image: autonomics.example/autonomics-migration
+          image: autonomics-migration
           resources:
             requests:
               cpu: 10m

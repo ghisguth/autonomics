@@ -3,6 +3,10 @@
 # build (app + e2e images) -> unit and component tests -> migrations -> deploy -> rollout -> in-cluster e2e.
 # Usage: deploy/scripts/deploy.sh <kube-context> [prod]       Adapted from LetUsCook.
 set -euo pipefail
+# The registry comes from the site file: the artifact names are bare, skaffold prefixes them (docs/infra/DEPLOY.md).
+source "$(dirname "$0")/site.sh"
+SKAFFOLD_DEFAULT_REPO=$(site_value AUTONOMICS_REGISTRY)
+export SKAFFOLD_DEFAULT_REPO
 # Production mode comes from the context; an optional second argument must agree with it (checked before the lock).
 if [[ -n ${1:-} ]] && { [[ ${1} == production && -n ${2:-} && ${2} != prod ]] || [[ ${1} != production && ${2:-} == prod ]]; }; then
 	echo "refusing: kube context '${1}' and argument '${2}' disagree about production (production takes 'prod' or nothing)." >&2

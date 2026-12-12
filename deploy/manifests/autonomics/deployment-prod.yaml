@@ -34,7 +34,7 @@ spec:
                   optional: true
       containers:
         - name: autonomics
-          image: autonomics.example/autonomics
+          image: autonomics
           resources:
             requests:
               cpu: 100m

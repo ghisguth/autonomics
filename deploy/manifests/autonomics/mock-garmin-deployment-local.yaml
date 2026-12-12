@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: mock-garmin
-          image: autonomics.example/autonomics-mock-garmin
+          image: autonomics-mock-garmin
           resources:
             requests:
               cpu: 10m

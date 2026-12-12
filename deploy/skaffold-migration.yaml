@@ -9,7 +9,7 @@ build:
     useBuildkit: true
     push: false
   artifacts:
-    - image: autonomics.example/autonomics-migration
+    - image: autonomics-migration
       context: ../db
       docker:
         dockerfile: Dockerfile

@@ -9,7 +9,7 @@ build:
     useBuildkit: true
     push: false
   artifacts:
-    - image: autonomics.example/autonomics-e2e
+    - image: autonomics-e2e
       context: ../
       docker:
         dockerfile: src/Autonomics.EndToEndTests/Dockerfile
@@ -17,7 +17,7 @@ verify:
   - name: autonomics-e2e
     container:
       name: autonomics-e2e
-      image: autonomics.example/autonomics-e2e
+      image: autonomics-e2e
       env:
         # The path base is part of the URL; tests use relative paths (api/status, livez).
         - name: TEST_SERVER_URL

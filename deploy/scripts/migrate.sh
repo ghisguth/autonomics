@@ -4,6 +4,10 @@
 # The Jobs are deleted first so dbmate really re-runs (re-applying a Complete Job is a no-op); `dbmate up` is
 # idempotent, so this only ever applies pending migrations. Adapted from LetUsCook.
 set -euo pipefail
+# The registry comes from the site file: the artifact names are bare, skaffold prefixes them (docs/infra/DEPLOY.md).
+source "$(dirname "$0")/site.sh"
+SKAFFOLD_DEFAULT_REPO=$(site_value AUTONOMICS_REGISTRY)
+export SKAFFOLD_DEFAULT_REPO
 # Shared-resource queue (docs/infra/RESOURCE-LOCKS.md): production and the local cluster take one user at a time.
 [[ ${1:-} == production && -z ${AUT_LOCK_prod:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" prod run "${0##*/}" bash "$0" "$@"
 [[ ${1:-} == rancher-desktop && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
