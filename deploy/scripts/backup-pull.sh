@@ -5,6 +5,8 @@
 # The dumps are root-owned (mode 600), so they are read through a temporary postgres:17 pod with the backup folder
 # mounted read-only. A copy is verified by size, sha256 and `pg_restore --list` before it gets its final name.
 set -euo pipefail
+# A dump holds every health record, data_protection_keys and garmin_auth_state: nothing is group or world readable.
+umask 077
 
 if [ -z "${1:-}" ]; then
 	echo "usage: backup-pull.sh <kube-context> (env BACKUP_PULL_DIR BACKUP_PULL_KEEP)" >&2
@@ -103,6 +105,8 @@ for candidate in $(printf '%s\n' "${listing}" | sed -n 's/^.*-\([0-9]\{8\}-[0-9]
 done
 [ -n "${stamp}" ] || fail "no complete dump pair (${databases}) on the host"
 
+mkdir -p "${dir}"
+chmod 700 "${dir}"
 final="${dir}/${stamp}"
 if [ -d "${final}" ]; then
 	if [ -f "${final}/SHA256SUMS" ] && (cd "${final}" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1) &&
@@ -118,7 +122,6 @@ else
 fi
 
 if [ "${up_to_date}" = 0 ]; then
-	mkdir -p "${dir}"
 	partial="${final}.partial"
 	rm -rf "${partial}"
 	mkdir "${partial}"

@@ -933,6 +933,25 @@ class BackupPullScriptTests(unittest.TestCase):
         self.assertEqual(0, check.returncode)
         self.assertTrue(any("pg_restore --list" in call and ":/d:ro" in call for call in self._calls()))
 
+    def test_the_folder_and_the_dumps_are_owner_only_even_under_a_loose_umask(self):
+        old = os.umask(0o022)
+        self.addCleanup(os.umask, old)
+        os.makedirs(self.dest, mode=0o755)
+        os.chmod(self.dest, 0o755)
+        self.assertEqual(0, self._run().returncode)
+        folder = os.path.join(self.dest, "20261209-030000")
+        self.assertEqual(0o700, os.stat(self.dest).st_mode & 0o777)
+        self.assertEqual(0o700, os.stat(folder).st_mode & 0o777)
+        for name in os.listdir(folder):
+            self.assertEqual(0o600, os.stat(os.path.join(folder, name)).st_mode & 0o777, name)
+
+    def test_the_script_sets_umask_077_before_it_creates_anything(self):
+        with open(self.SCRIPT, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("\numask 077\n", text)
+        self.assertLess(text.index("\numask 077\n"), text.index("mkdir"))
+        self.assertIn('chmod 700 "${dir}"', text)
+
     def test_a_second_run_is_up_to_date_and_copies_nothing(self):
         self.assertEqual(0, self._run().returncode)
         os.remove(self.calls)

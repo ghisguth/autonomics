@@ -44,6 +44,9 @@ lock and:
 Nothing runs it automatically: no CronJob, launchd job or git hook calls it, and a test keeps it that way. The habit:
 run it after `make db-backup` and at least weekly, then glance at the `up to date` or `pulled` line.
 
+The pulled folder is a secret (every health record, `data_protection_keys`, `garmin_auth_state`): the script creates it
+owner-only (`umask 077`, folder mode 700), and it stays out of synced folders (cloud drives, shared disks).
+
 **Restore from the Mac copy.** `make db-restore FROM=<dir>/<STAMP>/<file>.dump` refuses before any pod exists when
 `DUMP` is also set, when `FROM` is not a readable file, or when the `SHA256SUMS` beside it has no entry for it. It then
 streams the file into the pod's `/backups` as `restore-from-<pid>-<name>` (`.partial`, then `mv`), checks its sha256
