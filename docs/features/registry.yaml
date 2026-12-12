@@ -36,6 +36,10 @@ milestones:
     homelab names outside one site file, the time zone is configuration, docker compose runs the stack with MockGarmin,
     credentials come from secrets, and a README, notices and PII rules for strangers exist.', status: planned, notes: '[2026-12-11
     added] User 2026-12-11: not publishing from this repo; simple changes now that bring a future public export closer'}
+- {id: M6, name: Review fixes (2026-12-12 project review), exit: 'Every row filed from the 2026-12-12 project review (data/reviews,
+    gitignored) is done, rejected, or moved to the M4 backlog', status: planned, notes: '[2026-12-12 added] User 2026-12-12:
+    ingest the external project review into a new milestone; the architect verified each item against the code and local
+    data before filing'}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
     reason and the user approves.', status: planned}
 batches:
