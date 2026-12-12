@@ -2783,7 +2783,7 @@ tasks:
   title: FIT blob insert is atomic on activity_id, and sha256 is a plain index, not unique across activities
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External code review 2026-12-10, verified but low risk (self-healing on the next sync run): ActivityFitBlobStore.AddAsync
     reads then inserts, so a concurrent blob-seed on the same activity_id throws 23505; db/blobs/migrations/20261208000000_init.sql:13
@@ -2793,6 +2793,10 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T11:20-08:00
   brief: docs/features/briefs/M4.16.md
+  doneAt: 2026-12-12T11:47-08:00
+  report: docs/features/reports/M4.16.md
+  commits: [72ec1445, d282424c, 7a6d5dfa, d0dc85c6, f50f20b4]
+  falsifierGoSha: f50f20b4
 - id: M4.17
   milestone: M4
   title: Aerobic decoupling falls back to speed when fewer than 100 records carry both power and HR
