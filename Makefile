@@ -19,6 +19,7 @@ PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres
 PG_BLOBS ?= Host=localhost;Port=$(PG_PORT);Database=autonomics-blobs;Username=postgres;Password=postgres
 DATA_LOCK = $(LOCK) $(if $(filter prod,$(TARGET)),prod,local-cluster) run $@
 SEEDER    = dotnet run --project tools/Autonomics.Seeder --
+COMPOSE   = docker compose$(if $(MOCK), -f docker-compose.yml -f docker-compose.mock.yml)
 PF_CMD    = kubectl --context=$(CTX_PROD) -n autonomics-storage port-forward svc/postgres 5441:5432
 PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to production Postgres on localhost:5441. In another terminal:"; echo "   $(PF_CMD)"; exit 1; }; }
 
@@ -30,6 +31,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
+.PHONY: compose-up compose-down compose-seed compose-proof
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
 .PHONY: garmin-secret-update-prod garmin-probe
@@ -242,6 +244,27 @@ mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mo
 
 prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441
 	@$(PF_CHECK)
+
+##@ 🐳 Docker compose (docs/infra/DOCKER.md; an alternative to k3s, production stays k3s)
+compose-up: ## Start Autonomics on plain docker at http://localhost:8080/autonomics/ (needs .env; MOCK=1 runs it against MockGarmin)
+	@test -f .env || { echo "❌ No .env: run cp .env.example .env and fill in the empty values."; exit 1; }
+	$(COMPOSE) up -d --build --wait
+	@echo "✅ http://localhost:$$(sed -n 's/^AUTONOMICS_HTTP_PORT=//p' .env | grep . || echo 8080)/autonomics/$(if $(MOCK), (MockGarmin: log in with the password mock-password))"
+
+compose-down: ## Stop the compose stack and keep its volume (the explicit wipe is in DOCKER.md; MOCK=1 stops the mock stack)
+	$(COMPOSE) down --remove-orphans
+
+compose-seed: ## Load data/ into the compose Postgres (db-seed, blob-seed, then reprocess; DRY_RUN=1 writes nothing; never MOCK=1)
+	@$(if $(MOCK),$(error compose-seed loads real data: the mock stack never holds it))test -f .env || { echo "❌ No .env: run cp .env.example .env first."; exit 1; }
+	@bash -c 'set -euo pipefail; set -a; . ./.env; set +a; \
+		main="Host=localhost;Port=$${POSTGRES_HOST_PORT:-5442};Database=autonomics;Username=postgres;Password=$$POSTGRES_PASSWORD"; \
+		blobs="Host=localhost;Port=$${POSTGRES_HOST_PORT:-5442};Database=autonomics-blobs;Username=postgres;Password=$$POSTGRES_PASSWORD"; \
+		$(SEEDER) seed --connection "$$main" $(if $(DRY_RUN),--dry-run) $(ARGS); \
+		$(SEEDER) blobs-seed --connection "$$blobs" $(if $(DRY_RUN),--dry-run) $(ARGS); \
+		$(if $(DRY_RUN),:,curl -sf -X POST "http://localhost:$${AUTONOMICS_HTTP_PORT:-8080}/autonomics/api/reprocess" -H "Content-Type: application/json" -d "{}" >/dev/null && echo "Reprocessed the projections.")'
+
+compose-proof: ## Prove the compose stack end to end in its own project (autonomics-proof): mock sync, TZ, schedule (minutes; docker, jq, curl)
+	@bash tools/compose-proof.sh
 
 ##@ ☸️ Cluster (docs/infra/DEPLOY.md; production needs the user's go-ahead)
 infra-check: ## Check the shared infrastructure LetUsCook installs on Rancher Desktop (Traefik, observability)
