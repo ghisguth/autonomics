@@ -125,7 +125,7 @@ batches:
   milestone: M2
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
-  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36]
+  tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4130,4 +4130,23 @@ tasks:
     LICENSE (the Dockerfiles), not the .NET product; dotnet/core license-information.md (Linux distributions are MIT)
     is the source. Do: reword the intro sentence to name upstream repository licences for images; add the dotnet/core
     licence URL to the two dotnet rows. Same file as M5.16: can run as a fix group with it. Touch: THIRD-PARTY-NOTICES.md.'
+  batch: B008
+- id: M6.1
+  milestone: M6
+  title: 'Restore after a disk loss works: db-restore scales the app only when it exists, a failed live restore leaves
+    it down, and the runbook migrates and deploys after'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-010 and F-031.5; verified
+    by the architect against the code. deploy/scripts/db-restore.sh:111-113 sets scaled=1 and runs scale deploy/autonomics
+    --replicas=0 with no existence check; make initialize-prod (Makefile:317) never deploys the app, so the documented
+    disk-loss order in docs/infra/BACKUP-RESTORE.md:54 (initialize-prod, then db-restore ALLOW_LIVE_RESTORE=1) fails on
+    NotFound, and cleanup() (:58-66) fails again scaling it back. cleanup() also scales the app back up after a pg_restore
+    that failed once the database was dropped (asserted on purpose by tools/tests/test_manifests.py:645, test_failed_live_exec_still_starts_the_app_again:
+    change that decision). Do: guard the scale on the deployment existing (as db-secret.sh:162 does), leave the app scaled
+    down with a clear message when the restore failed after DROP, sweep restore-from-* leftovers older than an hour in
+    the backup CronJob, and make the runbook say migrate-prod then deploy-prod after both dumps. The fake kubectl in DbRestoreTests
+    (test_manifests.py:544-556) gains a missing-deployment switch.'
   batch: B008
