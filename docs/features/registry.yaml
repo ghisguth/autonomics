@@ -3770,7 +3770,9 @@ tasks:
     stop and cool-down (SyncRunStore.GetLastStopAsync, StartsCoolDown), wire contract and syncError.ts in step, GARMIN.md.
     Read the M2.11 live-week logs first: if no refresh 5xx was seen, keep in backlog. [2026-12-12 blocked] No refresh
     5xx seen in the live week: keep in backlog or run now? If run: login outage answered 502 garmin-outage with the login
-    cool-down (recommended) or 503 without it?'
+    cool-down (recommended) or 503 without it? [2026-12-12 note] User 2026-12-12: back to the backlog, out of B008 (no
+    refresh 5xx seen in the live week). Kept blocked until a review proposes it; decision 2 recorded in the brief (502
+    garmin-outage, cool-down kept).'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
