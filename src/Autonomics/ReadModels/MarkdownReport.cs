@@ -331,7 +331,7 @@ public static class MarkdownReport
 			return;
 		}
 
-		Line(output, $"**Sessions:** {strength.Sessions.ToString(Invariant)} over {strength.SpanDays.ToString(Invariant)} days, {Number(strength.SessionsPerWeek)} per week, total tonnage {Number(strength.TotalTonnageKg)} kg");
+		Line(output, $"**Sessions:** {strength.Sessions.ToString(Invariant)} over {strength.SpanDays.ToString(Invariant)} days, {Number(strength.SessionsPerWeek)} per week, total tonnage {Number(strength.TotalTonnageKg)} kg, {Number(strength.SetsPerWeek)} sets per week, {Number(strength.WorkMinutesPerWeek)} work min per week");
 		Line(output);
 		foreach (var routine in strength.Routines)
 		{
@@ -376,7 +376,8 @@ public static class MarkdownReport
 			return Dash;
 		}
 
-		return (cell.MaxWeightKg is null ? "BW" : Number(cell.MaxWeightKg)) + (cell.Outlier ? "*" : string.Empty);
+		var times = cell.Sets is > 0 && cell.Reps is { } reps ? $" ×{Math.Round((double)reps / cell.Sets.Value, MidpointRounding.AwayFromZero).ToString("0", Invariant)}" : string.Empty;
+		return (cell.MaxWeightKg is null ? "BW" : Number(cell.MaxWeightKg)) + times + (cell.Outlier ? "*" : string.Empty);
 	}
 
 	private static void Heading(StringBuilder output, string heading)

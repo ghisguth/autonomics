@@ -86,6 +86,44 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldPrintSetsAndWorkMinutesPerWeekAndRepsPerSetInTheStrengthMatrix()
+	{
+		// Arrange
+		var strength = new StrengthResponse
+		{
+			From = From,
+			To = To,
+			Sessions = 1,
+			SpanDays = 1,
+			SetsPerWeek = 12.5m,
+			WorkMinutesPerWeek = 90m,
+			Routines =
+			[
+				new StrengthRoutineDto
+				{
+					Routine = "A",
+					Sessions = [new StrengthSessionDto { ActivityId = 1, Date = From }],
+					Exercises =
+					[
+						new StrengthExerciseDto { Exercise = "Squat", Cells = [new StrengthCellDto { ActivityId = 1, Performed = true, MaxWeightKg = 60m, Sets = 3, Reps = 25, Outlier = true }] },
+						new StrengthExerciseDto { Exercise = "Pull Up", Cells = [new StrengthCellDto { ActivityId = 1, Performed = true, Sets = 2, Reps = 10, Outlier = false }] },
+						new StrengthExerciseDto { Exercise = "Row", Cells = [new StrengthCellDto { ActivityId = 1, Performed = true, MaxWeightKg = 30m, Outlier = false }] },
+					],
+				},
+			],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("12.5 sets per week, 90 work min per week");
+		text.ShouldContain("| Squat | 60 ×8* |");
+		text.ShouldContain("| Pull Up | BW ×5 |");
+		text.ShouldContain("| Row | 30 |");
+	}
+
+	[Fact]
 	public void RenderShouldTellStrengthColumnsApartAcrossYearsAndForSessionsOnTheSameDay()
 	{
 		// Arrange

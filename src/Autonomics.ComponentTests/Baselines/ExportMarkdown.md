@@ -158,7 +158,7 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 ## Strength Training — Progression by Routine
 
-**Sessions:** 3 over 5 days, 3 per week, total tonnage 3700 kg
+**Sessions:** 3 over 5 days, 3 per week, total tonnage 3700 kg, 18 sets per week, 155 work min per week
 
 ### Full Body | A (3 sessions)
 
@@ -170,6 +170,6 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 | Exercise | 2026-12-07 | 2026-12-09 | 2026-12-11 | First third | Last third | Δ kg |
 | :-- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pull Up | BW | BW | BW | — | — | — |
-| Row \| Cable | 35 | — | — | — | — | — |
-| Squat | 20 | 20 | 60* | 20 | 20 | 0 |
+| Pull Up | BW ×5 | BW ×4 | BW ×4 | — | — | — |
+| Row \| Cable | 35 ×10 | — | — | — | — | — |
+| Squat | 20 ×10 | 20 ×10 | 60 ×10* | 20 | 20 | 0 |
