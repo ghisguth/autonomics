@@ -94,7 +94,7 @@ public sealed partial class SyncScheduleTests
 		profiles.ShouldNotContain("cronjob", Case.Insensitive, "a profile swaps a CronJob manifest; " + Together);
 	}
 
-	// passes-at-base: locks the existing prod CronJob manifest list; the M2.28 falsifier's mutations of the kustomization are its red proof
+	// passes-at-base: locks the existing prod CronJob manifest list and that nothing outside resources (patches, replacements, images) names a CronJob; the M2.28 and M2.29 falsifier mutations of the kustomization are its red proof
 	[Fact]
 	public void ProdKustomizationShouldListEachCronJobOnceAndNoOther()
 	{
@@ -104,6 +104,7 @@ public sealed partial class SyncScheduleTests
 		start.ShouldBeGreaterThanOrEqualTo(0, "deploy/kustomize/prod/kustomization.yaml needs a resources list; " + Together);
 		var block = text[(start + "\nresources:".Length)..];
 		var next = Regex.Match(block, @"^\S", RegexOptions.Multiline);
+		var outside = text[..start] + (next.Success ? block[next.Index..] : string.Empty);
 		var resources = (next.Success ? block[..next.Index] : block).Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..].Trim()).ToList();
 
 		// Act
@@ -112,6 +113,11 @@ public sealed partial class SyncScheduleTests
 		// Assert
 		List<string> expected = [.. SyncSchedule.Jobs.Select(j => $"../../manifests/autonomics/{j.CronJobName}-cronjob.yaml").Order(StringComparer.Ordinal)];
 		listed.ShouldBe(expected, "deploy/kustomize/prod/kustomization.yaml must list each CronJob exactly once and no other; " + Together);
+		outside.ShouldNotContain("cronjob", Case.Insensitive, "deploy/kustomize/prod/kustomization.yaml patches or replaces a CronJob outside resources; " + Together);
+		foreach (var job in SyncSchedule.Jobs)
+		{
+			outside.ShouldNotContain(job.CronJobName, Case.Insensitive, $"{job.CronJobName} is named outside resources in deploy/kustomize/prod/kustomization.yaml; " + Together);
+		}
 	}
 
 	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof
