@@ -22,8 +22,8 @@ list", and the POC tries both shapes where Garmin returns either.
 | `sleep_score` | `sleep` | `dailySleepDTO.sleepScores.overall.value` | |
 | `sleep_s` | `sleep` | `dailySleepDTO.sleepTimeSeconds` | |
 | `sleep_deep_percent`, `sleep_rem_percent` | `sleep` | `dailySleepDTO.sleepScores.deepPercentage.value`, `.remPercentage.value` | |
-| `sleep_stress_avg` | `sleep` | `dailySleepDTO.avgSleepStress` | |
-| `stress_avg` | `stress` | `avgStressLevel` | |
+| `sleep_stress_avg` | `sleep` | `dailySleepDTO.avgSleepStress` | a negative value (Garmin's -1/-2 "no reading") is `null` (projector Version 3) |
+| `stress_avg` | `stress` | `avgStressLevel` | rounded first; a negative value (Garmin's -1/-2 "no reading") is `null`, a real 0 stays 0 (projector Version 3) |
 | `body_battery_charged`, `body_battery_drained` | `body_battery` | `[0].charged`, `[0].drained` | |
 | `vo2_max` | `max_metrics` | `[0].generic.vo2MaxPreciseValue` or `generic.vo2MaxPreciseValue` | 1 decimal |
 | `fitness_age` | `fitnessage` | `fitnessAge` | 1 decimal |
