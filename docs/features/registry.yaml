@@ -4409,3 +4409,14 @@ tasks:
     which is undefined outside a secure context (http://<lan-ip>:8080), so Copy throws a TypeError. Do: when the clipboard
     API is missing, say ''Copying needs HTTPS or localhost; use Download Markdown'' (or a textarea fallback), and clear
     the previous outcome when a new export starts. A test with no clipboard.'
+- id: M6.20
+  milestone: M6
+  title: 'MFA dialog: the expiry countdown can fire during a successful verify and show ''expired'' next to ''Connected'''
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.2; verified by the
+    architect against the code. GarminLoginOverlay.tsx:35-46 keeps counting down while verifyGarminMfa is pending; when
+    the timer sets the expired error and the verify then succeeds, accept() (:51-55) switches to connected without clearing
+    the error. Do: no expiry while a verify is pending, and clear the error on success. A fake-timer test.'
