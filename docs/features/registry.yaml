@@ -4237,6 +4237,7 @@ tasks:
   batch: B008
   startedAt: 2026-12-12T13:36-08:00
   brief: docs/features/briefs/M6.2.md
+  rejections: {work: 1}
 - id: M6.3
   milestone: M6
   title: 'Cross-site requests cannot write: non-GET /api routes refuse a foreign Origin, and sync and reprocess require
