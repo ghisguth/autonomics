@@ -3558,6 +3558,7 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T16:35-08:00
   brief: docs/features/briefs/M2.24.md
+  rejections: {tests: 1}
 - id: M2.25
   milestone: M2
   title: 'Garmin: an HTML 5xx without cf-mitigated is reported as Blocked; name it an outage (keep the stop and cool-down)'
