@@ -4458,3 +4458,16 @@ tasks:
     no training. Do: a compact strip above Weekly rollups for the latest complete week (and week to date) against the
     prior week and the 4-week mean: total load, run km, strength sessions, HRV, sleep, weight; plot total load on the
     weekly training chart. Uses the existing weekly rollups.'
+- id: M6.24
+  milestone: M6
+  title: A database error answers 500 instead of 503, and a failed write right after a Garmin login loses the new tokens
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-015; verified by the architect
+    against the code. Controllers answer 503 only when the store is null at startup; a Postgres restart while running
+    surfaces as 500 (API.md documents 503). GarminSessionService.cs:233-235 writes the new tokens after SSO/MFA with no
+    fallback, unlike RefreshAsync (:303-307, TrySaveAsync and _pending), so a write failure after a successful MFA forces
+    a second login. Do: map DbException/NpgsqlException to a 503 problem (not on cancellation), and keep login tokens
+    pending on a failed write like the refresh path.'
