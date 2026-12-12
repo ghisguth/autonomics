@@ -137,7 +137,7 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
    `.venv/bin/python tools/check.py stamp --task <ID>`. On NO-GO (wrong behaviour, missing proof, or a Done-when item
    not met): fix with new commits, record it with `.venv/bin/python tools/arg.py reject <ID> --class <work|tests>`,
    back to step 4, then resume the falsifier. Observations never trigger a commit. Three `work` NO-GOs: stop and
-   report.
+   report. A `BLOCKED <ID> permission: …` answer is no round and no rejection: stop and hand that line back as is.
 
 ## 7. Task gate (`caps.lanes` 1; in lane mode the orchestrator runs it on main after `make land`)
 `make check-task >"$R/check-task.log" 2>&1` (for a fix group, once after the last item). It must be GREEN, with zero

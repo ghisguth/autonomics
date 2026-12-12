@@ -28,7 +28,17 @@
       "Bash(git commit -m *)",
       "Bash(git worktree add /tmp/autonomics/*)",
       "Bash(git worktree remove *)",
-      "Bash(git rev-parse*)"
+      "Bash(git rev-parse*)",
+      "Edit(//tmp/autonomics/*/worktrees/falsify-*/**)",
+      "Edit(//private/tmp/autonomics/*/worktrees/falsify-*/**)",
+      "Bash(git -C /tmp/autonomics/*/worktrees/falsify-* restore *)",
+      "Bash(git -C /tmp/autonomics/*/worktrees/falsify-* status*)",
+      "Bash(git -C /tmp/autonomics/*/worktrees/falsify-* diff*)",
+      "Bash(git -C /tmp/autonomics/*/worktrees/falsify-* checkout --detach *)",
+      "Bash(git -C /private/tmp/autonomics/*/worktrees/falsify-* restore *)",
+      "Bash(git -C /private/tmp/autonomics/*/worktrees/falsify-* status*)",
+      "Bash(git -C /private/tmp/autonomics/*/worktrees/falsify-* diff*)",
+      "Bash(git -C /private/tmp/autonomics/*/worktrees/falsify-* checkout --detach *)"
     ],
     "deny": [
       "Bash(git push*)",

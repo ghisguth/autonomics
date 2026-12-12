@@ -76,7 +76,9 @@ subagent a complete input, check what it hands back, and report the truth. The r
 2. **Implement**: spawn one subagent running `arg-implement` with `<repo>` (`git rev-parse --show-toplevel`), the task
    id (for a group, the ids in order) and the batch id. Wait for the result (on async harnesses, end the turn until the
    reply arrives); do not start anything else meanwhile. Its hand-back is at most 10 lines; the details are in
-   `docs/features/reports/<ID>.md` and `docs/features/runs/<ID>/`.
+   `docs/features/reports/<ID>.md` and `docs/features/runs/<ID>/`. A `BLOCKED <ID> permission: <command>` hand-back:
+   `tools/arg.py block <ID> --why 'falsifier denied: <command>'` and ask the user; once allowed, unblock and resume
+   the implementer, which resumes the same falsifier.
 3. **Check what came back**: at most 3 short commands per task or group, and never re-check the brief's own claims:
    1. `git status --porcelain` is empty and `git log --oneline <task start>..` shows the work commits and the
       `task(<ID>): done` commit.

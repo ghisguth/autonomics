@@ -27,6 +27,12 @@ of `<repo>`, the first `worktree ` line of `git -C <tree> worktree list --porcel
 a lane names the lane).
 Build and test there only from the physical path (`cd "$(realpath /tmp/autonomics)/<checkout>/worktrees/falsify-<ID>"`,
 `/private/tmp/...` on macOS): under the `/tmp` link `dotnet build` loses the `.editorconfig` sections (CS1591).
+A mutation is an Edit of a file in that worktree; with `W` its physical path, the only git commands you run there are
+`git -C W restore <file>` (undo the mutation), `git -C W status --porcelain` (empty before you write the round),
+`git -C W diff` and `git -C W checkout --detach <sha>`: the permission rules allow exactly these
+(`.claude/settings.json`, DECISIONS 38). No scripts that rewrite files, no `git checkout -- <file>`. If the harness
+still denies an edit or one of these commands there, append no round: answer
+`BLOCKED <ID> permission: <the denied command>` and stop.
 
 ## 2. CODE pass (T2): is the code right and clean?
 `make check` already passed; do not redo what it checks. Look for what it cannot see:
