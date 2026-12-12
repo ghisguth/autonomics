@@ -4040,11 +4040,15 @@ tasks:
   title: 'check-batch RED: the two M2.28 lock tests pass at the batch base (test-only at check-task, judged at check-batch)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   batch: B007
   startedAt: 2026-12-12T09:59-08:00
   brief: docs/features/briefs/M2.31.md
+  doneAt: 2026-12-12T10:30-08:00
+  report: docs/features/reports/M2.31.md
+  commits: [61620a4c]
+  falsifierGoSha: 61620a4c
 - id: M4.36
   milestone: M4
   title: 'POC parity: the per-activity reason goes stale once GET /api/activities exists'
