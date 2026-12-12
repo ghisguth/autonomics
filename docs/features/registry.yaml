@@ -3434,7 +3434,7 @@ tasks:
     zips'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: External review 2026-12-11, checked by the architect. M0.17 kept altitude, ascent and descent in the scrubbed
     sample FIT files with a note to revisit if the repo may go public. An elevation trace can locate a route even without
@@ -3443,6 +3443,10 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T16:03-08:00
   brief: docs/features/briefs/M5.8.md
+  doneAt: 2026-12-11T16:28-08:00
+  report: docs/features/reports/M5.8.md
+  commits: [e9f47484, 78f49b23, e6e8bd9b, '89507541']
+  falsifierGoSha: '89507541'
 - id: M3.23
   milestone: M3
   title: 'Workflow docs drift: README roles and the retired B002 pilot block, visual-testing empty scenarios, DECISIONS
