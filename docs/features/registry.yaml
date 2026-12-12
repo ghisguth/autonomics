@@ -4598,3 +4598,16 @@ tasks:
     ''No readings yet'' without mentioning the header''s upload control. Do: an empty-state card on the Dashboard when
     there is no wellness data (connect Garmin, the first sync loads 60 days, optional FitIndex upload) with the same actions
     as the header; Body''s empty state names the upload button. Pairs with M5.17 (the banner wording).'
+- id: M5.24
+  milestone: M5
+  title: 'Garmin history backfill: a one-off sync with an explicit start date, for installs without the POC archive'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-025; verified by the architect
+    against the code. The first sync loads at most 60 days (GARMIN.md section 4); every route to older history reads the
+    owner''s private POC archive layout ($POC_DIR), so a stranger never gets more than two months, and the owner could
+    not rebuild history older than the backups without that folder. Do: POST /api/sync/garmin (or a make target) with
+    an explicit from date that walks daily endpoints and activity pages backwards with the existing pacing and cool-downs,
+    writing raw rows like a sync. Backlog: Garmin request volume and rate limits need care; the owner has the archive.'
