@@ -17,7 +17,7 @@ export const status: StatusResponse = {
 /** `GET /api/auth/garmin/status`: a connected session. */
 export const garminAuth: GarminAuthStatusResponse = { status: "connected", updatedAt: minutesBeforeNow(60 * 20), lastError: null };
 
-/** `GET /api/sync/runs?limit=1`: one finished scheduled run a few minutes old. */
+/** `GET /api/sync/runs?limit=1` and `?limit=5`: one finished scheduled run a few minutes old. */
 export const syncRuns: SyncRunDto[] = [
 	{
 		id: 41,
@@ -37,7 +37,7 @@ export const syncRuns: SyncRunDto[] = [
 	},
 ];
 
-/** `GET /api/sync/runs?limit=1` in the `sync-failed` scenario: a run that Garmin blocked, with its failed endpoints and the pause that is still running. */
+/** `GET /api/sync/runs?limit=1` and `?limit=5` in the `sync-failed` scenario: a run that Garmin blocked, with its failed endpoints and the pause that is still running. */
 export const syncRunsFailed: SyncRunDto[] = [
 	{
 		id: 42,

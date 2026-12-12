@@ -197,6 +197,8 @@ describe("scenarios", () => {
 		expect(failed.failedEndpoints).toHaveLength(3);
 		expect(new Date(failed.coolDownUntil).getTime()).toBeGreaterThan(frozenDate.getTime());
 		expect((ask("sync/runs?limit=1").body as { status: string }[])[0].status).toBe("succeeded");
+		expect(ask("sync/runs?limit=5", "sync-failed").body).toEqual(ask("sync/runs?limit=1", "sync-failed").body);
+		expect(ask("sync/runs?limit=5").body).toEqual(ask("sync/runs?limit=1").body);
 	});
 
 	it("empty answers every range endpoint with its empty shape", () => {
@@ -252,7 +254,7 @@ describe("answerApi", () => {
 
 	it("refuses a known path with another query", () => {
 		expect(unknown("GET", "http://autonomics.visual/autonomics/api/throttle/history?from=2020-01-01&to=2020-01-02")).toThrow("throttle/history?from=2020-01-01");
-		expect(unknown("GET", "http://autonomics.visual/autonomics/api/sync/runs?limit=5")).toThrow(UnmappedRequestError);
+		expect(unknown("GET", "http://autonomics.visual/autonomics/api/sync/runs?limit=2")).toThrow(UnmappedRequestError);
 	});
 
 	it("refuses another method and a path outside the API", () => {

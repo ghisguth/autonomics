@@ -54,6 +54,8 @@ export const routes: readonly FixtureRoute[] = [
 	get("status", {}, "StatusResponse", () => status),
 	get("auth/garmin/status", {}, "GarminAuthStatusResponse", (scenario) => (scenario === "garmin-expired" ? garminAuthExpired : garminAuth)),
 	get("sync/runs", { limit: 1 }, "SyncRunDto[]", (scenario) => (scenario === "sync-failed" ? syncRunsFailed : syncRuns)),
+	// The status bar reads five runs to find the one behind a cool-down skip; the same runs answer, as no scenario holds a skip.
+	get("sync/runs", { limit: 5 }, "SyncRunDto[]", (scenario) => (scenario === "sync-failed" ? syncRunsFailed : syncRuns)),
 	get("settings", {}, "SettingsDto", () => settings),
 	get("settings/hr-zones", {}, "HrZoneProfileDto[]", () => hrZoneProfiles),
 	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "red-day" ? throttleRedToday : throttleToday)),
