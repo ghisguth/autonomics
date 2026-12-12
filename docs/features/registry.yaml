@@ -4311,7 +4311,7 @@ tasks:
     on the next scheduled run
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-030; verified by the architect
     against the code. docs/architecture/ARCHITECTURE.md:61 says an expired-auth sync answers 202 {status: skipped_auth_expired}
@@ -4320,6 +4320,8 @@ tasks:
     arrive in M3 (M4.8 backlog). docs/architecture/API.md:35 says there is no next scheduled run, six lines after documenting
     nextScheduledSyncAt. Touch: docs/architecture/ARCHITECTURE.md, docs/architecture/API.md.'
   batch: B008
+  startedAt: 2026-12-12T14:06-08:00
+  brief: docs/features/briefs/M6.6.md
 - id: M5.19
   milestone: M5
   title: 'Compose first run: the Postgres password is fixed at the first start, a second copy needs its own project name,
