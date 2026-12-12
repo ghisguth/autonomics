@@ -74,16 +74,7 @@ repo root, the way the scripts read `deploy/site.env` (`docs/infra/DEPLOY.md`, "
 file):
 
 ```bash
-. deploy/scripts/site.sh
-AUTONOMICS_PROD_CONTEXT=$(site_value AUTONOMICS_PROD_CONTEXT)
-```
-
-From the repo root, read the context from `deploy/site.env` the way the scripts do (`docs/infra/DEPLOY.md`, "Site
-settings"; never `source` the file):
-
-```bash
-. deploy/scripts/site.sh
-AUTONOMICS_PROD_CONTEXT=$(site_value AUTONOMICS_PROD_CONTEXT)
+AUTONOMICS_PROD_CONTEXT=$(bash -c '. deploy/scripts/site.sh && site_value AUTONOMICS_PROD_CONTEXT')
 ```
 
 ```bash
