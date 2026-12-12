@@ -211,3 +211,17 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     second file. Accepted gap: an identifier drawn into the pixels is caught only by the falsifier's eyes. Now
     impossible: an image lands with no reviewer having opened it, or with an e-mail, home path or redact match in its
     name or metadata, or as a JPEG whose Exif can carry a place.
+
+## Three B007 process rows (2026-12-12, arg-process)
+38. **The falsifier may edit and restore in its own worktree, by four named git commands** (M3.28, 2026-12-12).
+    M2.25's rounds 1 and 2 were NO-GO with no defect found: the permission system denied the mutation step in
+    `worktrees/falsify-M2.25` (`git checkout -- *` is denied, and Edit outside the project dir needs a prompt a
+    subagent cannot answer); round 3 ran the nine mutations, and the task took 1.9 h against 0.2-0.5 h. Now
+    `.claude/settings.json` allows Edit under `/tmp/autonomics/*/worktrees/falsify-*/` and, there only,
+    `git -C <worktree> restore`, `status`, `diff` and `checkout --detach` (the `/tmp` and `/private/tmp` spellings).
+    The deny rules are prefix matches (`Bash(git push*)`, `Bash(git reset --hard*)`, …) and do not match the
+    `git -C <path> …` form, so the allow list is the whole limit: no broader `git -C` rule (the user's correction).
+    arg-falsify names exactly these commands; when the harness still denies one, the falsifier appends no round and
+    answers `BLOCKED <ID> permission: <command>`, the implementer hands it back, the orchestrator blocks the task and
+    asks the user. Antigravity and Oh My Pi keep no permission file here. Accepted gap: proved only by the next
+    falsifier run. Now impossible: a falsifier round spent NO-GO because its own mutation step was denied.
