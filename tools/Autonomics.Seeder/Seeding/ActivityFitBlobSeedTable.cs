@@ -19,7 +19,7 @@ namespace Autonomics.Seeder.Seeding;
 /// sha256 (the same hash <c>garmin_activity_raw.fit_sha256</c> holds), tagged <c>source = 'archive'</c>. A row is rewritten only when its bytes differ or it is a
 /// <c>mock</c> row (retagged even when the bytes are equal); a <c>sync</c> row is never touched and counts as kept when the bytes differ. Then <c>created_at</c> moves to this run's instant: it
 /// records when the current bytes were stored. A zip whose
-/// file left the archive keeps its row. Bytes are stored without opening the zip.
+/// file left the archive keeps its row. Bytes are stored without opening the zip; two zips with identical bytes are both loaded (the hash is no key).
 /// </summary>
 internal sealed class ActivityFitBlobSeedTable : ISeedTable
 {
@@ -75,25 +75,11 @@ internal sealed class ActivityFitBlobSeedTable : ISeedTable
 
 		await using var writer = await connection.BeginBinaryImportAsync($"COPY {Stage} (activity_id, sha256, zip_bytes) FROM STDIN (FORMAT BINARY)", cancellationToken).ConfigureAwait(false);
 		writer.Timeout = TimeSpan.FromMinutes(10);
-		var seen = new Dictionary<string, string>(StringComparer.Ordinal);
 		foreach (var (path, id) in zips)
 		{
 			// One file at a time: the archive is over 100 MB, a single zip about 1 MB.
 			var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
 			var sha = Sha256Hex.Of(bytes);
-			if (seen.TryGetValue(sha, out var first))
-			{
-				offenders.Add(path);
-				if (!offenders.Contains(first))
-				{
-					offenders.Add(first);
-				}
-			}
-			else
-			{
-				seen.Add(sha, path);
-			}
-
 			await writer.StartRowAsync(cancellationToken).ConfigureAwait(false);
 			await writer.WriteAsync(id, NpgsqlDbType.Bigint, cancellationToken).ConfigureAwait(false);
 			await writer.WriteAsync(sha, NpgsqlDbType.Text, cancellationToken).ConfigureAwait(false);
@@ -113,6 +99,6 @@ internal sealed class ActivityFitBlobSeedTable : ISeedTable
 		}
 
 		var paths = offenders.Select(layout.Display).Order(StringComparer.Ordinal);
-		throw new ArchiveInvalidException($"{Format.Count(offenders.Count)} zip(s) cannot be loaded (a name other than <id>.zip, no bytes, or the same bytes as another zip): {string.Join("; ", paths)}.");
+		throw new ArchiveInvalidException($"{Format.Count(offenders.Count)} zip(s) cannot be loaded (a name other than <id>.zip or no bytes): {string.Join("; ", paths)}.");
 	}
 }

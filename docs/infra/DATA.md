@@ -114,9 +114,9 @@ database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha2
 a row whose bytes or `source` differ is rewritten and tagged `archive`, so an equal-bytes `mock` blob is retagged; run
 `make db-sync` and `make blob-sync` before re-seeding an environment that synced new activities, so `data/` holds
 them); a second run prints Inserted 0, Updated 0 and leaves `created_at` alone. A zip whose bytes changed is updated
-and its `created_at` moves to that run. A name other than `<id>.zip`, an empty zip or two zips with identical bytes
-refuse the run (exit 1, nothing written, the paths listed). A zip without its `<id>_meta.json` is loaded and reported
-in one INFO line.
+and its `created_at` moves to that run. A name other than `<id>.zip` or an empty zip refuses the run (exit 1, nothing
+written, the paths listed); two zips with identical bytes are both loaded. A zip without its `<id>_meta.json` is loaded
+and reported in one INFO line.
 
 `make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,

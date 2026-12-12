@@ -66,7 +66,7 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `activity_id` | `bigint` | PK |
-| `sha256` | `text` | of `zip_bytes`; matches `garmin_activity_raw.fit_sha256` |
+| `sha256` | `text` | of `zip_bytes`; matches `garmin_activity_raw.fit_sha256`; plain index, two activities may share bytes |
 | `zip_bytes` | `bytea` | the ORIGINAL download (a zip holding the `.fit`) |
 | `created_at` | `timestamptz` | |
 | `source` | `text` | `archive` (default: seeded from files), `sync` or `mock` (§1); `blob-sync` skips `mock`, `blob-seed` retags a row `archive` |

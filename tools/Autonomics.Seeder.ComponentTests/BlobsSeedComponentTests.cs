@@ -110,6 +110,25 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 	}
 
 	[Fact]
+	public async Task BlobsSeedShouldLoadTwoZipsWithIdenticalBytesAsync()
+	{
+		// Arrange
+		_archive.WithValidContent();
+		AddZip(41, "first");
+		_archive.WriteBytes("garmin/activities/8.zip", _archive.ReadBytes("garmin/activities/41.zip"));
+		var connection = await postgres.CreateBlobDatabaseAsync();
+
+		// Act
+		var run = await RunAsync(connection);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		var rows = await QueryAsync(connection, "select activity_id, sha256 from activity_fit_blobs order by activity_id");
+		rows.Select(r => (long)r[0]!).ShouldBe([8, 41, 42]);
+		rows.Where(r => (long)r[0]! is 8 or 41).Select(r => (string)r[1]!).Distinct().Count().ShouldBe(1);
+	}
+
+	[Fact]
 	public async Task BlobsSeedShouldRefuseAnInvalidArchiveWithNothingWrittenAsync()
 	{
 		// Arrange
@@ -117,7 +136,6 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		AddZip(41, "first");
 		_archive.WriteBytes("garmin/activities/abc.zip", [0x50, 0x4B, 1]);
 		_archive.WriteBytes("garmin/activities/7.zip", []);
-		_archive.WriteBytes("garmin/activities/8.zip", _archive.ReadBytes("garmin/activities/41.zip"));
 		var connection = await postgres.CreateBlobDatabaseAsync();
 
 		// Act
@@ -127,8 +145,7 @@ public sealed class BlobsSeedComponentTests(PostgresFixture postgres) : IDisposa
 		run.ExitCode.ShouldBe(1, run.Output);
 		run.Output.ShouldContain("garmin/activities/abc.zip");
 		run.Output.ShouldContain("garmin/activities/7.zip");
-		run.Output.ShouldContain("garmin/activities/8.zip");
-		run.Output.ShouldContain("garmin/activities/41.zip");
+		run.Output.ShouldNotContain("garmin/activities/41.zip");
 		run.Output.ShouldContain("Nothing was written.");
 		(await QueryAsync(connection, "select count(*) from activity_fit_blobs"))[0][0].ShouldBe(0L);
 	}
