@@ -35,12 +35,12 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
 - Start the task with `make start-task ID=<ID>` in `<repo>` (the orchestrator may have run it and passed you `LANE=`
   and `R=`). It refuses a dirty tree (stop: someone else's work is in the tree; workflow files under `docs/features/`
   do not count), checks that the brief is committed and lint-clean (saved with `tools/arg.py save-brief`) and the
-  dependencies, marks the task in-progress and commits the registry. At `caps.lanes` 1 it records the new HEAD as BASE, clears the previous task's markers and prints the run
-  dir as its `R=` line (`docs/features/runs/<ID>`). At `caps.lanes` 2 or 3 it makes the lane worktree
-  `/tmp/autonomics/<checkout>/lanes/<ID>` on branch `lane/<ID>` with its own BASE and prints `LANE=` and `R=`
-  (absolute). Use them as `$LANE` and `$R`; a `LANE=` line, given or printed, puts you in **lane mode** (section 0a).
-  `LANE=` is the physical path (`/private/tmp/...` on macOS): `cd` to it exactly as printed, never to `/tmp/...`,
-  or `dotnet build` loses the `.editorconfig` sections and fails on CS1591.
+  dependencies, marks the task in-progress and commits the registry. At `caps.lanes` 1 it records the new HEAD as
+  BASE, clears the previous task's markers and prints the run dir as its `R=` line (`docs/features/runs/<ID>`). At
+  `caps.lanes` 2 or 3 it makes the lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` on branch `lane/<ID>` with
+  its own BASE and prints `LANE=` and `R=` (absolute). Use them as `$LANE` and `$R`; a `LANE=` line, given or printed,
+  puts you in **lane mode** (section 0a). `LANE=` is the physical path (`/private/tmp/...` on macOS): `cd` to it
+  exactly as printed, never to `/tmp/...`, or `dotnet build` loses the `.editorconfig` sections and fails on CS1591.
 - `.venv/bin/python` must exist (`make bootstrap` otherwise). Never run bare `python3` for the tools.
 - `<repo>` is the main worktree (the first `worktree ` line of `git worktree list --porcelain`); `<tree>` is where the
   code is written: `$LANE` in lane mode, else `<repo>`. `<checkout>` is `basename <repo>`. Scratch worktrees are
