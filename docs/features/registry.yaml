@@ -3698,3 +3698,15 @@ tasks:
     effect; deleting only its return cleanup keeps every RunGroupView test green. Do: a vitest case in the RunGroupView
     tests that opens then closes (or unmounts) the panel and asserts a later Escape / outside pointerdown does nothing
     (or spies removeEventListener), red with the cleanup deleted. Test only, no production change.'
+- id: M3.28
+  milestone: M3
+  title: 'Falsifier mutation step denied by the permission system: two empty NO-GO rounds on M2.25 before a real experiment'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B005 review. docs/features/runs/M2.25/falsifier.md Round 1 (36f4d373) and Round 2 (f9d8065e): the permission
+    system denied Edit/git restore in /private/tmp/autonomics/Autonomics/worktrees/falsify-M2.25, so CODE stayed NO-GO
+    (class tests) with no defect found; Round 3 ran the nine mutations. M2.25 wall clock 1.9 h against 0.2-0.5 h for every
+    other task. For /arg-process (user decides the permission rules): let the falsifier edit and restore files inside
+    its own worktrees/falsify-<ID>, or name the fallback when it cannot.'
