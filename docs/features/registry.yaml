@@ -2761,7 +2761,7 @@ tasks:
   title: FIT blob insert is atomic on activity_id, and sha256 is a plain index, not unique across activities
   tier: T2
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'External code review 2026-12-10, verified but low risk (self-healing on the next sync run): ActivityFitBlobStore.AddAsync
     reads then inserts, so a concurrent blob-seed on the same activity_id throws 23505; db/blobs/migrations/20261208000000_init.sql:13
