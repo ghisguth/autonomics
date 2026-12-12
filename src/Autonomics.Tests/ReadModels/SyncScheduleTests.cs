@@ -94,6 +94,7 @@ public sealed partial class SyncScheduleTests
 		profiles.ShouldNotContain("cronjob", Case.Insensitive, "a profile swaps a CronJob manifest; " + Together);
 	}
 
+	// passes-at-base: locks the existing prod CronJob manifest list; the M2.28 falsifier's mutations of the kustomization are its red proof
 	[Fact]
 	public void ProdKustomizationShouldListEachCronJobOnceAndNoOther()
 	{
@@ -113,6 +114,7 @@ public sealed partial class SyncScheduleTests
 		listed.ShouldBe(expected, "deploy/kustomize/prod/kustomization.yaml must list each CronJob exactly once and no other; " + Together);
 	}
 
+	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof
 	[Fact]
 	public void SkaffoldProdProfileShouldHoldOnlyTheKustomizeSwapPatches()
 	{
