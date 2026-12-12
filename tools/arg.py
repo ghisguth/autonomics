@@ -25,7 +25,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   start ID[,ID] [--force REASON]   make start-task: checks (brief committed), in-progress, commit registry, BASE and
                               markers; --force (the user's word): start in a lane despite a Scope clash with a unit
                               in progress (the reason is printed, noted on the task and in lanes.log)
-  end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, done, commit
+  end ID[,ID]                 make end-task: markers, stamp, report, workflow-file lint, scratch worktrees no task
+                              needs removed (refused if one stays), done, commit
   land ID[,ID]                make land (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND,
                               fast-forward main and hold the landing until end-task
   relane ID[,ID] --why TEXT   a refused, unlanded in-progress unit gets a fresh lane at main's HEAD; the old branch
@@ -1427,6 +1428,53 @@ def remove_lane(repo, unit):
     check.git(repo, "worktree", "prune", check=False)
 
 
+SCRATCH_PREFIXES = ("falsify-", "undo-")  # per-task scratch worktrees under /tmp/autonomics/<checkout>/worktrees
+SCRATCH_KEPT = ("in-progress", "blocked")  # a task in one of these may still use its scratch worktree
+
+
+def scratch_owner(reg, name):
+    """The task id a scratch worktree name belongs to (falsify-<ID>, undo-<ID>, <ID>-<suffix>, a group's first id), or
+    None when no registry task matches."""
+    rest = name.split("-", 1)[1].split(",")[0]
+    ids = [t["id"] for t in reg["tasks"] if rest == t["id"] or rest.startswith(t["id"] + "-")]
+    return max(ids, key=len) if ids else None
+
+
+def scratch_worktrees(repo):
+    """Paths of the falsify-*/undo-* worktrees of this checkout: those git lists and any folder of that name left on
+    disk (lanes and other worktrees left out)."""
+    root = os.path.realpath(os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "worktrees"))
+    listed = check.git(repo, "worktree", "list", "--porcelain").stdout.splitlines()
+    paths = [os.path.realpath(line[len("worktree "):]) for line in listed if line.startswith("worktree ")]
+    paths += [os.path.join(root, n) for n in (os.listdir(root) if os.path.isdir(root) else [])]
+    return sorted({p for p in paths if os.path.dirname(p) == root and os.path.basename(p).startswith(SCRATCH_PREFIXES)})
+
+
+def stale_scratch(repo, reg, ending):
+    """The scratch worktrees no task still needs: the ending unit's, and those of a task neither in progress nor
+    blocked (or of no task at all)."""
+    status = {t["id"]: t.get("status") for t in reg["tasks"]}
+    stale = []
+    for path in scratch_worktrees(repo):
+        owner = scratch_owner(reg, os.path.basename(path))
+        if owner in ending or status.get(owner) not in SCRATCH_KEPT:
+            stale.append(path)
+    return stale
+
+
+def sweep_scratch(repo, reg, ending):
+    """Remove the stale scratch worktrees (make end-task); refuse when one survives, so no end leaves one behind."""
+    for path in stale_scratch(repo, reg, ending):
+        check.git(repo, "worktree", "remove", "--force", "--force", path, check=False)
+        shutil.rmtree(path, ignore_errors=True)
+        sys.stdout.write("removed scratch worktree %s\n" % path)
+    check.git(repo, "worktree", "prune", check=False)
+    left = stale_scratch(repo, reg, ending)
+    if left:
+        raise RefusedError("scratch worktrees could not be removed (git worktree remove --force --force <path>):\n"
+                           "  - %s" % "\n  - ".join(left))
+
+
 def landing_unit(repo):
     """The unit named by <main arg>/landing (it landed and holds main until its end-task), or None."""
     held = check.read_arg(repo, "landing")
@@ -1835,6 +1883,7 @@ def cmd_end(repo, args):
     refuse_findings("the report check failed", check.check_report(repo, ids))
     files = workflow_files(repo, ids)
     refuse_findings("the workflow files break a rule", lint_workflow_files(repo, files + [brief_path(i) for i in ids]))
+    sweep_scratch(repo, reg, ids)
     base = check.read_arg(repo, "base") or check.root_commit(repo)
     stamp, done = check.read_arg(repo, "falsifier-go"), now()
     for task in tasks:

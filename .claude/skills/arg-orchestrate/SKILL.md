@@ -141,9 +141,8 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
      Two red rounds: `tools/arg.py fail <ID> --why '…'` (frees the landing, keeps `lane/<ID>`).
    - green: in `docs/features/reports/<ID>.md` refresh `Commit(s): … (HEAD <main sha>)` (the landed commits:
      `git log --oneline "$(cat "$(git rev-parse --git-path arg)/base")"..HEAD`) and `make check-task: GREEN (…)` from
-     the log; `make end-task ID=<ID>` (removes the lane and its branch, frees the landing);
-     `git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify-<ID>` (ignore "not a working tree");
-     run section 1 step 3's checks; fill the free lane (step 1) and land the next in the queue.
+     the log; `make end-task ID=<ID>` (removes the lane and its branch, the unit's scratch worktrees, frees the
+     landing); run section 1 step 3's checks; fill the free lane (step 1) and land the next in the queue.
 4. Never two `make land`, `make check-task` or `make end-task` at once: main lands, gates and ends one unit at a time.
 
 ## 3. End of batch

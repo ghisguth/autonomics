@@ -156,10 +156,9 @@ report is a draft with the lane's pre-land commits, the Red/Green/Done-when outp
 line `READY-TO-LAND <ID> <lane HEAD sha>` (`<ID>` as given to `make start-task`) with at most 9 more lines. At
 `caps.lanes` 1: `make end-task ID=<ID>`: it checks `check-task.pass` = HEAD, the stamp, one recorded rejection per NO-GO
 round, the report (HEAD's sha, the quotes) and the Markdown/personal-data rules on the workflow files, then marks
-the task done and commits the report, the run dir and the registry as `task(<ID>): done`. Then remove the
-falsifier's worktree so the next task starts clean:
-`git worktree remove --force /tmp/autonomics/<checkout>/worktrees/falsify-<ID>` (ignore "not a working tree"). Hand
-back to the parent at most 10 lines: commits, gate status, report path.
+the task done and commits the report, the run dir and the registry as `task(<ID>): done`; it also removes the
+unit's `falsify-<ID>`/`undo-<ID>` worktrees and any left by a task no longer in progress or blocked. Hand back to the
+parent at most 10 lines: commits, gate status, report path.
 
 ```markdown
 # <ID>: <title> — GO

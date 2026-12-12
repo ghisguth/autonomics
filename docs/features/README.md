@@ -77,6 +77,8 @@ lowering it below the units in progress is refused. Above `1`:
 - `make end-task` refuses a task whose `falsifier.md` has more NO-GO rounds (a round with a CODE and a TASK NO-GO
   counts once; a `NEW ROUND` is none) than recorded rejections: `tools/arg.py reject <ID> --class work|tests`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
+  `make end-task` removes the ending unit's, and any whose task is neither in progress nor blocked, and refuses
+  before its commit when one stays (decision 43).
 
 The B002 pilot rule is retired (decision 29).
 

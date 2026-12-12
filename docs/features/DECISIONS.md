@@ -292,3 +292,16 @@ a new root file; a C# test that does not compile at the batch base counts as fai
     base, no compile there). Rule retired: the "a test-only change is not judged" exception in `arg-implement` and
     `python-tools`. Now impossible: a test-only task whose new test passes at the batch base reaches
     `make check-batch` without a waiver.
+43. **`make end-task` removes the scratch worktrees no task needs** (2026-12-12). Removing a task's
+    `worktrees/falsify-<ID>` was a prose step in `arg-implement` and `arg-orchestrate`; nothing ran or checked it, so
+    every skipped step left one: 19 for done tasks on 2026-12-12 (M0.25 to M4.9), removed by hand with this change.
+    Now `cmd_end`, after its refusals and before its commit, removes the ending unit's `falsify-*`/`undo-*` worktrees
+    and those of any task neither in progress nor blocked (or of no task; `<ID>-r2` and a group's first id map to
+    their task), looking at both `git worktree list` and the folders left on disk, then refuses if one stays. A
+    task in progress or blocked keeps its scratch, so lanes in flight keep their warm builds; lanes and other
+    worktrees (`worktrees/<name>` for an old commit) are never touched. Red proof: with the sweep call taken out of
+    `cmd_end`, `test_end_removes_scratch_worktrees_no_task_needs` (5 of 8 worktrees should go) and
+    `test_end_refuses_when_a_scratch_worktree_cannot_be_removed` (read-only parent) fail; a first version that read
+    only `git worktree list` passed the second wrongly, since git drops the metadata but leaves the folder. Rule
+    retired: the two prose `git worktree remove` steps. Now impossible: a task reaches `done` through `make end-task`
+    while its own scratch worktree, or a finished task's, is still on disk.

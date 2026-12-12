@@ -894,6 +894,49 @@ class EndTest(ArgCase):
                                              "docs/features/runs/M0.2/falsifier.md"])
         self.assertIn("registry: ok", self.ok("check"))
 
+    def scratch(self, *names):
+        """WORK_ROOT moved to a temporary folder, a detached worktree per name in its worktrees/; returns that."""
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = mock.patch.object(check, "WORK_ROOT", os.path.realpath(work.name))
+        root.start()
+        self.addCleanup(root.stop)
+        folder = os.path.join(check.WORK_ROOT, os.path.basename(self.repo), "worktrees")
+        for name in names:
+            sh(self.repo, "worktree", "add", "-q", "--detach", os.path.join(folder, name), "HEAD")
+        return folder
+
+    def worktree_names(self):
+        """Basenames of the repository's linked worktrees."""
+        listed = sh(self.repo, "worktree", "list", "--porcelain").splitlines()
+        return sorted(os.path.basename(line[9:]) for line in listed[1:] if line.startswith("worktree "))
+
+    def test_end_removes_scratch_worktrees_no_task_needs(self):
+        self.started()
+        reg = self.reg()
+        reg["tasks"][2]["status"] = "blocked"  # M0.3
+        reg["tasks"][4]["status"] = "in-progress"  # M0.5
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.commit("docs: M0.3 blocked, M0.5 in progress")
+        head = self.head()
+        check.write_arg(self.repo, "check-task.pass", head)
+        self.write("docs/features/reports/M0.2.md", '# M0.2: schema — GO\nCommit(s): %s (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (head[:8], head[:8], QUOTE))
+        self.scratch("falsify-M0.2", "undo-M0.2", "falsify-M0.1", "falsify-M0.1-r2", "falsify-M9.9",
+                     "falsify-M0.3", "undo-M0.5,M0.4", "old-look")
+        out = self.ok("end", "M0.2")
+        self.assertEqual(self.worktree_names(), ["falsify-M0.3", "old-look", "undo-M0.5,M0.4"])
+        self.assertEqual(out.count("removed scratch worktree "), 5)
+        self.assertEqual(self.row("M0.2")["status"], "done")
+
+    def test_end_refuses_when_a_scratch_worktree_cannot_be_removed(self):
+        self.started()
+        folder = self.scratch("falsify-M0.1")
+        os.chmod(folder, 0o555)
+        self.addCleanup(os.chmod, folder, 0o755)
+        self.assertIn("scratch worktrees could not be removed", self.refused("end", "M0.2"))
+        self.assertEqual(self.row("M0.2")["status"], "in-progress")
+
     def test_end_refuses_without_the_task_gate(self):
         self.started()
         check.remove_arg(self.repo, "check-task.pass")
