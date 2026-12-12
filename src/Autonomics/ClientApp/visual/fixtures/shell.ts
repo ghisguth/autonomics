@@ -36,20 +36,20 @@ export const syncRuns: SyncRunDto[] = [
 	},
 ];
 
-/** `GET /api/sync/runs?limit=1` in the `sync-failed` scenario: a partial run with failed endpoints and a pause that is still running. */
+/** `GET /api/sync/runs?limit=1` in the `sync-failed` scenario: a run that Garmin blocked, with its failed endpoints and the pause that is still running. */
 export const syncRunsFailed: SyncRunDto[] = [
 	{
 		id: 42,
 		trigger: "schedule",
-		status: "partial",
+		status: "failed",
 		startedAt: minutesBeforeNow(12),
 		finishedAt: minutesBeforeNow(11),
 		dailyUpserts: 5,
 		activitiesAdded: 0,
-		error: "3 failures; first: Blocked at stats_and_body 2026-12-09",
-		windowFrom: "2026-12-03",
-		windowTo: "2026-12-09",
-		resumeFrom: "2026-12-07",
+		error: "Blocked at stats_and_body 2026-11-18",
+		windowFrom: "2026-11-12",
+		windowTo: "2026-11-18",
+		resumeFrom: null,
 		failures: 3,
 		failedEndpoints: [
 			{ section: "daily", name: "respiration", failed: 1 },

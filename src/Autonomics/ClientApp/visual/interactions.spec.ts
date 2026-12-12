@@ -16,7 +16,7 @@ test.describe("sync-failed", () => {
 	test("sync details sheet", async ({ page }, testInfo) => {
 		test.skip(themeOf(testInfo.project.name) === "dark", "the sheet is shot in the light theme only, to keep the baselines few");
 		await page.goto("/autonomics/");
-		await page.getByRole("button", { name: /Sync partly done/ }).click();
+		await page.getByRole("button", { name: /Sync failed/ }).click();
 		await expect(page.getByRole("dialog", { name: "Last sync" })).toBeVisible();
 		await expectShot(page, "sync-details");
 	});

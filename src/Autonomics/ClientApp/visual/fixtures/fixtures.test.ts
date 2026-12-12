@@ -191,9 +191,9 @@ describe("scenarios", () => {
 		expect((ask("auth/garmin/status").body as { status: string }).status).toBe("connected");
 	});
 
-	it("sync-failed answers a partial run with failed endpoints and a running pause, normal a clean one", () => {
+	it("sync-failed answers a blocked run with failed endpoints and a running pause, normal a clean one", () => {
 		const [failed] = ask("sync/runs?limit=1", "sync-failed").body as { status: string; failedEndpoints: unknown[]; coolDownUntil: string }[];
-		expect(failed.status).toBe("partial");
+		expect(failed.status).toBe("failed");
 		expect(failed.failedEndpoints).toHaveLength(3);
 		expect(new Date(failed.coolDownUntil).getTime()).toBeGreaterThan(frozenDate.getTime());
 		expect((ask("sync/runs?limit=1").body as { status: string }[])[0].status).toBe("succeeded");
