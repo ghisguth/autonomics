@@ -9,9 +9,18 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 1. Access rules
 - **SPA routes** (everything under `/api/` except `/api/internal/`) are open on the LAN: the SPA cannot hold a secret,
   and the deployment is LAN-only. They include the mutating user actions (Sync now, login/MFA, uploads, settings).
+- **Origin rule** (`SameOriginMiddleware`): an unsafe request (not GET, HEAD, OPTIONS or TRACE) to a SPA route whose
+  `Origin` header names a different host answers `403` (problem type `urn:autonomics:problem:cross-origin`, the Origin
+  never echoed), so a page on another origin cannot write. No `Origin` passes (curl, the Makefile, tests). `Origin`
+  must equal the request host (default port omitted, case-insensitive) or be listed in `SameOrigin:AllowedOrigins`
+  (empty by default; Development lists the Vite dev server `https://localhost:5273`); `Origin: null` is refused.
+- **JSON rule**: `POST /api/sync/garmin` and `POST /api/reprocess` also need `Content-Type: application/json`
+  (parameters such as `charset` allowed), else `415`, so no preflight-free simple request reaches them. A tab still
+  running an older SPA gets `415` on "Sync now" until it reloads.
 - **Internal routes** (`/api/internal/**`) require the header `X-Autonomics-Token` equal to `ApiToken:Token`
   (`ApiTokenMiddleware`, ordinal comparison, `401` on mismatch). When the token is unset the middleware lets requests
-  through in Development and **rejects them in Production**. Only the CronJobs call these routes.
+  through in Development and **rejects them in Production**. Only the CronJobs call these routes. The Origin and JSON
+  rules skip them.
 - Errors are RFC 7807 `application/problem+json` with a stable `type` per error kind.
 
 ## 2. Operations — exists
