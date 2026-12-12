@@ -3486,6 +3486,7 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T16:03-08:00
   brief: docs/features/briefs/M5.9.md
+  rejections: {work: 1}
 - id: M4.32
   milestone: M4
   title: 'UX polish follow-ups: Max HR on a zoomed axis, Runs judging popover dismissable under the header, tape table
