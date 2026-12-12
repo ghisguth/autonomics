@@ -2513,7 +2513,11 @@ tasks:
     lane history. Also decide whether evidence screenshots of real data may be committed under docs/features/runs/ (the
     user''s call, 2026-12-10). Workflow change: /arg-process, plan mode. [2026-12-10 note] User 2026-12-10: screenshots
     of real data stay out of git (AGENTS.md rule). Add a check: make check fails on an added image file outside the visual
-    baselines folder (ClientApp/visual/baselines/, M3.6), naming the file.'
+    baselines folder (ClientApp/visual/baselines/, M3.6), naming the file. [2026-12-12 note] Architect 2026-12-12: the
+    screenshot part of the 2026-12-10 note is superseded by M5.7 (decision 37, ceca394/ce6cc61): real-metric screenshots
+    may be committed, the images check reads PNG metadata and the report gate wants a falsifier round naming each added
+    image. Do not add a check that fails on every added image. What is left for /arg-process here is only the landed-sha
+    question (option a or b).'
   batch: B007
 - id: M1.48
   milestone: M1
