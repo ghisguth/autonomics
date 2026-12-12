@@ -189,30 +189,39 @@ public sealed class FitScalarExtractorTests
 		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
 	}
 
+	// Points are built directly: a FIT file whose records carry different field sets does not decode back to the same points under the SDK.
 	[Fact]
 	public void DecouplingShouldFallBackToSpeedWhenFewerThanOneHundredRecordsHavePower()
 	{
-		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, i >= 190 ? 200 : null)));
+		var points = Points(200, i => new FitPoint((uint)i, i < 100 ? 100 : 125, null, 3, i < 10 ? 200 : null));
 
-		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+		AerobicDecoupling.Compute(points).ShouldBe(20.00m);
+	}
+
+	[Fact]
+	public void DecouplingShouldFallBackToSpeedWhenThePowerRecordsHaveNoHeartRate()
+	{
+		var points = Points(200, i => new FitPoint((uint)i, i % 2 == 0 ? 0 : i < 100 ? 100 : 125, null, 3, i % 2 == 0 ? 200 : null));
+
+		AerobicDecoupling.Compute(points).ShouldBe(20.00m);
 	}
 
 	// passes-at-base: locks the power path when enough records carry both power and heart rate
 	[Fact]
 	public void DecouplingShouldStillUsePowerWhenEnoughRecordsCarryPowerAndHeartRate()
 	{
-		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 150).Select(i => new FitSample((uint)i, i < 75 ? 100 : 125, null, i < 75 ? 3 : 6, 200)));
+		var points = Points(250, i => new FitPoint((uint)i, i < 75 ? 100 : 125, null, i < 75 ? 3 : 6, i < 150 ? 200 : null));
 
-		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
+		AerobicDecoupling.Compute(points).ShouldBe(20.00m);
 	}
 
 	// passes-at-base: locks the null result when neither power nor speed has one hundred records
 	[Fact]
 	public void DecouplingShouldBeNullWhenFewerThanOneHundredRecordsHaveEitherOutput()
 	{
-		var zip = FitZipBuilder.ZipOfSamples(Enumerable.Range(0, 150).Select(i => new FitSample((uint)i, i < 75 ? 100 : 125, null, i < 90 ? 3 : null, i >= 90 ? 200 : null)));
+		var points = Points(150, i => new FitPoint((uint)i, i < 75 ? 100 : 125, null, i < 90 ? 3 : null, i >= 90 ? 200 : null));
 
-		Extract(zip).DecouplingPercent.ShouldBeNull();
+		AerobicDecoupling.Compute(points).ShouldBeNull();
 	}
 
 	[Fact]
@@ -343,6 +352,8 @@ public sealed class FitScalarExtractorTests
 	private static IEnumerable<FitSample> PlainSamples() => TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, PlainSpeed: 3));
 
 	private static IEnumerable<FitSample> EnhancedSamples() => TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, null, i < 100 ? 3 : 6));
+
+	private static List<FitPoint> Points(int count, Func<int, FitPoint> point) => [.. Enumerable.Range(0, count).Select(point)];
 
 	private static IEnumerable<FitSample> TwoHalves(Func<int, FitSample> sample) => Enumerable.Range(0, 200).Select(sample);
 }
