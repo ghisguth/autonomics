@@ -4822,3 +4822,14 @@ tasks:
     test) and 78b9abf (M6.3 own-Origin and internal-route guards); B007 had the same trap for a test-only task (M2.31).
     arg-implement SKILL.md:66-70 names the passes-at-base comment only for a pure refactor or a test-only task, so implementers
     of code tasks never mark a guard that must pass at BASE. For arg-process.'
+- id: M3.36
+  milestone: M3
+  title: 'T0 lane implementers stop at make check and write no draft report: arg-implement section 0 reads as stopping
+    before section 8'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B008 review. M5.14 and the M5.16+M5.18 fix group (T0) handed back without reports; the orchestrator wrote them
+    (5014986, 97256ee). arg-implement SKILL.md:58 "You stop after the stamp (T0: after a green make check)" while the
+    T0 step list (line 17) includes step 8. For arg-process.'
