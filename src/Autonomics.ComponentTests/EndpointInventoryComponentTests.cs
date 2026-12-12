@@ -125,6 +125,7 @@ public sealed class EndpointInventoryComponentTests
 	[MemberData(nameof(UnsafeSpaRoutes))]
 	public async Task EveryUnsafeSpaRouteWithTheOwnOriginShouldNotAnswer403Async(string method, string pattern)
 	{
+		// passes-at-base: guards that same-origin SPA writes keep working; the red test is EveryUnsafeSpaRouteWithAForeignOriginShouldAnswer403Async
 		// Arrange
 		ArgumentNullException.ThrowIfNull(pattern);
 		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
@@ -142,6 +143,7 @@ public sealed class EndpointInventoryComponentTests
 	[Fact]
 	public async Task InternalSyncWithAForeignOriginShouldBeAnsweredLikeWithoutOneAsync()
 	{
+		// passes-at-base: guards that the internal sync route ignores Origin; the red test is EveryUnsafeSpaRouteWithAForeignOriginShouldAnswer403Async
 		// Arrange
 		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
 		using var client = CreateClient(factory);
@@ -183,6 +185,7 @@ public sealed class EndpointInventoryComponentTests
 	[Fact]
 	public async Task ReprocessWithJsonShouldNotAnswer415Async()
 	{
+		// passes-at-base: guards that JSON reprocess keeps working; the red test is SyncAndReprocessWithoutJsonShouldAnswer415Async
 		// Arrange
 		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
 		using var client = CreateClient(factory);
