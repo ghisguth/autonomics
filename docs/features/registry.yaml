@@ -4471,3 +4471,15 @@ tasks:
     fallback, unlike RefreshAsync (:303-307, TrySaveAsync and _pending), so a write failure after a successful MFA forces
     a second login. Do: map DbException/NpgsqlException to a 503 problem (not on cancellation), and keep login tokens
     pending on a failed write like the refresh path.'
+- id: M6.25
+  milestone: M6
+  title: Local deploys leave MockGarmin connected, so local CronJobs keep writing mock days into the real local data
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-012; verified by the architect
+    against the code. deploy/scripts/sync-e2e.sh logs in to MockGarmin (:56) and never disconnects, so after every make
+    deploy or check-batch the local garmin-sync CronJobs keep syncing cloned sample days (HRV 67, sleep 53, readiness
+    11) as source=mock into the views. Do: sync-e2e restores the auth state it found (disconnect when it logged in), so
+    mock rows come only from the check itself; make mock-clean stays the cleanup.'
