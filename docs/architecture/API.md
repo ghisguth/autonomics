@@ -120,6 +120,7 @@ Without a database the routes answer `503`.
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
+| GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
 | GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
@@ -147,12 +148,19 @@ Without a database the routes answer `503`.
   field errors on `from` or `to`; `503` without a database. A SPA route: no token. Nothing is stored.
 - The report only formats what the read routes return (the same store calls and calculators, in `ExportService`), so
   every number is the one the pages show. It opens with the range, the generation time (in the configured zone, with its
-  id), the version and a legend, then twelve sections in a fixed order, each heading always present
+  id), the version and a legend, then thirteen sections in a fixed order, each heading always present
   (`_No data in range._` when empty): Readiness Throttle, Executive Summary, Weekly Summary, VO2 Max and Training
   Status, Training Load, HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run Workout
-  Comparison, Strength.
+  Comparison, Strength, Activities.
+- Activities has one table per kind that has an activity (`### Runs`, `### Strength`, `### Swims`, `### Other`, each
+  with its count), one row per activity, oldest first, and under the strength table one `**Exercises**` line per
+  session with exercises, labelled with the session's date and start time and listing each as
+  `name sets×reps-per-set @ kg` (`BW` for body weight). The activity id and name are not printed; the start time tells
+  two sessions of one day apart. A note under the heading
+  names the Garmin fields that are not projected.
 - Cells print numbers as the wire does, a missing value as `—`, paces as `m:ss`, durations as `h:mm`, and enums by their
-  wire names. Swim and other activities, per-activity detail and the columns with no projected field are not part of it.
+  wire names. The columns with no projected field (calories, cadence, running dynamics, session VO2 max, swim lengths
+  and strokes) are not part of it.
 
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
@@ -249,6 +257,25 @@ Without a database the routes answer `503`.
   Entries with category `UNKNOWN`, `CARDIO` or `REST` (any case) and the exercise `Unknown` are not in the matrix. A
   duplicate exercise in one session takes the largest weight and the summed volume. The outlier and third rules are
   in ANALYTICS.md §6.
+
+### Activities contract (exists)
+- `GET /api/activities` takes the same required `from` / `to` range as the summary route (`400` with field errors for a
+  missing, bad, reversed or over-3660-day range, `503` without a database; a SPA route, no token; read-only). It
+  returns `from`, `to` and `activities`: every `activities` row whose local `date` is in the range, oldest first by
+  `startTimeLocal`, then `activityId`. A range without activities is `200` with `activities: []`.
+- An activity has `activityId`, `date`, `startTimeLocal` (no offset), `kind` (`run`, `strength`, `swim`, `other`,
+  decided by `ActivityKinds.Of` from the type key and the workout type, never from the name), `typeKey`,
+  `workoutType` (`null` unless a run), `distanceM`, `durationS` (timer) and `movingS` (whole numbers),
+  `avgPaceSPerKm` (`1000 / avg_speed_mps` when positive, 1 decimal, for every kind), `elevationGainM`,
+  `avgRespiration`, `aerobicTe`, `anaerobicTe`, `trainingLoad`, `fastest1kS`, `fastest5kS` (1 decimal), `wPerBpm`,
+  `decouplingPercent` (2 decimals), `avgHrBpm`, `maxHrBpm`, `avgPowerW`, `hrSource` and `z1Min` to `z5Min` (1 decimal,
+  `z_s / 60`, `null` without zone seconds). Missing data is `null`, never 0.
+- Strength sessions also have `sets`, `reps` and `tonnageKg` (the sums of the strength contract: every stored entry,
+  1 decimal) and `exercises`: one `{ exercise, sets, reps, maxWeightKg }` per exercise name in entry order, the
+  `UNKNOWN`, `CARDIO` and `REST` entries and the exercise `Unknown` left out, a repeated name summed and its heaviest
+  weight kept. For any other kind `sets`, `reps` and `tonnageKg` are `null` and `exercises` is `[]`.
+- The activity name and the location are never returned (the name can hold a place), and fields that `activities` does
+  not hold (calories, cadence, running dynamics, session VO2 max, swim lengths and strokes) are not part of it.
 
 ### Wellness and body contract (exists)
 - Both routes take the required inclusive `from` / `to` range of the other read routes (`400` with field errors for a
