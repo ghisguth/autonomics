@@ -1,0 +1,97 @@
+# Autonomics on plain docker: an alternative to k3s (docs/infra/DOCKER.md). Production stays k3s, deploy/ is untouched.
+# Needs a .env (cp .env.example .env); `make compose-up` starts it, `make compose-up MOCK=1` runs it against MockGarmin.
+name: autonomics
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: autonomics
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (cp .env.example .env)}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      # For make compose-seed; loopback only.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5442}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d autonomics"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The two dbmate runs the schema-migration and blobs-migration Jobs make on k3s (same image, same args).
+  migrate-schema:
+    build:
+      context: db
+      dockerfile: Dockerfile
+    command: ["up"]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/autonomics?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-blobs:
+    build:
+      context: db
+      dockerfile: Dockerfile
+    command: ["--migrations-dir", "/db/blobs/migrations", "up"]
+    environment:
+      # dbmate creates the autonomics-blobs database if it does not exist.
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/autonomics-blobs?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: src/Autonomics/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=autonomics;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__PostgresBlobs: Host=postgres;Port=5432;Database=autonomics-blobs;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ApiToken__Token: ${AUTONOMICS_API_TOKEN:?set AUTONOMICS_API_TOKEN in .env (openssl rand -hex 24)}
+      Garmin__Email: ${GARMIN_EMAIL:-}
+      Calendar__TimeZone: ${AUTONOMICS_TIME_ZONE:?set AUTONOMICS_TIME_ZONE in .env, for example America/Los_Angeles}
+    depends_on:
+      migrate-schema:
+        condition: service_completed_successfully
+      migrate-blobs:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${AUTONOMICS_HTTP_PORT:-8080}:8080"
+    healthcheck:
+      # The aspnet image has no curl: a bash TCP request that needs a 200 status line from /autonomics/readyz.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /autonomics/readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          read -r status <&3 && [[ $$status == *' 200 '* ]]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  # busybox crond with the two garmin-sync CronJob schedules (tools/compose/scheduler/crontab), in the app's zone.
+  scheduler:
+    build:
+      context: tools/compose/scheduler
+    environment:
+      TZ: ${AUTONOMICS_TIME_ZONE:?set AUTONOMICS_TIME_ZONE in .env, for example America/Los_Angeles}
+      API_TOKEN: ${AUTONOMICS_API_TOKEN:?set AUTONOMICS_API_TOKEN in .env (openssl rand -hex 24)}
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

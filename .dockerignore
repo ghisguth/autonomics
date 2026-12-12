@@ -13,3 +13,6 @@ src/Autonomics/wwwroot/
 .claude/
 .agents/
 .omp/
+# Secrets of the compose stack never enter a build context.
+.env
+.env.*

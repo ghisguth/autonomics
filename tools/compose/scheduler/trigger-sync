@@ -1,0 +1,12 @@
+#!/bin/sh
+# The CronJobs' trigger (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml): the route answers at once and the
+# sync runs inside the app.
+if [ -z "${API_TOKEN:-}" ]; then
+	echo "trigger-sync: API_TOKEN is empty; set AUTONOMICS_API_TOKEN in .env" >&2
+	exit 2
+fi
+curl --fail-with-body --silent --show-error --max-time 60 \
+	--write-out '\n' \
+	-X POST -H "X-Autonomics-Token: ${API_TOKEN}" \
+	http://app:8080/autonomics/api/internal/sync/garmin \
+	&& echo "sync triggered"

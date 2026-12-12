@@ -1,0 +1,4 @@
+# The garmin-sync CronJob schedules (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml, docs/architecture/GARMIN.md
+# section 4), in the container's $TZ. tools/tests/test_compose.py locks these two lines to the manifests.
+30 5,6,7 * * * /usr/local/bin/trigger-sync >/proc/1/fd/1 2>/proc/1/fd/2
+0 9,12,15,17,19,21,23 * * * /usr/local/bin/trigger-sync >/proc/1/fd/1 2>/proc/1/fd/2
