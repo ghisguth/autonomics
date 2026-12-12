@@ -1169,7 +1169,8 @@ class ProdModeFromContextTests(unittest.TestCase):
 
     def _run(self, script, *args, env=None):
         # The lock variables are preset so resource-lock.sh is never reached (no real lock on either cluster).
-        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1",
+        base = {k: v for k, v in os.environ.items() if k != "SKAFFOLD_DEFAULT_REPO"}
+        env = dict(base, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1",
                    AUT_LOCK_local_cluster="1", **(env or {}))
         result = subprocess.run(["bash", os.path.join(self.scripts, script), *args], env=env,
                                 capture_output=True, text=True, check=False)
@@ -1254,14 +1255,16 @@ class ProdModeFromContextTests(unittest.TestCase):
     def test_scripts_hand_skaffold_the_site_registry(self):
         for script in ("deploy.sh", "e2e.sh"):
             for context in (self.PROD, self.LOCAL):
-                with self.subTest(script=script, context=context):
-                    if os.path.exists(self.calls):
-                        os.remove(self.calls)
-                    # A registry already in the environment must not win over the site file.
-                    result, calls = self._run(script, context, env={"SKAFFOLD_DEFAULT_REPO": "elsewhere.test"})
-                    self.assertEqual(7, result.returncode, result.stderr)
-                    self.assertIn(f"repo {self.REGISTRY}", calls)
-                    self.assertNotIn("repo elsewhere.test", calls)
+                # Unset: the script must export it. A registry already in the environment must not win over the site.
+                for inherited in (None, "elsewhere.test"):
+                    with self.subTest(script=script, context=context, inherited=inherited):
+                        if os.path.exists(self.calls):
+                            os.remove(self.calls)
+                        result, calls = self._run(script, context, env=inherited and {"SKAFFOLD_DEFAULT_REPO": inherited})
+                        self.assertEqual(7, result.returncode, result.stderr)
+                        self.assertIn(f"repo {self.REGISTRY}", calls)
+                        self.assertNotIn("repo elsewhere.test", calls)
+                        self.assertNotIn("repo unset", calls)
 
     def test_an_empty_registry_stops_every_script_before_any_call(self):
         site = os.path.join(self.tmp.name, "tree", "deploy", "site.env")
