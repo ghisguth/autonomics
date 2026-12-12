@@ -3806,7 +3806,7 @@ tasks:
   title: start-task help texts still say it commits the brief (stale since M3.25)
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'From M3.25''s report, ''Found, not fixed''; the user approved filing it 2026-12-11. Since M3.25, start-task
     refuses a brief that is not committed and lint-clean, and commits only the registry. Still stale: the start usage
@@ -3814,3 +3814,5 @@ tasks:
     at tools/tests/test_arg.py:915 calling HEAD~2 ''batch(B001): opened'' (check what HEAD~2 is now and say so, or drop
     the comment). Wording only: no behaviour change, no test assertion changes. Touch: tools/arg.py, Makefile, tools/tests/test_arg.py.'
   batch: B006
+  startedAt: 2026-12-12T01:07-08:00
+  brief: docs/features/briefs/M3.29.md
