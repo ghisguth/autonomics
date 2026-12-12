@@ -4252,7 +4252,7 @@ tasks:
     JSON'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-026; verified by the architect
     against the code. Reproduced on a throwaway compose stack: a page on another origin can send simple requests with
@@ -4268,6 +4268,10 @@ tasks:
   startedAt: 2026-12-12T13:41-08:00
   brief: docs/features/briefs/M6.3.md
   rejections: {tests: 1}
+  doneAt: 2026-12-12T14:30-08:00
+  report: docs/features/reports/M6.3.md
+  commits: [46cfd49a, eb7be83c, 53bbf987, 9dd0eab1, 78b9abf8]
+  falsifierGoSha: 78b9abf8
 - id: M6.4
   milestone: M6
   title: 'Garmin negative sentinels (stress -1/-2) are stored as real values: project them as null and reprocess'
