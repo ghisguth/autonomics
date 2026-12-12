@@ -909,7 +909,10 @@ tasks:
     make deploy-prod. Before any local baseline or make parity, run make mock-clean (check-batch''s sync-e2e leaves source=''mock''
     rows locally). [2026-12-10 blocked] observing the live week until day 9 [2026-12-10 note] Production build changed
     on 2026-12-10 from de7b6414 to b879fc66, followed by a full reprocess; the live week spans both builds (sync code
-    unchanged, projector changed).'
+    unchanged, projector changed). [2026-12-12 note] Build changed mid-week: 2026-12-12 08:56 PT the user deployed 238a8c69
+    (WHY override, before day 9), replacing d792e72c; postgres-credentials Secret uploaded and checked first. initialize-storage-prod
+    and db-backup still to run by the user. Day-8 and day-9 checks compare syncs before 2026-12-12 08:56 PT against d792e72c
+    and after it against 238a8c69.'
   startedAt: 2026-12-10T14:55-08:00
   brief: docs/features/briefs/M2.11.md
 - id: M3.1
