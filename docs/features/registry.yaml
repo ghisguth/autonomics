@@ -3419,7 +3419,7 @@ tasks:
     third-party notices'
   tier: T0
   kind: docs
-  status: blocked
+  status: ready
   depends_on: [M5.3]
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Today README.md (44 lines) is written
@@ -3432,7 +3432,8 @@ tasks:
     is the user''s: the brief asks (MIT recommended) and the file is added only on the answer. [2026-12-11 depends] added
     M5.3; removed - [2026-12-11 blocked] Brief 1b8db606 has three user decisions: licence (MIT recommended), the copyright
     holder line (The Autonomics contributors recommended), and whether LICENSE lands with the README. It also waits on
-    M5.3 for the compose make targets.'
+    M5.3 for the compose make targets. [2026-12-11 ready] User 2026-12-12: ''Yes, as recommended'' (MIT, The Autonomics
+    contributors, LICENSE with the README); recorded in brief 9e8a1c42. Starts once M5.3 is on main.'
   batch: B006
 - id: M5.7
   milestone: M5
