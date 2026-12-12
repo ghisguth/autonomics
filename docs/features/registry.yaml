@@ -4349,3 +4349,16 @@ tasks:
     Settings reads them, so saving them changes nothing visible. Do: BodyPage reads settings and draws the weight band
     as a shaded area on the Weight chart and the floor as a dashed line on the fat-free mass chart, both only when set.
     M4.4 (goal tracker) builds on this later.'
+- id: M6.15
+  milestone: M6
+  title: 'Runs page: show which rule matched each session, drop the duplicated delta line, and say why Z4 minutes are
+    empty without an HR zone profile'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.2-3 and I-005 (first
+    half); verified by the architect against the code. RunGroupView.tsx:263 prints verdictSummary and :265 renders Changes
+    with the same numbers right below. workoutRule is on every session DTO but never shown, so a run in Other or one of
+    two long-run rules cannot be explained. With no zone profile every Z4 cell is a dash with no hint. Do: a small rule
+    badge per session, one delta line, and a one-line hint linking to Settings when HR exists but every Z4 value is null.'
