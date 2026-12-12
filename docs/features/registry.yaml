@@ -3308,7 +3308,7 @@ tasks:
     only as this deployment''s value'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
     future clean public export closer). Architect scan of tracked files the same day. Found: src/Autonomics/ReadModels/LocalCalendar.cs:9
@@ -3327,6 +3327,10 @@ tasks:
   batch: B005
   startedAt: 2026-12-11T15:43-08:00
   brief: docs/features/briefs/M5.2.md
+  doneAt: 2026-12-11T16:03-08:00
+  report: docs/features/reports/M5.2.md
+  commits: [b720a04a, 4606d625, 82cf0ba0, 58f1b39e, ca6ce45e]
+  falsifierGoSha: ca6ce45e
 - id: M5.3
   milestone: M5
   title: 'docker compose: app, Postgres with both databases, dbmate migrations and an optional MockGarmin, as an alternative
