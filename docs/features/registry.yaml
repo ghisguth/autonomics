@@ -101,7 +101,7 @@ batches:
   milestone: M2
   status: open
   base: 23b33aa7be3e1e730d6259f1928c586033d4dedc
-  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7, M3.29, M5.11]
+  tasks: [M2.27, M5.3, M3.25, M3.27, M5.4, M5.5, M5.6, M3.26, M5.7, M3.29, M5.11, M3.30]
   openedAt: 2026-12-11T20:08-08:00
 tasks:
 - id: M0.1
@@ -3820,3 +3820,11 @@ tasks:
   report: docs/features/reports/M3.29.md
   commits: [b0652073]
   falsifierGoSha: b0652073
+- id: M3.30
+  milestone: M3
+  title: Stamp clash message calls a shared file "inside the Scope"; its test passes at BASE and fails check-batch
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  batch: B006
