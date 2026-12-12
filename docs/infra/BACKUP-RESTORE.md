@@ -4,8 +4,8 @@
 The CronJob `postgres-backup` (namespace `autonomics-storage`, `0 3 * * *`, `America/Los_Angeles`,
 `concurrencyPolicy: Forbid`) dumps both databases with `pg_dump -Fc --compress=6 --no-owner --no-acl` into
 `/data/k3s-pv/autonomics-backups` on prodserver's disk:
-1. warn when free space is low; delete leftover `*.partial` files older than 60 minutes (a younger one may be a
-   backup running now);
+1. warn when free space is low; delete leftover `*.partial` files and staged `restore-from-*` files older than 60
+   minutes (a younger one may be a backup or restore running now);
 2. dump each database to `<db>-<timestamp>.dump.partial`, verify it with `pg_restore --list`;
 3. publish all dumps together by renaming (`mv`);
 4. delete dumps older than 14 days, always keeping the newest of each database.
@@ -52,7 +52,9 @@ rules unchanged) and removes the staged file in its exit trap.
 - Check a copy: `make db-restore FROM=$HOME/Backups/autonomics/<STAMP>/autonomics-<STAMP>.dump` restores into
   `autonomics-restore-check`.
 - After a disk loss: `make initialize-prod`, then `make db-restore FROM=… TARGET_DB=autonomics ALLOW_LIVE_RESTORE=1`
-  and the same for `autonomics-blobs`, only with the user's go-ahead.
+  and the same for `autonomics-blobs`, then `make migrate-prod` and `make deploy-prod` (it needs the `check-batch`
+  stamp, or `WHY='…'` on the user's word), only with the user's go-ahead. The app is not deployed yet during the
+  restores; `db-restore.sh` notes that and skips the scale.
 
 ## Restore
 `make db-restore` starts a temporary pod with the backup folder mounted:
@@ -64,8 +66,10 @@ rules unchanged) and removes the staged file in its exit trap.
 - a dump that `pg_restore --list` cannot read, or that lists 0 entries, is refused before anything is dropped;
 - `DUMP=` holds the `prod` lock, refuses while a backup Job runs (`backup-guard.sh`) and stops at the first failing
   step; the plain listing takes no lock;
-- a live restore of either database stops the app first (`scale --replicas=0`), restores, and starts it again also on
-  failure; the app is down for the whole restore. The logic is in `deploy/scripts/db-restore.sh`.
+- a live restore of either database stops the app first (`scale --replicas=0`; skipped when `deploy/autonomics` does
+  not exist), restores, and starts it again, also on a failure before the DROP; the app is down for the whole restore.
+  A failure after `DROP DATABASE` (exit 3) leaves the target empty or partial, so the app **stays down** and the script
+  prints the scale command to run by hand once the restore is fixed. The logic is in `deploy/scripts/db-restore.sh`.
 
 ### After a killed restore
 The exit trap of `db-restore.sh` does not run when the process is killed with SIGKILL (a closed terminal that
@@ -99,7 +103,10 @@ kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage delete pod au
 ```
 
 If `pg_restore` is still running in the left-over pod (killing the local `kubectl exec` does not stop it), deleting
-the pod stops it. Then run the restore again. Never start these changes without the user's go-ahead.
+the pod stops it. Then run the restore again. The nightly backup sweeps `restore-from-*` files older than an hour from
+the backup folder, so a staged copy that nobody removed does not stay. A lost `kubectl exec` connection after the DROP
+exits 1 like a refusal, so the app is then scaled back up: check the restored database before trusting it.
+Never start these changes without the user's go-ahead.
 
 The restore drill (task M0.10) restores the latest dumps into `autonomics-restore-check` and compares row counts with
 the live database, including `data_protection_keys` like any table. The drill also restores the newest Mac copy
