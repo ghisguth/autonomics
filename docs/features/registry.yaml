@@ -4567,15 +4567,17 @@ tasks:
     from Garmin, or a temporary zone override in Settings. Backlog until travel matters.'
 - id: M4.38
   milestone: M4
-  title: 'Weekly digest: three or four plain-words observations on Summary, computed deterministically from the analytics'
+  title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
   tier: T2
   kind: feature
   status: backlog
   depends_on: []
-  notes: Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-006.3; verified by the architect
-    against the code. For example '7-day HRV fell 9 ms while load rose 22%', 'long-run Z2 pace improved 14 s/km at 4 bpm
-    less', 'weight trend -0.3 kg/week with fat-free mass holding'. No LLM; pure functions in Autonomics.Analytics with
-    tests. Related ideas from the same item went to M4.1 (context tags) and M4.2 (activity detail).
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-006.3; verified by the
+    architect against the code. For example ''7-day HRV fell 9 ms while load rose 22%'', ''long-run Z2 pace improved 14
+    s/km at 4 bpm less'', ''weight trend -0.3 kg/week with fat-free mass holding''. No LLM; pure functions in Autonomics.Analytics
+    with tests. Related ideas from the same item went to M4.1 (context tags) and M4.2 (activity detail). [2026-12-12 retitle]
+    was ''Weekly digest: three or four plain-words observations on Summary, computed deterministically from the analytics'':
+    Brief splits the feature: this row is the analytics and wire part'
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
