@@ -329,6 +329,34 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task CoolDownShouldSkipAfterAnOutageAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "stats_and_body" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Outage, null) : null;
+		var first = await harness.RunAsync();
+		var requests = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromMinutes(29));
+		harness.Garmin.Session.Daily = (_, _) => null;
+		harness.Garmin.Session.Stopped = null;
+
+		// Act
+		var skipped = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		var requestsWhileCooling = harness.Garmin.Session.Requests.Count;
+		harness.Time.Advance(TimeSpan.FromMinutes(2));
+		var later = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Failed);
+		first.Error.ShouldBe("Outage at stats_and_body 2026-12-09");
+		var row = skipped.ShouldBeOfType<SyncSkipped>().Run;
+		row.Status.ShouldBe(SyncRunStatus.Skipped);
+		row.Error.ShouldBe("CoolingDown");
+		requestsWhileCooling.ShouldBe(requests);
+		later.Status.ShouldBe(SyncRunStatus.Succeeded);
+	}
+
+	[Fact]
 	public async Task NotConnectedShouldRecordSkippedWithoutRequestsAsync()
 	{
 		// Arrange

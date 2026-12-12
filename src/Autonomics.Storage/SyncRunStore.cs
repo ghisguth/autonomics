@@ -25,7 +25,10 @@ public sealed class SyncRunStore : ISyncRunStore
 	/// <summary>The error prefix of a run that stopped on a Cloudflare block (followed by <c> at &lt;step&gt;</c>).</summary>
 	public const string BlockedError = "Blocked";
 
-	/// <summary>How long Garmin calls stay paused after a run that stopped on a rate limit or a block (equal to <c>SyncService.CoolDown</c>, locked by a test).</summary>
+	/// <summary>The error prefix of a run that stopped on an HTML 5xx page without a Cloudflare header: Garmin is down (followed by <c> at &lt;step&gt;</c>).</summary>
+	public const string OutageError = "Outage";
+
+	/// <summary>How long Garmin calls stay paused after a run that stopped on a rate limit, a block or an outage (equal to <c>SyncService.CoolDown</c>, locked by a test).</summary>
 	public static readonly TimeSpan CoolDown = TimeSpan.FromMinutes(30);
 
 	private static readonly string[] CountSections = ["daily", "profile"];
@@ -162,7 +165,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		return await context.SyncRuns
 			.AsNoTracking()
-			.Where(e => e.Source == _source && e.Status == failed && e.FinishedAt != null && e.Error != null && (e.Error.StartsWith(RateLimitedError) || e.Error.StartsWith(BlockedError)))
+			.Where(e => e.Source == _source && e.Status == failed && e.FinishedAt != null && e.Error != null && (e.Error.StartsWith(RateLimitedError) || e.Error.StartsWith(BlockedError) || e.Error.StartsWith(OutageError)))
 			.OrderByDescending(e => e.FinishedAt)
 			.Select(e => e.FinishedAt)
 			.FirstOrDefaultAsync(cancellationToken)
@@ -234,5 +237,5 @@ public sealed class SyncRunStore : ISyncRunStore
 		&& entity.Status == WireValues.ToText(SyncRunStatus.Failed)
 		&& entity.FinishedAt != null
 		&& entity.Error != null
-		&& (entity.Error.StartsWith(RateLimitedError, StringComparison.Ordinal) || entity.Error.StartsWith(BlockedError, StringComparison.Ordinal));
+		&& (entity.Error.StartsWith(RateLimitedError, StringComparison.Ordinal) || entity.Error.StartsWith(BlockedError, StringComparison.Ordinal) || entity.Error.StartsWith(OutageError, StringComparison.Ordinal));
 }

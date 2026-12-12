@@ -188,6 +188,27 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 		(await ReadAsync(connection, $"SELECT failures, counts::text, auth_status FROM sync_runs WHERE id = {okay.Id}")).ShouldBe([2, """{"requests": 5}""", "Connected"]);
 	}
 
+	[Fact]
+	public async Task AnOutageStopShouldCountAsAStopAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		var runs = factory.Services.GetRequiredService<ISyncRunStore>();
+		var token = TestContext.Current.CancellationToken;
+		var window = new DateOnly(2026, 12, 9);
+		var outage = await runs.StartRunAsync(SyncTrigger.Schedule, window.AddDays(-6), window, "Connected", token);
+		await runs.FinishRunAsync(outage.Id, new SyncRunFinish(SyncRunStatus.Failed, null, 0, 0, 1, "{}", "Outage at stats_and_body 2026-12-09"), token);
+
+		// Act
+		var stop = await runs.GetLastStopAsync(token);
+		var rows = await runs.RecentAsync(10, token);
+
+		// Assert
+		stop.ShouldBe(outage.StartedAt);
+		rows.Single().CoolDownUntil.ShouldNotBeNull();
+	}
+
 	private static async Task ExecuteAsync(string connection, string sql)
 	{
 		await using var source = NpgsqlDataSource.Create(connection);

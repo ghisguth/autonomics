@@ -106,15 +106,15 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 		}
 	}
 
-	// A scripted 429, Cloudflare block or 401 stops the session, as the real one does.
+	// A scripted 429, Cloudflare block, outage page or 401 stops the session, as the real one does.
 	private T Stop<T>(T result)
 		where T : class
 	{
-		if (result is GarminFetchFailed<string> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Unauthorized } failed)
+		if (result is GarminFetchFailed<string> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Outage or GarminFetchFailure.Unauthorized } failed)
 		{
 			Stopped = new GarminConnectStop(failed.Failure, failed.Failure == GarminFetchFailure.Unauthorized ? RefreshOnUnauthorized : null);
 		}
-		else if (result is GarminFetchFailed<byte[]> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Unauthorized } failedDownload)
+		else if (result is GarminFetchFailed<byte[]> { Failure: GarminFetchFailure.RateLimited or GarminFetchFailure.Blocked or GarminFetchFailure.Outage or GarminFetchFailure.Unauthorized } failedDownload)
 		{
 			Stopped = new GarminConnectStop(failedDownload.Failure, failedDownload.Failure == GarminFetchFailure.Unauthorized ? RefreshOnUnauthorized : null);
 		}
