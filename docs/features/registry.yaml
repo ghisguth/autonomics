@@ -126,7 +126,7 @@ batches:
   status: open
   base: e862db59e77d977b11ef81bd0a64fa2330dfee77
   tasks: [M2.29, M2.30, M5.14, M5.15, M5.17, M5.16, M5.18, M4.16, M4.17, M4.33, M4.35, M4.31, M4.14, M4.36, M6.1, M6.2,
-    M6.3]
+    M6.3, M6.4]
   openedAt: 2026-12-12T10:50-08:00
 tasks:
 - id: M0.1
@@ -4181,4 +4181,19 @@ tasks:
     (token-protected): 403 when Origin is present and its host differs from the request host (X-Forwarded-Host behind
     Traefik); require application/json on /api/reprocess and /api/sync/garmin (the SPA already sends it). A component
     test per route; the e2e suite must stay green (same-origin SPA requests carry a matching Origin).'
+  batch: B008
+- id: M6.4
+  milestone: M6
+  title: 'Garmin negative sentinels (stress -1/-2) are stored as real values: project them as null and reprocess'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-006 and F-031.3; verified
+    by the architect against the code. Local database: 105 daily_wellness rows have stress_avg or sleep_stress_avg below
+    0. DailyWellnessProjector.cs:104-105 reads them with no guard, unlike ActivityProjector.cs:132 (is >= 0), so averages
+    and charts are pulled down. Do: map negative values to null for the columns that cannot be negative (stress and sleep
+    stress, and check the other physiological columns against the sample payloads), bump DailyWellnessProjector.Version,
+    and a test with avgStressLevel -1 and -2. Production needs POST /api/reprocess {scope: wellness} after the deploy
+    (the user runs it).'
   batch: B008
