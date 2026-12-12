@@ -3616,12 +3616,14 @@ tasks:
     committed and lint-clean'
   tier: T1
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B004 review. M3.24: 7405a97 task(M3.24): started at 12:17 precedes 0fa9b97 task(M3.24): brief, while save-brief
     refused the brief for a line over 120 (orchestrator note). start_problems (tools/arg.py:1710) only checks exists(brief_path);
     docs/features/ is inert, so the dirty check passes an uncommitted brief.'
   batch: B006
+  startedAt: 2026-12-11T20:32-08:00
+  brief: docs/features/briefs/M3.25.md
 - id: M3.26
   milestone: M3
   title: 'Falsifier stamp: a main commit that touches none of the task files after the stamp forces a whole new round
