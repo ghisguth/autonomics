@@ -20,6 +20,7 @@ namespace Autonomics.ComponentTests;
 /// <summary>The FIT blob store over the real blob database: first blob kept, identical bytes allowed across activities, a lost insert race returns the winner's hash.</summary>
 public sealed class ActivityFitBlobStoreComponentTests(PostgresFixture postgres)
 {
+	// passes-at-base: pins the existing keep-the-first behaviour on a real blob database; the red tests are the race and identical-bytes ones below
 	[Fact]
 	public async Task AddAsyncShouldKeepTheFirstBlobAsync()
 	{
