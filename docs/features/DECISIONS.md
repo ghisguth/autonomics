@@ -225,3 +225,14 @@ start-task, a falsifier and check-task); the orchestrator then closes B004 as us
     answers `BLOCKED <ID> permission: <command>`, the implementer hands it back, the orchestrator blocks the task and
     asks the user. Antigravity and Oh My Pi keep no permission file here. Accepted gap: proved only by the next
     falsifier run. Now impossible: a falsifier round spent NO-GO because its own mutation step was denied.
+
+39. **`make check` runs new Python tests at BASE; `make check-task` keeps the C# half** (M3.32, 2026-12-12).
+    35dbb97, an arg-process commit, added a Python test that already passed at the batch base. arg-process commits
+    run `make check`, never `make check-task`, so `tests-fail-at-base` first saw it in `make check-batch` at ff726bf
+    (RED), and M3.30 (7a7e3b5) fixed it about 3.5 h later. Now the Python half of `tests-fail-at-base` is a quick check:
+    every session that leaves `make check` green (implementer, architect, arg-process) has its new Python tests run in a
+    BASE worktree (seconds), judged since the recorded BASE or `BASE=`. The C# half stays in `make check-task` (a
+    dotnet build at BASE takes minutes). Red proof: the quick check in a worktree at 35dbb97 with BASE caca83f
+    (`batch(B006): opened`) FAILs naming `test_a_shared_file_after_the_stamp_fails`; at 7a7e3b5 it is green. Accepted
+    gap: a C# test added outside a task is still first judged by `make check-batch`. Now impossible: a Python test
+    that passes at BASE lands from a session that leaves `make check` green.
