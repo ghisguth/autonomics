@@ -302,7 +302,7 @@ describe("api client", () => {
 
 			expect(result).toEqual({ run: running, alreadyRunning: false });
 			expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/sync/garmin");
-			expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
+			expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" } });
 		});
 
 		it("returns the running run of a 409 as alreadyRunning, not as an error", async () => {

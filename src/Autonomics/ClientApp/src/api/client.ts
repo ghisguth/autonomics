@@ -123,7 +123,7 @@ export interface StartSyncResult {
 
 /** `POST /api/sync/garmin` ("Sync now"): `202` with the running or the skipped run, `409` with the run that is already running; anything else throws an {@link ApiError}. */
 export async function startSync(signal?: AbortSignal): Promise<StartSyncResult> {
-	const response = await fetch(apiUrl("sync/garmin"), { method: "POST", signal });
+	const response = await fetch(apiUrl("sync/garmin"), { method: "POST", headers: { "Content-Type": "application/json" }, signal });
 	if (response.status === 409) {
 		return { run: (await response.json()) as SyncRunDto, alreadyRunning: true };
 	}
