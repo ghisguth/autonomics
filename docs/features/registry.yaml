@@ -4008,3 +4008,16 @@ tasks:
     Happens when the app is opened during a deploy or a Postgres restart. Do: while no zone is known, refetch on an interval
     and show a Retry button; once a zone is known nothing changes (a later failure keeps the app, as today). Tests: vitest
     red at BASE. Touch: src/Autonomics/ClientApp/src/shell/TimeZoneGate.tsx and its test.'
+- id: M5.16
+  milestone: M5
+  title: 'THIRD-PARTY-NOTICES and README: built images and binaries are never published (Garmin FIT SDK terms)'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'External review of M5.6, verified 2026-12-12 by the architect. THIRD-PARTY-NOTICES.md:15-19 says a built image
+    or publish folder contains Garmin.FIT.Sdk.dll and to read the agreement before redistributing; it never says the plain
+    consequence. Add one explicit sentence in both THIRD-PARTY-NOTICES.md and the README licence section: distribute source
+    only; never publish a built container image, a publish folder or a release binary (registry, Docker Hub, GitHub Releases),
+    because the FIT SDK licence forbids redistribution; whoever builds restores the package under Garmin''s terms. Touch:
+    THIRD-PARTY-NOTICES.md, README.md.'
