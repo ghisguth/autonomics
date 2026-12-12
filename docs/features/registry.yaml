@@ -4833,3 +4833,15 @@ tasks:
   notes: 'B008 review. M5.14 and the M5.16+M5.18 fix group (T0) handed back without reports; the orchestrator wrote them
     (5014986, 97256ee). arg-implement SKILL.md:58 "You stop after the stamp (T0: after a green make check)" while the
     T0 step list (line 17) includes step 8. For arg-process.'
+- id: M3.37
+  milestone: M3
+  title: arg.py add --batch puts a row into the open batch without the batch file Added line, so B008.md lists 14 of 22
+    tasks
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B008 review. tools/arg.py cmd_add (around :1242-1247) appends to batch.tasks and commits registry.yaml only
+    (cae4abc task(M6.1): added, d5cb7ea task(M3.33): added), while batch-add (around :2127-2131) writes "## Added <date>"
+    to docs/features/batches/<B>.md. B008.md lists the 13 opening rows plus M5.18; M6.1-M6.6, M5.19 and M3.33 are missing.
+    For arg-process.'
