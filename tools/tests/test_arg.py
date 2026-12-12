@@ -100,10 +100,15 @@ class ArgCase(RepoCase):
         return sh(self.repo, "log", "-1", "--format=%s").strip()
 
     def open_batch(self, ids):
-        """Open a batch and give each task a committed-later brief."""
+        """Open a batch and give each task a committed brief."""
         self.ok("batch-start", "--ids", ids)
         for task_id in ids.split(","):
-            self.write("docs/features/briefs/%s.md" % task_id, "# %s\nbrief\n" % task_id)
+            self.save_brief(task_id, "# %s\nbrief\n" % task_id)
+
+    def save_brief(self, task_id, text):
+        """Write a task's brief and commit it with save-brief."""
+        self.write("docs/features/briefs/%s.md" % task_id, text)
+        self.ok("save-brief", task_id)
 
 
 class LintTest(ArgCase):
@@ -818,8 +823,30 @@ class StartTest(ArgCase):
         self.assertIn("R=docs/features/runs/M0.2", out)
         self.assertTrue(os.path.isdir(os.path.join(self.repo, "docs/features/runs/M0.2")))
         self.assertEqual(self.row("M0.2")["status"], "in-progress")
-        self.assertIn("docs/features/briefs/M0.2.md", sh(self.repo, "show", "--name-only", "HEAD"))
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
         self.assertIn("in progress already", self.refused("start", "M0.2"))  # and it is no longer ready
+
+    def test_refuses_an_uncommitted_or_unlinted_brief(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        brief = "docs/features/briefs/M0.2.md"
+        self.write(brief, "# M0.2\nbrief\n")
+        head = self.head()
+        err = self.refused("start", "M0.2")
+        self.assertIn("M0.2: the brief is not committed: tools/arg.py save-brief M0.2", err)
+        self.ok("save-brief", "M0.2")
+        self.write(brief, "# M0.2\nbrief edited\n")
+        self.assertIn("the brief is not committed", self.refused("start", "M0.2"))
+        sh(self.repo, "checkout", "--", brief)
+        self.write(brief, "# M0.2\n" + "x" * 121 + "\n")
+        sh(self.repo, "add", brief)
+        sh(self.repo, "commit", "-m", "docs: a wide brief")
+        head = self.head()
+        err = self.refused("start", "M0.2")
+        self.assertIn("%s:2:" % brief, err)
+        self.assertNotIn("not committed", err)
+        self.assertEqual(self.head(), head)
+        self.assertEqual(sh(self.repo, "status", "--porcelain").strip(), "")
+        self.assertEqual(self.row("M0.2")["status"], "ready")
 
     def test_a_group_starts_as_one_unit(self):
         self.open_batch("M0.4,M0.5")
@@ -966,7 +993,7 @@ if __name__ == "__main__":
 class WorkflowCommandsTest(ArgCase):
     def test_a_cancelled_dependency_no_longer_holds_a_task_back(self):
         self.ok("batch-start", "--ids", "M0.3")
-        self.write("docs/features/briefs/M0.3.md", "brief\n")
+        self.save_brief("M0.3", "brief\n")
         self.assertIn("depends on M0.2", self.refused("start", "M0.3"))
         self.ok("cancel", "M0.2", "--why", "superseded")
         self.ok("start", "M0.3")
@@ -1309,7 +1336,7 @@ class LanesCase(ArgCase):
     def brief(self, task_id, *paths):
         """Write a brief whose Scope touches the paths."""
         touch = ", ".join("`%s`" % p for p in paths)
-        self.write("docs/features/briefs/%s.md" % task_id, "# %s\n\n## Scope\nTouch: %s.\n" % (task_id, touch))
+        self.save_brief(task_id, "# %s\n\n## Scope\nTouch: %s.\n" % (task_id, touch))
 
     def lane(self, unit):
         """The lane worktree of a unit."""
@@ -1367,6 +1394,16 @@ class LaneStartTest(LanesCase):
             self.assertEqual(os.readlink(os.path.join(lane, rel)), os.path.join(self.repo, rel))
         self.assertEqual(check.dirty_paths(lane), [])
         self.assertEqual(check.dirty_paths(self.repo), [])
+
+    def test_an_untracked_brief_is_refused_and_makes_no_lane(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.write("docs/features/briefs/M0.2.md", "# M0.2\n\n## Scope\nTouch: `src/a/`.\n")
+        head = self.head()
+        self.assertIn("M0.2: the brief is not committed", self.refused("start", "M0.2"))
+        self.assertEqual(self.head(), head)
+        self.assertNotIn(self.lane("M0.2"), sh(self.repo, "worktree", "list"))
+        self.assertFalse(os.path.exists(self.lane("M0.2")))
+        self.assertEqual(self.row("M0.2")["status"], "ready")
 
     def test_hard_overlap_implicit_shared_and_soft_docs(self):
         self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")

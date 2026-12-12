@@ -1710,6 +1710,10 @@ def start_problems(repo, reg, tasks):
             problems.append("%s is not in the open batch %s" % (tid, batch["id"]))
         if not exists(repo, brief_path(tid)):
             problems.append("%s has no brief: %s" % (tid, brief_path(tid)))
+        elif brief_uncommitted(repo, tid):
+            problems.append("%s: the brief is not committed: tools/arg.py save-brief %s" % (tid, tid))
+        else:
+            problems += finding_lines(lint_workflow_files(repo, [brief_path(tid)]))
         problems += ["%s depends on %s, which is not done" % (tid, d) for d in unmet(reg, task)]
     if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "lanes"):
         problems.append("in progress already: %s (cap %d)" % (", ".join(sorted(in_progress_units(reg))),
@@ -1748,7 +1752,7 @@ def cmd_start(repo, args):
         for line in said:
             append_note(task, "forced", line)
     save(repo, reg)
-    commit_paths(repo, [check.REGISTRY] + [brief_path(i) for i in ids], "task(%s): started" % args.id)
+    commit_paths(repo, [check.REGISTRY], "task(%s): started" % args.id)
     if lanes_on(reg):
         code = start_lane(repo, ids, args.id)
         for line in said:
@@ -1790,9 +1794,19 @@ def lint_workflow_files(repo, paths):
     return found
 
 
+def finding_lines(findings):
+    """One `path:line: message` line per FAIL finding."""
+    return ["%s:%d: %s" % (f[2], f[3], f[4]) if f[2] else f[4] for f in findings if f[1] == "FAIL"]
+
+
+def brief_uncommitted(repo, tid):
+    """True when the task's brief is untracked or differs from HEAD."""
+    return bool(check.git(repo, "status", "--porcelain", "--", brief_path(tid)).stdout.strip())
+
+
 def refuse_findings(what, findings):
     """RefusedError with one line per FAIL finding, when there are any."""
-    bad = ["%s:%d: %s" % (f[2], f[3], f[4]) if f[2] else f[4] for f in findings if f[1] == "FAIL"]
+    bad = finding_lines(findings)
     if bad:
         raise RefusedError("%s:\n  - %s" % (what, "\n  - ".join(bad)))
 
@@ -1924,7 +1938,7 @@ def cmd_save_brief(repo, args):
     path = brief_path(args.id)
     if not exists(repo, path):
         raise RefusedError("%s does not exist" % path)
-    if not check.git(repo, "status", "--porcelain", "--", path).stdout.strip():
+    if not brief_uncommitted(repo, args.id):
         sys.stdout.write("%s is already committed\n" % path)
         return 0
     refuse_findings("the brief breaks a rule", lint_workflow_files(repo, [path]))
