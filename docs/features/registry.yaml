@@ -4439,13 +4439,13 @@ tasks:
   tier: T2
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M6.9]
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-003 and F-031.4; verified
     by the architect against the code. HrZoneSeconds.cs holds the last heart rate across any record gap up to 300 s, and
     FitReader.cs:93-105 never reads timer stop/start events, so a pause at a traffic light after a hard effort counts
     as Z4/Z5 time (z4Min, zone rules in RunClassifier). Do: read timer events and stop the hold at a stop; keep the 300
     s cap only while the timer runs; bump the FIT scalar version; a test with a 2-minute pause between stop and start.
-    Production needs an activities reprocess after the deploy.'
+    Production needs an activities reprocess after the deploy. [2026-12-12 depends] added M6.9; removed -'
 - id: M6.11
   milestone: M6
   title: Markdown export prints run deltas as unsigned clock times; the short-sleep threshold shows a minute too few
