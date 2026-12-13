@@ -4943,7 +4943,7 @@ tasks:
     analytics'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B009 review by the architect 2026-12-12. M6.8 (366189b, b00862a) made the analytics treat moving_s 0 as missing
     (TrainingRollup.cs:22, RunComparisons.cs:91, StrengthProgression.cs:47), but its brief kept the SPA out of scope:
@@ -4954,3 +4954,7 @@ tasks:
   batch: B009
   startedAt: 2026-12-12T19:03-08:00
   brief: docs/features/briefs/M6.31.md
+  doneAt: 2026-12-12T19:18-08:00
+  report: docs/features/reports/M6.31.md
+  commits: [0432ca55]
+  falsifierGoSha: 0432ca55
