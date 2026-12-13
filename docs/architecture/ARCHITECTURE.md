@@ -35,7 +35,7 @@ Garmin integration in [GARMIN.md](GARMIN.md), the calculators in [ANALYTICS.md](
 
 | Project | Kind | Responsibility |
 | :-- | :-- | :-- |
-| `src/Autonomics` | ASP.NET Core app | Composition root: controllers, path base `/autonomics`, `ApiTokenMiddleware`, OpenAPI + Scalar, SPA hosting (`ClientApp/` built into `wwwroot/`; `index.html` is `no-cache`, `assets/` is `immutable`), hosted services |
+| `src/Autonomics` | ASP.NET Core app | Composition root: controllers, path base `/autonomics`, `ApiTokenMiddleware` (internal-route token) then `SameOriginMiddleware` (refuses cross-origin writes to SPA routes; `SameOrigin:AllowedOrigins`), OpenAPI + Scalar, SPA hosting (`ClientApp/` built into `wwwroot/`; `index.html` is `no-cache`, `assets/` is `immutable`), hosted services |
 | `src/Autonomics.Models` | library | Wire DTOs and enums (the contract with the SPA, locked by `wireContract.json`) |
 | `src/Autonomics.Storage` | library | EF Core contexts (`AutonomicsDbContext`, `BlobDbContext`) over a shared `NpgsqlDataSource`, entities, raw repositories, blob store |
 | `src/Autonomics.Garmin` | library | Garmin SSO/MFA/OAuth client, Connect API client, token lifecycle, FIT scalar extraction (official Garmin FIT SDK) |
@@ -92,7 +92,7 @@ in the browser.
 - `appsettings.json` in the image; in the cluster, the ConfigMap `autonomics-config` mounted at
   `/etc/autonomics/appsettings.json`, and Secrets mounted key-per-file at `/etc/secrets` through a projected volume
   (`api-token-secret` → `ApiToken__Token`, `garmin-identity` → `Garmin__Email`). Options classes bind sections
-  (`ApiTokenOptions`, `GarminOptions`, `SyncOptions`, ...).
+  (`ApiTokenOptions`, `SameOriginOptions`, `GarminOptions`, `SyncOptions`, ...).
 - Connection strings `ConnectionStrings:Postgres` and `ConnectionStrings:PostgresBlobs`, falling back to the
   `AUTONOMICS_POSTGRES` / `AUTONOMICS_POSTGRES_BLOBS` environment variables (tools, local runs).
 - Data Protection keys protect the stored Garmin tokens; the ring is the table `data_protection_keys` in `autonomics`,
@@ -112,8 +112,12 @@ dbmate migration Jobs → deploy → `skaffold verify` (end-to-end tests in-clus
 [../infra/DEPLOY.md](../infra/DEPLOY.md).
 
 ## 7. Security
-LAN-only; TLS terminated at Traefik with the shared certificates. SPA routes are open on the LAN; internal routes
-(`/api/internal/**`) need `X-Autonomics-Token` and reject when the token is unset in Production. The Garmin password is
-never persisted or logged; request bodies of `/api/auth/garmin/**` are never logged (no HTTP body logging, no
-password or MFA code in traces or spans) and those routes are served on `websecure` only, with no plain-HTTP route;
-tokens are encrypted at rest; no personal data in git.
+LAN-only; TLS terminated at Traefik with the shared certificates. SPA routes are open on the LAN, but a page on another
+origin cannot write through them: `SameOriginMiddleware` answers `403` to an unsafe request (not GET, HEAD, OPTIONS or
+TRACE) whose `Origin` names a different host, unless that origin is listed in `SameOrigin:AllowedOrigins` (empty by
+default; Development lists the Vite dev server), and `POST /api/sync/garmin` and `POST /api/reprocess` also need
+`Content-Type: application/json` (`415`). Internal routes (`/api/internal/**`) need `X-Autonomics-Token`
+(`ApiTokenMiddleware`) and reject when the token is unset in Production; the Origin and JSON rules skip them. The
+Garmin password is never persisted or logged; request bodies of `/api/auth/garmin/**` are never logged (no HTTP body
+logging, no password or MFA code in traces or spans) and those routes are served on `websecure` only, with no
+plain-HTTP route; tokens are encrypted at rest; no personal data in git. The access rules in full: [API.md](API.md) §1.
