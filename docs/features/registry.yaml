@@ -5006,5 +5006,6 @@ tasks:
     unrelated to any B009 code (M6.31 touched SPA files only). Fix direction: make the theory deterministic instead of
     racing the factory''s disposal (assert the host-start failure without depending on which exception surfaces); Done-when:
     repeated isolated runs plus the full suite green, and the failure mode shown unreachable by construction. Propose
-    for B010.'
+    for B010. [2026-12-12 note] Two falsifier rounds max (user, 2026-12-12): if the test is not deterministic after two,
+    block with the question for the architect.'
   batch: B010
