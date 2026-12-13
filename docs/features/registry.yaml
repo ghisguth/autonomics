@@ -4966,3 +4966,12 @@ tasks:
   kind: fix
   status: ready
   depends_on: []
+  notes: '[2026-12-12 note] Discovered 2026-12-12 in B009''s check-batch rerun deploy step: the zone:'''' row of CalendarComponentTests.cs:83
+    failed in 59 ms with ObjectDisposedException (''IServiceProvider'') thrown from WebApplicationFactory.CreateClient
+    instead of OptionsValidationException; the validation itself fired (two ''Hosting failed to start'' OptionsValidationException
+    log lines in the deploy log). The same 527-test project is green in isolation, and the full 1702-test C# suite was
+    green in B009''s check-task at 0432ca5 and the first check-batch at 70026d82: a test-harness race under parallel load,
+    unrelated to any B009 code (M6.31 touched SPA files only). Fix direction: make the theory deterministic instead of
+    racing the factory''s disposal (assert the host-start failure without depending on which exception surfaces); Done-when:
+    repeated isolated runs plus the full suite green, and the failure mode shown unreachable by construction. Propose
+    for B010.'
