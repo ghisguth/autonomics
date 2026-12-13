@@ -5143,7 +5143,7 @@ tasks:
   title: PUBLIC-EXPORT.md has no trailing newline; the brief's Part 2 block ends with one
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B010 review; M5.21 falsifier observation (docs/features/runs/M6.29/falsifier.md round 1) and docs/features/reports/M5.21.md
     Found-not-fixed; verified at 9f97c3c: last byte of docs/infra/PUBLIC-EXPORT.md is "." (od -c), brief M5.21 Part 2
@@ -5152,13 +5152,16 @@ tasks:
   startedAt: 2026-12-13T08:48-08:00
   brief: docs/features/briefs/M6.34.md
   group: M6.34,M6.35,M6.36,M6.37
+  doneAt: 2026-12-13T09:06-08:00
+  report: docs/features/reports/M6.34.md
+  commits: [81b6710b, 055c16a9, 150c437e, eacb3ca3]
 - id: M6.35
   milestone: M6
   title: 'GettingStartedCard reads today per render with new Date(): the card''s 3660-day window never rolls over at midnight
     like the M6.17 picker'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B010 review; M6.17 report Found-not-fixed and falsifier round 1 observation; verified at 9f97c3c: src/Autonomics/ClientApp/src/dashboard/GettingStartedCard.tsx:48
     todayIn(new Date(), useTimeZone()). M6.17 gave the picker useToday(); the card (M5.23) kept the direct read, so an
@@ -5167,13 +5170,17 @@ tasks:
   startedAt: 2026-12-13T08:48-08:00
   brief: docs/features/briefs/M6.35.md
   group: M6.34,M6.35,M6.36,M6.37
+  doneAt: 2026-12-13T09:06-08:00
+  report: docs/features/reports/M6.35.md
+  commits: [81b6710b, 055c16a9, 150c437e, eacb3ca3]
+  falsifierGoSha: 08c07d77
 - id: M6.36
   milestone: M6
   title: 'The notConfigured branch of GettingStartedCard wiring has no unit test: deleting it keeps the whole unit set
     green'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B010 review; M5.23 falsifier round 1 observation and docs/features/reports/M5.23.md Found-not-fixed: status
     === "notConfigured" ? "notConfigured" branch removed in the scratch worktree, 61 tests still passed; only the expired
@@ -5182,13 +5189,17 @@ tasks:
   startedAt: 2026-12-13T08:48-08:00
   brief: docs/features/briefs/M6.36.md
   group: M6.34,M6.35,M6.36,M6.37
+  doneAt: 2026-12-13T09:06-08:00
+  report: docs/features/reports/M6.36.md
+  commits: [81b6710b, 055c16a9, 150c437e, eacb3ca3]
+  falsifierGoSha: 08c07d77
 - id: M6.37
   milestone: M6
   title: 'Strength outlier rule: two surviving mutations — no test pins that a capped cell cannot un-flag itself, none
     pins the 10 percent recurrence boundary equality'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B010 review; M6.7 falsifier round 1 findings 1 and observations: removing IsCapped from the outer i-loop keeps
     441 green; changing <= to < at the recurrence boundary keeps 441 green. docs/features/runs/M6.7/falsifier.md round
@@ -5197,6 +5208,10 @@ tasks:
   startedAt: 2026-12-13T08:48-08:00
   brief: docs/features/briefs/M6.37.md
   group: M6.34,M6.35,M6.36,M6.37
+  doneAt: 2026-12-13T09:06-08:00
+  report: docs/features/reports/M6.37.md
+  commits: [81b6710b, 055c16a9, 150c437e, eacb3ca3]
+  falsifierGoSha: 08c07d77
 - id: M6.38
   milestone: M6
   title: k8s-declarative skill still says the shared infrastructure is "installed by LetUsCook's make targets"; M5.20
