@@ -12,6 +12,7 @@ namespace Autonomics.ReadModels;
 /// <summary>
 /// Renders <see cref="ExportData"/> as one Markdown report for an agent chat. It only formats: every number is the one the read routes return.
 /// Numbers print as the DTO holds them (invariant culture), a missing value is <c>—</c>, and units live in the headers.
+/// The run comparison's change row is signed, as the Runs page prints it.
 /// </summary>
 public static class MarkdownReport
 {
@@ -300,17 +301,17 @@ public static class MarkdownReport
 				[
 					$"Δ median (window {deltas.WindowSize.ToString(Invariant)})",
 					Dash,
-					Clock(deltas.AvgPaceSPerKm),
-					Clock(deltas.Fastest1kS),
-					Clock(deltas.Fastest5kS),
-					Number(deltas.AvgHrBpm),
-					Number(deltas.MaxHrBpm),
-					Number(deltas.Z4Min),
-					Number(deltas.AvgRespiration),
-					Number(deltas.AvgPowerW),
-					Number(deltas.WPerBpm),
+					Signed(deltas.AvgPaceSPerKm, unit: " s/km"),
+					Signed(deltas.Fastest1kS, unit: " s"),
+					Signed(deltas.Fastest5kS, unit: " s"),
+					Signed(deltas.AvgHrBpm),
+					Signed(deltas.MaxHrBpm),
+					Signed(deltas.Z4Min),
+					Signed(deltas.AvgRespiration),
+					Signed(deltas.AvgPowerW),
+					Signed(deltas.WPerBpm, 2),
 					Dash,
-					Number(deltas.TrainingLoad),
+					Signed(deltas.TrainingLoad),
 					Dash,
 				]);
 			}
@@ -490,6 +491,20 @@ public static class MarkdownReport
 	private static string Number(decimal? value) => value is { } v ? v.ToString(Invariant) : Dash;
 
 	private static string Number(double? value) => value is { } v ? Math.Round(v, 1, MidpointRounding.AwayFromZero).ToString("0.0", Invariant) : Dash;
+
+	/// <summary>A change with an explicit sign, as the Runs page prints it: <c>+</c> above zero after rounding, a plain zero, fixed digits, then the unit.</summary>
+	private static string Signed(decimal? value, int digits = 1, string unit = "")
+	{
+		if (value is not { } v)
+		{
+			return Dash;
+		}
+
+		var rounded = Math.Round(v, digits, MidpointRounding.AwayFromZero);
+		var format = digits == 2 ? "0.00" : "0.0";
+		var text = rounded == 0m ? 0m.ToString(format, Invariant) : rounded.ToString(format, Invariant);
+		return (rounded > 0m ? "+" : string.Empty) + text + unit;
+	}
 
 	private static string Name<TEnum>(TEnum value)
 		where TEnum : struct, Enum

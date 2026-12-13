@@ -160,7 +160,9 @@ Without a database the routes answer `503`.
   names the Garmin fields that are not projected.
 - Cells print numbers as the wire does, a missing value as `—`, paces as `m:ss`, durations as `h:mm`, and enums by their
   wire names. The columns with no projected field (calories, cadence, running dynamics, session VO2 max, swim lengths
-  and strokes) are not part of it.
+  and strokes) are not part of it. The run comparison's `Δ median` row prints each change signed as the Runs page does
+  (`+` above zero, one decimal, two for W/bpm, a zero as `0.0`), the pace and split changes in seconds with their unit
+  (`+4.4 s/km`, `-5.0 s`).
 
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default

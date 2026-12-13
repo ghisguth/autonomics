@@ -181,6 +181,44 @@ public sealed class MarkdownReportTests
 		text.ShouldContain("**Verdict:** insufficientData");
 	}
 
+	[Fact]
+	public void RenderShouldPrintTheDeltaRowSignedWithPaceAndSplitsInSeconds()
+	{
+		// Arrange
+		var group = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.Threshold,
+			Basis = RunComparisonBasis.Peak,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "wrist", AvgPaceSPerKm = 330m }],
+			Deltas = new RunComparisonDeltaDto
+			{
+				WindowSize = 1,
+				FirstFrom = From,
+				FirstTo = From,
+				LastFrom = To,
+				LastTo = To,
+				AvgPaceSPerKm = 4.4m,
+				Fastest1kS = -0.4m,
+				Fastest5kS = 0.0m,
+				AvgHrBpm = 2m,
+				MaxHrBpm = -2m,
+				Z4Min = 5.1m,
+				AvgRespiration = -0.5m,
+				AvgPowerW = null,
+				WPerBpm = 0.05m,
+				TrainingLoad = 3m,
+			},
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 1, Groups = [group] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("| Δ median (window 1) | — | +4.4 s/km | -0.4 s | 0.0 s | +2.0 | -2.0 | +5.1 | -0.5 | — | +0.05 | — | +3.0 | — |");
+	}
+
 	[Theory]
 	[InlineData(3599.6, "1:00")]
 	[InlineData(3599.4, "0:59")]
