@@ -1,5 +1,5 @@
 import type { BodyMeasurementDto, FitIndexKind } from "../api/types";
-import type { ChartSeries } from "../components/charts/types";
+import type { ChartReference, ChartSeries } from "../components/charts/types";
 import { formatDecimal, formatWhole } from "../format/number";
 
 /** A numeric value column of a body reading. */
@@ -17,7 +17,18 @@ export interface BodyChartSpec {
 	readonly series: readonly BodySeries[];
 	/** A small chart for one metric, fitted to its own axis. */
 	readonly compact?: boolean;
+	/** The Settings targets this chart draws; only the two scale charts have one. */
+	readonly references?: (targets: BodyTargets) => readonly ChartReference[];
 }
+
+/** The weight band and the lean-mass floor saved in Settings; `null` is a target not set or not known (loading, failed). */
+export interface BodyTargets {
+	readonly weightMinKg: number | null;
+	readonly weightMaxKg: number | null;
+	readonly leanMassFloorKg: number | null;
+}
+
+export const noTargets: BodyTargets = { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null };
 
 export interface BodyColumn {
 	readonly key: BodyKey;
@@ -96,6 +107,29 @@ function single(title: string, unit: string, source: BodyKey, color: ChartSeries
 
 const trend: BodySeries = { key: "weightTrendKg", label: "Trend", color: 4, kind: "line", connect: true, value: (row) => row.weightTrendKg };
 
+/** The saved weight band on the Weight chart: a shaded band between two different bounds, a dashed line for one bound or for both at the same value. */
+export function weightBand(targets: BodyTargets): readonly ChartReference[] {
+	const { weightMinKg: min, weightMaxKg: max } = targets;
+	if (min !== null && max !== null) {
+		return min === max ? [{ kind: "line", value: min, label: "Weight band" }] : [{ kind: "band", from: Math.min(min, max), to: Math.max(min, max), label: "Weight band", tone: "good" }];
+	}
+
+	if (min !== null) {
+		return [{ kind: "line", value: min, label: "Weight band low" }];
+	}
+
+	if (max !== null) {
+		return [{ kind: "line", value: max, label: "Weight band high" }];
+	}
+
+	return [];
+}
+
+/** The saved lean-mass floor on the Fat-free mass chart, the one chart that plots the lean mass; nothing when it is not set. */
+export function leanMassFloor(targets: BodyTargets): readonly ChartReference[] {
+	return targets.leanMassFloorKg === null ? [] : [{ kind: "line", value: targets.leanMassFloorKg, label: "Lean mass floor" }];
+}
+
 /** The scale and tape tabs; Every chart plots every reading of the kind, the rest is table-only. */
 export const bodyFamilies: readonly BodyFamily[] = [
 	{
@@ -103,8 +137,8 @@ export const bodyFamilies: readonly BodyFamily[] = [
 		label: "Scale",
 		kind: "scale",
 		charts: [
-			{ title: "Weight", unit: "kg", series: [reading("weightKg", "Weight", 1), trend] },
-			{ title: "Fat-free mass", unit: "kg", series: [reading("fatFreeKg", "Fat-free mass", 4)] },
+			{ title: "Weight", unit: "kg", series: [reading("weightKg", "Weight", 1), trend], references: weightBand },
+			{ title: "Fat-free mass", unit: "kg", series: [reading("fatFreeKg", "Fat-free mass", 4)], references: leanMassFloor },
 			{ title: "Fat mass", unit: "kg", series: [{ ...reading("fatFreeKg", "Fat mass", 5, fatMassKg), key: "fatMassKg" }] },
 			single("Body fat", "%", "bodyFatPercent", 5),
 			single("Skeletal muscle", "%", "skeletalMusclePercent", 2),

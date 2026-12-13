@@ -1,18 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
-import { bodyQuery } from "../api/queries";
+import { bodyQuery, settingsQuery } from "../api/queries";
 import { addDays, MAX_RANGE_DAYS, withCustomRange } from "../dateRange/range";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
 import { FitIndexUpload } from "../shell/FitIndexUpload";
 import { BodyView } from "./BodyView";
-import { bodyFamilyFor } from "./bodyFamilies";
+import { bodyFamilyFor, type BodyTargets } from "./bodyFamilies";
 
 const DAY_MS = 86_400_000;
 
 function daySpan(from: string, to: string): number {
 	return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+}
+
+/** The weight band and lean-mass floor of the settings when each is a finite number, else `null` (loading, failed, or not the settings): never a guessed value. */
+function targetsOf(settings: unknown): BodyTargets {
+	const targets = (settings as { targets?: Record<string, unknown> } | undefined)?.targets;
+	const number = (key: keyof BodyTargets) => {
+		const value = targets?.[key];
+		return typeof value === "number" && Number.isFinite(value) ? value : null;
+	};
+
+	return { weightMinKg: number("weightMinKg"), weightMaxKg: number("weightMaxKg"), leanMassFloorKg: number("leanMassFloorKg") };
 }
 
 /** The scale and tape readings for the date range and `family` in the URL; one fetch serves both tabs. */
@@ -21,6 +32,7 @@ export function BodyPage() {
 	const [params, setParams] = useSearchParams();
 	const family = bodyFamilyFor(params.get("family"));
 	const body = useQuery(bodyQuery(from, to));
+	const settings = useQuery({ ...settingsQuery(), enabled: family.kind === "scale" });
 	const rangeEmpty = body.data !== undefined && !body.data.some((reading) => reading.kind === family.kind);
 	const dayBefore = addDays(from, -1);
 	const earlier = useQuery({ ...bodyQuery(addDays(dayBefore, 1 - MAX_RANGE_DAYS), dayBefore), enabled: rangeEmpty });
@@ -46,6 +58,7 @@ export function BodyPage() {
 						})
 					}
 					readings={body.data}
+					targets={targetsOf(settings.data)}
 					emptyNotice={earlier.data === undefined && !earlier.isError ? undefined : <EmptyNotice last={last} known={earlier.data !== undefined} from={from} to={to} params={params} />}
 				/>
 			)}

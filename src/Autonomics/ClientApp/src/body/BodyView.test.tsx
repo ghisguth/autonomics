@@ -238,6 +238,30 @@ describe("BodyView", () => {
 		expect(within(screen.getByRole("group", { name: "Weight" })).getByText("0.0 kg")).toBeInTheDocument();
 	});
 
+	// passes-at-base: pins that unset targets draw nothing
+	it("draws no target without settings", () => {
+		renderView();
+
+		expect(screen.queryAllByRole("list", { name: /references$/ })).toEqual([]);
+	});
+
+	it("draws the Settings targets on the Weight and Fat-free mass charts", () => {
+		render(<BodyView family="scale" onFamilyChange={() => undefined} readings={readings} targets={{ weightMinKg: 80, weightMaxKg: 82, leanMassFloorKg: 64 }} />);
+
+		const weight = screen.getByRole("list", { name: "Weight references" });
+		expect(
+			within(weight)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Weight band: 80.0–82.0 kg"]);
+		const lean = screen.getByRole("list", { name: "Fat-free mass references" });
+		expect(
+			within(lean)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Lean mass floor: 64.0 kg"]);
+	});
+
 	it("hides a body column never measured in the range and names it", () => {
 		renderView();
 

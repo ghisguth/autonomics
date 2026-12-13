@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyFamilies, fatMassKg } from "./bodyFamilies";
+import { bodyFamilies, fatMassKg, noTargets } from "./bodyFamilies";
 import { emptyReading } from "./testFixtures";
 
 const reading = (weightKg: number | null, fatFreeKg: number | null) => ({ ...emptyReading("scale", "2026-11-10 07:05:00"), weightKg, fatFreeKg });
@@ -57,6 +57,27 @@ describe("bodyFamilies charts", () => {
 			["Left", "Right"],
 			["Left", "Right"],
 		]);
+	});
+});
+
+describe("scale chart targets", () => {
+	const charts = family("scale").charts;
+
+	it("draws the weight band between both bounds", () => {
+		expect(charts[0].references!({ weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: null })).toEqual([{ kind: "band", from: 70, to: 75, label: "Weight band", tone: "good" }]);
+	});
+
+	it("draws a lone or equal bound as a line", () => {
+		expect(charts[0].references!({ weightMinKg: 70, weightMaxKg: null, leanMassFloorKg: null })).toEqual([{ kind: "line", value: 70, label: "Weight band low" }]);
+		expect(charts[0].references!({ weightMinKg: null, weightMaxKg: 75, leanMassFloorKg: null })).toEqual([{ kind: "line", value: 75, label: "Weight band high" }]);
+		expect(charts[0].references!({ weightMinKg: 72, weightMaxKg: 72, leanMassFloorKg: null })).toEqual([{ kind: "line", value: 72, label: "Weight band" }]);
+	});
+
+	it("draws the lean-mass floor on the fat-free mass chart only", () => {
+		expect(charts[1].references!({ weightMinKg: null, weightMaxKg: null, leanMassFloorKg: 58 })).toEqual([{ kind: "line", value: 58, label: "Lean mass floor" }]);
+		expect(charts[0].references!(noTargets)).toEqual([]);
+		expect(charts[1].references!(noTargets)).toEqual([]);
+		expect(bodyFamilies.flatMap((tab) => tab.charts.filter((chart) => chart.references !== undefined).map((chart) => chart.title))).toEqual(["Weight", "Fat-free mass"]);
 	});
 });
 

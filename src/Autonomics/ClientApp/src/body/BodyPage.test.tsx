@@ -12,6 +12,14 @@ function Probe() {
 	return <output aria-label="location">{useLocation().search}</output>;
 }
 
+/** The requested body URLs, ignoring the settings request the scale tab makes for its targets. */
+function bodyUrls(): string[] {
+	return vi
+		.mocked(fetch)
+		.mock.calls.map((call) => String(call[0]))
+		.filter((url) => url.includes("/api/body"));
+}
+
 function page(url: string) {
 	return renderWithProviders(
 		<>
@@ -35,7 +43,35 @@ describe("BodyPage", () => {
 
 		expect(await screen.findByRole("table", { name: "Tape change" })).toBeInTheDocument();
 		expect(screen.getByLabelText("location")).toHaveTextContent(`${range}&family=tape`);
-		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${range}`]);
+		expect(bodyUrls()).toEqual([`/autonomics/api/body?${range}`]);
+	});
+
+	// passes-at-base: pins that the tape tab never asks for the settings
+	it("asks for no settings on the tape tab", async () => {
+		page(`/body?${range}&family=tape`);
+
+		expect(await screen.findByRole("table", { name: "Tape change" })).toBeInTheDocument();
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map((call) => String(call[0]))
+				.filter((url) => url.endsWith("/api/settings")),
+		).toEqual([]);
+	});
+
+	it("asks for the settings on the scale tab and draws the targets from them", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/settings") ? { targets: { weightMinKg: 80, weightMaxKg: 82, leanMassFloorKg: null } } : readings)));
+
+		page(`/body?${range}`);
+
+		expect(await screen.findByText("Weight band: 80.0–82.0 kg")).toBeInTheDocument();
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map((call) => String(call[0]))
+				.filter((url) => url.endsWith("/api/settings")),
+		).toHaveLength(1);
+		expect(screen.queryByText(/^Lean mass floor:/)).not.toBeInTheDocument();
 	});
 
 	// passes-at-base: pins the existing fallback to the first family
@@ -72,7 +108,7 @@ describe("BodyPage", () => {
 			const target = new URLSearchParams(link.getAttribute("href")?.split("?")[1]);
 			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
-			expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([`/autonomics/api/body?${empty}`, `/autonomics/api/body?${before}`]);
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, `/autonomics/api/body?${before}`]);
 		});
 
 		// passes-at-base: pins that the newest of several older readings is named
@@ -133,7 +169,7 @@ describe("BodyPage", () => {
 			page(`/body?${range}`);
 			await screen.findByRole("heading", { level: 3, name: "Weight" });
 
-			expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+			expect(bodyUrls()).toHaveLength(1);
 			expect(screen.queryByRole("button", { name: "Upload FitIndex CSV" })).not.toBeInTheDocument();
 		});
 	});

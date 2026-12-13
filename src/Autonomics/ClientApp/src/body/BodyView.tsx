@@ -8,7 +8,7 @@ import { Value } from "../components/Value";
 import { formatLocalDay } from "../format/time";
 import { ChangeStrip } from "./ChangeStrip";
 import { TapeChange } from "./TapeChange";
-import { bodyFamilies, bodyFamilyFor, type BodyChartSpec, type BodyFamily } from "./bodyFamilies";
+import { bodyFamilies, bodyFamilyFor, noTargets, type BodyChartSpec, type BodyFamily, type BodyTargets } from "./bodyFamilies";
 
 const tabs = bodyFamilies.map((family) => ({ id: family.id, label: family.label }));
 
@@ -36,8 +36,10 @@ const SPARSE_TAPE_READINGS = 2;
 
 const COMPACT_HEIGHT = 160;
 
-function charts(specs: readonly BodyChartSpec[], rows: readonly BodyMeasurementDto[]) {
-	return specs.map((chart) => <TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} data={chartPoints(chart, rows)} height={chart.compact === true ? COMPACT_HEIGHT : undefined} />);
+function charts(specs: readonly BodyChartSpec[], rows: readonly BodyMeasurementDto[], targets: BodyTargets) {
+	return specs.map((chart) => (
+		<TimeSeriesChart key={chart.title} title={chart.title} unit={chart.unit} series={chart.series} references={chart.references?.(targets)} data={chartPoints(chart, rows)} height={chart.compact === true ? COMPACT_HEIGHT : undefined} />
+	));
 }
 
 function columnsOf(family: BodyFamily, everyReading: boolean): DailyTableColumn<BodyMeasurementDto>[] {
@@ -61,22 +63,24 @@ interface BodyViewProps {
 	readings: readonly BodyMeasurementDto[];
 	/** Shown alone under the tabs when the range holds no reading of the selected kind. */
 	emptyNotice?: ReactNode;
+	/** The Settings targets the scale charts draw; nothing drawn when they are not known. */
+	targets?: BodyTargets;
 }
 
 /** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
-export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice }: BodyViewProps) {
+export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice, targets = noTargets }: BodyViewProps) {
 	const family = bodyFamilyFor(familyId);
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
 
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
-			{ofKind.length === 0 ? emptyNotice : <BodyReadings family={family} ofKind={ofKind} />}
+			{ofKind.length === 0 ? emptyNotice : <BodyReadings family={family} ofKind={ofKind} targets={targets} />}
 		</div>
 	);
 }
 
-function BodyReadings({ family, ofKind }: { family: BodyFamily; ofKind: readonly BodyMeasurementDto[] }) {
+function BodyReadings({ family, ofKind, targets }: { family: BodyFamily; ofKind: readonly BodyMeasurementDto[]; targets: BodyTargets }) {
 	const [lastOnly, setLastOnly] = useState(true);
 	const [showCharts, setShowCharts] = useState(false);
 	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
@@ -96,8 +100,8 @@ function BodyReadings({ family, ofKind }: { family: BodyFamily; ofKind: readonly
 				</label>
 			)}
 			{table && <TapeChange readings={ofKind} />}
-			{!table && full.length > 0 && <div className="grid gap-4">{charts(full, ofKind)}</div>}
-			{!table && compact.length > 0 && <div className="grid gap-4 lg:grid-cols-3">{charts(compact, ofKind)}</div>}
+			{!table && full.length > 0 && <div className="grid gap-4">{charts(full, ofKind, targets)}</div>}
+			{!table && compact.length > 0 && <div className="grid gap-4 lg:grid-cols-3">{charts(compact, ofKind, targets)}</div>}
 			<label className="flex h-11 items-center gap-2 text-sm">
 				<input type="checkbox" className="accent-[var(--brand)]" checked={lastOnly} onChange={(event) => setLastOnly(event.target.checked)} />
 				Last reading of the day
