@@ -2,7 +2,7 @@
 # (~/.omp/agent/config.yml): agents in .omp/agents/ set no `model`, so they inherit the session model.
 
 task:
-  # Each agent's `thinking-level` in .omp/agents/ is final (arg-implement high; arg-brief, arg-falsify, arg-review
+  # Each agent's `thinking-level` in .omp/agents/ is final (arg-implement, arg-brief, arg-falsify, arg-review
   # xhigh): a caller cannot override it per spawn.
   enableEffort: false
   # The task widget shows the model each subagent resolved to.
