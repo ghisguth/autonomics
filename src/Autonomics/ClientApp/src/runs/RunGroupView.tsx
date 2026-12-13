@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
@@ -204,6 +205,11 @@ function sharedRule(sessions: readonly RunComparisonSessionDto[]): string | null
 	return rules.size === 1 ? [...rules][0] : undefined;
 }
 
+/** Whether the Z4 column is empty for want of an HR zone profile: some session has FIT heart rate, none has Z4. */
+function lacksZones(sessions: readonly RunComparisonSessionDto[]): boolean {
+	return sessions.some((s) => s.hrSource !== "unknown") && sessions.every((s) => s.z4Min === null);
+}
+
 /** The info button of a workout type and the panel that says what it is judged on; closes on Escape, on a second click and on a pointer down outside. */
 function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 	const panelId = useId();
@@ -256,7 +262,7 @@ function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 	);
 }
 
-/** One workout type: its verdict as the API judged it, the first-to-latest change (the API's summary sentence only when the API sent none) and the session table; the matched rule goes in the header, or under each date in a mixed group. */
+/** One workout type: its verdict as the API judged it, the first-to-latest change (the API's summary sentence only when the API sent none), the matched rule in the header (or under each date in a mixed group) and the session table with a Settings hint when the Z4 minutes are all missing. */
 export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 	const headingId = useId();
 	const label = workoutLabels[group.workoutType];
@@ -281,6 +287,15 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
 			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} />
+			{lacksZones(group.sessions) && (
+				<p className="text-muted text-xs">
+					No Z4 minutes: zone time needs an HR zone profile for these dates. Add one in{" "}
+					<Link to="/settings" className="text-brand underline">
+						Settings
+					</Link>
+					, then reprocess the activities.
+				</p>
+			)}
 		</section>
 	);
 }

@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { RunComparisonVerdict, WorkoutType } from "../api/types";
+import type { RunComparisonSessionDto, RunComparisonVerdict, WorkoutType } from "../api/types";
+import { renderWithProviders } from "../test/renderWithProviders";
 import { RunGroupView } from "./RunGroupView";
 import { deltas, group, session, sessions } from "./testFixtures";
 
@@ -415,5 +416,25 @@ describe("RunGroupView session table", () => {
 
 		expect(rows()).toHaveLength(count);
 		expect(rows().filter((row) => row.className.includes("even:bg-surface-muted"))).toHaveLength(striped ? count : 0);
+	});
+});
+
+describe("RunGroupView Z4 hint", () => {
+	it("points to Settings when the group has heart rate but no Z4 minutes", () => {
+		renderWithProviders(<RunGroupView group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: null, hrSource: "optical" })], deltas: null })} />);
+
+		const link = screen.getByRole("link", { name: "Settings" });
+		expect(link).toHaveAttribute("href", "/settings");
+		expect(link.closest("p")).toHaveTextContent("No Z4 minutes: zone time needs an HR zone profile for these dates. Add one in Settings, then reprocess the activities.");
+	});
+
+	// passes-at-base: pins that the hint stays away from groups with Z4 data or without FIT heart rate
+	it.each<[string, RunComparisonSessionDto[]]>([
+		["a session has Z4 minutes", [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: 0 })]],
+		["no run has FIT heart rate", [session({ activityId: 1, hrSource: "unknown", z4Min: null }), session({ activityId: 2, hrSource: "unknown", z4Min: null })]],
+	])("says nothing about zones when %s", (_reason, fixture) => {
+		renderWithProviders(<RunGroupView group={group({ sessions: fixture, deltas: null })} />);
+
+		expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
 	});
 });
