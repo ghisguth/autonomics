@@ -217,6 +217,45 @@ public sealed class RunComparisonsTests
 	}
 
 	[Fact]
+	public void CalculateShouldDerivePaceFromDurationAndDistanceWhenTheAverageSpeedIsMissing()
+	{
+		// Arrange
+		var run = Run(1, "other", distanceM: 5000m, durationS: 1500m, avgSpeedMps: null);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.AvgPaceSPerKm.ShouldBe(300.0m);
+	}
+
+	[Fact]
+	public void CalculateShouldDerivePaceFromDurationAndDistanceWhenTheAverageSpeedIsZero()
+	{
+		// Arrange
+		var run = Run(1, "other", distanceM: 5000m, durationS: 1500m, avgSpeedMps: 0m);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.AvgPaceSPerKm.ShouldBe(300.0m);
+	}
+
+	[Fact]
+	public void CalculateShouldLeavePaceNullWhenTheDistanceIsZero()
+	{
+		// Arrange: a distance of 0 must never divide; the moving time of 0 falls back to the elapsed time.
+		var run = Run(1, "other", distanceM: 0m, durationS: 1500m, movingS: 0m, avgSpeedMps: null);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		(session.DurationS, session.AvgPaceSPerKm).ShouldBe((1500m, null));
+	}
+
+	[Fact]
 	public void CalculateShouldRoundAnInexactPaceToOneDecimalOnTheSession()
 	{
 		// Arrange / Act

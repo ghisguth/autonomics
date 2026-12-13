@@ -102,7 +102,7 @@ public static class RunComparisons
 		TrainingLoad = Rounded(r.TrainingLoad, 1),
 	};
 
-	private static decimal? Pace(RunFacts r) => r.AvgSpeedMps is > 0m ? 1000m / r.AvgSpeedMps : null;
+	private static decimal? Pace(RunFacts r) => r.AvgSpeedMps is > 0m ? 1000m / r.AvgSpeedMps : r.DurationS is > 0m && r.DistanceM is > 0m ? r.DurationS * 1000m / r.DistanceM : null;
 
 	private static decimal? Rounded(decimal? value, int decimals) => value is { } v ? Rounding.Round(v, decimals) : null;
 
