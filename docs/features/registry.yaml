@@ -5279,24 +5279,30 @@ tasks:
     34] and [34, 37])'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External brief review 2026-12-13, checked by the architect: StrengthProgressionTests.cs:280 builds only 20 x6,
     37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
     37 kills it (and survives dropping the outer guard). Do: make the test a Theory over both orders, one passes-at-base
     line, mutation proof for both guards.'
   batch: B011
+  startedAt: 2026-12-13T11:17-08:00
+  brief: docs/features/briefs/M6.39.md
+  group: M6.39,M5.26,M3.39
 - id: M5.26
   milestone: M5
   title: PUBLIC-EXPORT.md still says the k3s route depends on LetUsCook (line 77); M5.20 removed that dependency
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'arg-process run 2026-12-13 left docs/infra/PUBLIC-EXPORT.md:77 as is (docs file, out of its scope). Do: say
     the k3s route needs Traefik with its CRDs and the site settings in deploy/site.env, as LOCAL-DEV.md and DEPLOY.md
     now do.'
   batch: B011
+  startedAt: 2026-12-13T11:17-08:00
+  brief: docs/features/briefs/M5.26.md
+  group: M6.39,M5.26,M3.39
 - id: M4.41
   milestone: M4
   title: 'HR zone profiles: a Delete button in Settings, with its vitest and the /settings visual baseline'
@@ -5313,11 +5319,14 @@ tasks:
     a draft report, RED logs and Gate reruns, check.py verdict and wrap)
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External review 2026-12-13: README sections 1, 3 and 4 predate decisions 45-59; section 4''s command list lacks
     tools/check.py verdict --task <ID> (decision 32) and tools/check.py wrap <files> (decision 58).'
   batch: B011
+  startedAt: 2026-12-13T11:17-08:00
+  brief: docs/features/briefs/M3.39.md
+  group: M6.39,M5.26,M3.39
 - id: M3.40
   milestone: M3
   title: 'OMP falsifier guard: cp, mv and rm with a destination outside the scratch worktree are not judged'
