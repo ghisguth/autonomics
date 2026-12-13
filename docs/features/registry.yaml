@@ -5133,3 +5133,13 @@ tasks:
   report: docs/features/reports/M6.33.md
   commits: [fb1f79cc, adfd6bbe]
   falsifierGoSha: adfd6bbe
+- id: M6.34
+  milestone: M6
+  title: PUBLIC-EXPORT.md has no trailing newline; the brief's Part 2 block ends with one
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'B010 review; M5.21 falsifier observation (docs/features/runs/M6.29/falsifier.md round 1) and docs/features/reports/M5.21.md
+    Found-not-fixed; verified at 9f97c3c: last byte of docs/infra/PUBLIC-EXPORT.md is "." (od -c), brief M5.21 Part 2
+    verbatim block ends with a newline. Cosmetic; no gate reads it.'
