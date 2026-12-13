@@ -358,6 +358,34 @@ public sealed class StrengthProgressionTests
 	}
 
 	[Fact]
+	public void CalculateShouldAnswerNullWorkMinutesPerWeekWhenEveryMovingTimeIsZero()
+	{
+		// Arrange
+		var first = Rebase(Session(1, 1, "A", Entry("Squat", 20m, 100m)), movingS: 0m);
+		var second = Rebase(Session(2, 2, "A", Entry("Squat", 20m, 100m)), movingS: 0m);
+
+		// Act
+		var response = Calculate(first, second);
+
+		// Assert
+		response.WorkMinutesPerWeek.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldStillAnswerWorkMinutesPerWeekWhenOneMovingTimeIsZero()
+	{
+		// Arrange: 30 days is 30 / 7 weeks; 3000 s (50 min) of moving time is 11.7 a week; the 0 adds nothing.
+		var timed = Rebase(Session(1, 1, "A", Entry("Squat", 20m, 100m)), movingS: 3000m);
+		var zero = Rebase(Session(2, 2, "A", Entry("Squat", 20m, 100m)), movingS: 0m);
+
+		// Act
+		var response = Calculate(timed, zero);
+
+		// Assert
+		response.WorkMinutesPerWeek.ShouldBe(11.7m);
+	}
+
+	[Fact]
 	public void CalculateShouldAnswerNullsForARangeWithoutSessions()
 	{
 		// Arrange / Act

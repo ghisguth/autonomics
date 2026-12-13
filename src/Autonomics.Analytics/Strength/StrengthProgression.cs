@@ -44,7 +44,7 @@ public static class StrengthProgression
 		var tonnages = strength.Select(Tonnage).OfType<decimal>().ToList();
 		var weeks = (to.DayNumber - from.DayNumber + 1) / 7m;
 		var setCounts = strength.Select(s => SumOrNull(s.Sets.Select(e => e.Sets))).OfType<int>().ToList();
-		var movingS = strength.Select(s => s.MovingS).OfType<decimal>().ToList();
+		var movingS = strength.Select(s => s.MovingS).OfType<decimal>().Where(m => m is > 0m).ToList();
 		return new StrengthResponse
 		{
 			From = from,
