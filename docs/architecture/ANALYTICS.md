@@ -163,6 +163,10 @@ the rest on steady state.
 Per workout type (`workout_type` of a run, M1.7), a table over the range (date, distance, average pace, fastest 1 km,
 fastest 5 km, average HR, max HR, Z4 minutes, respiration, average power, W/bpm, decoupling, load) and a first → latest
 verdict (`GET /api/runs/comparisons`, API.md §6):
+
+The rule the sessions matched is named once in the group header, or under each date when the group mixes rules
+(`No rule matched` for Other).
+
 - **Hard types** (`threshold`, `intervals`, `vo2max`, `sprint`, basis `peak`): judged on the peak portion, the fastest
   1 km at the max heart rate — a faster fastest split at equal or lower max HR is improvement, whatever the session
   average says (average pace mostly reflects how much easy running padded the session) —
