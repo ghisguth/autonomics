@@ -147,7 +147,8 @@ batches:
   milestone: M2
   status: open
   base: ef966efcee4afcc0e58784687772f73c52cf5a4d
-  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14, M6.15]
+  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14, M6.15,
+    M6.33]
   openedAt: 2026-12-12T19:45-08:00
 tasks:
 - id: M0.1
@@ -5042,4 +5043,20 @@ tasks:
     repeated isolated runs plus the full suite green, and the failure mode shown unreachable by construction. Propose
     for B010. [2026-12-12 note] Two falsifier rounds max (user, 2026-12-12): if the test is not deterministic after two,
     block with the question for the architect.'
+  batch: B010
+- id: M6.33
+  milestone: M6
+  title: 'Load focus in Garmin Connect''s order and colours on every page: Anaerobic (purple), High aerobic (orange),
+    Low aerobic (cyan)'
+  tier: T1
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User request 2026-12-12 with Garmin Connect screenshots: the Load focus rows read Anaerobic, High Aerobic, Low
+    Aerobic top to bottom, each bar in its own colour (purple, orange, cyan) with the optimal range dashed. Today the
+    SPA lists Aerobic low, Aerobic high, Anaerobic and colours the fill good/caution by target fit: the dashboard tile
+    (snapshot.ts:152-154, TrainingSnapshotView.tsx:102-120), the Wellness load summary (LoadFocusBars.tsx:21-24) and the
+    Wellness Load balance family (wellnessFamilies.ts:165-180: charts, series colours, table columns), plus the feedback
+    labels (labels.ts:60-69). Do: one shared ordered category list used by all three; Garmin''s wording; existing chart
+    tokens chart-4/3/2. Brief by the architect.'
   batch: B010
