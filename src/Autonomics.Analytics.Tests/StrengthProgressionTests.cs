@@ -272,12 +272,14 @@ public sealed class StrengthProgressionTests
 		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, true, true]);
 	}
 
-	// passes-at-base: the outer cap guard shipped with M6.7; this pins it against dropping IsCapped from the outer loop (M6.37).
-	[Fact]
-	public void CalculateShouldSkipACappedCandidateInTheOuterScanBeforeItCanPair()
+	// passes-at-base: both orders pass at Base (the guards shipped with M6.7); it pins both the outer and the inner IsCapped guard, one order killing each (M6.37, M6.39).
+	[Theory]
+	[InlineData(37, 34)]
+	[InlineData(34, 37)]
+	public void CalculateShouldSkipACappedCandidateInTheOuterScanBeforeItCanPair(int firstKg, int secondKg)
 	{
-		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 (capped) and 34 is within 10 % of it (|37 - 34| = 3 <= 3.7), so the outer scan must skip the capped 37 before it can pair with 34; both stay flagged.
-		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 37m, 34m);
+		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 (capped) and 34 is within 10 % of it (|37 - 34| = 3 <= 3.7). Order [37, 34] pins the outer guard: the scan must skip capped 37 before it can pair with 34; order [34, 37] pins the inner guard: 34's inner scan must skip capped 37. Both stay flagged.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, firstKg, secondKg);
 
 		// Act
 		var exercise = Single(Calculate(sessions));
