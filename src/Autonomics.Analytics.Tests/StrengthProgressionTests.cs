@@ -371,6 +371,7 @@ public sealed class StrengthProgressionTests
 		response.WorkMinutesPerWeek.ShouldBeNull();
 	}
 
+	// passes-at-base: the M6.8 Done-when mandates this guard; Base sums [3000, 0] to 3000 s, so it passes there by construction.
 	[Fact]
 	public void CalculateShouldStillAnswerWorkMinutesPerWeekWhenOneMovingTimeIsZero()
 	{
