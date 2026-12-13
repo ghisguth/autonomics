@@ -5117,7 +5117,7 @@ tasks:
     Low aerobic (cyan)'
   tier: T1
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User request 2026-12-12 with Garmin Connect screenshots: the Load focus rows read Anaerobic, High Aerobic, Low
     Aerobic top to bottom, each bar in its own colour (purple, orange, cyan) with the optimal range dashed. Today the
@@ -5129,3 +5129,7 @@ tasks:
   batch: B010
   startedAt: 2026-12-13T02:02-08:00
   brief: docs/features/briefs/M6.33.md
+  doneAt: 2026-12-13T02:26-08:00
+  report: docs/features/reports/M6.33.md
+  commits: [fb1f79cc, adfd6bbe]
+  falsifierGoSha: adfd6bbe
