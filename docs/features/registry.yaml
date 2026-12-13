@@ -4991,12 +4991,13 @@ tasks:
     waiver applies and let the implementer see it before the stamp'
   tier: T2
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B008 review. check-task RED fixed on main twice in B008 by orchestrator commits: f50f20b (M4.16 keep-first blob
     test) and 78b9abf (M6.3 own-Origin and internal-route guards); B007 had the same trap for a test-only task (M2.31).
     arg-implement SKILL.md:66-70 names the passes-at-base comment only for a pure refactor or a test-only task, so implementers
-    of code tasks never mark a guard that must pass at BASE. For arg-process.'
+    of code tasks never mark a guard that must pass at BASE. For arg-process. [2026-12-13 cancelled] settled by arg-process
+    as a check (DECISIONS.md 47): dd58c36 tools, make check runs the new C# tests at BASE'
 - id: M3.36
   milestone: M3
   title: 'T0 lane implementers stop at make check and write no draft report: arg-implement section 0 reads as stopping
