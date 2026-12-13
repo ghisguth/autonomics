@@ -147,7 +147,7 @@ batches:
   milestone: M2
   status: open
   base: ef966efcee4afcc0e58784687772f73c52cf5a4d
-  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22]
+  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14]
   openedAt: 2026-12-12T19:45-08:00
 tasks:
 - id: M0.1
@@ -4526,6 +4526,7 @@ tasks:
     M4.4 (goal tracker) builds on this later. [2026-12-12 blocked] brief decision: does the weight band stretch the adaptive
     y axis (A, recommended) or stay off-chart with a caption (B) [2026-12-12 ready] user decided A (the band stretches
     the axis), 2026-12-12'
+  batch: B010
 - id: M6.15
   milestone: M6
   title: 'Runs page: show which rule matched each session, drop the duplicated delta line, and say why Z4 minutes are
