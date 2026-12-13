@@ -5165,3 +5165,14 @@ tasks:
   notes: 'B010 review; M5.23 falsifier round 1 observation and docs/features/reports/M5.23.md Found-not-fixed: status
     === "notConfigured" ? "notConfigured" branch removed in the scratch worktree, 61 tests still passed; only the expired
     wording is proven at the container (DashboardPage), the third wording at the view only.'
+- id: M6.37
+  milestone: M6
+  title: 'Strength outlier rule: two surviving mutations — no test pins that a capped cell cannot un-flag itself, none
+    pins the 10 percent recurrence boundary equality'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B010 review; M6.7 falsifier round 1 findings 1 and observations: removing IsCapped from the outer i-loop keeps
+    441 green; changing <= to < at the recurrence boundary keeps 441 green. docs/features/runs/M6.7/falsifier.md round
+    1.'
