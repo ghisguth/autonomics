@@ -4925,3 +4925,15 @@ tasks:
     an empty body {} rebuilds everything (ReprocessController.cs:35-75). The user runs the reprocess themselves after
     M2.11''s live week ends; no production deploy was made for B009 and none may be made by agents. Evidence: docs/features/reports/M6.9.md,
     docs/features/batches/B008.review.md section 4.'
+- id: M6.30
+  milestone: M6
+  title: ANALYTICS.md:104 still says ActivityProjector Version = 1; the code is Version = 2 since e4fb24f (M1.7)
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: B009 review finding. src/Autonomics.Analytics/Projections/ActivityProjector.cs:16 reads public const int Version
+    = 2 (raised by e4fb24f, M1.7, "run classifier and projector version 2"); ANALYTICS.md:104 still reads "Precedence
+    (ActivityProjector, Version = 1 ...)". Flagged in the M6.9 report under Found, not fixed as a separate INFO out of
+    that task's scope, and never filed. The FIT rule version 2 is stated correctly at ANALYTICS.md:112 and GARMIN.md:298
+    (df74d4d); only the projector line is stale. Same class as M6.29 (stale ARCHITECTURE.md row, filed from the B008 review).
