@@ -4910,3 +4910,18 @@ tasks:
   notes: 'B008 review. 46cfd49 (M6.3) added SameOriginMiddleware after ApiTokenMiddleware in Program.cs and SameOrigin:AllowedOrigins
     in appsettings.Development.json; API.md:12-22 documents it, docs/architecture/ARCHITECTURE.md:38 (src/Autonomics composition
     root) still lists only ApiTokenMiddleware. Do: name both middlewares in that row. Touch: docs/architecture/ARCHITECTURE.md.'
+- id: M2.32
+  milestone: M2
+  title: 'Prod after M2.11 ends and the next deploy: POST /api/reprocess {"scope":"activities"}; the user runs it, agents
+    never touch prod'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: [M2.11]
+  notes: 'B009 review fact carried by the user 2026-12-12. M6.9 (df74d4d) raised FitActivityScalars.Version 1 -> 2: rows
+    projected before the deploy keep fit_version 1 and their old w_per_bpm (0 where FIT power was 0) until every FIT is
+    re-extracted. M6.8 (366189b..bd43460) changes derived run and strength numbers (the M6.8 report scopes it read-time,
+    so the reprocess obligation is M6.9''s stored values). B008 also flagged M6.4 for the same deploy: {"scope":"daily"};
+    an empty body {} rebuilds everything (ReprocessController.cs:35-75). The user runs the reprocess themselves after
+    M2.11''s live week ends; no production deploy was made for B009 and none may be made by agents. Evidence: docs/features/reports/M6.9.md,
+    docs/features/batches/B008.review.md section 4.'
