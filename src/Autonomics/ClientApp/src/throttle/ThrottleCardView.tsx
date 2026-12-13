@@ -101,7 +101,7 @@ function SignalGate({ name, title, signal, valueFormat, meta }: { name: string; 
 }
 
 function ShortSleepGate({ shortSleep, settings }: { shortSleep: ThrottleShortSleepDto; settings: ThrottleSettings | null }) {
-	const thresholdS = settings === null ? null : settings.shortSleepHours * 3600;
+	const thresholdS = settings === null ? null : Math.round(settings.shortSleepHours * 3600);
 	const title = settings === null ? "shortest night vs threshold" : `shortest of the last ${settings.shortSleepNights} nights vs ${formatDurationCompact(thresholdS!)}`;
 	const value = shortSleep.shortestSleepS;
 	const margin = value === null || thresholdS === null ? null : `${formatSignedDuration((Math.floor(value / 60) - Math.floor(thresholdS / 60)) * 60)} vs ${formatDurationCompact(thresholdS)}`;

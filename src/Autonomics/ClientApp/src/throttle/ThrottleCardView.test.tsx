@@ -106,6 +106,17 @@ describe("ThrottleCardView", () => {
 		expect(within(gate("Short sleep")).getByText("-50m vs 5h")).toHaveClass("text-bad");
 	});
 
+	it("shows a threshold whose hours do not multiply to whole seconds to the minute", () => {
+		const settings = { ...throttleSettings, shortSleepHours: 4.1 };
+		const day = { ...greenDay, shortSleep: shortSleep("clear", { shortestSleepS: 16_560, nightsInWindow: 2 }) };
+
+		render(<ThrottleCardView day={day} settings={settings} />);
+
+		const short = gate("Short sleep");
+		expect(short).toHaveAttribute("title", "shortest of the last 2 nights vs 4h 6m");
+		expect(within(short).getByText("+30m vs 4h 6m")).toBeInTheDocument();
+	});
+
 	it("shows an unknown day with dashes that say why, and no margin or bar", () => {
 		render(<ThrottleCardView day={unknownDay} settings={throttleSettings} />);
 
