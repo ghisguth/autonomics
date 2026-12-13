@@ -5,6 +5,8 @@ using Autonomics.Models;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
@@ -111,9 +113,52 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		error.Message.ShouldContain("Calendar:TimeZone");
 	}
 
+	// The host-start tests above drive the start themselves; this one pins the factory's hold on the app's entry
+	// point. At Base the entry point thread fails the host's start and RunAsync's finally disposes the host, and
+	// that disposal can land between BuildHost's return and the test's StartAsync prologue — the
+	// ObjectDisposedException the B009/B010 full-suite host-start clusters surfaced. The bounded wait lets that
+	// disposal land first (at Base it does, within milliseconds); the fixed factory holds the entry point until
+	// the test drives the start, so the wait expires and the start itself proves the ordering.
+	// passes-at-base: the fix it pins lives in this project, so the batch-base judgement copies it in and the test passes; the red is run-15's ObjectDisposedException at 610863f8 plus the falsifier's undo experiment.
+	[Fact]
+	public async Task HostStartShouldDeliverTheOptionsValidationExceptionNotTheEntryPointDisposalAsync()
+	{
+		// Arrange: a factory over the blank zone; the host is built but not started.
+		using var factory = new UnstartedHostFactory(builder => builder.UseSetting("Calendar:TimeZone", string.Empty));
+		var host = factory.BuildHost();
+
+		// Act: give the entry point thread's failure-time disposal every chance to land, then drive the start.
+		await WaitUntilHostServicesDisposedAsync(factory);
+		var error = await Should.ThrowAsync<OptionsValidationException>(() => host.StartAsync(TestContext.Current.CancellationToken));
+
+		// Assert
+		error.Message.ShouldContain("Calendar:TimeZone");
+	}
+
 	private static async Task<JsonNode> ReadAsync(HttpResponseMessage response) =>
 		JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
 
 	private static HttpClient CreateClient(WebApplicationFactory<Program> factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+	// Probing the host's services is what the deferred host's StartAsync prologue does; once the entry point's
+	// RunAsync finally has disposed them the probe throws — the state that made the M6.32 tests surface
+	// ObjectDisposedException under load. Bounded: the fixed factory holds the entry point, so the wait expires.
+	private static async Task WaitUntilHostServicesDisposedAsync(UnstartedHostFactory factory)
+	{
+		var deadline = Environment.TickCount64 + 2000;
+		while (Environment.TickCount64 < deadline)
+		{
+			try
+			{
+				_ = factory.Services.GetRequiredService<IHostApplicationLifetime>();
+			}
+			catch (ObjectDisposedException)
+			{
+				return;
+			}
+
+			await Task.Delay(2, TestContext.Current.CancellationToken);
+		}
+	}
 }
