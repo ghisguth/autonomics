@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The CronJob-triggered sync proof against the in-cluster MockGarmin (local only; docs/infra/DEPLOY.md).
 # A Job made from the garmin-sync-day CronJob must start a real sync run that ends `succeeded`.
+# On exit after its login (pass or fail) it expires the Garmin session again, so the local CronJobs skip
+# until the next login; make mock-clean deletes the check's own mock rows.
 # Usage: deploy/scripts/sync-e2e.sh <local-context>        (deploy.sh and e2e.sh call it at their end)
 # Env:   SYNC_E2E_BASE_URL (default https://localhost/autonomics), SYNC_E2E_STEP (poll step seconds, default 2),
 #        SYNC_E2E_DEADLINE (seconds each wait may take, default 300).
@@ -26,6 +28,12 @@ fail() {
 	exit 1
 }
 
+expire_session() {
+	kubectl --context="${KUBE_CONTEXT}" -n autonomics-storage exec deploy/postgres -- \
+		psql -U postgres -d autonomics -c \
+		"UPDATE garmin_auth_state SET status = 'Expired', access_token = NULL, refresh_token = NULL, client_id = NULL, access_expires_at = NULL WHERE id = 1" >/dev/null
+}
+
 runs() {
 	curl -sk --max-time 20 "${BASE}/api/sync/runs?limit=10" || true
 }
@@ -46,12 +54,36 @@ wait_for() {
 	done
 }
 
+found=""
+logged_in=0
+restore_auth() {
+	local rc=$?
+	trap - EXIT
+	if ((logged_in)); then
+		if expire_session; then
+			echo "restored  Garmin session expired (found '${found:-unknown}'); local CronJobs skip until a login"
+		else
+			echo "FAIL  could not expire the Garmin session: the local CronJobs keep syncing MockGarmin" >&2
+			if ((rc == 0)); then rc=1; fi
+		fi
+	fi
+	exit "${rc}"
+}
+trap restore_auth EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+echo "0/7 reading the Garmin session state..."
+status_body=$(curl -sk --max-time 15 "${BASE}/api/auth/garmin/status" || true)
+found=$(jq -r '.status // empty' <<<"${status_body}" 2>/dev/null || true)
+
 echo "1/7 restarting MockGarmin for a fresh state..."
 "${K[@]}" rollout restart deploy/mock-garmin
 "${K[@]}" rollout status deploy/mock-garmin --timeout=120s
 
 echo "2/7 logging in against the mock..."
 login_status=""
+logged_in=1
 for attempt in 1 2 3 4 5; do
 	login=$(curl -sk --max-time 15 -X POST -H 'Content-Type: application/json' -d '{"password":"mock-password"}' "${BASE}/api/auth/garmin/login" || true)
 	login_status=$(jq -r '.status // empty' <<<"${login}" 2>/dev/null || true)
@@ -60,9 +92,7 @@ for attempt in 1 2 3 4 5; do
 		break
 	fi
 	if [[ ${login_type} == urn:autonomics:problem:garmin-already-connected ]]; then
-		kubectl --context="${KUBE_CONTEXT}" -n autonomics-storage exec deploy/postgres -- \
-			psql -U postgres -d autonomics -c \
-			"UPDATE garmin_auth_state SET status = 'Expired', access_token = NULL, refresh_token = NULL, client_id = NULL, access_expires_at = NULL WHERE id = 1" >/dev/null
+		expire_session
 		continue
 	fi
 	if ((attempt < 5)); then

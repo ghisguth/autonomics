@@ -112,7 +112,8 @@ the `autonomics` namespace.
   rewriting test (reprocess of a fixed past week, twice) runs only where the local verify profile sets
   `AUTONOMICS_E2E_LOCAL=1` (`-p verify,local`, passed only for the local context); `make check-batch` reports the
   suite's test count and fails on none. If the login answers `notConfigured`, run `make garmin-secret-upload`. The
-  local CronJobs keep firing against the mock; after a mock restart their ticks are `skipped` until the next login.
+  script expires the Garmin session again on every exit after its login (pass or fail), so local CronJob ticks are
+  `skipped` until someone logs in; mock rows come only from the check's own runs, and `make mock-clean` deletes them.
 - `make check-batch` — the gate before production: `check-task` from the batch base, `make deploy`, then smoke requests
   through Traefik (`/autonomics/`, `/autonomics/api/status`, `/autonomics/swagger`); writes the marker
   `make deploy-prod` requires.

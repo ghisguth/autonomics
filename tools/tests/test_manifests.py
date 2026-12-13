@@ -325,10 +325,12 @@ class SyncE2EScriptTests(unittest.TestCase):
 
     def _body(self, name):
         if name == "kubectl":
-            return ('case "$*" in *" logs "*) printf %s "$FIXTURE_LOG";; *" wait "*) exit "${WAIT_RC:-0}";; esac\n')
+            return ('case "$*" in *" logs "*) printf %s "$FIXTURE_LOG";; *" wait "*) exit "${WAIT_RC:-0}";; '
+                    '*" exec "*) exit "${EXEC_RC:-0}";; *" rollout restart "*) exit "${ROLLOUT_RC:-0}";; esac\n')
         if name == "curl":
             return (
                 'case "$*" in\n'
+                '*auth/garmin/status*) printf %s "${FIXTURE_STATUS:-}";;\n'
                 '*auth/garmin/login*)\n'
                 '  if [ -n "${FIXTURE_LOGIN_FILE:-}" ]; then\n'
                 '    if [ ! -s "$FIXTURE_LOGIN_FILE" ]; then exit 28; fi\n'
@@ -351,9 +353,10 @@ class SyncE2EScriptTests(unittest.TestCase):
             handle.write("#!/bin/sh\n" + body)
         os.chmod(path, 0o755)
 
-    def _run(self, *args, runs="[]", log=LOG, wait_rc="0", login_answers=None):
+    def _run(self, *args, runs="[]", log=LOG, wait_rc="0", login_answers=None, exec_rc="0", rollout_rc="0", status=""):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_local_cluster="1",
-                   SYNC_E2E_STEP="0", SYNC_E2E_DEADLINE="0", FIXTURE_RUNS=runs, FIXTURE_LOG=log, WAIT_RC=wait_rc)
+                   SYNC_E2E_STEP="0", SYNC_E2E_DEADLINE="0", FIXTURE_RUNS=runs, FIXTURE_LOG=log, WAIT_RC=wait_rc,
+                   EXEC_RC=exec_rc, ROLLOUT_RC=rollout_rc, FIXTURE_STATUS=status)
         if login_answers is not None:
             login_file = os.path.join(self.tmp.name, "login.txt")
             with open(login_file, "w", encoding="utf-8") as handle:
@@ -366,6 +369,11 @@ class SyncE2EScriptTests(unittest.TestCase):
             return []
         with open(self.calls, encoding="utf-8") as handle:
             return handle.read().splitlines()
+
+    def _resets(self):
+        """The kubectl postgres session-reset calls, in call order."""
+        return [c for c in self._calls() if "autonomics-storage exec deploy/postgres" in c
+                and "UPDATE garmin_auth_state SET status = 'Expired'" in c]
 
     def test_deploy_and_e2e_call_it_in_the_local_branch_only(self):
         for name in ("deploy.sh", "e2e.sh"):
@@ -454,10 +462,48 @@ class SyncE2EScriptTests(unittest.TestCase):
         calls = self._calls()
         login_calls = [c for c in calls if "auth/garmin/login" in c]
         self.assertEqual(2, len(login_calls))
-        reset_calls = [c for c in calls if "autonomics-storage exec deploy/postgres" in c
-                       and "UPDATE garmin_auth_state SET status = 'Expired'" in c
-                       and "access_token = NULL" in c]
-        self.assertEqual(1, len(reset_calls), calls)
+        resets = self._resets()
+        self.assertEqual(2, len(resets), calls)
+        self.assertEqual(resets[-1], calls[-1])
+
+    def test_expires_the_session_after_a_passing_check(self):
+        runs = '[{"id":7,"status":"succeeded","dailyUpserts":3,"activitiesAdded":1}]'
+        result = self._run("rancher-desktop", runs=runs, status='{"status":"connected"}')
+        self.assertEqual(0, result.returncode, result.stderr)
+        resets = self._resets()
+        self.assertEqual(1, len(resets), resets)
+        self.assertEqual(resets[-1], self._calls()[-1])
+        self.assertIn("restored  Garmin session expired (found 'connected')", result.stdout)
+
+    def test_expires_the_session_when_the_check_fails_after_login(self):
+        result = self._run("rancher-desktop", runs='[{"id":7,"status":"failed","dailyUpserts":0,"activitiesAdded":0}]',
+                           status='{"status":"connected"}')
+        self.assertEqual(1, result.returncode)
+        self.assertIn("FAIL", result.stderr)
+        resets = self._resets()
+        self.assertEqual(1, len(resets), resets)
+        self.assertEqual(resets[-1], self._calls()[-1])
+
+    def test_a_failed_reset_fails_a_passing_check(self):
+        runs = '[{"id":7,"status":"succeeded","dailyUpserts":3,"activitiesAdded":1}]'
+        result = self._run("rancher-desktop", runs=runs, exec_rc="1")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("could not expire the Garmin session", result.stderr)
+        self.assertIn("ok    sync run 7 succeeded", result.stdout)
+
+    def test_a_failed_reset_keeps_a_failed_check_at_exit_1(self):
+        result = self._run("rancher-desktop", runs='[{"id":7,"status":"failed","dailyUpserts":0,"activitiesAdded":0}]',
+                           exec_rc="1")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("sync run 7 ended 'failed'", result.stderr)
+        self.assertIn("could not expire", result.stderr)
+
+    # passes-at-base: guards that the exit trap only resets after a login was attempted
+    def test_does_not_touch_the_session_when_the_mock_restart_fails(self):
+        result = self._run("rancher-desktop", rollout_rc="1")
+        self.assertEqual(1, result.returncode)
+        self.assertEqual([], self._resets())
+        self.assertFalse(any("auth/garmin/login" in c for c in self._calls()))
 
 
 class PgRestoreScriptTests(unittest.TestCase):
