@@ -392,3 +392,27 @@ allows writing the verdict file through a heredoc redirection).
     `[('FAIL', 10)]`; restored, it passes (the first make check run of it took 4.0 s). Rule retired: decision
     39's "the C# half stays in `make check-task`". Now impossible: a new C# test that passes at BASE reaches the
     falsifier's round, or the stamp, with `make check` green and no `passes-at-base:` line.
+48. **The falsifier judges changed baselines against the claim** (2026-12-13). arg-falsify told the falsifier to
+    compare each changed PNG with the report's `## Visual baselines` line, but the report is written after the GO:
+    M6.33's falsifier spent about 12 turns looking for it in `reports/`, `runs/`, the Makefile and arg-implement. Now
+    the implementer's claim carries the `Visual baselines` lines (arg-implement §6.3) and the falsifier compares with
+    them; `make end-task` still checks the report against the PNGs. Wording only: what the falsifier reads is not a
+    file a check can see before it runs. Rule replaced: "compare it with the report's line". Now impossible: a
+    falsifier following the skill looks for a file that does not exist yet.
+49. **OMP agents do not re-read their autoloaded skill** (2026-12-13). The four `.omp/agents/arg-*.md` said "Read
+    `skill://<name>`" while `autoloadSkills` already puts the skill in the prompt; the M6.14, M6.15 implementers and
+    the B010 review read it again on turn 1. Now they say it is loaded and not to read it again. Claude Code and
+    Antigravity load no skill on their own, so their definitions keep their read line. Wording only. Now impossible:
+    an OMP agent is told to fetch a skill it already holds.
+50. **"Red first" and the "falsifier experiment" are two named acts** (2026-12-13). Briefs called the falsifier's
+    revert-and-watch-red step a "red proof" (M6.32, M6.33) while arg-implement §2 says "red first"; the M6.33
+    implementer spent its turn 7 deciding whether its own red-first run broke "red proofs run only in the falsifier's
+    scratch worktree". Now arg-implement §2 says red first is the implementer's, in `<tree>`, and a falsifier
+    experiment is the falsifier's, never a revert of production code in `<tree>`; the brief template's Done-when names
+    the two lines apart. Wording only. Now impossible: a brief written from the template uses one word for both acts.
+51. **SPA briefs name the routes whose shots change, not a closed PNG list** (2026-12-13). M6.33's brief listed 6
+    PNGs and said any other was a bug; 22 changed, because the tile also appears in `scenarios.spec.ts` and behind
+    `interactions.spec.ts` modals. The brief template now asks for the routes and modals that render the component,
+    found with `grep -n` over all three visual specs, and says every shot of them may change; the falsifier judges
+    each changed PNG against the claim (48). Wording only: which component a shot renders is not readable by a check.
+    Now impossible: a brief from the template tells the implementer to stop on an intended shot it forgot to list.

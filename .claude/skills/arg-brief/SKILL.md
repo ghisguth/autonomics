@@ -51,9 +51,13 @@ Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
 
 ## Done when
 - [ ] <command> prints <expected>              (every spec "Done when" item, literally)
-- [ ] a test that fails on Base and passes after (named, with its project)
-- [ ] SPA brief: `make visual` green, and the expected baseline changes named (which PNGs and why; "none" if none)
-      instead of a manual "check at 375 and 1280 px"
+- [ ] a test that fails on Base and passes after (named, with its project): the implementer's red first
+- [ ] Falsifier experiment (its scratch worktree only): <what to undo or mutate, which test must go red>; never
+      called a "red proof", which reads as the implementer's step
+- [ ] SPA brief: `make visual` green; the routes and modals that render the changed component, found with
+      `grep -n '<route or component>' src/Autonomics/ClientApp/visual/*.spec.ts` over all three specs (pages,
+      scenarios, interactions), and why their shots change. Every shot of those routes may change; never "any other
+      changed PNG is a bug". "none" if no shot changes. Not a manual "check at 375 and 1280 px"
 - [ ] `make check` then `make check-task` green
 
 ## Scope

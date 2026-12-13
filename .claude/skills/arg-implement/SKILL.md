@@ -70,6 +70,8 @@ its failing output for the report. A test that passes now is not a test of this 
 test, a test-only task's lock of existing behaviour (judged at the batch base), and a code task's guard of behaviour
 the change must keep (a no-regression test next to the new ones). `make check` runs every new test at BASE and names
 each one that passes there, so add the comment before the falsifier's round, never after its GO.
+Red first is yours and runs in `<tree>`. A brief's **falsifier experiment** (undoing the fix to show a test go red,
+mutating code) is the falsifier's, in its scratch worktree only: never revert production code in `<tree>` to show red.
 
 ## 3. Implement
 Only the brief's scope. The rules that no check can enforce:
@@ -114,8 +116,10 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
    (`/tmp/autonomics/<checkout>/worktrees/undo-<ID>`, removed after), undo each production hunk of your diff one at a
    time and run your new tests; each undo must turn one red. A hunk no test notices needs a test, or is not needed;
    fix that first. Put the list (hunk -> the test that went red) in the claim.
-3. The claim: what changed, which tests went red then green, behaviour changes, each Done-when command with its output.
-   Never add your reasoning about why it is correct.
+3. The claim: what changed, which tests went red then green, behaviour changes, each Done-when command with its output,
+   and under `Visual baselines` each added, changed or deleted baseline PNG with its reason (the lines the report's
+   `## Visual baselines` will carry; the falsifier judges the PNGs against them). Never add your reasoning about why
+   it is correct.
 4. **First round**: spawn the falsifier with **only** `<repo>`, `<tree>`, the task id and tier, the brief path,
    `git diff <BASE>`, the claim, and `$R`. One call; wait for the result (on async harnesses, end the turn until the
    reply arrives). Save its id in **main's** arg folder, keyed by the task, so a lane round and a fix round on main

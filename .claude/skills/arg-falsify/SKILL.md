@@ -61,9 +61,10 @@ still denies an edit or one of these commands there, append no round: answer
 - Write the strongest other reading of the brief and test it: if a reasonable reader would expect more than was built
   (all 20 endpoints, not one; both the scale and the tape CSV), the TASK verdict is NO-GO.
 - Baselines: if `git diff <BASE> --stat` shows PNGs under `ClientApp/visual/baselines/`, open each changed PNG (and its
-  old version from `git show <BASE>:<path>`, or the diff in `make visual-report`) and compare it with the report's
-  `## Visual baselines` line for it. A changed baseline the report does not explain, or one the brief did not ask for
-  (a layout shift beside the intended one), is NO-GO. A baseline accept mixed into a code commit is NO-GO.
+  old version from `git show <BASE>:<path>`, or the diff in `make visual-report`) and compare it with the claim's
+  `Visual baselines` line for it (the report is written after your GO; `make end-task` checks it against the same
+  list). A changed baseline the claim does not explain, or one the brief's routes do not cover (a layout shift beside
+  the intended one), is NO-GO. A baseline accept mixed into a code commit is NO-GO.
 - Images: open every PNG added since BASE outside the baselines and name it in your round (`make end-task` refuses an
   image no round names). Real metrics are fine; a visible identifier (e-mail, real or Garmin display name, home path,
   a hostname naming the owner, a map or route) is TASK NO-GO.

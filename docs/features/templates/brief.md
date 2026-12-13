@@ -13,7 +13,10 @@ Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
 
 ## Done when
 - [ ] <command> prints <expected>
-- [ ] a test that fails on Base and passes after (named, with its project)
+- [ ] a test that fails on Base and passes after (named, with its project): the implementer's red first
+- [ ] Falsifier experiment (its scratch worktree only): <what to undo or mutate, which test must go red>
+- [ ] SPA brief: `make visual` green; the routes and modals that render the component
+      (`grep -n` over all three `ClientApp/visual/*.spec.ts`) and why their shots change; every shot of them may change
 - [ ] `make check` then `make check-task` green
 
 ## Scope
