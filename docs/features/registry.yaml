@@ -4559,7 +4559,7 @@ tasks:
     empty without an HR zone profile'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.2-3 and I-005 (first
     half); verified by the architect against the code. RunGroupView.tsx:263 prints verdictSummary and :265 renders Changes
@@ -4572,6 +4572,10 @@ tasks:
   batch: B010
   startedAt: 2026-12-13T01:39-08:00
   brief: docs/features/briefs/M6.15.md
+  doneAt: 2026-12-13T02:02-08:00
+  report: docs/features/reports/M6.15.md
+  commits: [1d00bce4, 7ca1b41f, 7e2179f0, 10ae7228, 3c570a50]
+  falsifierGoSha: 3c570a50
 - id: M6.16
   milestone: M6
   title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
