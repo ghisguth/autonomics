@@ -5260,7 +5260,7 @@ tasks:
     green in isolation; three gate runs hit it, M6.32''s fix did not stop it'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, B010 re-review 2026-12-13. Occurrences: B009 check-batch rerun (1 test, CalendarComponentTests zone
     '''' ObjectDisposedException, filed then as M6.32); B010 M6.7 check-task (21 failures ''Hosting failed to start'',
@@ -5274,6 +5274,8 @@ tasks:
     meanwhile. [2026-12-13 blocked] brief awaiting the architect''s review [2026-12-13 ready] brief reviewed and amended
     by the architect'
   batch: B011
+  startedAt: 2026-12-13T12:31-08:00
+  brief: docs/features/briefs/M3.38.md
 - id: M6.39
   milestone: M6
   title: 'Strength outlier rule: the inner loop''s cap guard is unpinned; run the M6.37 cap test in both orders ([37,
