@@ -164,10 +164,13 @@ describe("RunGroupView verdict", () => {
 		expect(badge.querySelector("svg")).not.toBeNull();
 	});
 
-	it("shows the API's summary verbatim", () => {
-		render(<RunGroupView group={group({ verdictSummary: "Quicker 1 km, 3 bpm lower." })} />);
+	it("prints the judged deltas once, not the API's summary as well", () => {
+		const summary = "fastest 1 km -6.9 s, max HR -3.0 bpm (first 2 vs last 2 of 4)";
+		render(<RunGroupView group={group({ verdictSummary: summary })} />);
 
-		expect(screen.getByText("Quicker 1 km, 3 bpm lower.")).toBeInTheDocument();
+		expect(screen.queryByText(summary)).toBeNull();
+		expect(screen.getAllByText(/first 2 vs last 2 of 4/)).toHaveLength(1);
+		expect(metric("Fastest 1 km")).toHaveTextContent("-6.9 s");
 	});
 
 	it("says there is nothing to compare for one session", () => {

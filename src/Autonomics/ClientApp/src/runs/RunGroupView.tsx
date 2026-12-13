@@ -256,7 +256,7 @@ function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 	);
 }
 
-/** One workout type: its verdict as the API judged it, the first-to-latest change and the session table; the matched rule goes in the header, or under each date in a mixed group. */
+/** One workout type: its verdict as the API judged it, the first-to-latest change (the API's summary sentence only when the API sent none) and the session table; the matched rule goes in the header, or under each date in a mixed group. */
 export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 	const headingId = useId();
 	const label = workoutLabels[group.workoutType];
@@ -277,7 +277,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 					{verdictLabel}
 				</span>
 				<JudgingInfo basis={group.basis} />
-				<span className="text-secondary">{group.verdictSummary ?? noSummary(group)}</span>
+				{group.verdictSummary === null && <span className="text-secondary">{noSummary(group)}</span>}
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
 			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} />
