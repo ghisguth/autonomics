@@ -74,4 +74,7 @@ tracked files only.
   registry.
 - `tools/poc_parity.py` and `tools/poc_parity.yaml` (and their tests and goldens): migration tools for the private
   proof of concept, to drop at export.
-- The k3s route depends on LetUsCook (Traefik and the production TLS secret): task M5.20.
+- The k3s route on the target cluster needs Traefik with its CRDs and the site settings in `deploy/site.env` (the
+  export ships `site.example.env` under that name; see DEPLOY.md, Prerequisites). The production TLS secret is never
+  part of the export: `make prod-tls-copy` copies it at deploy time from the namespace and name in `deploy/site.env`
+  into `autonomics` as `tls`.
