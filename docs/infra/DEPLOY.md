@@ -6,7 +6,7 @@ declarative under `deploy/` (see the `k8s-declarative` skill) and runs through m
 (`local-cluster` or `prod`).
 
 ## Site settings
-`deploy/site.env` is the one committed file that names this deployment. It holds four `KEY=VALUE` lines (no quotes, no
+`deploy/site.env` is the one committed file that names this deployment. It holds six `KEY=VALUE` lines (no quotes, no
 `$`, no spaces around `=`; never `source` it, the host rule has backticks):
 
 | Key | Meaning |
@@ -15,6 +15,8 @@ declarative under `deploy/` (see the `k8s-declarative` skill) and runs through m
 | `AUTONOMICS_PROD_CONTEXT` | the kube context of production; `deploy.sh`, `e2e.sh` and `migrate.sh` take `prod` from it |
 | `AUTONOMICS_LOCAL_CONTEXT` | the kube context of the local cluster (Rancher Desktop by default) |
 | `AUTONOMICS_PROD_HOST_RULE` | the Traefik host expression of the production IngressRoute, parentheses included |
+| `AUTONOMICS_PROD_TLS_NAMESPACE` | the namespace holding the production TLS secret for the hosts |
+| `AUTONOMICS_PROD_TLS_SECRET` | its name; `make prod-tls-copy` copies it into `autonomics` as `tls` |
 
 Readers: the Makefile (`include`), `deploy/scripts/site.sh` (`site_value KEY`, which fails on a missing or empty key
 before any call) and `deploy/kustomize/prod/kustomization.yaml` (a ConfigMap generator and two replacements fill the
@@ -29,7 +31,7 @@ AUTONOMICS_PROD_CONTEXT=$(bash -c '. deploy/scripts/site.sh && site_value AUTONO
 
 The relative path `deploy/scripts/site.sh` only resolves from the repo root.
 
-To deploy somewhere else, run `cp deploy/site.example.env deploy/site.env` and set the four values. The example holds
+To deploy somewhere else, run `cp deploy/site.example.env deploy/site.env` and set the six values. The example holds
 neutral RFC 2606 names. Profiles are never chosen by kube context: the scripts and the Makefile pass `-p prod,<name>`
 for production and `-p verify,local` for the local end-to-end gate.
 
@@ -57,9 +59,10 @@ Images, under `AUTONOMICS_REGISTRY`: `autonomics` (API + SPA), `autonomics-migra
 (end-to-end tests) and the local `autonomics-mock-garmin`. Locally they load into Rancher Desktop's docker; for prod
 they are built for `linux/amd64` and pushed to the shared registry.
 
-**Shared infrastructure** (installed by LetUsCook, not by Autonomics): Traefik with its timeouts config, the registry,
-and observability (aspire-dashboard locally, otel-collector + Grafana in prod). `make infra-check` verifies they exist
-and prints the LetUsCook target to run when one is missing.
+**Prerequisites** — `make infra-check` (local) and `make infra-check-prod` (production) check them. Locally: Traefik
+with its CRDs in `kube-system`, as Rancher Desktop ships it (LOCAL-DEV.md), and optionally the `observability`
+namespace. In production: Traefik with its CRDs and a `websecure` entry point, the image registry, the observability
+collector, and a TLS secret for the hosts in the namespace `AUTONOMICS_PROD_TLS_NAMESPACE` names.
 
 ## 2. Skaffold layout
 `skaffold.yaml` (root) only routes profiles to `deploy/skaffold-*.yaml`: `autonomics` (default: app, CronJobs),
@@ -99,9 +102,9 @@ An existing production database keeps the password it was created with (`POSTGRE
 `make postgres-secret-upload-prod` takes that current value; `make deploy-prod` and `make migrate-prod` run
 `deploy/scripts/db-secret.sh check` first and stop when the Secret is missing or wrong.
 
-`make prod-tls-copy` copies the shared `tls` secret from the `default` namespace into `autonomics` (TLS secrets are
-namespaced; LetUsCook created its copy by hand). Locally `make deploy-dev-cert` exports the .NET dev certificate into
-the `autonomics` namespace.
+`make prod-tls-copy` copies the TLS secret named by `AUTONOMICS_PROD_TLS_NAMESPACE` and `AUTONOMICS_PROD_TLS_SECRET`
+(deploy/site.env) into `autonomics` as `tls` (TLS secrets are namespaced). Locally `make deploy-dev-cert` exports the
+.NET dev certificate into the `autonomics` namespace.
 
 ## 4. Routine
 - `make deploy` — build, test, migrate, deploy, verify on Rancher Desktop. Locally it also deploys MockGarmin and ends

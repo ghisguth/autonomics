@@ -8,7 +8,7 @@ or generate the value; the app reads them key-per-file from `/etc/secrets` (a pr
 | :-- | :-- | :-- | :-- |
 | `api-token-secret` | `ApiToken__Token` | `make api-token-secret-upload[-prod]` (generates 32 random bytes, hex) | the app (`ApiTokenMiddleware`) and the sync CronJobs (header `X-Autonomics-Token`) |
 | `garmin-identity` | `Garmin__Email` | `make garmin-secret-upload[-prod]` (prompts) | the app, to log in to Garmin (M2) |
-| `tls` | `tls.crt`, `tls.key` | `make deploy-dev-cert` (local), `make prod-tls-copy` (prod, from `default`) | Traefik |
+| `tls` | `tls.crt`, `tls.key` | `make deploy-dev-cert` (local), `make prod-tls-copy` (prod, from the site's `AUTONOMICS_PROD_TLS_NAMESPACE`) | Traefik |
 | `postgres-credentials` (in **both** `autonomics` and `autonomics-storage`) | `password` | `make postgres-secret-upload` (local: generates 24 random bytes, hex), `make postgres-secret-upload-prod` (prompts for the current password) | Postgres (`POSTGRES_PASSWORD`), the app and both dbmate Jobs (`PGPASSWORD`), the backup CronJob and the restore pod (`PGPASSWORD`); on the host the data targets and `make dev-server` (`PGPASSWORD`, through `deploy/scripts/db-secret.sh password`) |
 
 - `*-upload` targets skip an existing Secret; `*-update` targets replace it (`api-token-secret-update` also needs the

@@ -2,7 +2,9 @@
 
 ## Prerequisites
 .NET SDK 11 (`global.json`), Node 22+, Python 3.11+, Rancher Desktop (k3s + docker), skaffold, kubectl. No dbmate on
-the host: migrations run as Jobs in the cluster.
+the host: migrations run as Jobs in the cluster. The local cluster needs Traefik with its CRDs in `kube-system`, as
+Rancher Desktop ships it; `make infra-check` (part of `make initialize-rancher`) checks it. An `observability`
+namespace is optional: without it the app's OTLP export to `aspire-dashboard.observability:18889` fails quietly.
 No cluster? `docs/infra/DOCKER.md` runs the app on plain docker compose (`make compose-up`).
 
 ```bash
@@ -13,7 +15,7 @@ make test          # C# unit + component tests
 
 ## Running the app
 - `make dev-server` runs the API on `https://localhost:5201` with the SPA proxied from Vite on `https://localhost:5273`
-  (ports chosen so LetUsCook's 5001/5173 can run alongside). Open `https://localhost:5201/autonomics/`.
+  (ports chosen to leave 5001/5173 free). Open `https://localhost:5201/autonomics/`.
 - The API reads `ConnectionStrings:Postgres` / `PostgresBlobs` from `appsettings.Development.json`, defaulting to the
   Rancher Desktop Postgres on `localhost:5440` (`make initialize-rancher` or `make postgres-secret-upload` and
   `make initialize-storage` once). The strings carry no password: `make dev-server` (and the data targets) set

@@ -56,8 +56,8 @@ The app answers on `http://localhost:8080/autonomics/`. To try it without a Garm
 Details, required values and backups: [docs/infra/DOCKER.md](docs/infra/DOCKER.md).
 
 To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) and
-[docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts) live in
-`deploy/site.env`, copied from `deploy/site.example.env`.
+[docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts, production
+TLS source) live in `deploy/site.env`, copied from `deploy/site.example.env`.
 
 ## Development
 `make bootstrap` sets up the toolchain and `make check` is the quick gate (lint, format, build; about a minute).
