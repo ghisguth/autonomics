@@ -3,6 +3,7 @@ import type { ChartRange, ChartReference, ChartSeries } from "../components/char
 import { acwrStatusLabel, acwrStatusTone, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone, type Tone } from "../format/labels";
 import { formatDecimal, formatGrouped, formatWhole } from "../format/number";
 import { formatDurationHm, formatLocalDay } from "../format/time";
+import { loadCategories } from "./loadCategories";
 
 /** A `daily_wellness` column of the API: every key of the day row but `date`, which is always returned. */
 export type WellnessKey = Exclude<keyof DailyWellnessDto, "date">;
@@ -166,16 +167,12 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		id: "load",
 		label: "Load balance",
 		charts: [
-			{ title: "Aerobic low", unit: "load", series: [line("loadAerobicLow", "Aerobic low", 1)], ranges: [range("target", "Target range", "loadAerobicLowTargetMin", "loadAerobicLowTargetMax", "good")] },
-			{ title: "Aerobic high", unit: "load", series: [line("loadAerobicHigh", "Aerobic high", 2)], ranges: [range("target", "Target range", "loadAerobicHighTargetMin", "loadAerobicHighTargetMax", "good")] },
-			{ title: "Anaerobic", unit: "load", series: [line("loadAnaerobic", "Anaerobic", 3)], ranges: [range("target", "Target range", "loadAnaerobicTargetMin", "loadAnaerobicTargetMax", "good")] },
+			...loadCategories.map((c) => ({ title: c.label, unit: "load", series: [line(c.value, c.label, c.color)], ranges: [range("target", "Target range", c.min, c.max, "good")] })),
 			{ title: "Acute load", unit: "load", series: [dottedLine("acuteLoad", "Acute load", 1)], ranges: [range("optimal", "Optimal range", "acuteLoadOptimalMin", "acuteLoadOptimalMax", "good")] },
 		],
 		caption: loadFocusCaption,
 		columns: [
-			{ key: "loadAerobicLow", header: "Aer low", unit: "load", format: decimal },
-			{ key: "loadAerobicHigh", header: "Aer high", unit: "load", format: decimal },
-			{ key: "loadAnaerobic", header: "Anaer", unit: "load", format: decimal },
+			...loadCategories.map((c) => ({ key: c.value, header: c.short, unit: "load", format: decimal })),
 			{ key: "loadBalanceFeedback", header: "Focus", format: text(loadBalanceFeedbackLabel), text: true },
 			{ key: "acuteLoad", header: "Acute", unit: "load", format: decimal },
 			{ key: "chronicLoad", header: "Chronic", unit: "load", format: decimal },

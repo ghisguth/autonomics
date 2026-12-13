@@ -59,10 +59,10 @@ export function hrvStatusLabel(status: string): string {
 
 const loadBalanceFeedbacks: Readonly<Record<string, string>> = {
 	ABOVE_TARGETS: "Above targets",
-	AEROBIC_HIGH_FOCUS: "Aerobic high focus",
-	AEROBIC_HIGH_SHORTAGE: "Aerobic high shortage",
-	AEROBIC_LOW_FOCUS: "Aerobic low focus",
-	AEROBIC_LOW_SHORTAGE: "Aerobic low shortage",
+	AEROBIC_HIGH_FOCUS: "High aerobic focus",
+	AEROBIC_HIGH_SHORTAGE: "High aerobic shortage",
+	AEROBIC_LOW_FOCUS: "Low aerobic focus",
+	AEROBIC_LOW_SHORTAGE: "Low aerobic shortage",
 	ANAEROBIC_SHORTAGE: "Anaerobic shortage",
 	BALANCED: "Balanced",
 	BELOW_TARGETS: "Below targets",

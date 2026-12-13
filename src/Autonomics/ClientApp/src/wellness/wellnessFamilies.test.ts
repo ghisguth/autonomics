@@ -6,20 +6,20 @@ describe("wellnessFamilies", () => {
 	it("draws the load balance as three target-band lines and the acute load on its optimal band, never bars", () => {
 		const load = wellnessFamilies.find((family) => family.id === "load");
 
-		expect(load?.charts.map((chart) => chart.title)).toEqual(["Aerobic low", "Aerobic high", "Anaerobic", "Acute load"]);
+		expect(load?.charts.map((chart) => chart.title)).toEqual(["Anaerobic", "High aerobic", "Low aerobic", "Acute load"]);
 		const series = load?.charts.flatMap((chart) => chart.series) ?? [];
 		expect(series.map((s) => [s.key, s.label, s.color, s.kind])).toEqual([
-			["loadAerobicLow", "Aerobic low", 1, "line"],
-			["loadAerobicHigh", "Aerobic high", 2, "line"],
-			["loadAnaerobic", "Anaerobic", 3, "line"],
+			["loadAnaerobic", "Anaerobic", 4, "line"],
+			["loadAerobicHigh", "High aerobic", 3, "line"],
+			["loadAerobicLow", "Low aerobic", 2, "line"],
 			["acuteLoad", "Acute load", 1, "line"],
 		]);
 		expect(series[3].dots).toBe(true);
 		const ranges = load?.charts.flatMap((chart) => (chart.ranges ?? []).map((r) => [r.label, r.low, r.high, r.tone]));
 		expect(ranges).toEqual([
-			["Target range", "loadAerobicLowTargetMin", "loadAerobicLowTargetMax", "good"],
-			["Target range", "loadAerobicHighTargetMin", "loadAerobicHighTargetMax", "good"],
 			["Target range", "loadAnaerobicTargetMin", "loadAnaerobicTargetMax", "good"],
+			["Target range", "loadAerobicHighTargetMin", "loadAerobicHighTargetMax", "good"],
+			["Target range", "loadAerobicLowTargetMin", "loadAerobicLowTargetMax", "good"],
 			["Optimal range", "acuteLoadOptimalMin", "acuteLoadOptimalMax", "good"],
 		]);
 	});
@@ -47,7 +47,7 @@ describe("wellnessFamilies", () => {
 	it("requests the columns, then every range end, series and status source once", () => {
 		const load = metricsOf(familyFor("load"));
 
-		expect(load.slice(0, 8)).toEqual(["loadAerobicLow", "loadAerobicHigh", "loadAnaerobic", "loadBalanceFeedback", "acuteLoad", "chronicLoad", "acwrStatus", "loadAerobicLowTargetMin"]);
+		expect(load.slice(0, 8)).toEqual(["loadAnaerobic", "loadAerobicHigh", "loadAerobicLow", "loadBalanceFeedback", "acuteLoad", "chronicLoad", "acwrStatus", "loadAnaerobicTargetMin"]);
 		expect(load).toEqual(expect.arrayContaining(["loadAerobicLowTargetMax", "loadAerobicHighTargetMin", "loadAerobicHighTargetMax", "loadAnaerobicTargetMin", "loadAnaerobicTargetMax", "acuteLoadOptimalMin", "acuteLoadOptimalMax"]));
 		expect(new Set(load).size).toBe(load.length);
 		expect(metricsOf(familyFor("recovery"))).toEqual(expect.arrayContaining(["hrvStatus", "hrvBaselineLowUpperMs", "hrvBaselineBalancedLowMs", "hrvBaselineBalancedUpperMs"]));
@@ -132,7 +132,7 @@ describe("wellnessFamilies", () => {
 		const columns = (id: string) => familyFor(id).columns.map((column) => `${column.header}|${column.unit ?? ""}`);
 
 		expect(columns("vo2")).toEqual(["VO2 max|ml/kg/min", "Fitness age|years", "ACWR|ratio", "Status|", "Trend|"]);
-		expect(columns("load")).toEqual(["Aer low|load", "Aer high|load", "Anaer|load", "Focus|", "Acute|load", "Chronic|load", "ACWR|"]);
+		expect(columns("load")).toEqual(["Anaer|load", "High aer|load", "Low aer|load", "Focus|", "Acute|load", "Chronic|load", "ACWR|"]);
 		expect(columns("recovery")).toEqual(["HRV|ms", "7d avg|ms", "HRV status|", "Readiness|score", "Recovery|h", "RHR|bpm", "Batt +|points", "Batt \u2212|points"]);
 		expect(columns("sleep")).toEqual(["Score|score", "Sleep|h m", "Deep|%", "REM|%", "Stress|score"]);
 		expect(columns("vitals")).toEqual(["Sys|mmHg", "Dia|mmHg", "Max HR|bpm", "SpO2 avg|%", "SpO2 low|%", "SpO2 sleep|%", "Resp wake|brpm", "Resp sleep|brpm", "Stress|score"]);

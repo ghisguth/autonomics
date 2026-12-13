@@ -100,15 +100,15 @@ describe("TrainingSnapshotView", () => {
 		expect(within(tile("VO2 max")).queryByText(/as of/)).not.toBeInTheDocument();
 	});
 
-	it("shows the load focus with three bars, good inside the target, caution outside, neutral without one", () => {
+	it("shows the load focus with three bars in Garmin's order, each in its category colour", () => {
 		view({ search: "?range=30d" });
 
 		const focus = tile("Load focus");
-		expect(within(focus).getByText("Aerobic high shortage")).toBeInTheDocument();
+		expect(within(focus).getByText("High aerobic shortage")).toBeInTheDocument();
 		const bars = within(focus).getAllByRole("img");
-		expect(bars.map((bar) => bar.getAttribute("aria-label"))).toEqual(["Aerobic low 190, target 140 to 280", "Aerobic high 90, target 100 to 220", "Anaerobic 30, no target"]);
-		expect(bars.map((bar) => bar.querySelector("[data-fill]")?.className)).toEqual([expect.stringContaining("bg-good"), expect.stringContaining("bg-caution"), expect.stringContaining("bg-muted")]);
-		expect(bars.map((bar) => bar.querySelector("[data-target]") !== null)).toEqual([true, true, false]);
+		expect(bars.map((bar) => bar.getAttribute("aria-label"))).toEqual(["Anaerobic 30, no target", "High aerobic 90, target 100 to 220", "Low aerobic 190, target 140 to 280"]);
+		expect(bars.map((bar) => bar.querySelector("[data-fill]")?.className)).toEqual([expect.stringContaining("bg-chart-4"), expect.stringContaining("bg-chart-3"), expect.stringContaining("bg-chart-2")]);
+		expect(bars.map((bar) => bar.querySelector("[data-target]") !== null)).toEqual([false, true, true]);
 		expect(within(focus).getByRole("link", { name: "Load balance" })).toHaveAttribute("href", "/wellness?range=30d&family=load");
 	});
 

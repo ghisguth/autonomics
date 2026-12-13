@@ -1,11 +1,13 @@
 import type { DailyWellnessDto } from "../api/types";
 import { formatWhole } from "../format/number";
+import { loadCategories } from "./loadCategories";
 
 interface Row {
 	readonly label: string;
 	readonly value: number;
 	readonly min: number;
 	readonly max: number;
+	readonly fill: string;
 }
 
 /** The scale ends 10 % above the largest number, so no fill or target touches the end of the track. */
@@ -18,16 +20,12 @@ function rowsOf(days: readonly DailyWellnessDto[]): Row[] | null {
 		return null;
 	}
 
-	const candidates = [
-		{ label: "Aerobic low", value: latest.loadAerobicLow, min: latest.loadAerobicLowTargetMin, max: latest.loadAerobicLowTargetMax },
-		{ label: "Aerobic high", value: latest.loadAerobicHigh, min: latest.loadAerobicHighTargetMin, max: latest.loadAerobicHighTargetMax },
-		{ label: "Anaerobic", value: latest.loadAnaerobic, min: latest.loadAnaerobicTargetMin, max: latest.loadAnaerobicTargetMax },
-	];
+	const candidates = loadCategories.map((c) => ({ label: c.label, value: latest[c.value], min: latest[c.min], max: latest[c.max], fill: c.fill }));
 	const rows = candidates.flatMap((row) => (row.value === null || row.min === null || row.max === null ? [] : [{ ...row, value: row.value, min: row.min, max: row.max }]));
 	return rows.length === candidates.length ? rows : null;
 }
 
-/** A small summary of the load balance: per row a track, the value as a fill (good inside Garmin's target, caution outside) and the target as a dashed outline. Not drawn without a full day. */
+/** A small summary of the load balance: per row a track, the value as a fill in the category's colour and the target as a dashed outline. Not drawn without a full day. */
 export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 	const rows = rowsOf(days);
 	if (rows === null) {
@@ -44,7 +42,7 @@ export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 						{row.label}
 					</span>
 					<span aria-hidden className="bg-hairline relative h-3 flex-1 rounded-sm">
-						<span data-fill className={`${row.value >= row.min && row.value <= row.max ? "bg-good" : "bg-caution"} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(row.value) }} />
+						<span data-fill className={`${row.fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(row.value) }} />
 						<span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(row.min), width: percent(row.max - row.min) }} />
 					</span>
 					<span aria-hidden className="text-secondary w-9 shrink-0 text-right tabular-nums">

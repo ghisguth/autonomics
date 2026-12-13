@@ -2,6 +2,7 @@ import type { DailyWellnessDto, RunComparisonsResponse, StrengthResponse, Vo2Tre
 import type { Tone } from "../format/labels";
 import { formatKm, plural } from "../format/number";
 import { addDays } from "../dateRange/range";
+import { loadCategories } from "../wellness/loadCategories";
 import { phaseLabel, phaseTone } from "../wellness/phaseBands";
 
 /** The day columns the tiles read from `GET /api/wellness`: one list, so the request and the fixture route cannot drift apart. */
@@ -92,8 +93,6 @@ export function vo2Snapshot(days: readonly DailyWellnessDto[], trend: Vo2TrendDt
 	return { value: measured.found, date: measured.day.date, phase: phase === undefined ? null : { tone: phaseTone(phase.kind), label: phaseLabel(phase.kind) } };
 }
 
-export type LoadBarFit = "inside" | "outside" | "none";
-
 export interface LoadBar {
 	readonly label: string;
 	readonly value: number;
@@ -101,22 +100,14 @@ export interface LoadBar {
 	readonly target: { readonly min: number; readonly max: number } | null;
 	/** The value the full track stands for. */
 	readonly scale: number;
-	readonly fit: LoadBarFit;
+	/** The category's fill class: the bar is always in its category's colour. */
+	readonly fill: string;
 }
 
 /** Each bar has its own scale: 1.15 times the larger of its value and its target maximum, so neither touches the end of the track. */
 export function loadBarScale(value: number, targetMax: number | null): number {
 	const scale = 1.15 * Math.max(value, targetMax ?? 0);
 	return scale > 0 ? scale : 1;
-}
-
-/** Inside Garmin's target (both edges count) or outside it; `none` without a target. */
-export function loadBarFit(value: number, target: { readonly min: number; readonly max: number } | null): LoadBarFit {
-	if (target === null) {
-		return "none";
-	}
-
-	return value >= target.min && value <= target.max ? "inside" : "outside";
 }
 
 export interface LoadFocus {
@@ -127,13 +118,13 @@ export interface LoadFocus {
 	readonly bars: readonly LoadBar[];
 }
 
-function barOf(label: string, value: number | null, min: number | null, max: number | null): LoadBar[] {
+function barOf(category: (typeof loadCategories)[number], value: number | null, min: number | null, max: number | null): LoadBar[] {
 	if (value === null) {
 		return [];
 	}
 
 	const target = min === null || max === null ? null : { min, max };
-	return [{ label, value, target, scale: loadBarScale(value, target?.max ?? null), fit: loadBarFit(value, target) }];
+	return [{ label: category.label, value, target, scale: loadBarScale(value, target?.max ?? null), fill: category.fill }];
 }
 
 /** The feedback of the latest day that has one and the three bars of the latest day that has a load; `null` when there is neither. */
@@ -145,14 +136,7 @@ export function loadFocus(days: readonly DailyWellnessDto[]): LoadFocus | null {
 	}
 
 	const row = loaded?.found;
-	const bars =
-		row === undefined
-			? []
-			: [
-					...barOf("Aerobic low", row.loadAerobicLow, row.loadAerobicLowTargetMin, row.loadAerobicLowTargetMax),
-					...barOf("Aerobic high", row.loadAerobicHigh, row.loadAerobicHighTargetMin, row.loadAerobicHighTargetMax),
-					...barOf("Anaerobic", row.loadAnaerobic, row.loadAnaerobicTargetMin, row.loadAnaerobicTargetMax),
-				];
+	const bars = row === undefined ? [] : loadCategories.flatMap((c) => barOf(c, row[c.value], row[c.min], row[c.max]));
 	return { feedback: feedback?.found ?? null, date: row?.date ?? null, bars };
 }
 

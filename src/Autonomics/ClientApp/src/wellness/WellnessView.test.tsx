@@ -384,8 +384,8 @@ describe("WellnessView", () => {
 		];
 		const { container } = render(<WellnessView family="load" onFamilyChange={() => undefined} data={{ ...base, days }} />);
 
-		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Aerobic low", "Aerobic high", "Anaerobic", "Acute load"]);
-		const low = within(screen.getByRole("table", { name: "Aerobic low" }));
+		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Anaerobic", "High aerobic", "Low aerobic", "Acute load"]);
+		const low = within(screen.getByRole("table", { name: "Low aerobic" }));
 		expect(low.getAllByText("251–400")[0]).toBeInTheDocument();
 		expect(within(screen.getByRole("table", { name: "Acute load" })).getAllByText("500–700")[0]).toBeInTheDocument();
 		expect([...container.querySelectorAll(".recharts-area-area")].filter((area) => (area.getAttribute("d") ?? "") !== "")).toHaveLength(2);

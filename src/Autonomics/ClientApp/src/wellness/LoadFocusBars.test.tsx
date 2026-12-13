@@ -21,26 +21,26 @@ describe("LoadFocusBars", () => {
 	it("writes each value and its target as the label of the row", () => {
 		render(<LoadFocusBars days={[day]} />);
 
-		expect(screen.getByRole("img", { name: "Aerobic low 412, target 300 to 600" })).toBeInTheDocument();
-		expect(screen.getByRole("img", { name: "Aerobic high 700, target 400 to 650" })).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Low aerobic 412, target 300 to 600" })).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "High aerobic 700, target 400 to 650" })).toBeInTheDocument();
 		expect(screen.getByRole("img", { name: "Anaerobic 20, target 10 to 50" })).toBeInTheDocument();
 	});
 
-	it("fills good inside the target and caution outside it, on a scale of 1.1 times the largest number", () => {
+	it("fills each row in its category colour, on a scale of 1.1 times the largest number", () => {
 		render(<LoadFocusBars days={[day]} />);
 
 		const fill = (name: string) => screen.getByRole("img", { name }).querySelector("[data-fill]") as HTMLElement;
-		expect(fill("Aerobic low 412, target 300 to 600")).toHaveClass("bg-good");
-		expect(fill("Aerobic high 700, target 400 to 650")).toHaveClass("bg-caution");
-		expect(fill("Anaerobic 20, target 10 to 50")).toHaveClass("bg-good");
-		expect(Number.parseFloat(fill("Aerobic high 700, target 400 to 650").style.width)).toBeCloseTo((700 / (1.1 * 700)) * 100, 3);
-		expect(Number.parseFloat(fill("Aerobic low 412, target 300 to 600").style.width)).toBeCloseTo((412 / 770) * 100, 3);
+		expect(fill("Low aerobic 412, target 300 to 600")).toHaveClass("bg-chart-2");
+		expect(fill("High aerobic 700, target 400 to 650")).toHaveClass("bg-chart-3");
+		expect(fill("Anaerobic 20, target 10 to 50")).toHaveClass("bg-chart-4");
+		expect(Number.parseFloat(fill("High aerobic 700, target 400 to 650").style.width)).toBeCloseTo((700 / (1.1 * 700)) * 100, 3);
+		expect(Number.parseFloat(fill("Low aerobic 412, target 300 to 600").style.width)).toBeCloseTo((412 / 770) * 100, 3);
 	});
 
 	it("marks the target as a dashed outline", () => {
 		render(<LoadFocusBars days={[day]} />);
 
-		const target = screen.getByRole("img", { name: "Aerobic low 412, target 300 to 600" }).querySelector("[data-target]") as HTMLElement;
+		const target = screen.getByRole("img", { name: "Low aerobic 412, target 300 to 600" }).querySelector("[data-target]") as HTMLElement;
 		expect(target).toHaveClass("border-dashed");
 		expect(Number.parseFloat(target.style.left)).toBeCloseTo((300 / 770) * 100, 3);
 		expect(Number.parseFloat(target.style.width)).toBeCloseTo((300 / 770) * 100, 3);
@@ -49,7 +49,7 @@ describe("LoadFocusBars", () => {
 	it("reads the latest day that has a load focus and draws nothing without a value", () => {
 		const newer = { ...day, date: "2026-11-12", loadAerobicLow: 100 };
 		const { container, rerender } = render(<LoadFocusBars days={[day, newer, emptyDay("2026-11-13")]} />);
-		expect(screen.getByRole("img", { name: "Aerobic low 100, target 300 to 600" })).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Low aerobic 100, target 300 to 600" })).toBeInTheDocument();
 
 		rerender(<LoadFocusBars days={[{ ...day, loadAnaerobic: null }]} />);
 		expect(container).toBeEmptyDOMElement();
@@ -63,7 +63,7 @@ describe("LoadFocusBars", () => {
 		const wide = { ...day, loadAerobicLowTargetMax: 2000, loadAerobicLow: 100 };
 		render(<LoadFocusBars days={[wide]} />);
 
-		const fill = screen.getByRole("img", { name: "Aerobic low 100, target 300 to 2000" }).querySelector("[data-fill]") as HTMLElement;
+		const fill = screen.getByRole("img", { name: "Low aerobic 100, target 300 to 2000" }).querySelector("[data-fill]") as HTMLElement;
 		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
 	});
 });

@@ -62,7 +62,10 @@ describe("labels", () => {
 
 	it.each([
 		["ANAEROBIC_SHORTAGE", "Anaerobic shortage"],
-		["AEROBIC_HIGH_FOCUS", "Aerobic high focus"],
+		["AEROBIC_HIGH_FOCUS", "High aerobic focus"],
+		["AEROBIC_HIGH_SHORTAGE", "High aerobic shortage"],
+		["AEROBIC_LOW_FOCUS", "Low aerobic focus"],
+		["AEROBIC_LOW_SHORTAGE", "Low aerobic shortage"],
 		["BALANCED", "Balanced"],
 		["ABOVE_TARGETS", "Above targets"],
 		["NEW_CODE_FROM_GARMIN", "New code from garmin"],

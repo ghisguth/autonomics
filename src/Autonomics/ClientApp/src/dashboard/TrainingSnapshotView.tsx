@@ -101,7 +101,7 @@ function Hero({ children }: { children: ReactNode }) {
 
 function LoadRow({ bar }: { bar: LoadBar }) {
 	const percent = (value: number) => `${(value / bar.scale) * 100}%`;
-	const fill = bar.fit === "inside" ? "bg-good" : bar.fit === "outside" ? "bg-caution" : "bg-muted";
+	const fill = bar.fill;
 	const target = bar.target === null ? "no target" : `target ${formatWhole(bar.target.min)} to ${formatWhole(bar.target.max)}`;
 	return (
 		<div role="img" aria-label={`${bar.label} ${formatWhole(bar.value)}, ${target}`} className="flex items-center gap-2 text-xs">

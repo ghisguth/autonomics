@@ -3,7 +3,7 @@ import { emptyDay } from "../wellness/testFixtures";
 import type { DailyWellnessDto, Vo2TrendDto } from "../api/types";
 import { group as runGroup, session as runSession } from "../runs/testFixtures";
 import { routine, session as strengthSession } from "../strength/testFixtures";
-import { acuteSnapshot, activitiesOn, loadBarFit, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, strengthInWindow, vo2Snapshot } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, strengthInWindow, vo2Snapshot } from "./snapshot";
 
 const day = (date: string, overrides: Partial<DailyWellnessDto> = {}): DailyWellnessDto => ({ ...emptyDay(date), ...overrides });
 
@@ -63,16 +63,6 @@ describe("load bars", () => {
 		expect(loadBarScale(0, null)).toBe(1);
 	});
 
-	it("is inside a target at both of its edges and outside just beyond them", () => {
-		const target = { min: 140, max: 280 };
-
-		expect(loadBarFit(140, target)).toBe("inside");
-		expect(loadBarFit(280, target)).toBe("inside");
-		expect(loadBarFit(139.9, target)).toBe("outside");
-		expect(loadBarFit(280.1, target)).toBe("outside");
-		expect(loadBarFit(200, null)).toBe("none");
-	});
-
 	it("reads the feedback of the latest day that has one and the bars of the latest day that has a load", () => {
 		const days = [
 			day("2026-11-10", { loadBalanceFeedback: "BALANCED", loadAerobicLow: 100 }),
@@ -93,13 +83,13 @@ describe("load bars", () => {
 
 		expect(focus?.feedback).toBe("AEROBIC_LOW_FOCUS");
 		expect(focus?.date).toBe("2026-11-16");
-		expect(focus?.bars.map((bar) => [bar.label, bar.value, bar.target, bar.fit])).toEqual([
-			["Aerobic low", 90, null, "none"],
-			["Anaerobic", 5, null, "none"],
+		expect(focus?.bars.map((bar) => [bar.label, bar.value, bar.target, bar.fill])).toEqual([
+			["Anaerobic", 5, null, "bg-chart-4"],
+			["Low aerobic", 90, null, "bg-chart-2"],
 		]);
 	});
 
-	it("keeps a null target as a neutral bar next to bars with targets", () => {
+	it("keeps a bar without a target maximum scaled to its value, each bar in its category colour", () => {
 		const focus = loadFocus([
 			day("2026-11-14", {
 				loadBalanceFeedback: "BALANCED",
@@ -115,12 +105,12 @@ describe("load bars", () => {
 			}),
 		]);
 
-		expect(focus?.bars.map((bar) => [bar.label, bar.fit])).toEqual([
-			["Aerobic low", "inside"],
-			["Aerobic high", "none"],
-			["Anaerobic", "outside"],
+		expect(focus?.bars.map((bar) => [bar.label, bar.fill])).toEqual([
+			["Anaerobic", "bg-chart-4"],
+			["High aerobic", "bg-chart-3"],
+			["Low aerobic", "bg-chart-2"],
 		]);
-		expect(focus?.bars[0].scale).toBeCloseTo(1.15 * 280);
+		expect(focus?.bars[2].scale).toBeCloseTo(1.15 * 280);
 	});
 
 	it("is nothing without a feedback and without a load", () => {
