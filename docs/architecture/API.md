@@ -190,10 +190,15 @@ Without a database the routes answer `503`.
   stored profile; `404` when no profile has that date; `400` when the route date is not an ISO date, or the body's
   `validFrom` differs from the route's (a profile is replaced under its own date, never moved); `503` without a
   database. Profiles are never deleted.
-- Neither write reprocesses anything: stored `activities` rows keep the zone seconds they were projected with. The
-  range a write affects is `from = validFrom` of the written profile to `to` = the `validFrom` of the next newer
-  profile minus one day (after the write), or open when there is none; `POST /api/reprocess` with `scope`
-  `activities` and that `from` / `to` brings the stored zones up to date. Every route answers `503` without a database.
+- Saving reprocesses the activities inside the same request: `PUT /api/settings` reprocesses every activity when the
+  run rules differ from the stored ones (a throttle-only or targets-only save does not), and `POST` or
+  `PUT /api/settings/hr-zones` reprocesses the dates the written profile covers — `from = validFrom` of the written
+  profile to `to` = the `validFrom` of the next newer profile minus one day (after the write), or open when there is
+  none. When the reprocess cannot use a stored upload or FIT file, the answer is `500`
+  (`application/problem+json`, type `urn:autonomics:problem:reprocess-integrity`, title "Settings saved; the
+  reprocess failed." or "Profile saved; the reprocess failed.", detail naming the upload or activity id); the stored
+  write is kept, and `POST /api/reprocess` with `scope` `activities` stays the manual way to rebuild. Every route
+  answers `503` without a database.
 
 ### Summary and weekly contract (exists)
 - Both routes take `from` and `to`, required ISO dates (`yyyy-MM-dd`), inclusive local days. A missing or unparseable
