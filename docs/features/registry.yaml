@@ -4609,7 +4609,7 @@ tasks:
   title: 'Copy as Markdown fails over plain HTTP (the compose stack on a LAN address): fall back or say why'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.1; verified by the
     architect against the code. ExportMenu.tsx:38 calls navigator.clipboard.writeText without checking navigator.clipboard,
@@ -4617,18 +4617,24 @@ tasks:
     API is missing, say ''Copying needs HTTPS or localhost; use Download Markdown'' (or a textarea fallback), and clear
     the previous outcome when a new export starts. A test with no clipboard.'
   batch: B010
+  startedAt: 2026-12-12T21:12-08:00
+  brief: docs/features/briefs/M6.19.md
+  group: M6.19,M6.20,M6.25
 - id: M6.20
   milestone: M6
   title: 'MFA dialog: the expiry countdown can fire during a successful verify and show ''expired'' next to ''Connected'''
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.2; verified by the
     architect against the code. GarminLoginOverlay.tsx:35-46 keeps counting down while verifyGarminMfa is pending; when
     the timer sets the expired error and the verify then succeeds, accept() (:51-55) switches to connected without clearing
     the error. Do: no expiry while a verify is pending, and clear the error on success. A fake-timer test.'
   batch: B010
+  startedAt: 2026-12-12T21:12-08:00
+  brief: docs/features/briefs/M6.20.md
+  group: M6.19,M6.20,M6.25
 - id: M6.21
   milestone: M6
   title: 'Contrast: the light brand colour and the dark faint text miss 4.5:1'
@@ -4685,7 +4691,7 @@ tasks:
   title: Local deploys leave MockGarmin connected, so local CronJobs keep writing mock days into the real local data
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-012; verified by the architect
     against the code. deploy/scripts/sync-e2e.sh logs in to MockGarmin (:56) and never disconnects, so after every make
@@ -4693,6 +4699,9 @@ tasks:
     11) as source=mock into the views. Do: sync-e2e restores the auth state it found (disconnect when it logged in), so
     mock rows come only from the check itself; make mock-clean stays the cleanup.'
   batch: B010
+  startedAt: 2026-12-12T21:12-08:00
+  brief: docs/features/briefs/M6.25.md
+  group: M6.19,M6.20,M6.25
 - id: M6.26
   milestone: M6
   title: 'stats_and_body: a [] summary is a failure in code but returned as-is in GARMIN.md, and the dateRange call is
