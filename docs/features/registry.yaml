@@ -4943,7 +4943,7 @@ tasks:
     analytics'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B009 review by the architect 2026-12-12. M6.8 (366189b, b00862a) made the analytics treat moving_s 0 as missing
     (TrainingRollup.cs:22, RunComparisons.cs:91, StrengthProgression.cs:47), but its brief kept the SPA out of scope:
@@ -4952,3 +4952,5 @@ tasks:
     only when above 0, else the duration; the Timer title only when both are above 0 and differ), one vitest case. Touch:
     src/Autonomics/ClientApp/src/strength/StrengthRoutineView.tsx and its test.'
   batch: B009
+  startedAt: 2026-12-12T19:03-08:00
+  brief: docs/features/briefs/M6.31.md
