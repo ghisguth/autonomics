@@ -4753,7 +4753,7 @@ tasks:
 - id: M5.22
   milestone: M5
   title: 'Compose backups: make compose-backup and make compose-restore'
-  tier: T1
+  tier: T2
   kind: feature
   status: ready
   depends_on: []
