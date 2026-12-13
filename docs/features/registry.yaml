@@ -5276,3 +5276,13 @@ tasks:
   notes: 'arg-process run 2026-12-13 left docs/infra/PUBLIC-EXPORT.md:77 as is (docs file, out of its scope). Do: say
     the k3s route needs Traefik with its CRDs and the site settings in deploy/site.env, as LOCAL-DEV.md and DEPLOY.md
     now do.'
+- id: M4.41
+  milestone: M4
+  title: 'HR zone profiles: a Delete button in Settings, with its vitest and the /settings visual baseline'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.13]
+  notes: Split from M4.13 by the user's decision 2 (a), 2026-12-13. The Delete button on each profile row (HrZonesSectionView.tsx),
+    client.ts DELETE call, activity and settings query invalidation (the server reprocesses, per M6.13), vitest, and the
+    /settings shot.
