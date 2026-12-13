@@ -262,6 +262,29 @@ public sealed class EndpointInventoryComponentTests
 	}
 
 	[Theory]
+	[InlineData("/autonomics/openapi/v1.json")]
+	[InlineData("/openapi/v1.json")]
+	public async Task TheSettingsWritesShouldDeclareTheReprocessFailureInTheirOpenApiDocumentAsync(string path)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var document = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+		var paths = document!["paths"]!.AsObject();
+		foreach (var (method, pattern) in new[] { ("put", "api/settings"), ("post", "api/settings/hr-zones"), ("put", "api/settings/hr-zones/{validFrom}") })
+		{
+			var operation = paths["/" + pattern]!.AsObject()[method]!.AsObject();
+			operation["responses"]!.AsObject().ContainsKey("500").ShouldBeTrue($"{method.ToUpperInvariant()} {pattern} does not declare the reprocess-failure 500 in the OpenAPI document.");
+		}
+	}
+
+	[Theory]
 	[InlineData("/autonomics/livez")]
 	[InlineData("/livez")]
 	[InlineData("/autonomics/readyz")]
