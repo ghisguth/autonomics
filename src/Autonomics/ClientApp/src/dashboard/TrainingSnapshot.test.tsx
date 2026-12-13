@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { comparisons } from "../runs/testFixtures";
@@ -43,6 +43,19 @@ describe("TrainingSnapshot", () => {
 		await screen.findByText("51.4");
 		expect(requested()).toContain("/autonomics/api/runs/comparisons?from=2026-09-26&to=2026-10-02");
 		expect(requested()).toContain("/autonomics/api/wellness?from=2026-07-05&to=2026-10-02&metrics=" + SNAPSHOT_METRICS.join(","));
+	});
+
+	it("rolls the range window over at midnight in an open tab", async () => {
+		renderWithProviders(<TrainingSnapshot />, "/?range=30d");
+		await screen.findByText("51.4");
+		expect(requested()).toContain(`/autonomics/api/wellness?from=2026-09-11&to=2026-12-09&metrics=${SNAPSHOT_METRICS.join(",")}`);
+
+		vi.setSystemTime(new Date("2026-12-10T08:30:00Z"));
+		act(() => {
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+
+		await vi.waitFor(() => expect(requested()).toContain(`/autonomics/api/wellness?from=2026-09-12&to=2026-12-10&metrics=${SNAPSHOT_METRICS.join(",")}`));
 	});
 
 	it("carries the range on its links", async () => {
