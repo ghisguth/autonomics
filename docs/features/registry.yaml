@@ -5049,7 +5049,7 @@ tasks:
     instead of OptionsValidationException under parallel host start (B009 check-batch flake)
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: '[2026-12-12 note] Discovered 2026-12-12 in B009''s check-batch rerun deploy step: the zone:'''' row of CalendarComponentTests.cs:83
     failed in 59 ms with ObjectDisposedException (''IServiceProvider'') thrown from WebApplicationFactory.CreateClient
@@ -5064,6 +5064,10 @@ tasks:
   batch: B010
   startedAt: 2026-12-12T21:59-08:00
   brief: docs/features/briefs/M6.32.md
+  doneAt: 2026-12-12T22:45-08:00
+  report: docs/features/reports/M6.32.md
+  commits: [58bcaa1c, 21b18d00]
+  falsifierGoSha: 21b18d00
 - id: M6.33
   milestone: M6
   title: 'Load focus in Garmin Connect''s order and colours on every page: Anaerobic (purple), High aerobic (orange),
