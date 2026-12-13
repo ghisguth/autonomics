@@ -4537,7 +4537,7 @@ tasks:
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
   tier: T1
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-023; verified by the architect
     against the code. Settings saves weightMinKg, weightMaxKg and leanMassFloorKg (fields.ts:67-69), but nothing outside
@@ -4547,6 +4547,8 @@ tasks:
     y axis (A, recommended) or stay off-chart with a caption (B) [2026-12-12 ready] user decided A (the band stretches
     the axis), 2026-12-12'
   batch: B010
+  startedAt: 2026-12-13T01:23-08:00
+  brief: docs/features/briefs/M6.14.md
 - id: M6.15
   milestone: M6
   title: 'Runs page: show which rule matched each session, drop the duplicated delta line, and say why Z4 minutes are
