@@ -325,6 +325,34 @@ public sealed class RunComparisonsTests
 	}
 
 	[Theory]
+	[InlineData(null, -2.0, RunComparisonVerdict.Mixed)]
+	[InlineData(null, null, RunComparisonVerdict.Mixed)]
+	[InlineData(1.9, -2.0, RunComparisonVerdict.EasierAtSlowerPace)]
+	[InlineData(-1.0, null, RunComparisonVerdict.EasierAtSlowerPace)]
+	[InlineData(2.0, -2.0, RunComparisonVerdict.Regressing)]
+	public void JudgeShouldNeedAHeartRateDeltaBelowTwoForEasierAtSlowerPace(double? hr, double? respiration, RunComparisonVerdict expected)
+	{
+		// Arrange / Act
+		var verdict = RunComparisons.Judge(RunComparisonBasis.SteadyState, 10m, null, (decimal?)hr, null, (decimal?)respiration);
+
+		// Assert
+		verdict.ShouldBe(expected);
+	}
+
+	[Fact]
+	public void CalculateShouldNotCallASlowerRunEasierWithoutAHeartRate()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "baseRecovery", day: 1, avgSpeedMps: 5, avgRespiration: 30), Run(2, "baseRecovery", day: 2, avgSpeedMps: 4, avgRespiration: 28) };
+
+		// Act
+		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.Verdict.ShouldBe(RunComparisonVerdict.Mixed);
+	}
+
+	[Theory]
 	[InlineData(-2, 0, RunComparisonVerdict.Improving)]
 	[InlineData(-1.9, 0, RunComparisonVerdict.Mixed)]
 	[InlineData(-1.9, -3, RunComparisonVerdict.Improving)]

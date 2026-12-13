@@ -135,7 +135,7 @@ public static class RunComparisons
 			return RunComparisonVerdict.Improving;
 		}
 
-		if (pace > Step && !(avgHrBpm >= Step) && (avgHrBpm <= -1m || avgRespiration <= -1m))
+		if (pace > Step && avgHrBpm < Step && (avgHrBpm <= -1m || avgRespiration <= -1m))
 		{
 			return RunComparisonVerdict.EasierAtSlowerPace;
 		}
