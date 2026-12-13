@@ -8,6 +8,7 @@ import { useTimeZone } from "./timeZone";
 import { RangeStepButton } from "./RangeStepper";
 import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
+import { DayInput } from "./DayInput";
 
 const field = "border-hairline-strong bg-surface text-primary h-11 w-full rounded-md border px-2 text-base tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-brand";
 
@@ -18,7 +19,7 @@ function rangeLabel(range: DateRange): string {
 
 interface RangePanelViewProps {
 	range: DateRange;
-	/** The latest selectable day (today, Pacific). */
+	/** The latest selectable day (today in the server's zone). */
 	today: string;
 	onPreset: (preset: RangePreset) => void;
 	onDates: (from: string, to: string) => void;
@@ -44,31 +45,25 @@ export function RangePanelView({ range, today, onPreset, onDates }: RangePanelVi
 			<div className="grid grid-cols-2 gap-3">
 				<label className="text-muted flex flex-col gap-1 text-sm">
 					From
-					<input
-						type="date"
+					<DayInput
 						className={field}
 						value={range.from}
-						max={today}
-						onChange={(event) => {
-							if (event.target.value !== "") {
-								const days = daysAfterFromChange(event.target.value, range.to);
-								onDates(days.from, days.to);
-							}
+						today={today}
+						onCommit={(from) => {
+							const days = daysAfterFromChange(from, range.to);
+							onDates(days.from, days.to);
 						}}
 					/>
 				</label>
 				<label className="text-muted flex flex-col gap-1 text-sm">
 					To
-					<input
-						type="date"
+					<DayInput
 						className={field}
 						value={range.to}
-						max={today}
-						onChange={(event) => {
-							if (event.target.value !== "") {
-								const days = daysAfterToChange(range.from, event.target.value);
-								onDates(days.from, days.to);
-							}
+						today={today}
+						onCommit={(to) => {
+							const days = daysAfterToChange(range.from, to);
+							onDates(days.from, days.to);
 						}}
 					/>
 				</label>

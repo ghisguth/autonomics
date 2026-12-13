@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEST_TIME_ZONE } from "../test/timeZone";
-import { addDays, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
+import { addDays, isPickableDay, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
 
 const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
@@ -39,6 +39,20 @@ describe("addDays", () => {
 
 	it("rejects text that is not a date", () => {
 		expect(() => addDays("2026-02-30", 1)).toThrow(RangeError);
+	});
+});
+
+describe("isPickableDay", () => {
+	const today = "2026-12-09";
+
+	it("accepts whole days from MIN_DAY through today", () => {
+		expect(isPickableDay("2026-12-09", today)).toBe(true);
+		expect(isPickableDay("2000-01-01", today)).toBe(true);
+		expect(isPickableDay("2017-06-21", today)).toBe(true);
+	});
+
+	it.each(["", "0002-06-01", "0202-06-01", "1999-12-31", "2026-12-10", "2026-02-30", "20261-06-01"])("refuses %s", (day) => {
+		expect(isPickableDay(day, today)).toBe(false);
 	});
 });
 
@@ -102,6 +116,11 @@ describe("range URL helpers", () => {
 });
 
 describe("daysAfterFromChange and daysAfterToChange", () => {
+	it("keeps the range within MAX_RANGE_DAYS by moving the other end", () => {
+		expect(daysAfterFromChange("2010-01-01", "2026-11-18")).toEqual({ from: "2010-01-01", to: "2020-01-08" });
+		expect(daysAfterToChange("2000-01-01", "2026-11-18")).toEqual({ from: "2016-11-11", to: "2026-11-18" });
+	});
+
 	it("moves To along when From passes it, and From when To passes it", () => {
 		expect(daysAfterFromChange("2026-12-01", "2026-11-18")).toEqual({ from: "2026-12-01", to: "2026-12-01" });
 		expect(daysAfterFromChange("2026-08-14", "2026-11-18")).toEqual({ from: "2026-08-14", to: "2026-11-18" });

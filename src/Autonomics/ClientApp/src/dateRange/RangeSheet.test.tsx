@@ -106,6 +106,18 @@ describe("RangeSheet", () => {
 		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?from=2026-07-01&to=2026-07-01");
 	});
 
+	it("keeps a typed year as a draft in the sheet", async () => {
+		renderSheet("/runs?from=2026-08-14&to=2026-11-18");
+		await userEvent.click(trigger(/^Change date range/));
+
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "0202-08-14" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2026-08-14&to=2026-11-18");
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
+		expect(screen.getByLabelText("From")).toHaveValue("0202-08-14");
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2025-08-14" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2025-08-14&to=2026-11-18");
+	});
+
 	it("closes with Done and with Escape", async () => {
 		renderSheet("/runs?range=30d");
 		await userEvent.click(trigger(/^Change date range/));

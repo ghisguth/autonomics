@@ -99,6 +99,52 @@ describe("RangePicker and useDateRange", () => {
 		expect(screen.getByLabelText("location")).toHaveTextContent("/runs?from=2026-07-01&to=2026-07-01");
 	});
 
+	it("keeps a typed year as a draft and applies it once it is a whole day", () => {
+		renderPicker("/runs?from=2026-08-14&to=2026-11-18");
+
+		for (const typed of ["0002-08-14", "0020-08-14", "0202-08-14"]) {
+			fireEvent.change(screen.getByLabelText("From"), { target: { value: typed } });
+			expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2026-08-14&to=2026-11-18");
+			expect(screen.getByLabelText("From")).toHaveValue(typed);
+		}
+
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Custom range");
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2025-08-14" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2025-08-14&to=2026-11-18");
+	});
+
+	it("drops an unfinished date on blur and leaves the URL alone", () => {
+		renderPicker("/runs?from=2026-08-14&to=2026-11-18");
+
+		fireEvent.change(screen.getByLabelText("To"), { target: { value: "0202-11-18" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2026-08-14&to=2026-11-18");
+		expect(screen.getByLabelText("To")).toHaveValue("0202-11-18");
+		fireEvent.blur(screen.getByLabelText("To"));
+		expect(screen.getByLabelText("To")).toHaveValue("2026-11-18");
+	});
+
+	it("keeps a day after today as a draft", () => {
+		renderPicker("/runs?from=2026-08-14&to=2026-11-18");
+
+		fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2026-08-14&to=2026-11-18");
+	});
+
+	it("moves To along so a far From stays within the API's limit", () => {
+		renderPicker("/runs?from=2026-08-14&to=2026-11-18");
+
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2010-01-01" } });
+		expect(screen.getByLabelText("location").textContent).toBe("/runs?from=2010-01-01&to=2020-01-08");
+		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Custom range");
+	});
+
+	it("sets min 2000-01-01 on both dates", () => {
+		renderPicker("/runs?range=30d");
+
+		expect(screen.getByLabelText("From")).toHaveAttribute("min", "2000-01-01");
+		expect(screen.getByLabelText("To")).toHaveAttribute("min", "2000-01-01");
+	});
+
 	it("returns from, to and preset for the API", () => {
 		const wrapper = ({ children }: { children: ReactNode }) => (
 			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>

@@ -5,6 +5,9 @@ export const DEFAULT_PRESET: RangePreset = 90;
 /** The API refuses ranges longer than this many days (DateRange, M1.8). */
 export const MAX_RANGE_DAYS = 3660;
 
+/** The earliest day the picker commits: a year typed digit by digit passes through 0002, 0020 and 0202, and no data predates 2000. */
+export const MIN_DAY = "2000-01-01";
+
 /** The URL parameters that make up the range; nav links carry these and nothing else. */
 export const RANGE_PARAMS = ["range", "from", "to"] as const;
 
@@ -35,6 +38,11 @@ function toUtcMs(date: string): number | null {
 	const ms = Date.UTC(year, month - 1, day);
 	const check = new Date(ms);
 	return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? ms : null;
+}
+
+/** A whole day the picker commits: a real `YYYY-MM-DD` from `MIN_DAY` through `today`. */
+export function isPickableDay(day: string, today: string): boolean {
+	return toUtcMs(day) !== null && day >= MIN_DAY && day <= today;
 }
 
 function fromUtcMs(ms: number): string {
@@ -123,14 +131,18 @@ function minDay(a: string, b: string): string {
 	return a < b ? a : b;
 }
 
-/** The days after the user picks a new first day: `to` follows when it would end up before `from`. */
-export function daysAfterFromChange(from: string, to: string): { from: string; to: string } {
-	return { from, to: from > to ? from : to };
+function maxDay(a: string, b: string): string {
+	return a > b ? a : b;
 }
 
-/** The days after the user picks a new last day: `from` follows when it would end up after `to`. */
+/** The days after the user picks a new first day: `to` follows when it would end up before `from`, and never leaves the range longer than `MAX_RANGE_DAYS`. */
+export function daysAfterFromChange(from: string, to: string): { from: string; to: string } {
+	return { from, to: from > to ? from : minDay(to, addDays(from, MAX_RANGE_DAYS - 1)) };
+}
+
+/** The days after the user picks a new last day: `from` follows when it would end up after `to`, and never leaves the range longer than `MAX_RANGE_DAYS`. */
 export function daysAfterToChange(from: string, to: string): { from: string; to: string } {
-	return { from: to < from ? to : from, to };
+	return { from: to < from ? to : maxDay(from, addDays(to, 1 - MAX_RANGE_DAYS)), to };
 }
 
 /** The range part of a query string (`?range=30d`), or `""`; what a nav link carries to the next page. */

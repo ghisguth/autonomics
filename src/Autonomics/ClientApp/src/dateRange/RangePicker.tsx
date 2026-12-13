@@ -4,13 +4,14 @@ import { useTimeZone } from "./timeZone";
 import { RangeStepButton } from "./RangeStepper";
 import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
+import { DayInput } from "./DayInput";
 
 const CUSTOM = "custom";
 const control = "border-hairline-strong bg-surface text-primary h-11 sm:h-9 rounded-md border px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-brand";
 
 interface RangePickerViewProps {
 	range: DateRange;
-	/** The latest selectable day (today, Pacific). */
+	/** The latest selectable day (today in the server's zone). */
 	today: string;
 	onPreset: (preset: RangePreset) => void;
 	onDates: (from: string, to: string) => void;
@@ -39,32 +40,24 @@ export function RangePickerView({ range, today, onPreset, onDates, onShift }: Ra
 				))}
 				{range.preset === null && <option value={CUSTOM}>Custom range</option>}
 			</select>
-			<input
-				type="date"
+			<DayInput
 				aria-label="From"
 				className={`${control} min-w-0 tabular-nums`}
 				value={range.from}
-				max={today}
-				onChange={(event) => {
-					const from = event.target.value;
-					if (from !== "") {
-						const days = daysAfterFromChange(from, range.to);
-						onDates(days.from, days.to);
-					}
+				today={today}
+				onCommit={(from) => {
+					const days = daysAfterFromChange(from, range.to);
+					onDates(days.from, days.to);
 				}}
 			/>
-			<input
-				type="date"
+			<DayInput
 				aria-label="To"
 				className={`${control} min-w-0 tabular-nums`}
 				value={range.to}
-				max={today}
-				onChange={(event) => {
-					const to = event.target.value;
-					if (to !== "") {
-						const days = daysAfterToChange(range.from, to);
-						onDates(days.from, days.to);
-					}
+				today={today}
+				onCommit={(to) => {
+					const days = daysAfterToChange(range.from, to);
+					onDates(days.from, days.to);
 				}}
 			/>
 			<RangeStepButton direction={1} range={range} today={today} onShift={onShift} />
