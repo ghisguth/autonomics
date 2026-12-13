@@ -440,3 +440,13 @@ allows writing the verdict file through a heredoc redirection).
     `SimpleWritesTest.test_add_into_the_open_batch` finds no `## Added` section in B001.md; restored, it passes with a
     clean tree. No rule retired. Now impossible: a row joins the open batch through `tools/arg.py` without a dated line
     in the batch's plan file.
+55. **Batch facts count a fix group per member and its wall clock once** (2026-12-13). `falsifier_rounds` read
+    `runs/<ID>/falsifier.md` of each task, which a group keeps only under its first id: in B010 M6.29 (a T0, the
+    group's first id) showed the group's round and M6.11 none; and the scorecard listed each member's `startedAt` to
+    `doneAt`, the group's whole run, so the review summed it four times (8.1 h, B010.review.md §1). Now a member with a
+    `group` reads the group's file and counts the rounds and NO-GOs whose `**TASK (<ID>):**` line names it;
+    `unit_clocks` lists a group once (`M6.29+M6.30+M5.21+M6.11=…`, earliest start to latest end), in the status
+    scorecard and in a new `batch-facts` line (units done, wall clock summed over units). Red proof: with the
+    committed `arg.py`, `BatchTest.test_batch_facts_counts_a_fix_group_per_member_and_its_clock_once` fails on the
+    member rows; the golden `write-commands.txt` gains only the new facts line. No rule retired. Now impossible:
+    `batch-facts` credits a group's falsifier round to the wrong member, or a review reads a group's run as several.

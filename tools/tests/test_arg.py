@@ -1030,6 +1030,28 @@ class BatchTest(ArgCase):
         self.assertIn("| M0.2 | T2 | ready | 1 | 1 | 0/0 |", out)
         self.assertIn("milestone tasks still open: M0.2", out)
 
+    def test_batch_facts_counts_a_fix_group_per_member_and_its_clock_once(self):
+        # B010: M6.29 (a group's first id) showed the group's round, M6.11 none, and the review summed the group's
+        # wall clock four times (8.1 h).
+        self.ok("batch-start", "--ids", "M0.3,M0.4,M0.5")
+        reg = self.reg()
+        for row in reg["tasks"]:
+            if row["id"] in ("M0.3", "M0.4", "M0.5"):
+                row.update({"status": "done", "group": "M0.3,M0.4", "startedAt": "2026-12-12T20:00-08:00",
+                            "doneAt": "2026-12-12T21:00-08:00"})
+        five = next(r for r in reg["tasks"] if r["id"] == "M0.5")
+        five.pop("group")
+        five.update({"startedAt": "2026-12-12T22:00-08:00", "doneAt": "2026-12-12T22:30-08:00"})
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.write("docs/features/runs/M0.3/falsifier.md", "# M0.3 — falsifier\n\n## Round 1 — abcdef12 (first pass)\n"
+                   "**CODE:** n/a (T1)\n**TASK (M0.3):** GO\n**TASK (M0.4):** NO-GO\n\n"
+                   "## Round 2 — bcdef123 (re-check of round 1)\n**CODE:** n/a (T1)\n**TASK (M0.4):** GO\n")
+        out = self.ok("batch-facts", "B001")
+        self.assertIn("| M0.3 | T2 | done | 1 | 0 | 0/0 |", out)
+        self.assertIn("| M0.4 | T0 | done | 2 | 1 | 0/0 |", out)
+        self.assertIn("units done: 2 (a fix group counts once) · wall clock 1.5 h summed over units", out)
+        self.assertIn("M0.3+M0.4=1.0", self.ok("--no-color", "status"))
+
 
 class NextBatchEndTest(ArgCase):
     def test_settled_batch_points_at_check_batch_then_review(self):

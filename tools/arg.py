@@ -548,9 +548,9 @@ def scorecard_lines(repo, batch, tasks):
     """The open batch's numbers: tasks done, falsifier rounds to close, NO-GOs, wall clock per done task."""
     counted = [t for t in tasks if t.get("status") != "backlog"]
     done = [t for t in counted if t.get("status") == "done"]
-    found = [falsifier_rounds(repo, t["id"]) for t in counted]
+    found = [falsifier_rounds(repo, t) for t in counted]
     rounds = [r for r, _ in found if r]
-    clocks = [(t["id"], hours_between(t.get("startedAt"), t.get("doneAt"))) for t in done]
+    clocks = unit_clocks(done)
     round_text = paint(Clr.DIM, "— (no falsifier round yet)")
     if rounds:
         round_text = "max %s  mean %s" % (paint(Clr.BLD, str(max(rounds))),
@@ -902,12 +902,33 @@ def cmd_show(repo, args):
     return 0
 
 
-def falsifier_rounds(repo, task_id):
-    """(rounds, NO-GO verdicts) in a task's falsifier.md."""
-    text = check.read_text(os.path.join(repo, check.run_dir([task_id]), "falsifier.md"))
-    rounds = len(check.ROUND.findall(text))
-    nogos = sum(v == "NO-GO" for _, _, v in check.VERDICT.findall(text))
-    return rounds, nogos
+def falsifier_rounds(repo, task):
+    """(rounds, NO-GO verdicts) of a task in its falsifier.md. A fix-group member reads the group's file (its first
+    id's run dir) and counts only the rounds with a `**TASK (<ID>):**` line for it, and only its own NO-GOs."""
+    group = check.split_ids(task["group"]) if task.get("group") else [task["id"]]
+    text = check.read_text(os.path.join(repo, check.run_dir(group), "falsifier.md"))
+    if len(group) == 1:
+        return len(check.ROUND.findall(text)), sum(v == "NO-GO" for _, _, v in check.VERDICT.findall(text))
+    starts = [m.start() for m in check.ROUND.finditer(text)] + [len(text)]
+    mine = [[v for _, named, v in check.VERDICT.findall(text[a:b]) if named == task["id"]]
+            for a, b in zip(starts, starts[1:], strict=False)]
+    mine = [verdicts for verdicts in mine if verdicts]
+    return len(mine), sum(v == "NO-GO" for verdicts in mine for v in verdicts)
+
+
+def unit_clocks(tasks):
+    """[(label, hours)] of the done tasks, a fix group once (its ids joined with +, its earliest start to its latest
+    end): the members share one implementer run, so summing them counts the run once per member."""
+    units = {}
+    for task in [t for t in tasks if t.get("status") == "done"]:
+        units.setdefault(task.get("group") or task["id"], []).append(task)
+    clocks = []
+    for key, members in units.items():
+        starts = [m.get("startedAt") for m in members if m.get("startedAt")]
+        ends = [m.get("doneAt") for m in members if m.get("doneAt")]
+        hours = hours_between(min(starts), max(ends)) if starts and ends else None
+        clocks.append((key.replace(",", "+"), hours))
+    return clocks
 
 
 def batch_of(reg, batch_id):
@@ -934,10 +955,15 @@ def cmd_batch_facts(repo, args):
              "| Task | Tier | Status | Falsifier rounds | NO-GOs | Rejections (work/tests) |",
              "| :-- | :-- | :-- | :-- | :-- | :-- |"]
     for task in tasks:
-        rounds, nogos = falsifier_rounds(repo, task["id"])
+        rounds, nogos = falsifier_rounds(repo, task)
         rej = task.get("rejections") or {}
         lines.append("| %s | %s | %s | %d | %d | %d/%d |" % (task["id"], task.get("tier"), task.get("status"), rounds,
                                                             nogos, rej.get("work", 0), rej.get("tests", 0)))
+    clocks = unit_clocks(tasks)
+    known = [hours for _, hours in clocks if hours is not None]
+    lines += ["", "units done: %d (a fix group counts once) · wall clock %s h summed over units%s" % (
+        len(clocks), "%.1f" % sum(known) if known else "-",
+        "" if len(known) == len(clocks) else " (%d without startedAt/doneAt)" % (len(clocks) - len(known)))]
     milestone = milestone_of(reg, batch.get("milestone")) or {}
     still = [t["id"] for t in reg["tasks"] if t.get("milestone") == milestone.get("id")
              and t.get("status") not in TERMINAL]
