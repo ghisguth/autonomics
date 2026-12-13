@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { comparisons } from "../runs/testFixtures";
 import { strength } from "../strength/testFixtures";
@@ -10,6 +10,9 @@ import { DashboardPage } from "./DashboardPage";
 
 /** The getting-started check the card makes: the API maximum of 3660 days ending on the frozen today. */
 const lookback = "/autonomics/api/summary?from=2016-12-02&to=2026-12-09";
+
+/** The same check after the open tab rolls over at midnight: the 3660-day window ends on the new today. */
+const rolledOver = "/autonomics/api/summary?from=2016-12-03&to=2026-12-10";
 
 describe("DashboardPage", () => {
 	let wellnessDays = 12;
@@ -62,6 +65,21 @@ describe("DashboardPage", () => {
 		expect(card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(screen.getByText("Connect Garmin from the banner above.")).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith(lookback, expect.anything());
+	});
+
+	it("rolls the getting-started summary window over at midnight in an open tab", async () => {
+		wellnessDays = 0;
+
+		renderWithProviders(<DashboardPage />);
+		await screen.findByRole("heading", { name: "Getting started" });
+		await waitFor(() => expect(fetch).toHaveBeenCalledWith(lookback, expect.anything()));
+
+		vi.setSystemTime(new Date("2026-12-10T08:30:00Z"));
+		act(() => {
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(rolledOver, expect.anything()));
 	});
 
 	it("keeps Getting started away when only the dashboard range is empty", async () => {

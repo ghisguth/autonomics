@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { garminAuthQuery, summaryQuery } from "../api/queries";
-import { addDays, MAX_RANGE_DAYS, todayIn } from "../dateRange/range";
-import { useTimeZone } from "../dateRange/timeZone";
+import { addDays, MAX_RANGE_DAYS } from "../dateRange/range";
+import { useToday } from "../dateRange/useToday";
 import { FitIndexUpload } from "../shell/FitIndexUpload";
 
 /** Days the first sync reaches back: `MaxDays` in src/Autonomics/Sync/SyncWindow.cs. */
@@ -45,7 +45,7 @@ export function GettingStartedCardView({ garmin, upload }: GettingStartedCardVie
 
 /** Reads the 3660-day summary ending today (its query is invalidated after every sync and upload) and shows the card only while no day holds wellness data. */
 export function GettingStartedCard() {
-	const today = todayIn(new Date(), useTimeZone());
+	const today = useToday();
 	const wellness = useQuery(summaryQuery(addDays(today, 1 - MAX_RANGE_DAYS), today));
 	const auth = useQuery(garminAuthQuery());
 	if (wellness.data?.daysWithData !== 0) return null; // pending, error or data: no card
