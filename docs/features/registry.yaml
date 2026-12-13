@@ -154,6 +154,12 @@ batches:
   review: docs/features/batches/B010.review.md
   verdict: CONTINUE
   proposal: [M6.34, M6.35, M6.36, M6.37, M6.21, M6.13, M6.24, M3.34]
+- id: B011
+  milestone: M2
+  status: open
+  base: 297b54fbc295bb5f7d6cc37e3518156717aa1b05
+  tasks: [M6.39, M5.26, M3.39, M3.38, M6.13, M6.12, M6.24, M6.22, M6.23, M4.38, M4.40, M5.25, M4.13, M3.34, M6.21]
+  openedAt: 2026-12-13T10:43-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -2258,6 +2264,7 @@ tasks:
     into a follow-up T2 row depending on M4.13, per the M1.35->M1.36 precedent (recommended) / (b) keep the SPA in this
     row. [2026-12-13 depends] added M6.13; removed - [2026-12-13 ready] user decided 1 (a) and 2 (a), 2026-12-13; brief
     amended'
+  batch: B011
 - id: M0.25
   milestone: M0
   title: index.html is served no-cache and hashed assets immutable, so phones never keep a stale build
@@ -4530,6 +4537,7 @@ tasks:
     lands (a rule change in ANALYTICS.md). Wire contract change. [2026-12-13 note] User decision 2026-12-13: A. Keep the
     Green/Red verdict and add a caution line ''Overnight data through <date>'' when the latest overnight data is before
     the judged day; the ANALYTICS.md rule does not change. Brief: write this under Decisions for the user as decided.'
+  batch: B011
 - id: M6.13
   milestone: M6
   title: 'Settings: saving run rules or HR zone profiles leaves older activities on the old rules; reprocess them, and
@@ -4547,6 +4555,7 @@ tasks:
     User decision 2026-12-13: A. Saving run rules or HR zone profiles triggers an automatic activities reprocess (no persisted
     needs-reprocess flag); the prompt cannot vanish before it ran because there is no manual step left. Brief: write this
     under Decisions for the user as decided.'
+  batch: B011
 - id: M6.14
   milestone: M6
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
@@ -4700,6 +4709,7 @@ tasks:
     architect against the code. index.css:19 light --brand is about 3.6-3.75:1 on the background and surface (links, white-on-brand
     buttons); index.css:45 dark --text-faint is about 3.0-3.7:1. Do: adjust both tokens to reach 4.5:1 and keep the look;
     visual baselines change (list them in the report).'
+  batch: B011
 - id: M6.22
   milestone: M6
   title: 'Multi-year ranges are slow on a phone: quadratic helpers, a 10-year fallback query on Body, and one 844 KB bundle'
@@ -4713,6 +4723,7 @@ tasks:
     the range has none; App.tsx imports every page and Recharts eagerly (one 844 KB chunk); ThrottleStripView month ticks
     repeat without a year. Do: sliding-window mean, a cheap last-reading lookup (a field on the body response or a dedicated
     query), lazy routes with a separate charts chunk, year on January ticks. Measure before and after on a 3-year range.'
+  batch: B011
 - id: M6.23
   milestone: M6
   title: 'Summary: a weekly-review strip (last full week vs the week before and the 4-week mean) and total load on the
@@ -4727,6 +4738,7 @@ tasks:
     no training. Do: a compact strip above Weekly rollups for the latest complete week (and week to date) against the
     prior week and the 4-week mean: total load, run km, strength sessions, HRV, sleep, weight; plot total load on the
     weekly training chart. Uses the existing weekly rollups.'
+  batch: B011
 - id: M6.24
   milestone: M6
   title: A database error answers 500 instead of 503, and a failed write right after a Garmin login loses the new tokens
@@ -4740,6 +4752,7 @@ tasks:
     fallback, unlike RefreshAsync (:303-307, TrySaveAsync and _pending), so a write failure after a successful MFA forces
     a second login. Do: map DbException/NpgsqlException to a 503 problem (not on cancellation), and keep login tokens
     pending on a failed write like the refresh path.'
+  batch: B011
 - id: M6.25
   milestone: M6
   title: Local deploys leave MockGarmin connected, so local CronJobs keep writing mock days into the real local data
@@ -4818,7 +4831,7 @@ tasks:
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-006.3; verified by the
     architect against the code. For example ''7-day HRV fell 9 ms while load rose 22%'', ''long-run Z2 pace improved 14
@@ -4829,6 +4842,7 @@ tasks:
     A leave the run-pace sentence out (recommended), B add a fifth sentence from the long-Z2 run deltas. [2026-12-12 note]
     User 2026-12-12: decision B, the digest gets a fifth sentence from the long-Z2 run deltas; the brief needs an amendment
     with its design before the task starts.'
+  batch: B011
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
@@ -4935,7 +4949,7 @@ tasks:
   title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-007.3; verified by the
     architect against the code. MockGarmin answers every day with the same sample (only the date rewritten), so the demo
@@ -4943,6 +4957,7 @@ tasks:
     and readiness within a range, a few red days) and a handful of synthetic runs and strength sessions across the window.
     Careful: sync-e2e.sh and the component tests read fixed sample values, so the variation must be opt-in or the tests
     updated.'
+  batch: B011
 - id: M4.39
   milestone: M4
   title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
@@ -4958,10 +4973,11 @@ tasks:
   title: 'Markdown export: a Weekly digest section'
   tier: T1
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.38]
   notes: 'Follow-up named by the M4.38 brief: ExportData.Weekly already carries the digest after M4.38; MarkdownReport.cs
     prints it as a short section (formatting only), omitted when empty.'
+  batch: B011
 - id: M3.33
   milestone: M3
   title: 'test_check: the commit-id report test fails when the commit-tree sha prefix is all digits (about 1 run in 27)'
@@ -4991,6 +5007,7 @@ tasks:
     shared state exists (encoder in FitZipBuilder, or the decoder). Do: reproduce with two file-based tests in parallel,
     name the shared state; if the decode path (FitReader/FitScalarExtractor, used by sync and reprocess) is affected,
     fix it there with a red test, else fix the test builder and restore one file-based M4.17 fallback test.'
+  batch: B011
 - id: M3.35
   milestone: M3
   title: 'No-regression guard tests in a code task pass at BASE and turn check-task RED on main: say when the passes-at-base
@@ -5255,6 +5272,7 @@ tasks:
     shared resource (host start timeouts, ports, a static, the test database or blob store, thread pool starvation), fix
     the cause, and prove it with N consecutive full-suite runs green. Every gate rerun until green hides real failures
     meanwhile.'
+  batch: B011
 - id: M6.39
   milestone: M6
   title: 'Strength outlier rule: the inner loop''s cap guard is unpinned; run the M6.37 cap test in both orders ([37,
@@ -5267,6 +5285,7 @@ tasks:
     37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
     37 kills it (and survives dropping the outer guard). Do: make the test a Theory over both orders, one passes-at-base
     line, mutation proof for both guards.'
+  batch: B011
 - id: M5.26
   milestone: M5
   title: PUBLIC-EXPORT.md still says the k3s route depends on LetUsCook (line 77); M5.20 removed that dependency
@@ -5277,6 +5296,7 @@ tasks:
   notes: 'arg-process run 2026-12-13 left docs/infra/PUBLIC-EXPORT.md:77 as is (docs file, out of its scope). Do: say
     the k3s route needs Traefik with its CRDs and the site settings in deploy/site.env, as LOCAL-DEV.md and DEPLOY.md
     now do.'
+  batch: B011
 - id: M4.41
   milestone: M4
   title: 'HR zone profiles: a Delete button in Settings, with its vitest and the /settings visual baseline'
@@ -5297,6 +5317,7 @@ tasks:
   depends_on: []
   notes: 'External review 2026-12-13: README sections 1, 3 and 4 predate decisions 45-59; section 4''s command list lacks
     tools/check.py verdict --task <ID> (decision 32) and tools/check.py wrap <files> (decision 58).'
+  batch: B011
 - id: M3.40
   milestone: M3
   title: 'OMP falsifier guard: cp, mv and rm with a destination outside the scratch worktree are not judged'
