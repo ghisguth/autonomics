@@ -5280,7 +5280,7 @@ tasks:
     34] and [34, 37])'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'External brief review 2026-12-13, checked by the architect: StrengthProgressionTests.cs:280 builds only 20 x6,
     37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
@@ -5289,7 +5289,8 @@ tasks:
     IsCapped guard is already pinned at Base by CalculateShouldNotLetACappedCandidateUnflagANeighbour (88942b0); the [34,37]
     Theory order adds redundant coverage. Decision needed: amend the brief and re-check, or close the row [2026-12-13
     ready] brief amended per the user decision 2026-12-13 (premise false at Base; Done-when 2 restated); falsifier round
-    2 resumes'
+    2 resumes [2026-12-13 in-progress] the unit resumed after the block/unblock cycle left the row ready; BASE, the
+    falsifier stamp and check-task.pass are unchanged'
   batch: B011
   startedAt: 2026-12-13T11:17-08:00
   brief: docs/features/briefs/M6.39.md
