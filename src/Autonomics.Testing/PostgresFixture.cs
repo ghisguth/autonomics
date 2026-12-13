@@ -22,7 +22,8 @@ public sealed class PostgresFixture : IAsyncLifetime
 
 	public async ValueTask InitializeAsync()
 	{
-		_container = new PostgreSqlBuilder("postgres:17").Build();
+		// The suite's parallel Postgres tests peak near the server's default 100 backends; the ceiling leaves headroom (M6.13).
+		_container = new PostgreSqlBuilder("postgres:17").WithCommand("-cmax_connections=300").Build();
 		await _container.StartAsync(TestContext.Current.CancellationToken);
 
 		await MigrateTemplateAsync(Template, Path.Combine("db", "migrations"));
