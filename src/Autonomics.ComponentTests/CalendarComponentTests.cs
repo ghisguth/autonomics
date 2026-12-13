@@ -77,6 +77,7 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		text.ShouldContain("### Today (2026-12-10)");
 	}
 
+	// passes-at-base: M6.32 is a test-only determinism fix; the validator contract it locks exists at Base, and the red proof is the falsifier's neutered-validator experiment.
 	[Theory]
 	[InlineData("Mars/Olympus")]
 	[InlineData("")]
@@ -95,6 +96,7 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		error.Message.ShouldContain($"'{zone}'");
 	}
 
+	// passes-at-base: M6.32 is a test-only determinism fix; the validator contract it locks exists at Base, and the red proof is the falsifier's neutered-validator experiment.
 	[Fact]
 	public async Task HostStartShouldFailWhenTheZoneIsMissingAsync()
 	{
