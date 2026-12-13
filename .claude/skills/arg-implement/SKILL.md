@@ -120,14 +120,16 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
    resume the same falsifier: `F="$(git -C <repo> rev-parse --path-format=absolute --git-path arg)/falsifier-<ID>"`.
    - Claude Code: `Agent(subagent_type="arg-falsify", prompt=...)`, then `echo <agent id> > "$F"`.
    - Antigravity: `invoke_subagent` with `TypeName: "arg-falsify"`; save its `conversationId` to `"$F"`.
-   - OMP: the `task` tool with `agent: "arg-falsify"` (one task; never batch it with anything else).
+   - OMP: the `task` tool with `tasks: [{ agent: "arg-falsify", name, task }]` (the agent goes in the `tasks[]`
+     entry, never top-level; exactly one entry, never batched with anything else).
 5. **Re-check rounds resume the same falsifier**, so it keeps its context: give it only the fix commits
    (`git diff <sha it reviewed>..HEAD`) and what each fixes.
    - Claude Code: `SendMessage(to=<id in "$F">, ...)` (a finished agent resumes from its transcript; SendMessage may
      be a deferred tool: load it with `ToolSearch("select:SendMessage")` first).
    - Antigravity: `send_message` to the `conversationId` in `"$F"`.
-   - OMP (no resume): a new `arg-falsify` task given `$R/falsifier.md` (every earlier round) and the diff since the
-     last reviewed sha. The committed verdict file is the durable context in every harness.
+   - OMP (no resume): a new `task` call, `tasks: [{ agent: "arg-falsify", … }]`, given `$R/falsifier.md` (every
+     earlier round) and the diff since the last reviewed sha. The committed verdict file is the durable context
+     in every harness.
 6. It appends a `## Round <n> — <sha reviewed>` section to `$R/falsifier.md` with `CODE:` (T2) and `TASK:` verdict
    lines. **Stamp only a fresh round**: `tools/check.py stamp` reads the newest round and never its sha, so after a
    fix commit, a `make land` NEW ROUND or a fix on main an old GO would stamp again. The newest round must be one the

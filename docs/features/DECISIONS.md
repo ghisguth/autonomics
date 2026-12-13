@@ -305,3 +305,12 @@ a new root file; a C# test that does not compile at the batch base counts as fai
     only `git worktree list` passed the second wrongly, since git drops the metadata but leaves the folder. Rule
     retired: the two prose `git worktree remove` steps. Now impossible: a task reaches `done` through `make end-task`
     while its own scratch worktree, or a finished task's, is still on disk.
+44. **OMP `task` calls are written in the tool's batch shape** (2026-12-12). The skills described an OMP spawn as
+    "the `task` tool with `agent: "arg-implement"`", a top-level `agent`; omp 19.5.1 takes
+    `{ context, tasks: [{ agent, name, task }] }` and rejects the described call ("Top-level `agent` is not part of the
+    batch shape", "Missing `tasks`"), which about half of B009's spawns hit on the first try. The OMP lines in
+    `arg-orchestrate`, `arg-implement` and `.omp/agents/arg-implement.md` now spell the shape out, the agent inside
+    each `tasks[]` entry; Claude Code and Antigravity lines are unchanged. Wording only: no check, since the call is
+    made by a model inside OMP and no repository tool sees it. No rule retired (a corrected instruction, not a new
+    one). Now impossible: an OMP agent following the skills word for word sends a `task` call with a top-level
+    `agent` and no `tasks`.
