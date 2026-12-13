@@ -4487,13 +4487,14 @@ tasks:
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
   tier: T1
   kind: feature
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-023; verified by the architect
     against the code. Settings saves weightMinKg, weightMaxKg and leanMassFloorKg (fields.ts:67-69), but nothing outside
     Settings reads them, so saving them changes nothing visible. Do: BodyPage reads settings and draws the weight band
     as a shaded area on the Weight chart and the floor as a dashed line on the fat-free mass chart, both only when set.
-    M4.4 (goal tracker) builds on this later.'
+    M4.4 (goal tracker) builds on this later. [2026-12-12 blocked] brief decision: does the weight band stretch the adaptive
+    y axis (A, recommended) or stay off-chart with a caption (B)'
 - id: M6.15
   milestone: M6
   title: 'Runs page: show which rule matched each session, drop the duplicated delta line, and say why Z4 minutes are
