@@ -1344,6 +1344,17 @@ class SaveBriefTest(ArgCase):
         self.write("docs/features/briefs/M0.2.md", "# M0.2\nask alice" + "@" + "corp.com\n")
         self.assertIn("e-mail address", self.refused("save-brief", "M0.2"))
 
+    def test_a_refused_save_brief_says_it_did_not_commit_and_counts_the_wide_lines_first(self):
+        # 2026-12-13: the OMP orchestrator went on to the next brief after a refusal and M3.34 sat uncommitted; the
+        # B010 review's 31 wide lines showed as 5 in a trimmed display.
+        wide = " ".join(["word"] * 30)  # 149 characters
+        self.write("docs/features/briefs/M0.2.md", "# M0.2\n%s\n%s\n" % (wide, wide))
+        first = self.refused("save-brief", "M0.2").splitlines()[0]
+        self.assertIn("docs/features/briefs/M0.2.md is NOT committed", first)
+        self.assertIn("run tools/arg.py save-brief M0.2 again before the next brief or task", first)
+        self.assertIn("(2 problems; 2 over 120 columns: .venv/bin/python tools/check.py wrap "
+                      "docs/features/briefs/M0.2.md splits them)", first)
+
 
 class LaneTest(ArgCase):
     """arg.py run in a linked worktree reads and commits in the main worktree, every write under one registry lock."""

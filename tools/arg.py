@@ -1884,10 +1884,15 @@ def brief_uncommitted(repo, tid):
 
 
 def refuse_findings(what, findings):
-    """RefusedError with one line per FAIL finding, when there are any."""
+    """RefusedError with one line per FAIL finding, when there are any. The first line counts them and, for lines
+    over 120 columns, names the command that splits them: it survives a display that trims the list."""
     bad = finding_lines(findings)
     if bad:
-        raise RefusedError("%s:\n  - %s" % (what, "\n  - ".join(bad)))
+        wide = [f for f in findings if f[1] == "FAIL" and f[0] == "markdown" and "characters (limit" in f[4]]
+        files = sorted({f[2] for f in wide})
+        hint = "; %d over %d columns: .venv/bin/python tools/check.py wrap %s splits them" % (
+            len(wide), check.MARKDOWN_WIDTH, " ".join(files)) if wide else ""
+        raise RefusedError("%s (%d problems%s):\n  - %s" % (what, len(bad), hint, "\n  - ".join(bad)))
 
 
 def task_commits(repo, base):
@@ -2021,10 +2026,13 @@ def cmd_save_brief(repo, args):
     if not brief_uncommitted(repo, args.id):
         sys.stdout.write("%s is already committed\n" % path)
         return 0
-    refuse_findings("the brief breaks a rule", lint_workflow_files(repo, [path]))
+    again = ("%s is NOT committed: fix what is listed below, then run tools/arg.py save-brief %s again before the next "
+             "brief or task. " % (path, args.id))
+    refuse_findings(again + "The brief breaks a rule", lint_workflow_files(repo, [path]))
     scope = brief_scope_problems(repo, args.id)
     if scope:
-        raise RefusedError("the brief's Touch: line cannot be read by the lane check:\n  - %s" % "\n  - ".join(scope))
+        raise RefusedError(again + "The brief's Touch: line cannot be read by the lane check:\n  - %s" %
+                           "\n  - ".join(scope))
     commit_paths(repo, [path], "task(%s): brief" % args.id)
     return 0
 

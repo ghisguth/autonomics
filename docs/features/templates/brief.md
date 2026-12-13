@@ -1,6 +1,6 @@
 # <ID>: <title>
 Source: <registry row | spec path | issue text | commit>   Base: <git rev-parse HEAD when written>
-Tier: <T0 | T1 | T2>   Repo: <git rev-parse --show-toplevel>
+Tier: <T0 | T1 | T2>
 
 ## Goal
 <two sentences: what the user gets>

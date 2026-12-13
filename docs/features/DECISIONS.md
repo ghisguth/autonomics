@@ -462,3 +462,28 @@ allows writing the verdict file through a heredoc redirection).
     formatters run in main, script files and interpreters, other writers that are not git, edit/write, `sed -i`,
     `perl -i`, a redirection or `tee`. No rule retired. Now impossible: an OMP falsifier writes a file outside its
     scratch worktree and its verdict file through `>`, `>>` or `tee`.
+57. **A refused `save-brief` says the brief is not committed; briefs carry no `Repo:` line** (2026-12-13). The brief
+    template's `Repo: <git rev-parse --show-toplevel>` read as "fill in the output": committed briefs fill it five
+    ways, 16 with a home path, and on 2026-12-13 the OMP writer for M3.34 wrote one, `save-brief` refused it
+    (correctly), and the OMP orchestrator started the next writer with M3.34 uncommitted (the architect committed it,
+    88ec2bc). Nothing reads the field: it is gone from `templates/brief.md` and the arg-brief template. The refusal's
+    first line now says `<path> is NOT committed` and to run `save-brief <ID>` again before the next brief or task,
+    where the orchestrator reads it, rather than as a skill rule. Red proof: the committed `arg.py` fails
+    `SaveBriefTest.test_a_refused_save_brief_says_it_did_not_commit_and_counts_the_wide_lines_first`. Rule retired:
+    the template's `Repo:` field. Now impossible: a brief from the template asks for the checkout's absolute path, or
+    a `save-brief` refusal reads as anything but "not committed".
+58. **`tools/check.py wrap` fixes width; refusals count their problems first** (2026-12-13). `make end-batch`
+    refused B010.review.md for 31 prose lines over 120 (one of 981 characters); the OMP orchestrator spent many turns
+    on why the refusal "reported only 5" (omp trimmed the display; decision 46 turns that off) and re-wrapped 26 lines
+    by hand. prettier and mdformat rewrite whole files (167 and 200 changed lines on a brief and a review, header
+    lines joined, still over 120 at long code spans), so the fixer touches only the lines the width rule flags. It
+    breaks at the last space within 120 outside a code span, keeps a quote's `> ` and a list item's indent, and leaves
+    headings, tables, fences and front matter alone. Then it lints the whole file as `end-task`, `end-batch` and
+    `save-brief` do and exits 1 on what is left (a token longer than a line). `refuse_findings` now opens with
+    "(N problems; M over 120 columns: .venv/bin/python tools/check.py wrap <files> splits them)". The `markdown`
+    `do:` hint names it for `make check` and `verdict`. arg-review: hand back after `wrap` ends GREEN, and
+    re-wrapping section 1 is not an edit of the facts. Red proof: a `wrap_text` that returns its input fails
+    `WrapTest`'s command test; breaks allowed inside code spans fail its quote test. Live: the B010 review with
+    each paragraph and item joined back into one line (33 lines over 120, the longest 981) wraps GREEN with the same
+    words in the same order. No rule retired: the review's lines were already linted, and the new line states it.
+    Now impossible: a width refusal whose first line does not say how many lines are too wide and what splits them.

@@ -1,4 +1,5 @@
 """Tests for tools/check.py: every check has a red proof (the violation seeded, the check fails) and a clean case."""
+import contextlib
 import io
 import json
 import os
@@ -1691,6 +1692,46 @@ class RunTaskWiringTest(unittest.TestCase):
         self.assertFalse(hasattr(check, "check_cs_fail_at_base"))
         with open(check.__file__, encoding="utf-8") as f:
             self.assertNotIn("not implemented yet", f.read())
+
+
+class WrapTest(RepoCase):
+    """check.py wrap: only the lines the width rule flags are split, never inside a code span (item 9, 2026-12-13)."""
+
+    SPAN = "`git -C /tmp/autonomics/Autonomics/worktrees/falsify-M6.33 diff --stat`"
+
+    def test_a_list_item_wraps_under_its_marker_and_a_quote_keeps_its_marker(self):
+        item = "- " + " ".join(["fact"] * 40)
+        lines = check.wrap_line(item)
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(len(line) <= 120 for line in lines))
+        self.assertTrue(all(line.startswith("  fact") for line in lines[1:]))
+        self.assertEqual(" ".join(line.strip(" -") for line in lines), item[2:])
+        quote = "> **Experiment:** I did " + " ".join([self.SPAN] * 3) + " and it held."
+        lines = check.wrap_line(quote)
+        self.assertTrue(all(line.startswith("> ") and line.count("`") % 2 == 0 for line in lines))
+        self.assertEqual(sum(line.count(self.SPAN) for line in lines), 3)
+
+    def test_tables_fences_headings_front_matter_and_short_lines_stay(self):
+        wide = " ".join(["cell"] * 40)
+        text = "---\nname: %s\n---\n# %s\n| %s |\n```\n%s\n```\nshort line\n" % (wide, wide, wide, wide)
+        self.assertEqual(check.wrap_text(text), (text, 0))
+        self.assertEqual(check.wrap_line("x" * 130), ["x" * 130])  # no space: left for the lint to report
+
+    def test_the_command_wraps_in_place_lints_the_rest_and_is_idempotent(self):
+        path = os.path.join(self.repo, "docs/features/batches/B001.review.md")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# B001 review\n\n- %s\n%s\n" % (" ".join(["fact"] * 40), "y" * 130))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch("os.getcwd", return_value=self.repo):
+            code = check.main(["wrap", "docs/features/batches/B001.review.md"])
+        self.assertEqual(code, 1)
+        self.assertIn("1 lines wrapped", out.getvalue())
+        self.assertIn("line is 130 characters", out.getvalue())
+        with open(path, encoding="utf-8") as f:
+            once = f.read()
+        self.assertTrue(once.endswith("y" * 130 + "\n"))
+        self.assertEqual(check.wrap_text(once), (once, 0))
 
 
 class PassesAtBaseMarkerTest(unittest.TestCase):

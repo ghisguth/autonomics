@@ -167,7 +167,8 @@ MEANINGS = {
     "test-only": ("a new top-level name is used by tests only, or nowhere", "use it in the tool or delete it"),
     "dup-func": ("a function copies another one", "reuse it; a real exception: arg-allow on the def line"),
     "getattr-default": ("getattr with a default hides a missing field", "read the attribute directly"),
-    "markdown": ("a Markdown line is too wide, has trailing space or a split code span", "re-wrap it to 120"),
+    "markdown": ("a Markdown line is too wide, has trailing space or a split code span",
+                 "re-wrap it to 120: .venv/bin/python tools/check.py wrap <file> splits every line too wide"),
     "history": ("a commit subject or the history shape is wrong", "use 'area: text' subjects, no merges"),
     "paths": ("a real user's home path is in an added line", "write a relative path, ~ or /Users/you/"),
     "email": ("an e-mail address other than the placeholders is in an added line", "write dev@example.com"),
@@ -1160,6 +1161,78 @@ def markdown_line_problems(line, definitions):
         if ref not in definitions:
             problems.append("link reference [%s] has no definition in this file" % ref)
     return problems
+
+
+WRAP_PREFIX = re.compile(r"^((?:>\s?)*)(\s*)((?:[-*+]|\d+[.)])\s+)?")
+
+
+def too_wide(line):
+    """True when the width rule flags a prose line (URLs do not count, table rows are exempt)."""
+    return len(URL.sub("", line)) > MARKDOWN_WIDTH and not line.startswith("|")
+
+
+def wrap_line(line, width=MARKDOWN_WIDTH):
+    """One prose line split at spaces outside code spans, each piece within width where a space allows; the
+    continuation lines keep the quote markers and indent under the list marker. A heading stays whole."""
+    if line.lstrip().startswith("#"):
+        return [line]
+    quote, indent, marker = WRAP_PREFIX.match(line).groups()
+    head = quote + indent + (marker or "")
+    follow = quote + indent + " " * len(marker or "")
+    text, out, prefix = line[len(head):], [], head
+    while len(prefix) + len(text) > width:
+        ticks, cuts = 0, []
+        for i, char in enumerate(text):
+            ticks += char == "`"
+            if char == " " and ticks % 2 == 0 and i > 0:
+                cuts.append(i)
+        fits = [i for i in cuts if len(prefix) + i <= width]
+        if not fits and not cuts:
+            break
+        cut = fits[-1] if fits else cuts[0]
+        out.append((prefix + text[:cut]).rstrip())
+        text, prefix = text[cut:].lstrip(" "), follow
+    return out + [(prefix + text).rstrip() if out else prefix + text]
+
+
+def wrap_text(text):
+    """(new text, lines wrapped) of a Markdown file: only prose lines the width rule flags are split; code fences,
+    front matter, table rows and headings stay as they are."""
+    lines = text.split("\n")
+    scan = markdown_scan(lines)
+    out, wrapped = [], 0
+    for n, line in enumerate(lines, 1):
+        if not scan.get(n, (line, True))[1] and too_wide(line):
+            pieces = wrap_line(line)
+            wrapped += len(pieces) > 1
+            out += pieces
+        else:
+            out.append(line)
+    return "\n".join(out), wrapped
+
+
+def check_wrap(repo, paths):
+    """check.py wrap: split the too-wide prose lines of each Markdown file in place, then lint the whole file as
+    make end-task, end-batch and save-brief do (what still fails is a FAIL)."""
+    found = []
+    rules = redact_rules(repo)
+    for path in paths:
+        full = os.path.join(os.getcwd(), path)
+        rel = os.path.relpath(os.path.realpath(full), os.path.realpath(repo)).replace(os.sep, "/")
+        rel = path if rel.startswith("../") else rel
+        if not path.endswith(".md") or not os.path.isfile(full):
+            found.append(fail("markdown", rel, 0, "not a Markdown file"))
+            continue
+        text = read_text(full)
+        new, wrapped = wrap_text(text)
+        if new != text:
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(new)
+        lines = new.splitlines()
+        numbers = range(1, len(lines) + 1)
+        found.append(info("markdown", "%s: %d lines wrapped" % (rel, wrapped)))
+        found += markdown_findings(rel, lines, numbers) + content_findings(rel, lines, numbers, rules)
+    return found
 
 
 def markdown_findings(path, lines, numbers):
@@ -2811,6 +2884,8 @@ def build_parser():
         cmd = sub.add_parser(name, help="%s level checks" % name)
         cmd.add_argument("--base", help="BASE commit (else env BASE, the recorded one, the root commit)")
         cmd.add_argument("-v", "--verbose", action="store_true", help="show every finding, not 10 per check")
+    wrap = sub.add_parser("wrap", help="split the Markdown lines over 120 columns in place, then lint the files")
+    wrap.add_argument("files", nargs="+", help="Markdown files (a review, a brief, a report, a falsifier.md)")
     for name, text in (("verdict", "read-only: lint runs/<ID>/falsifier.md as stamp and end-task will"),
                        ("stamp", "record HEAD as falsifier-go from runs/<ID>/falsifier.md"),
                        ("report", "validate the report(s) of a task or group")):
@@ -2852,6 +2927,9 @@ def main(argv=None):
             report.run(["verdict"], check_verdict, repo, split_ids(args.task), doing="falsifier.md as stamp reads it")
         elif args.command == "stamp":
             report.run(["stamp"], check_stamp, repo, split_ids(args.task), doing="the newest falsifier round")
+        elif args.command == "wrap":
+            report.run(["markdown", "paths", "email", "redact"], check_wrap, repo, args.files,
+                       doing="split the too-wide lines, then lint the whole file")
         elif args.command == "report":
             report.run(["report"], check_report, repo, split_ids(args.task),
                        doing="the report against the markers and falsifier.md")

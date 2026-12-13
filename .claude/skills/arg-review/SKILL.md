@@ -13,7 +13,7 @@ the batch: the user approves your proposal and runs `make end-batch REVIEW=<your
 Run `.venv/bin/python tools/arg.py batch-facts <B>` and `make status-short`. Write section 1 of the review from them:
 tasks done / blocked / failed, falsifier rounds and NO-GOs per task, the milestone's exit line and which of its tasks
 are still open, days the batch took. Do not edit section 1 afterwards: it is the record that the later reading cannot
-bend.
+bend (re-wrapping its lines with `tools/check.py wrap` is not an edit).
 
 ## 2. Read the batch
 - `git log --oneline <batch base>..HEAD` and `git diff --stat <batch base>..HEAD`; open the diff of every work commit.
@@ -69,5 +69,6 @@ proposal: [<ID>, <ID>, ...]
 ## 7. Verdict
 <one paragraph; for MILESTONE-DONE each exit condition with its evidence; for ASK the question>
 ```
-The `proposal:` line is machine-read by `make end-batch` and `make start-batch`. Hand back at most 10 lines: the
-verdict, the proposal, the review path.
+The `proposal:` line is machine-read by `make end-batch` and `make start-batch`. Lines stay within 120 columns, as
+`make end-batch` lints them: hand back only after `.venv/bin/python tools/check.py wrap <the review>` ends GREEN, in
+at most 10 lines: the verdict, the proposal, the review path.
