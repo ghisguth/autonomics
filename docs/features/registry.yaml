@@ -143,6 +143,12 @@ batches:
   review: docs/features/batches/B009.review.md
   verdict: CONTINUE
   proposal: [M3.34, M6.10, M6.7, M6.11, M6.12, M6.13, M6.17, M6.19, M6.20, M6.23, M6.24, M6.25, M6.29, M6.22, M6.21]
+- id: B010
+  milestone: M2
+  status: open
+  base: ef966efcee4afcc0e58784687772f73c52cf5a4d
+  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22]
+  openedAt: 2026-12-12T19:45-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -4402,6 +4408,7 @@ tasks:
     recurs at about 2x (or half) count as progress? A as the row says, B keep flags at >=1.8x or <=0.55x the median (recommended);
     and accept the leg-curl delta change. [2026-12-12 ready] User 2026-12-12: decisions 1 B and 2 accept, recorded in
     the brief'
+  batch: B010
 - id: M6.8
   milestone: M6
   title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
@@ -4458,6 +4465,7 @@ tasks:
     as Z4/Z5 time (z4Min, zone rules in RunClassifier). Do: read timer events and stop the hold at a stop; keep the 300
     s cap only while the timer runs; bump the FIT scalar version; a test with a 2-minute pause between stop and start.
     Production needs an activities reprocess after the deploy. [2026-12-12 depends] added M6.9; removed -'
+  batch: B010
 - id: M6.11
   milestone: M6
   title: Markdown export prints run deltas as unsigned clock times; the short-sleep threshold shows a minute too few
@@ -4470,6 +4478,7 @@ tasks:
     prints 0:04, -0.4 s prints 0:00), unlike VerdictSummary and the Runs page (+4.4 s); the other delta columns drop the
     + sign. ThrottleCardView.tsx:104 computes shortSleepHours*3600 in float, so 5.7 h shows 5h 41m. Do: signed seconds
     with one decimal and a unit in that row, + on positive deltas; Math.round on the threshold. Tests for both.'
+  batch: B010
 - id: M6.12
   milestone: M6
   title: 'Readiness Throttle: say when today''s overnight data has not arrived, and let a tap on a strip day show that
@@ -4561,6 +4570,7 @@ tasks:
     refresh today on focus and visibility change. Tests for both. [2026-12-12 note] Architect 2026-12-12: retiered T1
     to T2. The brief adds a DayInput component, a useToday hook and a 3660-day clamp across the dateRange folder and TrainingSnapshot:
     multi-file logic, so it gets CODE and TASK passes.'
+  batch: B010
 - id: M6.18
   milestone: M6
   title: Weekly rollups hide a week that has only scale or tape readings
@@ -4592,6 +4602,7 @@ tasks:
     which is undefined outside a secure context (http://<lan-ip>:8080), so Copy throws a TypeError. Do: when the clipboard
     API is missing, say ''Copying needs HTTPS or localhost; use Download Markdown'' (or a textarea fallback), and clear
     the previous outcome when a new export starts. A test with no clipboard.'
+  batch: B010
 - id: M6.20
   milestone: M6
   title: 'MFA dialog: the expiry countdown can fire during a successful verify and show ''expired'' next to ''Connected'''
@@ -4603,6 +4614,7 @@ tasks:
     architect against the code. GarminLoginOverlay.tsx:35-46 keeps counting down while verifyGarminMfa is pending; when
     the timer sets the expired error and the verify then succeeds, accept() (:51-55) switches to connected without clearing
     the error. Do: no expiry while a verify is pending, and clear the error on success. A fake-timer test.'
+  batch: B010
 - id: M6.21
   milestone: M6
   title: 'Contrast: the light brand colour and the dark faint text miss 4.5:1'
@@ -4666,6 +4678,7 @@ tasks:
     deploy or check-batch the local garmin-sync CronJobs keep syncing cloned sample days (HRV 67, sleep 53, readiness
     11) as source=mock into the views. Do: sync-e2e restores the auth state it found (disconnect when it logged in), so
     mock rows come only from the check itself; make mock-clean stays the cleanup.'
+  batch: B010
 - id: M6.26
   milestone: M6
   title: 'stats_and_body: a [] summary is a failure in code but returned as-is in GARMIN.md, and the dateRange call is
@@ -4752,6 +4765,7 @@ tasks:
     infra-check-prod gains a CRD check) and nine files including the shared Makefile, so it gets CODE and TASK passes.
     The new CRD check is never run against production by the implementer; the user''s next initialize-prod is its first
     live run.'
+  batch: B010
 - id: M5.21
   milestone: M5
   title: Docs name the production machine instead of 'prodserver', and a release checklist for a public export
@@ -4766,6 +4780,7 @@ tasks:
     machine'' (or ''the server'') in docs/infra and docs/architecture; add a short docs/infra/PUBLIC-EXPORT.md: publish
     a fresh-history export of a tag, never this repository; leave out docs/features, .claude, .agents, .omp, AGENTS.md
     and deploy/site.env (ship site.example.env); built images and binaries are never published (M5.16).'
+  batch: B010
 - id: M5.22
   milestone: M5
   title: 'Compose backups: make compose-backup and make compose-restore'
@@ -4782,6 +4797,7 @@ tasks:
     retiered T1 to T2 (new destructive restore logic: drop and recreate both databases). The script lives in tools/compose-backup.sh,
     not deploy/scripts/, because DOCKER.md says nothing under deploy/ changes for compose and a deploy/ test forbids naming
     backup-pull there.'
+  batch: B010
 - id: M5.23
   milestone: M5
   title: 'Empty install: the Dashboard says what to do first, and Body points to the upload button'
@@ -4794,6 +4810,7 @@ tasks:
     ''No readings yet'' without mentioning the header''s upload control. Do: an empty-state card on the Dashboard when
     there is no wellness data (connect Garmin, the first sync loads 60 days, optional FitIndex upload) with the same actions
     as the header; Body''s empty state names the upload button. Pairs with M5.17 (the banner wording).'
+  batch: B010
 - id: M5.24
   milestone: M5
   title: 'Garmin history backfill: a one-off sync with an explicit start date, for installs without the POC archive'
@@ -4914,6 +4931,7 @@ tasks:
   notes: 'B008 review. 46cfd49 (M6.3) added SameOriginMiddleware after ApiTokenMiddleware in Program.cs and SameOrigin:AllowedOrigins
     in appsettings.Development.json; API.md:12-22 documents it, docs/architecture/ARCHITECTURE.md:38 (src/Autonomics composition
     root) still lists only ApiTokenMiddleware. Do: name both middlewares in that row. Touch: docs/architecture/ARCHITECTURE.md.'
+  batch: B010
 - id: M2.32
   milestone: M2
   title: 'Prod after M2.11 ends and the next deploy: POST /api/reprocess {"scope":"activities"}; the user runs it, agents
@@ -4941,6 +4959,7 @@ tasks:
     (ActivityProjector, Version = 1 ...)". Flagged in the M6.9 report under Found, not fixed as a separate INFO out of
     that task's scope, and never filed. The FIT rule version 2 is stated correctly at ANALYTICS.md:112 and GARMIN.md:298
     (df74d4d); only the projector line is stale. Same class as M6.29 (stale ARCHITECTURE.md row, filed from the B008 review).
+  batch: B010
 - id: M6.31
   milestone: M6
   title: 'Strength session table: a moving time of 0 shows 0h 0m; fall back to the timer duration like M6.8 does in the
@@ -4979,3 +4998,4 @@ tasks:
     racing the factory''s disposal (assert the host-start failure without depending on which exception surfaces); Done-when:
     repeated isolated runs plus the full suite green, and the failure mode shown unreachable by construction. Propose
     for B010.'
+  batch: B010
