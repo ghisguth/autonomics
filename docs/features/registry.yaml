@@ -5227,3 +5227,21 @@ tasks:
   notes: 'B010 review; M5.20 falsifier observation and docs/features/reports/M5.20.md Found-not-fixed; verified at 9f97c3c:
     .claude/skills/k8s-declarative/SKILL.md:11. Process row: arg-process decides the wording; Makefile and deploy/ no
     longer name LetUsCook (bbf0a5b, 204ddcf).'
+- id: M3.38
+  milestone: M3
+  title: 'Component tests: about 21 host-start tests fail together under full-suite load (''Hosting failed to start''),
+    green in isolation; three gate runs hit it, M6.32''s fix did not stop it'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect, B010 re-review 2026-12-13. Occurrences: B009 check-batch rerun (1 test, CalendarComponentTests zone
+    '''' ObjectDisposedException, filed then as M6.32); B010 M6.7 check-task (21 failures ''Hosting failed to start'',
+    identical rerun green; M6.7 report Found-not-fixed); B010 fixup check-batch at 449dcd9 (21 failures including the
+    M6.32 host-start theory; Autonomics.ComponentTests 527/527 green alone, rerun green; B010.review.md addendum). M6.32
+    (58bcaa1, 21b18d0) made three Calendar tests deterministic but the cluster of ~21 still fails together, so the cause
+    is shared, not per test. The RED run''s log was overwritten by the green rerun (B010-check-batch.log shows only the
+    rerun). Do: reproduce under full-suite parallel load (repeat the full C# suite, keep each run''s output), name the
+    shared resource (host start timeouts, ports, a static, the test database or blob store, thread pool starvation), fix
+    the cause, and prove it with N consecutive full-suite runs green. Every gate rerun until green hides real failures
+    meanwhile.'
