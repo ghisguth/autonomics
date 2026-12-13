@@ -4538,7 +4538,9 @@ tasks:
     URL; an intermediate value while typing a year (0002-06-01) fails parseCustom (range.ts:72) and resolveRange (:87)
     silently falls back to the last 90 days with the bad query left in the URL. useDateRange.ts:9 reads new Date() only
     on render, so a tab left open overnight keeps yesterday as today and max. Do: keep a draft until blur or a valid date;
-    refresh today on focus and visibility change. Tests for both.'
+    refresh today on focus and visibility change. Tests for both. [2026-12-12 note] Architect 2026-12-12: retiered T1
+    to T2. The brief adds a DayInput component, a useToday hook and a 3660-day clamp across the dateRange folder and TrainingSnapshot:
+    multi-file logic, so it gets CODE and TASK passes.'
 - id: M6.18
   milestone: M6
   title: Weekly rollups hide a week that has only scale or tape readings
