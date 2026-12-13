@@ -154,7 +154,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public async Task ReprocessActivitiesShouldClassifyTheRunWithTheSavedRulesOnlyAfterTheNextReprocessAsync()
+	public async Task ReprocessActivitiesShouldClassifyTheRunWithTheSavedRulesWhenTheRulesAreSavedAsync()
 	{
 		// Arrange
 		var connection = await postgres.CreateDatabaseAsync();
@@ -170,17 +170,17 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		// Act
 		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
 		using var put = await client.PutAsync(new Uri(SettingsPath, UriKind.Relative), body, TestContext.Current.CancellationToken);
-		var untouched = await ReadActivitiesAsync(connection);
+		var reprojected = await ReadActivitiesAsync(connection);
 		using var second = await PostAsync(client, """{"scope":"activities"}""");
 		var after = await ReadActivitiesAsync(connection);
 
 		// Assert
 		put.StatusCode.ShouldBe(HttpStatusCode.OK);
 		before.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe([("other", null), (null, null)]);
-		untouched.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe(before.Select(r => (r.WorkoutType, r.WorkoutRule)));
 		var gain = Number(ReadMeta(RunId), "elevationGain") / (Number(ReadMeta(RunId), "distance") / 1000m);
 		gain.ShouldBeGreaterThanOrEqualTo(5m);
-		after.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe([("trail", "Hilly"), (null, null)]);
+		reprojected.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe([("trail", "Hilly"), (null, null)]);
+		after.Select(r => (r.WorkoutType, r.WorkoutRule)).ShouldBe(reprojected.Select(r => (r.WorkoutType, r.WorkoutRule)));
 	}
 
 	[Fact]

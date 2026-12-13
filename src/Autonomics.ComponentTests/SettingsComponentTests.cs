@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;
 
@@ -19,12 +21,18 @@ using Shouldly;
 
 using Xunit;
 
+using static Autonomics.ComponentTests.RawSeed;
+
 namespace Autonomics.ComponentTests;
 
 public sealed class SettingsComponentTests(PostgresFixture postgres)
 {
 	private const string SettingsPath = "/autonomics/api/settings";
 	private const string HrZonesPath = "/autonomics/api/settings/hr-zones";
+
+	private const string ProjectedAtSql = "SELECT to_char(projected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"0Z\"') FROM activities WHERE activity_id = 90000000010";
+	private const string ZonesSql = "SELECT concat_ws(',', z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = 90000000010";
+	private const long RunId = 90000000010;
 
 	private static readonly string[] DefaultRuleNames = ["Sprint", "VO2 max", "Intervals", "Threshold", "Long run (named)", "Base / recovery", "Long run (>= 18 km)", "Trail run"];
 
@@ -46,6 +54,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	];
 
 	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
+
+	private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
 
 	[Fact]
 	public async Task GetSettingsOnAnEmptyDatabaseShouldReturnTheDefaultsAsync()
@@ -76,7 +86,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutSettingsShouldReplaceEverythingAndStampUpdatedAtAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var body = ValidSettings();
 
@@ -129,7 +140,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutSettingsShouldStoreTheSectionsUnderTheWireKeysAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 
 		// Act
@@ -141,7 +153,11 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		await using var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken);
 		var row = await context.AppSettings.SingleAsync(TestContext.Current.CancellationToken);
 		row.Id.ShouldBe(1);
-		row.Throttle.ShouldBe("""{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20,"shortSleepHours":5,"shortSleepNights":2}""");
+
+		// jsonb reorders keys and spaces the text, so the stored throttle is compared key by key, not as raw text.
+		var expectedThrottle = DefaultThrottle.Select(p => p.Key == "minimumSignals" ? (p.Key, Value: 3.0) : p).OrderBy(p => p.Key, StringComparer.Ordinal);
+		JsonNode.Parse(row.Throttle)!.AsObject().Select(p => (p.Key, Value: p.Value!.GetValue<double>())).OrderBy(p => p.Key, StringComparer.Ordinal)
+			.ShouldBe(expectedThrottle);
 		JsonNode.Parse(row.Targets)!["leanMassFloorKg"]!.GetValue<double>().ShouldBe(55);
 		JsonNode.Parse(row.RunClassification)!["rules"]![0]!["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
 		row.UpdatedAt.ShouldNotBeNull();
@@ -151,7 +167,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutSettingsTwiceShouldKeepOnlyTheLastBodyAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		using var first = await SendPutAsync(client, SettingsPath, ValidSettings());
 		var second = new JsonObject { ["throttle"] = new JsonObject { ["minimumSignals"] = 1 } };
@@ -269,7 +286,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutSettingsShouldAcceptTheBoundsOfTheThrottleRulesAsync(string key, double value)
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var body = ValidSettings();
 		body["throttle"]![key] = value;
@@ -309,7 +327,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PostHrZonesShouldDeriveTheFloorsFromTheMethodAsync(string method, int z1, int z2, int z3, int z4, int z5)
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var body = Profile("2017-01-01", method, 190, 50);
 
@@ -331,7 +350,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PostHrZonesWithGivenFloorsShouldKeepThemAsGivenAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var body = Profile("2017-01-01", "garmin", 190, 50);
 		SetFloors(body, 100, 120, 140, 160, 180);
@@ -382,7 +402,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PostHrZonesOnAnExistingValidFromShouldConflictAndNameTheReplaceRouteAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
 
@@ -521,7 +542,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutHrZonesWithADifferentBodyDateShouldBeABadRequestAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
 
@@ -562,7 +584,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PutHrZonesShouldRejectInvalidProfilesAsync(string defect)
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
 
@@ -592,7 +615,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task PostHrZonesShouldAcceptTheTopFloorEqualToTheMaximumAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		var body = Profile("2017-01-01", "garmin", 190, 50);
 		SetFloors(body, 100, 120, 140, 160, 190);
@@ -609,7 +633,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	public async Task GetHrZonesShouldListTheNewestProfileFirstAsync()
 	{
 		// Arrange
-		await using var factory = new AutonomicsWebApplicationFactory();
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
 		using var second = await SendPostAsync(client, HrZonesPath, Profile("2020-06-01", "hrr", 188, 52));
@@ -623,6 +648,131 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var list = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
 		list.ShouldNotBeNull();
 		list.Select(p => p!["validFrom"]!.GetValue<string>()).ShouldBe(["2020-06-01", "2017-01-01"]);
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldReprojectActivitiesWhenTheRulesChangeAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		const string workoutSql = "SELECT workout_type FROM activities WHERE activity_id = 90000000010";
+		(await ScalarAsync(main, workoutSql)).ShouldBe("other");
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"All trails","workoutType":"trail"}]}""");
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, settings);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, workoutSql)).ShouldBe("trail");
+	}
+
+	// passes-at-base: unchanged rules must not reprocess; the red test is the one above
+	[Fact]
+	public async Task PutSettingsShouldNotReprojectWhenTheRulesAreUnchangedAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = await ScalarAsync(main, ProjectedAtSql);
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["throttle"] = new JsonObject { ["minimumSignals"] = 3 };
+		_time.Advance(TimeSpan.FromHours(2));
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, settings);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, ProjectedAtSql)).ShouldBe(before);
+	}
+
+	[Fact]
+	public async Task PostHrZonesShouldReprojectActivitiesFromTheWrittenDateAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2000-01-01", "percentMax", 190, 50));
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = await ScalarAsync(main, ZonesSql);
+
+		// Act: 2026-02-01 lies between 2000-01-01 and the seed activity's date (2026-11-22).
+		using var response = await SendPostAsync(client, HrZonesPath, Profile("2026-02-01", "percentMax", 150, 50));
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Created);
+		(await ScalarAsync(main, ZonesSql)).ShouldNotBe(before);
+	}
+
+	[Fact]
+	public async Task PutHrZonesShouldReprojectActivitiesWithTheNewFloorsAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = await ScalarAsync(main, ZonesSql);
+
+		// Act
+		using var put = await SendPutAsync(client, HrZonesPath + "/2000-01-01", Profile("2000-01-01", "percentMax", 150, 50));
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, ZonesSql)).ShouldNotBe(before);
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldKeepTheSettingsAndAnswer500WhenTheReprocessFailsAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await SeedActivityAsync(main, factory, RunId);
+		var garbage = Encoding.UTF8.GetBytes("not a zip");
+		var garbageSha = Convert.ToHexStringLower(SHA256.HashData(garbage));
+		await ExecuteAsync(blobs, $"UPDATE activity_fit_blobs SET zip_bytes = '\\x{Convert.ToHexStringLower(garbage)}', sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
+		await ExecuteAsync(main, $"UPDATE garmin_activity_raw SET fit_sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"All trails","workoutType":"trail"}]}""");
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, settings);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		put.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		var problem = await ReadAsync(put);
+		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
+		problem["title"]!.GetValue<string>().ShouldBe("Settings saved; the reprocess failed.");
+		problem["detail"]!.GetValue<string>().ShouldContain(RunId.ToString(CultureInfo.InvariantCulture));
+		var stored = await ReadAsync(get);
+		stored["runClassification"]!["rules"]!.AsArray().Single()!["name"]!.GetValue<string>().ShouldBe("All trails");
 	}
 
 	private static JsonObject ValidSettings() => new()
@@ -782,6 +932,26 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	{
 		using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 		return await client.PostAsync(new Uri(path, UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<HttpResponseMessage> PostActivitiesReprocessAsync(HttpClient client)
+	{
+		using var content = new StringContent("""{"scope":"activities"}""", Encoding.UTF8, "application/json");
+		return await client.PostAsync(new Uri("/autonomics/api/reprocess", UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task ExecuteAsync(string connection, string sql)
+	{
+		await using var source = NpgsqlDataSource.Create(connection);
+		await using var command = source.CreateCommand(sql);
+		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<string> ScalarAsync(string connection, string sql)
+	{
+		await using var source = NpgsqlDataSource.Create(connection);
+		await using var command = source.CreateCommand(sql);
+		return (string)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
 	}
 
 	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response)
