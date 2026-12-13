@@ -4807,7 +4807,7 @@ tasks:
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-027.3; verified by the
     architect against the code. make initialize-rancher runs infra-check, which tells a stranger to run make initialize-traefik
@@ -4820,6 +4820,8 @@ tasks:
     The new CRD check is never run against production by the implementer; the user''s next initialize-prod is its first
     live run.'
   batch: B010
+  startedAt: 2026-12-13T00:15-08:00
+  brief: docs/features/briefs/M5.20.md
 - id: M5.21
   milestone: M5
   title: Docs name the production machine instead of 'prodserver', and a release checklist for a public export
