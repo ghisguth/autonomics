@@ -12,6 +12,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import data_archive  # noqa: E402, F401 re-exported to the tests
+import falsifier_guard  # noqa: E402, F401 re-exported to the tests
 import fit  # noqa: E402, F401 re-exported to the tests
 import poc_parity  # noqa: E402, F401 re-exported to the tests
 import samples  # noqa: E402, F401 re-exported to the tests

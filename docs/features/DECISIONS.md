@@ -314,3 +314,42 @@ a new root file; a C# test that does not compile at the batch base counts as fai
     made by a model inside OMP and no repository tool sees it. No rule retired (a corrected instruction, not a new
     one). Now impossible: an OMP agent following the skills word for word sends a `task` call with a top-level
     `agent` and no `tasks`.
+
+## Two OMP gaps from B009 (2026-12-12, arg-process)
+Not a cool-down case: both failures happened in B009's Oh My Pi run (M6.31), not in this session, and B010 is open,
+so the next OMP falsifier could repeat the second one. The user approved the plan with amendments from an external
+review (a stdlib-only guard module, fail closed on tools, quote- and heredoc-aware parsing, one boundary, a live
+proof through a real `task` spawn).
+
+45. **An OMP guard keeps the falsifier's changes in its scratch worktree** (2026-12-12). Two gaps. (a) Decision 44 fixed
+    the OMP spawn shape in `arg-orchestrate` but `arg-implement` §6.4/§6.5 and `.omp/agents/arg-implement.md` still
+    named only `tasks: [...]`, so the M6.31 falsifier spawn failed first with "Missing `context`"; 44's "now impossible"
+    sentence was wrong for that call. They now name `{ context, tasks: [{ agent: "arg-falsify", name, task }] }`,
+    `context` holding the task id, `<repo>` and `<tree>`. Wording only: a retried call is cheap. (b) The M6.31 falsifier
+    ran `git restore --source=<base> -- <file>` and `git checkout HEAD -- <file>` in the main checkout, steered by the
+    brief's red-proof step and an implementer prompt ("work only here"). On Claude Code the allow list of decision 38
+    puts a human prompt in front of that; OMP has no permission rules, and the file was put back, so nothing saw it
+    afterwards. Now `.omp/extensions/falsifier-guard.ts` (a project extension, loaded for subagents too) sees every tool
+    call of the `arg-falsify` agent (`ctx.agent.name`): read, grep and glob pass; every other tool goes to
+    `tools/falsifier_guard.py` (standard library only, run with `.venv/bin/python` or `python3`), and anything but exit
+    0 blocks the call with the reason and where the change belongs. One boundary:
+    `realpath(/tmp/autonomics)/<checkout>/worktrees/`, plus `<repo>/docs/features/runs/<ID>/falsifier.md` of the main
+    worktree. `edit`/`write` must name paths inside it (no path blocks); bash is tokenized with quotes and heredocs
+    respected, follows `cd` (unknown after `pushd`, `popd`, `cd -`, a bare `cd`, a subshell or a `$VAR` path; the
+    skill's `"$(realpath /tmp/autonomics)"` is read), skips git global options, and allows a tree-changing git
+    subcommand only in a known directory inside the boundary (`worktree add|remove|move` by their target path;
+    `--work-tree`, `--git-dir`, `GIT_DIR`, `GIT_WORK_TREE` block); `bash -c`, `eval` and `$(…)` are judged recursively,
+    `xargs git`, a shell reading stdin, `sed -i` and `perl -i` outside block; lsp only reads; an unknown tool blocks.
+    The skill now says to write `W` and the `cd` path literally. Not covered: shell redirection (`> file`), formatters
+    run in main (`make format`, `dotnet format`, `prettier --write`), script files and interpreters (`python -c`), and
+    other writers that are not git, edit/write or `sed -i`/`perl -i`; Antigravity has no tool-call hook, so its
+    `agent.md` start guard stays its only one. Red proof: with the decision functions replaced by "allow", 14 of
+    `test_falsifier_guard`'s 24 tests fail (every block case and the stdin contract); with `in_worktrees` always true,
+    10. Live, in a throwaway clone: a parent `omp -p` session spawned `arg-falsify` through `task` with
+    `{ context, tasks: [...] }`; the extension saw `kind: sub, name: arg-falsify`; its
+    `git restore --source=HEAD~1 -- README.md` in the clone was blocked with the guard's reason, a `write` inside
+    `worktrees/falsify-X` succeeded, a `write` in the clone was blocked, the parent (`main`) was not filtered, and the
+    clone stayed clean. Tests: `test_falsifier_guard` (`BlocksTest` holds the two exact M6.31 commands). No rule
+    retired: no prose rule was added; the skill's permission sentence names the OMP guard. Now impossible: an OMP
+    falsifier changes a tracked file in the main checkout or a lane with git or the edit/write tools, whatever the brief
+    or the implementer's prompt says.

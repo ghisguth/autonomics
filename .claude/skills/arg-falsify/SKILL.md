@@ -30,7 +30,9 @@ Build and test there only from the physical path (`cd "$(realpath /tmp/autonomic
 A mutation is an Edit of a file in that worktree; with `W` its physical path, the only git commands you run there are
 `git -C W restore <file>` (undo the mutation), `git -C W status --porcelain` (empty before you write the round),
 `git -C W diff` and `git -C W checkout --detach <sha>`: the permission rules allow exactly these
-(`.claude/settings.json`, DECISIONS 38). No scripts that rewrite files, no `git checkout -- <file>`. If the harness
+(`.claude/settings.json`, DECISIONS 38); on OMP `.omp/extensions/falsifier-guard.ts` blocks any other change outside
+`/tmp/autonomics/<checkout>/worktrees/` and your `falsifier.md` (DECISIONS 45). Write `W` and the `cd` path
+literally: a `$VAR` path is blocked on OMP. No scripts that rewrite files, no `git checkout -- <file>`. If the harness
 still denies an edit or one of these commands there, append no round: answer
 `BLOCKED <ID> permission: <the denied command>` and stop.
 
