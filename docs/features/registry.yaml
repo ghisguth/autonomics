@@ -5154,3 +5154,14 @@ tasks:
   notes: 'B010 review; M6.17 report Found-not-fixed and falsifier round 1 observation; verified at 9f97c3c: src/Autonomics/ClientApp/src/dashboard/GettingStartedCard.tsx:48
     todayIn(new Date(), useTimeZone()). M6.17 gave the picker useToday(); the card (M5.23) kept the direct read, so an
     open tab past midnight queries the wrong window.'
+- id: M6.36
+  milestone: M6
+  title: 'The notConfigured branch of GettingStartedCard wiring has no unit test: deleting it keeps the whole unit set
+    green'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B010 review; M5.23 falsifier round 1 observation and docs/features/reports/M5.23.md Found-not-fixed: status
+    === "notConfigured" ? "notConfigured" branch removed in the scratch worktree, 61 tests still passed; only the expired
+    wording is proven at the container (DashboardPage), the third wording at the view only.'
