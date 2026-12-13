@@ -41,7 +41,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: postgres-secret-upload postgres-secret-upload-prod postgres-secret-update postgres-secret-update-prod
-.PHONY: compose-up compose-down compose-seed compose-proof
+.PHONY: compose-up compose-down compose-seed compose-proof compose-backup compose-restore
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
 .PHONY: garmin-secret-update-prod garmin-probe
@@ -275,6 +275,15 @@ compose-seed: ## Load data/ into the compose Postgres (db-seed, blob-seed, then 
 
 compose-proof: ## Prove the compose stack end to end in its own project (autonomics-proof): mock sync, TZ, schedule (minutes; docker, jq, curl)
 	@bash tools/compose-proof.sh
+
+compose-backup: ## Dump both compose databases into a new verified folder (COMPOSE_BACKUP_DIR; MOCK=1 the mock stack)
+	@test -f .env || { echo "❌ No .env: run cp .env.example .env first."; exit 1; }
+	@MOCK='$(MOCK)' COMPOSE_BACKUP_DIR='$(COMPOSE_BACKUP_DIR)' bash tools/compose-backup.sh backup
+
+compose-restore: ## Replace both compose databases from DIR (stops app and scheduler, migrates, starts them again)
+##  DIR=<folder with SHA256SUMS>  CONFIRM=<compose project name, e.g. autonomics>  MOCK=1 (the mock stack)
+	@test -f .env || { echo "❌ No .env: run cp .env.example .env first."; exit 1; }
+	@MOCK='$(MOCK)' DIR='$(DIR)' CONFIRM='$(CONFIRM)' bash tools/compose-backup.sh restore
 
 ##@ ☸️ Cluster (docs/infra/DEPLOY.md; production needs the user's go-ahead)
 infra-check: ## Check the local cluster prerequisites: Traefik with its CRDs, observability (docs/infra/LOCAL-DEV.md)
