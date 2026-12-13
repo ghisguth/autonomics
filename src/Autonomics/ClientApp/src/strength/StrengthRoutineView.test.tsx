@@ -51,6 +51,15 @@ describe("StrengthRoutineView", () => {
 		expect(within(second[5]).getByText("—")).toHaveAttribute("title", "No data");
 	});
 
+	it("shows the timer duration when the moving time is 0", () => {
+		render(<StrengthRoutineView index={0} routine={routine({ sessions: [session({ activityId: 5002, movingS: 0, durationS: 2700 })] })} />);
+
+		const rows = within(screen.getByRole("table", { name: "Full Body A sessions" })).getAllByRole("row");
+		const second = within(rows[1]).getAllByRole("cell");
+		expect(second[1]).toHaveTextContent("0h 45m");
+		expect(within(rows[1]).queryByTitle(/^Timer/)).toBeNull();
+	});
+
 	it("stripes the session rows only above ten sessions", () => {
 		const many = (count: number) => Array.from({ length: count }, (_, i) => session({ activityId: 7000 + i, date: "2026-10-05" }));
 		const { rerender } = render(<StrengthRoutineView index={0} routine={routine({ sessions: many(10) })} />);

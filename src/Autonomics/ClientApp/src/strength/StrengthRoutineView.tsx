@@ -18,12 +18,13 @@ const exerciseWidth = "w-40 max-w-40 min-w-40 break-words whitespace-normal sm:w
 const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={noData} />;
 
 function Duration({ session }: { session: StrengthSessionDto }) {
-	const seconds = session.movingS ?? session.durationS;
+	const moving = session.movingS !== null && session.movingS > 0 ? session.movingS : null;
+	const seconds = moving ?? session.durationS;
 	if (seconds === null) {
 		return <Value value={null} format={formatDurationHm} missing={noData} />;
 	}
 
-	const timer = session.movingS !== null && session.durationS !== null && session.durationS !== session.movingS ? `Timer ${formatDurationHm(session.durationS)}` : undefined;
+	const timer = moving !== null && session.durationS !== null && session.durationS !== moving ? `Timer ${formatDurationHm(session.durationS)}` : undefined;
 	return <span title={timer}>{formatDurationHm(seconds)}</span>;
 }
 
