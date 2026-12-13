@@ -4517,7 +4517,9 @@ tasks:
     day DTO carries the latest overnight date used; the card shows ''Overnight data through <date>'' in a caution tone
     when it is before the judged day; strip days are tappable (and keyboard-selectable) and show that day''s card with
     a way back to today. Decision for the user in the brief: label only (recommended), or Unknown until today''s data
-    lands (a rule change in ANALYTICS.md). Wire contract change.'
+    lands (a rule change in ANALYTICS.md). Wire contract change. [2026-12-13 note] User decision 2026-12-13: A. Keep the
+    Green/Red verdict and add a caution line ''Overnight data through <date>'' when the latest overnight data is before
+    the judged day; the ANALYTICS.md rule does not change. Brief: write this under Decisions for the user as decided.'
 - id: M6.13
   milestone: M6
   title: 'Settings: saving run rules or HR zone profiles leaves older activities on the old rules; reprocess them, and
