@@ -204,6 +204,19 @@ public sealed class RunComparisonsTests
 	}
 
 	[Fact]
+	public void CalculateShouldFallBackToTheElapsedTimeWhenMovingTimeIsZero()
+	{
+		// Arrange
+		var run = Run(1, "other", distanceM: 5000m, durationS: 1500m, movingS: 0m);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.DurationS.ShouldBe(1500m);
+	}
+
+	[Fact]
 	public void CalculateShouldRoundAnInexactPaceToOneDecimalOnTheSession()
 	{
 		// Arrange / Act

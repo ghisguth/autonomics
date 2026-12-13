@@ -318,6 +318,20 @@ public sealed class RollupsTests
 	}
 
 	[Fact]
+	public void TrainingShouldFallBackToDurationWhenMovingTimeIsZero()
+	{
+		// Arrange
+		var activities = new[] { Run(Monday, 5000, 700, 0, 30) };
+
+		// Act
+		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single().Training;
+
+		// Assert
+		training.RunTimeS.ShouldBe(700m);
+		training.RunSessions.ShouldBe(1);
+	}
+
+	[Fact]
 	public void TrainingShouldRoundKilometresToTwoDecimalsAwayFromZero()
 	{
 		// Arrange

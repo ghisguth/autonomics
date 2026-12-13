@@ -88,7 +88,7 @@ public static class RunComparisons
 		WorkoutRule = r.WorkoutRule,
 		HrSource = r.HrSource,
 		DistanceKm = Rounded(r.DistanceM / 1000m, 2),
-		DurationS = Rounded(r.MovingS ?? r.DurationS, 0),
+		DurationS = Rounded(r.MovingS is > 0m ? r.MovingS : r.DurationS, 0),
 		AvgPaceSPerKm = Rounded(Pace(r), 1),
 		Fastest1kS = Rounded(r.Fastest1kS, 1),
 		Fastest5kS = Rounded(r.Fastest5kS, 1),

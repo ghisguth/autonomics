@@ -19,7 +19,7 @@ internal static class TrainingRollup
 		{
 			RunSessions = runs.Count,
 			RunDistanceKm = Rounding.Round(runs.Sum(a => a.DistanceM ?? 0m) / 1000m, 2),
-			RunTimeS = Rounding.Round(runs.Sum(a => a.MovingS ?? a.DurationS ?? 0m), 0),
+			RunTimeS = Rounding.Round(runs.Sum(a => (a.MovingS is > 0m ? a.MovingS : a.DurationS) ?? 0m), 0),
 			StrengthSessions = activities.Count(a => ActivityKinds.Of(a.TypeKey, a.WorkoutType) == ActivityKind.Strength),
 			SwimSessions = swims.Count,
 			SwimDistanceM = Rounding.Round(swims.Sum(a => a.DistanceM ?? 0m), 0),
