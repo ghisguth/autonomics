@@ -277,16 +277,18 @@ compose-proof: ## Prove the compose stack end to end in its own project (autonom
 	@bash tools/compose-proof.sh
 
 ##@ ☸️ Cluster (docs/infra/DEPLOY.md; production needs the user's go-ahead)
-infra-check: ## Check the shared infrastructure LetUsCook installs on Rancher Desktop (Traefik, observability)
+infra-check: ## Check the local cluster prerequisites: Traefik with its CRDs, observability (docs/infra/LOCAL-DEV.md)
 	@kubectl --context=$(CTX_LOCAL) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_LOCAL) is not reachable: start Rancher Desktop."; exit 1; }
-	@kubectl --context=$(CTX_LOCAL) -n kube-system get deploy traefik >/dev/null 2>&1 || { echo "❌ Traefik missing: run make initialize-traefik in ../LetUsCook."; exit 1; }
-	@kubectl --context=$(CTX_LOCAL) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing (telemetry export will fail quietly): make initialize-observability in ../LetUsCook."; }
+	@kubectl --context=$(CTX_LOCAL) -n kube-system get deploy traefik >/dev/null 2>&1 || { echo "❌ Traefik missing in kube-system: enable it in Rancher Desktop (Preferences, Kubernetes, Enable Traefik), which installs it with its CRDs."; exit 1; }
+	@kubectl --context=$(CTX_LOCAL) get crd ingressroutes.traefik.io >/dev/null 2>&1 || { echo "❌ Traefik CRDs missing (ingressroutes.traefik.io): install Traefik with its CRDs, as Rancher Desktop ships it."; exit 1; }
+	@kubectl --context=$(CTX_LOCAL) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing (telemetry export will fail quietly): the app sends OTLP to aspire-dashboard.observability:18889 (docs/infra/LOCAL-DEV.md)."; }
 	@echo "✅ $(CTX_LOCAL) shared infrastructure present."
 
-infra-check-prod: ## Check the shared infrastructure in production (Traefik, registry, observability)
+infra-check-prod: ## Check the production prerequisites (Traefik CRDs, registry, observability)
 	@kubectl --context=$(CTX_PROD) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_PROD) is not reachable."; exit 1; }
-	@kubectl --context=$(CTX_PROD) get namespace registry >/dev/null 2>&1 || { echo "❌ registry namespace missing: make initialize-registry in ../LetUsCook."; exit 1; }
-	@kubectl --context=$(CTX_PROD) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing: make initialize-observability-prod in ../LetUsCook."; }
+	@kubectl --context=$(CTX_PROD) get crd ingressroutes.traefik.io >/dev/null 2>&1 || { echo "❌ Traefik CRDs missing on $(CTX_PROD) (ingressroutes.traefik.io): production needs Traefik with its CRDs and a websecure entry point."; exit 1; }
+	@kubectl --context=$(CTX_PROD) get namespace registry >/dev/null 2>&1 || { echo "❌ registry namespace missing on $(CTX_PROD): this check expects the in-cluster image registry $(AUTONOMICS_REGISTRY) in namespace registry (docs/infra/DEPLOY.md)."; exit 1; }
+	@kubectl --context=$(CTX_PROD) get namespace observability >/dev/null 2>&1 || { echo "⚠️  observability namespace missing (telemetry export will fail quietly): the app sends OTLP to otel-collector.observability:4317."; }
 	@echo "✅ $(CTX_PROD) shared infrastructure present."
 
 deploy-dev-cert: ## Export the .NET dev certificate into the local autonomics namespace as the TLS secret
