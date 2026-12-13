@@ -85,8 +85,7 @@ function parseCustom(from: string | null, to: string | null): DateRange | null {
 }
 
 /** The range in the URL (`?range=90d` or `?from=&to=`), or the default (the last 90 days) when it is missing or invalid. */
-export function resolveRange(params: URLSearchParams, now: Date, timeZone: string): DateRange {
-	const today = todayIn(now, timeZone);
+export function resolveRange(params: URLSearchParams, today: string): DateRange {
 	const preset = parsePreset(params.get("range"));
 	if (preset !== null) {
 		return presetRange(preset, today);

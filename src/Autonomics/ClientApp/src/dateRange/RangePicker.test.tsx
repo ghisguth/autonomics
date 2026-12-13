@@ -1,4 +1,4 @@
-import { fireEvent, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { TEST_TIME_ZONE } from "../test/timeZone";
@@ -24,9 +24,14 @@ function renderPicker(url: string) {
 	);
 }
 
+function setVisibility(state: DocumentVisibilityState) {
+	Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+}
+
 describe("RangePicker and useDateRange", () => {
 	beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T20:00:00Z") }));
 	afterEach(() => vi.useRealTimers());
+	afterEach(() => Reflect.deleteProperty(document, "visibilityState"));
 
 	it("shows the preset from the URL", () => {
 		renderPicker("/runs?range=30d");
@@ -143,6 +148,59 @@ describe("RangePicker and useDateRange", () => {
 
 		expect(screen.getByLabelText("From")).toHaveAttribute("min", "2000-01-01");
 		expect(screen.getByLabelText("To")).toHaveAttribute("min", "2000-01-01");
+	});
+
+	it("rolls today over when the tab becomes visible after midnight", () => {
+		vi.setSystemTime(new Date("2026-12-10T07:30:00Z"));
+		renderPicker("/runs?range=30d");
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+
+		vi.setSystemTime(new Date("2026-12-10T08:30:00Z"));
+		setVisibility("visible");
+		act(() => {
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-10");
+		expect(screen.getByLabelText("To")).toHaveAttribute("max", "2026-12-10");
+		expect(screen.getByLabelText("From")).toHaveValue("2026-11-11");
+	});
+
+	it("rolls today over on window focus", () => {
+		vi.setSystemTime(new Date("2026-12-10T07:30:00Z"));
+		renderPicker("/runs?range=30d");
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+
+		vi.setSystemTime(new Date("2026-12-10T08:30:00Z"));
+		act(() => {
+			window.dispatchEvent(new Event("focus"));
+		});
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-10");
+	});
+
+	// passes-at-base: locks the visible-only refresh
+	it("does not re-read the day while the tab is hidden", () => {
+		vi.setSystemTime(new Date("2026-12-10T07:30:00Z"));
+		renderPicker("/runs?range=30d");
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+
+		vi.setSystemTime(new Date("2026-12-10T08:30:00Z"));
+		setVisibility("hidden");
+		act(() => {
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+	});
+
+	it("rolls today over within a minute in a tab that stays visible", () => {
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: new Date("2026-12-10T07:59:30Z") });
+		renderPicker("/runs?range=30d");
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-09");
+
+		act(() => {
+			vi.advanceTimersByTime(60_000);
+		});
+		expect(screen.getByLabelText("To")).toHaveValue("2026-12-10");
 	});
 
 	it("returns from, to and preset for the API", () => {

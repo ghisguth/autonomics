@@ -3,11 +3,11 @@ import { CalendarDays, X } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatDayRange } from "../format/time";
-import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, todayIn, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
-import { useTimeZone } from "./timeZone";
+import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
 import { RangeStepButton } from "./RangeStepper";
 import { useRangeShift } from "./useRangeShift";
 import { useDateRange } from "./useDateRange";
+import { useToday } from "./useToday";
 import { DayInput } from "./DayInput";
 
 const field = "border-hairline-strong bg-surface text-primary h-11 w-full rounded-md border px-2 text-base tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-brand";
@@ -76,9 +76,8 @@ export function RangePanelView({ range, today, onPreset, onDates }: RangePanelVi
 export function RangeSheet() {
 	const [params, setParams] = useSearchParams();
 	const [open, setOpen] = useState(false);
-	const timeZone = useTimeZone();
 	const range = useDateRange();
-	const today = todayIn(new Date(), timeZone);
+	const today = useToday();
 	const onShift = useRangeShift();
 
 	return (

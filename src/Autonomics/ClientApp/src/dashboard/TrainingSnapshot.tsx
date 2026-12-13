@@ -2,9 +2,8 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { describeError } from "../api/client";
 import { runComparisonsQuery, strengthQuery, wellnessQuery } from "../api/queries";
-import { todayIn } from "../dateRange/range";
-import { useTimeZone } from "../dateRange/timeZone";
 import { useDateRange } from "../dateRange/useDateRange";
+import { useToday } from "../dateRange/useToday";
 import { SNAPSHOT_FAMILY, SNAPSHOT_METRICS, snapshotWindows } from "./snapshot";
 import { TrainingSnapshotView, type Remote } from "./TrainingSnapshotView";
 
@@ -18,7 +17,7 @@ function remote<T>(query: UseQueryResult<T>): Remote<T> {
 
 /** The training snapshot of the range in the URL: three reads, every window ending on the range end; the runs and strength reads share their pages' cache entries. */
 export function TrainingSnapshot() {
-	const timeZone = useTimeZone();
+	const today = useToday();
 	const range = useDateRange();
 	const { search } = useLocation();
 	const windows = snapshotWindows(range);
@@ -26,5 +25,5 @@ export function TrainingSnapshot() {
 	const runs = useQuery(runComparisonsQuery(windows.activity.from, windows.activity.to));
 	const strength = useQuery(strengthQuery(windows.activity.from, windows.activity.to));
 
-	return <TrainingSnapshotView range={range} today={todayIn(new Date(), timeZone)} search={search} wellness={remote(wellness)} runs={remote(runs)} strength={remote(strength)} />;
+	return <TrainingSnapshotView range={range} today={today} search={search} wellness={remote(wellness)} runs={remote(runs)} strength={remote(strength)} />;
 }

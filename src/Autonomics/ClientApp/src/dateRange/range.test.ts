@@ -6,7 +6,7 @@ const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
 
 function resolve(search: string, at: Date = now) {
-	return resolveRange(new URLSearchParams(search), at, TEST_TIME_ZONE);
+	return resolveRange(new URLSearchParams(search), todayIn(at, TEST_TIME_ZONE));
 }
 
 describe("todayIn", () => {
@@ -66,7 +66,7 @@ describe("resolveRange", () => {
 	it("defaults to the last 90 days ending on the day in the given zone", () => {
 		const instant = new Date("2026-12-09T23:30:00Z");
 
-		expect(resolveRange(new URLSearchParams(""), instant, "Europe/Berlin")).toEqual({ from: "2026-09-12", to: "2026-12-10", preset: 90 });
+		expect(resolveRange(new URLSearchParams(""), todayIn(instant, "Europe/Berlin"))).toEqual({ from: "2026-09-12", to: "2026-12-10", preset: 90 });
 	});
 
 	it("defaults to the last 90 days in Pacific days", () => {
