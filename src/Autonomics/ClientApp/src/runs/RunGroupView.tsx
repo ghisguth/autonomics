@@ -8,6 +8,7 @@ import { sectionId, verdicts, workoutLabels } from "./verdicts";
 
 const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
+const noRule = "No rule matched";
 
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",
@@ -135,12 +136,17 @@ function headerClass(column: Column, basis: RunComparisonBasis): string {
 	return basis === "peak" && column.peakContext ? "text-muted" : "text-secondary";
 }
 
-function SessionRow({ session, zebra, basis }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis }) {
+function SessionRow({ session, zebra, basis, showRule }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis; showRule: boolean }) {
 	const marker = session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
 	return (
 		<tr className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 			<td className="sticky left-0 bg-inherit px-3 py-2 text-left whitespace-nowrap">
 				{formatShortDay(session.date)}
+				{showRule && (
+					<span className="text-muted block max-w-32 truncate text-xs" title={session.workoutRule ?? noRule}>
+						{session.workoutRule ?? noRule}
+					</span>
+				)}
 				{marker !== null && <span className="text-caution block text-xs">{marker}</span>}
 			</td>
 			{columns.map((column) => (
@@ -152,7 +158,7 @@ function SessionRow({ session, zebra, basis }: { session: RunComparisonSessionDt
 	);
 }
 
-function SessionTable({ label, basis, sessions }: { label: string; basis: RunComparisonBasis; sessions: readonly RunComparisonSessionDto[] }) {
+function SessionTable({ label, basis, sessions, showRule }: { label: string; basis: RunComparisonBasis; sessions: readonly RunComparisonSessionDto[]; showRule: boolean }) {
 	const zebra = sessions.length > ZEBRA_ABOVE_SESSIONS;
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
@@ -176,7 +182,7 @@ function SessionTable({ label, basis, sessions }: { label: string; basis: RunCom
 				</thead>
 				<tbody>
 					{[...sessions].reverse().map((session) => (
-						<SessionRow key={session.activityId} session={session} zebra={zebra} basis={basis} />
+						<SessionRow key={session.activityId} session={session} zebra={zebra} basis={basis} showRule={showRule} />
 					))}
 				</tbody>
 			</table>
@@ -190,6 +196,12 @@ function noSummary(group: RunWorkoutGroupDto): string {
 	}
 
 	return group.basis === "peak" ? "No peak data in a comparison window" : "No pace data in a comparison window";
+}
+
+/** The one rule every session matched (`null` = none matched), or `undefined` when the group mixes rules. */
+function sharedRule(sessions: readonly RunComparisonSessionDto[]): string | null | undefined {
+	const rules = new Set(sessions.map((s) => s.workoutRule));
+	return rules.size === 1 ? [...rules][0] : undefined;
 }
 
 /** The info button of a workout type and the panel that says what it is judged on; closes on Escape, on a second click and on a pointer down outside. */
@@ -244,15 +256,20 @@ function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 	);
 }
 
-/** One workout type: its verdict as the API judged it, the first-to-latest change and the session table. */
+/** One workout type: its verdict as the API judged it, the first-to-latest change and the session table; the matched rule goes in the header, or under each date in a mixed group. */
 export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 	const headingId = useId();
 	const label = workoutLabels[group.workoutType];
 	const { label: verdictLabel, tone, Icon } = verdicts[group.verdict];
+	const shared = sharedRule(group.sessions);
 	return (
 		<section id={sectionId(group.workoutType)} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
-				{label} <span className="text-muted text-sm font-normal">{plural(group.sessions.length, "session", "sessions")}</span>
+				{label}{" "}
+				<span className="text-muted text-sm font-normal">
+					{plural(group.sessions.length, "session", "sessions")}
+					{shared !== undefined && (shared === null ? ` · ${noRule.toLowerCase()}` : ` · rule ${shared}`)}
+				</span>
 			</h2>
 			<div className="relative flex flex-wrap items-center gap-x-2 text-sm">
 				<span className={`inline-flex items-center gap-1 font-medium ${tone}`}>
@@ -263,7 +280,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 				<span className="text-secondary">{group.verdictSummary ?? noSummary(group)}</span>
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
-			<SessionTable label={label} basis={group.basis} sessions={group.sessions} />
+			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} />
 		</section>
 	);
 }

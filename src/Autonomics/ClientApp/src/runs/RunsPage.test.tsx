@@ -19,7 +19,7 @@ describe("RunsPage", () => {
 
 		expect(screen.getByText("Loading the run comparisons…")).toBeInTheDocument();
 		expect(await screen.findByText("5 runs in 2 workout types")).toBeInTheDocument();
-		expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Threshold 4 sessions", "Long run Z2 1 session"]);
+		expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Threshold 4 sessions · no rule matched", "Long run Z2 1 session · no rule matched"]);
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual([requested]);
 	});
 

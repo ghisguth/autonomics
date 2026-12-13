@@ -55,6 +55,21 @@ describe("RunGroupView heading and basis", () => {
 		expect(screen.getByText("Judged on steady-state pace, HR and respiration.")).not.toBeVisible();
 	});
 
+	it("names the rule once in the header when every session matched it", () => {
+		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2, workoutRule: "4 x 1 km" })], deltas: null })} />);
+
+		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("2 sessions · rule 4 x 1 km");
+		for (const row of rows()) {
+			expect(cellsOf(row)[0]).not.toHaveTextContent("4 x 1 km");
+		}
+	});
+
+	it("says no rule matched in the header when no session matched one", () => {
+		render(<RunGroupView group={group({ sessions: [session({ activityId: 1 }), session({ activityId: 2 })], deltas: null })} />);
+
+		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("2 sessions · no rule matched");
+	});
+
 	it("closes the judging panel on Escape and gives the focus back to its button", async () => {
 		render(
 			<>
@@ -367,10 +382,21 @@ describe("RunGroupView session table", () => {
 		expect(emphasised).toEqual(["5:00/km", "152.3", "31.2"]);
 	});
 
-	it("keeps the date column sticky on an opaque row, with no workout rule sublabel", () => {
+	it("shows each session's rule under its date when the group mixes rules", () => {
+		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
+
+		const heading = screen.getByRole("heading", { level: 2 });
+		expect(heading).not.toHaveTextContent("· rule");
+		expect(heading).not.toHaveTextContent("no rule matched");
+		const [newest, older] = rows();
+		expect(cellsOf(older)[0]).toHaveTextContent("4 x 1 km");
+		expect(within(cellsOf(older)[0]).getByTitle("4 x 1 km")).toHaveTextContent("4 x 1 km");
+		expect(cellsOf(newest)[0]).toHaveTextContent("No rule matched");
+	});
+
+	it("keeps the date column sticky on an opaque row", () => {
 		render(<RunGroupView group={group({ sessions: [session({ workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
 
-		expect(screen.queryByText("4 x 1 km")).not.toBeInTheDocument();
 		expect(screen.getByRole("columnheader", { name: "Date" })).toHaveClass("sticky", "left-0");
 		for (const row of rows()) {
 			expect(row).toHaveClass("bg-surface");
