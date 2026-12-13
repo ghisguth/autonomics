@@ -5260,7 +5260,7 @@ tasks:
     green in isolation; three gate runs hit it, M6.32''s fix did not stop it'
   tier: T2
   kind: fix
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'Architect, B010 re-review 2026-12-13. Occurrences: B009 check-batch rerun (1 test, CalendarComponentTests zone
     '''' ObjectDisposedException, filed then as M6.32); B010 M6.7 check-task (21 failures ''Hosting failed to start'',
@@ -5271,7 +5271,7 @@ tasks:
     rerun). Do: reproduce under full-suite parallel load (repeat the full C# suite, keep each run''s output), name the
     shared resource (host start timeouts, ports, a static, the test database or blob store, thread pool starvation), fix
     the cause, and prove it with N consecutive full-suite runs green. Every gate rerun until green hides real failures
-    meanwhile.'
+    meanwhile. [2026-12-13 blocked] brief awaiting the architect''s review'
   batch: B011
 - id: M6.39
   milestone: M6
