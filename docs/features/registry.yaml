@@ -5016,12 +5016,13 @@ tasks:
     tasks
   tier: T1
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B008 review. tools/arg.py cmd_add (around :1242-1247) appends to batch.tasks and commits registry.yaml only
     (cae4abc task(M6.1): added, d5cb7ea task(M3.33): added), while batch-add (around :2127-2131) writes "## Added <date>"
     to docs/features/batches/<B>.md. B008.md lists the 13 opening rows plus M5.18; M6.1-M6.6, M5.19 and M3.33 are missing.
-    For arg-process.'
+    For arg-process. [2026-12-13 cancelled] settled by arg-process as a check (DECISIONS.md 54): 6f85558 tools, add --batch
+    writes the Added line'
 - id: M6.29
   milestone: M6
   title: ARCHITECTURE.md project table names ApiTokenMiddleware but not SameOriginMiddleware and its SameOrigin:AllowedOrigins
