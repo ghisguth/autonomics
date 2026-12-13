@@ -109,7 +109,7 @@ trends use all of them.
   so `.gpx`-only, no-FIT and no-HR activities have both null even with a profile in force), `decoupling_percent` (every
   sport) and `hr_source` (no FIT: `unknown`). `max_hr_bpm`, distance, durations, load and effects are meta only; a
   missing value is `null`, never 0 (the POC's `or 0` is not ported).
-- The FIT rules (`Autonomics.Garmin.Fit`, rule version 1; inputs are the file's records in order and the profile in
+- The FIT rules (`Autonomics.Garmin.Fit`, rule version 2; inputs are the file's records in order and the profile in
   force):
   - Zone seconds: each record's HR holds until the next record (sample-and-hold, a named deviation from the POC's
     gap-before: it is closer to Garmin's `time_in_zone`); zone n is the highest n with HR at or above its floor, below
@@ -121,7 +121,8 @@ trends use all of them.
   - Decoupling: ratio of power to HR per record with HR above 0 (speed instead unless at least 100 records carry both
     power and HR), at least 100 records, halves by record count, `(first - second) / first * 100`, two decimals, for
     every sport.
-  - Session: exactly one session gives average HR, average power and `w_per_bpm` (two decimals); otherwise null.
+  - Session: exactly one session gives average HR, average power and `w_per_bpm` (two decimals, only when
+    both averages are above 0); otherwise null.
 - Strength sets: one row per `summarizedExerciseSets` entry of any activity, with `exercise` = non-empty
   subcategory, else category, else `UNKNOWN`, split on `_` and title-cased (`export_progress.py:245-282`). One unit:
   Garmin stores **grams** whatever the display unit, so kg = grams / 1000 as a `decimal`, never rounded and never

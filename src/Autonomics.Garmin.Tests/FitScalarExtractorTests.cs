@@ -276,6 +276,18 @@ public sealed class FitScalarExtractorTests
 	}
 
 	[Fact]
+	public void SessionShouldLeaveWattsPerBeatNullWhenThePowerIsZero()
+	{
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 0)]);
+
+		var scalars = Extract(zip);
+
+		scalars.AvgHrBpm.ShouldBe(125);
+		scalars.AvgPowerW.ShouldBe(0);
+		scalars.WPerBpm.ShouldBeNull();
+	}
+
+	[Fact]
 	public void SessionShouldBeIgnoredWhenThereAreTwo()
 	{
 		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 250), (130, 260)]);

@@ -81,7 +81,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		run.Fastest1kS.ShouldNotBeNull();
 		Math.Abs(run.Fastest1kS.Value - (decimal)runMeta.GetProperty("fastestSplit_1000").GetDouble()).ShouldBeLessThanOrEqualTo(0.05m);
 		run.FitSha256.ShouldBe(Sha(ReadZip(RunId)));
-		run.FitVersion.ShouldBe(1);
+		run.FitVersion.ShouldBe(2);
 		run.HrSource.ShouldBe(ExpectedHrSource(RunId));
 		run.ZoneProfileId.ShouldNotBeNull();
 		run.Zones.ShouldAllBe(z => z != null);

@@ -33,9 +33,9 @@ public static class FitScalarExtractor
 		{
 			avgHr = content.Sessions[0].AvgHeartRate;
 			avgPower = content.Sessions[0].AvgPower;
-			if (avgHr is > 0 && avgPower is { } power)
+			if (avgHr is > 0 && avgPower is > 0)
 			{
-				wPerBpm = decimal.Round((decimal)power / avgHr.Value, 2, MidpointRounding.AwayFromZero);
+				wPerBpm = decimal.Round((decimal)avgPower.Value / avgHr.Value, 2, MidpointRounding.AwayFromZero);
 			}
 		}
 
