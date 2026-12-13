@@ -22,7 +22,7 @@ namespace Autonomics.ComponentTests;
 /// provider is swapped for EF in-memory (unless a real main connection string is given), the Npgsql health checks are
 /// dropped, and hosted services are removed.
 /// </summary>
-public sealed class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
+public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 {
 	/// <summary>The API token configured for the app under test.</summary>
 	public const string ApiToken = "component-test-token";

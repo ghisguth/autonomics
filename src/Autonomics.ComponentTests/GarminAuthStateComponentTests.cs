@@ -149,15 +149,16 @@ public sealed class GarminAuthStateComponentTests(PostgresFixture postgres)
 	[Fact]
 	public async Task AGarminComHostShouldStopTheAppFromStartingOutsideProductionAsync()
 	{
-		// Arrange
+		// Arrange: the factory builds the host without starting it, so the test drives the start and asserts the
+		// host's own failure, not the exception the factory's failure-time disposal lets win under parallel load.
 		var connection = await postgres.CreateDatabaseAsync();
-		await using var parent = new AutonomicsWebApplicationFactory(connection);
-		await using var development = parent.WithWebHostBuilder(builder => builder
+		await using var factory = new UnstartedHostFactory(connection, builder => builder
 			.UseEnvironment("Development")
 			.UseSetting("Garmin:BaseUrls:ConnectApi", "https://connectapi.garmin.com"));
+		var host = factory.BuildHost();
 
 		// Act
-		var thrown = Should.Throw<OptionsValidationException>(development.CreateClient);
+		var thrown = await Should.ThrowAsync<OptionsValidationException>(() => host.StartAsync(TestContext.Current.CancellationToken));
 
 		// Assert
 		thrown.Failures.ShouldHaveSingleItem().ShouldContain("ConnectApi");

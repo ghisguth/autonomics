@@ -80,14 +80,15 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("Mars/Olympus")]
 	[InlineData("")]
-	public void HostStartShouldFailWithTheKeyAndTheValueWhenTheZoneIsUnknownOrBlank(string zone)
+	public async Task HostStartShouldFailWithTheKeyAndTheValueWhenTheZoneIsUnknownOrBlankAsync(string zone)
 	{
-		// Arrange
-		using var parent = new AutonomicsWebApplicationFactory();
-		using var bad = parent.WithWebHostBuilder(builder => builder.UseSetting("Calendar:TimeZone", zone));
+		// Arrange: the factory builds the host without starting it, so the test drives the start and asserts the
+		// host's own failure, not the exception the factory's failure-time disposal lets win under parallel load.
+		using var factory = new UnstartedHostFactory(builder => builder.UseSetting("Calendar:TimeZone", zone));
+		var host = factory.BuildHost();
 
 		// Act
-		var error = Should.Throw<OptionsValidationException>(() => bad.CreateClient());
+		var error = await Should.ThrowAsync<OptionsValidationException>(() => host.StartAsync(TestContext.Current.CancellationToken));
 
 		// Assert
 		error.Message.ShouldContain("Calendar:TimeZone");
@@ -95,14 +96,14 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public void HostStartShouldFailWhenTheZoneIsMissing()
+	public async Task HostStartShouldFailWhenTheZoneIsMissingAsync()
 	{
 		// Arrange: a null setting removes the factory's value.
-		using var parent = new AutonomicsWebApplicationFactory();
-		using var bad = parent.WithWebHostBuilder(builder => builder.UseSetting("Calendar:TimeZone", null));
+		using var factory = new UnstartedHostFactory(builder => builder.UseSetting("Calendar:TimeZone", null));
+		var host = factory.BuildHost();
 
 		// Act
-		var error = Should.Throw<OptionsValidationException>(() => bad.CreateClient());
+		var error = await Should.ThrowAsync<OptionsValidationException>(() => host.StartAsync(TestContext.Current.CancellationToken));
 
 		// Assert
 		error.Message.ShouldContain("Calendar:TimeZone");
