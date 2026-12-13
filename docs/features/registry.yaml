@@ -137,7 +137,7 @@ batches:
   milestone: M2
   status: open
   base: 180c075608f2f4e8d7796c7df4cae339ea9f07df
-  tasks: [M6.16, M6.18, M6.9, M6.8]
+  tasks: [M6.16, M6.18, M6.9, M6.8, M6.31]
   openedAt: 2026-12-12T16:22-08:00
 tasks:
 - id: M0.1
@@ -4937,3 +4937,18 @@ tasks:
     (ActivityProjector, Version = 1 ...)". Flagged in the M6.9 report under Found, not fixed as a separate INFO out of
     that task's scope, and never filed. The FIT rule version 2 is stated correctly at ANALYTICS.md:112 and GARMIN.md:298
     (df74d4d); only the projector line is stale. Same class as M6.29 (stale ARCHITECTURE.md row, filed from the B008 review).
+- id: M6.31
+  milestone: M6
+  title: 'Strength session table: a moving time of 0 shows 0h 0m; fall back to the timer duration like M6.8 does in the
+    analytics'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B009 review by the architect 2026-12-12. M6.8 (366189b, b00862a) made the analytics treat moving_s 0 as missing
+    (TrainingRollup.cs:22, RunComparisons.cs:91, StrengthProgression.cs:47), but its brief kept the SPA out of scope:
+    StrengthRoutineView.tsx:21 still reads session.movingS ?? session.durationS, so a strength session whose moving time
+    is 0 (36 local activities have moving_s 0) shows 0h 0m with a Timer title. Do: the same rule as M6.8 (moving time
+    only when above 0, else the duration; the Timer title only when both are above 0 and differ), one vitest case. Touch:
+    src/Autonomics/ClientApp/src/strength/StrengthRoutineView.tsx and its test.'
+  batch: B009
