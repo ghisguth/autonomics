@@ -762,6 +762,9 @@ class SimpleWritesTest(ArgCase):
         self.ok("add", "--milestone", "M0", "--title", "fix it", "--tier", "T1", "--kind", "fix", "--batch", "B001")
         self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.2", "M0.6"])
         self.assertEqual(self.row("M0.6")["batch"], "B001")
+        # M3.37: B008.md listed 14 of its 22 tasks, the rows added with --batch missing.
+        self.assertIn("## Added %s\n- M0.6 T1 fix: fix it\n" % arg.now()[:10], self.read("docs/features/batches/B001.md"))
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
 
     def test_promote_retier_and_settle(self):
         self.ok("promote", "M4.1")

@@ -1239,15 +1239,17 @@ def cmd_add(repo, args):
            "status": "backlog" if backlog else "ready", "depends_on": depends}
     if args.notes:
         row["notes"] = args.notes
+    paths = [check.REGISTRY]
     if args.batch:
         batch = open_batch(reg)
         if batch is None or batch["id"] != args.batch:
             raise RefusedError("batch %s is not the open batch" % args.batch)
         row["status"], row["batch"] = "ready", batch["id"]
         batch["tasks"] = list(batch.get("tasks") or []) + [task_id]
+        paths.append(append_added(repo, batch, [row]))
     reg["tasks"].append(row)
     save(repo, reg)
-    commit_paths(repo, [check.REGISTRY], "task(%s): added" % task_id)
+    commit_paths(repo, paths, "task(%s): added" % task_id)
     sys.stdout.write("%s\n" % task_id)
     return 0
 
@@ -2103,6 +2105,16 @@ def insert_position(reg, order, front):
                 len(order))
 
 
+def append_added(repo, batch, tasks):
+    """Append a dated `## Added` section listing the tasks to the batch's plan file; returns its repository path."""
+    path = "%s/%s.md" % (BATCHES, batch["id"])
+    with open(os.path.join(repo, path), "a", encoding="utf-8") as f:
+        f.write("\n## Added %s\n%s\n" % (now()[:10], "\n".join("- %s %s %s: %s" % (t["id"], t.get("tier"),
+                                                                                  t.get("kind"), t.get("title"))
+                                                                 for t in tasks)))
+    return path
+
+
 def cmd_batch_add(repo, args):
     """arg.py batch-add IDS [--next]: move existing ready or backlog tasks into the open batch, in dependency order."""
     reg = load(repo)
@@ -2128,11 +2140,7 @@ def cmd_batch_add(repo, args):
         task.update({"status": "ready", "batch": batch["id"]})
     at = insert_position(reg, order, args.next)
     batch["tasks"] = order[:at] + [t["id"] for t in added] + order[at:]
-    path = "%s/%s.md" % (BATCHES, batch["id"])
-    with open(os.path.join(repo, path), "a", encoding="utf-8") as f:
-        f.write("\n## Added %s\n%s\n" % (now()[:10], "\n".join("- %s %s %s: %s" % (t["id"], t.get("tier"),
-                                                                                  t.get("kind"), t.get("title"))
-                                                                 for t in added)))
+    path = append_added(repo, batch, added)
     save(repo, reg)
     commit_paths(repo, [check.REGISTRY, path], "batch(%s): added %s" % (batch["id"], ", ".join(t["id"] for t in added)))
     return 0

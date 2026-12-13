@@ -432,3 +432,11 @@ allows writing the verdict file through a heredoc redirection).
     `LandTest.test_a_unit_without_its_draft_reports_does_not_land_t0_included` lands the T0 lane (exit 0, expected 1);
     restored, it refuses and lands once the report exists. Rule replaced: "you stop after the stamp". Now impossible:
     a lane unit lands before its implementer wrote its report.
+54. **`arg.py add --batch` writes the batch file's Added line** (M3.37, 2026-12-13). `cmd_add --batch` appended to
+    `batch.tasks` and committed only the registry, while `batch-add` wrote `## Added <date>` to
+    `docs/features/batches/<B>.md`: B008.md listed 14 of its 22 tasks, and B010.md's Added lines for M6.14, M6.15 and
+    M6.33 were written by hand. Now both go through `append_added`, and `add --batch` commits the batch file in its
+    `task(<ID>): added` commit. Red proof: with the call taken out of `cmd_add`,
+    `SimpleWritesTest.test_add_into_the_open_batch` finds no `## Added` section in B001.md; restored, it passes with a
+    clean tree. No rule retired. Now impossible: a row joins the open batch through `tools/arg.py` without a dated line
+    in the batch's plan file.
