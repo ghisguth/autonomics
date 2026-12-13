@@ -28,7 +28,8 @@ function LoginFlow({ onClose }: { onClose: () => void }) {
 	const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
 	useEffect(() => {
-		if (step !== "mfa" || !challenge) {
+		// While a code is being verified the server decides; the countdown waits.
+		if (step !== "mfa" || !challenge || pending) {
 			return;
 		}
 
@@ -45,13 +46,14 @@ function LoginFlow({ onClose }: { onClose: () => void }) {
 			setSecondsLeft(left);
 		}, TICK_MS);
 		return () => window.clearInterval(timer);
-	}, [step, challenge]);
+	}, [step, challenge, pending]);
 
 	function accept(result: GarminLoginResponse) {
 		if (result.status === "connected") {
 			setChallenge(null);
 			setSecondsLeft(null);
 			setStep("connected");
+			setError(null);
 		} else if (result.status === "mfaPending" && result.challengeId && result.challengeExpiresAt) {
 			setChallenge({ id: result.challengeId, expiresAt: result.challengeExpiresAt });
 			setSecondsLeft(secondsUntil(result.challengeExpiresAt, Date.now()));

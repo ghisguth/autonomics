@@ -128,6 +128,42 @@ describe("GarminLoginOverlay", () => {
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([LOGIN]);
 	});
 
+	it("holds the countdown while the code is verified, and ends connected with no error", async () => {
+		// Testing Library drains its async wrapper with a real-looking setTimeout, so the fake clock also follows the real one.
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.setSystemTime(new Date("2026-12-10T08:00:00Z"));
+		let answerVerify: (response: Response) => void = () => undefined;
+		const verified = new Promise<Response>((resolve) => {
+			answerVerify = resolve;
+		});
+		const answer = answerByPath({ "auth/garmin/login": () => json({ status: "mfaPending", challengeId: CHALLENGE, challengeExpiresAt: "2026-12-10T08:00:05Z" }) });
+		vi.spyOn(globalThis, "fetch").mockImplementation((input) => (String(input) === MFA ? verified : answer(input)));
+		mount();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+		await logIn(user);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(screen.getByText("Code expires in 0:05")).toBeInTheDocument();
+		await user.type(screen.getByLabelText("MFA code"), "123456");
+		await user.click(screen.getByRole("button", { name: "Verify" }));
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(10_000);
+		});
+
+		expect(screen.getByRole("button", { name: "Verifying…" })).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+		await act(async () => {
+			answerVerify(json({ status: "connected", challengeId: null, challengeExpiresAt: null }));
+			await vi.advanceTimersByTimeAsync(0);
+		});
+
+		expect(await screen.findByText("Connected to Garmin.")).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
 	it("keeps the password and the challenge out of storage, query keys and the mutation cache", async () => {
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
 			answerByPath({
