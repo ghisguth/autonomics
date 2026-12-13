@@ -148,7 +148,7 @@ batches:
   status: open
   base: ef966efcee4afcc0e58784687772f73c52cf5a4d
   tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14, M6.15,
-    M6.33]
+    M6.33, M6.34, M6.35, M6.36, M6.37]
   openedAt: 2026-12-12T19:45-08:00
 tasks:
 - id: M0.1
@@ -5143,6 +5143,7 @@ tasks:
   notes: 'B010 review; M5.21 falsifier observation (docs/features/runs/M6.29/falsifier.md round 1) and docs/features/reports/M5.21.md
     Found-not-fixed; verified at 9f97c3c: last byte of docs/infra/PUBLIC-EXPORT.md is "." (od -c), brief M5.21 Part 2
     verbatim block ends with a newline. Cosmetic; no gate reads it.'
+  batch: B010
 - id: M6.35
   milestone: M6
   title: 'GettingStartedCard reads today per render with new Date(): the card''s 3660-day window never rolls over at midnight
@@ -5154,6 +5155,7 @@ tasks:
   notes: 'B010 review; M6.17 report Found-not-fixed and falsifier round 1 observation; verified at 9f97c3c: src/Autonomics/ClientApp/src/dashboard/GettingStartedCard.tsx:48
     todayIn(new Date(), useTimeZone()). M6.17 gave the picker useToday(); the card (M5.23) kept the direct read, so an
     open tab past midnight queries the wrong window.'
+  batch: B010
 - id: M6.36
   milestone: M6
   title: 'The notConfigured branch of GettingStartedCard wiring has no unit test: deleting it keeps the whole unit set
@@ -5165,6 +5167,7 @@ tasks:
   notes: 'B010 review; M5.23 falsifier round 1 observation and docs/features/reports/M5.23.md Found-not-fixed: status
     === "notConfigured" ? "notConfigured" branch removed in the scratch worktree, 61 tests still passed; only the expired
     wording is proven at the container (DashboardPage), the third wording at the view only.'
+  batch: B010
 - id: M6.37
   milestone: M6
   title: 'Strength outlier rule: two surviving mutations — no test pins that a capped cell cannot un-flag itself, none
@@ -5176,6 +5179,7 @@ tasks:
   notes: 'B010 review; M6.7 falsifier round 1 findings 1 and observations: removing IsCapped from the outer i-loop keeps
     441 green; changing <= to < at the recurrence boundary keeps 441 green. docs/features/runs/M6.7/falsifier.md round
     1.'
+  batch: B010
 - id: M6.38
   milestone: M6
   title: k8s-declarative skill still says the shared infrastructure is "installed by LetUsCook's make targets"; M5.20
