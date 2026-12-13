@@ -5297,3 +5297,13 @@ tasks:
   depends_on: []
   notes: 'External review 2026-12-13: README sections 1, 3 and 4 predate decisions 45-59; section 4''s command list lacks
     tools/check.py verdict --task <ID> (decision 32) and tools/check.py wrap <files> (decision 58).'
+- id: M3.40
+  milestone: M3
+  title: 'OMP falsifier guard: cp, mv and rm with a destination outside the scratch worktree are not judged'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'External review of decisions 45 and 56, 2026-12-13: tools/falsifier_guard.py judges edit/write, git, sed -i/perl
+    -i, redirection and tee, but not cp/mv/rm, so an accidental restore by cp or a cleanup by rm in the main checkout
+    passes. For arg-process: judge their destination (rm: every operand) against the same boundary, with red proofs.'
