@@ -4722,7 +4722,7 @@ tasks:
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
