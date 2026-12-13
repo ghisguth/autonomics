@@ -4401,7 +4401,7 @@ tasks:
   title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-005 and F-031.2; verified
     by the architect against the code. StrengthProgression.cs:148-166: bound = max(3*MAD, 0.35*median). With [20 x6, 30
@@ -4415,6 +4415,10 @@ tasks:
   batch: B010
   startedAt: 2026-12-12T23:42-08:00
   brief: docs/features/briefs/M6.7.md
+  doneAt: 2026-12-13T00:15-08:00
+  report: docs/features/reports/M6.7.md
+  commits: [88942b0d, c041f151, 3602e95b]
+  falsifierGoSha: 3602e95b
 - id: M6.8
   milestone: M6
   title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
