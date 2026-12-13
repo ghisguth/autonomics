@@ -4401,7 +4401,7 @@ tasks:
   title: 'Strength progression: a sustained step-up after a plateau is flagged as outliers and shows Δ kg 0'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-005 and F-031.2; verified
     by the architect against the code. StrengthProgression.cs:148-166: bound = max(3*MAD, 0.35*median). With [20 x6, 30
@@ -4413,6 +4413,8 @@ tasks:
     and accept the leg-curl delta change. [2026-12-12 ready] User 2026-12-12: decisions 1 B and 2 accept, recorded in
     the brief'
   batch: B010
+  startedAt: 2026-12-12T23:42-08:00
+  brief: docs/features/briefs/M6.7.md
 - id: M6.8
   milestone: M6
   title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
