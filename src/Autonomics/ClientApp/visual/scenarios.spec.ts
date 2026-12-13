@@ -12,6 +12,12 @@ test.describe("red-day", () => {
 test.describe("empty", () => {
 	test.use({ scenario: "empty" });
 
+	test("dashboard", async ({ page }) => {
+		await page.goto("/autonomics/");
+		await expect(page.getByRole("heading", { name: "Getting started" })).toBeVisible();
+		await expectShot(page, "empty-dashboard");
+	});
+
 	test("summary", async ({ page }) => {
 		await page.goto("/autonomics/summary");
 		await expectShot(page, "empty-summary");

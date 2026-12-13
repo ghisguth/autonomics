@@ -1,12 +1,13 @@
 import { runComparisons, runComparisonsEmpty } from "./runs";
 import { bodyReadings, earlierBodyReadings } from "./body";
+import { FROZEN_TODAY } from "./clock";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
 import { settings } from "./settings";
 import { garminAuth, garminAuthExpired, status, syncRuns, syncRunsFailed } from "./shell";
 import { strength, strengthEmpty } from "./strength";
 import { summary, summaryEmpty, weekly, weeklyEmpty } from "./summary";
-import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday } from "./throttle";
+import { defaultRange, throttleHistory, throttleRedHistory, throttleRedToday, throttleToday, throttleUnknownToday } from "./throttle";
 import { wellnessResponse } from "./wellness";
 import { SNAPSHOT_METRICS } from "../../src/dashboard/snapshot";
 import { addDays, MAX_RANGE_DAYS } from "../../src/dateRange/range";
@@ -47,6 +48,8 @@ const range: Query = { from: defaultRange.from, to: defaultRange.to };
 /** What the Body page asks when a tab is empty: the `MAX_RANGE_DAYS` ending the day before the range. */
 const dayBefore = addDays(defaultRange.from, -1);
 const beforeRange: Query = { from: addDays(dayBefore, 1 - MAX_RANGE_DAYS), to: dayBefore };
+/** The Dashboard's getting-started check: the API maximum of 3660 days ending on the frozen day. */
+const lookback: Query = { from: addDays(FROZEN_TODAY, 1 - MAX_RANGE_DAYS), to: FROZEN_TODAY };
 const get = (path: string, query: Query, dto: string, body: FixtureRoute["body"]): FixtureRoute => ({ method: "GET", path, query, dto, body });
 
 /** Every GET the SPA sends, with its fixture per scenario. `empty` answers every range endpoint with its empty shape. */
@@ -58,9 +61,11 @@ export const routes: readonly FixtureRoute[] = [
 	get("sync/runs", { limit: 5 }, "SyncRunDto[]", (scenario) => (scenario === "sync-failed" ? syncRunsFailed : syncRuns)),
 	get("settings", {}, "SettingsDto", () => settings),
 	get("settings/hr-zones", {}, "HrZoneProfileDto[]", () => hrZoneProfiles),
-	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "red-day" ? throttleRedToday : throttleToday)),
+	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "empty" ? throttleUnknownToday : scenario === "red-day" ? throttleRedToday : throttleToday)),
 	get("throttle/history", range, "ThrottleDayDto[]", (scenario) => (scenario === "empty" ? [] : scenario === "red-day" ? throttleRedHistory : throttleHistory)),
 	get("summary", range, "SummaryResponse", (scenario) => (scenario === "empty" ? summaryEmpty : summary)),
+	// The Dashboard's getting-started check; without it every dashboard shot fails "No fixture answers".
+	get("summary", lookback, "SummaryResponse", (scenario) => (scenario === "empty" ? summaryEmpty : summary)),
 	get("weekly", range, "WeeklyResponse", (scenario) => (scenario === "empty" ? weeklyEmpty : weekly)),
 	get("runs/comparisons", range, "RunComparisonsResponse", (scenario) => (scenario === "empty" ? runComparisonsEmpty : runComparisons)),
 	get("strength", range, "StrengthResponse", (scenario) => (scenario === "empty" ? strengthEmpty : strength)),

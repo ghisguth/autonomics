@@ -41,7 +41,7 @@ only the answers of the API, never the page.
 | :-- | :-- | :-- |
 | `normal` | the 90-day default range, today Green | the 7 routes (4 projects), Wellness and Body families (light) |
 | `red-day` | today's throttle Red (HRV and sleep fired) | dashboard |
-| `empty` | every range endpoint with its empty shape ("No data in this range") | summary, wellness, `empty-body-tape` (desktop and mobile, light) |
+| `empty` | every range endpoint with its empty shape ("No data in this range"); the 3660-day summary has no wellness day, today's throttle Unknown | summary, wellness, dashboard (the Getting started card), `empty-body-tape` (desktop and mobile, light) |
 | `garmin-expired` | `auth/garmin/status` is `expired`: re-auth banner, Sync now disabled | dashboard, login dialog |
 | `api-error` | `throttle` and `runs/comparisons` answer a 500 problem detail | dashboard, runs (wait for `[role="alert"]`) |
 

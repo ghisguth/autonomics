@@ -72,6 +72,9 @@ export const throttleHistory: ThrottleDayDto[] = buildHistory();
 /** `GET /api/throttle`: the last day of the history. */
 export const throttleToday: ThrottleDayDto = throttleHistory[throttleHistory.length - 1];
 
+/** The `empty` scenario's today: nothing to judge (the first `WARMUP_DAYS` of the history are `unknown`). */
+export const throttleUnknownToday: ThrottleDayDto = { ...throttleHistory[0], date: defaultRange.to };
+
 /** The `red-day` scenario's today: HRV and sleep fired, so the verdict is red. */
 export const throttleRedToday: ThrottleDayDto = {
 	...throttleToday,
