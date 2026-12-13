@@ -5287,3 +5287,13 @@ tasks:
   notes: Split from M4.13 by the user's decision 2 (a), 2026-12-13. The Delete button on each profile row (HrZonesSectionView.tsx),
     client.ts DELETE call, activity and settings query invalidation (the server reprocesses, per M6.13), vitest, and the
     /settings shot.
+- id: M3.39
+  milestone: M3
+  title: docs/features/README.md does not describe decisions 45-59 (falsifier guard, C# at-base in make check, land needs
+    a draft report, RED logs and Gate reruns, check.py verdict and wrap)
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'External review 2026-12-13: README sections 1, 3 and 4 predate decisions 45-59; section 4''s command list lacks
+    tools/check.py verdict --task <ID> (decision 32) and tools/check.py wrap <files> (decision 58).'
