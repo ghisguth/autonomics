@@ -205,7 +205,13 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   cells, a cell is an `outlier` when `|x - median| > max(3 * MAD, 0.35 * median)`, `MAD = median(|v - median|)`. The
   floor is needed because quantised gym plates give `MAD = 0` on most exercises (9 of 15 on Full Body A/B), and a bare
   `3 * MAD` flagged 7 real progressions on the archive; the floor keeps the unit slips (a 77.0 kg split squat among
-  27 to 32 kg, lb/kg, one or two dumbbells). A narrower range can have fewer than 3 weighted cells and so flag nothing.
+  27 to 32 kg, lb/kg, one or two dumbbells). A candidate that recurs is progress, not a slip: when another candidate
+  of the same series is within 10 % of it (`|a - b| <= 0.10 * max(a, b)`), both lose the flag, so a sustained
+  step-up after a plateau (`20 x6, 30 x4`) shows as Δ 10 and a step taken in one session only, like a single session
+  at a new weight, stays flagged until it recurs. A candidate at `>= 1.8x` or `<= 0.55x` the median (the lb/kg and
+  dumbbell factors) keeps its flag even when it recurs, so a one-vs-two-dumbbell doubling stays a slip, and it can
+  neither un-flag itself nor rescue a neighbour. A narrower range can have fewer than 3 weighted cells and so flag
+  nothing.
 - **Thirds**: over the `c` remaining weighted cells in session order, `c < 2` gives `null` thirds and delta; else
   `k = max(1, c / 3)` (rounded down), `first = median(first k)`, `last = median(last k)`, `delta = last - first`
   (even count: mean of the middle two), all rounded on output only (1.25 shows as 1.3).
