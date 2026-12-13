@@ -4525,7 +4525,7 @@ tasks:
     day''s verdict'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-001, I-003 and F-031.1;
     verified by the architect against the code. ANALYTICS.md section 8 skips a missing judged day on purpose, so before
@@ -4538,6 +4538,8 @@ tasks:
     Green/Red verdict and add a caution line ''Overnight data through <date>'' when the latest overnight data is before
     the judged day; the ANALYTICS.md rule does not change. Brief: write this under Decisions for the user as decided.'
   batch: B011
+  startedAt: 2026-12-13T15:58-08:00
+  brief: docs/features/briefs/M6.12.md
 - id: M6.13
   milestone: M6
   title: 'Settings: saving run rules or HR zone profiles leaves older activities on the old rules; reprocess them, and
