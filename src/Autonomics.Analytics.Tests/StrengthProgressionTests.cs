@@ -199,6 +199,7 @@ public sealed class StrengthProgressionTests
 		exercise.Cells[7].Outlier.ShouldBe(expected);
 	}
 
+	// passes-at-base: the old rule already flags two unrelated single slips; this locks that the new rule keeps them flagged (Done-when #2).
 	[Fact]
 	public void CalculateShouldKeepTwoUnrelatedSlipsFlagged()
 	{
@@ -212,6 +213,7 @@ public sealed class StrengthProgressionTests
 		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, true, true]);
 	}
 
+	// passes-at-base: the old rule already flags a x2 jump above the 35 % floor; this locks that the new cap keeps the doubling flagged (Done-when #2, option B).
 	[Fact]
 	public void CalculateShouldKeepFlaggingADumbbellDoublingThatRecurs()
 	{
@@ -242,6 +244,7 @@ public sealed class StrengthProgressionTests
 		b.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, false, false]);
 	}
 
+	// passes-at-base: the old rule already flags both; this locks that a capped candidate cannot un-flag an uncapped neighbour (Amendment order).
 	[Fact]
 	public void CalculateShouldNotLetACappedCandidateUnflagANeighbour()
 	{
