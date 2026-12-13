@@ -9,11 +9,11 @@ check levels, falsifier contract) with LetUsCook's checked-in registry, briefs, 
 | :-- | :-- | :-- |
 | Registry | `docs/features/registry.yaml` | milestones, tasks, batches: the single source of sequence and status |
 | Brief | `docs/features/briefs/<ID>.md` | the complete input of one task (template: `templates/brief.md`) |
-| Run dir | `docs/features/runs/<ID>/` | `falsifier.md` (every round); logs (`*.log`) are gitignored |
+| Run dir | `docs/features/runs/<ID>/` | `falsifier.md` (every round); logs (`*.log`) are gitignored, and `make end-task` moves a RED gate run's report here |
 | Report | `docs/features/reports/<ID>.md` | what changed and the proof (template: `templates/report.md`) |
-| Batch | `docs/features/batches/<B>.md`, `<B>.review.md` | the plan, and the boundary review with the next proposal |
+| Batch | `docs/features/batches/<B>.md`, `<B>.review.md` | the plan, and the boundary review with the next proposal; `make end-batch` moves a RED check-batch report here as `<B>-check-batch.red-….log` (gitignored) |
 | Spec | `docs/features/<slug>.md` | optional, for a feature bigger than one task (template: `templates/spec.md`) |
-| Stamps | `$(git rev-parse --git-path arg)/` | `base`, `falsifier-go`, `check-task.pass`, `batch-base`, `check-batch.pass` |
+| Stamps | `$(git rev-parse --git-path arg)/` | `base`, `falsifier-go`, `check-task.pass`, `batch-base`, `check-batch.pass`; `red/` keeps a RED gate run's report first (`make end-task` and `make end-batch` move them on; gitignored) |
 
 ## 2. Roles
 
@@ -37,7 +37,7 @@ isolation): a lane is the worktree `tools/arg.py` makes.
         │                    ┌──── per task, in batch order ────────────────────────────────┐
         │                    │ arg-brief (T2 without a brief) → docs/features/briefs/<ID>.md │
         │                    │ make start-task ID=<ID>          (task(<ID>): started)       │
-        │                    │ red test → implement → make check → commit                   │
+        │                    │ red first → implement → make check → commit                  │
         │                    │ falsifier: TASK (T1) or CODE+TASK (T2), resumed until GO     │
         │                    │ tools/check.py stamp → make check-task                       │
         │                    │ report → make end-task ID=<ID>   (task(<ID>): done)          │
@@ -48,6 +48,10 @@ isolation): a lane is the worktree `tools/arg.py` makes.
                  └──▶ make end-batch REVIEW=…  (batch(<B>): closed; milestone closed on MILESTONE-DONE)
                       make deploy-prod (user's go-ahead; needs check-batch.pass)
 ```
+
+Red first is the implementer's, in its tree: the tests the Done-when needs fail on the current code before the
+change. A falsifier experiment is the falsifier's, in its scratch worktree only: it mutates or reverts code there to
+show a test go red, never production code in the tree.
 
 ### Lanes (`caps.lanes` 2 or 3)
 `caps.lanes` is how many tasks may be in flight (decisions 27 and 29): `1`, `2` or `3`, set by the user with
@@ -63,7 +67,8 @@ lowering it below the units in progress is refused. Above `1`:
   and logged to `runs/<ID>/lanes.log`. `make land` decides as always: the second to land gets a `NEW ROUND` (or
   exit `1` on a conflict).
 - The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
-  `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there.
+  `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there. `make land` refuses a unit
+  whose members have no draft report in main, a T0 included (decision 53).
 - Main lands the lanes in arrival order, one at a time: `make land ID=<ID>` rebases `lane/<ID>` onto main, then
   re-stamps (patch-id unchanged, nothing new in the Scope) or exits `3` with `NEW ROUND` (one more falsifier round in
   the lane, then land again). Baselines (decision 33): a conflict only on baseline PNGs takes main's and is a
@@ -78,7 +83,9 @@ lowering it below the units in progress is refused. Above `1`:
   counts once; a `NEW ROUND` is none) than recorded rejections: `tools/arg.py reject <ID> --class work|tests`.
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
   `make end-task` removes the ending unit's, and any whose task is neither in progress nor blocked, and refuses
-  before its commit when one stays (decision 43).
+  before its commit when one stays (decision 43). On OMP a project extension guards the falsifier's tool calls
+  (edits, bash, and the files a redirection or `tee` writes), so its changes stay in its scratch worktree and its
+  verdict file (decisions 45 and 56).
 
 The B002 pilot rule is retired (decision 29).
 
@@ -96,7 +103,9 @@ The B002 pilot rule is retired (decision 29).
 | `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
 | `.venv/bin/python tools/arg.py relane ID --why …` | a fresh lane at main's HEAD for a refused unit; the old branch stays as `lane-old/<ID>-<n>` |
 | `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
-| `make check` / `make check-task` / `make check-batch` | the three gates |
+| `make check` / `make check-task` / `make check-batch` | the three gates; `make check` runs the new Python and new C# tests at BASE too; a RED gate run keeps its report, and an unchanged rerun that goes GREEN needs a `## Gate reruns` line naming a registry id (or `env:` when every failed check is an infrastructure step: `deploy` or `smoke`) |
+| `.venv/bin/python tools/check.py verdict --task <ID>` | read-only: the newest falsifier round's verdict lines pass and the file lints as `make end-task` will; `stamp` refuses a file that fails it |
+| `.venv/bin/python tools/check.py wrap <files>` | splits in place the Markdown lines the width rule flags, then lints the files; headings, tables and fences stay |
 | `make visual` / `make visual-accept` | visual baselines: run by `check-task` when the SPA changed and always by `check-batch` (the `visual` lock); an intended change is accepted in its own commit and listed under `## Visual baselines` in the report (`docs/features/visual-testing.md`) |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
