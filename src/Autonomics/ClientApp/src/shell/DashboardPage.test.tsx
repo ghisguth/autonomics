@@ -1,20 +1,31 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { comparisons } from "../runs/testFixtures";
 import { strength } from "../strength/testFixtures";
-import { greenDay, redDay } from "../throttle/testFixtures";
+import { summary } from "../summary/testFixtures";
+import { greenDay, redDay, unknownDay } from "../throttle/testFixtures";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { wellnessResponse } from "../wellness/testFixtures";
 import { DashboardPage } from "./DashboardPage";
 
+/** The getting-started check the card makes: the API maximum of 3660 days ending on the frozen today. */
+const lookback = "/autonomics/api/summary?from=2016-12-02&to=2026-12-09";
+
 describe("DashboardPage", () => {
+	let wellnessDays = 12;
+	let throttle = greenDay;
+
 	beforeEach(() => {
+		wellnessDays = 12;
+		throttle = greenDay;
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-12-09T20:00:00Z"));
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const bodies: Record<string, unknown> = {
-				"/autonomics/api/throttle": greenDay,
+				"/autonomics/api/throttle": throttle,
 				"/autonomics/api/throttle/history": [greenDay, redDay],
+				"/autonomics/api/summary": { ...summary, daysWithData: wellnessDays },
+				"/autonomics/api/auth/garmin/status": { status: "expired", updatedAt: null, lastError: null },
 				"/autonomics/api/wellness": wellnessResponse([]),
 				"/autonomics/api/runs/comparisons": comparisons,
 				"/autonomics/api/strength": strength,
@@ -36,5 +47,29 @@ describe("DashboardPage", () => {
 
 		expect(verdict.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(history.compareDocumentPosition(snapshot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it("shows Getting started under the verdict when no wellness day exists", async () => {
+		wellnessDays = 0;
+		throttle = unknownDay;
+
+		renderWithProviders(<DashboardPage />);
+
+		const verdict = await screen.findByRole("heading", { name: "Condition Unknown" });
+		const card = await screen.findByRole("heading", { name: "Getting started" });
+		const strip = await screen.findByText("2 days: 1 Green, 1 Red, 0 Unknown");
+		expect(verdict.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(screen.getByText("Connect Garmin from the banner above.")).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith(lookback, expect.anything());
+	});
+
+	it("keeps Getting started away when only the dashboard range is empty", async () => {
+		renderWithProviders(<DashboardPage />);
+
+		await waitFor(() => expect(fetch).toHaveBeenCalledWith(lookback, expect.anything()));
+		await screen.findByRole("heading", { level: 2, name: "Training snapshot" });
+
+		expect(screen.queryByRole("heading", { name: "Getting started" })).toBeNull();
 	});
 });
