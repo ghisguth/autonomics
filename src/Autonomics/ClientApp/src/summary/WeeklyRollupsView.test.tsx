@@ -73,6 +73,28 @@ describe("WeeklyRollupsView", () => {
 		expect(screen.queryByText("No weekly data in this range")).not.toBeInTheDocument();
 	});
 
+	it("keeps the table when a week has only a scale reading", () => {
+		render(<WeeklyRollupsView weeks={[week("2026-08-24", { daysWithData: 0, body: { weightKg: 80.1 } })]} />);
+
+		expect(screen.getByRole("table", { name: "Weekly rollups" })).toBeInTheDocument();
+		expect(screen.queryByText("No weekly data in this range")).not.toBeInTheDocument();
+		expect(cells(rows()[1])[10]).toBe("80.1 kg");
+	});
+
+	it("keeps the table when a week has only a tape reading", () => {
+		render(<WeeklyRollupsView weeks={[week("2026-08-24", { daysWithData: 0, body: { waistCm: 84 } })]} />);
+
+		expect(screen.getByRole("table", { name: "Weekly rollups" })).toBeInTheDocument();
+		expect(screen.queryByText("No weekly data in this range")).not.toBeInTheDocument();
+		expect(cells(rows()[1])[10]).toBe("—");
+	});
+
+	it("counts a body value of 0 as data", () => {
+		render(<WeeklyRollupsView weeks={[week("2026-08-24", { daysWithData: 0, body: { visceralFat: 0 } })]} />);
+
+		expect(screen.getByRole("table", { name: "Weekly rollups" })).toBeInTheDocument();
+	});
+
 	it("shows an empty state for no weeks", () => {
 		render(<WeeklyRollupsView weeks={[]} />);
 

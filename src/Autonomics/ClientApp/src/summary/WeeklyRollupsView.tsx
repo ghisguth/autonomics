@@ -12,7 +12,8 @@ const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg
 
 function isEmpty(week: WeeklyRollupDto): boolean {
 	const t = week.training;
-	return week.daysWithData === 0 && t.runSessions === 0 && t.strengthSessions === 0 && t.swimSessions === 0;
+	const hasBody = Object.values(week.body).some((value) => value !== null);
+	return week.daysWithData === 0 && t.runSessions === 0 && t.strengthSessions === 0 && t.swimSessions === 0 && !hasBody;
 }
 
 function Sub({ children }: { children: ReactNode }) {
