@@ -1920,8 +1920,15 @@ def cmd_end(repo, args):
     refuse_findings("the report check failed", check.check_report(repo, ids))
     files = workflow_files(repo, ids)
     refuse_findings("the workflow files break a rule", lint_workflow_files(repo, files + [brief_path(i) for i in ids]))
-    sweep_scratch(repo, reg, ids)
     base = check.read_arg(repo, "base") or check.root_commit(repo)
+    reds = check.red_runs(repo, "check-task", base)
+    reruns = check.gate_rerun_problems(reds, check.read_arg(repo, "check-task.pass"),
+                                       "\n".join(check.read_text(os.path.join(repo, report_path(i))) for i in ids),
+                                       {t["id"] for t in reg["tasks"]})
+    if reruns:
+        raise RefusedError("cannot end %s:\n  - %s" % (args.id, "\n  - ".join(reruns)))
+    sweep_scratch(repo, reg, ids)
+    keep_red_logs(reds, os.path.join(repo, check.run_dir(ids)), "")
     stamp, done = check.read_arg(repo, "falsifier-go"), now()
     for task in tasks:
         task.update({"status": "done", "doneAt": done, "report": report_path(task["id"]),
@@ -2246,6 +2253,13 @@ def parse_review(text):
     return verdict.group(1), split_list(proposal.group(1)) if proposal else []
 
 
+def keep_red_logs(reds, folder, prefix):
+    """Move the kept RED gate reports next to the unit's or batch's other logs (gitignored, never committed)."""
+    os.makedirs(folder, exist_ok=True)
+    for run in reds:
+        shutil.move(run["path"], os.path.join(folder, prefix + run["name"]))
+
+
 def cmd_batch_end(repo, args):
     """arg.py batch-end --review FILE (make end-batch)."""
     reg = load(repo)
@@ -2263,9 +2277,13 @@ def cmd_batch_end(repo, args):
     problems += ["the proposal names %s, which is not in the registry" % i for i in proposal if i not in rows]
     marker = check.marker_problem(repo, "check-batch.pass", "run make check-batch")
     problems += [marker] if marker else []
+    reds = check.red_runs(repo, "check-batch", batch.get("base") or check.root_commit(repo))
+    problems += check.gate_rerun_problems(reds, check.read_arg(repo, "check-batch.pass"),
+                                          check.read_text(os.path.join(repo, review)), rows)
     if problems:
         raise RefusedError("cannot close %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
     refuse_findings("the review breaks a rule", lint_workflow_files(repo, [review]))
+    keep_red_logs(reds, os.path.join(repo, BATCHES), batch["id"] + "-")
     batch.update({"status": "closed", "closedAt": now(), "review": review, "verdict": verdict, "proposal": proposal})
     paths = [check.REGISTRY, review]
     if verdict == "MILESTONE-DONE":

@@ -872,6 +872,15 @@ class NormaliseRegistryDiffTest(unittest.TestCase):
         self.assertEqual(normalise_registry_diff(diff), "+  commits: [SHA]\n+  falsifierGoSha: SHA\n+  doneAt: TS\n")
 
 
+def red_report(*failed):
+    """A check.py Report whose checks in failed hold one FAIL each (for a kept RED gate run)."""
+    report = check.Report(out=io.StringIO())
+    report.register(list(failed))
+    for name in failed:
+        report.counts[name]["FAIL"] = 1
+    return report
+
+
 class EndTest(ArgCase):
     def started(self):
         """M0.2 started, its work committed, falsifier GO stamped, check-task green, the report written."""
@@ -897,6 +906,23 @@ class EndTest(ArgCase):
         self.assertEqual(sorted(committed), [check.REGISTRY, "docs/features/reports/M0.2.md",
                                              "docs/features/runs/M0.2/falsifier.md"])
         self.assertIn("registry: ok", self.ok("check"))
+
+    def test_end_refuses_an_unchanged_rerun_until_the_report_names_a_row_and_keeps_the_red_log(self):
+        # B010: M6.7's check-task failed 21 tests, an identical rerun went green, and the RED output was gone.
+        work = self.started()
+        name = os.path.basename(check.keep_red_run(self.repo, "task", check.read_arg(self.repo, "base"),
+                                                   red_report("tests-cs"), "tests-cs FAIL 21\n"))
+        err = self.refused("end", "M0.2")
+        self.assertIn("%s went RED (tests-cs) at %s, which then went GREEN with no change" % (name, work[:8]), err)
+        report = self.read("docs/features/reports/M0.2.md")
+        self.write("docs/features/reports/M0.2.md", report + "## Gate reruns\n- %s: env: laptop slept\n" % name)
+        self.assertIn("went RED", self.refused("end", "M0.2"))  # env: is not enough for a test check
+        self.write("docs/features/reports/M0.2.md",
+                   report + "## Gate reruns\n- %s: the host-start flake, M0.3\n" % name)
+        self.ok("end", "M0.2")
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "docs/features/runs/M0.2", name)))
+        self.assertEqual(check.red_runs(self.repo, "check-task", work), [])
+        self.assertNotIn(name, sh(self.repo, "show", "--name-only", "--format=", "HEAD"))
 
     def scratch(self, *names):
         """WORK_ROOT moved to a temporary folder, a detached worktree per name in its worktrees/; returns that."""
@@ -1016,6 +1042,18 @@ class BatchTest(ArgCase):
         self.assertIn("make start-batch", self.ok("next"))
         self.ok("batch-start")
         self.assertEqual(self.reg()["batches"][1]["tasks"], ["M0.3", "M0.5"])
+
+    def test_batch_end_accepts_env_for_an_unchanged_deploy_rerun_and_keeps_the_log_beside_the_batch(self):
+        self.ok("batch-start", "--ids", "M0.4")
+        self.ok("cancel", "M0.4", "--why", "duplicate")
+        base = self.reg()["batches"][0]["base"]
+        name = os.path.basename(check.keep_red_run(self.repo, "batch", base, red_report("deploy"), "rollout\n"))
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        path = self.review("CONTINUE", "M0.3")
+        self.assertIn("or env: <cause>", self.refused("batch-end", "--review", path))
+        self.write(path, self.read(path) + "\n## Gate reruns\n- %s: env: Docker Desktop restarted\n" % name)
+        self.ok("batch-end", "--review", path)
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "docs/features/batches", "B001-" + name)))
 
     def test_batch_end_refusals(self):
         self.ok("batch-start", "--ids", "M0.2")

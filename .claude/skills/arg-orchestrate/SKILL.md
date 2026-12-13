@@ -153,7 +153,11 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    Desktop: long timeout or background, never polled; on Antigravity pass `NotificationTimeoutSeconds: 1800`, call
    `manage_task(Action="status")` once only if woken by the timeout, and if it is still running end the turn and wait
    again; never start a second `make check-batch`). Red:
-   file the failure as a fix task in this batch and run it like any other, then run `make check-batch` again.
+   file the failure as a fix task in this batch and run it like any other, then run `make check-batch` again. A RED
+   gate (check-task or check-batch) keeps its report (`note: kept this RED run's report at …`); one that goes GREEN on
+   a rerun with no change is named on a `## Gate reruns` line of the report or review with a registry id (a new row,
+   or the known flake's), or `env: <cause>` for a deploy or smoke step only; `make end-task`/`end-batch` refuse
+   otherwise.
 2. Spawn one `arg-review` subagent with `<repo>` and the batch id. It writes `docs/features/batches/<B>.review.md`
    (findings filed as tasks, the proposed next batch, the verdict).
 3. Print the report below and stop. The user reads the review; on their approval

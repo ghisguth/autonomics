@@ -1734,6 +1734,79 @@ class WrapTest(RepoCase):
         self.assertEqual(check.wrap_text(once), (once, 0))
 
 
+class RedRunTest(RepoCase):
+    """A RED task or batch run keeps its report; an unchanged rerun that goes GREEN must be explained (item 10)."""
+
+    def red_report(self, *failed):
+        """A Report whose checks in failed hold one FAIL each, next to one passing check."""
+        report = check.Report(out=io.StringIO())
+        report.register(["dotnet-build"] + list(failed))
+        for name in failed:
+            report.counts[name]["FAIL"] = 1
+        return report
+
+    def test_a_red_run_is_kept_under_a_name_no_rerun_overwrites_and_read_back_by_level_and_base(self):
+        # B010's fixup check-batch failed 21 component tests; its rerun's log overwrote the evidence.
+        first = check.keep_red_run(self.repo, "task", self.base, self.red_report("tests-cs"),
+                                   "\033[31mtests-cs FAIL\033[0m\rpartial\rtests-cs  FAIL  21\n")
+        second = check.keep_red_run(self.repo, "task", self.base, self.red_report("tests-cs"), "again\n")
+        self.assertNotEqual(first, second)
+        self.assertEqual(os.path.dirname(first), check.red_dir(self.repo))
+        with open(first, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "RED check-task head=%s base=%s checks=tests-cs\ntests-cs  FAIL  21\n\n"
+                             % (self.head(), self.base))
+        check.keep_red_run(self.repo, "batch", self.base, self.red_report("deploy"), "x\n")
+        runs = check.red_runs(self.repo, "check-task", self.base)
+        self.assertEqual([(r["head"], r["checks"]) for r in runs], [(self.head(), ["tests-cs"])] * 2)
+        self.assertEqual(len(check.red_runs(self.repo, "check-batch", self.base)), 1)
+
+    def test_a_red_gate_level_run_keeps_its_report_and_a_green_one_keeps_none(self):
+        def failing(report, repo, base, visual_always=False):
+            report.run(["tests-cs"], lambda: [check.fail("tests-cs", "", 0, "21 failed")], doing="make test")
+
+        args = check.build_parser().parse_args(["task", "--base", self.base])
+        with mock.patch.object(check, "run_task", failing), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(check.command_levels(self.repo, args), 1)
+        self.assertIn("note: kept this RED run's report at", out.getvalue())
+        runs = check.red_runs(self.repo, "check-task", self.base)
+        self.assertEqual([r["checks"] for r in runs], [["tests-cs"]])
+        with open(runs[0]["path"], encoding="utf-8") as f:
+            self.assertIn("21 failed", f.read())
+        with mock.patch.object(check, "run_task", lambda *a, **k: None), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.command_levels(self.repo, args), 0)
+        self.assertEqual(len(check.red_runs(self.repo, "check-task", self.base)), 1)
+
+    def test_an_unchanged_rerun_needs_a_row_for_a_test_check_and_may_cite_env_for_infrastructure(self):
+        head = self.head()
+        tests = {"name": "check-task.red-a.log", "head": head, "checks": ["tests-cs"]}
+        infra = {"name": "check-batch.red-b.log", "head": head, "checks": ["deploy"]}
+        moved = {"name": "check-task.red-c.log", "head": "0" * 40, "checks": ["tests-cs"]}
+        known = {"M3.38"}
+
+        def problems(runs, text):
+            return check.gate_rerun_problems(runs, head, text, known)
+
+        self.assertEqual(problems([moved], ""), [])  # a fix commit came between the RED and the GREEN
+        self.assertIn("a registry id (a new row, or the known flake's)", problems([tests], "")[0])
+        self.assertNotIn("env:", problems([tests], "")[0])
+        self.assertEqual(len(problems([tests], "## Gate reruns\n- check-task.red-a.log: env: laptop asleep\n")), 1)
+        self.assertEqual(len(problems([tests], "## Gate reruns\n- check-task.red-a.log: M9.9 (no such row)\n")), 1)
+        self.assertEqual(len(problems([tests], "## Gate reruns\n- another.log: M3.38\n")), 1)
+        self.assertEqual(problems([tests], "## Gate reruns\n- check-task.red-a.log: flake M3.38\n## Next\n"), [])
+        self.assertIn("or env: <cause>", problems([infra], "")[0])
+        self.assertEqual(problems([infra], "## Gate reruns\n- check-batch.red-b.log: env: Docker restarted\n"), [])
+
+    def test_a_tracked_workflow_log_fails_make_check(self):
+        self.write("docs/features/runs/M0.1/check-task.log", "note: wrote /Users/you/x\n")
+        self.write("docs/features/runs/M0.1/falsifier.md", "# M0.1\n")
+        sh(self.repo, "add", "-f", "docs/features/runs/M0.1/check-task.log", "docs/features/runs/M0.1/falsifier.md")
+        found = check.check_tracked_logs(self.repo)
+        self.assertEqual([(f[0], f[1], f[2]) for f in found],
+                         [("tracked-logs", "FAIL", "docs/features/runs/M0.1/check-task.log")])
+        sh(self.repo, "rm", "-q", "--cached", "docs/features/runs/M0.1/check-task.log")
+        self.assertEqual(check.check_tracked_logs(self.repo), [])
+
+
 class PassesAtBaseMarkerTest(unittest.TestCase):
     def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):
         self.assertTrue(check.passes_at_base_waived(["# passes-at-base: pure refactor", "def test_x(self):"], 2))

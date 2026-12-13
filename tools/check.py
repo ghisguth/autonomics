@@ -28,9 +28,11 @@ finding (else 10 per check). Colors only on a terminal with NO_COLOR unset. The 
 import argparse
 import ast
 import contextlib
+import datetime
 import difflib
 import fnmatch
 import hashlib
+import io
 import json
 import os
 import re
@@ -175,6 +177,8 @@ MEANINGS = {
     "samples": ("a committed sample holds personal data or is not an archive JSON file",
                 "run make samples, or scrub the file the finding names"),
     "redact": ("an added line matches a rule of resources/redact.json", "remove or rewrite that text"),
+    "tracked-logs": ("a gate or run log under docs/features/ is tracked: logs hold absolute paths and stay local",
+                     "git rm --cached <log> (.gitignore keeps them out; never git add -f one)"),
     "images": ("an added image is not a PNG, carries Exif or personal data in its name or text chunks, or no "
                "falsifier round names it", "save a clean PNG (no metadata); the falsifier opens and names each one"),
     "agents-size": ("AGENTS.md is over the 24,000 bytes Antigravity accepts", "shorten AGENTS.md"),
@@ -1962,6 +1966,13 @@ def unnamed_image_findings(repo, base, falsifier_text):
             if is_image(p) and os.path.isfile(os.path.join(repo, p)) and os.path.basename(p) not in falsifier_text]
 
 
+def check_tracked_logs(repo):
+    """Gate and run logs under docs/features/ are gitignored (they carry home paths and stack traces); one tracked
+    anyway (git add -f) FAILs, so a RED run's report never reaches git (DECISIONS.md #59)."""
+    out = git(repo, "ls-files", "--cached", "--", ":(glob)docs/features/**/*.log").stdout.split("\n")
+    return [fail("tracked-logs", path, 0, "tracked log: remove it from the index") for path in out if path]
+
+
 def check_images(ctx):
     """Every image added since BASE (workflow folders included) against the image rules."""
     paths = [p for p in changed_paths(ctx.repo, ctx.base) if os.path.isfile(os.path.join(ctx.repo, p))]
@@ -2008,6 +2019,7 @@ QUICK_CHECKS = (
     (("history",), check_history, "git log BASE..HEAD: subjects and merges"),
     (("paths", "email", "redact"), check_content, "scanning added lines for personal data"),
     (("images",), check_images, "every image added since BASE against the image rules"),
+    (("tracked-logs",), lambda ctx: check_tracked_logs(ctx.repo), "no workflow log is tracked by git"),
     (("samples",), check_samples, "every file under resources/samples/ against the personal-data rules"),
     (("agents-size",), check_agents_size, "size of AGENTS.md against the rule loaders' limit"),
     (("registry",), check_registry, "tools/arg.py check"),
@@ -2896,22 +2908,109 @@ def build_parser():
     return parser
 
 
+class Tee:
+    """A stream that writes to a terminal or pipe and keeps a copy (the report of a gate run, for its RED log)."""
+
+    def __init__(self, stream):
+        """Write through to stream; the copy starts empty."""
+        self.stream = stream
+        self.copy = io.StringIO()
+
+    def write(self, text):
+        """Write to both."""
+        self.copy.write(text)
+        return self.stream.write(text)
+
+    def flush(self):
+        """Flush the stream."""
+        self.stream.flush()
+
+    def isatty(self):
+        """As the stream: Report draws its live line only on a terminal."""
+        return self.stream.isatty()
+
+
+ANSI = re.compile(r"\033\[[0-9;]*m")
+RED_LEVELS = {"task": "check-task", "batch": "check-batch"}
+RED_HEADER = re.compile(r"^RED (check-task|check-batch) head=([0-9a-f]{40}) base=([0-9a-f]{40}) checks=(\S*)$")
+INFRA_CHECKS = ("deploy", "smoke")  # a RED here may be the environment: an `env: <cause>` explains a rerun
+
+
+def red_dir(repo):
+    """Where a RED gate run's report is kept until make end-task or end-batch moves it (main's arg folder)."""
+    return arg_file(workflow_root(repo), "red")
+
+
+def keep_red_run(repo, level, base, report, text):
+    """Write a RED gate run's report (live-line redraws and colours taken out) under a name that a rerun never
+    overwrites, headed with HEAD, BASE and the failed checks; returns the path."""
+    head = head_sha(repo)
+    failed = [name for name in report.order if report.counts[name]["FAIL"]]
+    plain = "\n".join(line.rpartition("\r")[2] for line in ANSI.sub("", text).split("\n"))
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    path = os.path.join(red_dir(repo), "%s.red-%s-%s.log" % (RED_LEVELS[level], head[:8], stamp))
+    resolved = git(repo, "rev-parse", base).stdout.strip()
+    return write_line(path, "RED %s head=%s base=%s checks=%s\n%s" % (RED_LEVELS[level], head, resolved,
+                                                                     ",".join(failed), plain))
+
+
+def red_runs(repo, level, base):
+    """[{name, path, head, checks}] of the kept RED runs of a level (check-task, check-batch) from one base."""
+    folder = red_dir(repo)
+    base = git(repo, "rev-parse", base).stdout.strip()
+    runs = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            found = RED_HEADER.match(f.readline().rstrip("\n"))
+        if found and found.group(1) == level and found.group(3) == base:
+            runs.append({"name": name, "path": os.path.join(folder, name), "head": found.group(2),
+                         "checks": [c for c in found.group(4).split(",") if c]})
+    return runs
+
+
+def gate_rerun_problems(runs, green, text, known_ids):
+    """A RED run at the commit that later went GREEN is a rerun with no change: the report or review must explain it
+    on a `## Gate reruns` line naming the log, with a registry id (a new row, or the known flake's), or, when every
+    failed check is an infrastructure step (deploy, smoke), `env: <cause>`."""
+    section = re.search(r"^## Gate reruns\s*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    lines = section.group(1).splitlines() if section else []
+    problems = []
+    for run in [r for r in runs if green and r["head"] == green]:
+        named = [line for line in lines if run["name"] in line]
+        ids = [i for line in named for i in re.findall(TASK_ID, line) if i in known_ids]
+        infra = bool(run["checks"]) and all(c in INFRA_CHECKS for c in run["checks"])
+        env = any(re.search(r"\benv:\s*\S", line) for line in named)
+        if ids or (infra and env):
+            continue
+        need = "a registry id (a new row, or the known flake's)" + (" or env: <cause>" if infra else "")
+        problems.append("%s went RED (%s) at %s, which then went GREEN with no change: name it on a '## Gate reruns' "
+                        "line with %s" % (run["name"], ", ".join(run["checks"]) or "?", run["head"][:8], need))
+    return problems
+
+
 def command_levels(repo, args):
-    """check.py quick, task and batch."""
+    """check.py quick, task and batch; a RED task or batch run keeps its report (red_dir), so a rerun never
+    overwrites the evidence (DECISIONS.md #59)."""
     stored = "batch-base" if args.command == "batch" else "base"
     base, source = resolve_base(repo, args.base, stored_name=stored)
-    sys.stdout.write("BASE: %s (%s)\n" % (base, source))
-    report = Report(verbose=args.verbose)
+    out = Tee(sys.stdout)
+    out.write("BASE: %s (%s)\n" % (base, source))
+    report = Report(out=out, verbose=args.verbose)
     if args.command == "quick":
         run_quick(report, repo, base)
         return report.finish()
     if args.command == "task":
         run_task(report, repo, base)
-        return write_pass(report, repo, "check-task.pass")
-    run_batch(report, repo, base)
-    if not report.failures() and not dirty_paths(repo):
-        write_arg(repo, "check-task.pass", head_sha(repo))
-    return write_pass(report, repo, "check-batch.pass")
+        code = write_pass(report, repo, "check-task.pass")
+    else:
+        run_batch(report, repo, base)
+        if not report.failures() and not dirty_paths(repo):
+            write_arg(repo, "check-task.pass", head_sha(repo))
+        code = write_pass(report, repo, "check-batch.pass")
+    if report.failures():
+        sys.stdout.write("note: kept this RED run's report at %s\n" % keep_red_run(repo, args.command, base, report,
+                                                                                     out.copy.getvalue()))
+    return code
 
 
 def main(argv=None):

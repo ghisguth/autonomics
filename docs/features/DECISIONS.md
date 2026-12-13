@@ -487,3 +487,20 @@ allows writing the verdict file through a heredoc redirection).
     each paragraph and item joined back into one line (33 lines over 120, the longest 981) wraps GREEN with the same
     words in the same order. No rule retired: the review's lines were already linted, and the new line states it.
     Now impossible: a width refusal whose first line does not say how many lines are too wide and what splits them.
+59. **A RED gate run keeps its report; an unchanged rerun that goes GREEN is explained** (2026-12-13). B010's fixup
+    `make check-batch` failed 21 component tests, then went GREEN on an identical rerun; `B010-check-batch.log` holds
+    only the green run (M6.7's check-task the same), and nothing asked why. Gate logs are gitignored
+    (`.gitignore:36-38`, none tracked), and the user chose to keep it so: the logs carry home paths and stack traces.
+    Now `check.py task|batch` tees its report and, on RED, writes it to main's `arg/red/` as
+    `check-task.red-<head8>-<UTC>.log` (or `check-batch.…`), headed with HEAD, BASE and the failed checks, and prints
+    the path. `make end-task` moves the unit's (same BASE) into `runs/<ID>/`, `make end-batch` the batch's into
+    `batches/<B>-…`, both gitignored. A kept RED run at the commit the pass marker names is a rerun with no change:
+    the report (end-task) or review (end-batch) must name the log on a `## Gate reruns` line with a registry id that
+    exists (a new row, or the known flake's, M3.38 today); `env: <cause>` is enough only when every failed check is
+    an infrastructure step (`deploy`, `smoke`); otherwise the command refuses. A RED followed by a fix commit needs
+    nothing. A new quick check `tracked-logs` FAILs any tracked `docs/features/**/*.log` (a `git add -f`). Red proof:
+    a rule that never objects fails `RedRunTest`'s rerun test, the new `EndTest` and the new `BatchTest`; a
+    `command_levels` that keeps no log fails `RedRunTest`'s gate-level test; a `check_tracked_logs` that finds
+    nothing fails its test (a force-added log with a home path). Rule added: arg-orchestrate §3.1's clause, which
+    states the refusal; no rule retired. Now impossible: a RED gate's report is lost to a rerun, or a batch closes
+    after an unchanged RED-then-GREEN in a test check with no registry row named.
