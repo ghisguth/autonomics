@@ -2,7 +2,7 @@
 An alternative to k3s for running Autonomics on one machine: Postgres 17 with both databases, both dbmate migrations,
 the app and a scheduled sync, started with plain docker. **Production stays k3s** (`DEPLOY.md`); nothing under
 `deploy/` changes for compose. The stack is one project, `autonomics`, with the files `docker-compose.yml` (the real
-stack), `docker-compose.mock.yml` (the MockGarmin overlay) and `tools/compose/scheduler/`.
+stack), `docker-compose.mock.yml` (the MockGarmin overlay), `tools/compose/scheduler/` and `tools/compose-backup.sh`.
 
 ## Prerequisites
 Docker with Compose v2 (Rancher Desktop, Docker Desktop or Docker Engine). `make compose-proof` also needs `jq` and
@@ -50,13 +50,19 @@ With no Garmin login, a scheduled run is recorded `skipped`.
 only), then reprocesses the projections: `DATA.md` describes the archive. `DRY_RUN=1` writes nothing. It refuses
 `MOCK=1`, because the mock stack never holds real data.
 
-## Backups by hand
-There is no backup CronJob. Dump both databases from the running stack:
-```bash
-docker compose exec -T postgres pg_dump -U postgres -Fc --compress=6 --no-owner --no-acl autonomics > autonomics.dump
-docker compose exec -T postgres pg_dump -U postgres -Fc --compress=6 --no-owner --no-acl autonomics-blobs > blobs.dump
-```
-Restore with `pg_restore` into a fresh database, as `BACKUP-RESTORE.md` does for k3s.
+## Backups
+`make compose-backup` dumps both databases (`pg_dump --format=custom --compress=6 --no-owner --no-acl`, each read back
+with `pg_restore --list`) into a new `<COMPOSE_BACKUP_DIR>/<project>/<STAMP>/` folder, with `COMPOSE_BACKUP_DIR`
+defaulting to `$HOME/Backups/autonomics-compose`; it holds `autonomics-<STAMP>.dump`, `autonomics-blobs-<STAMP>.dump`,
+`SHA256SUMS` and `STACK` (`real` or `mock`). A backup never overwrites (an existing stamp folder is refused) and never
+stops the stack; the folders are owner-only (umask 077, mode 700), so keep `COMPOSE_BACKUP_DIR` out of synced folders.
+`MOCK=1` backs up the mock stack and marks the folder `STACK=mock`.
+`make compose-restore DIR=<folder> CONFIRM=<project>` replaces both databases from such a folder: it checks
+`SHA256SUMS`, refuses a `real` folder with `MOCK=1` (and a `mock` folder without it), prints the plan without
+`CONFIRM`, stops `app` and `scheduler`, recreates both databases, restores, runs both migrations and starts the stack
+again. A restore that fails before the first `DROP DATABASE` exits 1 with the app back; past it, exit 3 and the app
+stays down until `make compose-up` once fixed. A `make backup-pull` folder restores into compose too (no `STACK` file
+means real).
 
 ## Upgrades
 `make compose-up` rebuilds the images and re-runs both migrations before the app starts; pull the new code, run it
@@ -64,7 +70,8 @@ again. The volume is kept.
 
 ## What it lacks
 TLS (the app answers plain http on loopback; put a reverse proxy in front for anything else), the OpenTelemetry
-collector (`OTEL_EXPORTER_OTLP_ENDPOINT` is unset, so telemetry stays off) and the backup CronJob.
+collector (`OTEL_EXPORTER_OTLP_ENDPOINT` is unset, so telemetry stays off) and a scheduled backup
+(`make compose-backup` is manual).
 
 ## The proof
 `make compose-proof` (minutes, once, in the background) runs the mock stack in a throwaway project,
