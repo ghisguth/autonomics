@@ -24,7 +24,7 @@ public static class FitScalarExtractor
 			return null;
 		}
 
-		var zones = HrZoneSeconds.Compute(content.Points, zoneProfile);
+		var zones = HrZoneSeconds.Compute(content.Points, content.TimerEvents, zoneProfile);
 		var hasHeartRate = content.Points.Any(p => p.HeartRate is not null);
 		int? avgHr = null;
 		int? avgPower = null;

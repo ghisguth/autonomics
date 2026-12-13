@@ -4,7 +4,7 @@ namespace Autonomics.Garmin.Fit;
 public sealed record FitActivityScalars
 {
 	/// <summary>The extraction rule version; raised on any rule change so projections can be recomputed.</summary>
-	public const int Version = 2;
+	public const int Version = 3;
 
 	/// <summary>Gets where the heart rate came from.</summary>
 	public required HrSource HrSource { get; init; }

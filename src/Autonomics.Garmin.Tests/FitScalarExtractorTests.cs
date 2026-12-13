@@ -60,6 +60,121 @@ public sealed class FitScalarExtractorTests
 	}
 
 	[Fact]
+	public void ZonesShouldNotHoldAHeartRateAcrossATwoMinuteTimerPause()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 175), new(10, 175), new(20, 175), new(30, 175), new(150, 100), new(160, 100), new(170, 100)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(30, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.StopAll),
+			(150, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(170, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.StopAll),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([20, 0, 0, 0, 30]);
+	}
+
+	[Fact]
+	public void ZonesShouldEndTheHoldAtATimerStopBetweenRecords()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 175), new(10, 175), new(140, 100), new(150, 100)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(15, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Stop),
+			(135, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(150, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Stop),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([10, 0, 0, 0, 15]);
+	}
+
+	[Fact]
+	public void ZonesShouldCountNothingForARecordTakenWhileTheTimerIsStopped()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 175), new(30, 175), new(90, 175), new(150, 100), new(160, 100)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(30, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.StopAll),
+			(150, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([10, 0, 0, 0, 30]);
+	}
+
+	[Fact]
+	public void ZonesShouldCountTheRunningSecondsBeforeAPauseLongerThanFiveMinutes()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 175), new(100, 175), new(560, 100), new(570, 100)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(160, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.StopAll),
+			(560, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([10, 0, 0, 0, 160]);
+	}
+
+	[Fact]
+	public void ZonesShouldStillSkipAHoldOverFiveMinutesWhileTheTimerRuns()
+	{
+		// passes-at-base: locks the 300 s cap while the timer runs
+		// Arrange
+		FitSample[] samples = [new(0, 100), new(301, 100), new(311, 100)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([10, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void ZonesShouldIgnoreAStopOfAnEventOtherThanTheTimer()
+	{
+		// passes-at-base: locks that only timer events pause the hold
+		// Arrange
+		FitSample[] samples = [new(0, 175), new(10, 175), new(20, 175)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(10, Dynastream.Fit.Event.Workout, Dynastream.Fit.EventType.Stop),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		Zones(scalars).ShouldBe([0, 0, 0, 0, 20]);
+	}
+
+	[Fact]
 	public void ZonesShouldBeNullWithoutAProfile()
 	{
 		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(11, 1, 120)), withProfile: false);

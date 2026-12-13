@@ -100,8 +100,29 @@ internal static class FitReader
 			points.Add(new FitPoint(timestamp.GetTimeStamp(), record.GetHeartRate(), record.GetDistance(), record.GetEnhancedSpeed() ?? record.GetSpeed(), record.GetPower()));
 		}
 
+		var timerEvents = new List<FitTimerEvent>();
+		foreach (var message in listener.FitMessages.EventMesgs)
+		{
+			if (message.GetEvent() != Event.Timer || message.GetTimestamp() is not { } timestamp)
+			{
+				continue;
+			}
+
+			bool? running = message.GetEventType() switch
+			{
+				EventType.Start => true,
+				EventType.Stop or EventType.StopAll or EventType.StopDisable or EventType.StopDisableAll => false,
+				EventType.Invalid or EventType.Marker or EventType.ConsecutiveDepreciated or EventType.BeginDepreciated or EventType.EndDepreciated or EventType.EndAllDepreciated => null,
+				_ => null,
+			};
+			if (running is { } value)
+			{
+				timerEvents.Add(new FitTimerEvent(timestamp.GetTimeStamp(), value));
+			}
+		}
+
 		var hasStrap = listener.FitMessages.DeviceInfoMesgs.Any(d => d.GetDeviceType() == StrapDeviceType);
 		var sessions = listener.FitMessages.SessionMesgs.Select(s => new FitSession(s.GetAvgHeartRate(), s.GetAvgPower())).ToList();
-		return new FitContent(points, hasStrap, sessions);
+		return new FitContent(points, hasStrap, sessions, [.. timerEvents.OrderBy(e => e.Seconds)]);
 	}
 }

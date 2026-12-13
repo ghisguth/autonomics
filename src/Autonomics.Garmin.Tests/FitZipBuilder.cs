@@ -27,7 +27,7 @@ internal static class FitZipBuilder
 		Z5Floor = 171,
 	};
 
-	public static byte[] Fit(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null)
+	public static byte[] Fit(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null, IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null)
 	{
 		using var stream = new MemoryStream();
 		var encode = new Encode(ProtocolVersion.V20);
@@ -77,6 +77,15 @@ internal static class FitZipBuilder
 			encode.Write(record);
 		}
 
+		foreach (var (seconds, kind, type) in events ?? [])
+		{
+			var timerEvent = new EventMesg();
+			timerEvent.SetTimestamp(new Dynastream.Fit.DateTime(StartSeconds + seconds));
+			timerEvent.SetEvent(kind);
+			timerEvent.SetEventType(type);
+			encode.Write(timerEvent);
+		}
+
 		foreach (var (hr, power) in sessions ?? [])
 		{
 			var session = new SessionMesg();
@@ -115,8 +124,12 @@ internal static class FitZipBuilder
 
 	public static byte[] ZipOfFit(byte[] fit) => Zip(("1_ACTIVITY.fit", fit));
 
-	public static byte[] ZipOfSamples(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null) =>
-		ZipOfFit(Fit(samples, deviceTypes, sessions));
+	public static byte[] ZipOfSamples(
+		IEnumerable<FitSample> samples,
+		IReadOnlyList<byte>? deviceTypes = null,
+		IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null,
+		IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null) =>
+		ZipOfFit(Fit(samples, deviceTypes, sessions, events));
 
 	public static byte[] GpxZip() => Zip(("1.gpx", Encoding.UTF8.GetBytes("<gpx/>")));
 
