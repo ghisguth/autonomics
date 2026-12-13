@@ -4533,7 +4533,7 @@ tasks:
     empty without an HR zone profile'
   tier: T1
   kind: fix
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.2-3 and I-005 (first
     half); verified by the architect against the code. RunGroupView.tsx:263 prints verdictSummary and :265 renders Changes
@@ -4541,7 +4541,8 @@ tasks:
     two long-run rules cannot be explained. With no zone profile every Z4 cell is a dash with no hint. Do: a small rule
     badge per session, one delta line, and a one-line hint linking to Settings when HR exists but every Z4 value is null.
     [2026-12-12 blocked] brief decision: a Rule column (A) or the rule in the group header with a chip only for mixed
-    groups (B, recommended; keeps M4.25''s lighter table)'
+    groups (B, recommended; keeps M4.25''s lighter table) [2026-12-12 ready] user decided B (rule in the group header,
+    per row only in mixed groups), 2026-12-12; brief amended'
 - id: M6.16
   milestone: M6
   title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
