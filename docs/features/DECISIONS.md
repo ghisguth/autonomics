@@ -353,3 +353,29 @@ proof through a real `task` spawn).
     retired: no prose rule was added; the skill's permission sentence names the OMP guard. Now impossible: an OMP
     falsifier changes a tracked file in the main checkout or a lane with git or the edit/write tools, whatever the brief
     or the implementer's prompt says.
+
+## Ten OMP and gate gaps from B010 (2026-12-13, arg-process)
+Not a cool-down case: the failures happened in B010's Oh My Pi run, not in this session, and most recur across
+batches (the C# waiver in B008, B009 and B010; hand-written Added lines in B008 and B010). The architect's brief
+(`data/reviews/2026-12-13-arg-process-brief.md`, gitignored) carried the evidence; the user approved the plan with
+three amendments (RED logs stay local and gitignored, an `env:` cause only for infrastructure steps, a guard test that
+allows writing the verdict file through a heredoc redirection).
+
+46. **OMP runs `git worktree add` as git and shows command output verbatim** (2026-12-13). omp 19.6.0 rewrites a bash
+    `git [-C dir] worktree add [-b|--detach|-q] <path> [rev]` into `omp worktree add` while its setting
+    `worktree.clone` is true (the default): a registered worktree at HEAD (dirty and untracked files left out) over
+    which the checkout's ignored folders are cloned. M6.33's falsifier got the main checkout's `node_modules/` that way,
+    its `ln -s …/node_modules` landed inside it as `node_modules/node_modules`, and 14 vitest tests failed on two copies
+    of React; M6.7's falsifier hit a VSTest handshake failure until it deleted the cloned `bin/`/`obj/`. Separately
+    omp's shell minimizer elided `git diff`/`git log -p` hunks ("output summarized by the git filter") and rewrote
+    `tools/arg.py` output in B010 (5 times). Now `.omp/config.yml` sets `worktree.clone: false` and
+    `shellMinimizer.enabled: false`; `read.summarize` stays on (an outline, then a ranged read, is cheap and visible).
+    arg-falsify §1 says the scratch worktree is plain and how to link `node_modules`. Live proof, in a throwaway clone
+    with an ignored `node_modules/` and `obj/`: before, `omp -p` running `git worktree add --detach W HEAD` printed
+    `[ran as omp worktree add]` and W held the ignored folders; after, plain git ran, W had neither, and
+    `git worktree list` and `git -C W status` worked. `git log -p -n 60` through omp bash: before, 2 "summarized by the
+    git filter" results with 96 elided hunks; after, none (one head/tail cut with the whole output in `local://`).
+    `omp config get` reads both values from the project layer. Correction to the brief: the clone does have its `.git`
+    file; M6.33's `ls -d .git` ran in `ClientApp/`. No rule retired: a setting, plus one line of fact in the skill.
+    Now impossible: an OMP falsifier's scratch worktree starts with another checkout's ignored build folders, or an
+    OMP agent reads a diff or a tool's output with hunks or lines silently left out.

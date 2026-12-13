@@ -26,3 +26,15 @@ async:
 # The `find` tool is judged by the "judge" model role, which can resolve to a cloud model; grep and glob cover it.
 find:
   enabled: off
+
+# `git worktree add` in bash stays plain git (DECISIONS 46). By default omp runs it as `omp worktree add`, a
+# copy-on-write clone that carries the checkout's ignored node_modules/, bin/ and obj/ (obj/ with the source checkout's
+# paths) into the falsifier's scratch worktree.
+worktree:
+  clone: false
+
+# Command output reaches agents verbatim (DECISIONS 46): the minimizer elides git diff hunks and rewrites the
+# output of tools/arg.py and tools/check.py, whose stdout is a contract. omp's head/tail cut of very long output,
+# with the whole output kept as a local:// artifact, still applies.
+shellMinimizer:
+  enabled: false

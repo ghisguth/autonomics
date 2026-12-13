@@ -27,6 +27,9 @@ of `<repo>`, the first `worktree ` line of `git -C <tree> worktree list --porcel
 a lane names the lane).
 Build and test there only from the physical path (`cd "$(realpath /tmp/autonomics)/<checkout>/worktrees/falsify-<ID>"`,
 `/private/tmp/...` on macOS): under the `/tmp` link `dotnet build` loses the `.editorconfig` sections (CS1591).
+It is a plain git worktree (on OMP too, `.omp/config.yml` `worktree.clone: false`): no `node_modules`, `bin/` or
+`obj/`. For SPA tests link the main checkout's once:
+`ln -s <repo>/src/Autonomics/ClientApp/node_modules W/src/Autonomics/ClientApp/node_modules`.
 A mutation is an Edit of a file in that worktree; with `W` its physical path, the only git commands you run there are
 `git -C W restore <file>` (undo the mutation), `git -C W status --porcelain` (empty before you write the round),
 `git -C W diff` and `git -C W checkout --detach <sha>`: the permission rules allow exactly these
