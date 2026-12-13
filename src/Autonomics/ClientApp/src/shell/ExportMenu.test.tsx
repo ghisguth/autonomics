@@ -33,10 +33,18 @@ function stubClipboard(clipboard: { writeText: ReturnType<typeof vi.fn>; write?:
 	Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
 }
 
+/** Plain HTTP on a LAN address: no Clipboard API, not a secure context. Call after `openMenu()`. */
+function removeClipboard() {
+	Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+	Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+}
+
 describe("ExportMenu", () => {
 	const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 	const originalCreate = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
 	const originalRevoke = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+	const originalSecureContext = Object.getOwnPropertyDescriptor(window, "isSecureContext");
+	const originalExecCommand = Object.getOwnPropertyDescriptor(document, "execCommand");
 
 	beforeEach(() => {
 		Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:report"), configurable: true, writable: true });
@@ -50,6 +58,8 @@ describe("ExportMenu", () => {
 			["clipboard", originalClipboard, navigator],
 			["createObjectURL", originalCreate, URL],
 			["revokeObjectURL", originalRevoke, URL],
+			["isSecureContext", originalSecureContext, window],
+			["execCommand", originalExecCommand, document],
 		] as const) {
 			if (original) {
 				Object.defineProperty(target, name, original);
@@ -181,6 +191,100 @@ describe("ExportMenu", () => {
 		expect(await screen.findByText("Copied as Markdown")).toBeInTheDocument();
 		expect(await readBlob(await items[0]["text/plain"])).toBe(report);
 		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+	});
+
+	it("copies through a selected textarea when the page has no clipboard API", async () => {
+		answerReport();
+		vi.stubGlobal("ClipboardItem", undefined);
+		let copied = "";
+		let selected = false;
+		const execCommand = vi.fn((command: string) => {
+			const area = document.activeElement as HTMLTextAreaElement;
+			copied = area.value;
+			selected = area.selectionStart === 0 && area.selectionEnd === area.value.length;
+			return command === "copy";
+		});
+		Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		removeClipboard();
+		await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+
+		expect(await screen.findByText("Copied as Markdown")).toBeInTheDocument();
+		expect(execCommand).toHaveBeenCalledTimes(1);
+		expect(execCommand).toHaveBeenCalledWith("copy");
+		expect(copied).toBe(report);
+		expect(selected).toBe(true);
+		expect(document.querySelector("textarea")).toBeNull();
+	});
+
+	it("says copying needs HTTPS when the browser refuses the legacy copy", async () => {
+		answerReport();
+		vi.stubGlobal("ClipboardItem", undefined);
+		Object.defineProperty(document, "execCommand", { value: vi.fn(() => false), configurable: true });
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		removeClipboard();
+		await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+
+		const status = await screen.findByText("Copying needs HTTPS or localhost; use Download Markdown");
+		expect(status).toHaveClass("text-bad");
+		expect(screen.queryByText(/Export failed/)).toBeNull();
+		expect(document.querySelector("textarea")).toBeNull();
+	});
+
+	it("says copying needs HTTPS when there is no copy command either", async () => {
+		answerReport();
+		vi.stubGlobal("ClipboardItem", undefined);
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		removeClipboard();
+		await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+
+		const status = await screen.findByText("Copying needs HTTPS or localhost; use Download Markdown");
+		expect(status).toHaveClass("text-bad");
+		expect(screen.queryByText(/Export failed/)).toBeNull();
+		expect(document.querySelector("textarea")).toBeNull();
+	});
+
+	it("says copying needs HTTPS when the copy command throws", async () => {
+		answerReport();
+		vi.stubGlobal("ClipboardItem", undefined);
+		Object.defineProperty(document, "execCommand", {
+			value: vi.fn(() => {
+				throw new Error("refused");
+			}),
+			configurable: true,
+		});
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		removeClipboard();
+		await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+
+		const status = await screen.findByText("Copying needs HTTPS or localhost; use Download Markdown");
+		expect(status).toHaveClass("text-bad");
+		expect(screen.queryByText(/Export failed/)).toBeNull();
+		expect(document.querySelector("textarea")).toBeNull();
+	});
+
+	it("clears the previous outcome when a new export starts", async () => {
+		answerReport();
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+		renderWithProviders(<ExportMenu />, url);
+
+		const user = await openMenu();
+		await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }));
+		expect(await screen.findByText("Downloaded autonomics-2026-09-12-2026-12-10.md")).toBeInTheDocument();
+
+		vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => undefined));
+		await user.click(screen.getByRole("button", { name: "Export as Markdown" }));
+		await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }));
+
+		expect(screen.getByRole("status")).toBeEmptyDOMElement();
 	});
 
 	it("says the export failed when the API answers 503", async () => {

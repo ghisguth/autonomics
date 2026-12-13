@@ -11,6 +11,36 @@ interface Outcome {
 
 const RevokeDelayMs = 1000;
 
+const CopyUnavailableMessage = "Copying needs HTTPS or localhost; use Download Markdown";
+
+/** No way to reach the clipboard from this page: no Clipboard API (plain HTTP) and the legacy copy was refused. */
+class CopyUnavailableError extends Error {}
+
+/** The legacy copy: select the text in an off-screen textarea and run the copy command. True when it copied. */
+function copyWithTextarea(value: string): boolean {
+	if (typeof document.execCommand !== "function") {
+		return false;
+	}
+	const area = document.createElement("textarea");
+	area.value = value;
+	area.setAttribute("readonly", "");
+	area.style.position = "fixed";
+	area.style.top = "0";
+	area.style.left = "0";
+	area.style.opacity = "0";
+	document.body.append(area);
+	area.focus({ preventScroll: true });
+	area.select();
+	area.setSelectionRange(0, value.length);
+	try {
+		return document.execCommand("copy");
+	} catch {
+		return false;
+	} finally {
+		area.remove();
+	}
+}
+
 /** Saves text as a file through a temporary anchor, the one way a download starts without navigating. */
 function saveAsFile(text: string, fileName: string) {
 	const href = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
@@ -26,7 +56,9 @@ function saveAsFile(text: string, fileName: string) {
 
 /**
  * Puts the report on the clipboard. Where `ClipboardItem` exists the item holds the promise of the text and is written
- * synchronously, inside the click: Safari drops the user gesture across an awaited fetch.
+ * synchronously, inside the click: Safari drops the user gesture across an awaited fetch. Outside a secure context
+ * there is no Clipboard API, so it falls back to the legacy copy, which browsers may refuse after the fetch (Safari
+ * does).
  */
 async function copyText(text: Promise<string>) {
 	if (typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function") {
@@ -35,7 +67,14 @@ async function copyText(text: Promise<string>) {
 		return;
 	}
 
-	await navigator.clipboard.writeText(await text);
+	if (typeof navigator.clipboard?.writeText === "function") {
+		await navigator.clipboard.writeText(await text);
+		return;
+	}
+
+	if (!copyWithTextarea(await text)) {
+		throw new CopyUnavailableError(CopyUnavailableMessage);
+	}
 }
 
 const itemClass = "text-primary data-[highlighted]:bg-surface-muted data-[disabled]:opacity-50 flex h-11 cursor-pointer items-center gap-2 rounded px-3 text-sm outline-none select-none sm:h-9";
@@ -52,10 +91,12 @@ export function ExportMenu() {
 		}
 
 		setPending(true);
+		setOutcome(null);
 		try {
 			setOutcome({ text: await action(), failed: false });
 		} catch (error) {
-			setOutcome({ text: `Export failed: ${describeError(error)}`, failed: true });
+			const text = error instanceof CopyUnavailableError ? error.message : `Export failed: ${describeError(error)}`;
+			setOutcome({ text, failed: true });
 		} finally {
 			setPending(false);
 		}
