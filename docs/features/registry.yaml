@@ -147,7 +147,7 @@ batches:
   milestone: M2
   status: open
   base: ef966efcee4afcc0e58784687772f73c52cf5a4d
-  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14]
+  tasks: [M6.29, M6.30, M5.21, M6.11, M6.19, M6.20, M6.25, M5.23, M6.32, M6.17, M6.10, M6.7, M5.20, M5.22, M6.14, M6.15]
   openedAt: 2026-12-12T19:45-08:00
 tasks:
 - id: M0.1
@@ -4543,6 +4543,7 @@ tasks:
     [2026-12-12 blocked] brief decision: a Rule column (A) or the rule in the group header with a chip only for mixed
     groups (B, recommended; keeps M4.25''s lighter table) [2026-12-12 ready] user decided B (rule in the group header,
     per row only in mixed groups), 2026-12-12; brief amended'
+  batch: B010
 - id: M6.16
   milestone: M6
   title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
