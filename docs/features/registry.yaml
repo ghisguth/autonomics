@@ -5176,3 +5176,14 @@ tasks:
   notes: 'B010 review; M6.7 falsifier round 1 findings 1 and observations: removing IsCapped from the outer i-loop keeps
     441 green; changing <= to < at the recurrence boundary keeps 441 green. docs/features/runs/M6.7/falsifier.md round
     1.'
+- id: M6.38
+  milestone: M6
+  title: k8s-declarative skill still says the shared infrastructure is "installed by LetUsCook's make targets"; M5.20
+    made the k3s route this repo's own
+  tier: T0
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B010 review; M5.20 falsifier observation and docs/features/reports/M5.20.md Found-not-fixed; verified at 9f97c3c:
+    .claude/skills/k8s-declarative/SKILL.md:11. Process row: arg-process decides the wording; Makefile and deploy/ no
+    longer name LetUsCook (bbf0a5b, 204ddcf).'
