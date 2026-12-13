@@ -296,12 +296,14 @@ deploy-dev-cert: ## Export the .NET dev certificate into the local autonomics na
 	kubectl --context=$(CTX_LOCAL) -n autonomics create secret tls tls --cert="$$_TMP/tls.crt" --key="$$_TMP/tls.key" --dry-run=client -o yaml | kubectl --context=$(CTX_LOCAL) apply -f - >/dev/null; \
 	echo "✅ TLS secret 'tls' deployed to autonomics on $(CTX_LOCAL)."
 
-prod-tls-copy: ## Copy the shared TLS secret from default into autonomics in production
+prod-tls-copy: ## Copy the production TLS secret named in deploy/site.env into autonomics as tls
+	$(if $(AUTONOMICS_PROD_TLS_NAMESPACE),,$(error AUTONOMICS_PROD_TLS_NAMESPACE is empty or missing in deploy/site.env))
+	$(if $(AUTONOMICS_PROD_TLS_SECRET),,$(error AUTONOMICS_PROD_TLS_SECRET is empty or missing in deploy/site.env))
 	@kubectl --context=$(CTX_PROD) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(CTX_PROD) apply -f - >/dev/null
-	@kubectl --context=$(CTX_PROD) -n default get secret tls -o json \
-		| jq 'del(.metadata.namespace, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations)' \
+	@kubectl --context=$(CTX_PROD) -n $(AUTONOMICS_PROD_TLS_NAMESPACE) get secret $(AUTONOMICS_PROD_TLS_SECRET) -o json \
+		| jq 'del(.metadata.namespace, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations) | .metadata.name = "tls"' \
 		| kubectl --context=$(CTX_PROD) -n autonomics apply -f - >/dev/null
-	@echo "✅ TLS secret copied into autonomics on $(CTX_PROD)."
+	@echo "✅ TLS secret $(AUTONOMICS_PROD_TLS_NAMESPACE)/$(AUTONOMICS_PROD_TLS_SECRET) copied into autonomics as tls on $(CTX_PROD)."
 
 initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage; on the host at localhost:5440)
 	@bash deploy/scripts/db-secret.sh check $(CTX_LOCAL) --no-server

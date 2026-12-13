@@ -15,5 +15,6 @@ spec:
         - name: autonomics
           port: 80
   tls:
-    # TLS secrets are namespaced: `make prod-tls-copy` copies the shared one from the default namespace.
+    # TLS secrets are namespaced: `make prod-tls-copy` copies the secret named by AUTONOMICS_PROD_TLS_NAMESPACE
+    # and AUTONOMICS_PROD_TLS_SECRET (deploy/site.env).
     secretName: tls

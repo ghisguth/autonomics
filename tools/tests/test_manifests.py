@@ -1120,9 +1120,11 @@ def read_site(path):
 
 
 class SiteSettingsTests(unittest.TestCase):
-    """deploy/site.env is the one place that names the registry, the production hosts and the kube contexts."""
+    """deploy/site.env is the one place that names the registry, the production hosts, the kube contexts and the
+    production TLS source."""
 
-    KEYS = {"AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_LOCAL_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"}
+    KEYS = {"AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_LOCAL_CONTEXT", "AUTONOMICS_PROD_HOST_RULE",
+            "AUTONOMICS_PROD_TLS_NAMESPACE", "AUTONOMICS_PROD_TLS_SECRET"}
 
     def test_site_and_example_have_the_same_keys_and_the_example_is_neutral(self):
         site, example = read_site(SITE_ENV), read_site(SITE_EXAMPLE)
@@ -1137,6 +1139,7 @@ class SiteSettingsTests(unittest.TestCase):
         self.assertEqual("production", example["AUTONOMICS_PROD_CONTEXT"])
         self.assertEqual("rancher-desktop", example["AUTONOMICS_LOCAL_CONTEXT"])
         self.assertNotEqual(site["AUTONOMICS_REGISTRY"], example["AUTONOMICS_REGISTRY"])
+        self.assertNotEqual(site["AUTONOMICS_PROD_TLS_NAMESPACE"], example["AUTONOMICS_PROD_TLS_NAMESPACE"])
         for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"):
             self.assertNotEqual(site[key], example[key], key)
 
@@ -1156,7 +1159,8 @@ class SiteNamesTests(unittest.TestCase):
         site = read_site(SITE_ENV)
         hosts = re.findall(r"Host\(`([^`]+)`\)", site["AUTONOMICS_PROD_HOST_RULE"])
         self.assertTrue(hosts)
-        banned = [site["AUTONOMICS_REGISTRY"], site["AUTONOMICS_PROD_CONTEXT"], *hosts]
+        banned = [site["AUTONOMICS_REGISTRY"], site["AUTONOMICS_PROD_CONTEXT"],
+                  site["AUTONOMICS_PROD_TLS_NAMESPACE"], *hosts]
         local = site["AUTONOMICS_LOCAL_CONTEXT"]
         for path in tracked_deploy_files():
             with open(path, encoding="utf-8") as handle:
@@ -1226,10 +1230,12 @@ class SiteMakefileTests(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp.name, "deploy"))
         shutil.copy(os.path.join(ROOT, "Makefile"), self.tmp.name)
 
-    def _site(self, prod="test-prod", local="test-local"):
+    def _site(self, prod="test-prod", local="test-local", tls=None):
         with open(os.path.join(self.tmp.name, "deploy", "site.env"), "w", encoding="utf-8") as handle:
             handle.write(f"AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT={prod}\n"
                          f"AUTONOMICS_LOCAL_CONTEXT={local}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+            if tls:
+                handle.write(f"AUTONOMICS_PROD_TLS_NAMESPACE={tls[0]}\nAUTONOMICS_PROD_TLS_SECRET={tls[1]}\n")
 
     def _make(self, *targets):
         return subprocess.run(["make", "-n", *targets], cwd=self.tmp.name, capture_output=True, text=True, check=False)
@@ -1255,6 +1261,93 @@ class SiteMakefileTests(unittest.TestCase):
                 self.assertEqual(2, result.returncode, result.stdout)
                 self.assertIn(key, result.stderr)
                 self.assertEqual("", result.stdout)
+
+    def test_prod_tls_copy_takes_its_source_from_the_site(self):
+        self._site(tls=("tls-source-test", "cert-test"))
+        result = self._make("prod-tls-copy")
+        self.assertEqual(0, result.returncode, result.stderr)
+        out = result.stdout
+        self.assertIn("kubectl --context=test-prod -n tls-source-test get secret cert-test -o json", out)
+        self.assertIn('.metadata.name = "tls"', out)
+        self.assertIn("kubectl --context=test-prod -n autonomics apply -f -", out)
+        self.assertNotIn("default", out)
+
+    def test_prod_tls_copy_stops_without_its_site_keys(self):
+        self._site()
+        result = self._make("prod-tls-copy")
+        self.assertEqual(2, result.returncode, result.stdout)
+        self.assertIn("AUTONOMICS_PROD_TLS_NAMESPACE", result.stderr)
+        self.assertEqual("", result.stdout)
+        self._site()
+        with open(os.path.join(self.tmp.name, "deploy", "site.env"), "a", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_PROD_TLS_NAMESPACE=tls-source-test\n")
+        result = self._make("prod-tls-copy")
+        self.assertEqual(2, result.returncode, result.stdout)
+        self.assertIn("AUTONOMICS_PROD_TLS_SECRET", result.stderr)
+        self.assertEqual("", result.stdout)
+
+
+class InfraCheckTests(unittest.TestCase):
+    """infra-check and infra-check-prod name this deployment's own prerequisites, never another repository's targets."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        os.makedirs(os.path.join(self.tmp.name, "deploy"))
+        shutil.copy(os.path.join(ROOT, "Makefile"), self.tmp.name)
+        with open(os.path.join(self.tmp.name, "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT=test-prod\n"
+                         "AUTONOMICS_LOCAL_CONTEXT=test-local\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        # A fake kubectl stands in for the cluster: only the real binary is never reached. FAIL_ON makes one call
+        # fail; an empty FAIL_ON must match nothing (an empty pattern would).
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bin)
+        kubectl = os.path.join(self.bin, "kubectl")
+        with open(kubectl, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/bash\n"
+                         'case "$*" in *"get --raw"*) exit 0;; esac\n'
+                         '[ -n "${FAIL_ON:-}" ] && case "$*" in *"$FAIL_ON"*) exit 1;; esac\n'
+                         "exit 0\n")
+        os.chmod(kubectl, 0o755)
+
+    def _check(self, target, fail_on):
+        env = {k: v for k, v in os.environ.items() if k != "FAIL_ON"}
+        env["PATH"] = self.bin + os.pathsep + env["PATH"]
+        env["FAIL_ON"] = fail_on
+        result = subprocess.run(["make", target], cwd=self.tmp.name, env=env, capture_output=True, text=True,
+                                check=False)
+        self.assertNotIn("LetUsCook", result.stdout)
+        self.assertNotIn("../", result.stdout)
+        return result
+
+    def test_infra_check_reports_missing_traefik(self):
+        result = self._check("infra-check", "get deploy traefik")
+        self.assertEqual(2, result.returncode, result.stdout)
+        self.assertIn("Traefik", result.stdout)
+        self.assertIn("Rancher Desktop", result.stdout)
+
+    def test_infra_check_reports_missing_crds(self):
+        result = self._check("infra-check", "get crd ingressroutes.traefik.io")
+        self.assertEqual(2, result.returncode, result.stdout)
+        self.assertIn("ingressroutes.traefik.io", result.stdout)
+
+    def test_infra_check_warns_about_observability_without_failing(self):
+        result = self._check("infra-check", "get namespace observability")
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertIn("observability", result.stdout)
+
+    def test_infra_check_prod_reports_missing_prerequisites(self):
+        result = self._check("infra-check-prod", "get crd ingressroutes.traefik.io")
+        self.assertEqual(2, result.returncode, result.stdout)
+        result = self._check("infra-check-prod", "get namespace registry")
+        self.assertEqual(2, result.returncode, result.stdout)
+        self.assertIn("registry.test", result.stdout)
+
+    def test_both_checks_pass_when_everything_is_present(self):  # passes-at-base: locks the all-present exit-0 path
+        for target in ("infra-check", "infra-check-prod"):
+            with self.subTest(target=target):
+                result = self._check(target, "")
+                self.assertEqual(0, result.returncode, result.stdout)
 
 
 class ProdModeFromContextTests(unittest.TestCase):
