@@ -3852,7 +3852,10 @@ tasks:
     IsRefusal accepts any Rejected 4xx, and GarminResponse.cs:94 maps every non-HTML 4xx without cf-mitigated to Rejected,
     so a plain-text or empty 400/403/408 from a proxy on di-refresh is read as Garmin refusing the token and wipes a valid
     session to Expired. GARMIN.md section 2 says only an OAuth JSON refusal is Rejected. When M4.34 leaves the backlog,
-    fix this neighbour in the same task: require Body Json (and 400, 401 or 403) for a refusal; anything else is transient.'
+    fix this neighbour in the same task: require Body Json (and 400, 401 or 403) for a refusal; anything else is transient.
+    [2026-12-12 note] Architect 2026-12-12: the committed brief predates the F-011 note (GarminAuthClient.cs:106 IsRefusal
+    wiping a session on a non-JSON 4xx). Amend the brief for it before M4.34 leaves the backlog; do not start from the
+    brief as it stands.'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
