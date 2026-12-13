@@ -4575,7 +4575,7 @@ tasks:
   title: 'Date range picker: typing a year snaps the range back to 90 days, and an open tab never rolls over at midnight'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-018.1-2; verified by the
     architect against the code. RangePicker.tsx and RangeSheet.tsx write every <input type=date> change straight to the
@@ -4588,6 +4588,10 @@ tasks:
   batch: B010
   startedAt: 2026-12-12T22:46-08:00
   brief: docs/features/briefs/M6.17.md
+  doneAt: 2026-12-12T23:16-08:00
+  report: docs/features/reports/M6.17.md
+  commits: [34e69ba4, f76901d2, c20ae44b]
+  falsifierGoSha: c20ae44b
 - id: M6.18
   milestone: M6
   title: Weekly rollups hide a week that has only scale or tape readings
