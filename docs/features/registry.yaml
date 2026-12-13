@@ -5254,3 +5254,15 @@ tasks:
     shared resource (host start timeouts, ports, a static, the test database or blob store, thread pool starvation), fix
     the cause, and prove it with N consecutive full-suite runs green. Every gate rerun until green hides real failures
     meanwhile.'
+- id: M6.39
+  milestone: M6
+  title: 'Strength outlier rule: the inner loop''s cap guard is unpinned; run the M6.37 cap test in both orders ([37,
+    34] and [34, 37])'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External brief review 2026-12-13, checked by the architect: StrengthProgressionTests.cs:280 builds only 20 x6,
+    37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
+    37 kills it (and survives dropping the outer guard). Do: make the test a Theory over both orders, one passes-at-base
+    line, mutation proof for both guards.'
