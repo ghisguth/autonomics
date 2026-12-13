@@ -4403,7 +4403,7 @@ tasks:
   title: 'Moving time 0 counts as 0 minutes: fall back to the duration, derive pace when the average speed is missing'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-004; verified by the architect
     against the code. Local database: 36 activities have moving_s = 0 (2 of them runs). TrainingRollup.cs:22 and RunComparisons.cs:91
@@ -4416,13 +4416,17 @@ tasks:
   startedAt: 2026-12-12T17:18-08:00
   brief: docs/features/briefs/M6.8.md
   group: M6.18,M6.9,M6.8
+  doneAt: 2026-12-12T18:23-08:00
+  report: docs/features/reports/M6.8.md
+  commits: [a0885e04, 77cc6319, df74d4d0, 366189b1, ea8709cf, b00862a8, bd434601, d7f37e1c]
+  falsifierGoSha: d7f37e1c
 - id: M6.9
   milestone: M6
   title: 'Two rules from ANALYTICS.md broken by one operator: a null HR delta reads as easier-at-slower-pace, and zero
     FIT power gives W/bpm 0'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-007; verified by the architect
     against the code. RunComparisons.cs:138 uses !(avgHrBpm >= Step), true when the delta is null (ANALYTICS.md section
@@ -4433,6 +4437,10 @@ tasks:
   startedAt: 2026-12-12T17:18-08:00
   brief: docs/features/briefs/M6.9.md
   group: M6.18,M6.9,M6.8
+  doneAt: 2026-12-12T18:23-08:00
+  report: docs/features/reports/M6.9.md
+  commits: [a0885e04, 77cc6319, df74d4d0, 366189b1, ea8709cf, b00862a8, bd434601, d7f37e1c]
+  falsifierGoSha: d7f37e1c
 - id: M6.10
   milestone: M6
   title: HR zones credit a paused watch timer (up to 5 minutes) to the zone before the pause
@@ -4554,7 +4562,7 @@ tasks:
   title: Weekly rollups hide a week that has only scale or tape readings
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-018.3; verified by the
     architect against the code. WeeklyRollupsView.tsx:13-16 calls a week empty when it has no wellness days and no sessions,
@@ -4564,6 +4572,10 @@ tasks:
   startedAt: 2026-12-12T17:18-08:00
   brief: docs/features/briefs/M6.18.md
   group: M6.18,M6.9,M6.8
+  doneAt: 2026-12-12T18:23-08:00
+  report: docs/features/reports/M6.18.md
+  commits: [a0885e04, 77cc6319, df74d4d0, 366189b1, ea8709cf, b00862a8, bd434601, d7f37e1c]
+  falsifierGoSha: d7f37e1c
 - id: M6.19
   milestone: M6
   title: 'Copy as Markdown fails over plain HTTP (the compose stack on a LAN address): fall back or say why'
