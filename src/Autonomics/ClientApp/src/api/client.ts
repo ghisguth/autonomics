@@ -54,6 +54,9 @@ export function describeError(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** The problem `type` a settings or zone-profile write answers when the reprocess after the stored write failed; the write itself stays stored. */
+export const REPROCESS_INTEGRITY_PROBLEM = "urn:autonomics:problem:reprocess-integrity";
+
 function withQuery(path: string, query?: ApiQuery): string {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query ?? {})) {

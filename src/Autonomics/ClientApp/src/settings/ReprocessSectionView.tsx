@@ -8,10 +8,14 @@ export interface ReprocessSectionViewProps {
 	onRun: () => void;
 }
 
-/** The action that applies new HR zones and run rules: rebuilds the activity projections from the raw payloads. */
+/** The manual recovery action: rebuilds the activity projections from the raw payloads after a failed reprocess or a raw-data change made outside the app. */
 export function ReprocessSectionView({ running, activityRows, error, onRun }: ReprocessSectionViewProps) {
 	return (
-		<SettingsCard as="section" title="Apply to activities" description="New HR zone profiles and run-classification rules take effect on activities at the next reprocess.">
+		<SettingsCard
+			as="section"
+			title="Apply to activities"
+			description="Rebuilds the activity projections from the raw payloads. Saving run rules or HR zone profiles reprocesses activities automatically; use this card after a failed reprocess or a raw-data change made outside the app."
+		>
 			<div className="flex flex-wrap items-center gap-4">
 				<button
 					type="button"

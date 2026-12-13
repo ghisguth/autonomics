@@ -1,11 +1,9 @@
-import { Check, Pencil, Plus, RefreshCw, Save } from "lucide-react";
+import { Check, Pencil, Plus, Save } from "lucide-react";
 import type { FormEvent } from "react";
-import type { ReprocessRange } from "../api/client";
 import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto } from "../api/types";
-import { plural } from "../format/number";
 import type { FieldErrors } from "./form";
 import { SettingsCard } from "./SettingsCard";
-import { describeRange, floorIds, methodLabels, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
+import { floorIds, methodLabels, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 
 export interface HrZonesSectionViewProps {
 	profiles: readonly HrZoneProfileDto[];
@@ -15,14 +13,12 @@ export interface HrZonesSectionViewProps {
 	saving: boolean;
 	/** The `validFrom` of the profile being replaced, or null in Add mode. */
 	editing: string | null;
-	reprocessing: boolean;
-	reprocessed: { activityRows: number; range: ReprocessRange } | null;
-	reprocessFailure: string | null;
+	/** The last save went through and the server reprocessed the activities it covers. */
+	saved: boolean;
 	onChange: (id: HrZoneFieldId, value: string) => void;
 	onSubmit: () => void;
 	onEdit: (profile: HrZoneProfileDto) => void;
 	onCancel: () => void;
-	onRetry: () => void;
 }
 
 const control = "bg-surface h-11 rounded-md border px-3 text-sm";
@@ -82,7 +78,7 @@ function Input({ id, label, type, values, errors, required, readOnly, onChange }
 }
 
 /** The HR zone profile history (newest first) and the form that adds a profile at any free date or replaces one. */
-export function HrZonesSectionView({ profiles, values, errors, formError, saving, editing, reprocessing, reprocessed, reprocessFailure, onChange, onSubmit, onEdit, onCancel, onRetry }: HrZonesSectionViewProps) {
+export function HrZonesSectionView({ profiles, values, errors, formError, saving, editing, saved, onChange, onSubmit, onEdit, onCancel }: HrZonesSectionViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -186,7 +182,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 				<p className="text-muted text-xs">Floors are required for Garmin zones; otherwise leave all five blank to derive them, or give all five to override.</p>
 				{input("note", "Note", "text")}
 				<div className="flex flex-wrap items-center gap-4">
-					<button type="submit" disabled={saving || reprocessing} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
+					<button type="submit" disabled={saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
 						{editing === null ? <Plus aria-hidden className="size-4" /> : <Save aria-hidden className="size-4" />}
 						{saving ? (editing === null ? "Adding…" : "Saving…") : editing === null ? "Add profile" : "Save changes"}
 					</button>
@@ -195,32 +191,11 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 							Cancel
 						</button>
 					)}
-					{reprocessing && (
-						<p role="status" className="text-muted text-sm">
-							Reprocessing activities…
-						</p>
-					)}
-					{reprocessed !== null && !reprocessing && (
-						<p role="status" className="text-good inline-flex items-center gap-1 text-sm tabular-nums">
+					{saved && (
+						<p role="status" className="text-good inline-flex items-center gap-1 text-sm">
 							<Check aria-hidden className="size-4" />
-							Profile saved; reprocessed {plural(reprocessed.activityRows, "activity", "activities")} {describeRange(reprocessed.range)}
+							Profile saved; activities reprocessed
 						</p>
-					)}
-					{reprocessFailure !== null && (
-						<>
-							<p role="alert" className="text-bad text-sm">
-								Profile saved; reprocess failed: {reprocessFailure}
-							</p>
-							<button
-								type="button"
-								disabled={reprocessing}
-								onClick={onRetry}
-								className="border-hairline-strong bg-surface text-primary inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								<RefreshCw aria-hidden className="size-4" />
-								Retry
-							</button>
-						</>
 					)}
 					{formError !== null && (
 						<p role="alert" className="text-bad text-sm">

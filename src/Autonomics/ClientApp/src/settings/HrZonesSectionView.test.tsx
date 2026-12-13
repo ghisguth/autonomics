@@ -15,14 +15,11 @@ function props(overrides: Partial<HrZonesSectionViewProps> = {}): HrZonesSection
 		formError: null,
 		saving: false,
 		editing: null,
-		reprocessing: false,
-		reprocessed: null,
-		reprocessFailure: null,
+		saved: false,
 		onChange: vi.fn(),
 		onSubmit: vi.fn(),
 		onEdit: vi.fn(),
 		onCancel: vi.fn(),
-		onRetry: vi.fn(),
 		...overrides,
 	};
 }
@@ -111,30 +108,10 @@ describe("HrZonesSectionView", () => {
 		expect(onCancel).toHaveBeenCalledOnce();
 	});
 
-	it("says it is reprocessing and disables the submit", () => {
-		render(<HrZonesSectionView {...props({ reprocessing: true })} />);
+	it("says the profile was saved and the activities were reprocessed", () => {
+		render(<HrZonesSectionView {...props({ saved: true })} />);
 
-		expect(screen.getByRole("status")).toHaveTextContent("Reprocessing activities…");
-		expect(screen.getByRole("button", { name: "Add profile" })).toBeDisabled();
-	});
-
-	it("reports how many activities were rebuilt over a closed or an open range", () => {
-		const { rerender } = render(<HrZonesSectionView {...props({ reprocessed: { activityRows: 3, range: { from: "2026-06-01", to: "2026-08-31" } } })} />);
-		expect(screen.getByRole("status")).toHaveTextContent("Profile saved; reprocessed 3 activities from 2026-06-01 to 2026-08-31");
-
-		rerender(<HrZonesSectionView {...props({ reprocessed: { activityRows: 1, range: { from: "2026-06-01", to: null } } })} />);
-		expect(screen.getByRole("status")).toHaveTextContent("Profile saved; reprocessed 1 activity from 2026-06-01 onward");
-	});
-
-	it("offers Retry after a failed reprocess, disabled while it runs", async () => {
-		const onRetry = vi.fn();
-		const { rerender } = render(<HrZonesSectionView {...props({ reprocessFailure: "Boom", onRetry })} />);
-
-		expect(screen.getByRole("alert")).toHaveTextContent("Profile saved; reprocess failed: Boom");
-		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-		expect(onRetry).toHaveBeenCalledOnce();
-
-		rerender(<HrZonesSectionView {...props({ reprocessFailure: "Boom", reprocessing: true, onRetry })} />);
-		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
+		expect(screen.getByRole("status")).toHaveTextContent("Profile saved; activities reprocessed");
+		expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 	});
 });

@@ -1,4 +1,4 @@
-import { Check, RefreshCw } from "lucide-react";
+import { Check } from "lucide-react";
 import type { FormEvent } from "react";
 import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
@@ -14,9 +14,8 @@ export interface SettingsFormViewProps {
 	errors: FieldErrors;
 	/** The last save went through: shows the outcome line. */
 	saved: boolean;
-	/** The saved request changed the run rules, which apply only after a reprocess. */
+	/** The saved request changed the run rules; the server reprocessed the activities during the save. */
 	rulesChanged: boolean;
-	reprocess: { running: boolean; activityRows: number | null; error: string | null; onRun: () => void };
 	onChange: (id: string, value: string) => void;
 	onRulesChange: (rules: RuleDraft[]) => void;
 	onSubmit: () => void;
@@ -64,7 +63,7 @@ function NumberField({ id, label, kind, value, error, help, onChange }: InputPro
 }
 
 /** The settings form: throttle thresholds, run-classification rules and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
-export function SettingsFormView({ values, rules, errors, saved, rulesChanged, reprocess, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
+export function SettingsFormView({ values, rules, errors, saved, rulesChanged, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -100,31 +99,7 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, r
 						<Check aria-hidden className="size-4" />
 						Settings saved
 					</p>
-					{rulesChanged && (
-						<>
-							<p className="text-muted text-sm">Run rules apply after a reprocess</p>
-							<button
-								type="button"
-								disabled={reprocess.running}
-								onClick={reprocess.onRun}
-								className="border-hairline-strong bg-surface text-primary focus-visible:outline-brand inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-medium outline-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								<RefreshCw aria-hidden className="size-4" />
-								{reprocess.running ? "Reprocessing…" : "Reprocess activities"}
-							</button>
-							{reprocess.activityRows !== null && (
-								<p role="status" className="text-good inline-flex items-center gap-1 text-sm tabular-nums">
-									<Check aria-hidden className="size-4" />
-									Reprocessed {reprocess.activityRows} activities
-								</p>
-							)}
-							{reprocess.error !== null && (
-								<p role="alert" className="text-bad text-sm">
-									{reprocess.error}
-								</p>
-							)}
-						</>
-					)}
+					{rulesChanged && <p className="text-muted text-sm">Activities reprocessed with the new rules</p>}
 				</div>
 			)}
 		</form>

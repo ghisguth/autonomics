@@ -1,21 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, appendHrZoneProfile, describeError, replaceHrZoneProfile, type ReprocessRange } from "../api/client";
+import { ApiError, appendHrZoneProfile, describeError, REPROCESS_INTEGRITY_PROBLEM, replaceHrZoneProfile } from "../api/client";
 import type { HrZoneProfileDto, NewHrZoneProfile } from "../api/types";
-import { hrZonesQuery, queryKeys } from "../api/queries";
+import { activityResources, hrZonesQuery, queryKeys } from "../api/queries";
 import type { FieldErrors } from "./form";
-import { affectedRange, emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
+import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView } from "./HrZonesSectionView";
-import { useReprocessActivities } from "./useReprocessActivities";
 
 interface Save {
 	profile: NewHrZoneProfile;
 	/** The `validFrom` being replaced, or null to add. */
 	editing: string | null;
-	range: ReprocessRange;
 }
 
-/** Loads the zone profile history, adds a profile at any free date or replaces one, then reprocesses exactly the dates the change affects. */
+/** Loads the zone profile history and adds a profile at any free date or replaces one; the server reprocesses the activities the profile covers during the save. */
 export function HrZonesSection() {
 	const queryClient = useQueryClient();
 	const profiles = useQuery(hrZonesQuery());
@@ -23,15 +21,15 @@ export function HrZonesSection() {
 	const [editing, setEditing] = useState<string | null>(null);
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
-	const reprocess = useReprocessActivities();
+	const [saved, setSaved] = useState(false);
 
 	const save = useMutation({
 		mutationFn: ({ profile, editing: replacing }: Save) => (replacing === null ? appendHrZoneProfile(profile) : replaceHrZoneProfile(replacing, profile)),
-		onSuccess: (_saved, { range }) => {
+		onSuccess: async () => {
 			setValues(emptyHrZoneValues);
 			setEditing(null);
-			void queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() });
-			reprocess.run(range);
+			setSaved(true);
+			await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }), ...activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))]);
 		},
 		onError: (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
@@ -40,6 +38,9 @@ export function HrZonesSection() {
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else if (error instanceof ApiError && error.status === 409) {
 				setErrors({ validFrom: describeError(error) });
+			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
+				const title = error.title ?? `HTTP ${error.status}`;
+				setFormError(error.detail === null ? title : `${title}: ${error.detail}`);
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
 			}
@@ -60,6 +61,7 @@ export function HrZonesSection() {
 
 	const change = (id: HrZoneFieldId, value: string) => {
 		setValues({ ...values, [id]: value });
+		setSaved(false);
 	};
 
 	const edit = (profile: HrZoneProfileDto) => {
@@ -67,6 +69,7 @@ export function HrZonesSection() {
 		setEditing(profile.validFrom);
 		setErrors({});
 		setFormError(null);
+		setSaved(false);
 	};
 
 	const cancel = () => {
@@ -77,7 +80,7 @@ export function HrZonesSection() {
 	};
 
 	const submit = () => {
-		reprocess.clear();
+		setSaved(false);
 		setFormError(null);
 		const request = toNewProfile(values);
 		if ("errors" in request) {
@@ -86,25 +89,8 @@ export function HrZonesSection() {
 		}
 
 		setErrors({});
-		save.mutate({ profile: request.profile, editing, range: affectedRange(profiles.data, request.profile.validFrom) });
+		save.mutate({ profile: request.profile, editing });
 	};
 
-	return (
-		<HrZonesSectionView
-			profiles={profiles.data}
-			values={values}
-			errors={errors}
-			formError={formError}
-			saving={save.isPending}
-			editing={editing}
-			reprocessing={reprocess.running}
-			reprocessed={reprocess.outcome}
-			reprocessFailure={reprocess.failure}
-			onChange={change}
-			onSubmit={submit}
-			onEdit={edit}
-			onCancel={cancel}
-			onRetry={reprocess.retry}
-		/>
-	);
+	return <HrZonesSectionView profiles={profiles.data} values={values} errors={errors} formError={formError} saving={save.isPending} editing={editing} saved={saved} onChange={change} onSubmit={submit} onEdit={edit} onCancel={cancel} />;
 }

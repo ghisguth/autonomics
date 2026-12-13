@@ -1,6 +1,5 @@
-import { ApiError, type ReprocessRange } from "../api/client";
+import { ApiError } from "../api/client";
 import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto, type NewHrZoneProfile } from "../api/types";
-import { addDays } from "../dateRange/range";
 import type { FieldErrors } from "./form";
 
 export type HrZoneFieldId = "validFrom" | "method" | "maxHrBpm" | "restingHrBpm" | "z1Floor" | "z2Floor" | "z3Floor" | "z4Floor" | "z5Floor" | "note";
@@ -84,28 +83,4 @@ export function toValues(profile: HrZoneProfileDto): HrZoneValues {
 		z5Floor: String(profile.z5Floor),
 		note: profile.note ?? "",
 	};
-}
-
-/**
- * The activity days a saved profile governs: its `validFrom` up to the day before the next profile, open-ended when it is the newest.
- * `profiles` may or may not contain the saved date; that date is never its own successor. Calendar arithmetic only.
- */
-export function affectedRange(profiles: readonly { validFrom: string }[], validFrom: string): ReprocessRange {
-	const later = profiles.map((profile) => profile.validFrom).filter((date) => date > validFrom);
-	if (later.length === 0) {
-		return { from: validFrom, to: null };
-	}
-
-	return {
-		from: validFrom,
-		to: addDays(
-			later.reduce((a, b) => (a < b ? a : b)),
-			-1,
-		),
-	};
-}
-
-/** The finished reprocess line's range: `from 2026-06-01 to 2026-08-31` or `from 2026-06-01 onward`. */
-export function describeRange(range: ReprocessRange): string {
-	return range.to === null ? `from ${range.from} onward` : `from ${range.from} to ${range.to}`;
 }

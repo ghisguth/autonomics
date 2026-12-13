@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { SettingsDto } from "../api/types";
-import { ApiError, describeError, saveSettings } from "../api/client";
-import { queryKeys, settingsQuery } from "../api/queries";
+import { ApiError, describeError, REPROCESS_INTEGRITY_PROBLEM, saveSettings } from "../api/client";
+import { activityResources, queryKeys, settingsQuery } from "../api/queries";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
@@ -11,11 +11,10 @@ import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { ServiceInfo } from "../shell/ServiceInfo";
 import { SaveBar } from "./SaveBar";
 import { SETTINGS_FORM_ID, SettingsFormView } from "./SettingsFormView";
-import { useReprocessActivities } from "./useReprocessActivities";
 
 interface SaveRequest {
 	settings: SettingsDto;
-	/** The rules differed from the stored ones, so they apply only after a reprocess. */
+	/** The rules differed from the stored ones, so the server reprocessed the activities during the save. */
 	rulesChanged: boolean;
 }
 
@@ -30,7 +29,6 @@ export function SettingsPage() {
 	const [saved, setSaved] = useState(false);
 	const [rulesChanged, setRulesChanged] = useState(false);
 	const [discards, setDiscards] = useState(0);
-	const reprocess = useReprocessActivities();
 
 	const save = useMutation({
 		mutationFn: ({ settings }: SaveRequest) => saveSettings(settings),
@@ -41,12 +39,18 @@ export function SettingsPage() {
 			setSaved(true);
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
+			if (changed) {
+				await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
+			}
 		},
 		onError: (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
 				const { fields, others } = splitProblem(error, rules.length);
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
+			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
+				const title = error.title ?? `HTTP ${error.status}`;
+				setFormError(error.detail === null ? title : `${title}: ${error.detail}`);
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
 			}
@@ -102,7 +106,6 @@ export function SettingsPage() {
 
 	const submit = () => {
 		setSaved(false);
-		reprocess.clear();
 		setFormError(null);
 		const request = toRequest(loaded, values);
 		const parsedRules = toRules(rules);
@@ -118,18 +121,7 @@ export function SettingsPage() {
 	return (
 		<section className="flex flex-col gap-6">
 			{heading}
-			<SettingsFormView
-				key={discards}
-				values={values}
-				rules={rules}
-				errors={errors}
-				saved={saved}
-				rulesChanged={rulesChanged}
-				reprocess={{ running: reprocess.running, activityRows: reprocess.outcome?.activityRows ?? null, error: reprocess.failure === null ? null : `Reprocess failed: ${reprocess.failure}`, onRun: () => reprocess.run() }}
-				onChange={change}
-				onRulesChange={changeRules}
-				onSubmit={submit}
-			/>
+			<SettingsFormView key={discards} values={values} rules={rules} errors={errors} saved={saved} rulesChanged={rulesChanged} onChange={change} onRulesChange={changeRules} onSubmit={submit} />
 			<HrZonesSection />
 			<ReprocessSection />
 			<ServiceInfo />

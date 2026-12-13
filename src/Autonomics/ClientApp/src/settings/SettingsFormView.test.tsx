@@ -7,10 +7,8 @@ import { SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView
 
 const values = toValues({ throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
 
-const reprocess = { running: false, activityRows: null, error: null, onRun: vi.fn() };
-
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
-	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, reprocess, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
+	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
 }
 
 describe("SettingsFormView", () => {
@@ -31,27 +29,18 @@ describe("SettingsFormView", () => {
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 	});
 
-	it("says Settings saved only, without a reprocess prompt, when the rules did not change", () => {
+	it("says Settings saved only when the rules did not change", () => {
 		render(<SettingsFormView {...props({ saved: true })} />);
 
 		expect(screen.getByRole("status")).toHaveTextContent("Settings saved");
 		expect(screen.queryByRole("button", { name: "Reprocess activities" })).not.toBeInTheDocument();
-		expect(screen.queryByText("Run rules apply after a reprocess")).not.toBeInTheDocument();
 	});
 
-	it("offers the reprocess after a rules save and reports its outcome", async () => {
-		const onRun = vi.fn();
-		const { rerender } = render(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, onRun } })} />);
+	it("says the activities were reprocessed when the saved rules changed", () => {
+		render(<SettingsFormView {...props({ saved: true, rulesChanged: true })} />);
 
-		expect(screen.getByText("Run rules apply after a reprocess")).toBeInTheDocument();
-		await userEvent.click(screen.getByRole("button", { name: "Reprocess activities" }));
-		expect(onRun).toHaveBeenCalledOnce();
-
-		rerender(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, activityRows: 42 } })} />);
-		expect(screen.getByText("Reprocessed 42 activities")).toBeInTheDocument();
-
-		rerender(<SettingsFormView {...props({ saved: true, rulesChanged: true, reprocess: { ...reprocess, error: "Reprocess failed: boom" } })} />);
-		expect(screen.getByRole("alert")).toHaveTextContent("Reprocess failed: boom");
+		expect(screen.getByText("Activities reprocessed with the new rules")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Reprocess activities" })).not.toBeInTheDocument();
 	});
 
 	it("reports a changed input with its field id", async () => {

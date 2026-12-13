@@ -158,7 +158,6 @@ describe("SettingsPage", () => {
 		expect(client.getQueryState(["throttle", "history", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 		expect(client.getQueryData<SettingsDto>(["settings"])?.throttle.baselineDays).toBe(90);
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
-		expect(screen.queryByText("Run rules apply after a reprocess")).not.toBeInTheDocument();
 	});
 
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
@@ -305,7 +304,7 @@ describe("SettingsPage", () => {
 		await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
 		await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-		expect(await screen.findByText(/Profile saved; reprocessed 42 activities from 2026-12-01 onward/)).toBeInTheDocument();
+		expect(await screen.findByText("Profile saved; activities reprocessed")).toBeInTheDocument();
 		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toEqual({
 			validFrom: "2026-12-01",
 			method: "percentMax",
@@ -338,7 +337,7 @@ describe("SettingsPage", () => {
 		await user.type(screen.getByLabelText("Note"), "Lab test");
 		await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-		await screen.findByText(/Profile saved; reprocessed 42 activities/);
+		await screen.findByText("Profile saved; activities reprocessed");
 		expect(JSON.parse(posts("/settings/hr-zones")[0].body as string)).toMatchObject({ method: "garmin", z1Floor: 100, z2Floor: 120, z3Floor: 140, z4Floor: 160, z5Floor: 180, note: "Lab test" });
 	});
 
@@ -374,14 +373,14 @@ describe("SettingsPage", () => {
 				}
 
 				if (init?.method === "POST") {
-					return String(input).endsWith("/reprocess") ? new Response(JSON.stringify({ from: null, to: null, dailyWellnessRows: 0, bodyMeasurementRows: 0, activityRows: 7 })) : new Response(init.body as string, { status: 201 });
+					return new Response(init.body as string, { status: 201 });
 				}
 
 				return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [newest, profile] : loaded));
 			});
 		}
 
-		it("edits a profile: PUT by date, then a reprocess up to the day before the next profile", async () => {
+		it("edits a profile: PUT by date, says it was saved and reprocessed, and refreshes the activity queries", async () => {
 			serve();
 			const { user } = await open();
 			await screen.findByRole("table");
@@ -393,17 +392,17 @@ describe("SettingsPage", () => {
 			await user.type(screen.getByLabelText("Max HR (bpm)"), "195");
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-			expect(await screen.findByText(/Profile saved; reprocessed 7 activities from 2026-01-01 to 2026-05-31/)).toBeInTheDocument();
+			expect(await screen.findByText("Profile saved; activities reprocessed")).toBeInTheDocument();
 			const [[url, init]] = hrZonePuts();
 			expect(url).toBe("/autonomics/api/settings/hr-zones/2026-01-01");
 			expect(JSON.parse(init.body as string)).toMatchObject({ validFrom: "2026-01-01", maxHrBpm: 195, z1Floor: 95, note: null });
-			expect(reprocessBodies()).toEqual([{ from: "2026-01-01", to: "2026-05-31", scope: "activities" }]);
+			expect(reprocessBodies()).toEqual([]);
 			expect(screen.getByRole("heading", { name: "Add a profile" })).toBeInTheDocument();
 			expect(screen.getByLabelText("Valid from")).toHaveValue("");
 			expect(posts("/settings/hr-zones")).toHaveLength(0);
 		});
 
-		it("refreshes what reads activities once the reprocess succeeds", async () => {
+		it("refreshes what reads activities after a profile save", async () => {
 			serve();
 			const { client, user } = await open();
 			for (const key of ["summary", "weekly", "runs", "strength"]) {
@@ -414,7 +413,8 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-			await screen.findByText(/Profile saved; reprocessed 7 activities/);
+			await screen.findByText("Profile saved; activities reprocessed");
+			expect(reprocessBodies()).toEqual([]);
 			for (const key of ["summary", "weekly", "runs", "strength"]) {
 				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
 			}
@@ -433,7 +433,7 @@ describe("SettingsPage", () => {
 			expect(screen.getByLabelText("Max HR (bpm)")).toHaveValue(null);
 		});
 
-		it("adds before the oldest and reprocesses up to the day before it", async () => {
+		it("adds before the oldest without a client reprocess", async () => {
 			serve();
 			const { user } = await open();
 			await screen.findByRole("table");
@@ -443,56 +443,29 @@ describe("SettingsPage", () => {
 			await user.type(screen.getByLabelText("Resting HR (bpm)"), "50");
 			await user.click(screen.getByRole("button", { name: "Add profile" }));
 
-			await screen.findByText(/Profile saved; reprocessed 7 activities from 2025-03-10 to 2025-12-31/);
-			expect(reprocessBodies()).toEqual([{ from: "2025-03-10", to: "2025-12-31", scope: "activities" }]);
+			expect(await screen.findByText("Profile saved; activities reprocessed")).toBeInTheDocument();
+			expect(reprocessBodies()).toEqual([]);
 		});
 
-		it("keeps the saved profile when the reprocess fails and Retry re-sends the same range", async () => {
-			let failing = true;
-			serve((input, init) => {
-				if (init?.method === "POST" && String(input).endsWith("/reprocess") && failing) {
-					return new Response(JSON.stringify({ title: "Boom" }), { status: 500 });
-				}
-
-				return undefined;
-			});
+		it("keeps the saved profile and names the failed reprocess when the save answers 500", async () => {
+			serve((input, init) =>
+				init?.method === "PUT" && String(input).includes("/hr-zones/")
+					? new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Profile saved; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), { status: 500 })
+					: undefined,
+			);
 			const { user } = await open();
 			await screen.findByRole("table");
 
 			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-			expect(await screen.findByText("Profile saved; reprocess failed: Boom")).toBeInTheDocument();
-			expect(screen.getByRole("heading", { name: "Add a profile" })).toBeInTheDocument();
+			expect(await screen.findByRole("alert")).toHaveTextContent("Profile saved; the reprocess failed.: Activity 90000000010 cannot be used.");
+			expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 			expect(screen.getAllByRole("row")).toHaveLength(3);
 			expect(hrZonePuts()).toHaveLength(1);
-
-			failing = false;
-			await user.click(screen.getByRole("button", { name: "Retry" }));
-
-			expect(await screen.findByText(/Profile saved; reprocessed 7 activities from 2026-01-01 to 2026-05-31/)).toBeInTheDocument();
-			expect(screen.queryByText(/reprocess failed/)).not.toBeInTheDocument();
-			expect(hrZonePuts()).toHaveLength(1);
-			const bodies = reprocessBodies();
-			expect(bodies).toHaveLength(2);
-			expect(bodies[1]).toEqual(bodies[0]);
 		});
 
-		it("clears a failed reprocess when the next save starts", async () => {
-			serve((input, init) => (init?.method === "POST" && String(input).endsWith("/reprocess") ? new Response(JSON.stringify({ title: "Boom" }), { status: 500 }) : undefined));
-			const { user } = await open();
-			await screen.findByRole("table");
-			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
-			await user.click(screen.getByRole("button", { name: "Save changes" }));
-			await screen.findByText("Profile saved; reprocess failed: Boom");
-
-			await user.click(screen.getByRole("button", { name: "Add profile" }));
-
-			expect(screen.queryByText(/reprocess failed/)).not.toBeInTheDocument();
-			expect(reprocessBodies()).toHaveLength(1);
-		});
-
-		it("shows a 404 on replace as a form alert and does not reprocess", async () => {
+		it("shows a 404 on replace as a form alert", async () => {
 			serve((input, init) => (init?.method === "PUT" && String(input).includes("/hr-zones/") ? new Response(JSON.stringify({ title: "No profile is valid from 2026-01-01." }), { status: 404 }) : undefined));
 			const { user } = await open();
 			await screen.findByRole("table");
@@ -598,32 +571,34 @@ describe("SettingsPage", () => {
 			expect(body.targets).toEqual(twoRules.targets);
 		});
 
-		it("offers a full reprocess after a rules save and reports its outcome", async () => {
-			const { user } = await open();
+		it("says the activities were reprocessed and refreshes what reads activities after a rules save", async () => {
+			const { client, user } = await open();
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				client.setQueryData([key, "a", "b"], {});
+			}
 
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
-			expect(await screen.findByText("Run rules apply after a reprocess")).toBeInTheDocument();
-			expect(reprocessBodies()).toHaveLength(0);
-			await user.click(screen.getAllByRole("button", { name: "Reprocess activities" })[0]);
-
-			expect(await screen.findByText("Reprocessed 42 activities")).toBeInTheDocument();
-			expect(reprocessBodies()).toEqual([{ from: null, to: null, scope: "activities" }]);
+			expect(await screen.findByText("Activities reprocessed with the new rules")).toBeInTheDocument();
+			expect(reprocessBodies()).toEqual([]);
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
+			}
 		});
 
-		it("clears the earlier reprocess result when the rules are saved again", async () => {
+		it("names the failed reprocess when the rules save answers 500", async () => {
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT"
+					? new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Settings saved; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), { status: 500 })
+					: new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules)),
+			);
 			const { user } = await open();
-			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
-			await user.click(screen.getByRole("button", { name: "Save" }));
-			await user.click((await screen.findAllByRole("button", { name: "Reprocess activities" }))[0]);
-			await screen.findByText("Reprocessed 42 activities");
 
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
-			await screen.findByText("Run rules apply after a reprocess");
-			expect(screen.queryByText(/^Reprocessed \d+ activities/)).not.toBeInTheDocument();
+			expect(await screen.findByRole("alert")).toHaveTextContent("Settings saved; the reprocess failed.: Activity 90000000010 cannot be used.");
 		});
 
 		it("Discard restores the rules and clears the field errors and the form error", async () => {
@@ -651,10 +626,10 @@ describe("SettingsPage", () => {
 			const { user } = await open();
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			await user.click(screen.getByRole("button", { name: "Save" }));
-			await screen.findByText("Run rules apply after a reprocess");
+			await screen.findByText("Activities reprocessed with the new rules");
 			vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "POST" ? new Response(JSON.stringify({ title: "Garmin is busy." }), { status: 503 }) : read(input, twoRules)));
 
-			await user.click(screen.getAllByRole("button", { name: "Reprocess activities" })[0]);
+			await user.click(screen.getByRole("button", { name: "Reprocess activities" }));
 
 			expect(await screen.findByText("Reprocess failed: Garmin is busy.")).toBeInTheDocument();
 		});
