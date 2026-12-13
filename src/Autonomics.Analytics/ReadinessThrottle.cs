@@ -122,7 +122,7 @@ public sealed class ReadinessThrottle
 		var nights = Window(byDate, date, _settings.ShortSleepNights, d => d.SleepS);
 		var nightsInWindow = nights.Count;
 		int? shortestSleepS = nightsInWindow == 0 ? null : (int)nights.Min();
-		var fired = shortestSleepS is { } shortest && shortest < _settings.ShortSleepHours * 3600.0;
+		var fired = shortestSleepS is { } shortest && shortest < Math.Round(_settings.ShortSleepHours * 3600.0, MidpointRounding.AwayFromZero);
 		var evaluable = nightsInWindow == _settings.ShortSleepNights;
 		return new ThrottleShortSleepDto
 		{

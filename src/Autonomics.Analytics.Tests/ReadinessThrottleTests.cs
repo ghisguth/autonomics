@@ -454,6 +454,20 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void ShortSleepThresholdShouldRoundToWholeSecondsBeforeComparing()
+	{
+		// Arrange: 8.3 h is 29880.000000000004 s in double, so a night of exactly 29880 s fires without rounding.
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [29880, 29880]);
+
+		// Act
+		var day = Evaluate(days, Settings(shortSleepHours: 8.3, shortSleepNights: 2));
+
+		// Assert
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.ShortSleep.ShortestSleepS.ShouldBe(29880);
+	}
+
+	[Fact]
 	public void ShortSleepNightsShouldWidenTheWindow()
 	{
 		// Arrange: the short night is two days ago, outside a 2-night window and inside a 3-night window.
