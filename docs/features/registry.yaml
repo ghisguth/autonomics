@@ -4845,7 +4845,7 @@ tasks:
   title: 'Empty install: the Dashboard says what to do first, and Body points to the upload button'
   tier: T1
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-007.1-2; verified by the
     architect against the code. A fresh install shows Condition Unknown, four No data cards and no next step; Body shows
@@ -4853,6 +4853,8 @@ tasks:
     there is no wellness data (connect Garmin, the first sync loads 60 days, optional FitIndex upload) with the same actions
     as the header; Body''s empty state names the upload button. Pairs with M5.17 (the banner wording).'
   batch: B010
+  startedAt: 2026-12-12T21:42-08:00
+  brief: docs/features/briefs/M5.23.md
 - id: M5.24
   milestone: M5
   title: 'Garmin history backfill: a one-off sync with an explicit start date, for installs without the POC archive'
