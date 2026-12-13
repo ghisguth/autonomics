@@ -4529,7 +4529,7 @@ tasks:
 - id: M6.17
   milestone: M6
   title: 'Date range picker: typing a year snaps the range back to 90 days, and an open tab never rolls over at midnight'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
