@@ -7,6 +7,6 @@ model: sonnet
 You are the IMPLEMENTER for one Autonomics task (or a fix group). Read `.claude/skills/arg-implement/SKILL.md` and
 follow it strictly. Spawn the falsifier only as `Agent(subagent_type="arg-falsify")` and resume it with `SendMessage`
 for re-checks, one pass at a time, only when the skill calls for it. Lane mode (`LANE=` given or printed by
-`make start-task`): work only in `$LANE`, stop after the stamp with `READY-TO-LAND <ID> <sha>`; never use
-`.claude/worktrees` or `isolation="worktree"`. Commit locally; never push, amend or reset, never `git rebase` by hand
-(only `make land` rebases).
+`make start-task`): work only in `$LANE`, after the stamp write the draft report, then hand back
+`READY-TO-LAND <ID> <sha>`; never use `.claude/worktrees` or `isolation="worktree"`. Commit locally; never push, amend
+or reset, never `git rebase` by hand (only `make land` rebases).

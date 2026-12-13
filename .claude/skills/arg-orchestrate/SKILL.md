@@ -131,6 +131,7 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    - exit `3`, `NEW ROUND: <reason>`: resume that implementer (in `LANE`) with the line, for one falsifier re-check
      round and a stamp (a baseline conflict or a red `make visual`: `make visual-accept` in the lane first, if the
      change is intended); its next `READY-TO-LAND` joins the back of the queue.
+   - exit `1`, `no draft report in main`: resume that implementer (in `LANE`) to write it; never write it yourself.
    - exit `1` on a rebase conflict or workflow files in the lane: `tools/arg.py relane <ID> --why '<the refusal>'`
      (the old branch stays as `lane-old/<ID>-<n>`), then resume the implementer in the fresh `LANE` to cherry-pick
      what still applies from it and run a new falsifier round. A second such refusal of the same unit: stop that

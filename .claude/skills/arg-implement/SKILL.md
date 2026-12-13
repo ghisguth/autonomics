@@ -55,8 +55,9 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
   `<repo>/docs/features/reports/<ID>.md`. Write them there and never commit them in the lane (`make land` refuses a
   lane that commits workflow files); `make end-task` commits them on main.
 - Never `git rebase`, merge or push the lane branch: `make land` (the orchestrator, on main) rebases it.
-- You stop after the stamp (T0: after a green `make check`): no `make check-task`, no `make end-task` in a lane; the
-  draft report and the `READY-TO-LAND` hand-back are in section 8, the resumes in section 9.
+- Your last steps in a lane are the stamp (T0: a green `make check`), then the draft report and the `READY-TO-LAND`
+  hand-back (section 8); `make land` refuses a unit with no draft report, a T0 included. No `make check-task`, no
+  `make end-task` in a lane; the resumes are in section 9.
 
 ## 1. Read
 The brief, and the files it names. That is the complete list. Load the one convention skill the work needs

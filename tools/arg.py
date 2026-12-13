@@ -1522,6 +1522,10 @@ def land_problems(repo, tasks, lane):
         stamp = check.marker_problem(lane, "falsifier-go", "falsifier round, then tools/check.py stamp --task %s "
                                      "in the lane" % ids)
         problems += [stamp] if stamp else []
+    missing = [t["id"] for t in tasks if not exists(repo, report_path(t["id"]))]
+    problems += ["no draft report in main for %s (%s): the lane's implementer writes it after the stamp (T0: after a "
+                 "green make check), then hands back READY-TO-LAND; resume it to write the report" %
+                 (", ".join(missing), ", ".join(report_path(i) for i in missing))] if missing else []
     inert = [p for p in check.git(lane, "diff", "--name-only", base, "HEAD").stdout.split() if check.is_inert(p)]
     problems += ["the lane commits workflow files (they are written in main): %s; tools/arg.py relane %s --why '...' "
                  "restarts it without them" % (", ".join(sorted(set(inert))[:5]), ids)] if inert else []

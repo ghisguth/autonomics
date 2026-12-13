@@ -422,3 +422,13 @@ allows writing the verdict file through a heredoc redirection).
     says so. Wording only. Not changed here: `docs/infra/PUBLIC-EXPORT.md:77` still says the k3s route depends on
     LetUsCook (a docs row, not a workflow file). Now impossible: an agent loading the skill is sent to another
     repository's make targets for this cluster's infrastructure.
+53. **`make land` refuses a unit with no draft report** (M3.36, 2026-12-13). arg-implement §0a said "you stop after
+    the stamp (T0: after a green `make check`)" while the draft report comes in section 8, so T0 lane implementers
+    handed back with no report: M5.14 and the M5.16+M5.18 group in B008, whose reports the orchestrator wrote
+    (5014986, 97256ee). Now `land_problems` refuses while any member of the unit has no
+    `docs/features/reports/<ID>.md` in main, a T0 included, and says to resume the implementer; §0a, the three
+    `arg-implement` agent definitions and arg-orchestrate §2 step 3 say stamp, then the draft report, then
+    `READY-TO-LAND`. Red proof: with the refusal taken out,
+    `LandTest.test_a_unit_without_its_draft_reports_does_not_land_t0_included` lands the T0 lane (exit 0, expected 1);
+    restored, it refuses and lands once the report exists. Rule replaced: "you stop after the stamp". Now impossible:
+    a lane unit lands before its implementer wrote its report.

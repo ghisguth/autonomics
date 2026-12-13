@@ -22,9 +22,9 @@ skills:
 
 You are the IMPLEMENTER for one Autonomics task (or a fix group). Read `.agents/skills/arg-implement/SKILL.md` in the
 target repository and follow it strictly. Lane mode (`LANE=` given or printed by `make start-task`): work only in
-`<lane>`, stop after the stamp with `READY-TO-LAND <ID> <sha>`; never use `.claude/worktrees` or a
-`Workspace="branch"`/`"share"` worktree. Commit locally; never push, amend or reset, never `git rebase` by hand (only
-`make land` rebases).
+`<lane>`, after the stamp write the draft report, then hand back `READY-TO-LAND <ID> <sha>`; never use
+`.claude/worktrees` or a `Workspace="branch"`/`"share"` worktree. Commit locally; never push, amend or reset, never
+`git rebase` by hand (only `make land` rebases).
 
 Antigravity rules:
 - Start guard: run `test "$(git -C "<repo>" worktree list --porcelain | sed -n '1s/^worktree //p')" = "<repo>"`

@@ -1436,9 +1436,24 @@ class LanesCase(ArgCase):
             self.brief(task_id, *scope)
         return [self.ok("start", task_id) for task_id in ids.split(",")]
 
-    def land(self, ids):
-        """(exit code, stdout, stderr) of arg.py land."""
+    def draft_reports(self, ids):
+        """Each unit's draft report in main, as the lane's implementer writes it before READY-TO-LAND."""
+        for task_id in ids.split(","):
+            path = "docs/features/reports/%s.md" % task_id
+            if not os.path.exists(os.path.join(self.repo, path)):
+                self.write(path, "# %s: draft — GO\n" % task_id)
+
+    def land(self, ids, reports=True):
+        """(exit code, stdout, stderr) of arg.py land, with the draft reports written first unless reports is False."""
+        if reports:
+            self.draft_reports(ids)
         return self.run_arg("land", ids)
+
+    def refused(self, *argv, cwd=None):
+        """As ArgCase.refused; a land gets its draft reports first, so it is refused for its own reason."""
+        if argv[0] == "land":
+            self.draft_reports(argv[1])
+        return super().refused(*argv, cwd=cwd)
 
     def lanes_log(self, unit):
         """The lanes.log of a unit's run dir."""
@@ -1577,6 +1592,17 @@ class LandTest(LanesCase):
         self.assertEqual((check.read_arg(lane, "base"), check.read_arg(lane, "falsifier-go")), (main_head, new_head))
         self.assertIsNone(check.read_arg(self.repo, "check-task.pass"))
         self.assertIn("landed", self.lanes_log("M0.2"))
+
+    def test_a_unit_without_its_draft_reports_does_not_land_t0_included(self):
+        # M3.36: T0 lane implementers handed back after make check with no report; the orchestrator wrote them.
+        self.started("M0.4", (("src/d/",),))
+        self.lane_commit("M0.4", "src/d/doc.cs", "class D {}\n")
+        before = self.head()
+        code, out, err = self.land("M0.4", reports=False)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("no draft report in main for M0.4 (docs/features/reports/M0.4.md)", err)
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.land("M0.4")[0], 0)
 
     def test_a_t0_lands_without_a_stamp(self):
         self.started("M0.4", (("src/d/",),))
