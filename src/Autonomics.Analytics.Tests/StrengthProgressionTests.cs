@@ -199,6 +199,20 @@ public sealed class StrengthProgressionTests
 		exercise.Cells[7].Outlier.ShouldBe(expected);
 	}
 
+	// passes-at-base: the <= recurrence shipped with M6.7; this pins the exact-equality boundary against a bare < (M6.37).
+	[Fact]
+	public void CalculateShouldApplyTheRecurrenceAtExactEquality()
+	{
+		// Arrange: median 20, bound 7; |28.8 - 32| = 3.2 equals 0.1 * 32 = 3.2 exactly, so the pair recurs and both lose the flag.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 28.8m, 32m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.ShouldAllBe(c => !c.Outlier);
+	}
+
 	// passes-at-base: the old rule already flags two unrelated single slips; this locks that the new rule keeps them flagged (Done-when #2).
 	[Fact]
 	public void CalculateShouldKeepTwoUnrelatedSlipsFlagged()
@@ -250,6 +264,20 @@ public sealed class StrengthProgressionTests
 	{
 		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 and stays flagged, and 35 has no uncapped candidate within 10 % of it.
 		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 35m, 37m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, true, true]);
+	}
+
+	// passes-at-base: the outer cap guard shipped with M6.7; this pins it against dropping IsCapped from the outer loop (M6.37).
+	[Fact]
+	public void CalculateShouldSkipACappedCandidateInTheOuterScanBeforeItCanPair()
+	{
+		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 (capped) and 34 is within 10 % of it (|37 - 34| = 3 <= 3.7), so the outer scan must skip the capped 37 before it can pair with 34; both stay flagged.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 37m, 34m);
 
 		// Act
 		var exercise = Single(Calculate(sessions));
