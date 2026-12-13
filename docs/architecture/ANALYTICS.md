@@ -101,7 +101,7 @@ trends use all of them.
   Garmin's `hrTimeInZone_*` in the report and a hard-coded `MAX_HR = 185` with 50/60/70/80/90% bands in
   `extract_activities.py:17-90`); aerobic decoupling (pace:HR drift between halves, `extract_activities.py:92`);
   `hr_source` from device info (`device_type == 120` → strap, `extract_high_intensity_runs.py:13`).
-- **Precedence** (`ActivityProjector`, `Version = 1`; the table is in DATA-MODEL.md §4). The FIT wins for values
+- **Precedence** (`ActivityProjector`, `Version = 2`; the table is in DATA-MODEL.md §4). The FIT wins for values
   derived from its records: `fastest_1k_s` and `fastest_5k_s` (the meta's `fastestSplit_*` rounded to one decimal,
   away from zero, only when the FIT has none). The meta wins for session summaries: `avg_hr_bpm` and `avg_power_w`
   (the FIT session fills a missing one) and `w_per_bpm` = meta `avgPower / averageHR`, unrounded inputs, both above 0,
