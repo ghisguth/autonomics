@@ -4474,7 +4474,7 @@ tasks:
   title: Markdown export prints run deltas as unsigned clock times; the short-sleep threshold shows a minute too few
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-008; verified by the architect
     against the code. MarkdownReport.cs:302-304 formats the Δ median pace and fastest-1k/5k deltas with Clock (+4.4 s
@@ -4482,6 +4482,9 @@ tasks:
     + sign. ThrottleCardView.tsx:104 computes shortSleepHours*3600 in float, so 5.7 h shows 5h 41m. Do: signed seconds
     with one decimal and a unit in that row, + on positive deltas; Math.round on the threshold. Tests for both.'
   batch: B010
+  startedAt: 2026-12-12T20:46-08:00
+  brief: docs/features/briefs/M6.11.md
+  group: M6.29,M6.30,M5.21,M6.11
 - id: M6.12
   milestone: M6
   title: 'Readiness Throttle: say when today''s overnight data has not arrived, and let a tap on a strip day show that
@@ -4778,7 +4781,7 @@ tasks:
   title: Docs name the production machine instead of 'prodserver', and a release checklist for a public export
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-027.1-2 and 4; verified
     by the architect against the code. ''prodserver'' appears as the production machine in docs/infra/BACKUP-RESTORE.md, docs/ROADMAP.md,
@@ -4788,6 +4791,9 @@ tasks:
     a fresh-history export of a tag, never this repository; leave out docs/features, .claude, .agents, .omp, AGENTS.md
     and deploy/site.env (ship site.example.env); built images and binaries are never published (M5.16).'
   batch: B010
+  startedAt: 2026-12-12T20:46-08:00
+  brief: docs/features/briefs/M5.21.md
+  group: M6.29,M6.30,M5.21,M6.11
 - id: M5.22
   milestone: M5
   title: 'Compose backups: make compose-backup and make compose-restore'
@@ -4933,12 +4939,15 @@ tasks:
     setting
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B008 review. 46cfd49 (M6.3) added SameOriginMiddleware after ApiTokenMiddleware in Program.cs and SameOrigin:AllowedOrigins
     in appsettings.Development.json; API.md:12-22 documents it, docs/architecture/ARCHITECTURE.md:38 (src/Autonomics composition
     root) still lists only ApiTokenMiddleware. Do: name both middlewares in that row. Touch: docs/architecture/ARCHITECTURE.md.'
   batch: B010
+  startedAt: 2026-12-12T20:46-08:00
+  brief: docs/features/briefs/M6.29.md
+  group: M6.29,M6.30,M5.21,M6.11
 - id: M2.32
   milestone: M2
   title: 'Prod after M2.11 ends and the next deploy: POST /api/reprocess {"scope":"activities"}; the user runs it, agents
@@ -4961,7 +4970,7 @@ tasks:
   title: ANALYTICS.md:104 still says ActivityProjector Version = 1; the code is Version = 2 since e4fb24f (M1.7)
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: B009 review finding. src/Autonomics.Analytics/Projections/ActivityProjector.cs:16 reads public const int Version
     = 2 (raised by e4fb24f, M1.7, "run classifier and projector version 2"); ANALYTICS.md:104 still reads "Precedence
@@ -4969,6 +4978,9 @@ tasks:
     that task's scope, and never filed. The FIT rule version 2 is stated correctly at ANALYTICS.md:112 and GARMIN.md:298
     (df74d4d); only the projector line is stale. Same class as M6.29 (stale ARCHITECTURE.md row, filed from the B008 review).
   batch: B010
+  startedAt: 2026-12-12T20:46-08:00
+  brief: docs/features/briefs/M6.30.md
+  group: M6.29,M6.30,M5.21,M6.11
 - id: M6.31
   milestone: M6
   title: 'Strength session table: a moving time of 0 shows 0h 0m; fall back to the timer duration like M6.8 does in the
