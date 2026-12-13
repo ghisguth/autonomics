@@ -5223,11 +5223,12 @@ tasks:
     made the k3s route this repo's own
   tier: T0
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B010 review; M5.20 falsifier observation and docs/features/reports/M5.20.md Found-not-fixed; verified at 9f97c3c:
     .claude/skills/k8s-declarative/SKILL.md:11. Process row: arg-process decides the wording; Makefile and deploy/ no
-    longer name LetUsCook (bbf0a5b, 204ddcf).'
+    longer name LetUsCook (bbf0a5b, 204ddcf). [2026-12-13 cancelled] settled by arg-process (DECISIONS.md 52): 5c1a3bd
+    workflow, k8s-declarative names the prerequisites make infra-check checks'
 - id: M3.38
   milestone: M3
   title: 'Component tests: about 21 host-start tests fail together under full-suite load (''Hosting failed to start''),
