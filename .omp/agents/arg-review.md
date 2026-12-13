@@ -4,7 +4,7 @@ description: >-
   Batch boundary reviewer for Autonomics. Writes the batch facts first, reads the whole batch, files findings as
   registry tasks, proposes the next batch and gives the milestone verdict. Writes only its review file and new rows.
 tools: read, grep, glob, bash, write
-thinking-level: high
+thinking-level: xhigh
 blocking: true
 autoloadSkills:
   - arg-review

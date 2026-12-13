@@ -98,8 +98,8 @@ dirties main and the hooks block git there), no Antigravity `Workspace="branch"`
   `TypeName: "arg-brief"`, `"arg-implement"` or `"arg-review"` (or `send_message` to an idle implementer's
   `conversationId` on a retry), then end the turn until the `send_message` hand-back of at most 10 lines arrives.
   The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
-- OMP: the `task` tool with `agent: "arg-implement"`, and `agent: "arg-review"` for the review (briefs: `agent: "task"`
-  told to read `skill://arg-brief`). OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
+- OMP: the `task` tool with `agent: "arg-implement"`, `agent: "arg-brief"` for briefs and `agent: "arg-review"` for
+  the review. OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
   one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
   is being written). Never two agents that write files or commit at the same time, and never let a subagent spawn its
   own subagents (the falsifier under the implementer is the one exception).

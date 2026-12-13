@@ -5,6 +5,7 @@ description: >-
   pass before make check-task, and a report closed with make end-task. Spawned by arg-orchestrate.
 tools: read, grep, glob, bash, edit, write, lsp, task
 spawns: arg-falsify
+thinking-level: high
 blocking: true
 autoloadSkills:
   - arg-implement

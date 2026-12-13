@@ -2,6 +2,11 @@
 # (~/.omp/agent/config.yml): agents in .omp/agents/ set no `model`, so they inherit the session model.
 
 task:
+  # Each agent's `thinking-level` in .omp/agents/ is final (arg-implement high; arg-brief, arg-falsify, arg-review
+  # xhigh): a caller cannot override it per spawn.
+  enableEffort: false
+  # The task widget shows the model each subagent resolved to.
+  showResolvedModelBadge: true
   # arg-orchestrate runs one subagent at a time; up to 3 only for independent read-only work, never two writers.
   # 2026-11-27 (agent-replay-benchmark): a fixer spawned 3 children on a one-slot provider and stalled for 7 hours.
   maxConcurrency: 3
