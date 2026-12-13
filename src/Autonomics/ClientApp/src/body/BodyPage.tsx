@@ -69,7 +69,7 @@ function EmptyNotice({ last, known, from, to, params }: EmptyNoticeProps) {
 	return (
 		<div className="border-hairline bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
 			<p>
-				{last === undefined ? (known ? "No readings yet" : "No readings in this range.") : `No readings in this range. Last reading ${formatLocalDay(last)}.`}
+				{last === undefined ? (known ? "No readings yet. Upload a FitIndex CSV with the upload button, here or in the header." : "No readings in this range.") : `No readings in this range. Last reading ${formatLocalDay(last)}.`}
 				{last !== undefined && (
 					<>
 						{" "}

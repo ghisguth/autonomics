@@ -102,7 +102,7 @@ describe("BodyPage", () => {
 
 			page(`/body?${empty}`);
 
-			expect(await screen.findByText("No readings yet")).toBeInTheDocument();
+			expect(await screen.findByText("No readings yet. Upload a FitIndex CSV with the upload button, here or in the header.")).toBeInTheDocument();
 			expect(screen.queryByRole("link", { name: "Show it" })).not.toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
 		});
