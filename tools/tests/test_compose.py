@@ -113,8 +113,8 @@ class ComposeBackupScriptTests(unittest.TestCase):
         '*" sha256sum "*) (cd "$STAGE" && shasum -a 256 "$name");;\n'
         '*"pg_restore --list"*) [ -z "${LIST_EMPTY:-}" ] && echo "1; 2615 2200 SCHEMA - public";'
         ' exit "${LIST_RC:-0}";;\n'
-        '*" pg_dump "*) case "$*" in *--dbname=autonomics-blobs*) echo "PGDMP blobs";;'
-        ' *) echo "PGDMP main";; esac; exit "${DUMP_RC:-0}";;\n'
+        '*" pg_dump "*) case "${EMPTY_DUMP:-}" in 1) ;; *) case "$*" in *--dbname=autonomics-blobs*)'
+        ' echo "PGDMP blobs";; *) echo "PGDMP main";; esac;; esac; exit "${DUMP_RC:-0}";;\n'
         '*" psql "*) exit 0;;\n'
         '*" pg_restore "*) exit "${RESTORE_RC:-0}";;\n'
         '*" ps "*) printf "%b" "$RUNNING";;\n'
@@ -143,13 +143,14 @@ class ComposeBackupScriptTests(unittest.TestCase):
                 handle.write(body)
             os.chmod(path, 0o755)
 
-    def _run(self, subcommand, **extra):
+    def _run(self, subcommand=None, **extra):
         env = {key: value for key, value in os.environ.items() if key not in self.STRIPPED}
         env.update(PATH=self.bin + os.pathsep + os.environ["PATH"], CALLS=self.calls, STAGE=self.stage,
                    COMPOSE_BACKUP_DIR=self.backups, PROJECT="autonomics-test", RUNNING="postgres\napp\nscheduler",
                    MOCK="", DIR="", CONFIRM="")
         env.update(extra)
-        return subprocess.run(["bash", SCRIPT, subcommand], env=env, capture_output=True, text=True, check=False)
+        args = ["bash", SCRIPT] + ([subcommand] if subcommand else [])
+        return subprocess.run(args, env=env, capture_output=True, text=True, check=False)
 
     def _calls(self):
         if not os.path.exists(self.calls):
@@ -236,7 +237,7 @@ class ComposeBackupScriptTests(unittest.TestCase):
         self.assertEqual([], [call for call in self._calls() if " pg_dump " in call], self._calls())
 
     def test_a_failed_or_unreadable_dump_leaves_no_folder(self):
-        for extra in ({"DUMP_RC": "1"}, {"LIST_RC": "1"}, {"LIST_EMPTY": "1"}):
+        for extra in ({"DUMP_RC": "1"}, {"LIST_RC": "1"}, {"LIST_EMPTY": "1"}, {"EMPTY_DUMP": "1"}):
             with self.subTest(extra):
                 if os.path.exists(self.calls):
                     os.remove(self.calls)
@@ -257,6 +258,17 @@ class ComposeBackupScriptTests(unittest.TestCase):
                 self.assertEqual([], self._calls())
         self.assertFalse(os.path.exists(os.path.join(ROOT, "tmp-backups")))
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "a")))
+
+    def test_usage_without_a_subcommand_is_a_refusal(self):
+        result = self._run()
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertIn("usage", result.stderr)
+        self.assertEqual([], self._calls())
+
+    def test_an_empty_project_name_fails(self):
+        result = self._run("backup", PROJECT="")
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("FAIL", result.stderr)
 
     def test_the_script_sets_umask_077_before_it_creates_anything(self):
         with open(SCRIPT, encoding="utf-8") as handle:
@@ -332,6 +344,12 @@ class ComposeBackupScriptTests(unittest.TestCase):
         result = self._run("restore", DIR=self._folder(stack="real"), CONFIRM="autonomics-test", CORRUPT="1")
         self.assertEqual(1, result.returncode, result.stderr)
         self.assertIn("nothing was restored", result.stderr)
+        calls = self._calls()
+        self.assertEqual([], [call for call in calls if " stop " in call or " psql " in call], calls)
+
+    def test_a_dump_with_no_entries_restores_nothing(self):
+        result = self._run("restore", DIR=self._folder(stack="real"), CONFIRM="autonomics-test", LIST_EMPTY="1")
+        self.assertEqual(1, result.returncode, result.stderr)
         calls = self._calls()
         self.assertEqual([], [call for call in calls if " stop " in call or " psql " in call], calls)
 
