@@ -450,3 +450,15 @@ allows writing the verdict file through a heredoc redirection).
     committed `arg.py`, `BatchTest.test_batch_facts_counts_a_fix_group_per_member_and_its_clock_once` fails on the
     member rows; the golden `write-commands.txt` gains only the new facts line. No rule retired. Now impossible:
     `batch-facts` credits a group's falsifier round to the wrong member, or a review reads a group's run as several.
+56. **The OMP guard judges the files a redirection or `tee` writes** (2026-12-13). Decision 45 left shell redirection
+    uncovered; M6.32's falsifier wrote decompiler dumps to `/tmp/mvc_all.cs` and `/tmp/host_all.cs` with `>`, and the
+    same form (`git show HEAD~1:f > f`) would change a tracked file in main past the guard. Now `falsifier_guard.py`
+    judges the target of every `>`, `>>`, `>|`, `&>`, `&>>` and every file operand of `tee`: allowed inside
+    `realpath(/tmp/autonomics)/<checkout>/worktrees/`, the verdict file (a heredoc `cat > …/falsifier.md <<EOF` is
+    how an agent may write it), and `/dev/null`, `/dev/stdout`, `/dev/stderr`, `/dev/tty`; a target with a variable
+    blocks. Input redirections, heredocs and `>&n` write no file. Red proof: with `check_written_file` allowing
+    everything, `BlocksTest.test_redirections_and_tee_outside_the_boundary` fails; restored, the 26 guard tests pass,
+    `AllowsTest.test_redirections_inside_the_boundary_to_the_verdict_file_and_devices` included. Still not covered:
+    formatters run in main, script files and interpreters, other writers that are not git, edit/write, `sed -i`,
+    `perl -i`, a redirection or `tee`. No rule retired. Now impossible: an OMP falsifier writes a file outside its
+    scratch worktree and its verdict file through `>`, `>>` or `tee`.

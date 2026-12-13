@@ -75,6 +75,17 @@ class BlocksTest(GuardCase):
         self.assert_blocked(self.bash("sed -i '' 's/a/b/' %s" % VIEW))
         self.assert_blocked(self.bash("perl -pi -e 's/a/b/' %s" % VIEW))
 
+    def test_redirections_and_tee_outside_the_boundary(self):
+        # M6.32's falsifier wrote decompiler dumps with shell redirection (DECISIONS 56).
+        self.assert_blocked(self.bash("ilspycmd x.dll > /tmp/mvc_all.cs", cwd=WT))
+        self.assert_blocked(self.bash("echo x >> %s/README.md" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("git show HEAD~1:%s > %s" % (VIEW, VIEW)))
+        self.assert_blocked(self.bash("dotnet test 2> err.log"))
+        self.assert_blocked(self.bash("make check &> %s/check.log" % LANE))
+        self.assert_blocked(self.bash("git diff | tee %s/x.patch" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("git diff | tee -a /tmp/x.patch", cwd=WT))
+        self.assert_blocked(self.bash('dotnet test > "$W/log"', cwd=WT))
+
     def test_variable_paths(self):
         self.assert_blocked(self.bash('git -C "$W" restore f'))
         self.assert_blocked(self.bash('cd "$W" && git restore f'))
@@ -139,6 +150,16 @@ class AllowsTest(GuardCase):
         self.assert_allowed(self.write_to(WT + "/src/a.cs"))
         self.assert_allowed(self.write_to(os.path.join(self.repo, "docs/features/runs/M6.31/falsifier.md")))
         self.assert_allowed(self.write_to("docs/features/runs/M6.31/falsifier.md"))
+
+    # passes-at-base: the guard must keep allowing these writes once it judges redirection targets
+    def test_redirections_inside_the_boundary_to_the_verdict_file_and_devices(self):
+        self.assert_allowed(self.bash("dotnet test > %s/test.log 2>&1" % WT, cwd=self.repo))
+        self.assert_allowed(self.bash("cd %s && ilspycmd x.dll > mvc_all.cs" % WT_REAL))
+        self.assert_allowed(self.bash("git diff | tee %s/x.patch" % WT))
+        self.assert_allowed(self.bash("cat > %s/docs/features/runs/M6.31/falsifier.md <<'EOF'\n## Round 1 — %s\n"
+                                      "**TASK:** GO\nEOF" % (self.repo, SHA[:8])))
+        self.assert_allowed(self.bash("cat >> docs/features/runs/M6.31/falsifier.md <<EOF\nmore\nEOF"))
+        self.assert_allowed(self.bash("make check >/dev/null 2>&1 && echo ok >&2"))
 
     def test_builds_and_tests_in_main(self):
         self.assert_allowed(self.bash("make check >/dev/null 2>&1; echo $?"))

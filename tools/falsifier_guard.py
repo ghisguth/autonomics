@@ -37,6 +37,9 @@ SEPARATORS = {";", "&&", "||", "|", "&", "|&", "\n", ";;"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 INDIRECT = {"eval", "xargs", "parallel", "watch", "timeout", "nice", "nohup", "time", "command", "builtin", "exec",
             "env", "sudo"}
+WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
+OTHER_REDIRECTS = {"<", "<<", "<<<", "<>", ">&", "<&", "<<-"}  # input, heredocs and fd duplication: no file written
+DEVICES = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 UNKNOWN = None
@@ -202,8 +205,39 @@ def check_bash(command, cwd):
         here = check_simple(words, here)
 
 
+def check_written_file(what, target, here):
+    """A file written by a redirection or tee: only inside the boundary, the verdict file, or a device."""
+    if target in DEVICES:
+        return
+    full = resolve(here, target)
+    if full is UNKNOWN:
+        raise BlockedError("%s to %s, a path the guard cannot place; write it literally" % (what, target))
+    if not (in_worktrees(full) or is_verdict_file(full, here or os.path.dirname(full))):
+        raise BlockedError("%s to %s, outside %s/<checkout>/worktrees/ and not a runs/<ID>/falsifier.md; write "
+                           "throwaway files in your worktree" % (what, full, scratch_root()))
+
+
+def strip_redirects(words, here):
+    """The words without their redirections, each written file judged on the way (DECISIONS 56)."""
+    kept = []
+    i = 0
+    while i < len(words):
+        word = words[i]
+        if word in WRITE_REDIRECTS or word in OTHER_REDIRECTS:
+            if word in WRITE_REDIRECTS and i + 1 < len(words):
+                check_written_file("redirection %s" % word, words[i + 1], here)
+            if kept and kept[-1].isdigit() and word not in ("&>", "&>>"):
+                kept.pop()  # the fd number of 2> or 2>&1
+            i += 2
+            continue
+        kept.append(word)
+        i += 1
+    return kept
+
+
 def check_simple(words, here):
     """Judge one simple command; returns the directory after it."""
+    words = strip_redirects(words, here)
     env = {}
     while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):
         name, _, value = words[0].partition("=")
@@ -226,6 +260,9 @@ def check_simple(words, here):
         check_shell(args, here)
     elif name in INDIRECT:
         check_indirect(name, args, here)
+    elif name == "tee":
+        for arg in [a for a in args if not a.startswith("-")]:
+            check_written_file("tee", arg, here)
     elif name == "sed" and any(a == "-i" or a.startswith(("-i", "--in-place")) for a in args):
         check_in_place("sed -i", args, here)
     elif name == "perl" and any(re.fullmatch(r"-[a-z]*i.*", a) for a in args):
