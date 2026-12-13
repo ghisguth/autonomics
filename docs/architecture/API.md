@@ -200,8 +200,8 @@ Without a database the routes answer `503`.
 - `GET /api/summary` returns `from`, `to`, `days` (calendar days), `daysWithData` (`daily_wellness` rows),
   `vo2Max { first, firstDate, latest, latestDate, change }`, the averages `hrvLastNightMsAvg`, `restingHrBpmAvg`,
   `sleepScoreAvg`, `readinessScoreAvg`, `stressAvg` (1 decimal, null days skipped, null when none), and the activity
-  numbers `runSessions`, `runDistanceKm` (2 decimals), `runTimeS` (whole, moving time else elapsed), `strengthSessions`,
-  `swimSessions`, `totalLoad` (1 decimal, over every activity of the range, hikes included).
+  numbers `runSessions`, `runDistanceKm` (2 decimals), `runTimeS` (whole, moving time when positive else elapsed),
+  `strengthSessions`, `swimSessions`, `totalLoad` (1 decimal, over every activity of the range, hikes included).
 - `GET /api/weekly` returns `weeks`, one entry per Monday from the Monday of `from` to the Monday of `to`, oldest first,
   each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
   `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
@@ -222,10 +222,11 @@ Without a database the routes answer `503`.
   `easierAtSlowerPace`, `mixed`) and `verdictSummary`. With one session `deltas` and `verdictSummary` are `null` and the
   verdict is `insufficientData`.
 - A session has `activityId`, `date`, `typeKey`, `workoutRule`, `hrSource` (`strap`, `optical`, `unknown`),
-  `distanceKm` (2 decimals), `durationS` (moving time, else elapsed, whole seconds), `avgPaceSPerKm`, `fastest1kS`,
-  `fastest5kS`, `avgRespiration`, `trainingLoad` (1 decimal), `avgHrBpm`, `maxHrBpm`, `avgPowerW`, `z4Min` (1 decimal,
-  `z4_s / 60`), `wPerBpm`, `decouplingPercent` (2 decimals). The activity name is never returned. Missing data is
-  `null`, never 0: a run without zone seconds has `z4Min: null`.
+  `distanceKm` (2 decimals), `durationS` (moving time when positive, else elapsed, whole seconds), `avgPaceSPerKm`
+  (1 decimal: `1000 / avg_speed_mps` when positive, else elapsed duration times 1000 over distance, null when
+  either is not positive), `fastest1kS`, `fastest5kS`, `avgRespiration`, `trainingLoad` (1 decimal), `avgHrBpm`,
+  `maxHrBpm`, `avgPowerW`, `z4Min` (1 decimal, `z4_s / 60`), `wPerBpm`, `decouplingPercent` (2 decimals). The
+  activity name is never returned. Missing data is `null`, never 0: a run without zone seconds has `z4Min: null`.
 - `deltas` holds `windowSize`, the window day bounds (`firstFrom`, `firstTo`, `lastFrom`, `lastTo`) and, per metric
   (`avgPaceSPerKm`, `fastest1kS`, `fastest5kS`, `avgHrBpm`, `maxHrBpm`, `z4Min`, `avgRespiration`, `avgPowerW`,
   `wPerBpm`, `trainingLoad`), the median of the last window minus the median of the first window; a metric with no
@@ -242,8 +243,8 @@ Without a database the routes answer `503`.
   `spanDays`, so one session in 90 days is 0.1; 1 decimal, `null` without a session), `totalTonnageKg`
   (summed unrounded, 1 decimal, `null` without a positive volume), `setsPerWeek` (the sessions' summed `sets` over
   the same weeks as `sessionsPerWeek`; 1 decimal; `null` when no session has a set count), `workMinutesPerWeek`
-  (the sessions' summed `movingS` / 60 over the same weeks; 1 decimal; `null` when no session has moving time) and
-  `routines`, sorted ordinally by name. A range
+  (the sessions' summed `movingS` / 60 over the same weeks; 1 decimal; a session with moving time 0 adds nothing;
+  `null` when no session has positive moving time) and `routines`, sorted ordinally by name. A range
   without sessions is `200` with `routines: []`. A strength session is `ActivityKinds.Of(...) == Strength`.
 - A routine is the trimmed activity name (`Strength` when it has none): `routine`, `sessions` (by start time, then
   activity id) and `exercises` (sorted ordinally). A session has `activityId`, `date`, `durationS`, `movingS` (whole
