@@ -82,9 +82,9 @@ function columnLabels(sessions: readonly StrengthSessionDto[]): Map<number, stri
 	);
 }
 
-/** The reps per set, averaged over the cell's sets; `null` without both counts or with no set. */
+/** The reps per set, averaged over the cell's sets; `null` without both counts, with no set or with no rep. */
 function repsPerSet(cell: StrengthCellDto): number | null {
-	return cell.sets === null || cell.reps === null || cell.sets === 0 ? null : Math.round(cell.reps / cell.sets);
+	return cell.sets === null || cell.reps === null || cell.sets === 0 || cell.reps === 0 ? null : Math.round(cell.reps / cell.sets);
 }
 
 /** `3 sets · 15 reps · Volume 750.0 kg`, leaving out the parts that are missing. */

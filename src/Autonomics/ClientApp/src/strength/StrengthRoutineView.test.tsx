@@ -148,6 +148,18 @@ describe("StrengthRoutineView", () => {
 		expect(screen.getByText("kg × reps per set (average over the sets)")).toBeInTheDocument();
 	});
 
+	it("shows the weight alone when the watch logged sets without reps, and keeps the counts in the title", () => {
+		const cells = [cell(5001, { maxWeightKg: 40, sets: 3, reps: 30 }), cell(5002, { maxWeightKg: null, sets: 2, reps: 0, volumeKg: null }), cell(5003, { maxWeightKg: 26, sets: 1, reps: 0, volumeKg: null })];
+		const press = routine({ exercises: [exercise("Cable Core Press", cells)] });
+		render(<StrengthRoutineView index={0} routine={press} />);
+
+		const rowCells = within(row("Cable Core Press")).getAllByRole("cell");
+		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "26.0", "BW", "40.0 ×10"]);
+		expect(rowCells[1]).toHaveAttribute("title", "1 set · 0 reps");
+		expect(rowCells[2]).toHaveAttribute("title", "2 sets · 0 reps");
+		expect(within(rowCells[2]).getByText("BW")).toHaveAttribute("title", "Bodyweight");
+	});
+
 	it("leads with the matrix and keeps the sessions in a closed disclosure", () => {
 		const { container } = render(<StrengthRoutineView index={2} routine={routine()} />);
 
