@@ -4544,7 +4544,7 @@ tasks:
     keep the prompt until done'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-013 and F-020.3; verified
     by the architect against the code. SettingsController.cs saves rules and zone profiles without reprocessing; activities
@@ -4558,6 +4558,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-13T14:09-08:00
   brief: docs/features/briefs/M6.13.md
+  doneAt: 2026-12-13T15:55-08:00
+  report: docs/features/reports/M6.13.md
+  commits: [bce22c31, 6d6ae598, 5be50423, f4904599, 3b67d63d, a3da0904, 9b339a88]
+  falsifierGoSha: 9b339a88
 - id: M6.14
   milestone: M6
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
