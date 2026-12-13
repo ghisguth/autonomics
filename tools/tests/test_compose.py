@@ -357,8 +357,16 @@ class ComposeBackupScriptTests(unittest.TestCase):
         result = self._run("restore", DIR=self._folder(stack="real"), CONFIRM="autonomics-test", STOP_RC="1")
         self.assertEqual(1, result.returncode, result.stderr)
         calls = self._calls()
-        self.assertEqual([], [call for call in calls if " psql " in call], calls)
+        self.assertEqual([], [call for call in calls if " psql " in call or "DROP DATABASE" in call], calls)
         self.assertTrue(calls[-1].endswith("up -d --wait"), calls[-1])
+
+    def test_a_failed_stop_when_the_app_was_not_running_leaves_it_down(self):
+        result = self._run("restore", DIR=self._folder(stack="real"), CONFIRM="autonomics-test",
+                           RUNNING="postgres\nscheduler", STOP_RC="1")
+        self.assertEqual(1, result.returncode, result.stderr)
+        calls = self._calls()
+        self.assertEqual([], [call for call in calls if " psql " in call], calls)
+        self.assertEqual([], [call for call in calls if call.endswith("up -d --wait")], calls)
 
     def test_a_failure_after_the_drop_exits_3_and_leaves_the_app_down(self):
         result = self._run("restore", DIR=self._folder(stack="real"), CONFIRM="autonomics-test", RESTORE_RC="1")
