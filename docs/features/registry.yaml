@@ -4544,7 +4544,7 @@ tasks:
     keep the prompt until done'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-013 and F-020.3; verified
     by the architect against the code. SettingsController.cs saves rules and zone profiles without reprocessing; activities
@@ -4556,6 +4556,8 @@ tasks:
     needs-reprocess flag); the prompt cannot vanish before it ran because there is no manual step left. Brief: write this
     under Decisions for the user as decided.'
   batch: B011
+  startedAt: 2026-12-13T14:09-08:00
+  brief: docs/features/briefs/M6.13.md
 - id: M6.14
   milestone: M6
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
