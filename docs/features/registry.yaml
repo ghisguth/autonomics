@@ -4512,13 +4512,15 @@ tasks:
   title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.1; verified by the
     architect against the code. Local database: 68 strength sets have reps = 0 (the watch missed the reps). StrengthRoutineView.tsx:84-86
     repsPerSet returns 0 and the cell prints ×0. Do: return null when reps is 0 so the cell shows the weight alone (the
     title keeps the set count); a test.'
   batch: B009
+  startedAt: 2026-12-12T16:37-08:00
+  brief: docs/features/briefs/M6.16.md
 - id: M6.17
   milestone: M6
   title: 'Date range picker: typing a year snaps the range back to 90 days, and an open tab never rolls over at midnight'
