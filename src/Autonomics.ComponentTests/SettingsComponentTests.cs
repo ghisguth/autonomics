@@ -33,6 +33,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	private const string ProjectedAtSql = "SELECT to_char(projected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"0Z\"') FROM activities WHERE activity_id = 90000000010";
 	private const string ZonesSql = "SELECT concat_ws(',', z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = 90000000010";
 	private const long RunId = 90000000010;
+	private const long SecondRunId = 90000000011;
 
 	private static readonly string[] DefaultRuleNames = ["Sprint", "VO2 max", "Intervals", "Threshold", "Long run (named)", "Base / recovery", "Long run (>= 18 km)", "Trail run"];
 
@@ -742,6 +743,38 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		// Assert
 		put.StatusCode.ShouldBe(HttpStatusCode.OK);
 		(await ScalarAsync(main, ZonesSql)).ShouldNotBe(before);
+	}
+
+	[Fact]
+	public async Task PutHrZonesShouldReprojectOnlyTheDatesTheEditedProfileCoversAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-06-01', 180, 48, 90, 108, 126, 144, 162, 'percent_max')");
+		await SeedActivityAsync(main, factory, RunId);
+		await SeedActivityAsync(main, factory, SecondRunId);
+		await ExecuteAsync(main, "UPDATE garmin_activity_raw SET start_time_local = '2026-03-01 08:00:00' WHERE activity_id = 90000000010");
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		static string ProjectedAtOf(long id) => $"SELECT to_char(projected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"0Z\"') FROM activities WHERE activity_id = {id}";
+		static string ZonesOf(long id) => $"SELECT concat_ws(',', z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = {id}";
+		var olderProjectedAt = await ScalarAsync(main, ProjectedAtOf(RunId));
+		var olderZones = await ScalarAsync(main, ZonesOf(RunId));
+		var newerProjectedAt = await ScalarAsync(main, ProjectedAtOf(SecondRunId));
+		_time.Advance(TimeSpan.FromHours(2));
+
+		// Act: the edited profile covers 2000-01-01 up to the day before 2026-06-01; the newer activity stays untouched.
+		using var put = await SendPutAsync(client, HrZonesPath + "/2000-01-01", Profile("2000-01-01", "percentMax", 170, 46));
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, ProjectedAtOf(RunId))).ShouldNotBe(olderProjectedAt);
+		(await ScalarAsync(main, ZonesOf(RunId))).ShouldNotBe(olderZones);
+		(await ScalarAsync(main, ProjectedAtOf(SecondRunId))).ShouldBe(newerProjectedAt);
 	}
 
 	[Fact]
