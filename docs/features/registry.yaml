@@ -2248,7 +2248,7 @@ tasks:
   title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: [M1.35, M6.13]
   notes: 'Follow-up of M1.35, decided by the user on 2026-12-10: delete was left out of M1.35. Needs the FK from activities
     to hr_zone_profiles handled and a reprocess of the affected range. [2026-12-13 blocked] Two decisions: (1) archive
@@ -2256,7 +2256,8 @@ tasks:
     for this table (recommended; otherwise every re-seed resurrects deleted profiles) / (b) keep the file and document
     resurrection / (c) soft-delete column. (2) size: (a) split the SPA delete button + vitest + /settings visual shot
     into a follow-up T2 row depending on M4.13, per the M1.35->M1.36 precedent (recommended) / (b) keep the SPA in this
-    row. [2026-12-13 depends] added M6.13; removed -'
+    row. [2026-12-13 depends] added M6.13; removed - [2026-12-13 ready] user decided 1 (a) and 2 (a), 2026-12-13; brief
+    amended'
 - id: M0.25
   milestone: M0
   title: index.html is served no-cache and hashed assets immutable, so phones never keep a stale build
