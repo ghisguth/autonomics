@@ -5279,12 +5279,14 @@ tasks:
     34] and [34, 37])'
   tier: T1
   kind: fix
-  status: in-progress
+  status: blocked
   depends_on: []
   notes: 'External brief review 2026-12-13, checked by the architect: StrengthProgressionTests.cs:280 builds only 20 x6,
     37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
     37 kills it (and survives dropping the outer guard). Do: make the test a Theory over both orders, one passes-at-base
-    line, mutation proof for both guards.'
+    line, mutation proof for both guards. [2026-12-13 blocked] falsifier round 1 TASK NO-GO: premise false — the inner
+    IsCapped guard is already pinned at Base by CalculateShouldNotLetACappedCandidateUnflagANeighbour (88942b0); the [34,37]
+    Theory order adds redundant coverage. Decision needed: amend the brief and re-check, or close the row'
   batch: B011
   startedAt: 2026-12-13T11:17-08:00
   brief: docs/features/briefs/M6.39.md
