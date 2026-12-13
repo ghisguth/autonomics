@@ -4958,3 +4958,11 @@ tasks:
   report: docs/features/reports/M6.31.md
   commits: [0432ca55]
   falsifierGoSha: 0432ca55
+- id: M6.32
+  milestone: M6
+  title: Component test HostStartShouldFailWithTheKeyAndTheValueWhenTheZoneIsUnknownOrBlank can surface ObjectDisposedException
+    instead of OptionsValidationException under parallel host start (B009 check-batch flake)
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
