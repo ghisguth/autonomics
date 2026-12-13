@@ -17,10 +17,12 @@ const rolledOver = "/autonomics/api/summary?from=2016-12-03&to=2026-12-10";
 describe("DashboardPage", () => {
 	let wellnessDays = 12;
 	let throttle = greenDay;
+	let authStatus = "expired";
 
 	beforeEach(() => {
 		wellnessDays = 12;
 		throttle = greenDay;
+		authStatus = "expired";
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-12-09T20:00:00Z"));
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -28,7 +30,7 @@ describe("DashboardPage", () => {
 				"/autonomics/api/throttle": throttle,
 				"/autonomics/api/throttle/history": [greenDay, redDay],
 				"/autonomics/api/summary": { ...summary, daysWithData: wellnessDays },
-				"/autonomics/api/auth/garmin/status": { status: "expired", updatedAt: null, lastError: null },
+				"/autonomics/api/auth/garmin/status": { status: authStatus, updatedAt: null, lastError: null },
 				"/autonomics/api/wellness": wellnessResponse([]),
 				"/autonomics/api/runs/comparisons": comparisons,
 				"/autonomics/api/strength": strength,
@@ -65,6 +67,17 @@ describe("DashboardPage", () => {
 		expect(card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(screen.getByText("Connect Garmin from the banner above.")).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith(lookback, expect.anything());
+	});
+
+	it("shows the no-e-mail step-one wording when the Garmin status is notConfigured", async () => {
+		authStatus = "notConfigured";
+		wellnessDays = 0;
+
+		renderWithProviders(<DashboardPage />);
+
+		await screen.findByRole("heading", { name: "Getting started" });
+		expect(screen.getByText("Set your Garmin e-mail (see the README), then connect from the banner above.")).toBeInTheDocument();
+		expect(screen.queryByText("Connect Garmin from the banner above.")).toBeNull();
 	});
 
 	it("rolls the getting-started summary window over at midnight in an open tab", async () => {
