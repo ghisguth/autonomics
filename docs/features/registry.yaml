@@ -5289,6 +5289,7 @@ tasks:
   startedAt: 2026-12-13T11:17-08:00
   brief: docs/features/briefs/M6.39.md
   group: M6.39,M5.26,M3.39
+  rejections: {work: 1}
 - id: M5.26
   milestone: M5
   title: PUBLIC-EXPORT.md still says the k3s route depends on LetUsCook (line 77); M5.20 removed that dependency
