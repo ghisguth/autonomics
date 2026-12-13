@@ -135,10 +135,14 @@ batches:
     M6.25, M6.29, M6.22, M6.21]
 - id: B009
   milestone: M2
-  status: open
+  status: closed
   base: 180c075608f2f4e8d7796c7df4cae339ea9f07df
   tasks: [M6.16, M6.18, M6.9, M6.8, M6.31]
   openedAt: 2026-12-12T16:22-08:00
+  closedAt: 2026-12-12T19:35-08:00
+  review: docs/features/batches/B009.review.md
+  verdict: CONTINUE
+  proposal: [M3.34, M6.10, M6.7, M6.11, M6.12, M6.13, M6.17, M6.19, M6.20, M6.23, M6.24, M6.25, M6.29, M6.22, M6.21]
 tasks:
 - id: M0.1
   milestone: M0
