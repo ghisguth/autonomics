@@ -156,6 +156,106 @@ public sealed class StrengthProgressionTests
 	}
 
 	[Fact]
+	public void CalculateShouldNotFlagASustainedStepUpAfterAPlateau()
+	{
+		// Arrange: median 20, MAD 0, bound 7, so today the four 30s are outliers; they recur, so they are progress.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 30m, 30m, 30m, 30m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.ShouldAllBe(c => !c.Outlier);
+		(exercise.FirstThirdKg, exercise.LastThirdKg, exercise.DeltaKg).ShouldBe((20m, 30m, 10m));
+	}
+
+	[Fact]
+	public void CalculateShouldNotFlagANearEqualClusterAfterAPlateau()
+	{
+		// Arrange: median 20, MAD 0, bound 7; the new level recurs in a tight cluster within 10 % of itself.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 30m, 31m, 32m, 30.5m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.ShouldAllBe(c => !c.Outlier);
+		exercise.DeltaKg.ShouldBe(11m);
+	}
+
+	[Theory]
+	[InlineData(33.0, false)]
+	[InlineData(33.4, true)]
+	public void CalculateShouldApplyTheTenPercentRecurrenceBoundary(double pair, bool expected)
+	{
+		// Arrange: median 20, bound 7; |30 - 33| = 3 <= 3.3 recurs, |30 - 33.4| = 3.4 > 3.34 does not.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 30m, (decimal)pair);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells[6].Outlier.ShouldBe(expected);
+		exercise.Cells[7].Outlier.ShouldBe(expected);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepTwoUnrelatedSlipsFlagged()
+	{
+		// Arrange: 66 is 2.2x and 13.5 is 0.45x the median 30; neither is within 10 % of the other, and both sit beyond the caps.
+		var sessions = Weighted("Row", 30m, 30m, 30m, 30m, 30m, 66m, 13.5m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, true, true]);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepFlaggingADumbbellDoublingThatRecurs()
+	{
+		// Arrange: median 16, bound 5.6; 34 and 36 are at least 1.8 * 16 = 28.8, so the cap keeps them flagged even though they recur.
+		var sessions = Weighted("Flye", 16m, 16m, 16m, 16m, 16m, 16m, 16m, 16m, 34m, 34m, 36m, 34m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, false, false, true, true, true, true]);
+		exercise.DeltaKg.ShouldBe(0m);
+	}
+
+	[Fact]
+	public void CalculateShouldFlagARecurringDropToHalfTheMedian()
+	{
+		// Arrange: 10 is at most 0.55 * 20 = 11 and stays flagged; 12 is above the cap, and the two 12s recur, so they lose the flag.
+		var dropped = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 10m, 10m);
+		var nearDrop = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 12m, 12m);
+
+		// Act
+		var a = Single(Calculate(dropped));
+		var b = Single(Calculate(nearDrop));
+
+		// Assert
+		a.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, true, true]);
+		b.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, false, false]);
+	}
+
+	[Fact]
+	public void CalculateShouldNotLetACappedCandidateUnflagANeighbour()
+	{
+		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 and stays flagged, and 35 has no uncapped candidate within 10 % of it.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 35m, 37m);
+
+		// Act
+		var exercise = Single(Calculate(sessions));
+
+		// Assert
+		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, true, true]);
+	}
+
+	[Fact]
 	public void CalculateShouldTakeTheMedianOfAWindowOfEvenSize()
 	{
 		// Arrange: 6 cells, windows of 2: median(10, 11) = 10.5, median(15, 16) = 15.5.

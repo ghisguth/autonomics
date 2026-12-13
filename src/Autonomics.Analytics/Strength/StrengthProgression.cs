@@ -22,6 +22,15 @@ public static class StrengthProgression
 	/// <summary>The spread floor as a share of the median; quantised gym weights often have a MAD of 0, which a bare MAD rule would turn into a flag on every step.</summary>
 	private const decimal SpreadFloor = 0.35m;
 
+	/// <summary>The share within which two candidates recur: a weight that repeats is progress, a slip.</summary>
+	private const decimal RecurrenceTolerance = 0.10m;
+
+	/// <summary>A candidate at or above this multiple of the median is a unit slip (lb/kg ~2.2, two dumbbells ~2.0) and keeps its flag even when it recurs.</summary>
+	private const decimal HighCap = 1.8m;
+
+	/// <summary>A candidate at or below this multiple of the median is a unit slip (kg/lb ~0.45, one dumbbell ~0.5) and keeps its flag even when it recurs.</summary>
+	private const decimal LowCap = 0.55m;
+
 	/// <summary>Computes the progression of an inclusive range; rows outside it and rows that are not strength sessions are ignored.</summary>
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day.</param>
@@ -144,7 +153,7 @@ public static class StrengthProgression
 		return (session.ActivityId, entries.Count > 0, weights.Count == 0 ? null : weights.Max(), PositiveSum(entries), SumOrNull(entries.Select(e => e.Sets)), SumOrNull(entries.Select(e => e.Reps)));
 	}
 
-	/// <summary>Flags the weighted cells farther from the median than the larger of three MADs and the spread floor, when there are at least three.</summary>
+	/// <summary>Flags the weighted cells farther from the median than the larger of three MADs and the spread floor, when there are at least three, then un-flags a candidate when another uncapped candidate of the series is within 10 % of it: a sustained step-up is progress. A candidate at 1.8x the median or more, or 0.55x the median or less (lb/kg, one vs two dumbbells), keeps its flag and cannot rescue a neighbour.</summary>
 	private static bool[] Outliers(decimal?[] weights)
 	{
 		var flags = new bool[weights.Length];
@@ -162,8 +171,39 @@ public static class StrengthProgression
 			flags[i] = weights[i] is { } w && Math.Abs(w - median) > bound;
 		}
 
+		var recurring = new List<int>();
+		for (var i = 0; i < weights.Length; i++)
+		{
+			if (!flags[i] || weights[i] is not { } w || IsCapped(w, median))
+			{
+				continue;
+			}
+
+			for (var j = i + 1; j < weights.Length; j++)
+			{
+				if (!flags[j] || weights[j] is not { } other || IsCapped(other, median))
+				{
+					continue;
+				}
+
+				if (Math.Abs(w - other) <= RecurrenceTolerance * Math.Max(w, other))
+				{
+					recurring.Add(i);
+					recurring.Add(j);
+				}
+			}
+		}
+
+		foreach (var i in recurring)
+		{
+			flags[i] = false;
+		}
+
 		return flags;
 	}
+
+	/// <summary>A candidate at a unit-slip factor against the median: at least 1.8x (lb/kg, two dumbbells) or at most 0.55x (kg/lb, one dumbbell).</summary>
+	private static bool IsCapped(decimal weight, decimal median) => weight >= HighCap * median || weight <= LowCap * median;
 
 	private static decimal Median(IEnumerable<decimal> values)
 	{
