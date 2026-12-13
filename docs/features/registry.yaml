@@ -4731,7 +4731,11 @@ tasks:
     in ../LetUsCook; make initialize-prod runs prod-tls-copy, which copies the TLS secret from the default namespace
     and fails without it (Makefile:280-283, 299-301); docs/infra/LOCAL-DEV.md Prerequisites names neither. Do: infra-check
     says what is missing in general terms (Traefik with its CRDs, as Rancher Desktop ships it); the TLS source namespace
-    and secret become site settings in deploy/site.env with today''s values; LOCAL-DEV.md and DEPLOY.md list the prerequisites.'
+    and secret become site settings in deploy/site.env with today''s values; LOCAL-DEV.md and DEPLOY.md list the prerequisites.
+    [2026-12-12 note] Architect 2026-12-12: retiered T1 to T2. The brief changes the production make targets (prod-tls-copy,
+    infra-check-prod gains a CRD check) and nine files including the shared Makefile, so it gets CODE and TASK passes.
+    The new CRD check is never run against production by the implementer; the user''s next initialize-prod is its first
+    live run.'
 - id: M5.21
   milestone: M5
   title: Docs name the production machine instead of 'prodserver', and a release checklist for a public export
