@@ -5266,3 +5266,13 @@ tasks:
     37, 34. Dropping the inner IsCapped(other, median) guard still passes in that order; the reversed order 20 x6, 34,
     37 kills it (and survives dropping the outer guard). Do: make the test a Theory over both orders, one passes-at-base
     line, mutation proof for both guards.'
+- id: M5.26
+  milestone: M5
+  title: PUBLIC-EXPORT.md still says the k3s route depends on LetUsCook (line 77); M5.20 removed that dependency
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'arg-process run 2026-12-13 left docs/infra/PUBLIC-EXPORT.md:77 as is (docs file, out of its scope). Do: say
+    the k3s route needs Traefik with its CRDs and the site settings in deploy/site.env, as LOCAL-DEV.md and DEPLOY.md
+    now do.'
