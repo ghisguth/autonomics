@@ -416,3 +416,9 @@ allows writing the verdict file through a heredoc redirection).
     found with `grep -n` over all three visual specs, and says every shot of them may change; the falsifier judges
     each changed PNG against the claim (48). Wording only: which component a shot renders is not readable by a check.
     Now impossible: a brief from the template tells the implementer to stop on an intended shot it forgot to list.
+52. **k8s-declarative names the cluster prerequisites this repo checks** (M6.38, 2026-12-13). The skill still said
+    Traefik, the registry and observability were "installed by LetUsCook's make targets"; M5.20 made them
+    prerequisites that `make infra-check` / `make infra-check-prod` check read-only (bbf0a5b, 204ddcf). The line now
+    says so. Wording only. Not changed here: `docs/infra/PUBLIC-EXPORT.md:77` still says the k3s route depends on
+    LetUsCook (a docs row, not a workflow file). Now impossible: an agent loading the skill is sent to another
+    repository's make targets for this cluster's infrastructure.

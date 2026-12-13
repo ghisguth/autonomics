@@ -6,9 +6,10 @@ description: Use for anything under deploy/ or touching a cluster (the local and
 # Kubernetes Declarative Management
 
 Clusters: `rancher-desktop` (local) and the production context `AUTONOMICS_PROD_CONTEXT` (`deploy/site.env`).
-Autonomics owns two namespaces, `autonomics` (app, CronJobs) and `autonomics-storage` (Postgres, backups). Traefik,
-the image registry (`AUTONOMICS_REGISTRY`)
-and observability are shared infrastructure installed by LetUsCook's make targets: Autonomics never edits them.
+Autonomics owns two namespaces, `autonomics` (app, CronJobs) and `autonomics-storage` (Postgres, backups). Traefik
+with its CRDs (as Rancher Desktop and k3s ship it), the image registry (`AUTONOMICS_REGISTRY`) and the OTLP endpoints
+are prerequisites of the cluster, not part of this repo: `make infra-check` and `make infra-check-prod` check them
+read-only, and Autonomics never edits them.
 
 1. **NEVER** change cluster state with a hand-typed `kubectl apply`, `kubectl edit`, `kubectl create`, `kubectl patch`
    or `kubectl delete`. The make targets and `deploy/scripts/*.sh` are the only writers.
