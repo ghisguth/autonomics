@@ -295,7 +295,7 @@ cool-down ([DATA-MODEL.md](DATA-MODEL.md) section 1).
 ## 5. FIT extraction
 `Autonomics.Garmin.Fit.FitScalarExtractor.Extract(zipBytes, zoneProfile)` decodes the original zip's `.fit` in memory
 with the official Garmin FIT SDK (NuGet `Garmin.FIT.Sdk`, namespace `Dynastream.Fit`) and returns a
-`FitActivityScalars` (`Version = 2`, raised on any rule change): `HrSource`, the zone profile id and zone seconds
+`FitActivityScalars` (`Version = 3`, raised on any rule change): `HrSource`, the zone profile id and zone seconds
 `Z1S`..`Z5S`, `DecouplingPercent`, `Fastest1kS`, `Fastest5kS`, `AvgHrBpm`, `AvgPowerW`, `WPerBpm`. It is pure: no I/O,
 no clock, no time series stored. A zip without a `.fit` returns null (the GPX-only activities); several `.fit` members,
 a bad zip or a failed integrity check throw `FitDecodeException`. The rules are in

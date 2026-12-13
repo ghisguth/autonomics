@@ -109,12 +109,13 @@ trends use all of them.
   so `.gpx`-only, no-FIT and no-HR activities have both null even with a profile in force), `decoupling_percent` (every
   sport) and `hr_source` (no FIT: `unknown`). `max_hr_bpm`, distance, durations, load and effects are meta only; a
   missing value is `null`, never 0 (the POC's `or 0` is not ported).
-- The FIT rules (`Autonomics.Garmin.Fit`, rule version 2; inputs are the file's records in order and the profile in
-  force):
-  - Zone seconds: each record's HR holds until the next record (sample-and-hold, a named deviation from the POC's
-    gap-before: it is closer to Garmin's `time_in_zone`); zone n is the highest n with HR at or above its floor, below
-    the zone 1 floor counts in none; a gap over 300 s between records is skipped. No profile or no HR: zones and
-    profile id null.
+- The FIT rules (`Autonomics.Garmin.Fit`, rule version 3; inputs are the file's records in order, its timer start
+  and stop events and the profile in force):
+  - Zone seconds: each record's HR holds until the next record or the next timer stop, whichever comes first
+    (sample-and-hold, a named deviation from the POC's gap-before: it is closer to Garmin's `time_in_zone`); a
+    record taken while the timer is stopped holds nothing, so a pause counts in no zone; a hold over 300 s is
+    skipped. Zone n is the highest n with HR at or above its floor, below the zone 1 floor counts in none. No
+    profile or no HR: zones and profile id null.
   - `hr_source`: strap when any `device_info` has `device_type` 120, else optical when a record has HR, else unknown.
   - Fastest 1 km / 5 km: records with a distance never below the running maximum; for each start the first record
     that is a length further, end time interpolated linearly; the minimum, one decimal; null when never reached.
