@@ -5004,11 +5004,12 @@ tasks:
     before section 8'
   tier: T1
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B008 review. M5.14 and the M5.16+M5.18 fix group (T0) handed back without reports; the orchestrator wrote them
     (5014986, 97256ee). arg-implement SKILL.md:58 "You stop after the stamp (T0: after a green make check)" while the
-    T0 step list (line 17) includes step 8. For arg-process.'
+    T0 step list (line 17) includes step 8. For arg-process. [2026-12-13 cancelled] settled by arg-process as a check
+    (DECISIONS.md 53): 046df61 tools, make land refuses a unit with no draft report'
 - id: M3.37
   milestone: M3
   title: arg.py add --batch puts a row into the open batch without the batch file Added line, so B008.md lists 14 of 22
