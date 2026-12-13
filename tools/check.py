@@ -193,7 +193,9 @@ MEANINGS = {
     "tests-py": ("a Python tool test fails", "run make test-py and fix the first failure"),
     "tests-client": ("a vitest test fails", "run make test-client and fix the first failure"),
     "tree-unchanged": ("running the tests changed files in the tree", "stop the test writing into the repository"),
-    "tests-fail-at-base": ("a new test passes at BASE, so it tests nothing", "make it fail without the change"),
+    "tests-fail-at-base": ("a new test passes at BASE, so it tests nothing",
+                           "make it fail without the change; a guard of behaviour the change must keep (or a lock of "
+                           "existing behaviour) carries 'passes-at-base: <what it keeps>' on the line above it"),
     "tests-changed": ("code changed and no test did", "add or change a test for the change"),
     "visual": ("make visual found the SPA differing from its baselines, or docker is not running",
                "open make visual-report; an intended change is make visual-accept in its own commit"),
@@ -1944,8 +1946,8 @@ QUICK_CHECKS = (
      "scanning added C# and .editorconfig changes for analyzer suppressions"),
     (("spa-types", "spa-lint", "spa-format"), check_spa, "npm run typecheck, lint and ispretty in ClientApp"),
     (("visual-baselines",), check_visual_baselines, "changed baseline PNGs against the report's Visual baselines"),
-    (("tests-fail-at-base",), lambda ctx: check_tests_fail_at_base(ctx, cs=False),
-     "new Python tests against a BASE worktree"),
+    (("tests-fail-at-base",), lambda ctx: check_tests_fail_at_base(ctx),
+     "new Python and C# tests against a BASE worktree"),
 )
 
 
@@ -2237,8 +2239,7 @@ def cs_base_outcome(ctx, root, project, ids, where="BASE"):
     if build.returncode != 0:
         return None, [info("tests-fail-at-base", "%s does not compile at %s: its %d new tests count as failing "
                            "there" % (name, where, len(ids)))]
-    results = os.path.join(work_dir(ctx.repo, "logs"), "cs-base-" + name)
-    shutil.rmtree(results, ignore_errors=True)
+    results = os.path.join(root, ".cs-base-results", name)  # inside the throwaway worktree: lanes never share it
     args = ["test", "--project", os.path.join(root, project), "--no-build", "--report-xunit", "--report-xunit-filename",
             "report.xml", "--results-directory", results] + [arg for tid in ids for arg in ("--filter-method", tid)]
     run = dotnet_step(args, root)
@@ -2314,9 +2315,8 @@ def check_tests_fail_at_base(ctx, python=True, cs=True):
     """Every new Python and C# test must fail at BASE; one that passes there tests nothing of the change. A test-only
     change (every changed path a test or a workflow file) cannot be judged at BASE (BASE with the changed tests copied
     in is HEAD), so it is judged at the open batch's base, as make check-batch will judge it (DECISIONS.md #42); with
-    no batch open it is an INFO and the falsifier's experiment is its evidence (DECISIONS.md #31). make check
-    judges the Python tests (seconds, and every session leaves make check green), make check-task the C# ones
-    (DECISIONS.md #39)."""
+    no batch open it is an INFO and the falsifier's experiment is its evidence (DECISIONS.md #31). make check judges
+    both, so the implementer sees a test that needs a waiver before the falsifier's round (DECISIONS.md #39, #47)."""
     python_tests = {}
     if python:
         files = ctx.changed(lambda p: p.startswith("tools/tests/") and p.endswith(".py"))
@@ -2446,8 +2446,6 @@ def run_task(report, repo, base, visual_always=False):
                doing="make visual against the baselines (only when the SPA changed)")
     report.run(["tree-unchanged"], snapshot_findings, "tree-unchanged", before, tree_snapshot(repo), "the tests",
                doing="git status and file hashes against the start of the tests")
-    report.run(["tests-fail-at-base"], lambda c: check_tests_fail_at_base(c, python=False), ctx,
-               doing="new C# tests against a BASE worktree")
     report.run(["tests-changed"], check_tests_changed, ctx, level, doing="code changes against test changes")
     return ctx
 

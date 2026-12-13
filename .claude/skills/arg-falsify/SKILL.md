@@ -44,7 +44,8 @@ still denies an edit or one of these commands there, append no round: answer
 - **Neuter the key assertion or the key line of the fix** (in your worktree) and run that one test: it must go red.
   This is the default experiment.
 - Does each Done-when item have a test that would fail without the change? Read the assertions: a test asserting the
-  absence of a string nothing prints, or comparing a value with itself, cannot fail.
+  absence of a string nothing prints, or comparing a value with itself, cannot fail. A `passes-at-base:` comment is
+  right only on a guard of behaviour the change keeps; on a test of the change itself it is class `tests` NO-GO.
 - Design: duplication of an existing helper under another name, a special case that should be general, a constant or
   threshold fitted to one sample, layering broken around a cycle, scope outside the brief, a contract changed
   (DTO, route, schema, tool stdout) without the brief saying so.

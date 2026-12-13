@@ -379,3 +379,16 @@ allows writing the verdict file through a heredoc redirection).
     file; M6.33's `ls -d .git` ran in `ClientApp/`. No rule retired: a setting, plus one line of fact in the skill.
     Now impossible: an OMP falsifier's scratch worktree starts with another checkout's ignored build folders, or an
     OMP agent reads a diff or a tool's output with hunks or lines silently left out.
+47. **`make check` runs the new C# tests at BASE too** (M3.35, 2026-12-13). Decision 39 kept the C# half of
+    `tests-fail-at-base` in `make check-task` because a dotnet build at BASE "takes minutes". The 42 gate logs that
+    ran it took 0 to 20 s. Meanwhile a code task's no-regression guard (a test that must pass at BASE) surfaced
+    only after the falsifier's GO: M6.7 (3602e95) and M6.32 (21b18d0) in B010, M6.8 (d7f37e1) in B009, f50f20b and
+    78b9abf in B008, each a waiver commit, a second falsifier round and a second check-task. Now the quick level runs
+    both halves (`run_task` reaches them through `run_quick`, so check-task and check-batch judge them once), the xunit
+    results live inside the throwaway worktree (lanes run `make check` at once), the `do:` hint names the guard case,
+    arg-implement §2 lists it as the third waiver case, and arg-falsify §2 judges a waiver on a test of the change
+    itself as a `tests` NO-GO, so the waiver is seen before the GO, not stamped past it. Red proof: with the old wiring
+    (quick `cs=False`, the check-task call back), the new `CsAtBaseTest` wiring test gets `[('INFO', 0)]` instead of
+    `[('FAIL', 10)]`; restored, it passes (the first make check run of it took 4.0 s). Rule retired: decision
+    39's "the C# half stays in `make check-task`". Now impossible: a new C# test that passes at BASE reaches the
+    falsifier's round, or the stamp, with `make check` green and no `passes-at-base:` line.

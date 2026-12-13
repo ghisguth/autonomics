@@ -1366,7 +1366,7 @@ class FailAtBaseTest(CtxCase):
         self.assertEqual([(f[0], f[4].split()[0]) for f in found if f[1] == "FAIL"],
                          [("tests-fail-at-base", "test_x.T.test_vacuous")])
 
-    def test_make_check_runs_new_python_tests_at_base_and_check_task_only_csharp(self):
+    def test_make_check_runs_new_python_tests_at_base(self):
         # M3.32: a process commit's Python test that passed at BASE was seen only by check-batch.
         self.old_test_file()
         self.write("tools/x.py", "VALUE = 2\n")
@@ -1374,11 +1374,8 @@ class FailAtBaseTest(CtxCase):
                    "    def test_old(self):\n        pass\n\n"
                    "    def test_vacuous(self):\n        self.assertTrue(True)\n")
         quick = {names[0]: func for names, func, _ in check.QUICK_CHECKS}["tests-fail-at-base"]
-        with mock.patch.object(check, "new_cs_tests", side_effect=AssertionError("C# judged by make check")):
-            found = quick(self.ctx())
+        found = quick(self.ctx())
         self.assertEqual([(f[1], f[4].split()[0]) for f in found], [("FAIL", "test_x.T.test_vacuous")])
-        found = check.check_tests_fail_at_base(self.ctx(), python=False)
-        self.assertEqual([(f[1], f[4]) for f in found], [("INFO", "no new C# tests")])
 
     def old_test_file(self):
         """A committed test file with one test; BASE is that commit."""
@@ -1591,6 +1588,18 @@ class CsAtBaseTest(CtxCase):
         self.assertEqual([(f[0], f[1], f[2], f[3]) for f in found], [("tests-fail-at-base", "FAIL", CS_FILE, 10)])
         self.assertIn("Demo.Tests.WidgetTests.Vacuous passes at BASE", found[0][4])
         self.assertEqual(self.calls, ["restore", "build", "test"])
+
+    def test_make_check_judges_new_csharp_tests_and_check_task_adds_no_second_run(self):
+        # M3.35: M6.7 and M6.32 got falsifier GO, then check-task failed on a missing passes-at-base line.
+        self.results["Demo.Tests.WidgetTests.Vacuous"] = "Pass"
+        self.write(CS_FILE, cs_head(self.VACUOUS))
+        quick = {names[0]: func for names, func, _ in check.QUICK_CHECKS}["tests-fail-at-base"]
+        found = quick(self.ctx())
+        self.assertEqual([(f[1], f[3]) for f in found], [("FAIL", 10)])
+        self.assertIn("passes at BASE", found[0][4])
+        with open(check.__file__, encoding="utf-8") as f:
+            task_level = f.read().split("def run_task(", 1)[1].split("\ndef ", 1)[0]
+        self.assertNotIn("tests-fail-at-base", task_level)
 
     def test_a_red_test_leaves_only_the_count_and_a_waived_one_is_counted_apart(self):
         self.results["Demo.Tests.WidgetTests.Vacuous"] = "Fail"
