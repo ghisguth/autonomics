@@ -32,17 +32,17 @@ with red-first tests, the falsifier (TASK pass for T1, CODE + TASK for T2) **bef
 
 ## M0 — Foundation & seeder
 **Goal.** The repository, workflow and stub services exist (bootstrap, done), then the complete POC archive lands in
-the raw layer of Postgres, locally and on prodserver, and can be written back to files unchanged.
+the raw layer of Postgres, locally and in production, and can be written back to files unchanged.
 
 **Scope.** Raw landing schema (daily payloads, activity metadata, profile payloads, FitIndex uploads, FIT blobs);
 `make data-import` / `make data-export`; the C# seeder (`db-seed`, `blob-seed`, `db-sync`, `blob-sync`) with counted
-progress and before/after tables; scrubbed samples under `resources/samples/` and a PII check; a restore drill on prodserver;
-the first production deploy (after the batch's M1 and M2 work, followed by a full reprocess). The Postgres password in
-a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in LetUsCook.
+progress and before/after tables; scrubbed samples under `resources/samples/` and a PII check; a restore drill in
+production; the first production deploy (after the batch's M1 and M2 work, followed by a full reprocess). The Postgres
+password in a Secret (M0.9) was cancelled: the in-cluster `postgres/postgres` stays, as in LetUsCook.
 
 **Exit.** Both schemas migrated on both clusters; `make db-seed` and `make blob-seed` import the full archive with
 before/after tables; `make db-sync` + `make blob-sync` reproduce the archive as a fixed point (a second round-trip is
-byte-identical); a backup restored into `autonomics-restore-check` on prodserver; the app serves on
+byte-identical); a backup restored into `autonomics-restore-check` in production; the app serves on
 the production host of `AUTONOMICS_PROD_HOST_RULE` under `/autonomics/`.
 
 ## M1 — Analytics & report UX
@@ -65,8 +65,8 @@ in `src/components/charts/` (M1.14); 1 Hz FIT stream charts and their downsampli
 change).
 
 ## M2 — Garmin sync, reprocess & cron
-**Goal.** Data stays current without the user: scheduled syncs on prodserver, a clear banner and an in-app re-auth (with MFA)
-when tokens expire, and a full re-projection from stored blobs.
+**Goal.** Data stays current without the user: scheduled syncs in production, a clear banner and an in-app re-auth (with
+MFA) when tokens expire, and a full re-projection from stored blobs.
 
 **Scope, in dependency order.** The login spike (M2.1: plain-HTTP C# login vs a login sidecar, or a manual token import)
 → MockGarmin, in two parts: Connect endpoints, FIT downloads and failure scenarios (independent of the spike), then SSO,
@@ -74,13 +74,13 @@ MFA and DI-OAuth2 token exchange (after it) → DI-OAuth2 token auth with a plug
 Data Protection key storage (decided: a table in the `autonomics` database, so backups carry it) → encrypted
 `garmin_auth_state` → Connect API client → sync service (rolling window, incremental activities, `sync_runs`,
 short-circuit) → auth API + banner + modal + "Sync now" → CronJobs call the real internal sync (locally against
-MockGarmin) → full reprocess from blobs → live verification on prodserver.
+MockGarmin) → full reprocess from blobs → live verification in production.
 
 The blueprint placed the re-auth banner in M1; the M1 status bar ships the shell against a stub status and the real
 re-auth lands here, where the auth client exists.
 
-**Exit.** On prodserver the CronJobs sync on schedule (`30 5,6,7 * * *`, `0 9,12,15,17,19,21,23 * * *`, Pacific) for a week
-without manual help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA
+**Exit.** In production the CronJobs sync on schedule (`30 5,6,7 * * *`, `0 9,12,15,17,19,21,23 * * *`, Pacific) for a
+week without manual help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA
 restores `Connected` and catches up; `POST /api/reprocess` rebuilds every projection to identical rows.
 
 ## M3 — Quality & ops

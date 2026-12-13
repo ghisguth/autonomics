@@ -3,7 +3,7 @@
 ## Backups (production)
 The CronJob `postgres-backup` (namespace `autonomics-storage`, `0 3 * * *`, `America/Los_Angeles`,
 `concurrencyPolicy: Forbid`) dumps both databases with `pg_dump -Fc --compress=6 --no-owner --no-acl` into
-`/data/k3s-pv/autonomics-backups` on prodserver's disk:
+`/data/k3s-pv/autonomics-backups` on the production machine's disk:
 1. warn when free space is low; delete leftover `*.partial` files and staged `restore-from-*` files older than 60
    minutes (a younger one may be a backup or restore running now);
 2. dump each database to `<db>-<timestamp>.dump.partial`, verify it with `pg_restore --list`;
@@ -22,10 +22,10 @@ backups protect against a bad migration or a deleted row, not against losing the
 is the fix, and it is manual: nothing runs it for you.
 
 ## Off-host copy (manual)
-`make backup-pull` copies the newest complete dump pair from prodserver to this Mac. The dumps are root-owned (mode 600), so
-it reads them through a temporary `postgres:17` pod with the backup folder mounted read-only (the `db-restore` pattern,
-over the production context, `AUTONOMICS_PROD_CONTEXT`; no host name, user or key is involved). It holds the `prod`
-lock and:
+`make backup-pull` copies the newest complete dump pair from the production machine to this Mac. The dumps are
+root-owned (mode 600), so it reads them through a temporary `postgres:17` pod with the backup folder mounted read-only
+(the `db-restore` pattern, over the production context, `AUTONOMICS_PROD_CONTEXT`; no host name, user or key is
+involved). It holds the `prod` lock and:
 1. picks the newest STAMP that has a published `.dump` for every database in `BACKUP_DATABASES`; a newer lone dump or
    a `*.partial` is ignored;
 2. when `<dir>/<STAMP>/` exists and passes `shasum -a 256 -c SHA256SUMS`, prints `up to date <STAMP>` and copies
@@ -119,7 +119,8 @@ most one re-auth: the running pod may hold a newer key than the dump.
 The app restarts on the restored key ring, so a token encrypted after the dump needs one re-auth.
 
 ## Restore drill, measured 2026-12-10
-The user ran the drill on prodserver on 2026-12-10 (task M0.10); the evidence is the second run, backup `20261210-155148`:
+The user ran the drill in production on 2026-12-10 (task M0.10); the evidence is the second run, backup
+`20261210-155148`:
 - Backup (`make db-backup`): 21 s from the lock to exit 0 (07:51:45 to 07:52:06 local, 15:51 UTC). Dump sizes:
   `autonomics` 16 MB, `autonomics-blobs` 113 MB. An earlier run the same day (backup `20261210-154530`) took 19 s.
 - Both dumps restored into `autonomics-restore-check` without error (`pg_restore --exit-on-error`). **The restore

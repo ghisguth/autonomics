@@ -44,7 +44,7 @@ make MODE=login garmin-probe
 2. `login`: type `yes`, then the e-mail, the password and the MFA code if asked. All three are typed at the probe's own
    hidden prompts, never passed as an argument or an environment variable.
 3. Copy only the two evidence blocks (`--- garmin-probe evidence ---` to `--- end ---`) into the follow-up row. Say
-   whether the Mac and prodserver share a public IP (yes or no), and pick an option from the table.
+   whether the Mac and the production machine share a public IP (yes or no), and pick an option from the table.
 
 Each request prints one line: `step= status= body=json|html|other result= server= cf-mitigated= ms=`, and the DI
 steps add `client= tried= keys= access-lifetime-s= refresh-lifetime-s= new-refresh=`. The last line is
@@ -65,7 +65,7 @@ and any JWT claim other than `client_id`, `exp` and `iat` (which give the lifeti
 **Result:** run by the user on 2026-12-10 in the app's base image (linux-arm64, OpenSSL 3.5). Both verdicts GO
 (`verdict=GO at=api-get` for each): `refresh` (api-get, di-refresh, api-get) and `login` (sso-login with MFA,
 mfa-verify, di-exchange, api-get, di-refresh, api-get). Cloudflare answered every request (`server=cloudflare`) and
-mitigated none (`cf-mitigated=-`); no 429. The Mac and prodserver share a public IP: yes.
+mitigated none (`cf-mitigated=-`); no 429. The Mac and the production machine share a public IP: yes.
 - The DI client `GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2` worked first try (`tried=1`) for exchange and refresh.
 - The refresh token rotates on every refresh (`new-refresh=yes`): the new set must be saved in the same transaction, and
   a lost rotated token forces a re-login. Its lifetime is opaque, so a rejected refresh means Expired.

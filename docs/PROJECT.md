@@ -51,7 +51,7 @@ Feature ids are stable; the registry tasks that build them name them in their no
 - **F-005 Seeder** — `db-seed`/`blob-seed` load the archive with counted progress and before/after tables;
   `db-sync`/`blob-sync` write the database back to files as a fixed point.
 - **F-006 Samples and privacy** — scrubbed sample payloads for tests and the mock; a PII check on committed data.
-- **F-007 Backups and restore** — nightly dumps of both databases on prodserver, 14-day retention, a rehearsed restore.
+- **F-007 Backups and restore** — nightly production dumps of both databases, 14-day retention, a rehearsed restore.
 
 ### v1 — M1 Analytics and report UX (the interactive replacement of `export_progress.py`)
 - **F-101 Daily wellness projection** — one row per day: cardiovascular, recovery, sleep, load, activity, energy

@@ -9,7 +9,7 @@
 - **`data/`** in this repository — the same layout, **gitignored**, the local working copy of the archive. It also
   holds `settings/` (below), which the POC archive never had: it is written by `make db-sync` only.
 - **Postgres** — the raw layer ([../architecture/DATA-MODEL.md](../architecture/DATA-MODEL.md)); the source of truth
-  once sync runs (M2), backed up nightly on prodserver.
+  once sync runs (M2), backed up nightly on the production machine.
 - **`resources/samples/`** — small, scrubbed samples committed for tests and the mock: no names, ids that
   identify the account, GPS points or e-mail addresses. `make samples` writes them (see below);
   `resources/redact.json` (gitignored) holds extra local redaction rules for the PII check and the generator: a JSON
