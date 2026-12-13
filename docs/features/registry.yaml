@@ -4559,7 +4559,7 @@ tasks:
     empty without an HR zone profile'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-022.2-3 and I-005 (first
     half); verified by the architect against the code. RunGroupView.tsx:263 prints verdictSummary and :265 renders Changes
@@ -4570,6 +4570,8 @@ tasks:
     groups (B, recommended; keeps M4.25''s lighter table) [2026-12-12 ready] user decided B (rule in the group header,
     per row only in mixed groups), 2026-12-12; brief amended'
   batch: B010
+  startedAt: 2026-12-13T01:39-08:00
+  brief: docs/features/briefs/M6.15.md
 - id: M6.16
   milestone: M6
   title: 'Strength: a set with 0 reps renders as ''26.0 ×0'''
