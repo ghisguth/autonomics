@@ -4533,7 +4533,10 @@ tasks:
     store no rule or profile revision, so new syncs use the new rules and old rows keep the old workout_type and zone
     seconds. SettingsPage.tsx:42 also clears the ''Reprocess activities'' prompt on any later save. Do: decide in the
     brief between an automatic activities reprocess after a rules or zones change (it takes seconds) and a persisted needs-reprocess
-    flag shown until a reprocess succeeds; either way the prompt cannot vanish before the reprocess ran.'
+    flag shown until a reprocess succeeds; either way the prompt cannot vanish before the reprocess ran. [2026-12-13 note]
+    User decision 2026-12-13: A. Saving run rules or HR zone profiles triggers an automatic activities reprocess (no persisted
+    needs-reprocess flag); the prompt cannot vanish before it ran because there is no manual step left. Brief: write this
+    under Decisions for the user as decided.'
 - id: M6.14
   milestone: M6
   title: 'Body charts draw the Settings targets: the weight band and the lean-mass floor'
