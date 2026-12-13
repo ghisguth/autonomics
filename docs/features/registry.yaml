@@ -4852,7 +4852,7 @@ tasks:
   title: 'Compose backups: make compose-backup and make compose-restore'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-002; verified by the architect
     against the code. docs/infra/DOCKER.md gives two raw pg_dump lines and says to restore ''as BACKUP-RESTORE.md does
@@ -4867,6 +4867,10 @@ tasks:
   startedAt: 2026-12-13T00:44-08:00
   brief: docs/features/briefs/M5.22.md
   rejections: {tests: 1}
+  doneAt: 2026-12-13T01:22-08:00
+  report: docs/features/reports/M5.22.md
+  commits: [77a69930, a7ea8b35, 9584e4f1, d34a6586]
+  falsifierGoSha: dfcad83d
 - id: M5.23
   milestone: M5
   title: 'Empty install: the Dashboard says what to do first, and Body points to the upload button'
