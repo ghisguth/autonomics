@@ -504,3 +504,59 @@ allows writing the verdict file through a heredoc redirection).
     nothing fails its test (a force-added log with a home path). Rule added: arg-orchestrate §3.1's clause, which
     states the refusal; no rule retired. Now impossible: a RED gate's report is lost to a rerun, or a batch closes
     after an unchanged RED-then-GREEN in a test check with no registry row named.
+60. **A batch fixes its own defects; the chain stops at a fix of a fix** (2026-12-14). Findings came back as new work
+    after every batch: B009 2, B010 9, B011 8 (B010.review.md and B011.review.md §3/§5), because arg-review §4
+    proposed its fix rows for the next batch and `make end-batch` closed over them. The user's rule from the start:
+    "if we need to fix something in M1.18, which is done, let's add M1.18a, and add it to the batch". Now
+    `tools/arg.py add --kind fix` needs `--fixes <ID|none>` (the row records `fixes:`); a row that fixes a task of the
+    open batch joins that batch, outside `batchTasks`; `make end-batch` refuses while such a row is not done or
+    cancelled (also after a `batch-remove`), and refuses a `proposal:` that names a task of the closing batch. The
+    chain is bounded: a defect in a row that is itself a fix (`kind: fix` or `fixes:` set) does not join; the row is
+    created blocked with the question, and joins only with `--user-word '<quote>'` (noted on the row); `end-batch`
+    does not wait on the blocked one. The review is not run again after its fixes; each has its own falsifier, then
+    `make check-batch` runs again. `arg.py check` names a `fixes:` link to no task. Red proof: the committed `arg.py`
+    fails all seven `FixesTest` tests (four on the unknown flag); with only the `open_fixes` line removed, the two
+    tests that close over an unsettled fix fail. Rule retired: arg-review §4 "the new fix rows from section 3 that
+    block them". Now impossible: a batch closes while a defect filed against one of its tasks is open, or a defect
+    in a fix files a further fix into the batch without the user's word.
+61. **A falsifier round that found a defect on the task's own claim cannot say GO** (2026-12-14). In all three B011
+    escapes the falsifier had found the defect and still said GO: M6.12 round 1 (mutation D survived 38/38, "not
+    verdict-changing" because the brief's test plan omitted it), M6.24 round 1 (the cancelled branch still loses
+    the tokens, "outside every Done-when item"), M6.21 (pixelmatch at YIQ 0.2 shown blind to a same-hue shift).
+    Each round now carries `### Experiments`, `| E<n> | change | target | result |`; the target starts with
+    `Done-when`, `fix`, `bug class`, `gate` (the task's own claim) or `outside` (older code), the result with
+    `caught`, `escaped` or `equivalent`. `tools/check.py verdict_problems` (verdict, stamp, end-task) fails a round
+    with no table, an unknown target or result, an escaped in-scope row under a round with no NO-GO, Findings other
+    than `none` under a GO, and, for a task of kind fix, no `bug class` row. An escaped `outside` row leaves the
+    verdict alone and is filed with `--fixes none`. Grandfathered: only tasks whose `startedAt` is at or after
+    `check.EXPERIMENTS_FROM` (a row not started yet counts as after), so B011's rounds already written keep the older
+    checks and its seven open fixes use the table from their first round. Red proof: the committed `check.py` errors
+    on the five new `FalsifierTest` tests; with only the escaped rule turned off, the escaped-on-the-claim test
+    fails for all four in-scope targets. Rules retired: arg-falsify §4 "Classing a code defect as an observation to
+    be kind is a false verdict" and §2's "Does each Done-when item have a test" bullet (both are the table now). The
+    agent definitions in the three harnesses do not restate the template, so only the skill changed. Now
+    impossible: a stamp on a round whose own experiment escaped on a Done-when clause, a fix line, the bug class it
+    fixes or a gate it should move, or on a round that lists a finding.
+62. **Brief claims are checked by a command or by the first one to act on them** (2026-12-14, M3.41). B011: three
+    briefs planned commit areas `make check` refuses (M6.23 `summary`, M4.40 `export`, M6.21 `client`), so the
+    implementers substituted or reworded; M6.39's premise "the inner IsCapped guard is unpinned" was false at Base
+    (a falsifier round, a block/unblock cycle, a work rejection); M6.33 named 6 of 22 changed PNGs; M6.21's contrast
+    math was wrong. Now `save-brief` and `start-task` refuse a `## Commit plan` line that opens with an area outside
+    `check.AREAS` (over the 156 committed briefs it names exactly five: those three plus M4.13 `reprocess` and M5.25
+    `mock-garmin`, no false positive). arg-implement §1: before any code, run the Failing example and the premise at
+    BASE and hand back `BLOCKED <ID> premise: <command> -> <output>` when either does not reproduce; the
+    orchestrator blocks for an Amendment. arg-brief: every number, count or list in a brief is the output of a
+    command quoted with it; a coverage-gap claim quotes the surviving mutation. Red proof: the committed `arg.py` and
+    `check.py` fail `SaveBriefTest.test_save_brief_and_start_refuse_a_commit_area_make_check_refuses`. Rule retired:
+    the template's "(at least one, real, run read-only)" note on the Failing example. Now impossible: a brief whose
+    commit plan names an area `make check` refuses is committed or started.
+63. **The OMP falsifier guard judges cp, mv, rm and their kind** (2026-12-14, M3.40). The external review of
+    decisions 45 and 56 found `tools/falsifier_guard.py` judged edit/write, git, sed -i, perl -i, redirection and
+    tee but not `cp`/`mv`/`rm`, so a restore by `cp` or a cleanup by `rm` in the main checkout passed. Now `cp`,
+    `install` and `ln` are judged by where they write (the last operand, `-t DIR`, `--target-directory=`; `ln -s X`
+    alone writes in the current directory), `mv`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir` and `truncate` by every
+    operand, each against the same boundary as a redirection (inside the worktrees or the verdict file), also behind
+    `env`, `timeout` and the like; per-command options that take a value are skipped with it. The worktree's
+    `node_modules` link stays allowed. Red proof: the committed guard fails three of the four new `FileCommandsTest`
+    tests. No rule retired: the skill already states the boundary. Now impossible: an OMP falsifier changes a file
+    of the main checkout or a lane with `cp`, `mv` or `rm`.

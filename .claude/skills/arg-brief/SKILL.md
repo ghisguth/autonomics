@@ -13,7 +13,8 @@ is a good outcome.
 A registry task id (`M1.4`). Read its row with `make show ID=M1.4` (title, tier, kind, depends_on, spec, notes). If the
 row names a `spec:` file, that spec is part of the input. A task with no id (an issue text, "in 42bce79 the weekly
 table shows – instead of 0") first gets a row:
-`.venv/bin/python tools/arg.py add --milestone <M> --title '…' --tier <T> --kind fix`, which prints the new id.
+`.venv/bin/python tools/arg.py add --milestone <M> --title '…' --tier <T> --kind fix --fixes <ID|none>`, which prints
+the new id.
 If the input is ambiguous, say what is missing and stop.
 
 ## Output
@@ -31,8 +32,12 @@ most. Do not commit it: the orchestrator commits it with `tools/arg.py save-brie
 4. For behaviour ported from the POC, open the POC source (`$POC_DIR/<script>.py:<line>`, the POC checkout; ask the
    user where it is when unset) and the matching section of `docs/architecture/POC-PORTING.md`; quote the line that
    defines the behaviour and name the POC defect the port must not carry.
-5. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
-   the needed sentence in.
+5. Every number, count or list the brief states (a contrast ratio, the PNGs that change, the tests to migrate, "this
+   guard is unpinned") is the output of a command you ran, quoted with it. A coverage-gap claim quotes the mutation
+   that survives, run in `/tmp/autonomics/<checkout>/worktrees/brief-<ID>` (removed after). M6.39's premise was
+   already pinned, M6.33 named 6 of 22 changed PNGs, M6.21's contrast math was wrong: none came from a command.
+6. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
+   the needed sentence in. Commit plan areas come from `AREAS` in `tools/check.py`; `save-brief` refuses others.
 
 ## Template
 ```markdown
@@ -47,7 +52,7 @@ Tier: <T0 | T1 | T2>
 <what the code does today, with path:line; what would falsify this diagnosis>
 
 ## Failing example
-<command>  →  today: <output>  →  after: <output>      (at least one, real, run read-only)
+<command>  →  today: <output>  →  after: <output>      (at least one; the implementer re-runs it at BASE first)
 
 ## Done when
 - [ ] <command> prints <expected>              (every spec "Done when" item, literally)

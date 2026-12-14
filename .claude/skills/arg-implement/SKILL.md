@@ -63,6 +63,9 @@ You implement ONE task and prove it. Anything else you notice goes under "Found,
 The brief, and the files it names. That is the complete list. Load the one convention skill the work needs
 (`csharp-style`, `csharp-testing`, `dotnet-cli-tools`, `frontend-ux`, `client-testing`, `k8s-declarative`,
 `python-tools`). If something is missing, stop and name it; guessing is the failure mode, asking is not.
+Before any code, run the brief's Failing example and its premise at BASE (a coverage gap: its mutation, in
+`worktrees/undo-<ID>`). If either does not reproduce, stop and hand back `BLOCKED <ID> premise: <command> -> <output>`;
+the orchestrator blocks the task for an Amendment. A brief's claim is checked by the first one to act on it.
 
 ## 2. Red first
 Write the test(s) the brief's Done-when needs and run them: they must fail on the current code. Keep the command and

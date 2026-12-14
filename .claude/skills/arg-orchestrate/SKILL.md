@@ -30,7 +30,9 @@ subagent a complete input, check what it hands back, and report the truth. The r
   pull tasks from any later one. A dependency that is `done` or `cancelled` no longer holds a task back; a brief whose
   task depended on a cancelled one says whether the task still needs what the cancelled task would have provided.
 - **Fix items** given by the user ("you implemented X; fix issues 1..N"): give each a row first,
-  `.venv/bin/python tools/arg.py add --milestone <M> --kind fix --tier <T0|T1|T2> --title '<issue>' --batch <B>`, and
+  `.venv/bin/python tools/arg.py add --milestone <M> --kind fix --tier <T0|T1|T2> --title '<issue>' --batch <B>`
+  with `--fixes <X>` (X the task with the defect, or `none`; when X is itself a fix also
+  `--user-word '<their words>'`), and
   write its brief yourself to `docs/features/briefs/<ID>.md`: the issue text, the commit that introduced the code at
   fault (`git log -S`, `git blame`), the tier, and the Done-when commands. That file is the brief.
 - Tiers come from the registry rows (set when the task was written; spec items are always T2):
@@ -78,7 +80,9 @@ subagent a complete input, check what it hands back, and report the truth. The r
    reply arrives); do not start anything else meanwhile. Its hand-back is at most 10 lines; the details are in
    `docs/features/reports/<ID>.md` and `docs/features/runs/<ID>/`. A `BLOCKED <ID> permission: <command>` hand-back:
    `tools/arg.py block <ID> --why 'falsifier denied: <command>'` and ask the user; once allowed, unblock and resume
-   the implementer, which resumes the same falsifier.
+   the implementer, which resumes the same falsifier. A `BLOCKED <ID> premise: <command> -> <output>` hand-back:
+   `tools/arg.py block <ID> --why 'premise: <command> -> <output>'`, then `arg-brief` appends an Amendment from that
+   output (step 1) and you unblock and start the implementer again.
 3. **Check what came back**: at most 3 short commands per task or group, and never re-check the brief's own claims:
    1. `git status --porcelain` is empty and `git log --oneline <task start>..` shows the work commits and the
       `task(<ID>): done` commit.
@@ -160,7 +164,11 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    otherwise.
 2. Spawn one `arg-review` subagent with `<repo>` and the batch id. It writes `docs/features/batches/<B>.review.md`
    (findings filed as tasks, the proposed next batch, the verdict).
-3. Print the report below and stop. The user reads the review; on their approval
+3. The review filed the defects it found in this batch's tasks into this batch (`make status-short` shows them
+   ready): run them like any other (sections 1 and 2), then `make check-batch` again (step 1). The review is not run
+   again; each fix has its own falsifier. A row blocked as a fix of a fix is the user's question: list it under
+   Decisions for you.
+4. Print the report below and stop. The user reads the review; on their approval
    `make end-batch REVIEW=docs/features/batches/<B>.review.md` closes the batch (and the milestone on `MILESTONE-DONE`).
 
 ```markdown

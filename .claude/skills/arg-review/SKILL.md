@@ -27,8 +27,12 @@ later commit quietly undid, a falsifier observation that was really a defect, th
 Each finding that needs work becomes one row, never prose for someone to remember:
 ```bash
 .venv/bin/python tools/arg.py add --milestone <M> --title '<what, where>' --tier <T0|T1|T2> --kind <fix|docs|process> \
-  --notes '<evidence: sha or file:line>'
+  --fixes <ID|none> --notes '<evidence: sha or file:line>'
 ```
+`--fixes` names the task whose code has the defect (`none` for code older than any task). A defect in a task of this
+batch joins this batch and `make end-batch` waits until it is done or cancelled: the batch fixes its own defects. A
+defect in a task that is itself a fix is not filed into the batch: the row is blocked with the question for the user
+(the chain stops there). Never propose such a row for the next batch.
 A process problem (a skill, a check, a tier rule) is `--kind process` and goes
 to `arg-process` later; never change the workflow yourself. At most 5 new rows per review; more means the batch should
 be re-scoped, which is an `ASK`.
@@ -36,7 +40,7 @@ be re-scoped, which is an `ASK`.
 ## 4. The next batch
 Propose 4–8 tasks (cap `caps.batchTasks`) for the next batch, in dependency order (`make order`):
 - the current milestone's `ready` tasks whose dependencies are done or inside the proposal, first;
-- the new fix rows from section 3 that block them;
+- never a task of this batch (`make end-batch` refuses the proposal);
 - an `M4` backlog task only with one line of why it must come now (`tools/arg.py promote` happens at `start-batch`).
 Split a task that is too big for one implementer run (its brief would touch more than four files outside tests) by
 proposing replacement rows. Each proposed task gets one line: why now, what it unblocks.
@@ -62,7 +66,7 @@ reviewed <YYYY-MM-DD> · base <sha> · head <sha>
 - <each bullet cites a sha, a task id, a falsifier round or a report line>
 ## 4. What the commits show that the reports do not
 ## 5. Findings filed
-| New task | Tier | Why |
+| New task | Tier | Fixes | Why |
 ## 6. Proposed next batch
 proposal: [<ID>, <ID>, ...]
 | # | Task | Tier | Why now |

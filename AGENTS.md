@@ -102,7 +102,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
 
 - **Loop**: `arg-review` proposes a batch → the user approves → `make start-batch` → `/arg-orchestrate` runs each task:
   brief (`arg-brief`), `make start-task ID=…`, implement, falsifier until GO, `make check-task`, report,
-  `make end-task ID=…` → `make check-batch` → `arg-review` → `make end-batch REVIEW=…`.
+  `make end-task ID=…` → `make check-batch` → `arg-review` (a defect in a task of the batch: `add --fixes <ID>` joins
+  the batch, then run it and `make check-batch` again) → `make end-batch REVIEW=…`.
 - **Lanes**: up to `caps.lanes` tasks in flight (1 to 3, set by the user with `make set-cap LANES=…`). Above 1,
   `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
   implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back
@@ -117,7 +118,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   (or a shared file; with no Scope, any code) needs a new round. Re-checks resume the same falsifier (its verdict file
   `docs/features/runs/<ID>/falsifier.md` keeps every round), never a cold one. The stamp reads only the newest
   `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a fix group: one `**TASK (<ID>):**` line per item) and an
-  `**Experiment:**` line, never its sha: stamp only a fresh round that names HEAD, so after a fix or a `NEW ROUND` an
+  `**Experiment:**` line and an `### Experiments` table with no escaped row on the task's own claim, never its sha:
+  stamp only a fresh round that names HEAD, so after a fix or a `NEW ROUND` an
   old GO is never stamped again. The falsifier runs `tools/check.py verdict --task <ID>` before answering; the stamp
   refuses a file it fails.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,

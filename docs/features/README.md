@@ -44,7 +44,7 @@ isolation): a lane is the worktree `tools/arg.py` makes.
         │                    └──────────────────────────────────────────────────────────────┘
         │                                       │
         └── arg-review ◀── make check-batch (local deploy + e2e) ◀──┘
-                 │
+                 │    a defect in a task of this batch: add --fixes <ID> joins the batch → run it → check-batch
                  └──▶ make end-batch REVIEW=…  (batch(<B>): closed; milestone closed on MILESTONE-DONE)
                       make deploy-prod (user's go-ahead; needs check-batch.pass)
 ```
@@ -52,6 +52,13 @@ isolation): a lane is the worktree `tools/arg.py` makes.
 Red first is the implementer's, in its tree: the tests the Done-when needs fail on the current code before the
 change. A falsifier experiment is the falsifier's, in its scratch worktree only: it mutates or reverts code there to
 show a test go red, never production code in the tree.
+
+A batch fixes its own defects (decision 60): a row filed with `tools/arg.py add --fixes <ID>` for a task of the open
+batch joins that batch, over the batch cap, and `make end-batch` refuses until it is done or cancelled. A defect in a
+row that is itself a fix stops there: the row is blocked with the question, and joins only with
+`--user-word '<the user's words>'`. Each falsifier round carries an `### Experiments` table (decision 61): an
+experiment that escapes on the task's own claim (a Done-when clause, a fix line, the bug class, a gate it should move)
+cannot sit under a GO; one on older code (`outside`) is filed with `--fixes none` and leaves the verdict alone.
 
 ### Lanes (`caps.lanes` 2 or 3)
 `caps.lanes` is how many tasks may be in flight (decisions 27 and 29): `1`, `2` or `3`, set by the user with

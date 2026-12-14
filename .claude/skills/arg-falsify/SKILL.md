@@ -43,9 +43,9 @@ still denies an edit or one of these commands there, append no round: answer
 `make check` already passed; do not redo what it checks. Look for what it cannot see:
 - **Neuter the key assertion or the key line of the fix** (in your worktree) and run that one test: it must go red.
   This is the default experiment.
-- Does each Done-when item have a test that would fail without the change? Read the assertions: a test asserting the
-  absence of a string nothing prints, or comparing a value with itself, cannot fail. A `passes-at-base:` comment is
-  right only on a guard of behaviour the change keeps; on a test of the change itself it is class `tests` NO-GO.
+- Read the assertions: a test asserting the absence of a string nothing prints, or comparing a value with itself,
+  cannot fail. A `passes-at-base:` comment is right only on a guard of behaviour the change keeps; on a test of the
+  change itself it is class `tests` NO-GO.
 - Design: duplication of an existing helper under another name, a special case that should be general, a constant or
   threshold fitted to one sample, layering broken around a cycle, scope outside the brief, a contract changed
   (DTO, route, schema, tool stdout) without the brief saying so.
@@ -55,7 +55,26 @@ still denies an edit or one of these commands there, append no round: answer
   `tools/check.py` outside a process task, or any real external API host hardcoded as a default in code instead of
   production config.
 
-## 3. TASK pass (T1 and T2): is the task really done?
+## 3. Experiments: every one goes in the table, and the table decides
+Each experiment is one row of the round's `### Experiments` table (section 6). Its **target** says what it tests:
+- `Done-when <n>`: a behaviour clause of the brief. Every behaviour clause gets one: mutate the code the clause
+  describes (the brief's test plan never licenses a gap; a clause no test can express is still a gap).
+- `fix: <file:line>`: a line of the diff (the default experiment).
+- `bug class: <path>` (any task of kind fix): name the class of defect the fix targets and try every other path into
+  it in the changed code — each `catch`, `when`, early return, cancelled or concurrent case. M6.24 fixed one branch
+  and kept the cancelled one.
+- `gate: <name>`: a gate the change should move (a baseline that should change, a golden that should differ). If it
+  does not move, test the gate itself with a planted control; a gate blind to the change is `escaped`.
+- `outside: <file:line>`: a defect you met in code older than this task, beyond the four above.
+Its **result** starts with `caught` (a test or gate went red; the probe showed the right behaviour), `escaped` (the
+mutation survived, the defect is there, the gate did not see it) or `equivalent` (it cannot change behaviour; say
+why). An `escaped` row on the first four targets is a NO-GO, `tests` or `work`, whatever the brief left out: the
+implementer adds the test or the fix, or asks for an Amendment. An `escaped` `outside` row does not change the
+verdict; list it under `### Outside the change` with the command that shows it, and the implementer files it with
+`tools/arg.py add --kind fix --fixes none`. `tools/check.py verdict` enforces this for tasks started after
+`EXPERIMENTS_FROM` (DECISIONS 61).
+
+## 4. TASK pass (T1 and T2): is the task really done?
 - Take the brief's Done-when list item by item. Re-run each command yourself (cheap ones only; never deploys) and
   compare with the claim. An item with no command, or whose output does not show what it promises, is not done.
 - Write the strongest other reading of the brief and test it: if a reasonable reader would expect more than was built
@@ -71,13 +90,13 @@ still denies an edit or one of these commands there, append no round: answer
 - Check the brief's Scope and Contracts against `git diff --stat`: work outside the scope, or a Done-when item quietly
   dropped, is NO-GO.
 
-## 4. Verdicts
+## 5. Verdicts
 - CODE: `GO`, or `NO-GO` only for class `work` (the behaviour is wrong) or `tests` (code right, proof missing).
 - TASK: `GO`, or `NO-GO` naming each unmet Done-when item.
-Wording, naming and style nits go under `## Observations`: informational, never a NO-GO, an extra commit or a rerun.
-Classing a code defect as an observation to be kind is a false verdict.
+A finding is a NO-GO: a round that says GO has `### Findings` `none` (the check refuses otherwise). Wording, naming
+and style nits go under `### Observations`: informational, never a NO-GO, an extra commit or a rerun.
 
-## 5. Verdict file: append a round
+## 6. Verdict file: append a round
 Write it **before** you answer. `R/falsifier.md` keeps every round: append, never rewrite earlier rounds. Then hand back
 the verdicts, the experiment and any blocking findings in at most 10 lines.
 
@@ -87,8 +106,15 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 **Class:** <work | tests | ->
 **TASK:** <GO | NO-GO>          (a fix group: one `**TASK (<ID>):** <GO | NO-GO>` line per item)
 **Experiment:** I did <X>; I expected <Y>; <what happened>.
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | <the mutation or probe> | <Done-when n, fix: …, bug class: …, gate: …, outside: …> | caught: <what> |
 ### Findings
+<"none" on a GO round>
 1. <what is wrong> — `<command that shows it>` — smallest fix: <...>
+### Outside the change
+<escaped `outside` rows: file:line and the command that shows it, or "none">
 ### Done-when
 - <item> — <met: command and output | NOT met: why>
 ### Observations
@@ -102,7 +128,7 @@ names HEAD. Before you answer, run `.venv/bin/python tools/check.py verdict --ta
 the file as `stamp` and `make end-task` will (bold labels, 120 columns, each code span on one line) and must print
 no FAIL.
 
-## 6. Re-check rounds
+## 7. Re-check rounds
 You are resumed with the fix commits since the sha you reviewed. You still remember the earlier rounds; if you were
 started fresh (OMP), read `R/falsifier.md` first — it is the whole history. Re-apply every experiment that found a
 defect (each must now fail in the right way), mutate each new test's target once, review only the lines changed since,
@@ -111,6 +137,6 @@ a main that moved (its patch-id changed, or main brought code into the Scope): c
 worktree, re-run the new tests and your earlier experiment there, and read what main brought into the Scope. A defect
 you missed earlier in unchanged code goes under `### Missed earlier` with a CODE `NO-GO` only if it is class `work`.
 
-## 7. Never
+## 8. Never
 Write follow-up tasks, implement fixes, accept "the gate is green" as evidence, or soften a finding because the
 implementer worked hard.
