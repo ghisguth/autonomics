@@ -1,9 +1,44 @@
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "../api/queries";
+import { TimeZoneContext } from "../dateRange/timeZone";
+import { TEST_TIME_ZONE } from "../test/timeZone";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ThrottleStrip } from "./ThrottleStrip";
 import { greenDay, redDay, throttleSettings } from "./testFixtures";
+
+/** The same providers as `renderWithProviders`, plus a navigate button so one mounted instance can change its URL range. */
+function renderWithNavigate(url: string) {
+	function Controls() {
+		const navigate = useNavigate();
+		return (
+			<>
+				<button type="button" onClick={() => navigate("/?from=2026-10-01&to=2026-10-16")}>
+					Widen to October
+				</button>
+				<button type="button" onClick={() => navigate("/?from=2026-10-16&to=2026-12-09")}>
+					Shift past the selection
+				</button>
+			</>
+		);
+	}
+
+	return render(
+		<QueryClientProvider client={createQueryClient(false)}>
+			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>
+				<MemoryRouter initialEntries={[url]}>
+					<Controls />
+					<Routes>
+						<Route path="/" element={<ThrottleStrip />} />
+					</Routes>
+				</MemoryRouter>
+			</TimeZoneContext.Provider>
+		</QueryClientProvider>,
+	);
+}
 
 describe("ThrottleStrip", () => {
 	beforeEach(() => {
@@ -41,6 +76,33 @@ describe("ThrottleStrip", () => {
 		expect(screen.getByText(/60d base 50\.1/)).toBeInTheDocument();
 
 		await user.click(screen.getByRole("button", { name: "Back to today" }));
+		expect(screen.queryByText("Viewing Thu, Oct 15")).not.toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Condition Green" })).not.toBeInTheDocument();
+	});
+
+	it("drops the preview when the selection leaves the loaded range", async () => {
+		// The range-aware mock: only the fixture days inside the requested `from`/`to` come back.
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+
+			const query = new URL(url, "http://localhost").searchParams;
+			const from = query.get("from") ?? "";
+			const to = query.get("to") ?? "";
+			return new Response(JSON.stringify([greenDay, redDay].filter((day) => day.date >= from && day.date <= to)));
+		});
+		const user = userEvent.setup();
+		renderWithNavigate("/?from=2026-10-01&to=2026-10-16");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByText("Viewing Thu, Oct 15")).toBeInTheDocument();
+
+		// The same mounted instance moves to a range that excludes 2026-10-15, so `selectedDate` survives the change.
+		await user.click(screen.getByRole("button", { name: "Shift past the selection" }));
+
+		expect(await screen.findByText("1 days: 0 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
 		expect(screen.queryByText("Viewing Thu, Oct 15")).not.toBeInTheDocument();
 		expect(screen.queryByRole("heading", { name: "Condition Green" })).not.toBeInTheDocument();
 	});
