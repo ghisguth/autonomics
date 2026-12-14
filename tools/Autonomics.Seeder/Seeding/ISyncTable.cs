@@ -2,6 +2,8 @@ using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Autonomics.Seeder.Data;
+
 using Npgsql;
 
 namespace Autonomics.Seeder.Seeding;
@@ -23,6 +25,16 @@ internal interface ISyncTable
 
 	/// <summary>Gets the SQL that returns one text label per row whose file would not seed back, or <see langword="null"/> when every row does.</summary>
 	string? RefusalSql => null;
+
+	/// <summary>
+	/// Plans the removal of this table's stale archive files: the directory whose <c>yyyy-MM-dd.json</c> files the sync removes when the
+	/// database no longer holds their row, and the SQL that returns one held file name per row. Only files whose name parses as
+	/// <c>yyyy-MM-dd.json</c> (<see cref="ArchiveLayout.TryParseDailyName"/>) are removed; anything else in the directory stays.
+	/// <see langword="null"/> when every file the table wrote stays.
+	/// </summary>
+	/// <param name="layout">The run's archive layout.</param>
+	/// <returns>The removal plan, or <see langword="null"/>.</returns>
+	(string Directory, string HeldFileNamesSql)? Removal(ArchiveLayout layout) => null;
 
 	/// <summary>Builds the file of the reader's current row.</summary>
 	/// <param name="reader">A reader over <see cref="RowsSql"/>, positioned on a row.</param>

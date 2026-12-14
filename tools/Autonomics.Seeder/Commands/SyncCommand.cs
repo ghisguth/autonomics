@@ -20,8 +20,10 @@ namespace Autonomics.Seeder.Commands;
 /// <summary>
 /// <c>sync</c> and <c>blobs-sync</c>: writes the raw tables it is given back into the archive in the canonical file
 /// format, one file per row, from one read-only snapshot. A file is rewritten only when its bytes differ, through a
-/// temporary file in the same directory, and nothing in the archive is ever deleted. A dry run counts the same way and
-/// writes (and creates) nothing.
+/// temporary file in the same directory. No file is deleted, with one exception: the tables that opt into a removal
+/// (today only <c>hr_zone_profiles</c>) lose the archive files of rows the database no longer holds, so a profile
+/// deleted through the API does not come back on the next <c>db-seed</c>. A dry run counts the same way and writes
+/// (and creates, and removes) nothing.
 /// </summary>
 internal sealed class SyncCommand : ISeederCommand
 {
@@ -83,8 +85,8 @@ internal sealed class SyncCommand : ISeederCommand
 
 		ResultTable.Print(
 			_console,
-			["Rows", "Written", "Unchanged"],
-			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Rows), ResultTable.Delta(r.Written), ResultTable.Count(r.Unchanged)])));
+			["Rows", "Written", "Unchanged", "Removed"],
+			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Rows), ResultTable.Delta(r.Written), ResultTable.Count(r.Unchanged), ResultTable.Count(r.Removed)])));
 		_console.WriteLine();
 		if (options.DryRun)
 		{
@@ -102,6 +104,43 @@ internal sealed class SyncCommand : ISeederCommand
 	{
 		await using var command = new NpgsqlCommand(sql, connection, transaction);
 		return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+	}
+
+	private static async Task<long> RemoveStaleFilesAsync(string directory, string heldFileNamesSql, NpgsqlConnection connection, NpgsqlTransaction transaction, bool dryRun, CancellationToken cancellationToken)
+	{
+		var held = new HashSet<string>(StringComparer.Ordinal);
+		await using var command = new NpgsqlCommand(heldFileNamesSql, connection, transaction);
+		await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+		{
+			while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+			{
+				held.Add(reader.GetString(0));
+			}
+		}
+
+		if (!Directory.Exists(directory))
+		{
+			return 0;
+		}
+
+		long removed = 0;
+		foreach (var file in Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal))
+		{
+			var name = Path.GetFileName(file);
+			if (held.Contains(name) || !ArchiveLayout.TryParseDailyName(name, out _))
+			{
+				continue;
+			}
+
+			if (!dryRun)
+			{
+				File.Delete(file);
+			}
+
+			removed++;
+		}
+
+		return removed;
 	}
 
 	private static async Task<bool> WriteIfChangedAsync(SyncFile file, bool dryRun, CancellationToken cancellationToken)
@@ -180,6 +219,12 @@ internal sealed class SyncCommand : ISeederCommand
 			}
 		}
 
-		return new SyncTableResult(table.Name, total, written, unchanged);
+		long removed = 0;
+		if (table.Removal(context.Layout) is { } removal)
+		{
+			removed = await RemoveStaleFilesAsync(removal.Directory, removal.HeldFileNamesSql, connection, transaction, dryRun, cancellationToken).ConfigureAwait(false);
+		}
+
+		return new SyncTableResult(table.Name, total, written, unchanged, removed);
 	}
 }

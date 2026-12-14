@@ -124,13 +124,18 @@ and reported in one INFO line.
 the canonical format (jsonb key order, 4-space indent, LF, one trailing newline;
 [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
 only when its bytes differ (through a temporary file, so a cancel leaves no torn file); missing directories, the root
-included, are created, so syncing into an empty `--data` restores an archive. Nothing is ever deleted. A CSV whose bytes
+included, are created, so syncing into an empty `--data` restores an archive. No file is deleted, with one exception:
+`db-sync` removes the `settings/hr_zone_profiles/<valid_from>.json` files whose profile the database no longer holds,
+so a profile deleted through the API does not come back on the next `db-seed`; only files named `<valid_from>.json`
+are touched, and `DRY_RUN=1` counts the removals and deletes nothing. A CSV whose bytes
 the archive already holds under another name (the originals keep their real names) is not written again. One table
-prints `Rows | Written | Unchanged`, then `Wrote N file(s) from M tables.`; `DRY_RUN=1` prints the same counts, creates
-nothing and ends with `Nothing was written.`. A row whose file would not seed back (a negative activity id) refuses the
-run (exit 1, nothing written, the rows listed by id). The first sync after `make data-import` rewrites the POC-formatted
-JSON into canonical form; `make data-export` then skips those files as parsed-equal.
+prints `Rows | Written | Unchanged | Removed`, then `Wrote N file(s) from M tables.`; `DRY_RUN=1` prints the same
+counts, creates nothing and ends with `Nothing was written.`. A row whose file would not seed back (a negative
+activity id) refuses the run (exit 1, nothing written, the rows listed by id). The first sync after `make data-import`
+rewrites the POC-formatted JSON into canonical form; `make data-export` then skips those files as parsed-equal.
 A profile replaced through `PUT /api/settings/hr-zones/{valid_from}` makes the archive file stale: `make db-seed`
 refuses that file (exit 1, nothing written, the message says to run `make db-sync` first), and `make db-sync` rewrites
-it from the database, after which `make db-seed` prints it as Unchanged. `hr_zone_profiles` has no `updated_at`, so
-seeding never decides which side is newer.
+it from the database, after which `make db-seed` prints it as Unchanged. A profile deleted through
+`DELETE /api/settings/hr-zones/{valid_from}` is the one deletion: its file stays in the archive until `make db-sync`
+removes it, and an archive that was not re-synced still re-inserts the deleted profile — the seed side cannot tell
+that file from a real one. `hr_zone_profiles` has no `updated_at`, so seeding never decides which side is newer.

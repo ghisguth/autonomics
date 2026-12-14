@@ -38,9 +38,9 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 
 		// Assert: the counts and the files are those of the archive alone (-9 would refuse the run if it were read).
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_daily_raw").ShouldBe([3, 3, 0]);
-		run.Row("garmin_activity_raw").ShouldBe([2, 2, 0]);
-		run.Row("garmin_profile_raw").ShouldBe([2, 2, 0]);
+		run.Row("garmin_daily_raw").ShouldBe([3, 3, 0, 0]);
+		run.Row("garmin_activity_raw").ShouldBe([2, 2, 0, 0]);
+		run.Row("garmin_profile_raw").ShouldBe([2, 2, 0, 0]);
 		Directory.Exists(Path.Combine(target, "garmin", "metrics", "steps")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "activities", "900_meta.json")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "metrics", "gear.json")).ShouldBeFalse();
@@ -63,7 +63,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_fit_blobs").ShouldBe([2, 2, 0]);
+		run.Row("activity_fit_blobs").ShouldBe([2, 2, 0, 0]);
 		File.Exists(Path.Combine(target, "garmin", "activities", "8.zip")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "garmin", "activities", "7.zip")).ShouldBe(!dryRun);
 		File.Exists(Path.Combine(target, "garmin", "activities", "9.zip")).ShouldBe(!dryRun);

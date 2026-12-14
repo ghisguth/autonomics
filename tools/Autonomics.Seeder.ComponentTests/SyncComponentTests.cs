@@ -47,13 +47,13 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		// Assert: both trees are non-empty and byte-identical; nothing is rewritten.
 		syncB.ExitCode.ShouldBe(0, syncB.Output);
 		blobSyncB.ExitCode.ShouldBe(0, blobSyncB.Output);
-		syncB.Row("garmin_daily_raw").ShouldBe([5, 5, 0]);
-		syncB.Row("garmin_activity_raw").ShouldBe([3, 3, 0]);
-		syncB.Row("garmin_profile_raw").ShouldBe([2, 2, 0]);
-		syncB.Row("fitindex_uploads").ShouldBe([4, 4, 0]);
-		syncB.Row("app_settings").ShouldBe([1, 1, 0]);
-		syncB.Row("hr_zone_profiles").ShouldBe([2, 2, 0]);
-		blobSyncB.Row("activity_fit_blobs").ShouldBe([2, 2, 0]);
+		syncB.Row("garmin_daily_raw").ShouldBe([5, 5, 0, 0]);
+		syncB.Row("garmin_activity_raw").ShouldBe([3, 3, 0, 0]);
+		syncB.Row("garmin_profile_raw").ShouldBe([2, 2, 0, 0]);
+		syncB.Row("fitindex_uploads").ShouldBe([4, 4, 0, 0]);
+		syncB.Row("app_settings").ShouldBe([1, 1, 0, 0]);
+		syncB.Row("hr_zone_profiles").ShouldBe([2, 2, 0, 0]);
+		blobSyncB.Row("activity_fit_blobs").ShouldBe([2, 2, 0, 0]);
 		var treeB = Tree(b);
 		treeB.Count.ShouldBe(19);
 		treeB.Keys.ShouldContain("settings/app_settings.json");
@@ -66,11 +66,11 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 			treeC[path].ShouldBe(bytes, path);
 		}
 
-		again.Row("garmin_daily_raw").ShouldBe([5, 0, 5]);
-		again.Row("fitindex_uploads").ShouldBe([4, 0, 4]);
-		again.Row("app_settings").ShouldBe([1, 0, 1]);
-		again.Row("hr_zone_profiles").ShouldBe([2, 0, 2]);
-		blobAgain.Row("activity_fit_blobs").ShouldBe([2, 0, 2]);
+		again.Row("garmin_daily_raw").ShouldBe([5, 0, 5, 0]);
+		again.Row("fitindex_uploads").ShouldBe([4, 0, 4, 0]);
+		again.Row("app_settings").ShouldBe([1, 0, 1, 0]);
+		again.Row("hr_zone_profiles").ShouldBe([2, 0, 2, 0]);
+		blobAgain.Row("activity_fit_blobs").ShouldBe([2, 0, 2, 0]);
 		foreach (var zip in treeA.Where(t => t.Key.EndsWith(".zip", StringComparison.Ordinal)))
 		{
 			treeB[zip.Key].ShouldBe(zip.Value, zip.Key);
@@ -106,9 +106,37 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		stale.Output.ShouldContain("make db-sync");
 		stale.Output.ShouldContain("Nothing was written.");
 		sync.ExitCode.ShouldBe(0, sync.Output);
-		sync.Row("hr_zone_profiles").ShouldBe([2, 1, 1]);
+		sync.Row("hr_zone_profiles").ShouldBe([2, 1, 1, 0]);
 		seed.ExitCode.ShouldBe(0, seed.Output);
 		seed.Row("hr_zone_profiles").ShouldBe([2, 0, 0, 0, 2, 2]);
+	}
+
+	[Fact]
+	public async Task DeletedProfileFileShouldBeRemovedOnSyncAsync()
+	{
+		// Arrange: two profiles in the database, synced into an archive whose folder also holds a stray file; one profile is then deleted by SQL, standing in for the API delete (the seeder only sees the table).
+		_archive.WithValidContent().WithSettings();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("hr_zone_profiles").ShouldBe([2, 2, 0, 0]);
+		var stale = Path.Combine(target, "settings", "hr_zone_profiles", "2026-06-01.json");
+		var stray = Path.Combine(target, "settings", "hr_zone_profiles", "stray.json");
+		await File.WriteAllTextAsync(stray, "{}", TestContext.Current.CancellationToken);
+		await ExecuteAsync(main, "delete from hr_zone_profiles where valid_from = '2026-06-01'");
+
+		// Act and assert, in order: the dry run counts the removal and deletes nothing, then the real sync removes the file of the row the database no longer holds.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("hr_zone_profiles").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("hr_zone_profiles").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "hr_zone_profiles", "2026-01-01.json")).ShouldBeTrue();
+		File.Exists(stray).ShouldBeTrue();
 	}
 
 	[Fact]
@@ -180,7 +208,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		var run = await SyncAsync("sync", main, target);
 
 		// Assert
-		run.Row("garmin_daily_raw").ShouldBe([3, 2, 1]);
+		run.Row("garmin_daily_raw").ShouldBe([3, 2, 1, 0]);
 		(await File.ReadAllBytesAsync(old, TestContext.Current.CancellationToken)).ShouldBe(canonical);
 		(await File.ReadAllBytesAsync(same, TestContext.Current.CancellationToken)).ShouldBe(hrv);
 		Tree(target).Keys.ShouldNotContain(k => k.EndsWith(".tmp", StringComparison.Ordinal));
@@ -202,11 +230,11 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 
 		// Assert: the originals keep their names in A; an empty directory gets the neutral names.
 		back.ExitCode.ShouldBe(0, back.Output);
-		back.Row("fitindex_uploads").ShouldBe([2, 0, 2]);
+		back.Row("fitindex_uploads").ShouldBe([2, 0, 2, 0]);
 		Tree(_archive.Root).Keys.Order(StringComparer.Ordinal).ToList().Where(k => k.StartsWith("fitindex/", StringComparison.Ordinal))
 			.ShouldBe(before.Where(k => k.StartsWith("fitindex/", StringComparison.Ordinal)));
 		Directory.GetFiles(Path.Combine(_archive.Root, "fitindex"), "scale-*.csv").ShouldBeEmpty();
-		fresh.Row("fitindex_uploads").ShouldBe([2, 2, 0]);
+		fresh.Row("fitindex_uploads").ShouldBe([2, 2, 0, 0]);
 		Directory.GetFiles(Path.Combine(empty, "fitindex")).Select(Path.GetFileName)
 			.ShouldAllBe(n => NeutralName().IsMatch(n!));
 		Directory.GetFiles(Path.Combine(empty, "fitindex")).Length.ShouldBe(2);
@@ -227,7 +255,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 
 		// Assert
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("garmin_daily_raw").ShouldBe([3, 3, 0]);
+		run.Row("garmin_daily_raw").ShouldBe([3, 3, 0, 0]);
 		run.Output.ShouldContain("Nothing was written.");
 		Directory.Exists(target).ShouldBeFalse();
 	}
