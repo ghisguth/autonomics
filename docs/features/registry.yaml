@@ -167,6 +167,12 @@ batches:
   review: docs/features/batches/B011.review.md
   verdict: CONTINUE
   proposal: [M3.42, M6.41, M6.42, M6.40, M4.41]
+- id: B012
+  milestone: M2
+  status: open
+  base: 8d51b912cd2f4b3c2f5907c22d393c7acb1d767d
+  tasks: [M4.39, M4.41]
+  openedAt: 2026-12-14T11:04-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -5024,11 +5030,12 @@ tasks:
   title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.38]
   notes: 'Follow-up named by the M4.38 brief (docs/features/briefs/M4.38.md): M4.38 adds digestWeekStart and digest to
     GET /api/weekly; this row renders them on Summary (src/Autonomics/ClientApp/src/summary/), empty digest renders nothing,
     visual baselines updated with a fixture digest.'
+  batch: B012
 - id: M4.40
   milestone: M4
   title: 'Markdown export: a Weekly digest section'
@@ -5401,11 +5408,12 @@ tasks:
   title: 'HR zone profiles: a Delete button in Settings, with its vitest and the /settings visual baseline'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: [M4.13]
   notes: Split from M4.13 by the user's decision 2 (a), 2026-12-13. The Delete button on each profile row (HrZonesSectionView.tsx),
     client.ts DELETE call, activity and settings query invalidation (the server reprocesses, per M6.13), vitest, and the
     /settings shot.
+  batch: B012
 - id: M3.39
   milestone: M3
   title: docs/features/README.md does not describe decisions 45-59 (falsifier guard, C# at-base in make check, land needs
