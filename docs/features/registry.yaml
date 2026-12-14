@@ -5516,7 +5516,7 @@ tasks:
     keep-pending catch skips them'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B011 review; M6.24 report Found-not-fixed + falsifier round 1 (INFERENCE, code reading): in src/Autonomics/GarminAuth/GarminSessionService.cs
     the keep-pending catch is filtered when (!cancellationToken.IsCancellationRequested) while WriteAsync saves with CancellationToken.None,
@@ -5527,13 +5527,17 @@ tasks:
   startedAt: 2026-12-14T09:45-08:00
   brief: docs/features/briefs/M6.42.md
   group: M6.42,M6.43,M6.44,M6.45
+  doneAt: 2026-12-14T10:21-08:00
+  report: docs/features/reports/M6.42.md
+  commits: [ebfa8d6f, 16171bc4, 54d0f6b0, 9170b1c5]
+  falsifierGoSha: 9170b1c5
 - id: M6.43
   milestone: M6
   title: 'Garmin session: every status read now waits on the refresh gate, so it blocks behind a token refresh''s Garmin
     call'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect code review of B011 (M6.24, GarminSessionService.cs:87-106): GetStateAsync takes _gate on every call
     to flush _pending, but AccessAsync holds the same gate across RefreshAsync''s HTTP call to Garmin (:281-319), so the
@@ -5544,12 +5548,16 @@ tasks:
   startedAt: 2026-12-14T09:45-08:00
   brief: docs/features/briefs/M6.43.md
   group: M6.42,M6.43,M6.44,M6.45
+  doneAt: 2026-12-14T10:21-08:00
+  report: docs/features/reports/M6.43.md
+  commits: [ebfa8d6f, 16171bc4, 54d0f6b0, 9170b1c5]
+  falsifierGoSha: 9170b1c5
 - id: M6.44
   milestone: M6
   title: 'Settings: the reprocess after a committed zone or rules save can be skipped by a client disconnect'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect code review of B011 (M6.13/M4.13, SettingsController.cs ReprocessProfileRangeAsync): the write is
     committed and ReprocessActivitiesAsync deliberately uses CancellationToken.None, but the profile-list read that computes
@@ -5560,13 +5568,17 @@ tasks:
   startedAt: 2026-12-14T09:45-08:00
   brief: docs/features/briefs/M6.44.md
   group: M6.42,M6.43,M6.44,M6.45
+  doneAt: 2026-12-14T10:21-08:00
+  report: docs/features/reports/M6.44.md
+  commits: [ebfa8d6f, 16171bc4, 54d0f6b0, 9170b1c5]
+  falsifierGoSha: 9170b1c5
 - id: M6.45
   milestone: M6
   title: 'Lazy routes: the Suspense boundary wraps the whole shell, so the first visit to a page replaces the header and
     nav with ''Loading…'''
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect code review of B011 (M6.22, App.tsx): Suspense sits outside <Routes>/<AppShell>, so a lazy page''s
     first load suspends the nearest boundary, which is above the shell. Do: put the boundary inside the shell around the
@@ -5576,3 +5588,7 @@ tasks:
   startedAt: 2026-12-14T09:45-08:00
   brief: docs/features/briefs/M6.45.md
   group: M6.42,M6.43,M6.44,M6.45
+  doneAt: 2026-12-14T10:21-08:00
+  report: docs/features/reports/M6.45.md
+  commits: [ebfa8d6f, 16171bc4, 54d0f6b0, 9170b1c5]
+  falsifierGoSha: 9170b1c5
