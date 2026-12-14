@@ -99,6 +99,14 @@ describe("App", () => {
 		expect(heading).toHaveAttribute("class", "sr-only");
 	});
 
+	// passes-at-base: at Base there is no boundary and the content simply renders; this guards that the boundary resolves and leaves no fallback behind
+	it("resolves the route boundary until the fallback is gone", async () => {
+		renderAt("/autonomics/body");
+
+		expect(await screen.findByRole("table", { name: "Daily body measurements" })).toBeInTheDocument();
+		expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+	});
+
 	it("shows the sync status and the shell controls in the header", async () => {
 		renderAt("/autonomics/");
 

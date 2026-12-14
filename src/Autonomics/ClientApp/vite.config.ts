@@ -51,6 +51,18 @@ export default defineConfig(({ command }) => ({
 			"@": path.resolve(__dirname, "./src"),
 		},
 	},
+	build: {
+		rollupOptions: {
+			output: {
+				// The chart library is shared by every chart page: one chunk of its own, so no single chunk carries every page.
+				manualChunks(id) {
+					if (id.includes("node_modules/recharts")) {
+						return "recharts";
+					}
+				},
+			},
+		},
+	},
 	test: {
 		globals: true,
 		// `visual/*.spec.ts` are Playwright specs (make visual); vitest only runs the `*.test.ts` files.

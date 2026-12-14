@@ -89,6 +89,16 @@ describe("ThrottleStripView", () => {
 		expect(ticks[0]).not.toHaveClass("max-sm:hidden");
 	});
 
+	it("shows the year on a January tick of a multi-year range", () => {
+		render(<ThrottleStripView days={rangeDays("2025-01-01", 800)} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		const labels = screen.getAllByTestId("month-tick").map((tick) => tick.textContent);
+		expect(labels).toContain("Jan '25");
+		expect(labels).toContain("Jan '26");
+		expect(labels).toContain("Jan '27");
+		expect(labels.filter((label) => label === "Feb")).toHaveLength(3);
+	});
+
 	it("draws a divider before each Monday cell in every row, from a range that starts mid-week", () => {
 		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 

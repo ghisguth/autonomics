@@ -43,8 +43,19 @@ const monthLabelsOnPhone = 6;
 /** Labels this close to the end are anchored to the cell's right edge so they never overflow the strip. */
 const endCells = 3;
 
+/** The first day of a month in range, with its month label; a January of a multi-year range (first and last day differ in year) carries the year, so the strip does not show `Jan` three times. */
 function monthTicks(days: readonly ThrottleDayDto[]): { index: number; label: string }[] {
-	return days.flatMap((day, index) => (day.date.endsWith("-01") ? [{ index, label: formatShortDay(day.date).split(" ")[0] }] : []));
+	const first = days[0]?.date;
+	const last = days.at(-1)?.date;
+	const multiYear = first !== undefined && last !== undefined && first.slice(0, 4) !== last.slice(0, 4);
+	return days.flatMap((day, index) => {
+		if (!day.date.endsWith("-01")) {
+			return [];
+		}
+
+		const month = formatShortDay(day.date).split(" ")[0];
+		return [{ index, label: multiYear && month === "Jan" ? `Jan '${day.date.slice(2, 4)}` : month }];
+	});
 }
 
 function cellClass(day: ThrottleDayDto, fill: string): string {
