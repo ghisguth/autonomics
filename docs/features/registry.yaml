@@ -158,7 +158,8 @@ batches:
   milestone: M2
   status: open
   base: 297b54fbc295bb5f7d6cc37e3518156717aa1b05
-  tasks: [M6.39, M5.26, M3.39, M3.38, M6.13, M6.12, M6.24, M6.22, M6.23, M4.38, M4.40, M5.25, M4.13, M3.34, M6.21]
+  tasks: [M6.39, M5.26, M3.39, M3.38, M6.13, M6.12, M6.24, M6.22, M6.23, M4.38, M4.40, M5.25, M4.13, M3.34, M6.21, M3.42,
+    M6.40, M6.41, M6.42, M6.43, M6.44, M6.45]
   openedAt: 2026-12-13T10:43-08:00
 tasks:
 - id: M0.1
@@ -5455,6 +5456,7 @@ tasks:
     Consequence: the shots'' Sleep tile (0h 56m) and the rollups table (total 6h 37m) disagree semantically in every /summary
     baseline. The fixture is pinned by visual/fixtures/fixtures.test.ts. Do: build the SUM fields as sums, update the
     lock, re-accept the affected summary shots.'
+  batch: B011
 - id: M6.40
   milestone: M6
   title: 'Visual baselines are stale after M6.21: pixelmatch YIQ 0.2 absorbs same-hue lightness shifts, so the gate cannot
@@ -5472,6 +5474,7 @@ tasks:
     is blind to this class. Committed baselines no longer match rendered pixels. Do: regenerate the affected baselines
     to the current tokens, and decide the harness threshold policy (per-shot threshold or tighter YIQ) with a control
     test that proves a same-hue lightness shift is caught.'
+  batch: B011
 - id: M6.41
   milestone: M6
   title: 'Readiness Throttle: the Done-when clause "a selection whose date leaves the loaded range disappears" has no
@@ -5485,6 +5488,7 @@ tasks:
     suite green (38/38); the code is the brief''s prescribed derivation verbatim and the brief''s URL-agnostic mock cannot
     express a range change. Smallest fix (report): a range-aware history mock plus one test — select a day, re-render
     on a range that excludes it, assert the preview is gone.'
+  batch: B011
 - id: M6.42
   milestone: M6
   title: 'Garmin login: a cancelled request whose Connected write throws DbException still loses the issued tokens — the
@@ -5498,6 +5502,7 @@ tasks:
     so a cancelled request plus a DbException loses the issued set — the exact bug class M6.24 (4c9b195) fixed for non-cancelled
     writes ("a failed write right after a Garmin login loses the new tokens"). Falsifier smallest fix: drop the when clause
     (or align the token with the save), plus one test for the compound case.'
+  batch: B011
 - id: M6.43
   milestone: M6
   title: 'Garmin session: every status read now waits on the refresh gate, so it blocks behind a token refresh''s Garmin
@@ -5511,6 +5516,7 @@ tasks:
     status endpoint and the SPA''s auth polling hang for the length of a refresh. Before M6.24 the gate was taken only
     for a stale MFA row. Do: take the gate only when _pending is set or the row is stale MFA (check first, then wait),
     with a test where a slow refresh holds the gate and a status read still answers.'
+  batch: B011
 - id: M6.44
   milestone: M6
   title: 'Settings: the reprocess after a committed zone or rules save can be skipped by a client disconnect'
@@ -5523,6 +5529,7 @@ tasks:
     the range uses the request token, so a disconnect between commit and reprocess throws and leaves activities on the
     old zones; DeleteHrZoneAsync has the same path. Do: after the write, compute the range with CancellationToken.None
     too; a test cancels the request after the save and asserts the reprocess ran.'
+  batch: B011
 - id: M6.45
   milestone: M6
   title: 'Lazy routes: the Suspense boundary wraps the whole shell, so the first visit to a page replaces the header and
@@ -5535,3 +5542,4 @@ tasks:
     first load suspends the nearest boundary, which is above the shell. Do: put the boundary inside the shell around the
     routed page (the Outlet), so the header, nav and status bar stay while a page chunk loads; a vitest that renders a
     lazy route with a pending import and finds the nav.'
+  batch: B011
