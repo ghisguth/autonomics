@@ -193,6 +193,14 @@ export function replaceHrZoneProfile(validFrom: string, profile: NewHrZoneProfil
 	return putJson<HrZoneProfileDto>(`settings/hr-zones/${encodeURIComponent(validFrom)}`, profile, signal);
 }
 
+/** `DELETE /api/settings/hr-zones/{validFrom}`: deletes that profile; the server reprocesses the dates it covered (`204`; `404` unknown date; `500` reprocess-integrity with the delete kept). */
+export async function deleteHrZoneProfile(validFrom: string, signal?: AbortSignal): Promise<void> {
+	const response = await fetch(apiUrl(`settings/hr-zones/${encodeURIComponent(validFrom)}`), { method: "DELETE", signal });
+	if (!response.ok) {
+		throw await toApiError(response);
+	}
+}
+
 /** The inclusive local days of a reprocess; a null end is open. */
 export interface ReprocessRange {
 	from: string | null;

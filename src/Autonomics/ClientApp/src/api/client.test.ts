@@ -22,8 +22,10 @@ import {
 	postJson,
 	putJson,
 	appendHrZoneProfile,
+	deleteHrZoneProfile,
 	fetchHrZoneProfiles,
 	replaceHrZoneProfile,
+	REPROCESS_INTEGRITY_PROBLEM,
 	reprocessActivities,
 	saveSettings,
 	uploadFitIndexCsv,
@@ -234,6 +236,28 @@ describe("api client", () => {
 		expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "PUT", body: JSON.stringify(body) });
 		await replaceHrZoneProfile("a/b c", body);
 		expect(fetchMock.mock.calls[1][0]).toBe("/autonomics/api/settings/hr-zones/a%2Fb%20c");
+	});
+
+	it("deletes a zone profile by its encoded date and resolves on 204", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+
+		const result = await deleteHrZoneProfile("2026-01-01");
+
+		expect(result).toBeUndefined();
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/settings/hr-zones/2026-01-01");
+		expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "DELETE" });
+		await deleteHrZoneProfile("a/b c");
+		expect(fetchMock.mock.calls[1][0]).toBe("/autonomics/api/settings/hr-zones/a%2Fb%20c");
+		expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+	});
+
+	it("turns a 500 integrity problem on a DELETE into an ApiError", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(problem(500, { type: REPROCESS_INTEGRITY_PROBLEM, title: "Profile deleted; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }));
+
+		const error = (await deleteHrZoneProfile("2026-06-01").catch((e: unknown) => e)) as ApiError;
+
+		expect(error).toBeInstanceOf(ApiError);
+		expect(error).toMatchObject({ status: 500, type: REPROCESS_INTEGRITY_PROBLEM, title: "Profile deleted; the reprocess failed.", detail: "Activity 90000000010 cannot be used." });
 	});
 
 	it("reprocesses the activities of a date range", async () => {
