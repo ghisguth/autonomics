@@ -1873,9 +1873,10 @@ def finding_lines(findings):
 
 
 def brief_scope_problems(repo, tid):
-    """`<ID>: <problem>` for each Touch: path of a task's brief the lane check cannot read (DECISIONS.md #41)."""
+    """`<ID>: <problem>` for each Touch: path of a task's brief the lane check cannot read (DECISIONS.md #41) and each
+    Commit plan area make check would refuse (DECISIONS.md #62)."""
     text = check.read_text(os.path.join(repo, brief_path(tid)))
-    return ["%s: %s" % (tid, problem) for problem in check.scope_findings(repo, text)]
+    return ["%s: %s" % (tid, problem) for problem in check.scope_findings(repo, text) + check.commit_plan_findings(text)]
 
 
 def brief_uncommitted(repo, tid):
@@ -2038,7 +2039,7 @@ def cmd_save_brief(repo, args):
     refuse_findings(again + "The brief breaks a rule", lint_workflow_files(repo, [path]))
     scope = brief_scope_problems(repo, args.id)
     if scope:
-        raise RefusedError(again + "The brief's Touch: line cannot be read by the lane check:\n  - %s" %
+        raise RefusedError(again + "The brief's Touch: line or Commit plan fails a check:\n  - %s" %
                            "\n  - ".join(scope))
     commit_paths(repo, [path], "task(%s): brief" % args.id)
     return 0

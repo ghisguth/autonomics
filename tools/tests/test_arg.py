@@ -1378,6 +1378,24 @@ class SaveBriefTest(ArgCase):
         self.ok("save-brief", "M0.2")
         self.ok("start", "M0.2")
 
+    def test_save_brief_and_start_refuse_a_commit_area_make_check_refuses(self):
+        # M3.41: B011's M6.23 (summary:), M4.40 (export:) and M6.21 (client:) planned subjects make check rejects.
+        self.ok("batch-start", "--ids", "M0.2")
+        brief = ("# M0.2\n\n## Commit plan\n- `summary`: add the strip — one commit.\n  green under `make check`: yes.\n"
+                 "export: a section\n\n## Amendment\nclient: not a plan line\n")
+        self.write("docs/features/briefs/M0.2.md", brief)
+        err = self.refused("save-brief", "M0.2")
+        self.assertIn("the area `summary`", err)
+        self.assertIn("the area `export`", err)
+        self.assertNotIn("`client`", err)
+        self.assertNotIn("`green under", err)
+        sh(self.repo, "add", "docs/features/briefs/M0.2.md")  # committed by hand, past save-brief
+        sh(self.repo, "commit", "-q", "-m", "task(M0.2): brief")
+        self.assertIn("M0.2: the Commit plan names the area `summary`", self.refused("start", "M0.2"))
+        self.write("docs/features/briefs/M0.2.md", brief.replace("`summary`", "`spa`").replace("export:", "api:"))
+        self.ok("save-brief", "M0.2")
+        self.ok("start", "M0.2")
+
     def test_save_brief_refuses_personal_data(self):
         self.write("docs/features/briefs/M0.2.md", "# M0.2\nask alice" + "@" + "corp.com\n")
         self.assertIn("e-mail address", self.refused("save-brief", "M0.2"))

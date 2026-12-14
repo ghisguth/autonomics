@@ -530,6 +530,27 @@ def touch_regions(text):
     return regions
 
 
+COMMIT_PLAN_HEAD = re.compile(r"^## Commit plan[ \t]*$", re.MULTILINE)
+COMMIT_PLAN_AREA = re.compile(r"^[ \t]*(?:[-*]|\d+[.)])?[ \t]*[`\"']?([a-z][a-z-]*)[`\"']?:[ \t]")
+
+
+def commit_plan_findings(text):
+    """One message per line of a brief's `## Commit plan` that opens with a commit area outside AREAS (spa:,
+    `client`:, - api: ...): the history gate only sees a bad subject after the commit exists (M3.41, DECISIONS 62)."""
+    head = COMMIT_PLAN_HEAD.search(text)
+    if not head:
+        return []
+    section = text[head.end():]
+    end = re.search(r"^#{1,2} ", section, re.MULTILINE)
+    found = []
+    for line in (section[:end.start()] if end else section).splitlines():
+        m = COMMIT_PLAN_AREA.match(line)
+        if m and m.group(1) not in AREAS:
+            found.append("the Commit plan names the area `%s`, which make check refuses in a subject; use one of: %s"
+                         % (m.group(1), " ".join(AREAS)))
+    return found
+
+
 def scope_findings(repo, text):
     """What makes a brief's Touch: paths unreadable for the lane check (overlaps, make land's NEW ROUND, the stamp
     carry-over), one message each: a Scope with no Touch: line (`Touch (14):` is not one), no backticked path, a path
