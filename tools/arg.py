@@ -1918,7 +1918,8 @@ def brief_scope_problems(repo, tid):
     """`<ID>: <problem>` for each Touch: path of a task's brief the lane check cannot read (DECISIONS.md #41) and each
     Commit plan area make check would refuse (DECISIONS.md #62)."""
     text = check.read_text(os.path.join(repo, brief_path(tid)))
-    return ["%s: %s" % (tid, problem) for problem in check.scope_findings(repo, text) + check.commit_plan_findings(text)]
+    problems = check.scope_findings(repo, text) + check.commit_plan_findings(text)
+    return ["%s: %s" % (tid, problem) for problem in problems]
 
 
 def brief_uncommitted(repo, tid):

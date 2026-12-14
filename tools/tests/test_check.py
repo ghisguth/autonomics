@@ -921,7 +921,8 @@ class FalsifierTest(RepoCase):
         self.assertEqual(self.rules(text, kind="fix"), [])
 
     def test_tasks_started_before_the_rule_keep_the_old_checks(self):
-        old = "## Round 1 — x\n**TASK:** GO\n**Experiment:** I broke it.\n### Findings\n1. a gap, not verdict-changing\n"
+        old = ("## Round 1 — x\n**TASK:** GO\n**Experiment:** I broke it.\n"
+               "### Findings\n1. a gap, not verdict-changing\n")
         self.assertEqual(self.rules(old, started="2026-12-13T11:17-08:00"), [])
         self.assertIn("no '### Experiments' table", self.rules(old)[0])
         self.assertIn("no '### Experiments' table", self.rules(old, started=None)[0])

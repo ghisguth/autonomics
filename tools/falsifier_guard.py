@@ -8,8 +8,8 @@ allows the call; exit 1 blocks it and prints the reason. Bad input blocks (fail 
 The boundary is the falsifier's own allow list on Claude Code (`.claude/settings.json`, DECISIONS 38 and 45): a
 change to a file is made only under `realpath(/tmp/autonomics)/<checkout>/worktrees/`, plus the verdict file
 `<repo>/docs/features/runs/<ID>/falsifier.md` of the main worktree. Judged: edit and write, git, sed -i and perl -i,
-redirections and tee, and cp, mv, rm and the other commands that change files by name. Standard library only: it runs once per tool
-call, under `.venv/bin/python` or a bare `python3`.
+redirections and tee, and cp, mv, rm and the other commands that change files by name. Standard library only: it
+runs once per tool call, under `.venv/bin/python` or a bare `python3`.
 """
 import json
 import os

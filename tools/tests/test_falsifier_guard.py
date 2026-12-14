@@ -195,7 +195,7 @@ class FileCommandsTest(GuardCase):
         self.assert_blocked(self.bash("env FOO=1 rm %s/x" % self.repo, cwd=WT))
         self.assert_blocked(self.bash("timeout 5 cp x %s/x" % self.repo, cwd=WT))
 
-    def test_the_same_commands_inside_the_worktree(self):
+    def test_the_same_commands_inside_the_worktree(self):  # passes-at-base: the new rules keep these allowed
         self.assert_allowed(self.bash("cp %s/%s.orig %s/%s" % (WT, VIEW, WT, VIEW), cwd=self.repo))
         self.assert_allowed(self.bash("cp %s/%s %s/%s" % (self.repo, VIEW, WT, VIEW), cwd=self.repo))
         self.assert_allowed(self.bash("rm -rf bin obj && mkdir -p out && touch -r a.cs out/b", cwd=WT))

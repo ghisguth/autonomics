@@ -1483,7 +1483,8 @@ class SaveBriefTest(ArgCase):
     def test_save_brief_and_start_refuse_a_commit_area_make_check_refuses(self):
         # M3.41: B011's M6.23 (summary:), M4.40 (export:) and M6.21 (client:) planned subjects make check rejects.
         self.ok("batch-start", "--ids", "M0.2")
-        brief = ("# M0.2\n\n## Commit plan\n- `summary`: add the strip — one commit.\n  green under `make check`: yes.\n"
+        brief = ("# M0.2\n\n## Commit plan\n- `summary`: add the strip — one commit.\n"
+                 "  green under `make check`: yes.\n"
                  "export: a section\n\n## Amendment\nclient: not a plan line\n")
         self.write("docs/features/briefs/M0.2.md", brief)
         err = self.refused("save-brief", "M0.2")
