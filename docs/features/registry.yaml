@@ -181,7 +181,7 @@ batches:
   milestone: M2
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
-  tasks: [M6.28, M4.1, M4.4, M4.2]
+  tasks: [M6.28, M4.1, M4.4, M4.2, M2.26, M4.3, M4.37, M5.24, M6.26, M6.27]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -1142,9 +1142,10 @@ tasks:
   title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: F-403.
+  batch: B013
 - id: M4.4
   milestone: M4
   title: Goal and cut tracker
@@ -3870,6 +3871,7 @@ tasks:
     2026-12-14 (user: pull every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may
     land on main now; no production deploy that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so
     the observed week keeps its sync code.'
+  batch: B013
 - id: M2.27
   milestone: M2
   title: 'Sync details show when the next scheduled run is due: one source for the CronJob times, locked by a test to
@@ -4862,6 +4864,7 @@ tasks:
     - [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect 2026-12-14 (user: pull every doable row
     into B013): the M2.11 dependency is replaced by a deploy rule. The code may land on main now; no production deploy
     that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps its sync code.'
+  batch: B013
 - id: M6.27
   milestone: M6
   title: 'Sync: a catch-up day counts as covered when one endpoint answered, so endpoints that failed on older days are
@@ -4880,6 +4883,7 @@ tasks:
     depends] added -; removed M2.11 [2026-12-14 note] Architect 2026-12-14 (user: pull every doable row into B013): the
     M2.11 dependency is replaced by a deploy rule. The code may land on main now; no production deploy that carries it
     until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps its sync code.'
+  batch: B013
 - id: M6.28
   milestone: M6
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
@@ -4898,7 +4902,7 @@ tasks:
   title: 'Travel: the calendar day follows the watch''s time zone, so an eastward trip does not lag a day all morning'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-002; verified by the architect
     against the code. Sync window, default throttle day and the SPA''s today all use Calendar:TimeZone; after flying east,
@@ -4911,6 +4915,7 @@ tasks:
     every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may land on main now; no
     production deploy that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps
     its sync code.'
+  batch: B013
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
@@ -5027,7 +5032,7 @@ tasks:
   title: 'Garmin history backfill: a one-off sync with an explicit start date, for installs without the POC archive'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-025; verified by the architect
     against the code. The first sync loads at most 60 days (GARMIN.md section 4); every route to older history reads the
@@ -5035,6 +5040,7 @@ tasks:
     not rebuild history older than the backups without that folder. Do: POST /api/sync/garmin (or a make target) with
     an explicit from date that walks daily endpoints and activity pages backwards with the existing pacing and cool-downs,
     writing raw rows like a sync. Backlog: Garmin request volume and rate limits need care; the owner has the archive.'
+  batch: B013
 - id: M5.25
   milestone: M5
   title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
