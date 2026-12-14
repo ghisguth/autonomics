@@ -5511,3 +5511,15 @@ tasks:
     status endpoint and the SPA''s auth polling hang for the length of a refresh. Before M6.24 the gate was taken only
     for a stale MFA row. Do: take the gate only when _pending is set or the row is stale MFA (check first, then wait),
     with a test where a slow refresh holds the gate and a status read still answers.'
+- id: M6.44
+  milestone: M6
+  title: 'Settings: the reprocess after a committed zone or rules save can be skipped by a client disconnect'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect code review of B011 (M6.13/M4.13, SettingsController.cs ReprocessProfileRangeAsync): the write is
+    committed and ReprocessActivitiesAsync deliberately uses CancellationToken.None, but the profile-list read that computes
+    the range uses the request token, so a disconnect between commit and reprocess throws and leaves activities on the
+    old zones; DeleteHrZoneAsync has the same path. Do: after the write, compute the range with CancellationToken.None
+    too; a test cancels the request after the save and asserts the reprocess ran.'
