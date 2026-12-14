@@ -168,6 +168,43 @@ class AllowsTest(GuardCase):
         self.assert_allowed(guard.decide("lsp", {"action": "references", "file": VIEW}, self.repo))
 
 
+class FileCommandsTest(GuardCase):
+    """cp, mv, rm and the other commands that change files by name (M3.40, DECISIONS 63)."""
+
+    def test_a_restore_by_cp_or_mv_into_main_or_a_lane(self):
+        self.assert_blocked(self.bash("cp %s/%s %s/%s" % (WT, VIEW, self.repo, VIEW), cwd=WT))
+        self.assert_blocked(self.bash("cp -p x.cs %s/src/a.cs" % LANE, cwd=WT))
+        self.assert_blocked(self.bash("cp -t %s x.cs" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("cp --target-directory=%s x.cs" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("mv %s/%s %s/x.cs" % (self.repo, VIEW, WT), cwd=WT))
+        self.assert_blocked(self.bash("cp x.cs y.cs", cwd=self.repo))
+
+    def test_a_cleanup_by_rm_in_main(self):
+        self.assert_blocked(self.bash("rm -rf %s/src" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("cd %s && rm -f %s" % (self.repo, VIEW)))
+        self.assert_blocked(self.bash("rm -f %s/x %s/y" % (WT, self.repo), cwd=WT))
+        self.assert_blocked(self.bash("rm -- %s/x" % LANE, cwd=WT))
+        self.assert_blocked(self.bash("touch %s/x" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("mkdir -p %s/new" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("ln -s /x %s/link" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("ln -s /x", cwd=self.repo))
+
+    def test_what_the_guard_cannot_place_or_hides_behind_another_command(self):
+        self.assert_blocked(self.bash("rm -rf $W/x", cwd=WT))
+        self.assert_blocked(self.bash("cd - && rm x", cwd=WT))
+        self.assert_blocked(self.bash("env FOO=1 rm %s/x" % self.repo, cwd=WT))
+        self.assert_blocked(self.bash("timeout 5 cp x %s/x" % self.repo, cwd=WT))
+
+    def test_the_same_commands_inside_the_worktree(self):
+        self.assert_allowed(self.bash("cp %s/%s.orig %s/%s" % (WT, VIEW, WT, VIEW), cwd=self.repo))
+        self.assert_allowed(self.bash("cp %s/%s %s/%s" % (self.repo, VIEW, WT, VIEW), cwd=self.repo))
+        self.assert_allowed(self.bash("rm -rf bin obj && mkdir -p out && touch -r a.cs out/b", cwd=WT))
+        self.assert_allowed(self.bash("mv -S .bak x.cs y.cs", cwd=WT))
+        self.assert_allowed(self.bash("ln -s %s/src/Autonomics/ClientApp/node_modules %s/src/Autonomics/ClientApp/"
+                                      "node_modules" % (self.repo, WT_REAL)))
+        self.assert_allowed(self.bash("rm -rf %s" % WT, cwd=self.repo))
+
+
 class MainTest(GuardCase):
     """The stdin/exit-code contract the OMP extension relies on."""
 

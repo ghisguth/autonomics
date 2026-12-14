@@ -7,7 +7,8 @@ allows the call; exit 1 blocks it and prints the reason. Bad input blocks (fail 
 
 The boundary is the falsifier's own allow list on Claude Code (`.claude/settings.json`, DECISIONS 38 and 45): a
 change to a file is made only under `realpath(/tmp/autonomics)/<checkout>/worktrees/`, plus the verdict file
-`<repo>/docs/features/runs/<ID>/falsifier.md` of the main worktree. Standard library only: it runs once per tool
+`<repo>/docs/features/runs/<ID>/falsifier.md` of the main worktree. Judged: edit and write, git, sed -i and perl -i,
+redirections and tee, and cp, mv, rm and the other commands that change files by name. Standard library only: it runs once per tool
 call, under `.venv/bin/python` or a bare `python3`.
 """
 import json
@@ -43,6 +44,15 @@ DEVICES = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 UNKNOWN = None
+# Commands that change files by name (DECISIONS 63): "destination" judges where cp, install and ln write; "every"
+# judges each operand (mv also removes its sources). Options that take a value are skipped with it.
+FILE_COMMANDS = {"cp": "destination", "install": "destination", "ln": "destination", "mv": "every", "rm": "every",
+                 "rmdir": "every", "unlink": "every", "touch": "every", "mkdir": "every", "truncate": "every"}
+FILE_VALUE_OPTIONS = {"cp": {"-S", "--suffix"}, "install": {"-S", "--suffix", "-m", "--mode", "-o", "--owner", "-g",
+                                                             "--group"},
+                      "ln": {"-S", "--suffix"}, "mv": {"-S", "--suffix"}, "touch": {"-r", "--reference", "-d", "-t"},
+                      "truncate": {"-s", "--size", "-r", "--reference"}, "mkdir": {"-m", "--mode"}}
+TARGET_OPTIONS = ("cp", "install", "ln", "mv")  # -t DIR / --target-directory=DIR names where they write
 
 
 class BlockedError(Exception):
@@ -260,6 +270,8 @@ def check_simple(words, here):
         check_shell(args, here)
     elif name in INDIRECT:
         check_indirect(name, args, here)
+    elif name in FILE_COMMANDS:
+        check_file_command(name, args, here)
     elif name == "tee":
         for arg in [a for a in args if not a.startswith("-")]:
             check_written_file("tee", arg, here)
@@ -268,6 +280,44 @@ def check_simple(words, here):
     elif name == "perl" and any(re.fullmatch(r"-[a-z]*i.*", a) for a in args):
         check_in_place("perl -i", args, here)
     return here
+
+
+def file_operands(name, args):
+    """(operands, target directory or None) of cp, mv, rm and the like; `--` ends the options."""
+    operands, target, i, options = [], None, 0, True
+    takes_value = FILE_VALUE_OPTIONS.get(name, set())
+    while i < len(args):
+        arg = args[i]
+        if options and arg == "--":
+            options = False
+        elif options and name in TARGET_OPTIONS and arg.startswith("--target-directory="):
+            target = arg.split("=", 1)[1]
+        elif options and name in TARGET_OPTIONS and arg in ("-t", "--target-directory") and i + 1 < len(args):
+            target, i = args[i + 1], i + 1
+        elif options and arg in takes_value and i + 1 < len(args):
+            i += 1
+        elif not (options and arg.startswith("-") and arg != "-"):
+            operands.append(arg)
+        i += 1
+    return operands, target
+
+
+def check_file_command(name, args, here):
+    """cp, install and ln write only inside the boundary; mv, rm, rmdir, unlink, touch, mkdir and truncate touch only
+    files inside it (an operand the guard cannot place blocks)."""
+    operands, target = file_operands(name, args)
+    if FILE_COMMANDS[name] == "every":
+        named = operands + ([target] if target else [])
+    elif target:
+        named = [target]
+    elif name == "ln" and len(operands) == 1:
+        named = ["."]  # ln -s TARGET makes the link in the current directory
+    else:
+        named = operands[-1:]
+    if not named:
+        raise BlockedError("%s with no file the guard can read" % name)
+    for path in named:
+        check_written_file(name, path, here)
 
 
 def check_shell(args, here):
@@ -289,7 +339,7 @@ def check_indirect(name, args, here):
         if any(os.path.basename(a) == "git" for a in args) and not any(a in GIT_READ for a in args):
             raise BlockedError("git run through %s, where the guard cannot see its directory" % name)
         return
-    watched = {"git", "cd", "sed", "perl"} | SHELLS | INDIRECT
+    watched = {"git", "cd", "sed", "perl", "tee"} | set(FILE_COMMANDS) | SHELLS | INDIRECT
     for i, arg in enumerate(args):
         if os.path.basename(arg) in watched:
             assignments = [a for a in args[:i] if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", a)]
