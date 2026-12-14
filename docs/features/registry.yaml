@@ -1123,7 +1123,9 @@ tasks:
     race) with an option to leave tagged days out of the 60-day Throttle baseline, so a five-day flu does not lower the
     HRV floor for two months. [2026-12-14 depends] added M6.28; removed - [2026-12-14 note] Architect 2026-12-14: after
     M6.28, which settles which days the 60-day Throttle baseline uses; M4.1''s option to leave tagged days out of the
-    baseline builds on that rule. [2026-12-14 depends] added -; removed M6.28'
+    baseline builds on that rule. [2026-12-14 depends] added -; removed M6.28 [2026-12-14 note] Architect 2026-12-14:
+    M6.28 dependency dropped; the baseline exclusion is a follow-up row (brief decision 5), so M4.1 touches no Throttle
+    code.'
   batch: B013
 - id: M4.2
   milestone: M4
