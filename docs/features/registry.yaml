@@ -4875,12 +4875,13 @@ tasks:
   tier: T2
   kind: feature
   status: backlog
-  depends_on: []
+  depends_on: [M2.11]
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-002; verified by the architect
     against the code. Sync window, default throttle day and the SPA''s today all use Calendar:TimeZone; after flying east,
     Garmin stores the morning''s sleep and HRV under a date that is still tomorrow at home, so Sync now and the card miss
     them until the home zone catches up. Options in the review: probe today+1 when UTC is past it, read the current zone
-    from Garmin, or a temporary zone override in Settings. Backlog until travel matters.'
+    from Garmin, or a temporary zone override in Settings. Backlog until travel matters. [2026-12-14 depends] added M2.11;
+    removed -'
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
