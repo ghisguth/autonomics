@@ -68,7 +68,8 @@ fixed title per kind and no `detail`:
 
 An empty or blank field, a password over 256 characters, or a code or challenge id over 64 characters is
 `400 ValidationProblem` with a fixed message per field (the value is never echoed) and the session is not called.
-Without a database the routes answer `503`.
+Without a database the routes answer `503`; a database error at runtime answers the same `503` problem (a fixed title,
+no detail), never an unhandled `500`.
 
 ## 5. Data input — planned
 | Method | Route | Milestone | Purpose |
@@ -95,7 +96,8 @@ Without a database the routes answer `503`.
 - `500` `application/problem+json` with `type` `urn:autonomics:problem:reprocess-integrity` and `title`
   "Reprocess failed." when a stored FitIndex upload cannot be parsed, or an activity's FIT file is missing, does not
   match its `fit_sha256` or cannot be decoded. The `detail` names the upload or activity id only, never file content or
-  a driver message; nothing is written. Any other failure is an unhandled `500`.
+  a driver message; nothing is written. Any other failure is unhandled: a database error answers the `503` problem,
+  anything else an unhandled `500`.
 - A SPA route: no token (`/api/internal/**` stays token-guarded).
 
 ### FitIndex upload contract (exists)
