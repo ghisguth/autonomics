@@ -5523,3 +5523,15 @@ tasks:
     the range uses the request token, so a disconnect between commit and reprocess throws and leaves activities on the
     old zones; DeleteHrZoneAsync has the same path. Do: after the write, compute the range with CancellationToken.None
     too; a test cancels the request after the save and asserts the reprocess ran.'
+- id: M6.45
+  milestone: M6
+  title: 'Lazy routes: the Suspense boundary wraps the whole shell, so the first visit to a page replaces the header and
+    nav with ''Loading…'''
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect code review of B011 (M6.22, App.tsx): Suspense sits outside <Routes>/<AppShell>, so a lazy page''s
+    first load suspends the nearest boundary, which is above the shell. Do: put the boundary inside the shell around the
+    routed page (the Outlet), so the header, nav and status bar stay while a page chunk loads; a vitest that renders a
+    lazy route with a pending import and finds the nav.'
