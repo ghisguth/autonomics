@@ -1,7 +1,7 @@
 $ check -> 0
 registry: ok (3 milestones, 0 batches, 9 tasks)
 --err--
-$ add --milestone M0 --title new thing --tier T1 --kind fix --notes n -> 0
+$ add --milestone M0 --title new thing --tier T1 --kind fix --fixes none --notes n -> 0
 committed SHA: task(M0.8): added
 M0.8
 --err--

@@ -14,6 +14,8 @@
 #             kind feature|fix|infra|docs|process|bootstrap, status backlog|ready|in-progress|done|blocked|failed|
 #             cancelled, depends_on, brief, report, batch, group (a fix group's ids), commits, startedAt, doneAt,
 #             falsifierGoSha, rejections {work, tests}, notes (feature ids from docs/PROJECT.md, decisions, pointers).
+#             fixes (the task whose defect this row fixes, or none; required for kind fix: a task of the open
+#             batch puts the row in that batch, a fix of a fix waits on the user's word; DECISIONS.md #60).
 #             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
 
 caps: {lanes: 1, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}

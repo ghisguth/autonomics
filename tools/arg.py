@@ -74,6 +74,7 @@ MET = ("done", "cancelled")  # a dependency in these states no longer holds anyt
 VERDICTS = ("CONTINUE", "MILESTONE-DONE", "ASK")
 CAPS = ("lanes", "batchTasks", "groupMax", "workNoGo", "testsNoGo")
 BACKLOG_MILESTONE = "M4"
+NO_TASK = "none"  # add --fixes none: a defect in older code that no task owns
 BRIEFS = "docs/features/briefs"
 REPORTS = "docs/features/reports"
 BATCHES = "docs/features/batches"
@@ -313,6 +314,8 @@ def lint_links(reg):
     rows = {t.get("id"): t for t in reg["tasks"]}
     problems = ["task %s depends on %s, which does not exist" % (t["id"], d)
                 for t in reg["tasks"] for d in t.get("depends_on") or [] if d not in rows]
+    problems += ["task %s fixes %s, which does not exist" % (t["id"], t["fixes"])
+                 for t in reg["tasks"] if t.get("fixes") not in (None, NO_TASK) and t["fixes"] not in rows]
     cycle = dependency_cycle(reg)
     if cycle:
         problems.append("dependency cycle: %s" % " -> ".join(cycle))
@@ -1265,10 +1268,11 @@ def cmd_add(repo, args):
            "status": "backlog" if backlog else "ready", "depends_on": depends}
     if args.notes:
         row["notes"] = args.notes
+    join = fixes_join(reg, row, args)
     paths = [check.REGISTRY]
-    if args.batch:
+    if args.batch or join:
         batch = open_batch(reg)
-        if batch is None or batch["id"] != args.batch:
+        if batch is None or (args.batch and batch["id"] != args.batch):
             raise RefusedError("batch %s is not the open batch" % args.batch)
         row["status"], row["batch"] = "ready", batch["id"]
         batch["tasks"] = list(batch.get("tasks") or []) + [task_id]
@@ -1278,6 +1282,44 @@ def cmd_add(repo, args):
     commit_paths(repo, paths, "task(%s): added" % task_id)
     sys.stdout.write("%s\n" % task_id)
     return 0
+
+
+def is_fix(task):
+    """True for a row that is itself a fix: kind fix, or one that fixes a task."""
+    return task.get("kind") == "fix" or task.get("fixes") not in (None, NO_TASK)
+
+
+def fixes_join(reg, row, args):
+    """Record --fixes on the new row; True when it joins the open batch (DECISIONS.md #60). A defect in a task of the
+    open batch is fixed in that batch, outside the batch cap. A defect in a row that is itself a fix joins only on the
+    user's word (--user-word); without it the row is blocked with the question, so the chain cannot grow alone."""
+    if args.kind == "fix" and not args.fixes:
+        raise RefusedError("a fix row says whose defect it is: --fixes <ID> (the task whose code has it; a task of the "
+                           "open batch joins that batch) or --fixes %s (older code no task owns)" % NO_TASK)
+    if not args.fixes:
+        if args.user_word:
+            raise RefusedError("--user-word goes with --fixes")
+        return False
+    row["fixes"] = args.fixes
+    if args.fixes == NO_TASK:
+        return False
+    target, batch = task_of(reg, args.fixes), open_batch(reg)
+    if batch is None or target.get("batch") != batch["id"]:
+        return False
+    if is_fix(target) and not args.user_word:
+        if args.batch:
+            raise RefusedError("%s is itself a fix: a fix of it joins %s only with --user-word '<the user's words>'"
+                               % (target["id"], batch["id"]))
+        row["status"] = "blocked"
+        append_note(row, "blocked", "a defect in %s, itself a fix: fix it in %s too? Only on the user's word: "
+                                    "tools/arg.py unblock %s and batch-add %s, or cancel it" %
+                    (target["id"], batch["id"], row["id"], row["id"]))
+        sys.stdout.write("%s is blocked: %s is itself a fix, so this one joins %s only on the user's word\n" %
+                         (row["id"], target["id"], batch["id"]))
+        return False
+    if args.user_word:
+        append_note(row, "note", "joined %s on the user's word: %s" % (batch["id"], args.user_word))
+    return True
 
 
 def update_task(repo, task_id, change, message):
@@ -2261,6 +2303,16 @@ def keep_red_logs(reds, folder, prefix):
         shutil.move(run["path"], os.path.join(folder, prefix + run["name"]))
 
 
+def open_fixes(reg, batch):
+    """A defect found in a task of this batch is fixed before it closes (DECISIONS.md #60): every row that fixes one
+    of its tasks is done or cancelled. A fix of a fix left outside the batch waits on the user's word, not on this."""
+    rows, tasks = {t["id"]: t for t in reg["tasks"]}, batch.get("tasks") or []
+    return ["%s fixes %s of %s and is %s: fix it in this batch, or cancel it (--why) on the user's word" %
+            (t["id"], t["fixes"], batch["id"], t.get("status")) for t in reg["tasks"]
+            if t.get("fixes") in tasks and t.get("status") not in MET
+            and (t["id"] in tasks or not is_fix(rows[t["fixes"]]))]
+
+
 def cmd_batch_end(repo, args):
     """arg.py batch-end --review FILE (make end-batch)."""
     reg = load(repo)
@@ -2276,6 +2328,9 @@ def cmd_batch_end(repo, args):
     problems = ["%s is %s" % (i, rows[i].get("status")) for i in batch.get("tasks") or []
                 if i in rows and rows[i].get("status") not in SETTLED]
     problems += ["the proposal names %s, which is not in the registry" % i for i in proposal if i not in rows]
+    problems += ["the proposal names %s, a task of %s: the next batch never inherits this one's work" %
+                 (i, batch["id"]) for i in proposal if i in (batch.get("tasks") or [])]
+    problems += open_fixes(reg, batch)
     marker = check.marker_problem(repo, "check-batch.pass", "run make check-batch")
     problems += [marker] if marker else []
     reds = check.red_runs(repo, "check-batch", batch.get("base") or check.root_commit(repo))
@@ -2332,6 +2387,11 @@ def build_parser():
     add.add_argument("--depends", help="comma-separated task ids")
     add.add_argument("--notes")
     add.add_argument("--batch", help="add the task to this (open) batch")
+    add.add_argument("--fixes", metavar="ID|none",
+                     help="the task whose defect this row fixes (required for --kind fix; a task of the open batch "
+                          "puts the row in that batch), or none")
+    add.add_argument("--user-word", metavar="QUOTE",
+                     help="the user's words that put a fix of a fix into the open batch (noted on the row)")
     add.add_argument("--backlog", action="store_true", help="status backlog instead of ready")
     retier = sub.add_parser("retier")
     retier.add_argument("id")

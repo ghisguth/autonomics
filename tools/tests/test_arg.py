@@ -371,7 +371,8 @@ class StatusGoldenTest(GoldenCase):
 
 
 WRITE_COMMANDS = [
-    ["check"], ["add", "--milestone", "M0", "--title", "new thing", "--tier", "T1", "--kind", "fix", "--notes", "n"],
+    ["check"], ["add", "--milestone", "M0", "--title", "new thing", "--tier", "T1", "--kind", "fix", "--fixes", "none",
+     "--notes", "n"],
     ["add", "--milestone", "M9", "--title", "x", "--tier", "T1", "--kind", "fix"],
     ["add", "--milestone", "M4", "--title", "pool", "--tier", "T2", "--kind", "feature", "--backlog"],
     ["promote", "M4.1"], ["promote", "M0.2"], ["retier", "M0.4", "T1"], ["reject", "M0.5", "--class", "work"],
@@ -742,7 +743,8 @@ class ViewTest(ArgCase):
 
 class SimpleWritesTest(ArgCase):
     def test_add_commits_a_new_row(self):
-        out = self.ok("add", "--milestone", "M0", "--title", "x", "--tier", "T1", "--kind", "fix", "--depends", "M0.2")
+        out = self.ok("add", "--milestone", "M0", "--title", "x", "--tier", "T1", "--kind", "fix", "--depends", "M0.2",
+                      "--fixes", "none")
         self.assertEqual(out.splitlines()[-1], "M0.6")
         self.assertEqual(self.row("M0.6")["status"], "ready")
         self.assertEqual(self.subject(), "task(M0.6): added")
@@ -755,11 +757,13 @@ class SimpleWritesTest(ArgCase):
         self.assertIn("no milestone M7", self.refused("add", "--milestone", "M7", "--title", "z", "--tier", "T1",
                                                       "--kind", "fix"))
         self.assertIn("not the open batch", self.refused("add", "--milestone", "M0", "--title", "z", "--tier", "T1",
-                                                         "--kind", "fix", "--batch", "B001"))
+                                                         "--kind", "fix", "--batch", "B001",
+                                                         "--fixes", "none"))
 
     def test_add_into_the_open_batch(self):
         self.ok("batch-start", "--ids", "M0.2")
-        self.ok("add", "--milestone", "M0", "--title", "fix it", "--tier", "T1", "--kind", "fix", "--batch", "B001")
+        self.ok("add", "--milestone", "M0", "--title", "fix it", "--tier", "T1", "--kind", "fix", "--batch", "B001",
+                "--fixes", "none")
         self.assertEqual(self.reg()["batches"][0]["tasks"], ["M0.2", "M0.6"])
         self.assertEqual(self.row("M0.6")["batch"], "B001")
         # M3.37: B008.md listed 14 of its 22 tasks, the rows added with --batch missing.
@@ -1089,6 +1093,99 @@ class BatchTest(ArgCase):
         self.assertIn("| M0.4 | T0 | done | 2 | 1 | 0/0 |", out)
         self.assertIn("units done: 2 (a fix group counts once) · wall clock 1.5 h summed over units", out)
         self.assertIn("M0.3+M0.4=1.0", self.ok("--no-color", "status"))
+
+
+class FixesTest(ArgCase):
+    """A defect found in a task of the open batch is fixed in that batch (DECISIONS.md #60)."""
+
+    def add_fix(self, fixes, *more):
+        """stdout of add --kind fix --fixes <fixes>."""
+        return self.ok("add", "--milestone", "M0", "--title", "defect in %s" % fixes, "--tier", "T1", "--kind", "fix",
+                       "--fixes", fixes, *more)
+
+    def close(self, proposal=""):
+        """(exit code, stderr) of batch-end over a fresh check-batch.pass and a CONTINUE review."""
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        path = "docs/features/batches/B001.review.md"
+        self.write(path, "# B001 review — M0 Foundation — CONTINUE\nreviewed today\n\nproposal: [%s]\n" % proposal)
+        code, _, err = self.run_arg("batch-end", "--review", path)
+        return code, err
+
+    def test_a_fix_row_must_say_whose_defect_it_is(self):
+        err = self.refused("add", "--milestone", "M0", "--title", "x", "--tier", "T1", "--kind", "fix")
+        self.assertIn("--fixes <ID>", err)
+        self.assertIn("no task M0.9", self.refused("add", "--milestone", "M0", "--title", "x", "--tier", "T1",
+                                                   "--kind", "fix", "--fixes", "M0.9"))
+        self.add_fix("none")
+        self.assertEqual((self.row("M0.6")["fixes"], self.row("M0.6")["status"]), ("none", "ready"))
+        self.ok("add", "--milestone", "M0", "--title", "doc", "--tier", "T0", "--kind", "docs")  # only fixes must say
+
+    def test_a_defect_in_a_batch_task_joins_the_batch_over_the_cap_and_holds_it_open(self):
+        # B010/B011: the review proposed its findings for the next batch and make end-batch closed over them.
+        self.ok("batch-start", "--ids", "M0.2,M0.3,M4.1,M0.4")  # the cap is 4
+        for task_id in ("M0.2", "M0.3", "M4.1", "M0.4"):
+            self.ok("cancel", task_id, "--why", "x")
+        self.add_fix("M0.2")
+        self.assertEqual(self.reg()["batches"][0]["tasks"][-1], "M0.6")
+        self.assertEqual((self.row("M0.6")["batch"], self.row("M0.6")["status"]), ("B001", "ready"))
+        self.assertIn("- M0.6 T1 fix: defect in M0.2", self.read("docs/features/batches/B001.md"))
+        self.ok("batch-remove", "M0.6")  # moved out by hand: the batch still waits on it
+        code, err = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("M0.6 fixes M0.2 of B001 and is ready", err)
+        self.ok("batch-add", "M0.6")
+        self.ok("cancel", "M0.6", "--why", "user: not a defect")
+        self.assertEqual(self.close()[0], 0)
+
+    def test_a_defect_in_a_task_outside_the_batch_does_not_join(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.add_fix("M0.3")
+        self.assertNotIn("batch", self.row("M0.6"))
+        self.ok("cancel", "M0.2", "--why", "x")
+        self.assertEqual(self.close()[0], 0)
+
+    def test_a_fix_of_a_fix_waits_on_the_users_word(self):
+        # The chain bound: a defect in M0.5 (itself a fix) is not filed into the batch on its own.
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        out = self.add_fix("M0.5")
+        self.assertIn("M0.6 is blocked: M0.5 is itself a fix", out)
+        row = self.row("M0.6")
+        self.assertEqual(row["status"], "blocked")
+        self.assertNotIn("batch", row)
+        self.assertIn("Only on the user's word", row["notes"])
+        self.assertIn("--user-word", self.refused("add", "--milestone", "M0", "--title", "y", "--tier", "T1", "--kind",
+                                                 "fix", "--fixes", "M0.5", "--batch", "B001"))
+        self.ok("cancel", "M0.2", "--why", "x")
+        self.ok("cancel", "M0.5", "--why", "x")
+        self.assertEqual(self.close()[0], 0)  # the blocked question does not hold the batch
+
+    def test_a_fix_of_a_fix_joins_with_the_users_word_and_then_holds_the_batch(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.add_fix("M0.2")  # M0.6, a fix of a batch task: joins
+        self.add_fix("M0.6", "--user-word", "yes, fix it in this batch")
+        row = self.row("M0.7")
+        self.assertEqual((row["status"], row["batch"]), ("ready", "B001"))
+        self.assertIn("on the user's word: yes, fix it in this batch", row["notes"])
+        for task_id in ("M0.2", "M0.6"):
+            self.ok("cancel", task_id, "--why", "x")
+        code, err = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("M0.7 fixes M0.6 of B001 and is ready", err)
+
+    def test_the_proposal_never_names_a_task_of_the_closing_batch(self):
+        self.ok("batch-start", "--ids", "M0.2")
+        self.ok("cancel", "M0.2", "--why", "x")
+        code, err = self.close("M0.2, M0.3")
+        self.assertEqual(code, 1)
+        self.assertIn("the proposal names M0.2, a task of B001", err)
+
+    def test_check_names_a_fixes_link_to_no_task(self):
+        reg = self.reg()
+        reg["tasks"][4]["fixes"] = "M0.9"
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual(code, 1)
+        self.assertIn("task M0.5 fixes M0.9, which does not exist", out)
 
 
 class NextBatchEndTest(ArgCase):
@@ -1422,7 +1519,7 @@ class LaneTest(ArgCase):
     def test_read_and_write_commands_in_a_lane_land_in_main(self):
         lane_head = sh(self.wt, "rev-parse", "HEAD")
         out = self.ok("add", "--milestone", "M0", "--title", "from a lane", "--tier", "T1", "--kind", "fix",
-                      cwd=self.wt)
+                      "--fixes", "none", cwd=self.wt)
         self.assertEqual(out.splitlines()[-1], "M0.6")
         self.assertEqual(self.subject(), "task(M0.6): added")
         self.assertIn("title: from a lane", self.ok("show", "M0.6", cwd=self.wt))
