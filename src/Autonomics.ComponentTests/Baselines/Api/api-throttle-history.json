@@ -34,7 +34,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-16"
   },
   {
     "date": "2026-11-17",
@@ -71,7 +72,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-17"
   },
   {
     "date": "2026-11-18",
@@ -108,7 +110,8 @@
       "verdict": "clear",
       "shortestSleepS": 26100,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-18"
   },
   {
     "date": "2026-11-19",
@@ -145,7 +148,8 @@
       "verdict": "clear",
       "shortestSleepS": 27000,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-19"
   },
   {
     "date": "2026-11-20",
@@ -182,7 +186,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-20"
   },
   {
     "date": "2026-11-21",
@@ -219,7 +224,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-21"
   },
   {
     "date": "2026-11-22",
@@ -256,7 +262,8 @@
       "verdict": "clear",
       "shortestSleepS": 26100,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-22"
   },
   {
     "date": "2026-11-23",
@@ -293,7 +300,8 @@
       "verdict": "clear",
       "shortestSleepS": 27000,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-23"
   },
   {
     "date": "2026-11-24",
@@ -330,7 +338,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-24"
   },
   {
     "date": "2026-11-25",
@@ -367,7 +376,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-25"
   },
   {
     "date": "2026-11-26",
@@ -404,7 +414,8 @@
       "verdict": "noData",
       "shortestSleepS": 26100,
       "nightsInWindow": 1
-    }
+    },
+    "latestOvernightDate": "2026-11-25"
   },
   {
     "date": "2026-11-27",
@@ -441,7 +452,8 @@
       "verdict": "noData",
       "shortestSleepS": 27900,
       "nightsInWindow": 1
-    }
+    },
+    "latestOvernightDate": "2026-11-27"
   },
   {
     "date": "2026-11-28",
@@ -478,7 +490,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-28"
   },
   {
     "date": "2026-11-29",
@@ -515,7 +528,8 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-29"
   },
   {
     "date": "2026-11-30",
@@ -552,7 +566,8 @@
       "verdict": "clear",
       "shortestSleepS": 26100,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-11-30"
   },
   {
     "date": "2026-12-01",
@@ -589,7 +604,8 @@
       "verdict": "noData",
       "shortestSleepS": 27000,
       "nightsInWindow": 1
-    }
+    },
+    "latestOvernightDate": "2026-12-01"
   },
   {
     "date": "2026-12-02",
@@ -626,7 +642,8 @@
       "verdict": "noData",
       "shortestSleepS": null,
       "nightsInWindow": 0
-    }
+    },
+    "latestOvernightDate": "2026-12-02"
   },
   {
     "date": "2026-12-03",
@@ -663,7 +680,8 @@
       "verdict": "noData",
       "shortestSleepS": null,
       "nightsInWindow": 0
-    }
+    },
+    "latestOvernightDate": "2026-12-03"
   },
   {
     "date": "2026-12-04",
@@ -700,7 +718,8 @@
       "verdict": "noData",
       "shortestSleepS": 27000,
       "nightsInWindow": 1
-    }
+    },
+    "latestOvernightDate": "2026-12-04"
   },
   {
     "date": "2026-12-05",
@@ -737,7 +756,8 @@
       "verdict": "clear",
       "shortestSleepS": 27000,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-12-05"
   },
   {
     "date": "2026-12-06",
@@ -774,6 +794,7 @@
       "verdict": "clear",
       "shortestSleepS": 27900,
       "nightsInWindow": 2
-    }
+    },
+    "latestOvernightDate": "2026-12-06"
   }
 ]

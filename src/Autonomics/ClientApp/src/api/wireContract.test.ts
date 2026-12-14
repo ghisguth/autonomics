@@ -287,6 +287,7 @@ const throttleDayDto: Descriptor<ThrottleDayDto> = {
 	sleep: "ThrottleSignalDto",
 	readiness: "ThrottleSignalDto",
 	shortSleep: "ThrottleShortSleepDto",
+	latestOvernightDate: "string | null",
 };
 
 const runClassificationRule: Descriptor<RunClassificationRule> = {

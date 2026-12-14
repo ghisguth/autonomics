@@ -395,7 +395,8 @@
       "hrv": "ThrottleSignalDto",
       "sleep": "ThrottleSignalDto",
       "readiness": "ThrottleSignalDto",
-      "shortSleep": "ThrottleShortSleepDto"
+      "shortSleep": "ThrottleShortSleepDto",
+      "latestOvernightDate": "string | null"
     },
     "ThrottleSettings": {
       "minimumSignals": "number",

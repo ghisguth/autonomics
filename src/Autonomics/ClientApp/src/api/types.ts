@@ -140,6 +140,7 @@ export interface ThrottleDayDto {
 	sleep: ThrottleSignalDto;
 	readiness: ThrottleSignalDto;
 	shortSleep: ThrottleShortSleepDto;
+	latestOvernightDate: string | null;
 }
 
 export interface RunClassificationRule {

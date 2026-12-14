@@ -25,7 +25,7 @@ export function shortSleep(verdict: ThrottleVerdict, overrides: Partial<Throttle
 	return { verdict, shortestSleepS: null, nightsInWindow: 0, ...overrides };
 }
 
-/** All three signals clear, with values and thresholds. */
+/** All three signals clear, with values and thresholds; the overnight data is as fresh as the day. */
 export const greenDay: ThrottleDayDto = {
 	date: "2026-10-15",
 	condition: "green",
@@ -34,6 +34,7 @@ export const greenDay: ThrottleDayDto = {
 	sleep: signal("clear", { value: 81.6, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
 	readiness: signal("clear", { value: 64.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 62.18 }),
 	shortSleep: shortSleep("clear", { shortestSleepS: 23400, nightsInWindow: 2 }),
+	latestOvernightDate: "2026-10-15",
 };
 
 /** Red because HRV fired alone; the sleep and readiness values are above nothing that fired. */
@@ -45,6 +46,7 @@ export const redDay: ThrottleDayDto = {
 	sleep: signal("clear", { value: 79.5, baseline: 78.25, threshold: 70.2, baselineCount: 60 }),
 	readiness: signal("clear", { value: 61.5, baseline: 60.05, threshold: 48.8, baselineCount: 59, previousValue: 60.15 }),
 	shortSleep: shortSleep("clear", { shortestSleepS: 22800, nightsInWindow: 2 }),
+	latestOvernightDate: "2026-10-16",
 };
 
 /** Nothing to judge: every signal without data. */
@@ -56,4 +58,5 @@ export const unknownDay: ThrottleDayDto = {
 	sleep: signal("noData"),
 	readiness: signal("noData"),
 	shortSleep: shortSleep("noData"),
+	latestOvernightDate: "2026-10-17",
 };

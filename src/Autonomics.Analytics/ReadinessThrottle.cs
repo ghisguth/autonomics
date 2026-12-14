@@ -54,14 +54,24 @@ public sealed class ReadinessThrottle
 			byDate[day.Date] = day;
 		}
 
+		var overnightDates = byDate.Values.Where(HasOvernightValue).Select(d => d.Date).Order().ToList();
 		var result = new List<ThrottleDayDto>(to.DayNumber - from.DayNumber + 1);
+		var pointer = 0;
 		for (var date = from; date <= to; date = date.AddDays(1))
 		{
-			result.Add(EvaluateDay(byDate, date));
+			while (pointer < overnightDates.Count && overnightDates[pointer] <= date)
+			{
+				pointer++;
+			}
+
+			result.Add(EvaluateDay(byDate, date, pointer > 0 ? overnightDates[pointer - 1] : null));
 		}
 
 		return result;
 	}
+
+	/// <summary>A day has overnight data when at least one of the four cells has a value.</summary>
+	private static bool HasOvernightValue(ThrottleDay day) => day.HrvLastNightMs is not null || day.SleepScore is not null || day.ReadinessScore is not null || day.SleepS is not null;
 
 	private static List<double> Window(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly end, int length, Func<ThrottleDay, double?> cell)
 	{
@@ -93,7 +103,7 @@ public sealed class ReadinessThrottle
 
 	private static ThrottleVerdict Judge(bool evaluable, bool fired) => fired ? ThrottleVerdict.Fired : evaluable ? ThrottleVerdict.Clear : ThrottleVerdict.NoData;
 
-	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date, DateOnly? latestOvernightDate)
 	{
 		var hrv = Hrv(byDate, date);
 		var sleep = Floor(byDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
@@ -114,7 +124,7 @@ public sealed class ReadinessThrottle
 			_ => null,
 		};
 
-		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep };
+		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep, LatestOvernightDate = latestOvernightDate };
 	}
 
 	private ThrottleShortSleepDto ShortSleep(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)

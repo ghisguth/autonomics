@@ -38,7 +38,7 @@ function buildHistory(): ThrottleDayDto[] {
 	for (let i = 0, date = defaultRange.from; date <= defaultRange.to; i += 1, date = addDays(date, 1)) {
 		if (i < WARMUP_DAYS) {
 			const none = (): ThrottleSignalDto => ({ verdict: "noData", value: null, baseline: null, threshold: null, baselineCount: 0, previousValue: null, lowStatusDays: null });
-			days.push({ date, condition: "unknown", directive: null, hrv: none(), sleep: none(), readiness: none(), shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 } });
+			days.push({ date, condition: "unknown", directive: null, hrv: none(), sleep: none(), readiness: none(), shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 }, latestOvernightDate: date });
 			continue;
 		}
 
@@ -60,6 +60,7 @@ function buildHistory(): ThrottleDayDto[] {
 			sleep: sleepSignal,
 			readiness: readinessSignal,
 			shortSleep,
+			latestOvernightDate: date,
 		});
 	}
 
@@ -72,8 +73,8 @@ export const throttleHistory: ThrottleDayDto[] = buildHistory();
 /** `GET /api/throttle`: the last day of the history. */
 export const throttleToday: ThrottleDayDto = throttleHistory[throttleHistory.length - 1];
 
-/** The `empty` scenario's today: nothing to judge (the first `WARMUP_DAYS` of the history are `unknown`). */
-export const throttleUnknownToday: ThrottleDayDto = { ...throttleHistory[0], date: defaultRange.to };
+/** The `empty` scenario's today: nothing to judge (the first `WARMUP_DAYS` of the history are `unknown`); the overnight data is as fresh as the day, so the caution line never renders. */
+export const throttleUnknownToday: ThrottleDayDto = { ...throttleHistory[0], date: defaultRange.to, latestOvernightDate: defaultRange.to };
 
 /** The `red-day` scenario's today: HRV and sleep fired, so the verdict is red. */
 export const throttleRedToday: ThrottleDayDto = {

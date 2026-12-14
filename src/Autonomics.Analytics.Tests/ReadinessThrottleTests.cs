@@ -347,6 +347,36 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void LatestOvernightDateShouldBeTheNewestDayWithAnOvernightValue()
+	{
+		// Arrange: 2026-03-06 and 2026-03-07 have an overnight value each; the newest row, 2026-03-08, has none.
+		var from = new DateOnly(2026, 3, 5);
+		var days = new List<ThrottleDay>
+		{
+			new(from.AddDays(1), HrvLastNightMs: 60),
+			new(from.AddDays(2), SleepScore: 70),
+			new(from.AddDays(3)),
+		};
+
+		// Act
+		var range = new ReadinessThrottle(Settings()).Evaluate(days, from, from.AddDays(4));
+
+		// Assert: each judged day carries the newest overnight day on or before it; a day with its own data carries its own date.
+		range.Select(d => d.LatestOvernightDate).ShouldBe(
+		[
+			null,
+			from.AddDays(1),
+			from.AddDays(2),
+			from.AddDays(2),
+			from.AddDays(2),
+		]);
+
+		// A range whose rows all lack an overnight value has none to report.
+		var empty = new ReadinessThrottle(Settings()).Evaluate([new ThrottleDay(from.AddDays(1))], from, from.AddDays(4));
+		empty.Select(d => d.LatestOvernightDate).ShouldBe([null, null, null, null, null]);
+	}
+
+	[Fact]
 	public void EvaluateShouldRejectMissingInputsAndAReversedRange()
 	{
 		// Arrange

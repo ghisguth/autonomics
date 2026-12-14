@@ -150,6 +150,28 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetThrottleShouldCarryTheLatestOvernightDateAsync()
+	{
+		// Arrange: rows through 2026-03-10, but the newest row has no overnight value (only an HRV status), so 2026-03-09 is the newest day with one.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var rows = Steady(30);
+		rows[^1].HrvLastNightMs = null;
+		rows[^1].SleepScore = null;
+		rows[^1].ReadinessScore = null;
+		await RollupSeed.AddWellnessAsync(factory, rows);
+
+		// Act: the judged day is after the newest row.
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["latestOvernightDate"]!.GetValue<string>().ShouldBe("2026-03-09");
+	}
+
+	[Fact]
 	public async Task GetThrottleWithoutADateShouldTakeTodayInLosAngelesAsync()
 	{
 		// Arrange: 05:00 UTC on the 11th is still the evening of the 10th in Los Angeles.

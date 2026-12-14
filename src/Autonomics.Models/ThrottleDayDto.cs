@@ -25,4 +25,7 @@ public sealed class ThrottleDayDto
 
 	/// <summary>Gets the non-voting short-sleep signal.</summary>
 	public required ThrottleShortSleepDto ShortSleep { get; init; }
+
+	/// <summary>Gets the latest date on or before <see cref="Date"/> that has an overnight value; <see langword="null"/> when the fetched range has none.</summary>
+	public DateOnly? LatestOvernightDate { get; init; }
 }

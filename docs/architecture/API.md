@@ -138,8 +138,10 @@ Without a database the routes answer `503`.
   voting signals `hrv`, `sleep`, `readiness` and the non-voting `shortSleep` (`ThrottleShortSleepDto`: `verdict`,
   `shortestSleepS`, `nightsInWindow`). A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`,
   `baseline`, `threshold` (`null` when not available), `baselineCount` (the values the baseline window held),
-  `previousValue` (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. The history has one entry
-  per calendar day, ascending; a day with nothing to judge is `unknown`, never absent.
+  `previousValue` (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. Each day also carries
+  `latestOvernightDate`: the latest date on or before `date` whose `daily_wellness` row has an overnight value, `null`
+  when the fetched range has none. The history has one entry per calendar day, ascending; a day with nothing to judge
+  is `unknown`, never absent.
 
 ### Export contract (exists)
 - `GET /api/export/markdown?from=&to=` takes the required inclusive range of the other read routes and answers `200`
