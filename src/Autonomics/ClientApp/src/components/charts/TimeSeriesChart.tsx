@@ -138,17 +138,31 @@ interface DotProps {
 	cy?: number;
 }
 
+/** For each row, whether the series has a value on a day other than that row's day: the `connect` dot rule's answer, computed once per chart instead of per dot. */
+function otherDayValues(rows: readonly Row[], s: ChartSeries): boolean[] {
+	const byDay = new Map<number, boolean>();
+	for (const row of rows) {
+		const day = row.day as number;
+		byDay.set(day, (byDay.get(day) ?? false) || row[s.key] != null);
+	}
+
+	const withValue = [...byDay.values()].filter(Boolean).length;
+	return rows.map((row) => withValue - (byDay.get(row.day as number) ? 1 : 0) > 0);
+}
+
 /**
  * The dot of a line or point series at one row: a point series always has one; a line only where it cannot draw the value (the neighbouring rows have none, or
  * sit on its own day, or when it asks for `dots` and is sparse) and for a partial point. A partial point is hollow. A series coloured `byStatus` fills the dot with its point's tone.
+ * `joinedDays` answers the `connect` rule per row: whether any other day has a value of the series.
  */
-function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries, byStatus: boolean, dots: boolean): ReactElement<SVGElement> {
+function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: ChartSeries, byStatus: boolean, dots: boolean, joinedDays: readonly boolean[]): ReactElement<SVGElement> {
 	const row = index === undefined ? undefined : rows[index];
 	if (index === undefined || row === undefined || cx === undefined || cy === undefined || row[s.key] == null) {
 		return <g key={key ?? undefined} />;
 	}
 
-	const joined = (i: number) => (s.connect === true ? rows.some((other) => other[s.key] != null && other.day !== row.day) : rows[i]?.[s.key] != null && rows[i].day !== row.day);
+	const anyOtherDay = joinedDays[index];
+	const joined = (i: number) => (s.connect === true ? anyOtherDay : rows[i]?.[s.key] != null && rows[i].day !== row.day);
 	const partial = typeof row.partial === "string";
 	const sameDay = (i: number) => rows[i]?.[s.key] != null && rows[i].day === row.day;
 	if (s.kind === "line" && !dots && !partial && (s.connect === true || (!sameDay(index - 1) && !sameDay(index + 1))) && (joined(index - 1) || joined(index + 1))) {
@@ -351,14 +365,19 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 										formatter={(value: string, entry) => (ranges.some((range) => range.key === entry.dataKey) ? <span style={{ color: "var(--text-secondary)" }}>{value}</span> : value)}
 									/>
 								)}
-								{series.map((s) =>
-									s.kind === "bar" ? (
-										<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} shape={s.stack === undefined ? undefined : stackedBar} isAnimationActive={false}>
-											{rows.map((row, index) => (
-												<Cell key={index} fillOpacity={typeof row.partial === "string" ? partialOpacity : 1} />
-											))}
-										</Bar>
-									) : s.kind === "point" ? (
+								{series.map((s) => {
+									if (s.kind === "bar") {
+										return (
+											<Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${s.color})`} stackId={s.stack} shape={s.stack === undefined ? undefined : stackedBar} isAnimationActive={false}>
+												{rows.map((row, index) => (
+													<Cell key={index} fillOpacity={typeof row.partial === "string" ? partialOpacity : 1} />
+												))}
+											</Bar>
+										);
+									}
+
+									const joinedDays = otherDayValues(rows, s);
+									return s.kind === "point" ? (
 										<Line
 											key={s.key}
 											dataKey={s.key}
@@ -366,7 +385,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											stroke={`var(--chart-${s.color})`}
 											strokeWidth={0}
 											strokeOpacity={0}
-											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key), false)}
+											dot={(props: DotProps) => seriesDot(props, rows, s, byStatus.has(s.key), false, joinedDays)}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											legendType={byStatus.has(s.key) ? "none" : "circle"}
 											connectNulls={false}
@@ -381,13 +400,13 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 											strokeWidth={s.thin === true ? 1 : 2}
 											strokeDasharray={s.dashed === true ? "4 4" : undefined}
 											legendType={s.dashed === true ? "plainline" : undefined}
-											dot={(props: DotProps) => seriesDot(props, rows, s, false, dotted.has(s.key))}
+											dot={(props: DotProps) => seriesDot(props, rows, s, false, dotted.has(s.key), joinedDays)}
 											activeDot={{ r: dotRadius, fill: `var(--chart-${s.color})`, stroke: "none" }}
 											connectNulls={s.connect === true}
 											isAnimationActive={false}
 										/>
-									),
-								)}
+									);
+								})}
 							</ComposedChart>
 						</ResponsiveContainer>
 					</div>

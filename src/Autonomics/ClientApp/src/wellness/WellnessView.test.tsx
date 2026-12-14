@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DailyWellnessDto } from "../api/types";
+import { addDays } from "../dateRange/range";
+import { formatLocalDay } from "../format/time";
 import { emptyDay, wellnessResponse } from "./testFixtures";
 import { WellnessView } from "./WellnessView";
 
@@ -309,6 +311,22 @@ describe("WellnessView", () => {
 				.getAllByRole("cell")
 				.map((cell) => cell.textContent),
 		).toEqual(["Sun, Nov 8", "8000", "4250"]);
+	});
+
+	// passes-at-base: guards the O(N) trailing-mean rewrite (the drawn values are the same today); its red proof is the falsifier's window-shift experiment
+	it("draws the steps 7-day mean over a multi-year range", () => {
+		const start = "2024-01-01";
+		const days = Array.from({ length: 800 }, (_, index) => ({ ...emptyDay(addDays(start, index)), steps: index === 397 ? null : 1000 + index }));
+		renderWith("activity", days);
+
+		const rows = within(screen.getByRole("table", { name: "Steps" })).getAllByRole("row");
+		const cells = (row: number) =>
+			within(rows[row])
+				.getAllByRole("cell")
+				.map((cell) => cell.textContent);
+		expect(cells(3)).toEqual([formatLocalDay(addDays(start, 2)), "1002", "\u2014"]);
+		expect(cells(397)).toEqual([formatLocalDay(addDays(start, 396)), "1396", "1393"]);
+		expect(cells(401)).toEqual([formatLocalDay(addDays(start, 400)), "1400", "1397"]);
 	});
 
 	it("takes the mean of the two middle basal values on an even count", () => {

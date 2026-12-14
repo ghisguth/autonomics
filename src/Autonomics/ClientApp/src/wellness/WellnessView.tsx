@@ -17,6 +17,7 @@ import { familyFor, wellnessFamilies, type WellnessChartSpec, type WellnessFamil
 const tabs = wellnessFamilies.map((family) => ({ id: family.id, label: family.label }));
 
 function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[]): ChartPoint[] {
+	const means = new Map<string, Map<string, number | null>>();
 	return days.map((day) => {
 		const status = Object.fromEntries(
 			spec.series.flatMap((s) => {
@@ -28,7 +29,7 @@ function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[])
 			date: day.date,
 			values: {
 				...Object.fromEntries((spec.ranges ?? []).flatMap((r) => [r.low, r.high]).map((key) => [key, numberOf(day, key)])),
-				...Object.fromEntries(spec.series.map((s) => [s.key, s.trailingMean === undefined ? numberOf(day, s.source, s.divisor) : trailingMean(days, day.date, s)])),
+				...Object.fromEntries(spec.series.map((s) => [s.key, s.trailingMean === undefined ? numberOf(day, s.source, s.divisor) : (meanOf(means, days, s).get(day.date) ?? null)])),
 			},
 			status: Object.keys(status).length === 0 ? undefined : status,
 		};
@@ -38,11 +39,55 @@ function chartPoints(spec: WellnessChartSpec, days: readonly DailyWellnessDto[])
 /** The fewest readings in the window for a trailing mean to be drawn. */
 const MIN_MEAN_READINGS = 4;
 
-/** The mean of the series' column over the calendar days `date - (n - 1)` to `date` that are in the fetched range and have a value; `null` with fewer than `MIN_MEAN_READINGS`. */
-function trailingMean(days: readonly DailyWellnessDto[], date: string, s: WellnessSeries): number | null {
-	const from = addDays(date, 1 - (s.trailingMean ?? 1));
-	const values = days.filter((day) => day.date >= from && day.date <= date).flatMap((day) => numberOf(day, s.source, s.divisor) ?? []);
-	return values.length < MIN_MEAN_READINGS ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
+/** The trailing means of `s` for every day, computed once per `chartPoints` call; series sharing source, divisor and window share one pass. */
+function meanOf(cache: Map<string, Map<string, number | null>>, days: readonly DailyWellnessDto[], s: WellnessSeries): Map<string, number | null> {
+	const key = `${s.source}|${s.divisor ?? 1}|${s.trailingMean}`;
+	let byDate = cache.get(key);
+	if (byDate === undefined) {
+		byDate = trailingMeans(days, s);
+		cache.set(key, byDate);
+	}
+
+	return byDate;
+}
+
+/**
+ * The mean of the series' column over each day's calendar window `addDays(date, 1 - window)` to `date` (both ends in), in one O(N) pass:
+ * `days` are the API's rows, oldest first; days without a value are skipped, not counted as zero; `null` with fewer than `MIN_MEAN_READINGS` values in the window.
+ */
+function trailingMeans(days: readonly DailyWellnessDto[], s: WellnessSeries): Map<string, number | null> {
+	const window = s.trailingMean ?? 1;
+	const dates: string[] = [];
+	const values: number[] = [];
+	for (const day of days) {
+		const value = numberOf(day, s.source, s.divisor);
+		if (value !== null) {
+			dates.push(day.date);
+			values.push(value);
+		}
+	}
+
+	const byDate = new Map<string, number | null>();
+	let left = 0;
+	let next = 0;
+	let sum = 0;
+	for (const day of days) {
+		const from = addDays(day.date, 1 - window);
+		while (next < dates.length && dates[next] <= day.date) {
+			sum += values[next];
+			next++;
+		}
+
+		while (left < next && dates[left] < from) {
+			sum -= values[left];
+			left++;
+		}
+
+		const count = next - left;
+		byDate.set(day.date, count < MIN_MEAN_READINGS ? null : sum / count);
+	}
+
+	return byDate;
 }
 
 function numberOf(day: DailyWellnessDto, key: WellnessKey, divisor = 1): number | null {
