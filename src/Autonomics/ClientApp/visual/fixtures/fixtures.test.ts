@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ThrottleDayDto } from "../../src/api/types";
+import type { ThrottleDayDto, WeeklyRollupDto } from "../../src/api/types";
 import wireContract from "../../src/api/wireContract.json";
 import { addDays } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
@@ -147,6 +147,22 @@ describe("visual fixtures", () => {
 				53,
 			),
 		).toBe(true);
+	});
+
+	it("builds the weekly SUM fields as sums, not means", () => {
+		// The wire contract sums steps, activeKcal, vigorousMinutes and sleepS per week (WeeklyRollups.cs Rounding.Sum),
+		// so the lock compares each week against the summed wellness days the way the server computes them.
+		const { weeks } = ask(`weekly?${rangeQuery}`).body as { weeks: WeeklyRollupDto[] };
+		expect(weeks.length).toBeGreaterThan(0);
+		for (const week of weeks) {
+			const days = wellnessDays.filter((day) => day.date >= week.from && day.date <= week.to);
+			expect(days.length, week.from).toBeGreaterThan(0);
+			const total = (pick: (day: (typeof wellnessDays)[number]) => number | null) => days.reduce((accumulator, day) => accumulator + (pick(day) ?? 0), 0);
+			expect(week.wellness.steps, `${week.from} steps`).toBe(total((day) => day.steps));
+			expect(week.wellness.activeKcal, `${week.from} activeKcal`).toBe(total((day) => day.activeKcal));
+			expect(week.wellness.vigorousMinutes, `${week.from} vigorousMinutes`).toBe(total((day) => day.vigorousMinutes));
+			expect(week.wellness.sleepS, `${week.from} sleepS`).toBe(total((day) => day.sleepS));
+		}
 	});
 
 	it("leaves a weigh-in gap of five weeks and has gap days in the wellness rows", () => {
