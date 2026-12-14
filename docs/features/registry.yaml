@@ -4727,7 +4727,7 @@ tasks:
   title: 'Multi-year ranges are slow on a phone: quadratic helpers, a 10-year fallback query on Body, and one 844 KB bundle'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-019; verified by the architect
     against the code. WellnessView.tsx:42-46 trailingMean filters all days for each day (O(N^2)); TimeSeriesChart seriesDot
@@ -4736,6 +4736,8 @@ tasks:
     repeat without a year. Do: sliding-window mean, a cheap last-reading lookup (a field on the body response or a dedicated
     query), lazy routes with a separate charts chunk, year on January ticks. Measure before and after on a 3-year range.'
   batch: B011
+  startedAt: 2026-12-13T18:02-08:00
+  brief: docs/features/briefs/M6.22.md
 - id: M6.23
   milestone: M6
   title: 'Summary: a weekly-review strip (last full week vs the week before and the 4-week mean) and total load on the
