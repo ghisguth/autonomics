@@ -38,14 +38,14 @@ internal static class FitZipBuilder
 		fileId.SetManufacturer(Manufacturer.Development);
 		encode.Write(fileId);
 
-		List<byte>? previousFieldNums = null;
 		foreach (var deviceType in deviceTypes ?? [])
 		{
 			var device = new DeviceInfoMesg();
 			device.SetDeviceType(deviceType);
-			previousFieldNums = WriteMessage(encode, device, previousFieldNums);
+			encode.Write(device);
 		}
 
+		List<byte>? previousFieldNums = null;
 		foreach (var sample in samples)
 		{
 			var record = new RecordMesg();
@@ -84,7 +84,7 @@ internal static class FitZipBuilder
 			timerEvent.SetTimestamp(new Dynastream.Fit.DateTime(StartSeconds + seconds));
 			timerEvent.SetEvent(kind);
 			timerEvent.SetEventType(type);
-			previousFieldNums = WriteMessage(encode, timerEvent, previousFieldNums);
+			encode.Write(timerEvent);
 		}
 
 		foreach (var (hr, power) in sessions ?? [])
@@ -100,7 +100,7 @@ internal static class FitZipBuilder
 				session.SetAvgPower(avgPower);
 			}
 
-			previousFieldNums = WriteMessage(encode, session, previousFieldNums);
+			encode.Write(session);
 		}
 
 		encode.Close();
