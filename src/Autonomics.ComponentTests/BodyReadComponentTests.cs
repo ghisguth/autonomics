@@ -170,6 +170,79 @@ public sealed class BodyReadComponentTests(PostgresFixture postgres)
 		rows.Select(r => r!["kind"]!.GetValue<string>()).ToList().ShouldBe(["scale", "tape", "scale"]);
 	}
 
+	[Fact]
+	public async Task GetBodyLastShouldReturnTheLatestReadingOfDayTheKindAsync()
+	{
+		// Arrange: two scale readings and one tape reading; the scale answer names the later scale's day, the tape answer the tape's
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var tape = RollupSeed.Body(Monday, 8, 0, "tape");
+		tape.WaistCm = 81.5m;
+		var scale = RollupSeed.Body(Monday, 8, 1);
+		scale.WeightKg = 80.2m;
+		var later = RollupSeed.Body(Monday.AddDays(2), 19, 0);
+		later.WeightKg = 79.9m;
+		await RollupSeed.AddBodyAsync(factory, tape, scale, later);
+
+		// Act
+		using var tapeResponse = await client.GetAsync(new Uri($"{Path}/last?kind=tape", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var scaleResponse = await client.GetAsync(new Uri($"{Path}/last?kind=scale", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		tapeResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var tapeAnswer = JsonNode.Parse(await tapeResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		tapeAnswer["kind"]!.GetValue<string>().ShouldBe("tape");
+		tapeAnswer["date"]!.GetValue<string>().ShouldBe("2026-12-07");
+		scaleResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var scaleAnswer = JsonNode.Parse(await scaleResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		scaleAnswer["kind"]!.GetValue<string>().ShouldBe("scale");
+		scaleAnswer["date"]!.GetValue<string>().ShouldBe("2026-12-09");
+	}
+
+	[Fact]
+	public async Task GetBodyLastShouldReturnNullDateWhenTheKindHasNoReadingAsync()
+	{
+		// Arrange: only scale readings exist
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var scale = RollupSeed.Body(Monday, 8, 0);
+		scale.WeightKg = 80.2m;
+		await RollupSeed.AddBodyAsync(factory, scale);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}/last?kind=tape", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		answer["kind"]!.GetValue<string>().ShouldBe("tape");
+		answer["date"].ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("?kind=")]
+	[InlineData("?kind=banana")]
+	[InlineData("?kind=Scale")]
+	public async Task GetBodyLastShouldRejectAnUnknownKindAsync(string query)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}/last{query}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["errors"]!.AsObject().ContainsKey("kind").ShouldBeTrue();
+	}
+
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 }

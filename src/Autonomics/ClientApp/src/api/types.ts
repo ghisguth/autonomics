@@ -572,6 +572,11 @@ export interface Vo2PhaseDto {
 	hrvLastNightMsAvg: number | null;
 }
 
+export interface BodyLastDto {
+	kind: FitIndexKind;
+	date: string | null;
+}
+
 export interface BodyMeasurementDto {
 	kind: FitIndexKind;
 	measuredLocal: string;

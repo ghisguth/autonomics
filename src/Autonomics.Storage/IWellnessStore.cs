@@ -29,4 +29,10 @@ public interface IWellnessStore
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The readings by measurement time, kind and sequence.</returns>
 	Task<IReadOnlyList<BodyMeasurementDto>> GetBodyAsync(DateOnly firstDay, DateOnly lastDay, CancellationToken cancellationToken);
+
+	/// <summary>Returns the date of the most recent reading of one kind, whichever side of any range it falls on.</summary>
+	/// <param name="kind">The reading kind.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The kind and its latest reading date, <see langword="null"/> when the kind has no reading at all.</returns>
+	Task<BodyLastDto> GetBodyLastAsync(FitIndexKind kind, CancellationToken cancellationToken);
 }

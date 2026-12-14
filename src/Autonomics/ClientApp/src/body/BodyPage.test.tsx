@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { BodyPage } from "./BodyPage";
-import { emptyReading, readings } from "./testFixtures";
+import { readings } from "./testFixtures";
 
 const range = "from=2026-11-10&to=2026-11-12";
 
@@ -91,60 +91,54 @@ describe("BodyPage", () => {
 
 	describe("an empty range", () => {
 		const empty = "from=2026-11-11&to=2026-12-10";
-		const before = "from=2016-11-03&to=2026-11-10";
-		const older = [readings[0]];
 
-		function answer(prior: unknown) {
-			vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes(before) ? prior : [])));
+		/** The range stays empty; the last-reading endpoint answers with `last` (or fails with `status`). */
+		function answer(last: { kind: string; date: string | null } | null, status = 200) {
+			vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes("/api/body/last") ? new Response(JSON.stringify(last), { status }) : new Response("[]")));
 		}
 
-		it("names the last reading, links to its range and offers the upload", async () => {
-			answer(older);
+		it("asks the last-reading endpoint when the range is empty, not the whole archive", async () => {
+			answer({ kind: "scale", date: "2026-11-10" });
 
 			page(`/body?${empty}`);
 
 			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
-			const link = screen.getByRole("link", { name: "Show it" });
-			const target = new URLSearchParams(link.getAttribute("href")?.split("?")[1]);
-			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
-			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, `/autonomics/api/body?${before}`]);
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/last?kind=scale"]);
 		});
 
-		// passes-at-base: pins that the newest of several older readings is named
-		it("names the newest of several older readings", async () => {
-			answer([emptyReading("scale", "2026-10-20 07:00:00"), readings[0]]);
+		it("derives the Show it range from the date the endpoint answers", async () => {
+			answer({ kind: "scale", date: "2026-10-20" });
 
 			page(`/body?${empty}`);
-
-			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
-			const target = new URLSearchParams(screen.getByRole("link", { name: "Show it" }).getAttribute("href")?.split("?")[1]);
-			expect([target.get("from"), target.get("to")]).toEqual(["2026-10-12", "2026-11-10"]);
-		});
-
-		// passes-at-base: pins that the last reading is of the shown kind
-		it("points an empty tape tab at the last tape reading, not a later scale one", async () => {
-			answer([emptyReading("tape", "2026-10-20 08:00:00"), readings[0]]);
-
-			page(`/body?${empty}&family=tape`);
 
 			expect(await screen.findByText("No readings in this range. Last reading Tue, Oct 20.")).toBeInTheDocument();
 			const target = new URLSearchParams(screen.getByRole("link", { name: "Show it" }).getAttribute("href")?.split("?")[1]);
 			expect([target.get("from"), target.get("to")]).toEqual(["2026-09-21", "2026-10-20"]);
 		});
 
+		it("points an empty tape tab at the tape kind", async () => {
+			answer({ kind: "tape", date: "2026-10-20" });
+
+			page(`/body?${empty}&family=tape`);
+
+			expect(await screen.findByText("No readings in this range. Last reading Tue, Oct 20.")).toBeInTheDocument();
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/last?kind=tape"]);
+		});
+
 		it("says No readings yet when there is no reading at all", async () => {
-			answer([]);
+			answer({ kind: "scale", date: null });
 
 			page(`/body?${empty}`);
 
 			expect(await screen.findByText("No readings yet. Upload a FitIndex CSV with the upload button, here or in the header.")).toBeInTheDocument();
 			expect(screen.queryByRole("link", { name: "Show it" })).not.toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/last?kind=scale"]);
 		});
 
 		it("shows the notice alone on an empty tape tab", async () => {
-			answer([emptyReading("tape", "2026-11-10 08:00:00")]);
+			answer({ kind: "tape", date: "2026-11-10" });
 
 			const { container } = page(`/body?${empty}&family=tape`);
 
@@ -154,8 +148,8 @@ describe("BodyPage", () => {
 			expect(screen.queryByRole("checkbox", { name: "Last reading of the day" })).not.toBeInTheDocument();
 		});
 
-		it("keeps a notice when the earlier request fails", async () => {
-			vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes(before) ? new Response("{}", { status: 500 }) : new Response("[]")));
+		it("says nothing about the past when the last-reading call fails", async () => {
+			answer(null, 500);
 
 			page(`/body?${empty}`);
 

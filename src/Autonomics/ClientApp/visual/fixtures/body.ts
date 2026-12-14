@@ -1,4 +1,4 @@
-import type { BodyMeasurementDto, FitIndexKind, WeeklyBodyDto } from "../../src/api/types";
+import type { BodyLastDto, BodyMeasurementDto, FitIndexKind, WeeklyBodyDto } from "../../src/api/types";
 import { addDays } from "../../src/dateRange/range";
 import { rangeDays, weekdayOf } from "./calendar";
 import { round, seededRandom } from "./random";
@@ -112,8 +112,6 @@ export const bodyReadings: BodyMeasurementDto[] = buildReadings();
 const SCALE_BEFORE_DAYS = 40;
 const TAPE_BEFORE_DAYS = 55;
 
-/** `GET /api/body` for the span before the range (the Body page asks when a tab is empty): one scale and one tape reading, so the notice names a last reading. */
-export const earlierBodyReadings: BodyMeasurementDto[] = [
-	{ ...blank("tape", addDays(rangeDays[0], -TAPE_BEFORE_DAYS), "08:05:00", 0), waistCm: 84.2, hipCm: 98.1, waistHipRatio: 0.86 },
-	{ ...blank("scale", addDays(rangeDays[0], -SCALE_BEFORE_DAYS), "07:10:00", 0), weightKg: 74.6 },
-];
+/** `GET /api/body/last?kind=` for the span before the range (the Body page asks when a tab is empty): the one reading of each kind before it, so the notice names a last reading. */
+export const bodyLastScale: BodyLastDto = { kind: "scale", date: addDays(rangeDays[0], -SCALE_BEFORE_DAYS) };
+export const bodyLastTape: BodyLastDto = { kind: "tape", date: addDays(rangeDays[0], -TAPE_BEFORE_DAYS) };

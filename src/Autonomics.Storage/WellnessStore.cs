@@ -163,4 +163,18 @@ public sealed class WellnessStore : IWellnessStore
 			WeightTrendKg = e.Kind == scaleKind && e.WeightKg is not null ? trend[e.MeasuredLocal] : null,
 		})];
 	}
+
+	/// <inheritdoc />
+	public async Task<BodyLastDto> GetBodyLastAsync(FitIndexKind kind, CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var kindText = WireValues.ToText(kind);
+		var latest = await context.BodyMeasurements.AsNoTracking()
+			.Where(e => e.Kind == kindText)
+			.OrderByDescending(e => e.MeasuredLocal)
+			.Select(e => new { e.Date })
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		return new BodyLastDto { Kind = kind, Date = latest?.Date };
+	}
 }

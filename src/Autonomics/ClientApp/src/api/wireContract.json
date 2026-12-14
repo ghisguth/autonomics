@@ -61,6 +61,10 @@
       "reps": "number | null",
       "maxWeightKg": "number | null"
     },
+    "BodyLastDto": {
+      "kind": "FitIndexKind",
+      "date": "string | null"
+    },
     "BodyMeasurementDto": {
       "kind": "FitIndexKind",
       "measuredLocal": "string",

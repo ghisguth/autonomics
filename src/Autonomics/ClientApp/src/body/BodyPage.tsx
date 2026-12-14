@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
-import { bodyQuery, settingsQuery } from "../api/queries";
-import { addDays, MAX_RANGE_DAYS, withCustomRange } from "../dateRange/range";
+import { bodyLastQuery, bodyQuery, settingsQuery } from "../api/queries";
+import { addDays, withCustomRange } from "../dateRange/range";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
 import { FitIndexUpload } from "../shell/FitIndexUpload";
@@ -34,9 +34,8 @@ export function BodyPage() {
 	const body = useQuery(bodyQuery(from, to));
 	const settings = useQuery({ ...settingsQuery(), enabled: family.kind === "scale" });
 	const rangeEmpty = body.data !== undefined && !body.data.some((reading) => reading.kind === family.kind);
-	const dayBefore = addDays(from, -1);
-	const earlier = useQuery({ ...bodyQuery(addDays(dayBefore, 1 - MAX_RANGE_DAYS), dayBefore), enabled: rangeEmpty });
-	const last = earlier.data?.filter((reading) => reading.kind === family.kind).at(-1)?.date;
+	const lastReading = useQuery({ ...bodyLastQuery(family.kind), enabled: rangeEmpty });
+	const last = lastReading.data?.date ?? undefined;
 
 	return (
 		<section className="flex flex-col gap-6">
@@ -59,7 +58,7 @@ export function BodyPage() {
 					}
 					readings={body.data}
 					targets={targetsOf(settings.data)}
-					emptyNotice={earlier.data === undefined && !earlier.isError ? undefined : <EmptyNotice last={last} known={earlier.data !== undefined} from={from} to={to} params={params} />}
+					emptyNotice={lastReading.data === undefined && !lastReading.isError ? undefined : <EmptyNotice last={last} known={lastReading.data !== undefined} from={from} to={to} params={params} />}
 				/>
 			)}
 		</section>
@@ -68,14 +67,14 @@ export function BodyPage() {
 
 interface EmptyNoticeProps {
 	last: string | undefined;
-	/** False when the earlier-readings request failed: the notice then says nothing about the past. */
+	/** False when the last-reading request failed: the notice then says nothing about the past. */
 	known: boolean;
 	from: string;
 	to: string;
 	params: URLSearchParams;
 }
 
-/** What an empty range says: the last reading before it with a link to the same-length range ending then, and the upload. */
+/** What an empty range says: the last reading wherever it falls, with a link to the same-length range ending then, and the upload. */
 function EmptyNotice({ last, known, from, to, params }: EmptyNoticeProps) {
 	const search = last === undefined ? "" : withCustomRange(params, addDays(last, 1 - daySpan(from, to)), last).toString();
 

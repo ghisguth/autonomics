@@ -1,5 +1,5 @@
 import { runComparisons, runComparisonsEmpty } from "./runs";
-import { bodyReadings, earlierBodyReadings } from "./body";
+import { bodyLastScale, bodyLastTape, bodyReadings } from "./body";
 import { FROZEN_TODAY } from "./clock";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
@@ -45,9 +45,6 @@ interface FixtureRoute {
 }
 
 const range: Query = { from: defaultRange.from, to: defaultRange.to };
-/** What the Body page asks when a tab is empty: the `MAX_RANGE_DAYS` ending the day before the range. */
-const dayBefore = addDays(defaultRange.from, -1);
-const beforeRange: Query = { from: addDays(dayBefore, 1 - MAX_RANGE_DAYS), to: dayBefore };
 /** The Dashboard's getting-started check: the API maximum of 3660 days ending on the frozen day. */
 const lookback: Query = { from: addDays(FROZEN_TODAY, 1 - MAX_RANGE_DAYS), to: FROZEN_TODAY };
 const get = (path: string, query: Query, dto: string, body: FixtureRoute["body"]): FixtureRoute => ({ method: "GET", path, query, dto, body });
@@ -74,7 +71,9 @@ export const routes: readonly FixtureRoute[] = [
 	// The Dashboard's training snapshot reads its own metric list over 90 days ending on the range end; that window is `defaultRange`, so `range` is its query too.
 	get("wellness", { ...range, metrics: SNAPSHOT_METRICS.join(",") }, "WellnessResponse", (scenario) => wellnessResponse(SNAPSHOT_METRICS, scenario === "empty")),
 	get("body", range, "BodyMeasurementDto[]", (scenario) => (scenario === "empty" ? [] : bodyReadings)),
-	get("body", beforeRange, "BodyMeasurementDto[]", () => earlierBodyReadings),
+	// The Body page asks for the last reading of the shown kind when its range is empty; the same answers serve every scenario, as the notice names it either way.
+	get("body/last", { kind: "scale" }, "BodyLastDto", () => bodyLastScale),
+	get("body/last", { kind: "tape" }, "BodyLastDto", () => bodyLastTape),
 ];
 
 function sameQuery(search: URLSearchParams, expected: Query): boolean {

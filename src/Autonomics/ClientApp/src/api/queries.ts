@@ -1,5 +1,21 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { fetchBody, fetchGarminAuthStatus, fetchHrZoneProfiles, fetchRunComparisons, fetchSettings, fetchStatus, fetchStrength, fetchSummary, fetchSyncRuns, fetchThrottle, fetchThrottleHistory, fetchWeekly, fetchWellness } from "./client";
+import {
+	fetchBody,
+	fetchBodyLast,
+	fetchGarminAuthStatus,
+	fetchHrZoneProfiles,
+	fetchRunComparisons,
+	fetchSettings,
+	fetchStatus,
+	fetchStrength,
+	fetchSummary,
+	fetchSyncRuns,
+	fetchThrottle,
+	fetchThrottleHistory,
+	fetchWeekly,
+	fetchWellness,
+} from "./client";
+import type { FitIndexKind } from "./types";
 
 /** Query keys are `[resource, ...params]`, so a resource is invalidated by its first element. */
 export const queryKeys = {
@@ -16,6 +32,7 @@ export const queryKeys = {
 	strength: (from: string, to: string) => ["strength", from, to] as const,
 	wellness: (from: string, to: string, family: string) => ["wellness", from, to, family] as const,
 	body: (from: string, to: string) => ["body", from, to] as const,
+	bodyLast: (kind: FitIndexKind) => ["body", "last", kind] as const,
 };
 
 /** Resources that a FitIndex upload changes. */
@@ -58,6 +75,8 @@ export const strengthQuery = (from: string, to: string) => queryOptions({ queryK
 export const wellnessQuery = (from: string, to: string, family: string, metrics: readonly string[]) => queryOptions({ queryKey: queryKeys.wellness(from, to, family), queryFn: ({ signal }) => fetchWellness(from, to, metrics, signal) });
 
 export const bodyQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.body(from, to), queryFn: ({ signal }) => fetchBody(from, to, signal) });
+
+export const bodyLastQuery = (kind: FitIndexKind) => queryOptions({ queryKey: queryKeys.bodyLast(kind), queryFn: ({ signal }) => fetchBodyLast(kind, signal) });
 
 /** One client per app (and per test): no refetch on focus; `retry` is off in tests. */
 export function createQueryClient(retry: boolean | number = 1): QueryClient {

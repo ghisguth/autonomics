@@ -1,5 +1,7 @@
 import type {
+	BodyLastDto,
 	BodyMeasurementDto,
+	FitIndexKind,
 	FitIndexUploadResponse,
 	GarminAuthStatusResponse,
 	GarminLoginResponse,
@@ -230,6 +232,11 @@ export function fetchWellness(from: string, to: string, metrics: readonly string
 /** Fetches `GET /api/body?from=&to=`: every scale and tape reading dated in the range, by `measuredLocal`, `kind`, `seq`. */
 export function fetchBody(from: string, to: string, signal?: AbortSignal): Promise<BodyMeasurementDto[]> {
 	return getJson<BodyMeasurementDto[]>("body", { from, to }, signal);
+}
+
+/** Fetches `GET /api/body/last?kind=`: the date of the most recent reading of the kind, `null` when it has no reading at all. */
+export function fetchBodyLast(kind: FitIndexKind, signal?: AbortSignal): Promise<BodyLastDto> {
+	return getJson<BodyLastDto>("body/last", { kind }, signal);
 }
 
 /** The file name the Markdown export of a range is saved as; the server names its download the same way. */

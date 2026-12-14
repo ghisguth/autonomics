@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -46,5 +47,31 @@ public sealed class BodyController : ControllerBase
 		}
 
 		return Ok(await _store.GetBodyAsync(range.From, range.To, cancellationToken).ConfigureAwait(false));
+	}
+
+	/// <summary>Returns the date of the most recent reading of one kind, or a null date when the kind has no reading at all.</summary>
+	/// <param name="kind">The reading kind: <c>scale</c> or <c>tape</c>.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The answer, <c>400</c> for a missing or unknown kind, or <c>503</c> without a database.</returns>
+	[HttpGet("last")]
+	[ProducesResponseType<BodyLastDto>(StatusCodes.Status200OK)]
+	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+	public async Task<IActionResult> GetLastAsync([FromQuery] string? kind, CancellationToken cancellationToken)
+	{
+		if (_store is null)
+		{
+			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+
+		var scale = WireValues.ToText(FitIndexKind.Scale);
+		var tape = WireValues.ToText(FitIndexKind.Tape);
+		if (kind != scale && kind != tape)
+		{
+			return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["kind"] = [$"The kind must be {scale} or {tape}."] }));
+		}
+
+		var fitKind = kind == scale ? FitIndexKind.Scale : FitIndexKind.Tape;
+		return Ok(await _store.GetBodyLastAsync(fitKind, cancellationToken).ConfigureAwait(false));
 	}
 }

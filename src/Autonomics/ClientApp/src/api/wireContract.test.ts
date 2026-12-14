@@ -62,6 +62,7 @@ import {
 	type ThrottleVerdict,
 	type Vo2PhaseKind,
 	type WorkoutType,
+	type BodyLastDto,
 	type BodyMeasurementDto,
 	type DailyWellnessDto,
 	type Vo2PhaseDto,
@@ -626,6 +627,11 @@ const activitiesResponse: Descriptor<ActivitiesResponse> = {
 	activities: "ActivityDto[]",
 };
 
+const bodyLastDto: Descriptor<BodyLastDto> = {
+	kind: "FitIndexKind",
+	date: "string | null",
+};
+
 const bodyMeasurementDto: Descriptor<BodyMeasurementDto> = {
 	kind: "FitIndexKind",
 	measuredLocal: "string",
@@ -752,6 +758,7 @@ const wellnessResponse: Descriptor<WellnessResponse> = {
 };
 
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
+	BodyLastDto: bodyLastDto,
 	BodyMeasurementDto: bodyMeasurementDto,
 	DailyWellnessDto: dailyWellnessDto,
 	FitIndexUploadResponse: fitIndexUploadResponse,
