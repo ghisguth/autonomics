@@ -4756,7 +4756,7 @@ tasks:
   title: A database error answers 500 instead of 503, and a failed write right after a Garmin login loses the new tokens
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-015; verified by the architect
     against the code. Controllers answer 503 only when the store is null at startup; a Postgres restart while running
@@ -4767,6 +4767,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-13T16:49-08:00
   brief: docs/features/briefs/M6.24.md
+  doneAt: 2026-12-13T18:02-08:00
+  report: docs/features/reports/M6.24.md
+  commits: [b2939dbc, 4c9b1957, 0023a603, b561c52e]
+  falsifierGoSha: b561c52e
 - id: M6.25
   milestone: M6
   title: Local deploys leave MockGarmin connected, so local CronJobs keep writing mock days into the real local data
