@@ -1117,7 +1117,7 @@ tasks:
   title: Context annotations on charts (illness, travel, fasts, overrides)
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'F-401. [2026-12-12 note] Project review 2026-12-12 I-006.1: 1-tap day tags (illness, travel, alcohol, injury,
     race) with an option to leave tagged days out of the 60-day Throttle baseline, so a five-day flu does not lower the
@@ -1125,7 +1125,8 @@ tasks:
     M6.28, which settles which days the 60-day Throttle baseline uses; M4.1''s option to leave tagged days out of the
     baseline builds on that rule. [2026-12-14 depends] added -; removed M6.28 [2026-12-14 note] Architect 2026-12-14:
     M6.28 dependency dropped; the baseline exclusion is a follow-up row (brief decision 5), so M4.1 touches no Throttle
-    code.'
+    code. [2026-12-14 blocked] Needs the user''s answers to the brief''s six Decisions for the user (scope, tag set, days
+    or ranges, write shape, baseline exclusion, control placement).'
   batch: B013
 - id: M4.2
   milestone: M4
