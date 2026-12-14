@@ -672,6 +672,30 @@ ROUND_GO = """# M1.1 — falsifier
 **Class:** -
 **TASK:** GO
 **Experiment:** I reverted the fix hunk again; I expected the new test to fail; it failed with 401 != 202.
+
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | reverted the fix hunk | fix: Handler.cs:40 | caught: the new test failed, 401 != 202 |
+| E2 | a cancelled request whose write throws | bug class: the other catch path | caught: tokens kept |
+
+### Findings
+none
+"""
+
+
+GO_TABLE = """## Round 1 — abc1234 (first pass)
+**CODE:** n/a (T1)
+**TASK:** GO
+**Experiment:** I removed the guard; I expected a red test; the test went red.
+
+### Findings
+none
+
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | removed the guard | Done-when 1 | caught: red |
 """
 
 
@@ -856,6 +880,51 @@ class FalsifierTest(RepoCase):
         self.assertEqual(check.verdict_problems(text, "T1", ["M1.2"]), [])
         self.assertEqual(len(check.verdict_problems(text.replace("**Experiment:**", "Notes:"), "T1", ["M1.2"])), 1)
         self.assertEqual(check.verdict_problems("", "T1", ["M1.2"]), ["falsifier.md has no '## Round <n>' section"])
+
+    def rules(self, text, kind="feature", started="2026-12-15T10:00-08:00"):
+        """verdict_problems for a T1 task of this kind started at this time (None: not started yet)."""
+        row = {"id": "M1.2", "kind": kind, "tier": "T1"}
+        if started:
+            row["startedAt"] = started
+        return check.verdict_problems(text, "T1", ["M1.2"], [row])
+
+    def test_an_escaped_experiment_on_the_claim_is_a_no_go(self):
+        # B011: M6.12's mutation D survived 38/38, M6.24's cancelled branch lost the tokens, M6.21's gate was blind;
+        # each round said GO.
+        self.assertEqual(self.rules(GO_TABLE), [])
+        for target in ("Done-when 3: the range clause", "fix: Handler.cs:40", "bug class: the cancelled branch",
+                       "gate: make visual"):
+            problems = self.rules(GO_TABLE.replace("| Done-when 1 | caught: red |", "| %s | escaped: 38/38 green |"
+                                                   % target))
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("E1 escaped", problems[0])
+        no_go = GO_TABLE.replace("**TASK:** GO", "**TASK:** NO-GO").replace("| caught: red |", "| escaped: green |")
+        self.assertEqual(self.rules(no_go), ["round 1: TASK is NO-GO"])
+
+    def test_an_escaped_experiment_outside_the_change_leaves_the_verdict(self):
+        text = GO_TABLE + "| E3 | old parser, empty file | outside: Parser.cs:12, pre-existing | escaped: crash |\n"
+        self.assertEqual(self.rules(text), [])
+
+    def test_the_table_cells_and_findings(self):
+        self.assertIn("no '### Experiments' table", self.rules(GO_TABLE.split("### Experiments")[0])[0])
+        self.assertIn("no `| E<n> |` row", self.rules(GO_TABLE.split("| E1")[0])[0])
+        self.assertIn("E1's target", self.rules(GO_TABLE.replace("| Done-when 1 |", "| the guard |"))[0])
+        self.assertIn("E1's result", self.rules(GO_TABLE.replace("| caught: red |", "| red |"))[0])
+        with_finding = GO_TABLE.replace("### Findings\nnone", "### Findings\n1. the range clause has no test")
+        self.assertIn("GO with Findings", self.rules(with_finding)[0])
+
+    def test_a_fix_needs_a_bug_class_experiment(self):
+        problems = self.rules(GO_TABLE, kind="fix")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("bug class", problems[0])
+        text = GO_TABLE + "| E2 | a cancelled request | bug class: the other catch | caught: test red |\n"
+        self.assertEqual(self.rules(text, kind="fix"), [])
+
+    def test_tasks_started_before_the_rule_keep_the_old_checks(self):
+        old = "## Round 1 — x\n**TASK:** GO\n**Experiment:** I broke it.\n### Findings\n1. a gap, not verdict-changing\n"
+        self.assertEqual(self.rules(old, started="2026-12-13T11:17-08:00"), [])
+        self.assertIn("no '### Experiments' table", self.rules(old)[0])
+        self.assertIn("no '### Experiments' table", self.rules(old, started=None)[0])
 
     def test_group_needs_a_task_verdict_per_item(self):
         text = "## Round 1 — x\n**TASK (M1.2):** GO\n**TASK (M1.3):** NO-GO\n**Experiment:** I broke it on purpose.\n"
@@ -1135,7 +1204,7 @@ class WorkflowRootTest(RepoCase):
         self.assertEqual(check.check_report(self.wt, ["M1.1"]), [])
 
     def test_verdict_and_stamp_in_a_lane_lint_mains_copy(self):
-        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO + "a split `code\nspan` here\n")
+        self.write("docs/features/runs/M1.1/falsifier.md", ROUND_GO + "### Observations\na split `code\nspan` here\n")
         self.assertFalse(os.path.exists(os.path.join(self.wt, "docs/features/runs/M1.1/falsifier.md")))
         self.assertIn("odd number of backticks", check.check_verdict(self.wt, ["M1.1"])[0][4])
         self.assertEqual(set(names(check.check_stamp(self.wt, ["M1.1"]))), {"stamp"})

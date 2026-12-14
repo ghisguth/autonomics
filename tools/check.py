@@ -127,6 +127,13 @@ EXPERIMENT = re.compile(r"^\*\*Experiment:\*\*\s*\S", re.MULTILINE)
 EXPERIMENT_PARAGRAPH = re.compile(r"^\*\*Experiment:\*\*(.*?)(?=^\s*$|^#|^\*\*[^*\n]+:\*\*|\Z)",
                                   re.MULTILINE | re.DOTALL)
 REPORT_EXPERIMENT = re.compile(r"^>\s*\*\*Experiment:\*\*(.*)$")
+# The falsifier's `### Experiments` table (DECISIONS.md #61): `| E<n> | what I changed or ran | target | result |`.
+# Rounds of tasks started before EXPERIMENTS_FROM keep the older rules.
+EXPERIMENTS_FROM = "2026-12-14T09:30-08:00"
+EXPERIMENT_ROW = re.compile(r"^\|\s*(E\d+)\s*\|(.*)\|\s*$", re.MULTILINE)
+IN_SCOPE_TARGETS = ("done-when", "fix", "bug class", "gate")
+OUTSIDE_TARGET = "outside"
+RESULTS = ("caught", "escaped", "equivalent")
 REPORT_FIELD = re.compile(r"^>\s*\*\*[^*\n]+:\*\*")
 QUOTES = (re.compile(r"""^\s*>\s*["“]([^"”\n]{20,})["”]""", re.MULTILINE),
           re.compile(r"""\*["“]([^"”\n]{20,})["”]\*"""))
@@ -2724,8 +2731,64 @@ def experiment_findings(path, body, falsifier_text):
     return []
 
 
-def verdict_problems(text, tier, ids):
-    """What the newest falsifier round lacks for a stamp: CODE: GO for T2, TASK: GO (per item for a group)."""
+def subsection(section, title):
+    """The text under `### <title>` in a falsifier round, up to the next heading; None when it is missing."""
+    m = re.search(r"^### %s[ \t]*$" % re.escape(title), section, re.MULTILINE)
+    if not m:
+        return None
+    end = re.search(r"^#{2,3} ", section[m.end():], re.MULTILINE)
+    return section[m.end():m.end() + end.start() if end else len(section)]
+
+
+def under_experiments_rule(rows):
+    """True when the unit's tasks started at or after EXPERIMENTS_FROM (a row with no startedAt has not started yet:
+    it will start under the rule)."""
+    cutoff = datetime.datetime.fromisoformat(EXPERIMENTS_FROM)
+    for row in rows:
+        started = row.get("startedAt")
+        if started and datetime.datetime.fromisoformat(str(started)) < cutoff:
+            return False
+    return bool(rows)
+
+
+def experiments_problems(number, section, rows):
+    """The newest round's `### Experiments` table: rows `| E<n> | change | target | result |` with a known target and
+    result; an escaped in-scope experiment, or a finding, under a round with no NO-GO; a fix with no bug-class row."""
+    table = subsection(section, "Experiments")
+    if table is None:
+        return ["round %d has no '### Experiments' table (| E<n> | what I changed or ran | target | result |)" % number]
+    entries = [(m.group(1), [c.strip() for c in m.group(2).split("|")]) for m in EXPERIMENT_ROW.finditer(table)]
+    if not entries:
+        return ["round %d: the Experiments table has no `| E<n> |` row" % number]
+    no_go = any(value == "NO-GO" for _, _, value in VERDICT.findall(section))
+    problems = []
+    for name, cells in entries:
+        target, result = (cells[-2], cells[-1]) if len(cells) >= 3 else ("", "")
+        target_l, result_l = target.lower().strip("`*"), result.lower().strip("`*")
+        scope = next((t for t in IN_SCOPE_TARGETS + (OUTSIDE_TARGET,) if target_l.startswith(t)), None)
+        outcome = next((r for r in RESULTS if result_l.startswith(r)), None)
+        if scope is None:
+            problems.append("round %d: %s's target starts with none of %s" % (
+                number, name, ", ".join(IN_SCOPE_TARGETS + (OUTSIDE_TARGET,))))
+        if outcome is None:
+            problems.append("round %d: %s's result starts with none of %s" % (number, name, ", ".join(RESULTS)))
+        if outcome == "escaped" and scope in IN_SCOPE_TARGETS and not no_go:
+            problems.append("round %d: %s escaped on its %s and the round says GO: an escaped experiment on the "
+                            "task's own claim is a NO-GO (class tests or work)" % (number, name, scope))
+    findings = subsection(section, "Findings")
+    if not no_go and findings is not None and findings.strip().lower().rstrip(".") not in ("", "none"):
+        problems.append("round %d says GO with Findings: a finding is a NO-GO; style goes under Observations, a "
+                        "defect in older code under Outside the change" % number)
+    if any(r.get("kind") == "fix" for r in rows) and not any(
+            cells[-2].lower().strip("`*").startswith("bug class") for _, cells in entries if len(cells) >= 3):
+        problems.append("round %d: a fix needs a `bug class` experiment (the other paths into the defect it fixes)"
+                        % number)
+    return problems
+
+
+def verdict_problems(text, tier, ids, rows=()):
+    """What the newest falsifier round lacks for a stamp: CODE: GO for T2, TASK: GO (per item for a group), and for
+    tasks started under the rule, a clean Experiments table."""
     number, section = newest_round(text)
     if not number:
         return ["falsifier.md has no '## Round <n>' section"]
@@ -2743,6 +2806,8 @@ def verdict_problems(text, tier, ids):
         problems += ["round %d has no '**TASK (%s):**' line" % (number, i) for i in ids if i not in named]
     if not EXPERIMENT.search(section):
         problems.append("round %d has no '**Experiment:**' line" % number)
+    if under_experiments_rule(rows):
+        problems += experiments_problems(number, section, rows)
     return problems
 
 
@@ -2752,7 +2817,8 @@ def check_verdict(repo, ids, name="verdict"):
     path = os.path.join(run_dir(ids), "falsifier.md")
     lines = read_text(os.path.join(workflow_root(repo), path)).splitlines()
     numbers = range(1, len(lines) + 1)
-    found = [fail(name, path, 0, p) for p in verdict_problems("\n".join(lines), group_tier(task_rows(repo, ids)), ids)]
+    rows = task_rows(repo, ids)
+    found = [fail(name, path, 0, p) for p in verdict_problems("\n".join(lines), group_tier(rows), ids, rows)]
     found += [fail(name, f[2], f[3], f[4]) for f in markdown_findings(path, lines, numbers)
               + content_findings(path, lines, numbers, redact_rules(repo)) if f[1] == "FAIL"]
     return found
@@ -2806,9 +2872,9 @@ def falsifier_findings(repo, ids):
             found.append(info("report", "the falsifier stamp %s carries over %d code file(s) changed outside the Scope "
                                         "of %s: %s" % (stamp[:8], len(carried), ",".join(ids), ", ".join(carried[:5]))))
     path = os.path.join(run_dir(ids), "falsifier.md")
-    tier = group_tier(task_rows(repo, ids))
+    rows = task_rows(repo, ids)
     text = read_text(os.path.join(workflow_root(repo), path))
-    found += [fail("report", path, 0, p) for p in verdict_problems(text, tier, ids)]
+    found += [fail("report", path, 0, p) for p in verdict_problems(text, group_tier(rows), ids, rows)]
     return found
 
 

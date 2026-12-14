@@ -35,8 +35,12 @@ REGISTRY = {
          "depends_on": []},
     ],
 }
+EXPERIMENTS = ("\n### Experiments\n| # | change | target | result |\n| :-- | :-- | :-- | :-- |\n"
+               "| E1 | undid the mapping | Done-when 1 | caught: SchemaTest red |\n"
+               "| E2 | the cancelled path | bug class: the other catch | caught: its test red |\n")
 GO_T2 = ("# M0.2 — falsifier\n\n## Round 1 — abc (first pass)\n**CODE:** GO\n**Class:** -\n**TASK:** GO\n"
-         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n")
+         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n"
+         + EXPERIMENTS)
 QUOTE = "I deleted the new column mapping; I expected the schema test to fail; it failed."
 
 
@@ -277,7 +281,8 @@ GOLDEN = {
     ],
 }
 FALSIFIER = ("# M0.1 — falsifier\n\n## Round 1 — abc (first pass)\n**CODE:** NO-GO\n**TASK:** NO-GO\n\n"
-             "## Round 2 — def (re-check)\n**CODE:** GO\n**TASK:** GO\n**Experiment:** undid the mapping.\n")
+             "## Round 2 — def (re-check)\n**CODE:** GO\n**TASK:** GO\n**Experiment:** undid the mapping.\n"
+             + EXPERIMENTS)
 
 
 class GoldenCase(ArgCase):
@@ -1572,7 +1577,8 @@ class LaneTest(ArgCase):
 
 
 GO_T1 = ("# falsifier\n\n## Round 1 — abc (first pass)\n**TASK:** GO\n"
-         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n")
+         "**Experiment:** I deleted the new column mapping; I expected the schema test to fail; it failed.\n"
+         + EXPERIMENTS)
 
 
 class LanesCase(ArgCase):
