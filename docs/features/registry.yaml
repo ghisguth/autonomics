@@ -4853,13 +4853,13 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: [M2.11]
+  depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-014.1; verified by the
     architect against the code. GarminConnectSession.cs:219-221 returns Unexpected when the summary is not a JSON object,
     while docs/architecture/GARMIN.md:190-192 says [] is returned as it is with no dateRange request (counted empty, not
     failed); the dateRange call at :224 goes out with no RequestDelay. Do: follow the doc for a non-object summary and
     pace the second call; tests. Sync code: deploy only after M2.11 closes. [2026-12-12 depends] added M2.11; removed
-    -'
+    - [2026-12-14 depends] added -; removed M2.11'
 - id: M6.27
   milestone: M6
   title: 'Sync: a catch-up day counts as covered when one endpoint answered, so endpoints that failed on older days are
