@@ -171,7 +171,7 @@ batches:
   milestone: M2
   status: open
   base: 8d51b912cd2f4b3c2f5907c22d393c7acb1d767d
-  tasks: [M4.39, M4.41]
+  tasks: [M4.39, M4.41, M3.43]
   openedAt: 2026-12-14T11:04-08:00
 tasks:
 - id: M0.1
@@ -5608,3 +5608,17 @@ tasks:
   report: docs/features/reports/M6.45.md
   commits: [ebfa8d6f, 16171bc4, 54d0f6b0, 9170b1c5]
   falsifierGoSha: 9170b1c5
+- id: M3.43
+  milestone: M3
+  title: 'Workflow README: guard sentence names cp/mv/rm (decision 63); add row lists --fixes and --user-word (decision
+    60)'
+  tier: T0
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'External review 2026-12-14, checked by the architect: docs/features/README.md:93-95 says the OMP falsifier guard
+    judges edits, bash, redirection and tee (decisions 45 and 56) but decision 63 added cp, mv, rm and the rest; README.md:118
+    lists add''s flags without --fixes <ID|none> and --user-word, which decision 60 made part of filing a fix. Prose only.
+    The process work this follows (M3.40, M3.41) was cancelled with pointers, hence --fixes none.'
+  fixes: none
+  batch: B012
