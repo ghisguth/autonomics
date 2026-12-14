@@ -3866,7 +3866,10 @@ tasks:
   kind: feature
   status: ready
   depends_on: []
-  notes: '[2026-12-11 depends] added M2.11; removed - [2026-12-14 depends] added -; removed M2.11'
+  notes: '[2026-12-11 depends] added M2.11; removed - [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect
+    2026-12-14 (user: pull every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may
+    land on main now; no production deploy that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so
+    the observed week keeps its sync code.'
 - id: M2.27
   milestone: M2
   title: 'Sync details show when the next scheduled run is due: one source for the CronJob times, locked by a test to
