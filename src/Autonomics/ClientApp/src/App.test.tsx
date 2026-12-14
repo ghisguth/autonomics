@@ -38,7 +38,7 @@ describe("App", () => {
 				"/autonomics/api/auth/garmin/status": { status: "connected", updatedAt: "2026-12-08T11:00:00Z", lastError: null },
 				"/autonomics/api/throttle": greenDay,
 				"/autonomics/api/summary": summary,
-				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks },
+				"/autonomics/api/weekly": { from: summary.from, to: summary.to, weeks, digestWeekStart: null, digest: [] },
 				"/autonomics/api/runs/comparisons": comparisons,
 				"/autonomics/api/strength": strength,
 				"/autonomics/api/wellness": wellnessResponse([]),

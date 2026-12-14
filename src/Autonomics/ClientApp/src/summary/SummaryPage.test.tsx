@@ -5,6 +5,7 @@ import { SummaryPage } from "./SummaryPage";
 import { summary, weeks } from "./testFixtures";
 
 const url = "/summary?from=2026-08-14&to=2026-11-18";
+const digestObservation = { topic: "hrv", text: "HRV averaged 60.0 ms, 20% above the previous 4 weeks (50.0 ms)", value: 60, baseline: 50 } as const;
 
 describe("SummaryPage", () => {
 	beforeEach(() => {
@@ -15,7 +16,9 @@ describe("SummaryPage", () => {
 				return new Response(JSON.stringify(summary));
 			}
 
-			return requested === "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18" ? new Response(JSON.stringify({ from: "2026-08-14", to: "2026-11-18", weeks })) : new Response("", { status: 404 });
+			return requested === "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18"
+				? new Response(JSON.stringify({ from: "2026-08-14", to: "2026-11-18", weeks, digestWeekStart: "2026-11-09", digest: [digestObservation] }))
+				: new Response("", { status: 404 });
 		});
 	});
 	afterEach(() => vi.restoreAllMocks());
@@ -34,6 +37,26 @@ describe("SummaryPage", () => {
 				.mock.calls.map((call) => String(call[0]))
 				.sort(),
 		).toEqual(["/autonomics/api/summary?from=2026-08-14&to=2026-11-18", "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18"]);
+	});
+
+	it("shows the digest above the cards", async () => {
+		renderWithProviders(<SummaryPage />, url);
+
+		const region = await screen.findByRole("region", { name: "Weekly digest" });
+		const card = await screen.findByRole("group", { name: "Avg HRV" });
+		expect(region.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+		expect(region).toHaveTextContent("HRV averaged 60.0 ms, 20% above the previous 4 weeks (50.0 ms)");
+	});
+
+	// passes-at-base: an empty digest renders nothing
+	it("shows no digest when the week is quiet", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) =>
+			String(input).includes("/api/weekly") ? new Response(JSON.stringify({ from: "2026-08-14", to: "2026-11-18", weeks, digestWeekStart: "2026-11-09", digest: [] })) : new Response(JSON.stringify(summary)),
+		);
+		renderWithProviders(<SummaryPage />, url);
+
+		expect(await screen.findByRole("group", { name: "Weekly review" })).toBeInTheDocument();
+		expect(screen.queryByRole("region", { name: "Weekly digest" })).toBeNull();
 	});
 
 	it("says why the summary is unavailable", async () => {

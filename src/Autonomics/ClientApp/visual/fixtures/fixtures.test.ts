@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ThrottleDayDto, WeeklyRollupDto } from "../../src/api/types";
+import type { ThrottleDayDto, WeeklyResponse, WeeklyRollupDto } from "../../src/api/types";
 import wireContract from "../../src/api/wireContract.json";
 import { addDays } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
@@ -163,6 +163,14 @@ describe("visual fixtures", () => {
 			expect(week.wellness.vigorousMinutes, `${week.from} vigorousMinutes`).toBe(total((day) => day.vigorousMinutes));
 			expect(week.wellness.sleepS, `${week.from} sleepS`).toBe(total((day) => day.sleepS));
 		}
+	});
+
+	it("serves a weekly digest for the last full week, none in the empty scenario", () => {
+		// Wire type: the fixture answers WeeklyResponse; the wire-shape test above locks its keys.
+		const normal = ask(`weekly?${rangeQuery}`).body as WeeklyResponse;
+		expect(normal.digestWeekStart).toBe("2026-11-09");
+		expect(normal.digest.map((entry) => entry.topic)).toEqual(["hrv", "restingHr", "longRun", "weight"]);
+		expect((ask(`weekly?${rangeQuery}`, "empty").body as WeeklyResponse).digest).toEqual([]);
 	});
 
 	it("leaves a weigh-in gap of five weeks and has gap days in the wellness rows", () => {

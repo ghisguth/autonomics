@@ -1,4 +1,4 @@
-import type { SummaryResponse, WeeklyBodyDto, WeeklyResponse, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../../src/api/types";
+import type { DigestObservationDto, SummaryResponse, WeeklyBodyDto, WeeklyResponse, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../../src/api/types";
 import { addDays } from "../../src/dateRange/range";
 import { bodyReadings, noWeeklyBody } from "./body";
 import { mondayOf, rangeDays, weekdayOf } from "./calendar";
@@ -142,13 +142,27 @@ function weekOf(weekStart: string, empty: boolean): WeeklyRollupDto {
 	};
 }
 
+/** Template-shaped sentences, illustrative, not computed from the fixture weeks; load is absent (suppressed when hrv fires). */
+const fixtureDigest: DigestObservationDto[] = [
+	{ topic: "hrv", value: 60, baseline: 50, text: "HRV averaged 60.0 ms, 20% above the previous 4 weeks (50.0 ms), while total load was 100% higher (200.0 vs 100.0)" },
+	{ topic: "restingHr", value: 52, baseline: 50, text: "Resting HR averaged 52.0 bpm, 2.0 bpm above the previous 4 weeks (50.0 bpm)" },
+	{ topic: "longRun", value: 1.047, baseline: 0.954, text: "Long Z2 run at 7:35/km and 126 bpm, against 7:53/km and 133 bpm over the 2 long runs of the previous 4 weeks: 10% more distance per heartbeat" },
+	{ topic: "weight", value: 80.1, baseline: 79.05, text: "Weight averaged 80.10 kg over the last 4 weeks, 1.05 kg above the 4 weeks before (79.05 kg), 0.26 kg/week; fat-free mass +0.42 kg" },
+];
+
 function buildWeekly(empty: boolean): WeeklyResponse {
 	const weeks: WeeklyRollupDto[] = [];
 	for (let weekStart = mondayOf(defaultRange.from); weekStart <= defaultRange.to; weekStart = addDays(weekStart, 7)) {
 		weeks.push(weekOf(weekStart, empty));
 	}
 
-	return { from: defaultRange.from, to: defaultRange.to, weeks, digestWeekStart: null, digest: [] };
+	return {
+		from: defaultRange.from,
+		to: defaultRange.to,
+		weeks,
+		digestWeekStart: weeks.filter((week) => week.days === 7).at(-1)?.weekStart ?? null,
+		digest: empty ? [] : fixtureDigest,
+	};
 }
 
 /** `GET /api/weekly` over the default range: Monday-to-Sunday weeks, the first and the last clipped. */

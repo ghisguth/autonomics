@@ -3,6 +3,7 @@ import { describeError } from "../api/client";
 import { summaryQuery, weeklyQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
 import { SummaryCardsView } from "./SummaryCardsView";
+import { WeeklyDigest } from "./WeeklyDigest";
 import { WeeklyReviewStrip } from "./WeeklyReviewStrip";
 import { WeeklyRollupsView } from "./WeeklyRollupsView";
 
@@ -24,6 +25,7 @@ export function SummaryPage() {
 				<p className="text-muted text-sm">Loading the summary…</p>
 			) : (
 				<>
+					<WeeklyDigest weekStart={weekly.data.digestWeekStart} digest={weekly.data.digest} />
 					<SummaryCardsView summary={summary.data} />
 					<WeeklyReviewStrip weeks={weekly.data.weeks} />
 					<h2 className="text-lg font-semibold">Weekly rollups</h2>
