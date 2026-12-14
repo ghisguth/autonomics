@@ -4907,7 +4907,10 @@ tasks:
     from Garmin, or a temporary zone override in Settings. Backlog until travel matters. [2026-12-14 depends] added M2.11;
     removed - [2026-12-14 note] Architect 2026-12-14: depends on M2.11 because every fix option changes the sync window,
     which must stay as deployed until M2.11''s day 9. The brief may be written now; the user picks the option from its
-    Decisions section. [2026-12-14 depends] added -; removed M2.11'
+    Decisions section. [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect 2026-12-14 (user: pull
+    every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may land on main now; no
+    production deploy that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps
+    its sync code.'
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
