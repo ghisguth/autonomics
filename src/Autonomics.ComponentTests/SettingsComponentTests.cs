@@ -613,6 +613,79 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task DeleteHrZonesShouldRemoveTheProfileAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var created = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await client.DeleteAsync(new Uri(HrZonesPath + "/2017-01-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		created.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+		response.Content.Headers.ContentType.ShouldBeNull();
+		(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(string.Empty);
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		(await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken))!.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task DeleteHrZonesForAnUnknownDateShouldBeNotFoundAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var first = await SendPostAsync(client, HrZonesPath, Profile("2017-01-01", "percentMax", 190, 50));
+
+		// Act
+		using var response = await client.DeleteAsync(new Uri(HrZonesPath + "/2018-01-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		first.StatusCode.ShouldBe(HttpStatusCode.Created);
+		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		(await ReadAsync(response))["title"]!.GetValue<string>().ShouldContain("2018-01-01");
+		using var get = await client.GetAsync(new Uri(HrZonesPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var list = await get.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+		list!.Single()!["validFrom"]!.GetValue<string>().ShouldBe("2017-01-01");
+	}
+
+	[Fact]
+	public async Task DeleteHrZonesWithBadDateShouldBeBadRequestAsync()
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.DeleteAsync(new Uri(HrZonesPath + "/not-a-date", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		(await ReadAsync(response))["errors"]!.AsObject().ContainsKey("validFrom").ShouldBeTrue();
+	}
+
+	[Fact]
+	public async Task DeleteHrZonesWithoutDatabaseShouldBeUnavailableAsync()
+	{
+		// Arrange
+		await using var factory = AutonomicsWebApplicationFactory.WithoutDatabase();
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.DeleteAsync(new Uri(HrZonesPath + "/2017-01-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	[Fact]
 	public async Task PostHrZonesShouldAcceptTheTopFloorEqualToTheMaximumAsync()
 	{
 		// Arrange

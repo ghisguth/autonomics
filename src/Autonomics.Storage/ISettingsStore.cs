@@ -38,4 +38,13 @@ public interface ISettingsStore
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The stored profile, or <see langword="null"/> when no profile has that <c>ValidFrom</c>.</returns>
 	Task<HrZoneProfileDto?> ReplaceHrZoneProfileAsync(DateOnly validFrom, HrZoneProfileDto profile, CancellationToken cancellationToken);
+
+	/// <summary>
+	/// Deletes the profile with the given <c>ValidFrom</c>, nulling the <c>ZoneProfileId</c> of the activities that referenced it in the same
+	/// transaction, so the activities survive and a reprocess re-resolves their zones from the remaining profiles.
+	/// </summary>
+	/// <param name="validFrom">The <c>ValidFrom</c> of the profile to delete.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>Whether a profile with that <c>ValidFrom</c> existed.</returns>
+	Task<bool> DeleteHrZoneProfileAsync(DateOnly validFrom, CancellationToken cancellationToken);
 }

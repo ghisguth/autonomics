@@ -116,6 +116,29 @@ public sealed class SettingsStore : ISettingsStore
 		return ToDto(entity);
 	}
 
+	/// <inheritdoc />
+	public async Task<bool> DeleteHrZoneProfileAsync(DateOnly validFrom, CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+		// The same lock ReprocessService takes for the activities scope, so a delete and a reprocess serialize and a delete never races a projection
+		// mid-read of the profile table; the lock comes first and the rows are read only after it.
+		await context.Database.ExecuteSqlRawAsync("LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
+		var entity = await context.HrZoneProfiles.SingleOrDefaultAsync(e => e.ValidFrom == validFrom, cancellationToken).ConfigureAwait(false);
+		if (entity is null)
+		{
+			return false;
+		}
+
+		// The foreign key from activities has no ON DELETE, so the referencing rows are released in the same transaction before the profile row goes.
+		await context.Activities.Where(e => e.ZoneProfileId == entity.Id).ExecuteUpdateAsync(s => s.SetProperty(e => e.ZoneProfileId, (long?)null), cancellationToken).ConfigureAwait(false);
+		context.HrZoneProfiles.Remove(entity);
+		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+		await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+		return true;
+	}
+
 	private static void Apply(HrZoneProfileEntity entity, HrZoneProfileDto profile)
 	{
 		entity.MaxHrBpm = profile.MaxHrBpm;

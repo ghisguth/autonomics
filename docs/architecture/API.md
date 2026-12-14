@@ -130,6 +130,7 @@ no detail), never an unhandled `500`.
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
+| DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
 
 ### Throttle contract (exists)
 - `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in the configured zone
@@ -197,16 +198,24 @@ no detail), never an unhandled `500`.
   with that `validFrom` in place (an `UPDATE`, so its `id` and the activities pointing at it are kept). `200` with the
   stored profile; `404` when no profile has that date; `400` when the route date is not an ISO date, or the body's
   `validFrom` differs from the route's (a profile is replaced under its own date, never moved); `503` without a
-  database. Profiles are never deleted.
+  database. A profile is deleted with `DELETE /api/settings/hr-zones/{validFrom}` below.
+- `DELETE /api/settings/hr-zones/{validFrom}` (`yyyy-MM-dd`) deletes the profile with that date; the activities that
+  pointed at it survive with `zone_profile_id` null (the delete and the nulling are one locked transaction). `204`
+  with no body; `400` when the route date is not an ISO date (the same `validFrom` field error as the `PUT` route);
+  `404` with a problem naming the date when no profile has it; `503` without a database. The delete reprocesses the
+  dates the profile covered inside the same request — `from = validFrom` of the deleted profile to `to` = the
+  `validFrom` of the next newer profile minus one day, or open when there is none — and `POST /api/reprocess` with
+  `scope` `activities` and that range stays the manual way to rebuild them. A date before the next profile then has
+  no zone, or takes an older profile's floors, which is the correct state.
 - Saving reprocesses the activities inside the same request: `PUT /api/settings` reprocesses every activity when the
-  run rules differ from the stored ones (a throttle-only or targets-only save does not), and `POST` or
-  `PUT /api/settings/hr-zones` reprocesses the dates the written profile covers — `from = validFrom` of the written
-  profile to `to` = the `validFrom` of the next newer profile minus one day (after the write), or open when there is
-  none. When the reprocess cannot use a stored upload or FIT file, the answer is `500`
-  (`application/problem+json`, type `urn:autonomics:problem:reprocess-integrity`, title "Settings saved; the
-  reprocess failed." or "Profile saved; the reprocess failed.", detail naming the upload or activity id); the stored
-  write is kept, and `POST /api/reprocess` with `scope` `activities` stays the manual way to rebuild. Every route
-  answers `503` without a database.
+  run rules differ from the stored ones (a throttle-only or targets-only save does not), and `POST`,
+  `PUT /api/settings/hr-zones` and `DELETE /api/settings/hr-zones/{validFrom}` reprocess the dates the written or
+  deleted profile covers — `from = validFrom` of that profile to `to` = the `validFrom` of the next newer profile
+  minus one day (after the write), or open when there is none. When the reprocess cannot use a stored upload or FIT
+  file, the answer is `500` (`application/problem+json`, type `urn:autonomics:problem:reprocess-integrity`, title
+  "Settings saved; the reprocess failed.", "Profile saved; the reprocess failed." or "Profile deleted; the reprocess
+  failed.", detail naming the upload or activity id); the stored write is kept, and `POST /api/reprocess` with
+  `scope` `activities` stays the manual way to rebuild. Every route answers `503` without a database.
 
 ### Summary and weekly contract (exists)
 - Both routes take `from` and `to`, required ISO dates (`yyyy-MM-dd`), inclusive local days. A missing or unparseable

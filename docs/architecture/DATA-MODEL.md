@@ -177,7 +177,9 @@ on read (`{}` is all defaults), and `PUT` stores every section in full: a saved 
 ### `hr_zone_profiles` — exists
 Versioned; no profile is seeded, the first one is entered with `POST /api/settings/hr-zones`, which takes any date
 no profile has (earlier ones too). A mistyped profile is replaced in place with
-`PUT /api/settings/hr-zones/{valid_from}`. Nothing is deleted.
+`PUT /api/settings/hr-zones/{valid_from}`, or deleted with `DELETE /api/settings/hr-zones/{valid_from}` (a mistyped
+`valid_from` is the reason to delete); the delete keeps the activities that pointed at the profile, with
+`zone_profile_id` null, and reprocesses the dates the profile covered inside the request.
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `bigserial` | PK |
@@ -191,8 +193,12 @@ A CHECK constraint keeps `resting_hr_bpm < max_hr_bpm` and `0 < z1_floor < … <
 the profile with the greatest `valid_from` on or before its date; before the first one there is no zone. Zone n is
 `[zn_floor, zn+1_floor)`, zone 5 is open-ended and a heart rate below `z1_floor` is in no zone.
 `activities.zone_profile_id` references `id` with no `ON DELETE`, so a replace is an `UPDATE` that keeps the id (ids
-follow the order of entry, not the dates). A correction is an insert or a replace, then `POST /api/reprocess`
-(`activities`) over `valid_from` to the day before the next profile's `valid_from`, or open-ended for the newest.
+follow the order of entry, not the dates) and a delete nulls the referencing rows in the same locked transaction —
+the database constraint stays `ON DELETE NO ACTION`, and the app never deletes a row that is still referenced. A date
+before the next profile then has no zone at all (or takes an older profile's floors): that is the correct state after
+a delete, not a bug. A correction is an insert, a replace or a delete; each reprocesses `activities` over
+`valid_from` to the day before the next profile's `valid_from`, or open-ended for the newest, inside the request, and
+`POST /api/reprocess` stays the manual way to rebuild.
 
 Both tables are restored by `make db-seed` from `data/settings/` and written there by `make db-sync` (section 6): the
 database is an emptyDir locally, so a re-initialised cluster gets its zones back without a `POST`.

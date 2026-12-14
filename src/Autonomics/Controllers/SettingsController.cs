@@ -186,6 +186,42 @@ public sealed class SettingsController : ControllerBase
 		return Ok(stored);
 	}
 
+	/// <summary>Deletes the profile with the given <c>validFrom</c>, nulls the activities that pointed at it, and reprocesses the dates the profile covered.</summary>
+	/// <param name="validFrom">The <c>validFrom</c> of the profile to delete, <c>yyyy-MM-dd</c>.</param>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns><c>204</c> when the profile was deleted, <c>400</c> when the route date is not an ISO date, <c>404</c> when no profile has that date, <c>500</c> when the reprocess after the delete cannot use a stored upload (the delete stays), or <c>503</c> without a database.</returns>
+	[HttpDelete("hr-zones/{validFrom}")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+	public async Task<IActionResult> DeleteHrZoneAsync(string validFrom, CancellationToken cancellationToken)
+	{
+		if (_store is null || _reprocess is null)
+		{
+			return NoDatabase();
+		}
+
+		if (!DateOnly.TryParseExact(validFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+		{
+			return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["validFrom"] = ["Must be an ISO date (yyyy-MM-dd)."] }));
+		}
+
+		if (!await _store.DeleteHrZoneProfileAsync(date, cancellationToken).ConfigureAwait(false))
+		{
+			return Problem(title: $"No profile has validFrom {validFrom}.", statusCode: StatusCodes.Status404NotFound);
+		}
+
+		// The deleted profile is gone from the list; the range it covered ends one day before the next newer profile, open when there is none.
+		if (await ReprocessProfileRangeAsync(date, "Profile deleted; the reprocess failed.", cancellationToken).ConfigureAwait(false) is { } failed)
+		{
+			return failed;
+		}
+
+		return NoContent();
+	}
+
 	/// <summary>Whether the two rule lists differ once serialized with the same options; the raw <c>jsonb</c> text is never compared, its key order is not stable.</summary>
 	private static bool RulesDiffer(IReadOnlyList<RunClassificationRule> previous, IReadOnlyList<RunClassificationRule> stored) =>
 		!string.Equals(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(stored), StringComparison.Ordinal);
@@ -222,18 +258,22 @@ public sealed class SettingsController : ControllerBase
 	}
 
 	/// <summary>Reprocesses the dates the written profile covers: from its <c>ValidFrom</c> to the day before the next newer profile's, open when it is the newest (raw data ends today).</summary>
-	private async Task<IActionResult?> ReprocessWrittenProfileAsync(HrZoneProfileDto stored, CancellationToken cancellationToken)
+	private Task<IActionResult?> ReprocessWrittenProfileAsync(HrZoneProfileDto stored, CancellationToken cancellationToken) =>
+ReprocessProfileRangeAsync(stored.ValidFrom, "Profile saved; the reprocess failed.", cancellationToken);
+
+	/// <summary>Reprocesses the range a profile covers: from its <c>validFrom</c> to the day before the next newer profile's, open when there is none (raw data ends today).</summary>
+	private async Task<IActionResult?> ReprocessProfileRangeAsync(DateOnly validFrom, string savedTitle, CancellationToken cancellationToken)
 	{
 		DateOnly? next = null;
 		foreach (var profile in await _store!.GetHrZoneProfilesAsync(cancellationToken).ConfigureAwait(false))
 		{
-			if (profile.ValidFrom > stored.ValidFrom && (next is null || profile.ValidFrom < next.Value))
+			if (profile.ValidFrom > validFrom && (next is null || profile.ValidFrom < next.Value))
 			{
 				next = profile.ValidFrom;
 			}
 		}
 
-		return await ReprocessActivitiesAsync(stored.ValidFrom, next?.AddDays(-1), "Profile saved; the reprocess failed.").ConfigureAwait(false);
+		return await ReprocessActivitiesAsync(validFrom, next?.AddDays(-1), savedTitle).ConfigureAwait(false);
 	}
 
 	private ObjectResult NoDatabase() => Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);

@@ -53,6 +53,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/settings/hr-zones", NeedsDatabase: true, Controller: true),
 		new("POST", "api/settings/hr-zones", NeedsDatabase: true, Controller: true),
 		new("PUT", "api/settings/hr-zones/{validFrom}", NeedsDatabase: true, Controller: true),
+		new("DELETE", "api/settings/hr-zones/{validFrom}", NeedsDatabase: true, Controller: true),
 		new("*", "healthz", NeedsDatabase: false, Controller: false),
 		new("*", "livez", NeedsDatabase: false, Controller: false),
 		new("*", "readyz", NeedsDatabase: false, Controller: false),
@@ -278,7 +279,7 @@ public sealed class EndpointInventoryComponentTests
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var document = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
 		var paths = document!["paths"]!.AsObject();
-		foreach (var (method, pattern) in new[] { ("put", "api/settings"), ("post", "api/settings/hr-zones"), ("put", "api/settings/hr-zones/{validFrom}") })
+		foreach (var (method, pattern) in new[] { ("put", "api/settings"), ("post", "api/settings/hr-zones"), ("put", "api/settings/hr-zones/{validFrom}"), ("delete", "api/settings/hr-zones/{validFrom}") })
 		{
 			var operation = paths["/" + pattern]!.AsObject()[method]!.AsObject();
 			operation["responses"]!.AsObject().ContainsKey("500").ShouldBeTrue($"{method.ToUpperInvariant()} {pattern} does not declare the reprocess-failure 500 in the OpenAPI document.");
@@ -394,7 +395,7 @@ public sealed class EndpointInventoryComponentTests
 				request.Content = method == "PUT" ? Json(SettingsBody) : null;
 				break;
 			case "api/settings/hr-zones" or "api/settings/hr-zones/{validFrom}":
-				request.Content = method == "GET" ? null : Json(ZoneBody);
+				request.Content = method is "GET" or "DELETE" ? null : Json(ZoneBody);
 				break;
 			case "api/fitindex/uploads":
 				request.Content = new StringContent(
