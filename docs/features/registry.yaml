@@ -2254,7 +2254,7 @@ tasks:
   title: 'HR zone profiles: delete a profile (fix a mistyped valid_from), handling the foreign key from activities'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M1.35, M6.13]
   notes: 'Follow-up of M1.35, decided by the user on 2026-12-10: delete was left out of M1.35. Needs the FK from activities
     to hr_zone_profiles handled and a reprocess of the affected range. [2026-12-13 blocked] Two decisions: (1) archive
@@ -2267,6 +2267,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-13T22:57-08:00
   brief: docs/features/briefs/M4.13.md
+  doneAt: 2026-12-13T23:53-08:00
+  report: docs/features/reports/M4.13.md
+  commits: [35b39f3a, 522c7c8b, b703f173]
+  falsifierGoSha: b703f173
 - id: M0.25
   milestone: M0
   title: index.html is served no-cache and hashed assets immutable, so phones never keep a stale build
