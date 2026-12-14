@@ -421,6 +421,64 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		after.ShouldNotBe(before);
 	}
 
+	[Fact]
+	public async Task DeletedProfileShouldNullZoneProfileIdOnReprocessAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		var harness = new FullHarness(main, blobs, factory);
+		using var client = CreateClient(factory);
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await SeedActivityAsync(harness.Main, harness.Factory, RunId);
+		using var projected = await PostAsync(client, """{"scope":"activities"}""");
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		const string zonesSql = "SELECT concat_ws(',', zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = 90000000010";
+		var profileId = await ScalarAsync(main, "SELECT id::text FROM hr_zone_profiles WHERE valid_from = '2000-01-01'");
+		var before = await ScalarAsync(main, zonesSql);
+		before.ShouldStartWith(profileId + ",");
+
+		// Act: the delete releases the foreign key and reprocesses the range inside the request.
+		using var response = await client.DeleteAsync(new Uri("/autonomics/api/settings/hr-zones/2000-01-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: the activity survives with no profile and no zone seconds; the profile row is gone.
+		response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+		(await ScalarAsync(main, zonesSql)).ShouldBe(string.Empty);
+		(await ScalarAsync(main, "SELECT count(*)::text FROM activities WHERE activity_id = 90000000010")).ShouldBe("1");
+		(await ScalarAsync(main, "SELECT count(*)::text FROM hr_zone_profiles")).ShouldBe("0");
+	}
+
+	[Fact]
+	public async Task DeletedProfileShouldFallBackToTheOlderProfileOnReprocessAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		var harness = new FullHarness(main, blobs, factory);
+		using var client = CreateClient(factory);
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await SeedActivityAsync(harness.Main, harness.Factory, RunId);
+		using var olderOnly = await PostAsync(client, """{"scope":"activities"}""");
+		olderOnly.StatusCode.ShouldBe(HttpStatusCode.OK);
+		const string zonesSql = "SELECT concat_ws(',', zone_profile_id, z1_s, z2_s, z3_s, z4_s, z5_s) FROM activities WHERE activity_id = 90000000010";
+		var olderId = await ScalarAsync(main, "SELECT id::text FROM hr_zone_profiles WHERE valid_from = '2000-01-01'");
+		var before = await ScalarAsync(main, zonesSql);
+		before.ShouldStartWith(olderId + ",");
+		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2020-01-01', 150, 40, 75, 90, 105, 120, 135, 'percent_max')");
+		using var newer = await PostAsync(client, """{"scope":"activities"}""");
+		newer.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, zonesSql)).ShouldNotBe(before);
+
+		// Act: deleting the newer profile reprocesses its range, and the older profile takes over.
+		using var response = await client.DeleteAsync(new Uri("/autonomics/api/settings/hr-zones/2020-01-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+		(await ScalarAsync(main, zonesSql)).ShouldBe(before);
+	}
+
 	private static async Task ExecuteAsync(string connection, string sql)
 	{
 		await using var source = NpgsqlDataSource.Create(connection);
