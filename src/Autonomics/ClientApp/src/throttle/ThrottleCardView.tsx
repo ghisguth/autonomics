@@ -132,6 +132,11 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 				<Icon aria-hidden className="size-6 shrink-0" />
 				<h2 className="text-xl font-semibold">Condition {condition.label}</h2>
 				<span className="text-secondary ml-auto text-sm">{formatLocalDay(day.date)}</span>
+				{day.latestOvernightDate !== null && day.latestOvernightDate < day.date && (
+					<p data-testid="overnight-stale" className="text-caution w-full text-sm">
+						Overnight data through {formatLocalDay(day.latestOvernightDate)}
+					</p>
+				)}
 				{directive !== null && <p className="text-primary w-full text-sm">{directive}</p>}
 			</div>
 			<div data-testid="gate-strip" className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:grid-cols-4">

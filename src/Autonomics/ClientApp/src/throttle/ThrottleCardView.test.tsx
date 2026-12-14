@@ -26,6 +26,21 @@ describe("ThrottleCardView", () => {
 		).toEqual(["HRV", "Sleep", "Readiness", "Short sleep"]);
 	});
 
+	it("says when the overnight data is older than the judged day, and stays quiet when it is not", () => {
+		const stale = { ...greenDay, latestOvernightDate: "2026-10-14" };
+
+		const { rerender } = render(<ThrottleCardView day={stale} settings={throttleSettings} />);
+
+		const line = screen.getByTestId("overnight-stale");
+		expect(line).toHaveTextContent("Overnight data through Wed, Oct 14");
+		expect(line).toHaveClass("text-caution");
+		expect(screen.getByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
+		expect(screen.getByText("Directive for a green day, as the API words it.")).toBeInTheDocument();
+
+		rerender(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
+		expect(screen.queryByTestId("overnight-stale")).toBeNull();
+	});
+
 	it("leads each gate with its hero value, then its margin and meta line", () => {
 		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
 
