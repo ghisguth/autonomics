@@ -4861,7 +4861,7 @@ tasks:
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-006.3; verified by the
     architect against the code. For example ''7-day HRV fell 9 ms while load rose 22%'', ''long-run Z2 pace improved 14
@@ -4875,6 +4875,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-13T19:53-08:00
   brief: docs/features/briefs/M4.38.md
+  doneAt: 2026-12-13T21:36-08:00
+  report: docs/features/reports/M4.38.md
+  commits: [bbc7b050, 6c2f88ff, f57d3e06, bf8194eb]
+  falsifierGoSha: bf8194eb
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
