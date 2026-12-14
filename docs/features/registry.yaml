@@ -4899,7 +4899,7 @@ tasks:
   tier: T2
   kind: feature
   status: backlog
-  depends_on: [M2.11]
+  depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-002; verified by the architect
     against the code. Sync window, default throttle day and the SPA''s today all use Calendar:TimeZone; after flying east,
     Garmin stores the morning''s sleep and HRV under a date that is still tomorrow at home, so Sync now and the card miss
@@ -4907,7 +4907,7 @@ tasks:
     from Garmin, or a temporary zone override in Settings. Backlog until travel matters. [2026-12-14 depends] added M2.11;
     removed - [2026-12-14 note] Architect 2026-12-14: depends on M2.11 because every fix option changes the sync window,
     which must stay as deployed until M2.11''s day 9. The brief may be written now; the user picks the option from its
-    Decisions section.'
+    Decisions section. [2026-12-14 depends] added -; removed M2.11'
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
