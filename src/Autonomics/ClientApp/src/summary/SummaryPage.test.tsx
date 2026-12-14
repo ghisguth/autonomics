@@ -25,6 +25,7 @@ describe("SummaryPage", () => {
 
 		expect(screen.getByText(/Loading the summary/)).toBeInTheDocument();
 		expect(await screen.findByRole("group", { name: "Avg HRV" })).toHaveTextContent("48.5 ms");
+		expect(await screen.findByRole("group", { name: "Weekly review" })).toBeInTheDocument();
 		const table = await screen.findByRole("table", { name: "Weekly rollups" });
 		expect(within(table).getAllByRole("row")).toHaveLength(4);
 		expect(
