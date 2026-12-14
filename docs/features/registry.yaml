@@ -4861,7 +4861,7 @@ tasks:
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-006.3; verified by the
     architect against the code. For example ''7-day HRV fell 9 ms while load rose 22%'', ''long-run Z2 pace improved 14
@@ -4873,6 +4873,8 @@ tasks:
     User 2026-12-12: decision B, the digest gets a fifth sentence from the long-Z2 run deltas; the brief needs an amendment
     with its design before the task starts.'
   batch: B011
+  startedAt: 2026-12-13T19:53-08:00
+  brief: docs/features/briefs/M4.38.md
 - id: M5.20
   milestone: M5
   title: 'The k3s route depends on LetUsCook: infra-check and prod-tls-copy name another repository'
