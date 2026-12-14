@@ -177,6 +177,12 @@ batches:
   review: docs/features/batches/B012.review.md
   verdict: CONTINUE
   proposal: []
+- id: B013
+  milestone: M2
+  status: open
+  base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
+  tasks: [M6.28, M4.1, M4.4, M4.2]
+  openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -1111,22 +1117,24 @@ tasks:
   title: Context annotations on charts (illness, travel, fasts, overrides)
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'F-401. [2026-12-12 note] Project review 2026-12-12 I-006.1: 1-tap day tags (illness, travel, alcohol, injury,
     race) with an option to leave tagged days out of the 60-day Throttle baseline, so a five-day flu does not lower the
     HRV floor for two months.'
+  batch: B013
 - id: M4.2
   milestone: M4
   title: FIT telemetry inspector
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'F-402. [2026-12-09 note] Owns 1 Hz FIT stream downsampling (user, 2026-12-09): no M1 task decodes or downsamples
     FIT streams for charts; DATA-MODEL.md keeps 1 Hz series out of Postgres. [2026-12-12 note] Project review 2026-12-12
     I-006.2: an activity detail drawer from Runs and Strength rows: zone minutes against the active profile, training
     effect, matched rule, and for strength the per-set breakdown from the raw sets (top-set progression, not set averages).'
+  batch: B013
 - id: M4.3
   milestone: M4
   title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
@@ -1140,9 +1148,10 @@ tasks:
   title: Goal and cut tracker
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: F-404.
+  batch: B013
 - id: M4.5
   milestone: M4
   title: Export to files or Google Drive
@@ -4866,13 +4875,14 @@ tasks:
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-001; verified by the architect
     against the code. ReadinessThrottle.cs:139,193: the 60-day baseline includes the 7-day HRV and 3-day sleep/readiness
     windows, so a two-to-three-week dip pulls the baseline and the 20th-percentile floor down and the throttle turns green
     while HRV is still well below the earlier normal. ANALYTICS.md:245 calls this a later choice and points to a ''November
     note below'' that is missing. A rule change: backlog until the user decides; fix the dangling reference with it.'
+  batch: B013
 - id: M4.37
   milestone: M4
   title: 'Travel: the calendar day follows the watch''s time zone, so an eastward trip does not lag a day all morning'
