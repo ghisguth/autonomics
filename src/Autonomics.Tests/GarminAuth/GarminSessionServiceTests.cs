@@ -192,6 +192,25 @@ public sealed class GarminSessionServiceTests
 		refresh1.ShouldBe("refresh-1");
 	}
 
+	[Fact]
+	public async Task AStatusReadShouldNotWaitOnAnInFlightRefreshAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddMinutes(1));
+		fixture.Client.RefreshHold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var refresh = fixture.Service.GetAccessAsync(TestContext.Current.CancellationToken);
+		await fixture.Client.RefreshStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+		// Act: the refresh holds the gate across its Garmin call; the status read must answer without queueing behind it.
+		var state = await fixture.Service.GetStateAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+		// Assert
+		state.Status.ShouldBe(GarminAuthStatus.Connected);
+		fixture.Client.RefreshHold.SetResult();
+		(await refresh).ShouldBe(new GarminAccessGranted("access-1"));
+	}
+
 	[Theory]
 	[MemberData(nameof(RefusedLoginResults))]
 	public async Task ALoginWhileConnectedShouldBeRefusedWithoutTouchingTheRowAsync(GarminLoginResult result)

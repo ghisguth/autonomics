@@ -84,16 +84,26 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 
 	public async Task<GarminSessionState> GetStateAsync(CancellationToken cancellationToken)
 	{
+		// Fast path: a plain status read needs no gate, so the status endpoint and the SPA's auth polling never hang behind a refresh's
+		// Garmin call. The read may report a state one step behind a transition in flight; polling accepts that, and the gate still
+		// serialises every write.
+		var row = await _store.ReadAsync(cancellationToken).ConfigureAwait(false);
+		if (_pending is null && !IsStaleMfa(row))
+		{
+			return new GarminSessionState(EffectiveStatus(row), row?.UpdatedAt, row?.LastError);
+		}
+
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
-			// A login whose write failed keeps its tokens here; a status read persists them instead of forcing a second SSO login.
+			// Under the gate the pending set may have appeared meanwhile; re-check, then flush it so a status read persists the tokens
+			// of a login whose write failed instead of forcing a second SSO login.
 			if (_pending is not null)
 			{
 				await TrySavePendingAsync().ConfigureAwait(false);
 			}
 
-			var row = await _store.ReadAsync(cancellationToken).ConfigureAwait(false);
+			row = await _store.ReadAsync(cancellationToken).ConfigureAwait(false);
 			if (IsStaleMfa(row))
 			{
 				row = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
