@@ -5009,11 +5009,13 @@ tasks:
   title: 'Markdown export: a Weekly digest section'
   tier: T1
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.38]
   notes: 'Follow-up named by the M4.38 brief: ExportData.Weekly already carries the digest after M4.38; MarkdownReport.cs
     prints it as a short section (formatting only), omitted when empty.'
   batch: B011
+  startedAt: 2026-12-13T21:37-08:00
+  brief: docs/features/briefs/M4.40.md
 - id: M3.33
   milestone: M3
   title: 'test_check: the commit-id report test fails when the commit-tree sha prefix is all digits (about 1 run in 27)'
