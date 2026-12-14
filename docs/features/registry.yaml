@@ -5455,3 +5455,20 @@ tasks:
     Consequence: the shots'' Sleep tile (0h 56m) and the rollups table (total 6h 37m) disagree semantically in every /summary
     baseline. The fixture is pinned by visual/fixtures/fixtures.test.ts. Do: build the SUM fields as sums, update the
     lock, re-accept the affected summary shots.'
+- id: M6.40
+  milestone: M6
+  title: 'Visual baselines are stale after M6.21: pixelmatch YIQ 0.2 absorbs same-hue lightness shifts, so the gate cannot
+    see the token change it was told to expect'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B011 review; M6.21 report "Visual baselines" + Found-not-fixed, verified: M6.21 (3ae9afa) changed rendered tokens
+    (light brand #2580FF -> #0F67E0, light faint -> #646C7C, dark faint -> #8A92A3) but zero baseline PNGs changed, while
+    registry row M6.21 expected "visual baselines change (list them in the report)". The harness compares at pixelmatch
+    YIQ threshold 0.2 (playwright-core coreBundle.js:8888; visual/support/test.ts passes no per-shot threshold): the settings-light
+    shot differs from its committed baseline in 5527 px and pixelmatch counts 0 (YIQ distance ~0.07), while a planted
+    same-size different-hue control fails with 4952 differing px — the comparison sees colour changes it can see, and
+    is blind to this class. Committed baselines no longer match rendered pixels. Do: regenerate the affected baselines
+    to the current tokens, and decide the harness threshold policy (per-shot threshold or tighter YIQ) with a control
+    test that proves a same-hue lightness shift is caught.'
