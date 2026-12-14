@@ -28,6 +28,9 @@ spec:
           env:
             - name: ASPNETCORE_ENVIRONMENT
               value: "Development"
+            # The local stack shows plausible day-to-day variation instead of the one committed sample (M5.25).
+            - name: MockGarmin__VarySamples
+              value: "true"
             # The mock accepts the e-mail the local app sends, so no address is written into git.
             - name: MockGarmin__Auth__Username
               valueFrom:

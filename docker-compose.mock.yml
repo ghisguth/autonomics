@@ -9,6 +9,9 @@ services:
     build:
       context: .
       dockerfile: tools/Autonomics.MockGarmin/Dockerfile
+    environment:
+      # The demo stack shows plausible day-to-day variation instead of the one committed sample (M5.25).
+      MockGarmin__VarySamples: "true"
     restart: unless-stopped
 
   app:
