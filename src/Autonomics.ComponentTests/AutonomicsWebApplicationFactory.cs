@@ -19,7 +19,8 @@ namespace Autonomics.ComponentTests;
 
 /// <summary>
 /// Boots the real app in-process. Connection strings get dummy values so the real storage registration runs; the EF
-/// provider is swapped for EF in-memory (unless a real main connection string is given), the Npgsql health checks are
+/// provider is swapped for EF in-memory (unless a real main connection string is given or <see
+/// cref="WithUnreachableDatabase"/> keeps the real provider over the unreachable host), the Npgsql health checks are
 /// dropped, and hosted services are removed.
 /// </summary>
 public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
@@ -36,6 +37,7 @@ public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 	private readonly string? _blobConnectionString;
 	private readonly TimeProvider? _timeProvider;
 	private readonly bool _withoutDatabase;
+	private readonly bool _unreachableDatabase;
 
 	/// <summary>Initializes a new instance of the <see cref="AutonomicsWebApplicationFactory"/> class over EF in-memory.</summary>
 	public AutonomicsWebApplicationFactory()
@@ -53,14 +55,19 @@ public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 		_blobConnectionString = blobConnectionString;
 	}
 
-	private AutonomicsWebApplicationFactory(bool withoutDatabase)
+	private AutonomicsWebApplicationFactory(bool withoutDatabase, bool unreachableDatabase)
 	{
 		_withoutDatabase = withoutDatabase;
+		_unreachableDatabase = unreachableDatabase;
 	}
 
 	/// <summary>Creates a factory whose app has no main database registered, as when no connection string is configured.</summary>
 	/// <returns>The factory.</returns>
-	public static AutonomicsWebApplicationFactory WithoutDatabase() => new(withoutDatabase: true);
+	public static AutonomicsWebApplicationFactory WithoutDatabase() => new(withoutDatabase: true, unreachableDatabase: false);
+
+	/// <summary>Creates a factory whose databases keep the real Npgsql provider over the unreachable default host, so a request throws at runtime.</summary>
+	/// <returns>The factory.</returns>
+	public static AutonomicsWebApplicationFactory WithUnreachableDatabase() => new(withoutDatabase: false, unreachableDatabase: true);
 
 	/// <inheritdoc />
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -93,12 +100,12 @@ public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 
 		builder.ConfigureTestServices(services =>
 		{
-			if (_connectionString is null)
+			if (_connectionString is null && !_unreachableDatabase)
 			{
 				ReplaceWithInMemory<AutonomicsDbContext>(services, _databaseName);
 			}
 
-			if (_blobConnectionString is null)
+			if (_blobConnectionString is null && !_unreachableDatabase)
 			{
 				ReplaceWithInMemory<BlobDbContext>(services, _databaseName + "-blobs");
 			}
