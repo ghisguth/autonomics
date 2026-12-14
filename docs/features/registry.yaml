@@ -5428,11 +5428,12 @@ tasks:
   title: 'OMP falsifier guard: cp, mv and rm with a destination outside the scratch worktree are not judged'
   tier: T1
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'External review of decisions 45 and 56, 2026-12-13: tools/falsifier_guard.py judges edit/write, git, sed -i/perl
     -i, redirection and tee, but not cp/mv/rm, so an accidental restore by cp or a cleanup by rm in the main checkout
-    passes. For arg-process: judge their destination (rm: every operand) against the same boundary, with red proofs.'
+    passes. For arg-process: judge their destination (rm: every operand) against the same boundary, with red proofs. [2026-12-14
+    cancelled] settled by arg-process (DECISIONS.md 63): a4fc76b'
 - id: M3.41
   milestone: M3
   title: 'Brief claims go unverified at authoring time: three B011 briefs named non-whitelisted commit areas and M6.39
