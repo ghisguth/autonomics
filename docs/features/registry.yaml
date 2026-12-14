@@ -4877,7 +4877,9 @@ tasks:
     a day counts as covered only when the endpoints the projections need (DailyWellnessProjector.Endpoints) all answered,
     while one permanently broken non-core endpoint still never wedges the cursor; change the doc line and the test. After
     M2.11 closes (no sync rule changes during the live week). [2026-12-12 depends] added M2.11; removed - [2026-12-14
-    depends] added -; removed M2.11'
+    depends] added -; removed M2.11 [2026-12-14 note] Architect 2026-12-14 (user: pull every doable row into B013): the
+    M2.11 dependency is replaced by a deploy rule. The code may land on main now; no production deploy that carries it
+    until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps its sync code.'
 - id: M6.28
   milestone: M6
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
