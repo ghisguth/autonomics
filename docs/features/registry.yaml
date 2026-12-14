@@ -5442,3 +5442,16 @@ tasks:
     at Base — the neighbour test (88942b0) already pinned it; falsifier round 1 NO-GO (runs/M6.39/falsifier.md), block/unblock
     cycle + one work rejection (registry rejections {work: 1}). For arg-process: the architect checks planned commit areas
     against AREAS and runs or cites the covering mutation before filing a coverage-gap brief.'
+- id: M3.42
+  milestone: M3
+  title: 'Visual fixture weekly rollups build the contract SUM fields as MEAN: sleepS (and steps, pre-existing) in visual/fixtures/summary.ts'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B011 review; M6.23 report Found-not-fixed, verified at HEAD: weekOf in src/Autonomics/ClientApp/visual/fixtures/summary.ts:104
+    defines column() = mean, and :137 assigns sleepS through it, while the wire contract is a weekly SUM (src/Autonomics.Analytics/Rollups/WeeklyRollups.cs:81
+    SleepS = Rounding.Sum); steps (:133) has the same shape against WeeklyRollups.cs:78 (pre-existing, not from M6.23).
+    Consequence: the shots'' Sleep tile (0h 56m) and the rollups table (total 6h 37m) disagree semantically in every /summary
+    baseline. The fixture is pinned by visual/fixtures/fixtures.test.ts. Do: build the SUM fields as sums, update the
+    lock, re-accept the affected summary shots.'
