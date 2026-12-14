@@ -308,7 +308,10 @@ login with MFA and the DI-OAuth2 token exchange and refresh (below), and every C
 scrubbed samples under `resources/samples/garmin/` (linked into its build output; `MockGarmin:SamplesPath` overrides). A
 daily route answers the sample for any valid date (a top-level `calendarDate` is set to the requested date, a range
 route uses its start date); a missing or malformed date, or a range that ends before it starts, is `400`. The activity
-list is built from the `*_meta.json` samples, newest `startTimeGMT` first.
+list is built from the `*_meta.json` samples, newest `startTimeGMT` first. With `MockGarmin:VarySamples` (default
+off; the compose mock stack and the local k3s manifest turn it on) the `hrv`, `sleep` and `training_readiness` samples
+vary deterministically by date instead of serving the one committed sample, and synthetic runs and strength sessions
+join the activity list across the last 60 days.
 
 Every Connect route needs `Authorization: Bearer <token>`; anything else is `401`. `/health` and `/mock/**` need no
 token and are never intercepted by a scenario. Failure modes are switched through admin routes (the deployed
