@@ -5498,3 +5498,16 @@ tasks:
     so a cancelled request plus a DbException loses the issued set — the exact bug class M6.24 (4c9b195) fixed for non-cancelled
     writes ("a failed write right after a Garmin login loses the new tokens"). Falsifier smallest fix: drop the when clause
     (or align the token with the save), plus one test for the compound case.'
+- id: M6.43
+  milestone: M6
+  title: 'Garmin session: every status read now waits on the refresh gate, so it blocks behind a token refresh''s Garmin
+    call'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect code review of B011 (M6.24, GarminSessionService.cs:87-106): GetStateAsync takes _gate on every call
+    to flush _pending, but AccessAsync holds the same gate across RefreshAsync''s HTTP call to Garmin (:281-319), so the
+    status endpoint and the SPA''s auth polling hang for the length of a refresh. Before M6.24 the gate was taken only
+    for a stale MFA row. Do: take the gate only when _pending is set or the row is stale MFA (check first, then wait),
+    with a test where a slow refresh holds the gate and a status read still answers.'
