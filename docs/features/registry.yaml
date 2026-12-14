@@ -4881,7 +4881,9 @@ tasks:
     Garmin stores the morning''s sleep and HRV under a date that is still tomorrow at home, so Sync now and the card miss
     them until the home zone catches up. Options in the review: probe today+1 when UTC is past it, read the current zone
     from Garmin, or a temporary zone override in Settings. Backlog until travel matters. [2026-12-14 depends] added M2.11;
-    removed -'
+    removed - [2026-12-14 note] Architect 2026-12-14: depends on M2.11 because every fix option changes the sync window,
+    which must stay as deployed until M2.11''s day 9. The brief may be written now; the user picks the option from its
+    Decisions section.'
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
