@@ -19,6 +19,13 @@ describe("weeklyCharts partial weeks", () => {
 		expect("partial" in full.data[0]).toBe(false);
 	});
 
+	it("plots total load on the Training chart", () => {
+		const [training] = weeklyCharts(weeks);
+		expect(training.series.map((s) => s.key)).toEqual(["totalLoad"]);
+		expect(training.unit).toBe("load");
+		expect(training.data.map((point) => point.values.totalLoad)).toEqual([310.5, 600, 0]);
+	});
+
 	it("notes the faded bars on Training only when a week is partial", () => {
 		const [training, recovery] = weeklyCharts(weeks);
 		expect(training.note).toBe("Faded bars are partial weeks");

@@ -114,12 +114,12 @@ describe("weeklyCharts", () => {
 		const charts = weeklyCharts(weeks);
 
 		expect(charts.map((c) => [c.title, c.unit, c.series.map((s) => s.key)])).toEqual([
-			["Training", "km", ["runDistanceKm"]],
+			["Training", "load", ["totalLoad"]],
 			["Recovery", "ms", ["hrvLastNightMs"]],
 		]);
-		expect(charts[0].data.map((p) => [p.date, p.values.runDistanceKm])).toEqual([
-			["2026-08-10", 14.3],
-			["2026-08-17", 30],
+		expect(charts[0].data.map((p) => [p.date, p.values.totalLoad])).toEqual([
+			["2026-08-10", 310.5],
+			["2026-08-17", 600],
 			["2026-08-24", 0],
 		]);
 		expect(charts[1].data.map((p) => p.values.hrvLastNightMs)).toEqual([47.2, 49.9, null]);

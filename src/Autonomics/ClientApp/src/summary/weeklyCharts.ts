@@ -30,15 +30,15 @@ function point(w: WeeklyRollupDto, values: ChartPoint["values"]): ChartPoint {
 	return w.days < 7 ? { date: w.weekStart, values, partial: clippedLabel(w) } : { date: w.weekStart, values };
 }
 
-/** The weekly trend charts, one unit each (no dual axes): running distance in km, overnight HRV in ms. */
+/** The weekly trend charts, one unit each (no dual axes): weekly training load, overnight HRV in ms. Run km lives in the rollups table and the review strip, so a strength-heavy week still shows its load. */
 export function weeklyCharts(weeks: readonly WeeklyRollupDto[]): WeeklyChartSpec[] {
 	return [
 		{
 			title: "Training",
-			unit: "km",
+			unit: "load",
 			...(weeks.some((w) => w.days < 7) ? { note: "Faded bars are partial weeks" } : {}),
-			series: [{ key: "runDistanceKm", label: "Run distance", color: 1, kind: "bar" }],
-			data: weeks.map((w) => point(w, { runDistanceKm: w.training.runDistanceKm })),
+			series: [{ key: "totalLoad", label: "Total load", color: 1, kind: "bar" }],
+			data: weeks.map((w) => point(w, { totalLoad: w.training.totalLoad })),
 			stepDays: 7,
 		},
 		{
