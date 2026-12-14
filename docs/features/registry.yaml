@@ -4889,13 +4889,15 @@ tasks:
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
   tier: T2
   kind: feature
-  status: ready
+  status: blocked
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-001; verified by the architect
     against the code. ReadinessThrottle.cs:139,193: the 60-day baseline includes the 7-day HRV and 3-day sleep/readiness
     windows, so a two-to-three-week dip pulls the baseline and the 20th-percentile floor down and the throttle turns green
     while HRV is still well below the earlier normal. ANALYTICS.md:245 calls this a later choice and points to a ''November
-    note below'' that is missing. A rule change: backlog until the user decides; fix the dangling reference with it.'
+    note below'' that is missing. A rule change: backlog until the user decides; fix the dangling reference with it. [2026-12-14
+    blocked] Needs the user''s choice in the brief''s Decisions for the user: A, B (recommended, baselineGapDays default
+    28, range 0-365; settings form field as a separate SPA row) or C.'
   batch: B013
 - id: M4.37
   milestone: M4
