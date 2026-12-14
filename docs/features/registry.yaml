@@ -5440,7 +5440,7 @@ tasks:
     filed a false coverage premise'
   tier: T1
   kind: process
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'B011 review. (1) Commit areas outside the tools/check.py AREAS whitelist (check.py:74-75): M6.23 brief plan
     said summary:, M4.40 said export:, M6.21 said client:. The history gate only sees a bad subject after the commit exists;
@@ -5449,7 +5449,8 @@ tasks:
     api: (41c7be6) and M6.21 spa: (3ae9afa) instead. (2) M6.39''s premise "the inner IsCapped guard is unpinned" was false
     at Base — the neighbour test (88942b0) already pinned it; falsifier round 1 NO-GO (runs/M6.39/falsifier.md), block/unblock
     cycle + one work rejection (registry rejections {work: 1}). For arg-process: the architect checks planned commit areas
-    against AREAS and runs or cites the covering mutation before filing a coverage-gap brief.'
+    against AREAS and runs or cites the covering mutation before filing a coverage-gap brief. [2026-12-14 cancelled] settled
+    by arg-process (DECISIONS.md 62; 60-61 for the B011 escapes): bb341d2'
 - id: M3.42
   milestone: M3
   title: 'Visual fixture weekly rollups build the contract SUM fields as MEAN: sleepS (and steps, pre-existing) in visual/fixtures/summary.ts'
