@@ -1,11 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, appendHrZoneProfile, describeError, REPROCESS_INTEGRITY_PROBLEM, replaceHrZoneProfile } from "../api/client";
+import { ApiError, appendHrZoneProfile, deleteHrZoneProfile, describeError, REPROCESS_INTEGRITY_PROBLEM, replaceHrZoneProfile } from "../api/client";
 import type { HrZoneProfileDto, NewHrZoneProfile } from "../api/types";
 import { activityResources, hrZonesQuery, queryKeys } from "../api/queries";
 import type { FieldErrors } from "./form";
 import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
-import { HrZonesSectionView } from "./HrZonesSectionView";
+import { HrZonesSectionView, type DeleteNotice } from "./HrZonesSectionView";
+
+/** The `title: detail` message of a reprocess-integrity problem, shared by the save and the delete. */
+function integrityText(error: ApiError): string {
+	const title = error.title ?? `HTTP ${error.status}`;
+	return error.detail === null ? title : `${title}: ${error.detail}`;
+}
 
 interface Save {
 	profile: NewHrZoneProfile;
@@ -13,7 +19,7 @@ interface Save {
 	editing: string | null;
 }
 
-/** Loads the zone profile history and adds a profile at any free date or replaces one; the server reprocesses the activities the profile covers during the save. */
+/** Loads the zone profile history, adds a profile at any free date, replaces one or deletes one after an inline confirm; the server reprocesses the activities the written or deleted profile covers. */
 export function HrZonesSection() {
 	const queryClient = useQueryClient();
 	const profiles = useQuery(hrZonesQuery());
@@ -22,6 +28,10 @@ export function HrZonesSection() {
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
+	const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+	const [deleteNotice, setDeleteNotice] = useState<DeleteNotice | null>(null);
+
+	const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }), ...activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))]);
 
 	const save = useMutation({
 		mutationFn: ({ profile, editing: replacing }: Save) => (replacing === null ? appendHrZoneProfile(profile) : replaceHrZoneProfile(replacing, profile)),
@@ -29,7 +39,7 @@ export function HrZonesSection() {
 			setValues(emptyHrZoneValues);
 			setEditing(null);
 			setSaved(true);
-			await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }), ...activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))]);
+			await refresh();
 		},
 		onError: (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
@@ -39,10 +49,30 @@ export function HrZonesSection() {
 			} else if (error instanceof ApiError && error.status === 409) {
 				setErrors({ validFrom: describeError(error) });
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
-				const title = error.title ?? `HTTP ${error.status}`;
-				setFormError(error.detail === null ? title : `${title}: ${error.detail}`);
+				setFormError(integrityText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
+			}
+		},
+	});
+
+	const remove = useMutation({
+		mutationFn: (validFrom: string) => deleteHrZoneProfile(validFrom),
+		onSuccess: async (_result, validFrom) => {
+			setConfirmingDelete(null);
+			setDeleteNotice({ tone: "done", text: `Profile ${validFrom} deleted; activities reprocessed` });
+			await refresh();
+		},
+		onError: async (error) => {
+			setConfirmingDelete(null);
+			if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
+				setDeleteNotice({ tone: "error", text: integrityText(error) });
+				await refresh();
+			} else if (error instanceof ApiError && error.status === 404) {
+				setDeleteNotice({ tone: "error", text: `Delete failed: ${describeError(error)}` });
+				await queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() });
+			} else {
+				setDeleteNotice({ tone: "error", text: `Delete failed: ${describeError(error)}` });
 			}
 		},
 	});
@@ -70,6 +100,8 @@ export function HrZonesSection() {
 		setErrors({});
 		setFormError(null);
 		setSaved(false);
+		setConfirmingDelete(null);
+		setDeleteNotice(null);
 	};
 
 	const cancel = () => {
@@ -82,6 +114,8 @@ export function HrZonesSection() {
 	const submit = () => {
 		setSaved(false);
 		setFormError(null);
+		setConfirmingDelete(null);
+		setDeleteNotice(null);
 		const request = toNewProfile(values);
 		if ("errors" in request) {
 			setErrors(request.errors);
@@ -92,5 +126,29 @@ export function HrZonesSection() {
 		save.mutate({ profile: request.profile, editing });
 	};
 
-	return <HrZonesSectionView profiles={profiles.data} values={values} errors={errors} formError={formError} saving={save.isPending} editing={editing} saved={saved} onChange={change} onSubmit={submit} onEdit={edit} onCancel={cancel} />;
+	return (
+		<HrZonesSectionView
+			profiles={profiles.data}
+			values={values}
+			errors={errors}
+			formError={formError}
+			saving={save.isPending}
+			editing={editing}
+			saved={saved}
+			confirmingDelete={confirmingDelete}
+			deleting={remove.isPending ? (remove.variables ?? null) : null}
+			deleteNotice={deleteNotice}
+			onChange={change}
+			onSubmit={submit}
+			onEdit={edit}
+			onCancel={cancel}
+			onAskDelete={(validFrom) => {
+				setConfirmingDelete(validFrom);
+				setDeleteNotice(null);
+				setSaved(false);
+			}}
+			onCancelDelete={() => setConfirmingDelete(null)}
+			onConfirmDelete={(validFrom) => remove.mutate(validFrom)}
+		/>
+	);
 }

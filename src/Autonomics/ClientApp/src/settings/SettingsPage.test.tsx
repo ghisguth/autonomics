@@ -60,6 +60,13 @@ function hrZonePuts(): [string, RequestInit][] {
 		.map((call) => [String(call[0]), call[1] ?? {}]);
 }
 
+function hrZoneDeletes(): string[] {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter((call) => call[1]?.method === "DELETE" && String(call[0]).includes("/settings/hr-zones/"))
+		.map((call) => String(call[0]));
+}
+
 function reprocessBodies(): unknown[] {
 	return vi
 		.mocked(fetch)
@@ -476,6 +483,144 @@ describe("SettingsPage", () => {
 			expect(await screen.findByText("Save failed: No profile is valid from 2026-01-01.")).toBeInTheDocument();
 			expect(reprocessBodies()).toEqual([]);
 			expect(screen.getByRole("heading", { name: "Edit the profile valid from 2026-01-01" })).toBeInTheDocument();
+		});
+
+		function serveMutableList(initial: HrZoneProfileDto[], deleteAnswer?: (date: string, remove: () => void) => Response) {
+			const list = [...initial];
+			serve((input, init) => {
+				const marker = "/settings/hr-zones/";
+				if (init?.method === "DELETE" && String(input).includes(marker)) {
+					const date = decodeURIComponent(String(input).split(marker)[1]);
+					const remove = () => {
+						const at = list.findIndex((entry) => entry.validFrom === date);
+						if (at >= 0) {
+							list.splice(at, 1);
+						}
+					};
+					if (deleteAnswer !== undefined) {
+						return deleteAnswer(date, remove);
+					}
+
+					remove();
+					return new Response(null, { status: 204 });
+				}
+
+				if (!init?.method && String(input).endsWith("/hr-zones")) {
+					return new Response(JSON.stringify(list));
+				}
+
+				return undefined;
+			});
+		}
+
+		it("deletes after a confirm: DELETE by date, no client reprocess, refreshes the list and the activity queries, focuses the outcome", async () => {
+			serveMutableList([newest, profile]);
+			const { client, user } = await open();
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				client.setQueryData([key, "a", "b"], {});
+			}
+
+			await screen.findByRole("table");
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			expect(hrZoneDeletes()).toEqual([]);
+			expect(screen.getByRole("button", { name: "Cancel deleting 2026-06-01" })).toHaveFocus();
+			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
+
+			const status = await screen.findByRole("status");
+			expect(status).toHaveTextContent("Profile 2026-06-01 deleted; activities reprocessed");
+			expect(status).toHaveFocus();
+			expect(hrZoneDeletes()).toEqual(["/autonomics/api/settings/hr-zones/2026-06-01"]);
+			expect(reprocessBodies()).toEqual([]);
+			await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+			for (const key of ["summary", "weekly", "runs", "strength"]) {
+				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
+			}
+		});
+
+		it("cancels a delete without a request", async () => {
+			serveMutableList([newest, profile]);
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Cancel deleting 2026-06-01" }));
+
+			expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toHaveFocus();
+			expect(hrZoneDeletes()).toEqual([]);
+			expect(screen.getAllByRole("row")).toHaveLength(3);
+		});
+
+		it("deletes the last profile and shows the empty history", async () => {
+			serveMutableList([profile]);
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-01-01" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Profile 2026-01-01 deleted; activities reprocessed");
+			await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+			expect(screen.getByText(/activities have no HR zones until a profile is added and activities are reprocessed/)).toBeInTheDocument();
+		});
+
+		it("names a concurrent delete's 404 and drops the row", async () => {
+			serveMutableList([newest, profile], (_date, remove) => {
+				remove();
+				return new Response(JSON.stringify({ title: "No profile has validFrom 2026-06-01." }), { status: 404, headers: { "Content-Type": "application/problem+json" } });
+			});
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Delete failed: No profile has validFrom 2026-06-01.");
+			await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+		});
+
+		it("keeps the delete and names the failed reprocess on a 500", async () => {
+			serveMutableList([newest, profile], (_date, remove) => {
+				remove();
+				return new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Profile deleted; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), {
+					status: 500,
+					headers: { "Content-Type": "application/problem+json" },
+				});
+			});
+			const { client, user } = await open();
+			client.setQueryData(["summary", "a", "b"], {});
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Profile deleted; the reprocess failed.: Activity 90000000010 cannot be used.");
+			await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+			expect(client.getQueryState(["summary", "a", "b"])?.isInvalidated).toBe(true);
+		});
+
+		it("keeps the row on a 503", async () => {
+			serveMutableList([newest, profile], () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503, headers: { "Content-Type": "application/problem+json" } }));
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Delete failed: No database is configured.");
+			expect(screen.getAllByRole("row")).toHaveLength(3);
+			expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toBeEnabled();
+		});
+
+		it("a save closes an open delete confirm", async () => {
+			serveMutableList([newest, profile]);
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+			await user.click(screen.getByRole("button", { name: "Add profile" }));
+
+			expect(screen.queryByRole("button", { name: "Confirm delete 2026-06-01" })).not.toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toBeInTheDocument();
 		});
 	});
 

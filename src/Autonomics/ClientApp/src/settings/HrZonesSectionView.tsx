@@ -1,5 +1,5 @@
-import { Check, Pencil, Plus, Save } from "lucide-react";
-import type { FormEvent } from "react";
+import { Check, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { useEffect, useRef, type FormEvent } from "react";
 import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto } from "../api/types";
 import type { FieldErrors } from "./form";
 import { SettingsCard } from "./SettingsCard";
@@ -15,15 +15,30 @@ export interface HrZonesSectionViewProps {
 	editing: string | null;
 	/** The last save went through and the server reprocessed the activities it covers. */
 	saved: boolean;
+	/** The `validFrom` whose delete asks for confirmation, or null when no row is confirming. */
+	confirmingDelete: string | null;
+	/** The `validFrom` whose DELETE request is in flight, or null. */
+	deleting: string | null;
+	/** The outcome notice under the table after a delete: `done` with the Check icon, `error` as an alert. */
+	deleteNotice: DeleteNotice | null;
 	onChange: (id: HrZoneFieldId, value: string) => void;
 	onSubmit: () => void;
 	onEdit: (profile: HrZoneProfileDto) => void;
 	onCancel: () => void;
+	onAskDelete: (validFrom: string) => void;
+	onCancelDelete: () => void;
+	onConfirmDelete: (validFrom: string) => void;
 }
+
+/** The delete outcome shown under the table: `done` is a status with the Check icon, `error` an alert. */
+export type DeleteNotice = { tone: "done" | "error"; text: string };
 
 const control = "bg-surface h-11 rounded-md border px-3 text-sm";
 const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
 const td = "px-3 py-2 text-right whitespace-nowrap";
+const rowButton = "border-hairline-strong bg-surface text-primary inline-flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
+const confirmButton = "bg-surface text-bad border-bad inline-flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
+const focusRing = "outline-none focus-visible:outline-2 focus-visible:outline-brand";
 
 /** A numeric column header with the unit as a muted second line, as in the daily table. */
 function UnitHeader({ children }: { children: string }) {
@@ -78,7 +93,29 @@ function Input({ id, label, type, values, errors, required, readOnly, onChange }
 }
 
 /** The HR zone profile history (newest first) and the form that adds a profile at any free date or replaces one. */
-export function HrZonesSectionView({ profiles, values, errors, formError, saving, editing, saved, onChange, onSubmit, onEdit, onCancel }: HrZonesSectionViewProps) {
+export function HrZonesSectionView({
+	profiles,
+	values,
+	errors,
+	formError,
+	saving,
+	editing,
+	saved,
+	confirmingDelete,
+	deleting,
+	deleteNotice,
+	onChange,
+	onSubmit,
+	onEdit,
+	onCancel,
+	onAskDelete,
+	onCancelDelete,
+	onConfirmDelete,
+}: HrZonesSectionViewProps) {
+	const noticeRef = useRef<HTMLParagraphElement>(null);
+	useEffect(() => {
+		noticeRef.current?.focus();
+	}, [deleteNotice]);
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -118,35 +155,65 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 							</tr>
 						</thead>
 						<tbody>
-							{profiles.map((profile) => (
-								<tr key={profile.id} className="border-hairline border-t">
-									<td className="px-3 py-2 whitespace-nowrap">{profile.validFrom}</td>
-									<td className="px-3 py-2">{methodLabels[profile.method]}</td>
-									<td className={td}>{profile.maxHrBpm}</td>
-									<td className={td}>{profile.restingHrBpm}</td>
-									{[profile.z1Floor, profile.z2Floor, profile.z3Floor, profile.z4Floor, profile.z5Floor].map((floor, zone) => (
-										<td key={zone} className={td}>
-											{floor}
+							{profiles.map((profile) => {
+								const confirming = confirmingDelete === profile.validFrom;
+								const busy = saving || deleting !== null;
+								return (
+									<tr key={profile.id} className="border-hairline border-t">
+										<td className="px-3 py-2 whitespace-nowrap">{profile.validFrom}</td>
+										<td className="px-3 py-2">{methodLabels[profile.method]}</td>
+										<td className={td}>{profile.maxHrBpm}</td>
+										<td className={td}>{profile.restingHrBpm}</td>
+										{[profile.z1Floor, profile.z2Floor, profile.z3Floor, profile.z4Floor, profile.z5Floor].map((floor, zone) => (
+											<td key={zone} className={td}>
+												{floor}
+											</td>
+										))}
+										<td className="px-3 py-2">{profile.note ?? "—"}</td>
+										<td className="px-3 py-2 text-right">
+											<div className="inline-flex gap-2">
+												{confirming ? (
+													<button key="confirm" type="button" aria-label={`Confirm delete ${profile.validFrom}`} disabled={busy} onClick={() => onConfirmDelete(profile.validFrom)} className={confirmButton}>
+														<Trash2 aria-hidden className="size-4" />
+														{deleting === profile.validFrom ? "Deleting…" : "Confirm delete"}
+													</button>
+												) : (
+													<button key="edit" type="button" aria-label={`Edit ${profile.validFrom}`} disabled={busy} onClick={() => onEdit(profile)} className={rowButton}>
+														<Pencil aria-hidden className="size-4" />
+														Edit
+													</button>
+												)}
+												<button
+													key="toggle"
+													type="button"
+													aria-label={confirming ? `Cancel deleting ${profile.validFrom}` : `Delete ${profile.validFrom}`}
+													disabled={busy || editing === profile.validFrom}
+													onClick={() => (confirming ? onCancelDelete() : onAskDelete(profile.validFrom))}
+													className={rowButton}
+												>
+													{confirming ? <X aria-hidden className="size-4" /> : <Trash2 aria-hidden className="size-4" />}
+													{confirming ? "Cancel" : "Delete"}
+												</button>
+											</div>
 										</td>
-									))}
-									<td className="px-3 py-2">{profile.note ?? "—"}</td>
-									<td className="px-3 py-2 text-right">
-										<button
-											type="button"
-											aria-label={`Edit ${profile.validFrom}`}
-											onClick={() => onEdit(profile)}
-											className="border-hairline-strong bg-surface text-primary inline-flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium"
-										>
-											<Pencil aria-hidden className="size-4" />
-											Edit
-										</button>
-									</td>
-								</tr>
-							))}
+									</tr>
+								);
+							})}
 						</tbody>
 					</table>
 				</div>
 			)}
+			{deleteNotice !== null &&
+				(deleteNotice.tone === "done" ? (
+					<p ref={noticeRef} tabIndex={-1} role="status" className={`text-good inline-flex items-center gap-1 text-sm ${focusRing}`}>
+						<Check aria-hidden className="size-4" />
+						{deleteNotice.text}
+					</p>
+				) : (
+					<p ref={noticeRef} tabIndex={-1} role="alert" className={`text-bad text-sm ${focusRing}`}>
+						{deleteNotice.text}
+					</p>
+				))}
 			<form noValidate onSubmit={submit} className="flex flex-col gap-4">
 				<h3 className="text-muted text-sm font-medium">{editing === null ? "Add a profile" : `Edit the profile valid from ${editing}`}</h3>
 				<div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -182,7 +249,7 @@ export function HrZonesSectionView({ profiles, values, errors, formError, saving
 				<p className="text-muted text-xs">Floors are required for Garmin zones; otherwise leave all five blank to derive them, or give all five to override.</p>
 				{input("note", "Note", "text")}
 				<div className="flex flex-wrap items-center gap-4">
-					<button type="submit" disabled={saving} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
+					<button type="submit" disabled={saving || deleting !== null} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
 						{editing === null ? <Plus aria-hidden className="size-4" /> : <Save aria-hidden className="size-4" />}
 						{saving ? (editing === null ? "Adding…" : "Saving…") : editing === null ? "Add profile" : "Save changes"}
 					</button>

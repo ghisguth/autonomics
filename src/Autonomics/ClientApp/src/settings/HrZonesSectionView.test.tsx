@@ -16,10 +16,16 @@ function props(overrides: Partial<HrZonesSectionViewProps> = {}): HrZonesSection
 		saving: false,
 		editing: null,
 		saved: false,
+		confirmingDelete: null,
+		deleting: null,
+		deleteNotice: null,
 		onChange: vi.fn(),
 		onSubmit: vi.fn(),
 		onEdit: vi.fn(),
 		onCancel: vi.fn(),
+		onAskDelete: vi.fn(),
+		onCancelDelete: vi.fn(),
+		onConfirmDelete: vi.fn(),
 		...overrides,
 	};
 }
@@ -32,7 +38,7 @@ describe("HrZonesSectionView", () => {
 		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 	});
 
-	it("lists the history with labelled methods, bare floors under bpm headers and a dash for a missing note, and an Edit button per row", () => {
+	it("lists the history with labelled methods, bare floors under bpm headers and a dash for a missing note, and an Edit and a Delete button per row", () => {
 		render(<HrZonesSectionView {...props({ profiles: [profile, { ...profile, id: 1, validFrom: "2026-01-01", method: "percentMax", note: "Lab test" }] })} />);
 
 		const rows = screen.getAllByRole("row");
@@ -46,7 +52,8 @@ describe("HrZonesSectionView", () => {
 		expect(within(rows[2]).getByText("Lab test")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Edit 2026-06-01" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Edit 2026-01-01" })).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /delete|remove/i })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Delete 2026-01-01" })).toBeInTheDocument();
 	});
 
 	it("binds a field error and requires the floors for garmin", () => {
@@ -113,5 +120,57 @@ describe("HrZonesSectionView", () => {
 
 		expect(screen.getByRole("status")).toHaveTextContent("Profile saved; activities reprocessed");
 		expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+	});
+
+	it("asks, confirms and cancels a delete by date", async () => {
+		const onAskDelete = vi.fn();
+		const { rerender } = render(<HrZonesSectionView {...props({ profiles: [profile], onAskDelete })} />);
+
+		await userEvent.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
+		expect(onAskDelete).toHaveBeenCalledWith("2026-06-01");
+
+		const onConfirmDelete = vi.fn();
+		const onCancelDelete = vi.fn();
+		rerender(<HrZonesSectionView {...props({ profiles: [profile], confirmingDelete: "2026-06-01", onConfirmDelete, onCancelDelete })} />);
+		expect(screen.queryByRole("button", { name: "Edit 2026-06-01" })).not.toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
+		expect(onConfirmDelete).toHaveBeenCalledWith("2026-06-01");
+
+		await userEvent.click(screen.getByRole("button", { name: "Cancel deleting 2026-06-01" }));
+		expect(onCancelDelete).toHaveBeenCalledOnce();
+	});
+
+	it("disables the rows and the form while a delete runs", () => {
+		render(<HrZonesSectionView {...props({ profiles: [profile, { ...profile, id: 1, validFrom: "2026-01-01" }], confirmingDelete: "2026-06-01", deleting: "2026-06-01" })} />);
+
+		const confirm = screen.getByRole("button", { name: "Confirm delete 2026-06-01" });
+		expect(confirm).toHaveTextContent("Deleting…");
+		expect(confirm).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Edit 2026-01-01" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Delete 2026-01-01" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Add profile" })).toBeDisabled();
+	});
+
+	it("disables Delete on the row being edited", () => {
+		render(<HrZonesSectionView {...props({ profiles: [profile, { ...profile, id: 1, validFrom: "2026-01-01" }], editing: "2026-06-01" })} />);
+
+		expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Delete 2026-01-01" })).toBeEnabled();
+	});
+
+	it("shows the delete outcome and focuses it", () => {
+		const { rerender } = render(<HrZonesSectionView {...props({ profiles: [profile], deleteNotice: { tone: "done", text: "Profile 2026-06-01 deleted; activities reprocessed" } })} />);
+
+		const status = screen.getByRole("status");
+		expect(status).toHaveTextContent("Profile 2026-06-01 deleted; activities reprocessed");
+		expect(status).toHaveFocus();
+
+		rerender(<HrZonesSectionView {...props({ profiles: [], deleteNotice: { tone: "error", text: "Delete failed: No profile has validFrom 2026-06-01." } })} />);
+
+		const alert = screen.getByRole("alert");
+		expect(alert).toHaveTextContent("Delete failed: No profile has validFrom 2026-06-01.");
+		expect(alert).toHaveFocus();
+		expect(screen.getByText(/activities have no HR zones until a profile is added and activities are reprocessed/)).toBeInTheDocument();
 	});
 });
