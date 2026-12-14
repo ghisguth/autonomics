@@ -5426,3 +5426,19 @@ tasks:
   notes: 'External review of decisions 45 and 56, 2026-12-13: tools/falsifier_guard.py judges edit/write, git, sed -i/perl
     -i, redirection and tee, but not cp/mv/rm, so an accidental restore by cp or a cleanup by rm in the main checkout
     passes. For arg-process: judge their destination (rm: every operand) against the same boundary, with red proofs.'
+- id: M3.41
+  milestone: M3
+  title: 'Brief claims go unverified at authoring time: three B011 briefs named non-whitelisted commit areas and M6.39
+    filed a false coverage premise'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B011 review. (1) Commit areas outside the tools/check.py AREAS whitelist (check.py:74-75): M6.23 brief plan
+    said summary:, M4.40 said export:, M6.21 said client:. The history gate only sees a bad subject after the commit exists;
+    M6.23''s implementer self-decided to reword its two local pre-falsifier commits via a rebase the skill forbids (content
+    byte-identical, falsifier verified, runs/M6.23/falsifier.md:55; reworded commits d800ae4/9b79129), M4.40 committed
+    api: (41c7be6) and M6.21 spa: (3ae9afa) instead. (2) M6.39''s premise "the inner IsCapped guard is unpinned" was false
+    at Base — the neighbour test (88942b0) already pinned it; falsifier round 1 NO-GO (runs/M6.39/falsifier.md), block/unblock
+    cycle + one work rejection (registry rejections {work: 1}). For arg-process: the architect checks planned commit areas
+    against AREAS and runs or cites the covering mutation before filing a coverage-gap brief.'
