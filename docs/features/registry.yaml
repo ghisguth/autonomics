@@ -4985,7 +4985,7 @@ tasks:
   title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-007.3; verified by the
     architect against the code. MockGarmin answers every day with the same sample (only the date rewritten), so the demo
@@ -4994,6 +4994,8 @@ tasks:
     Careful: sync-e2e.sh and the component tests read fixed sample values, so the variation must be opt-in or the tests
     updated.'
   batch: B011
+  startedAt: 2026-12-13T22:09-08:00
+  brief: docs/features/briefs/M5.25.md
 - id: M4.39
   milestone: M4
   title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
