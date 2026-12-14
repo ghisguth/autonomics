@@ -8,6 +8,9 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export const DEPENDENCY_STATUSES = ["notConfigured", "reachable", "unreachable"] as const;
 export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 
+export const DIGEST_TOPICS = ["hrv", "restingHr", "load", "longRun", "weight"] as const;
+export type DigestTopic = (typeof DIGEST_TOPICS)[number];
+
 export const FITINDEX_KINDS = ["scale", "tape"] as const;
 export type FitIndexKind = (typeof FITINDEX_KINDS)[number];
 
@@ -322,10 +325,19 @@ export interface WeeklyRollupDto {
 	body: WeeklyBodyDto;
 }
 
+export interface DigestObservationDto {
+	topic: DigestTopic;
+	text: string;
+	value: number;
+	baseline: number;
+}
+
 export interface WeeklyResponse {
 	from: string;
 	to: string;
 	weeks: WeeklyRollupDto[];
+	digestWeekStart: string | null;
+	digest: DigestObservationDto[];
 }
 
 export interface RunComparisonSessionDto {

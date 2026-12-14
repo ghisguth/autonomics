@@ -148,7 +148,7 @@ function buildWeekly(empty: boolean): WeeklyResponse {
 		weeks.push(weekOf(weekStart, empty));
 	}
 
-	return { from: defaultRange.from, to: defaultRange.to, weeks };
+	return { from: defaultRange.from, to: defaultRange.to, weeks, digestWeekStart: null, digest: [] };
 }
 
 /** `GET /api/weekly` over the default range: Monday-to-Sunday weeks, the first and the last clipped. */

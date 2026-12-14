@@ -2,6 +2,7 @@
   "enums": {
     "ActivityKind": ["other", "run", "strength", "swim"],
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
+    "DigestTopic": ["hrv", "restingHr", "load", "longRun", "weight"],
     "FitIndexKind": ["scale", "tape"],
     "GarminConnectionStatus": ["notConfigured", "connected", "expired", "mfaPending", "failed"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
@@ -153,6 +154,12 @@
       "bmrKcal": "number | null",
       "hydrationMl": "number | null",
       "sweatLossMl": "number | null"
+    },
+    "DigestObservationDto": {
+      "topic": "DigestTopic",
+      "text": "string",
+      "value": "number",
+      "baseline": "number"
     },
     "FitIndexUploadResponse": {
       "uploadId": "number",
@@ -492,7 +499,9 @@
     "WeeklyResponse": {
       "from": "string",
       "to": "string",
-      "weeks": "WeeklyRollupDto[]"
+      "weeks": "WeeklyRollupDto[]",
+      "digestWeekStart": "string | null",
+      "digest": "DigestObservationDto[]"
     },
     "WeeklyRollupDto": {
       "weekStart": "string",

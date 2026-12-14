@@ -185,5 +185,7 @@
         "waistHipRatio": 0.85
       }
     }
-  ]
+  ],
+  "digestWeekStart": "2026-11-30",
+  "digest": []
 }

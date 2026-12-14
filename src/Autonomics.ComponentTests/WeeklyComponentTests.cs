@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 
 using Autonomics.Models;
+using Autonomics.Storage.Entities;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -186,6 +187,32 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
+	[Fact]
+	public async Task GetWeeklyShouldReadTheRangeRunsSoALongZ2RunReachesTheDigestAsync()
+	{
+		// Arrange: one long-Z2 run in the last full week and two matched ones in the baseline weeks
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		await RollupSeed.AddActivitiesAsync(
+			factory,
+			LongZ2Run(new DateOnly(2026, 12, 8), 21000, 2.2m, 126),
+			LongZ2Run(new DateOnly(2026, 11, 24), 20500, 2.17m, 130),
+			LongZ2Run(new DateOnly(2026, 11, 17), 21500, 2.15m, 132));
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-11-02&to=2026-12-13", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["digestWeekStart"]!.GetValue<string>().ShouldBe("2026-12-07");
+		var observation = json["digest"]!.AsArray().ShouldHaveSingleItem()!;
+		observation["topic"]!.GetValue<string>().ShouldBe("longRun");
+		observation["value"]!.GetValue<decimal>().ShouldBe(1.048m);
+		observation["baseline"]!.GetValue<decimal>().ShouldBe(0.989m);
+	}
+
 	[Theory]
 	[InlineData("2016-11-29", "2026-12-07", HttpStatusCode.BadRequest)]
 	[InlineData("2016-11-30", "2026-12-07", HttpStatusCode.OK)]
@@ -201,6 +228,15 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(expected);
+	}
+
+	private static ActivityEntity LongZ2Run(DateOnly date, decimal distanceM, decimal avgSpeedMps, int avgHrBpm)
+	{
+		var run = RollupSeed.Activity(date, "running", "longZ2");
+		run.DistanceM = distanceM;
+		run.AvgSpeedMps = avgSpeedMps;
+		run.AvgHrBpm = avgHrBpm;
+		return run;
 	}
 
 	private static void SetDistinct(object entity, List<string> names)

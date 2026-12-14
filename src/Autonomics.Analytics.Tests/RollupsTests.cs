@@ -1,4 +1,5 @@
 using Autonomics.Analytics.Rollups;
+using Autonomics.Analytics.Runs;
 using Autonomics.Models;
 
 using Shouldly;
@@ -58,7 +59,7 @@ public sealed class RollupsTests
 		var to = new DateOnly(2026, 11, 18);
 
 		// Act
-		var result = WeeklyRollups.Calculate(from, to, [], [], []);
+		var result = WeeklyRollups.Calculate(from, to, [], [], [], []);
 
 		// Assert
 		result.From.ShouldBe(from);
@@ -77,7 +78,7 @@ public sealed class RollupsTests
 	public void WeeklyShouldEndTheLastWeekOnASundayRangeEnd()
 	{
 		// Arrange / Act
-		var result = WeeklyRollups.Calculate(Monday, new DateOnly(2026, 12, 13), [], [], []);
+		var result = WeeklyRollups.Calculate(Monday, new DateOnly(2026, 12, 13), [], [], [], []);
 
 		// Assert
 		result.Weeks.Count.ShouldBe(1);
@@ -91,7 +92,7 @@ public sealed class RollupsTests
 		var wellness = new[] { new WellnessDay { Date = Monday.AddDays(7), Steps = 7 } };
 
 		// Act
-		var result = WeeklyRollups.Calculate(Monday, Monday.AddDays(7), wellness, [], []);
+		var result = WeeklyRollups.Calculate(Monday, Monday.AddDays(7), wellness, [], [], []);
 
 		// Assert
 		result.Weeks.Select(w => (w.WeekStart, w.From, w.To, w.Days, w.DaysWithData)).ShouldBe([(Monday, Monday, Monday.AddDays(6), 7, 0), (Monday.AddDays(7), Monday.AddDays(7), Monday.AddDays(7), 1, 1)]);
@@ -123,7 +124,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var wellness = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [day], [], []).Weeks.Single().Wellness;
+		var wellness = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [day], [], [], []).Weeks.Single().Wellness;
 
 		// Assert
 		wellness.ShouldBeEquivalentTo(new WeeklyWellnessDto
@@ -181,7 +182,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], [Reading(Monday, 8, 0, values)]).Weeks.Single().Body;
+		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], [Reading(Monday, 8, 0, values)], []).Weeks.Single().Body;
 
 		// Assert
 		typeof(WeeklyBodyDto).GetProperties().Select(p => p.GetValue(values)).Distinct().Count().ShouldBe(26);
@@ -195,7 +196,7 @@ public sealed class RollupsTests
 		var from = new DateOnly(9999, 12, 27);
 
 		// Act
-		var result = WeeklyRollups.Calculate(from, DateOnly.MaxValue, [], [], []);
+		var result = WeeklyRollups.Calculate(from, DateOnly.MaxValue, [], [], [], []);
 
 		// Assert
 		result.Weeks.Select(w => (w.WeekStart, w.From, w.To)).ShouldBe([(new DateOnly(9999, 12, 27), from, DateOnly.MaxValue)]);
@@ -213,7 +214,7 @@ public sealed class RollupsTests
 		var activities = new[] { Run(Monday, 5000, 1500, 1400, 40) };
 
 		// Act
-		var result = WeeklyRollups.Calculate(Monday, Monday.AddDays(20), wellness, activities, []);
+		var result = WeeklyRollups.Calculate(Monday, Monday.AddDays(20), wellness, activities, [], []);
 
 		// Assert
 		result.Weeks.Count.ShouldBe(3);
@@ -237,7 +238,7 @@ public sealed class RollupsTests
 		var activities = new[] { Run(Monday.AddDays(2), 10000, 3000, 3000, 80) };
 
 		// Act
-		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single();
+		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, [], []).Weeks.Single();
 
 		// Assert
 		week.DaysWithData.ShouldBe(0);
@@ -257,7 +258,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], []).Weeks.Single();
+		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], [], []).Weeks.Single();
 
 		// Assert
 		week.Wellness.Steps.ShouldBe(0m);
@@ -279,7 +280,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var wellnessOfWeek = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], []).Weeks.Single().Wellness;
+		var wellnessOfWeek = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], [], []).Weeks.Single().Wellness;
 
 		// Assert
 		wellnessOfWeek.HrvLastNightMs.ShouldBe(60.5m);
@@ -295,7 +296,7 @@ public sealed class RollupsTests
 		var wellness = MidpointValues.Select((v, i) => new WellnessDay { Date = Monday.AddDays(i), RestingHrBpm = v });
 
 		// Act
-		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], []).Weeks.Single();
+		var week = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), wellness, [], [], []).Weeks.Single();
 
 		// Assert
 		week.Wellness.RestingHrBpm.ShouldBe(0.3m);
@@ -308,7 +309,7 @@ public sealed class RollupsTests
 		var activities = new[] { Run(Monday, 5000, 700, 600, 30), Run(Monday.AddDays(1), 4000, 300, null, 20), Run(Monday.AddDays(2), 3000, null, null, null) };
 
 		// Act
-		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single().Training;
+		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, [], []).Weeks.Single().Training;
 
 		// Assert
 		training.RunTimeS.ShouldBe(900m);
@@ -324,7 +325,7 @@ public sealed class RollupsTests
 		var activities = new[] { Run(Monday, 5000, 700, 0, 30) };
 
 		// Act
-		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single().Training;
+		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, [], []).Weeks.Single().Training;
 
 		// Assert
 		training.RunTimeS.ShouldBe(700m);
@@ -338,7 +339,7 @@ public sealed class RollupsTests
 		var activities = new[] { Run(Monday, 1005, 400, 400, 10.05m) };
 
 		// Act
-		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single().Training;
+		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, [], []).Weeks.Single().Training;
 
 		// Assert
 		training.RunDistanceKm.ShouldBe(1.01m);
@@ -360,7 +361,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, []).Weeks.Single().Training;
+		var training = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], activities, [], []).Weeks.Single().Training;
 
 		// Assert
 		(training.RunSessions, training.StrengthSessions, training.SwimSessions).ShouldBe((1, 1, 1));
@@ -382,7 +383,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], readings).Weeks.Single().Body;
+		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], readings, []).Weeks.Single().Body;
 
 		// Assert
 		body.WeightKg.ShouldBe(79.0m);
@@ -402,7 +403,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], readings).Weeks.Single().Body;
+		var body = WeeklyRollups.Calculate(Monday, Monday.AddDays(6), [], [], readings, []).Weeks.Single().Body;
 
 		// Assert
 		body.WeightKg.ShouldBe(78.5m);
@@ -477,8 +478,70 @@ public sealed class RollupsTests
 		(summary.RunSessions, summary.RunDistanceKm, summary.RunTimeS, summary.StrengthSessions, summary.SwimSessions, summary.TotalLoad).ShouldBe((2, 12m, 3400m, 1, 0, 125.5m));
 	}
 
+	[Fact]
+	public void WeeklyShouldFillTheDigestWeekStartAndTheDigest()
+	{
+		// Arrange: four full weeks, four wellness days each; the last week's HRV is 20 % above the others
+		var from = Monday;
+		var to = Monday.AddDays(27);
+		var wellness = new List<WellnessDay>();
+		foreach (var monday in new[] { Monday, Monday.AddDays(7), Monday.AddDays(14), Monday.AddDays(21) })
+		{
+			for (var i = 0; i < 4; i++)
+			{
+				wellness.Add(new WellnessDay { Date = monday.AddDays(i), HrvLastNightMs = monday == Monday.AddDays(21) ? 60 : 50 });
+			}
+		}
+
+		// Act
+		var result = WeeklyRollups.Calculate(from, to, wellness, [], [], []);
+
+		// Assert
+		result.DigestWeekStart.ShouldBe(Monday.AddDays(21));
+		var observation = result.Digest.ShouldHaveSingleItem();
+		observation.Topic.ShouldBe(DigestTopic.Hrv);
+		observation.Text.ShouldBe("HRV averaged 60.0 ms, 20% above the previous 3 weeks (50.0 ms)");
+		observation.Value.ShouldBe(60m);
+		observation.Baseline.ShouldBe(50m);
+	}
+
+	[Fact]
+	public void WeeklyShouldLetALongZ2RunReachTheDigest()
+	{
+		// Arrange: six full weeks; one long-Z2 run in W and two matched ones in the baseline weeks
+		var runs = new[]
+		{
+			LongZ2(1, new DateOnly(2026, 12, 8), 21000, 2.2m, 126),
+			LongZ2(2, new DateOnly(2026, 11, 24), 20500, 2.17m, 130),
+			LongZ2(3, new DateOnly(2026, 11, 17), 21500, 2.15m, 132),
+		};
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 11, 2), new DateOnly(2026, 12, 13), [], [], [], runs);
+
+		// Assert
+		var observation = result.Digest.ShouldHaveSingleItem();
+		observation.Topic.ShouldBe(DigestTopic.LongRun);
+		observation.Value.ShouldBe(1.048m);
+		observation.Baseline.ShouldBe(0.989m);
+	}
+
 	private static ActivityFacts Run(DateOnly date, decimal distanceM, decimal? durationS, decimal? movingS, decimal? load) =>
 		new() { Date = date, TypeKey = "running", WorkoutType = "other", DistanceM = distanceM, DurationS = durationS, MovingS = movingS, TrainingLoad = load };
+
+	private static RunFacts LongZ2(long id, DateOnly date, decimal distanceM, decimal avgSpeedMps, int avgHrBpm) =>
+		new()
+		{
+			ActivityId = id,
+			StartTimeLocal = date.ToDateTime(new TimeOnly(7, 30)),
+			Date = date,
+			TypeKey = "running",
+			WorkoutType = "longZ2",
+			HrSource = "strap",
+			DistanceM = distanceM,
+			AvgSpeedMps = avgSpeedMps,
+			AvgHrBpm = avgHrBpm,
+		};
 
 	private static BodyReading Reading(DateOnly date, int hour, int seq, WeeklyBodyDto values) =>
 		new(date, date.ToDateTime(new TimeOnly(hour, 0)), seq, values);

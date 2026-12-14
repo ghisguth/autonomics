@@ -16,12 +16,15 @@ namespace Autonomics.Controllers;
 public sealed class RollupsController : ControllerBase
 {
 	private readonly IRollupStore? _store;
+	private readonly IRunComparisonStore? _runs;
 
 	/// <summary>Initializes a new instance of the <see cref="RollupsController"/> class.</summary>
 	/// <param name="store">The rollup store, or <see langword="null"/> when no database is configured.</param>
-	public RollupsController(IRollupStore? store = null)
+	/// <param name="runs">The run store, or <see langword="null"/> when no database is configured.</param>
+	public RollupsController(IRollupStore? store = null, IRunComparisonStore? runs = null)
 	{
 		_store = store;
+		_runs = runs;
 	}
 
 	/// <summary>Returns the key numbers of an inclusive range.</summary>
@@ -51,18 +54,18 @@ public sealed class RollupsController : ControllerBase
 		return Ok(SummaryCalculator.Calculate(range.From, range.To, wellness, activities));
 	}
 
-	/// <summary>Returns the Monday-Sunday rollups of every week that overlaps an inclusive range, clipped to it.</summary>
+	/// <summary>Returns the Monday-Sunday rollups of every week that overlaps an inclusive range, clipped to it, with the weekly digest of the latest full week.</summary>
 	/// <param name="from">The first local day, <c>yyyy-MM-dd</c>.</param>
 	/// <param name="to">The last local day, <c>yyyy-MM-dd</c>.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The weeks, <c>400</c> for a missing, bad or reversed range, or <c>503</c> without a database.</returns>
+	/// <returns>The weeks and the digest, <c>400</c> for a missing, bad or reversed range, or <c>503</c> without a database.</returns>
 	[HttpGet("weekly")]
 	[ProducesResponseType<WeeklyResponse>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 	public async Task<IActionResult> GetWeeklyAsync([FromQuery] string? from, [FromQuery] string? to, CancellationToken cancellationToken)
 	{
-		if (_store is null)
+		if (_store is null || _runs is null)
 		{
 			return NoDatabase();
 		}
@@ -76,7 +79,8 @@ public sealed class RollupsController : ControllerBase
 		var wellness = await _store.GetWellnessAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
 		var activities = await _store.GetActivitiesAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
 		var body = await _store.GetBodyAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		return Ok(WeeklyRollups.Calculate(range.From, range.To, wellness, activities, body));
+		var runs = await _runs.GetRunsAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
+		return Ok(WeeklyRollups.Calculate(range.From, range.To, wellness, activities, body, runs));
 	}
 
 	private ObjectResult NoDatabase() => Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);

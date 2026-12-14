@@ -367,7 +367,7 @@ public sealed class MarkdownReportTests
 			day,
 			[day],
 			new SummaryResponse { From = From, To = To, Days = 3, DaysWithData = 0, Vo2Max = new Vo2RangeDto(), RunSessions = 0, RunDistanceKm = 0m, RunTimeS = 0m, StrengthSessions = 0, SwimSessions = 0, TotalLoad = 0m },
-			new WeeklyResponse { From = From, To = To, Weeks = [] },
+			new WeeklyResponse { From = From, To = To, Weeks = [], Digest = [] },
 			[],
 			[],
 			new RunComparisonsResponse { From = From, To = To, TotalRuns = 0, Groups = [] },

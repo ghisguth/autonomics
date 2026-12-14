@@ -68,7 +68,7 @@ public sealed class ExportService
 			throttleToday,
 			throttleDays,
 			SummaryCalculator.Calculate(from, to, wellness, activities),
-			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings),
+			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs),
 			days,
 			body,
 			RunComparisons.Calculate(from, to, runs),

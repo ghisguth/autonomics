@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using Autonomics.Analytics.Runs;
 using Autonomics.Models;
 
 namespace Autonomics.Analytics.Rollups;
@@ -20,12 +21,14 @@ public static class WeeklyRollups
 	/// <param name="wellness">The <c>daily_wellness</c> rows.</param>
 	/// <param name="activities">The activities.</param>
 	/// <param name="body">The body readings.</param>
-	/// <returns>The weekly rollups.</returns>
-	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body)
+	/// <param name="runs">The runs of the range; their <c>longZ2</c> group feeds the digest.</param>
+	/// <returns>The weekly rollups with the digest.</returns>
+	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body, IEnumerable<RunFacts> runs)
 	{
 		ArgumentNullException.ThrowIfNull(wellness);
 		ArgumentNullException.ThrowIfNull(activities);
 		ArgumentNullException.ThrowIfNull(body);
+		ArgumentNullException.ThrowIfNull(runs);
 		var wellnessRows = wellness.ToList();
 		var activityRows = activities.ToList();
 		var bodyRows = body.OrderBy(b => b.MeasuredLocal).ThenBy(b => b.Seq).ToList();
@@ -53,8 +56,12 @@ public static class WeeklyRollups
 			}
 		}
 
-		return new WeeklyResponse { From = from, To = to, Weeks = weeks };
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, LongZ2Sessions(from, to, runs));
+		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest };
 	}
+
+	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs) =>
+		RunComparisons.Calculate(from, to, runs).Groups.FirstOrDefault(g => g.WorkoutType == WorkoutType.LongZ2)?.Sessions ?? [];
 
 	private static WeeklyWellnessDto Wellness(List<WellnessDay> days) => new()
 	{
