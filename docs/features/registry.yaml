@@ -5472,3 +5472,16 @@ tasks:
     is blind to this class. Committed baselines no longer match rendered pixels. Do: regenerate the affected baselines
     to the current tokens, and decide the harness threshold policy (per-shot threshold or tighter YIQ) with a control
     test that proves a same-hue lightness shift is caught.'
+- id: M6.41
+  milestone: M6
+  title: 'Readiness Throttle: the Done-when clause "a selection whose date leaves the loaded range disappears" has no
+    test — its mutation survives 38/38'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B011 review; M6.12 report Found-not-fixed + falsifier round 1 mutation D (runs/M6.12/falsifier.md): caching
+    the last found day so a stale preview persists after the selection leaves the loaded range leaves the whole src/throttle
+    suite green (38/38); the code is the brief''s prescribed derivation verbatim and the brief''s URL-agnostic mock cannot
+    express a range change. Smallest fix (report): a range-aware history mock plus one test — select a day, re-render
+    on a range that excludes it, assert the preview is gone.'
