@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
 import { formatLocalDay, formatShortDay } from "../format/time";
 
@@ -84,8 +85,8 @@ function Legend({ fill, label }: { fill: string; label: string }) {
 	);
 }
 
-/** One cell per day for the condition and for each signal, so a threshold's effect shows over the whole range. */
-export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] }) {
+/** One cell per day for the condition and for each signal, so a threshold's effect shows over the whole range; the condition cells select a day for `children`. */
+export function ThrottleStripView({ days, selectedDate, onSelectDay, children }: { days: readonly ThrottleDayDto[]; selectedDate: string | null; onSelectDay: (date: string | null) => void; children?: ReactNode }) {
 	const count = (condition: ThrottleCondition) => days.filter((day) => day.condition === condition).length;
 	const hasData = days.some((day) => day.condition !== "unknown");
 
@@ -97,13 +98,22 @@ export function ThrottleStripView({ days }: { days: readonly ThrottleDayDto[] })
 			) : (
 				<>
 					<p className="text-secondary mt-1 text-sm tabular-nums">{`${days.length} days: ${count("green")} Green, ${count("red")} Red, ${count("unknown")} Unknown`}</p>
+					{children}
 					<div className="mt-3 overflow-x-auto">
-						<div data-testid="strip-grid" aria-hidden="true" className="flex flex-col gap-1">
+						<div data-testid="strip-grid" className="flex flex-col gap-1">
 							<div className="flex items-center gap-2">
 								<span className="text-muted w-20 shrink-0 text-xs">Condition</span>
 								<div className="flex min-w-0 flex-1 gap-px">
 									{days.map((day) => (
-										<span key={day.date} title={conditionTitle(day)} className={cellClass(day, conditionFill[day.condition])} />
+										<button
+											key={day.date}
+											type="button"
+											title={conditionTitle(day)}
+											aria-label={conditionTitle(day)}
+											aria-pressed={day.date === selectedDate}
+											onClick={() => onSelectDay(day.date === selectedDate ? null : day.date)}
+											className={`appearance-none ${cellClass(day, conditionFill[day.condition])}`}
+										/>
 									))}
 								</div>
 							</div>

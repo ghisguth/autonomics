@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { ThrottleDayDto } from "../api/types";
 import { ThrottleStripView } from "./ThrottleStripView";
 import { greenDay, redDay, shortSleep, signal, unknownDay } from "./testFixtures";
@@ -36,10 +37,11 @@ function rangeDays(start: string, count: number): ThrottleDayDto[] {
 }
 
 const days = [greenDay, redDay, unknownDay, firedAboveThreshold, shortSleepGreen];
+const onSelectDay = vi.fn();
 
 describe("ThrottleStripView", () => {
 	it("lists a row per day in order in the screen-reader table", () => {
-		render(<ThrottleStripView days={days} />);
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const table = screen.getByRole("table", { name: "Readiness Throttle by day" });
 		expect(table).not.toHaveClass("sr-only");
@@ -54,7 +56,7 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("counts the conditions and no longer names only the first and last day", () => {
-		render(<ThrottleStripView days={days} />);
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		expect(screen.getByText("5 days: 2 Green, 2 Red, 1 Unknown")).toBeInTheDocument();
 		expect(screen.queryByTestId("strip-first")).not.toBeInTheDocument();
@@ -63,7 +65,7 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("labels the 1st of each month in range, under that day's cell", () => {
-		render(<ThrottleStripView days={rangeDays("2026-09-20", 52)} />);
+		render(<ThrottleStripView days={rangeDays("2026-09-20", 52)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const ticks = screen.getAllByTestId("month-tick");
 		expect(ticks.map((tick) => tick.textContent)).toEqual(["Oct", "Nov"]);
@@ -73,13 +75,13 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("labels a range that starts on the 1st with that month", () => {
-		render(<ThrottleStripView days={rangeDays("2026-11-01", 3)} />);
+		render(<ThrottleStripView days={rangeDays("2026-11-01", 3)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		expect(screen.getAllByTestId("month-tick").map((tick) => tick.textContent)).toEqual(["Nov"]);
 	});
 
 	it("keeps a year of month labels from crowding a phone by hiding every other one there", () => {
-		render(<ThrottleStripView days={rangeDays("2025-12-15", 365)} />);
+		render(<ThrottleStripView days={rangeDays("2025-12-15", 365)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const ticks = screen.getAllByTestId("month-tick");
 		expect(ticks).toHaveLength(12);
@@ -88,7 +90,7 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("draws a divider before each Monday cell in every row, from a range that starts mid-week", () => {
-		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} />);
+		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const grid = screen.getByTestId("strip-grid");
 		const rows = Array.from(grid.children).slice(0, 5);
@@ -104,7 +106,7 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("never gives a Monday cell a different width from the others", () => {
-		render(<ThrottleStripView days={rangeDays("2026-10-15", 8)} />);
+		render(<ThrottleStripView days={rangeDays("2026-10-15", 8)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const monday = screen.getByTitle("Mon, Oct 19: Green");
 		const other = screen.getByTitle("Tue, Oct 20: Green");
@@ -113,7 +115,7 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("draws conditions and verdicts from the API's words, with a title on each condition cell", () => {
-		render(<ThrottleStripView days={days} />);
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		expect(screen.getByTitle("Thu, Oct 15: Green")).toHaveClass("bg-good/80", "dark:bg-good");
 		expect(screen.getByTitle("Fri, Oct 16: Red; HRV fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
@@ -127,21 +129,37 @@ describe("ThrottleStripView", () => {
 		expect(screen.getByTitle("Mon, Oct 19, Short sleep: Fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
 	});
 
-	it("hides the drawn grid from assistive technology", () => {
-		render(<ThrottleStripView days={days} />);
+	it("makes the condition cells selectable buttons, focusable and activatable by keyboard", async () => {
+		const user = userEvent.setup();
+		render(<ThrottleStripView days={days} selectedDate="2026-10-16" onSelectDay={onSelectDay} />);
 
-		expect(screen.getByTestId("strip-grid")).toHaveAttribute("aria-hidden", "true");
+		expect(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" })).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveAttribute("aria-pressed", "false");
+
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(onSelectDay).toHaveBeenCalledWith("2026-10-15");
+
+		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
+		expect(onSelectDay).toHaveBeenCalledWith(null);
+	});
+
+	it("leaves the drawn grid to assistive technology now that its condition cells are focusable buttons", () => {
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		expect(screen.getByTestId("strip-grid")).not.toHaveAttribute("aria-hidden");
 	});
 
 	it("says so when no day has data", () => {
-		render(<ThrottleStripView days={[unknownDay, { ...unknownDay, date: "2026-10-18" }]} />);
+		render(<ThrottleStripView days={[unknownDay, { ...unknownDay, date: "2026-10-18" }]} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		expect(screen.getByText("No wellness data in this range")).toBeInTheDocument();
 		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 	});
 
 	it("says so for an empty list", () => {
-		render(<ThrottleStripView days={[]} />);
+		render(<ThrottleStripView days={[]} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		expect(screen.getByText("No wellness data in this range")).toBeInTheDocument();
 	});
