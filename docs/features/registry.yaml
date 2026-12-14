@@ -4985,7 +4985,7 @@ tasks:
   title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-007.3; verified by the
     architect against the code. MockGarmin answers every day with the same sample (only the date rewritten), so the demo
@@ -4996,6 +4996,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-13T22:09-08:00
   brief: docs/features/briefs/M5.25.md
+  doneAt: 2026-12-13T22:56-08:00
+  report: docs/features/reports/M5.25.md
+  commits: [1249a1af, fd79fd67, 4c2a3791, b402bb20]
+  falsifierGoSha: b402bb20
 - id: M4.39
   milestone: M4
   title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
