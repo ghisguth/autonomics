@@ -5448,7 +5448,7 @@ tasks:
   title: 'Visual fixture weekly rollups build the contract SUM fields as MEAN: sleepS (and steps, pre-existing) in visual/fixtures/summary.ts'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B011 review; M6.23 report Found-not-fixed, verified at HEAD: weekOf in src/Autonomics/ClientApp/visual/fixtures/summary.ts:104
     defines column() = mean, and :137 assigns sleepS through it, while the wire contract is a weekly SUM (src/Autonomics.Analytics/Rollups/WeeklyRollups.cs:81
@@ -5457,13 +5457,16 @@ tasks:
     baseline. The fixture is pinned by visual/fixtures/fixtures.test.ts. Do: build the SUM fields as sums, update the
     lock, re-accept the affected summary shots.'
   batch: B011
+  startedAt: 2026-12-14T09:22-08:00
+  brief: docs/features/briefs/M3.42.md
+  group: M3.42,M6.40,M6.41
 - id: M6.40
   milestone: M6
   title: 'Visual baselines are stale after M6.21: pixelmatch YIQ 0.2 absorbs same-hue lightness shifts, so the gate cannot
     see the token change it was told to expect'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B011 review; M6.21 report "Visual baselines" + Found-not-fixed, verified: M6.21 (3ae9afa) changed rendered tokens
     (light brand #2580FF -> #0F67E0, light faint -> #646C7C, dark faint -> #8A92A3) but zero baseline PNGs changed, while
@@ -5475,13 +5478,16 @@ tasks:
     to the current tokens, and decide the harness threshold policy (per-shot threshold or tighter YIQ) with a control
     test that proves a same-hue lightness shift is caught.'
   batch: B011
+  startedAt: 2026-12-14T09:22-08:00
+  brief: docs/features/briefs/M6.40.md
+  group: M3.42,M6.40,M6.41
 - id: M6.41
   milestone: M6
   title: 'Readiness Throttle: the Done-when clause "a selection whose date leaves the loaded range disappears" has no
     test — its mutation survives 38/38'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B011 review; M6.12 report Found-not-fixed + falsifier round 1 mutation D (runs/M6.12/falsifier.md): caching
     the last found day so a stale preview persists after the selection leaves the loaded range leaves the whole src/throttle
@@ -5489,6 +5495,9 @@ tasks:
     express a range change. Smallest fix (report): a range-aware history mock plus one test — select a day, re-render
     on a range that excludes it, assert the preview is gone.'
   batch: B011
+  startedAt: 2026-12-14T09:22-08:00
+  brief: docs/features/briefs/M6.41.md
+  group: M3.42,M6.40,M6.41
 - id: M6.42
   milestone: M6
   title: 'Garmin login: a cancelled request whose Connected write throws DbException still loses the issued tokens — the
