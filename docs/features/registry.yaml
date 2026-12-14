@@ -5052,7 +5052,7 @@ tasks:
     the SDK warm-up; find the shared state and whether sync and reprocess decoding are affected'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B008 review. docs/features/reports/M4.17.md "Found, not fixed": file-based decoupling variants with mixed field
     sets were green alone and red together (parallel test run), so M4.17 fell back to FitPoint-built tests; M4.17 falsifier
@@ -5062,6 +5062,8 @@ tasks:
     name the shared state; if the decode path (FitReader/FitScalarExtractor, used by sync and reprocess) is affected,
     fix it there with a red test, else fix the test builder and restore one file-based M4.17 fallback test.'
   batch: B011
+  startedAt: 2026-12-13T23:54-08:00
+  brief: docs/features/briefs/M3.34.md
 - id: M3.35
   milestone: M3
   title: 'No-regression guard tests in a code task pass at BASE and turn check-task RED on main: say when the passes-at-base
