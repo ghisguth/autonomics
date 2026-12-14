@@ -25,6 +25,9 @@ builder.AddServiceDefaults();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+
+// A database failure at runtime answers the 503 problem every route documents, not the unhandled 500 below.
+builder.Services.AddExceptionHandler<DatabaseExceptionHandler>();
 builder.Services.Configure<ApiTokenOptions>(builder.Configuration.GetSection(ApiTokenOptions.Section));
 builder.Services.Configure<SameOriginOptions>(builder.Configuration.GetSection(SameOriginOptions.Section));
 
