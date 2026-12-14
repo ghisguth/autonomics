@@ -4721,7 +4721,7 @@ tasks:
   title: 'Contrast: the light brand colour and the dark faint text miss 4.5:1'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-020.4; verified by the
     architect against the code. index.css:19 light --brand is about 3.6-3.75:1 on the background and surface (links, white-on-brand
@@ -4730,6 +4730,10 @@ tasks:
   batch: B011
   startedAt: 2026-12-14T00:53-08:00
   brief: docs/features/briefs/M6.21.md
+  doneAt: 2026-12-14T01:36-08:00
+  report: docs/features/reports/M6.21.md
+  commits: [3ae9afa0]
+  falsifierGoSha: 3ae9afa0
 - id: M6.22
   milestone: M6
   title: 'Multi-year ranges are slow on a phone: quadratic helpers, a 10-year fallback query on Body, and one 844 KB bundle'
