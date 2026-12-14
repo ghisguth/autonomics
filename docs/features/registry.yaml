@@ -5414,12 +5414,14 @@ tasks:
   title: 'HR zone profiles: a Delete button in Settings, with its vitest and the /settings visual baseline'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.13]
   notes: Split from M4.13 by the user's decision 2 (a), 2026-12-13. The Delete button on each profile row (HrZonesSectionView.tsx),
     client.ts DELETE call, activity and settings query invalidation (the server reprocesses, per M6.13), vitest, and the
     /settings shot.
   batch: B012
+  startedAt: 2026-12-14T15:00-08:00
+  brief: docs/features/briefs/M4.41.md
 - id: M3.39
   milestone: M3
   title: docs/features/README.md does not describe decisions 45-59 (falsifier guard, C# at-base in make check, land needs
