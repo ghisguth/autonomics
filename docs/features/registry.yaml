@@ -4748,7 +4748,7 @@ tasks:
     training chart'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-004; verified by the architect
     against the code. Summary opens with range averages, then separate training (run km) and recovery charts and the rollup
@@ -4757,6 +4757,8 @@ tasks:
     prior week and the 4-week mean: total load, run km, strength sessions, HRV, sleep, weight; plot total load on the
     weekly training chart. Uses the existing weekly rollups.'
   batch: B011
+  startedAt: 2026-12-13T19:01-08:00
+  brief: docs/features/briefs/M6.23.md
 - id: M6.24
   milestone: M6
   title: A database error answers 500 instead of 503, and a failed write right after a Garmin login loses the new tokens
