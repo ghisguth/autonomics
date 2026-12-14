@@ -221,8 +221,11 @@ public sealed class WeeklyDigestTests
 	[Fact]
 	public void DigestShouldStayEmptyWithOnlyOneBaselineWeek()
 	{
-		// Arrange / Act: one baseline week is not a baseline
-		var (digestWeekStart, digest) = WeeklyDigest.Calculate([Week(new DateOnly(2026, 11, 23), hrv: 50m), Week(WMonday, hrv: 60m)], []);
+		// Arrange / Act: one baseline week is not a baseline; the load pair would fire on two weeks, so only the
+		// global gate keeps the digest empty here
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(
+			[Week(new DateOnly(2026, 11, 23), hrv: 50m, totalLoad: 100m), Week(WMonday, hrv: 60m, totalLoad: 200m)],
+			[]);
 
 		// Assert
 		digestWeekStart.ShouldBe(WMonday);
@@ -256,11 +259,13 @@ public sealed class WeeklyDigestTests
 	[Fact]
 	public void WeightShouldStaySilentWithSevenFullWeeks()
 	{
-		// Arrange: seven full weeks carry a one-kg move but never reach the eight-week requirement
+		// Arrange: seven full weeks whose last four mean 1.5 kg above their first four, but never reach the
+		// eight-week requirement, so the weight topic is never judged
+		var weights = new decimal?[] { 79m, 79m, 79m, 80m, 81m, 81m, 81m };
 		var weeks = new List<WeeklyRollupDto>();
-		foreach (var monday in FullMondays(7))
+		foreach (var (monday, weight) in FullMondays(7).Zip(weights))
 		{
-			weeks.Add(Week(monday, weight: monday < new DateOnly(2026, 11, 9) ? 80m : 81m));
+			weeks.Add(Week(monday, weight: weight));
 		}
 
 		// Act
