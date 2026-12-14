@@ -44,9 +44,17 @@ export async function settle(page: Page): Promise<void> {
 }
 
 /**
+ * The pixelmatch YIQ distance a shot tolerates per channel: below the ~0.07 a same-hue token lightness shift reached
+ * (M6.21, M6.40), so such a shift fails a shot instead of passing under pixelmatch's default 0.2. A shot that
+ * legitimately needs looser passes its own `threshold` with a comment saying why.
+ */
+export const SHOT_THRESHOLD = 0.05;
+
+/**
  * Full-page screenshot compared with `baselines/<spec>/<name>-<project>.png` (`snapshotPathTemplate`). A tolerance
- * looser than the default (`maxDiffPixels: 0`) is passed per shot, with a comment saying why. The expected path is
- * appended to `produced.txt` so `make visual-accept` can delete baselines no test produces any more.
+ * looser than the default (`maxDiffPixels: 0`, {@link SHOT_THRESHOLD}) is passed per shot, with a comment saying why.
+ * The expected path is appended to `produced.txt` so `make visual-accept` can delete baselines no test produces any
+ * more.
  */
 export async function expectShot(page: Page, name: string, options: PageAssertionsToHaveScreenshotOptions = {}): Promise<void> {
 	await settle(page);
@@ -57,7 +65,15 @@ export async function expectShot(page: Page, name: string, options: PageAssertio
 	const height = await page.evaluate(() => document.documentElement.scrollHeight);
 	const width = page.viewportSize()?.width ?? 0;
 	const clip = height > MAX_SHOT_HEIGHT ? { x: 0, y: 0, width, height: MAX_SHOT_HEIGHT } : undefined;
-	await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, ...(clip ? { clip } : {}), animations: "disabled", caret: "hide", maxDiffPixels: 0, ...options });
+	await expect(page).toHaveScreenshot(`${name}.png`, {
+		fullPage: true,
+		...(clip ? { clip } : {}),
+		animations: "disabled",
+		caret: "hide",
+		maxDiffPixels: 0,
+		threshold: SHOT_THRESHOLD,
+		...options,
+	});
 }
 
 export { expect };
