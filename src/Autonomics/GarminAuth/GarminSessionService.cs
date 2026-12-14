@@ -48,7 +48,8 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	private readonly TimeProvider _time;
 	private readonly ILogger<GarminSessionService> _logger;
 
-	// A refreshed set whose save failed: Garmin has rotated the token, so this is the only valid one. Guarded by the gate.
+	// A refreshed or issued set whose save failed: Garmin has rotated the token or issued a new one at login, so this is
+	// the only valid one. Guarded by the gate.
 	private GarminTokenSet? _pending;
 
 	// Until when logins are refused after a RateLimited or Blocked answer. Guarded by the gate.
@@ -83,21 +84,27 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 
 	public async Task<GarminSessionState> GetStateAsync(CancellationToken cancellationToken)
 	{
-		var row = await _store.ReadAsync(cancellationToken).ConfigureAwait(false);
-		if (IsStaleMfa(row))
+		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
 		{
-			await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-			try
+			// A login whose write failed keeps its tokens here; a status read persists them instead of forcing a second SSO login.
+			if (_pending is not null)
+			{
+				await TrySavePendingAsync().ConfigureAwait(false);
+			}
+
+			var row = await _store.ReadAsync(cancellationToken).ConfigureAwait(false);
+			if (IsStaleMfa(row))
 			{
 				row = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
 			}
-			finally
-			{
-				_gate.Release();
-			}
-		}
 
-		return new GarminSessionState(EffectiveStatus(row), row?.UpdatedAt, row?.LastError);
+			return new GarminSessionState(EffectiveStatus(row), row?.UpdatedAt, row?.LastError);
+		}
+		finally
+		{
+			_gate.Release();
+		}
 	}
 
 	public Task<GarminLoginOutcome> LoginAsync(string password, CancellationToken cancellationToken)
@@ -123,6 +130,9 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Garmin refreshed the tokens but saving them failed; the new set is kept in memory and saved first on the next call")]
 	private static partial void LogSaveFailed(ILogger logger, Exception exception);
+
+	[LoggerMessage(Level = LogLevel.Warning, Message = "A Garmin login issued the tokens but saving them failed; the set is kept in memory and saved first on the next call")]
+	private static partial void LogLoginSaveFailed(ILogger logger, Exception exception);
 
 	[LoggerMessage(Level = LogLevel.Warning, Message = "Garmin rejected the refresh, the session is Expired: {Diagnostics}")]
 	private static partial void LogRefreshRejected(ILogger logger, StepResult diagnostics);
@@ -208,6 +218,12 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
+			// A login whose write failed keeps its tokens pending; persist them first so the checks below see the session they create.
+			if (_pending is not null)
+			{
+				await TrySavePendingAsync().ConfigureAwait(false);
+			}
+
 			// Only a Connected result may replace a Connected row; any other attempt would wipe the one valid token set.
 			var current = await ReadResolvedAsync(cancellationToken).ConfigureAwait(false);
 			if (current is not null && ParseStatus(current.Status) == GarminAuthStatus.Connected)
@@ -231,8 +247,19 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 			switch (result)
 			{
 				case GarminLoginConnected connected:
-					await WriteAsync(GarminAuthStatus.Connected, connected.Tokens, null).ConfigureAwait(false);
-					return new GarminLoginOutcome(GarminAuthStatus.Connected, null, null, null);
+					try
+					{
+						await WriteAsync(GarminAuthStatus.Connected, connected.Tokens, null).ConfigureAwait(false);
+						return new GarminLoginOutcome(GarminAuthStatus.Connected, null, null, null);
+					}
+					catch (DbException exception) when (!cancellationToken.IsCancellationRequested)
+					{
+						// Garmin has issued the only valid set; a dead database must not lose it, so the next call saves it first.
+						_pending = connected.Tokens;
+						LogLoginSaveFailed(_logger, exception);
+						throw;
+					}
+
 				case GarminLoginMfaRequired mfa:
 					await WriteAsync(GarminAuthStatus.MfaPending, null, null).ConfigureAwait(false);
 					return new GarminLoginOutcome(GarminAuthStatus.MfaPending, mfa.ChallengeId, mfa.ExpiresAt, null);

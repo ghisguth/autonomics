@@ -20,7 +20,7 @@ internal sealed class FakeGarminAuthStore : IGarminAuthStore
 		if (FailNextWrite)
 		{
 			FailNextWrite = false;
-			throw new InvalidOperationException("The database is down.");
+			throw new TestDbException("The database is down.");
 		}
 
 		Writes++;

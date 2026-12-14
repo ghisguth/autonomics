@@ -381,6 +381,7 @@ public sealed class GarminSessionServiceTests
 		var token = TestContext.Current.CancellationToken;
 		(await fixture.Service.GetAccessAsync(token)).ShouldBe(new GarminAccessUnavailable("TokenSaveFailed"));
 		fixture.Store.Row.ShouldNotBeNull().Status = "Expired";
+		fixture.Store.FailNextWrite = true; // The pending flush meets the failure too, so the login has to stand on its own.
 		fixture.Client.LoginResult = new GarminLoginConnected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
 
 		// Act
@@ -392,6 +393,51 @@ public sealed class GarminSessionServiceTests
 		access.ShouldBe(new GarminAccessGranted("login-access"));
 		fixture.Client.RefreshRequests.ShouldBe(1);
 		fixture.Open(fixture.Store.Row.ShouldNotBeNull()).access.ShouldBe("login-access");
+	}
+
+	[Fact]
+	public async Task ALoginWithAFailedWriteShouldKeepTheTokensPendingAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedRow("Expired", Start);
+		fixture.Store.FailNextWrite = true;
+		fixture.Client.LoginResult = new GarminLoginConnected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
+		var token = TestContext.Current.CancellationToken;
+
+		// Act
+		await fixture.Service.LoginAsync(PasswordSentinel, token).ShouldThrowAsync<TestDbException>();
+		var state = await fixture.Service.GetStateAsync(token);
+
+		// Assert
+		state.Status.ShouldBe(GarminAuthStatus.Connected);
+		fixture.Client.LoginCalls.ShouldBe(1);
+		fixture.Store.Writes.ShouldBe(1);
+		var (access, refresh) = fixture.Open(fixture.Store.Row.ShouldNotBeNull());
+		access.ShouldBe("login-access");
+		refresh.ShouldBe("login-refresh");
+		fixture.Logger.Lines.ShouldContain(l => l.StartsWith("Warning", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task ASecondLoginShouldPersistAPendingRotationWithoutCallingGarminAgainAsync()
+	{
+		// Arrange: a refresh rotated the tokens but its save failed, so the row still holds the old set.
+		var fixture = new Fixture(Email);
+		fixture.SeedConnected("access-0", "refresh-0", Start.AddMinutes(1));
+		fixture.Store.FailNextWrite = true;
+		var token = TestContext.Current.CancellationToken;
+		(await fixture.Service.GetAccessAsync(token)).ShouldBe(new GarminAccessUnavailable("TokenSaveFailed"));
+
+		// Act
+		var outcome = await fixture.Service.LoginAsync(PasswordSentinel, token);
+
+		// Assert
+		outcome.ShouldBe(new GarminLoginOutcome(GarminAuthStatus.Failed, null, null, GarminAuthFailure.AlreadyConnected));
+		fixture.Client.LoginCalls.ShouldBe(0);
+		var (access, refresh) = fixture.Open(fixture.Store.Row.ShouldNotBeNull());
+		access.ShouldBe("access-1");
+		refresh.ShouldBe("refresh-1");
 	}
 
 	[Fact]
@@ -716,22 +762,5 @@ public sealed class GarminSessionServiceTests
 			KeyRingFault.Unrelated => throw new NotImplementedException(),
 			_ => new InvalidOperationException("unrelated"),
 		};
-	}
-
-	private sealed class TestDbException : System.Data.Common.DbException
-	{
-		public TestDbException()
-		{
-		}
-
-		public TestDbException(string message)
-			: base(message)
-		{
-		}
-
-		public TestDbException(string message, Exception innerException)
-			: base(message, innerException)
-		{
-		}
 	}
 }
