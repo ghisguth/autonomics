@@ -58,3 +58,9 @@ Swift is not faster per token: decode 84 vs 81 tok/s, prefill 689 vs 684 tok/s, 
 ## Verdict
 Swift as the default: same quality, about 2.2x faster per task, about 3x less generation time per batch. For unsloth
 on hard investigations, an implementer at `high` would likely cut its reasoning; untested.
+
+## Correction (architect, 2026-12-14)
+"Every agent at `xhigh`" is wrong. Oh My Pi never sent the effort: the server log shows `effort absent → high` on
+every request, and the effort is only sent when a model's compat sets `qwenTemplateReasoningEffort: true`. Both
+batches ran both models at `high`. The token, time and quality numbers above stand. The closing advice to put the
+unsloth implementer at `high` is moot, because it was already there. See `2026-12-14-model-effort-report.md`.
