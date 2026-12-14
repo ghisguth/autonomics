@@ -5626,7 +5626,7 @@ tasks:
     60)'
   tier: T0
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External review 2026-12-14, checked by the architect: docs/features/README.md:93-95 says the OMP falsifier guard
     judges edits, bash, redirection and tee (decisions 45 and 56) but decision 63 added cp, mv, rm and the rest; README.md:118
@@ -5636,3 +5636,6 @@ tasks:
   batch: B012
   startedAt: 2026-12-14T15:21-08:00
   brief: docs/features/briefs/M3.43.md
+  doneAt: 2026-12-14T15:26-08:00
+  report: docs/features/reports/M3.43.md
+  commits: [496326aa]
