@@ -256,6 +256,87 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldPrintTheWeeklyDigestAfterTheWeeklyTable()
+	{
+		// Arrange
+		var weekly = new WeeklyResponse
+		{
+			From = From,
+			To = To,
+			Weeks =
+			[
+				new WeeklyRollupDto
+				{
+					WeekStart = From,
+					From = From,
+					To = To,
+					Days = 3,
+					DaysWithData = 0,
+					Wellness = new(),
+					Training = new() { RunSessions = 0, RunDistanceKm = 0m, RunTimeS = 0m, StrengthSessions = 0, SwimSessions = 0, SwimDistanceM = 0m, TotalLoad = 0m },
+					Body = new(),
+				},
+			],
+			DigestWeekStart = new DateOnly(2026, 12, 7),
+			Digest =
+			[
+				new DigestObservationDto { Topic = DigestTopic.Hrv, Text = "HRV averaged 62.1 ms, 18% above the previous 4 weeks (52.5 ms).", Value = 62.1m, Baseline = 52.5m },
+				new DigestObservationDto { Topic = DigestTopic.Weight, Text = "Weight averaged 74.2 kg, 0.8 kg above the previous 4 weeks (73.4 kg).", Value = 74.2m, Baseline = 73.4m },
+			],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Weekly = weekly }, "<version>", Calendar);
+
+		// Assert
+		var lines = text.Split('\n');
+		var heading = lines.IndexOf("## Weekly Digest");
+		heading.ShouldBeGreaterThan(lines.IndexOf("## Weekly Summary"));
+		lines[heading..(heading + 6)].ShouldBe(
+		[
+			"## Weekly Digest",
+			string.Empty,
+			"**Week of 2026-12-07:**",
+			string.Empty,
+			"- HRV averaged 62.1 ms, 18% above the previous 4 weeks (52.5 ms).",
+			"- Weight averaged 74.2 kg, 0.8 kg above the previous 4 weeks (73.4 kg).",
+		]);
+	}
+
+	// passes-at-base: pins that an empty digest prints no section
+	[Fact]
+	public void RenderShouldPrintNoWeeklyDigestSectionWhenTheDigestIsEmpty()
+	{
+		// Act
+		var text = MarkdownReport.Render(Data(), "<version>", Calendar);
+
+		// Assert
+		text.ShouldNotContain("Weekly Digest");
+		text.ShouldNotContain("Week of");
+	}
+
+	[Fact]
+	public void RenderShouldPrintNoWeekOfLineWhenDigestWeekStartIsNull()
+	{
+		// Arrange
+		var weekly = new WeeklyResponse
+		{
+			From = From,
+			To = To,
+			Weeks = [],
+			DigestWeekStart = null,
+			Digest = [new DigestObservationDto { Topic = DigestTopic.Load, Text = "Total load averaged 812.4, 12% above the previous 4 weeks (725.4).", Value = 812.4m, Baseline = 725.4m }],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Weekly = weekly }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("## Weekly Digest");
+		text.ShouldNotContain("Week of");
+	}
+
+	[Fact]
 	public void RenderShouldPrintEveryHeadingInOrderAndEndWithOneLineFeed()
 	{
 		// Act

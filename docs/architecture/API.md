@@ -153,10 +153,13 @@ no detail), never an unhandled `500`.
   field errors on `from` or `to`; `503` without a database. A SPA route: no token. Nothing is stored.
 - The report only formats what the read routes return (the same store calls and calculators, in `ExportService`), so
   every number is the one the pages show. It opens with the range, the generation time (in the configured zone, with its
-  id), the version and a legend, then thirteen sections in a fixed order, each heading always present
-  (`_No data in range._` when empty): Readiness Throttle, Executive Summary, Weekly Summary, VO2 Max and Training
-  Status, Training Load, HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run Workout
-  Comparison, Strength, Activities.
+  id), the version and a legend, then fourteen sections in a fixed order, each heading always present
+  (`_No data in range._` when empty) except Weekly Digest, the one section whose heading appears only when the
+  digest is non-empty: Readiness Throttle, Executive Summary, Weekly Summary, Weekly Digest, VO2 Max and Training
+  Status, Training Load, HRV and Recovery, Sleep, Cardiovascular, Energy and Hydration, Body Composition, Run
+  Workout Comparison, Strength, Activities. Weekly Digest prints the `GET /api/weekly` digest observations
+  verbatim, one `- ` bullet each after the weekly table, under `**Week of <the digest Monday>:**` when
+  `digestWeekStart` is set.
 - Activities has one table per kind that has an activity (`### Runs`, `### Strength`, `### Swims`, `### Other`, each
   with its count), one row per activity, oldest first, and under the strength table one `**Exercises**` line per
   session with exercises, labelled with the session's date and start time and listing each as

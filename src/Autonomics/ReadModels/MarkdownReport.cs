@@ -63,6 +63,7 @@ public static class MarkdownReport
 		Throttle(output, data);
 		Summary(output, data.Summary);
 		Weekly(output, data.Weekly);
+		Digest(output, data.Weekly);
 		Vo2(output, data.Days);
 		TrainingLoad(output, data.Days);
 		Hrv(output, data.Days);
@@ -149,6 +150,27 @@ public static class MarkdownReport
 				Number(w.Training.SwimDistanceM),
 				Number(w.Training.TotalLoad),
 			}));
+	}
+
+	/// <summary>The digest week's observations of <c>GET /api/weekly</c>, printed verbatim as one bullet each; an empty digest prints nothing, so a quiet week's report is unchanged.</summary>
+	private static void Digest(StringBuilder output, WeeklyResponse weekly)
+	{
+		if (weekly.Digest.Count == 0)
+		{
+			return;
+		}
+
+		Heading(output, "## Weekly Digest");
+		if (weekly.DigestWeekStart is { } week)
+		{
+			Line(output, $"**Week of {Day(week)}:**");
+			Line(output);
+		}
+
+		foreach (var observation in weekly.Digest)
+		{
+			Line(output, $"- {Text(observation.Text)}");
+		}
 	}
 
 	private static void Vo2(StringBuilder output, IReadOnlyList<DailyWellnessDto> days)
