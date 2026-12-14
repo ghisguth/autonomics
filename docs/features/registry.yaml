@@ -5485,3 +5485,16 @@ tasks:
     suite green (38/38); the code is the brief''s prescribed derivation verbatim and the brief''s URL-agnostic mock cannot
     express a range change. Smallest fix (report): a range-aware history mock plus one test — select a day, re-render
     on a range that excludes it, assert the preview is gone.'
+- id: M6.42
+  milestone: M6
+  title: 'Garmin login: a cancelled request whose Connected write throws DbException still loses the issued tokens — the
+    keep-pending catch skips them'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B011 review; M6.24 report Found-not-fixed + falsifier round 1 (INFERENCE, code reading): in src/Autonomics/GarminAuth/GarminSessionService.cs
+    the keep-pending catch is filtered when (!cancellationToken.IsCancellationRequested) while WriteAsync saves with CancellationToken.None,
+    so a cancelled request plus a DbException loses the issued set — the exact bug class M6.24 (4c9b195) fixed for non-cancelled
+    writes ("a failed write right after a Garmin login loses the new tokens"). Falsifier smallest fix: drop the when clause
+    (or align the token with the save), plus one test for the compound case.'
