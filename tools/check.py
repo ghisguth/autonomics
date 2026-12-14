@@ -129,7 +129,7 @@ EXPERIMENT_PARAGRAPH = re.compile(r"^\*\*Experiment:\*\*(.*?)(?=^\s*$|^#|^\*\*[^
 REPORT_EXPERIMENT = re.compile(r"^>\s*\*\*Experiment:\*\*(.*)$")
 # The falsifier's `### Experiments` table (DECISIONS.md #61): `| E<n> | what I changed or ran | target | result |`.
 # Rounds of tasks started before EXPERIMENTS_FROM keep the older rules.
-EXPERIMENTS_FROM = "2026-12-14T09:30-08:00"
+EXPERIMENTS_FROM = "2026-12-14T10:45-08:00"
 EXPERIMENT_ROW = re.compile(r"^\|\s*(E\d+)\s*\|(.*)\|\s*$", re.MULTILINE)
 IN_SCOPE_TARGETS = ("done-when", "fix", "bug class", "gate")
 OUTSIDE_TARGET = "outside"
