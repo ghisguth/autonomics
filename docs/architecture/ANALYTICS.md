@@ -241,6 +241,43 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
 - **POC defects not carried**: (2) a sum over a week without data is `null`, not 0 (pandas `sum` gave 0 steps);
   (3) a week with activities but no daily row is still listed (the POC built weeks from daily rows only);
   (4) a VO2 max of 0 is a value, not missing (the POC's `if r["vo2_max"]`). Defect (1), `W-MON` weeks, is above.
+- **Weekly digest** (`WeeklyDigest.Calculate`, computed on read from the weekly values and the run sessions the
+  routes already return; nothing is stored, so the raw-first invariant does not apply): `GET /api/weekly` also
+  answers `digestWeekStart` — the Monday of the digest week W, the last week with `Days == 7`, null without one —
+  and `digest`, at most five one-sentence observations in the fixed order `hrv`, `restingHr`, `load`, `longRun`,
+  `weight`, each fired alone when its signal clears its threshold against the baseline B, the up to 4 full weeks
+  right before W (full weeks are contiguous; only the first and last week of a range are clipped). No W, or fewer
+  than 2 B weeks: no observation. Thresholds compare unrounded decimals; sentence numbers are rounded away from
+  zero (`Rounding.Round`), percents whole; "previous 4 weeks" and "4-week average" say the real B count (2 to 4).
+  A full week that ends on the range's last day has a partial last day; accepted.
+- **Digest wellness topics** (`hrv`, `restingHr`): need `W.DaysWithData >= 4`, the value in W and at least 2 B
+  weeks with a value; the baseline is the plain mean of those weekly values — a mean of up to 4 weekly means, not
+  of 28 days, traceable to the table by design. `hrv` fires on `|v - base| / base >= 10 %`, is skipped when the
+  baseline is not above 0, and its sentence carries the load clause (`higher`/`lower`, `unchanged` when the
+  percent rounds to 0, left out when the B load mean is 0). `restingHr` fires on `|v - base| >= 2.0 bpm`.
+- **Digest load topic**: fires on B mean > 0 and `v / base >= 1.5` or `<= 0.5`; not shown when `hrv` fired (that
+  sentence carries it).
+- **Digest long-run topic** (`longRun`, decision B 2026-12-12): reads the stored `longZ2` workout type's sessions
+  from `RunComparisons.Calculate` (never the editable rule names; the group's thirds deltas are a range comparison
+  and are not used), so its numbers match the Runs page. W runs: the `longZ2` sessions dated in W; B runs: the
+  `longZ2` sessions dated in the same B weeks whose distance is within 0.75 to 1.25 times the median W distance
+  (HR drifts with duration), each with non-null pace, HR and distance — a run missing one is skipped, never read
+  as 0; needs >= 1 W run and >= 2 B runs, else silent. The metric is distance per heartbeat,
+  `E = 60000 / (pace s/km x HR bpm)` metres per beat (speed over HR, like TrainingPeaks' efficiency factor), from
+  the unrounded medians of the session values; it fires on `|(E(W) - E(B)) / E(B)| >= 5 %`. The pace text is m:ss
+  from whole seconds rounded once (459.5 s is `7:40`, 479.6 s is `8:00`, never `7:60`); the percent comes from the
+  two pace/HR pairs the sentence prints (the efficiency of the medians), not a median of per-run efficiencies, so
+  a reader can recompute it. `Value` and `Baseline` are `E(W)` and `E(B)`, 3 decimals.
+- **Digest weight topic**: needs 8 full weeks ending at W; L = W and the 3 before, P = the 4 before L, each with
+  >= 2 `WeightKg`; fires on `|mean(L) - mean(P)| >= 1.0 kg`. The kg/week rate prints unsigned (the word says
+  above or below); the fat-free clause appears only when both halves have >= 2 `FatFreeKg`, as a number, never
+  "holding" (FitIndex derives fat-free mass from weight, so "holding" would claim what the scale cannot measure),
+  and a change of 0.00 prints `0.00 kg` without a sign.
+- **Digest calibration** (local deploy, read-only): hrv fires 15 of 47 full weeks 2025-12-29..2026-11-16 (the
+  October trough four in a row), restingHr 4, load 12 before suppression, weight 8 of 30 evaluable windows;
+  long-Z2 (52 runs 2025-06-01..2026-12-12, about one a week): 28 of 69 weeks evaluable, fires on 8 (12 % of all
+  weeks; 4 better, 4 worse) — 4 % would fire 9, 6 % 6, 8 % 5 — catching 2026-08-31 (8:55/km at 139 bpm, -21 %)
+  and 2026-08-17 (+8 %).
 
 ## 8. Readiness Throttle
 Three signals, each judged **against the user's own baseline**, computed on read from `daily_wellness` for any day

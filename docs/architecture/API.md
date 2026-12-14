@@ -119,7 +119,7 @@ no detail), never an unhandled `500`.
 | GET | `/api/throttle?date=` | exists: a date's (default today) Condition, directive, per-signal breakdown (`ThrottleDayDto`) |
 | GET | `/api/throttle/history?from=&to=` | exists: the daily strip with the signals behind each day (`ThrottleDayDto[]`) |
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
-| GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks (`WeeklyResponse`) |
+| GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks, the weekly digest (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
@@ -217,8 +217,11 @@ no detail), never an unhandled `500`.
 - `GET /api/weekly` returns `weeks`, one entry per Monday from the Monday of `from` to the Monday of `to`, oldest first,
   each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
   `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
-  (the last non-null value of each scale and tape column by reading time, then `seq`). The rules are in
-  ANALYTICS.md §7.
+  (the last non-null value of each scale and tape column by reading time, then `seq`); plus `digestWeekStart` (the
+  Monday of the digest week, the last full week of the range, null without one) and `digest` (the week's
+  deterministic observations in topic order, empty when no signal clears its threshold). The route also reads the
+  range's runs, the same store as `GET /api/runs/comparisons`, and answers `503` when either store is missing. The
+  rules are in ANALYTICS.md §7.
 - Numbers are `decimal` and rounded on output only (midpoints away from zero); a "last" value keeps its column's scale.
 - Zero versus null (rule 5): an absent activity is a fact, so counts and activity sums are 0 in a week without
   activities; a daily mean, sum or last value that no day of the week has is `null`, never 0.
