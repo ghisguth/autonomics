@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Suspense, useRef } from "react";
 import { NavLink, Outlet, matchPath, useLocation } from "react-router";
 import { RangePicker } from "../dateRange/RangePicker";
 import { RangeSheet } from "../dateRange/RangeSheet";
@@ -12,7 +12,7 @@ import { SyncNowButton } from "./SyncNowButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEdgeFade } from "./useEdgeFade";
 
-/** The frame around every page: a sticky header (name and nav tabs) and the page. */
+/** The frame around every page: a sticky header (name and nav tabs) and the page; the boundary around the outlet keeps the frame up while a lazy page chunk loads, and its fallback starts with "Loading" because the visual settle waits for it to be gone. */
 export function AppShell() {
 	const { pathname, search } = useLocation();
 	const carried = rangeSearch(search);
@@ -60,7 +60,9 @@ export function AppShell() {
 				</div>
 			)}
 			<main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
-				<Outlet />
+				<Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
+					<Outlet />
+				</Suspense>
 			</main>
 		</div>
 	);
