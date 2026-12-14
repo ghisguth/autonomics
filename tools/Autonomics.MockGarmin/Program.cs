@@ -11,7 +11,7 @@ builder.Services.AddSingleton(provider =>
 {
 	var configuration = provider.GetRequiredService<IConfiguration>();
 	var samplesPath = configuration["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin");
-	return new SampleStore(Path.GetFullPath(samplesPath), bool.TryParse(configuration["MockGarmin:VarySamples"], out var varySamples) && varySamples);
+	return new SampleStore(Path.GetFullPath(samplesPath), provider.GetRequiredService<TimeProvider>(), bool.TryParse(configuration["MockGarmin:VarySamples"], out var varySamples) && varySamples);
 });
 var app = builder.Build();
 
