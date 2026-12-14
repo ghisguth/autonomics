@@ -5030,7 +5030,7 @@ tasks:
   title: 'Weekly digest on the Summary page: show the digest sentences above the cards'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.38]
   notes: 'Follow-up named by the M4.38 brief (docs/features/briefs/M4.38.md): M4.38 adds digestWeekStart and digest to
     GET /api/weekly; this row renders them on Summary (src/Autonomics/ClientApp/src/summary/), empty digest renders nothing,
@@ -5038,6 +5038,10 @@ tasks:
   batch: B012
   startedAt: 2026-12-14T14:42-08:00
   brief: docs/features/briefs/M4.39.md
+  doneAt: 2026-12-14T15:00-08:00
+  report: docs/features/reports/M4.39.md
+  commits: [61001be3, fa4f7bed]
+  falsifierGoSha: fa4f7bed
 - id: M4.40
   milestone: M4
   title: 'Markdown export: a Weekly digest section'
