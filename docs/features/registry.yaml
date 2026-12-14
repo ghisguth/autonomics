@@ -3865,8 +3865,8 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: [M2.11]
-  notes: '[2026-12-11 depends] added M2.11; removed -'
+  depends_on: []
+  notes: '[2026-12-11 depends] added M2.11; removed - [2026-12-14 depends] added -; removed M2.11'
 - id: M2.27
   milestone: M2
   title: 'Sync details show when the next scheduled run is due: one source for the CronJob times, locked by a test to
