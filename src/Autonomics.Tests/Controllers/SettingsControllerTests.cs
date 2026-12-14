@@ -1,9 +1,11 @@
 using Autonomics.Controllers;
 using Autonomics.Models;
+using Autonomics.Projections;
 using Autonomics.Storage;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 using NSubstitute;
 
@@ -31,6 +33,36 @@ public sealed class SettingsControllerTests
 		put.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
 		post.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
 		replace.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+	}
+
+	[Fact]
+	public async Task DeleteHrZoneShouldReprocessEvenWhenTheRequestDisconnectsAsync()
+	{
+		// Arrange: the client disconnects right after the delete commits; the range read and the reprocess must survive it.
+		using var cts = new CancellationTokenSource();
+		var store = Substitute.For<ISettingsStore>();
+		store.DeleteHrZoneProfileAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(
+			async _ =>
+			{
+				await cts.CancelAsync();
+				return true;
+			});
+		store.GetHrZoneProfilesAsync(Arg.Any<CancellationToken>()).Returns(
+			ci =>
+			{
+				ci.Arg<CancellationToken>().ThrowIfCancellationRequested();
+				return Task.FromResult<IReadOnlyList<HrZoneProfileDto>>([]);
+			});
+		var factory = Substitute.For<IDbContextFactory<AutonomicsDbContext>>();
+		factory.CreateDbContextAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<AutonomicsDbContext>(new ProjectionIntegrityException("A stored file cannot be projected.")));
+		var controller = new SettingsController(store, new ReprocessService(factory, TimeProvider.System, []));
+
+		// Act
+		var result = await controller.DeleteHrZoneAsync("2017-01-01", cts.Token);
+
+		// Assert: the reprocess ran — its sentinel failure is the 500 — so the disconnect could not skip it.
+		var problem = result.ShouldBeOfType<ObjectResult>();
+		problem.StatusCode.ShouldBe(StatusCodes.Status500InternalServerError);
 	}
 
 	private static NewHrZoneProfile Profile() => new()

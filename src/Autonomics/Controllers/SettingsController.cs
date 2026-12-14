@@ -129,7 +129,7 @@ public sealed class SettingsController : ControllerBase
 			return Problem(title: "A profile with that validFrom exists; replace it with PUT /api/settings/hr-zones/{validFrom}.", statusCode: StatusCodes.Status409Conflict);
 		}
 
-		if (await ReprocessWrittenProfileAsync(stored, cancellationToken).ConfigureAwait(false) is { } failed)
+		if (await ReprocessWrittenProfileAsync(stored).ConfigureAwait(false) is { } failed)
 		{
 			return failed;
 		}
@@ -178,7 +178,7 @@ public sealed class SettingsController : ControllerBase
 			return Problem(title: $"No profile has validFrom {validFrom}.", statusCode: StatusCodes.Status404NotFound);
 		}
 
-		if (await ReprocessWrittenProfileAsync(stored, cancellationToken).ConfigureAwait(false) is { } failed)
+		if (await ReprocessWrittenProfileAsync(stored).ConfigureAwait(false) is { } failed)
 		{
 			return failed;
 		}
@@ -214,7 +214,7 @@ public sealed class SettingsController : ControllerBase
 		}
 
 		// The deleted profile is gone from the list; the range it covered ends one day before the next newer profile, open when there is none.
-		if (await ReprocessProfileRangeAsync(date, "Profile deleted; the reprocess failed.", cancellationToken).ConfigureAwait(false) is { } failed)
+		if (await ReprocessProfileRangeAsync(date, "Profile deleted; the reprocess failed.").ConfigureAwait(false) is { } failed)
 		{
 			return failed;
 		}
@@ -258,14 +258,16 @@ public sealed class SettingsController : ControllerBase
 	}
 
 	/// <summary>Reprocesses the dates the written profile covers: from its <c>ValidFrom</c> to the day before the next newer profile's, open when it is the newest (raw data ends today).</summary>
-	private Task<IActionResult?> ReprocessWrittenProfileAsync(HrZoneProfileDto stored, CancellationToken cancellationToken) =>
-ReprocessProfileRangeAsync(stored.ValidFrom, "Profile saved; the reprocess failed.", cancellationToken);
+	private Task<IActionResult?> ReprocessWrittenProfileAsync(HrZoneProfileDto stored) =>
+ReprocessProfileRangeAsync(stored.ValidFrom, "Profile saved; the reprocess failed.");
 
 	/// <summary>Reprocesses the range a profile covers: from its <c>validFrom</c> to the day before the next newer profile's, open when there is none (raw data ends today).</summary>
-	private async Task<IActionResult?> ReprocessProfileRangeAsync(DateOnly validFrom, string savedTitle, CancellationToken cancellationToken)
+	private async Task<IActionResult?> ReprocessProfileRangeAsync(DateOnly validFrom, string savedTitle)
 	{
 		DateOnly? next = null;
-		foreach (var profile in await _store!.GetHrZoneProfilesAsync(cancellationToken).ConfigureAwait(false))
+
+		// No request token: the write is committed, so the range read must not be skipped by a client disconnect, exactly as the reprocess itself is not.
+		foreach (var profile in await _store!.GetHrZoneProfilesAsync(CancellationToken.None).ConfigureAwait(false))
 		{
 			if (profile.ValidFrom > validFrom && (next is null || profile.ValidFrom < next.Value))
 			{
