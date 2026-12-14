@@ -7,7 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MockState>();
 builder.Services.AddSingleton<AuthState>();
-builder.Services.AddSingleton(provider => new SampleStore(Path.GetFullPath(provider.GetRequiredService<IConfiguration>()["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin"))));
+builder.Services.AddSingleton(provider =>
+{
+	var configuration = provider.GetRequiredService<IConfiguration>();
+	var samplesPath = configuration["MockGarmin:SamplesPath"] ?? Path.Combine(AppContext.BaseDirectory, "samples", "garmin");
+	return new SampleStore(Path.GetFullPath(samplesPath), bool.TryParse(configuration["MockGarmin:VarySamples"], out var varySamples) && varySamples);
+});
 var app = builder.Build();
 
 var seeded = app.Configuration["MockGarmin:AccessToken"];
