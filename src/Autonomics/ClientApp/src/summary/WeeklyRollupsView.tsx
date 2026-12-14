@@ -4,17 +4,11 @@ import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
 import { formatDurationHm } from "../format/time";
 import { Value } from "../components/Value";
-import { clippedLabel, weeklyCharts } from "./weeklyCharts";
+import { clippedLabel, isEmpty, weeklyCharts } from "./weeklyCharts";
 
 const ZEBRA_ABOVE_WEEKS = 10;
 const swimHeading = "Swim";
 const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", swimHeading, "Total Load", "Weight (kg)"];
-
-function isEmpty(week: WeeklyRollupDto): boolean {
-	const t = week.training;
-	const hasBody = Object.values(week.body).some((value) => value !== null);
-	return week.daysWithData === 0 && t.runSessions === 0 && t.strengthSessions === 0 && t.swimSessions === 0 && !hasBody;
-}
 
 function Sub({ children }: { children: ReactNode }) {
 	return (

@@ -19,6 +19,13 @@ export function clippedLabel(week: WeeklyRollupDto): string {
 	return `clipped ${formatDayRange(week.from, week.to)} · ${week.days}d`;
 }
 
+/** A week the API returned with nothing in it (M6.18): no day with data, no session and no body reading; shared by the table and the review strip. */
+export function isEmpty(week: WeeklyRollupDto): boolean {
+	const t = week.training;
+	const hasBody = Object.values(week.body).some((value) => value !== null);
+	return week.daysWithData === 0 && t.runSessions === 0 && t.strengthSessions === 0 && t.swimSessions === 0 && !hasBody;
+}
+
 function point(w: WeeklyRollupDto, values: ChartPoint["values"]): ChartPoint {
 	return w.days < 7 ? { date: w.weekStart, values, partial: clippedLabel(w) } : { date: w.weekStart, values };
 }
