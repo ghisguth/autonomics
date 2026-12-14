@@ -91,8 +91,10 @@ lowering it below the units in progress is refused. Above `1`:
 - Scratch worktrees are keyed by task: `/tmp/autonomics/<checkout>/worktrees/falsify-<ID>` and `undo-<ID>`.
   `make end-task` removes the ending unit's, and any whose task is neither in progress nor blocked, and refuses
   before its commit when one stays (decision 43). On OMP a project extension guards the falsifier's tool calls
-  (edits, bash, and the files a redirection or `tee` writes), so its changes stay in its scratch worktree and its
-  verdict file (decisions 45 and 56).
+  (edits, bash, the files a redirection or `tee` writes, and `cp`, `install`, `ln`, `mv`, `rm`, `rmdir`, `unlink`,
+  `touch`, `mkdir`, `truncate` — copy/link kinds by their last operand (`-t DIR`, `--target-directory=`), the
+  writers by every operand, also behind `env`, `timeout` and the like), so its changes stay in its scratch worktree
+  and its verdict file (decisions 45, 56 and 63).
 
 The B002 pilot rule is retired (decision 29).
 
@@ -115,7 +117,7 @@ The B002 pilot rule is retired (decision 29).
 | `.venv/bin/python tools/check.py wrap <files>` | splits in place the Markdown lines the width rule flags, then lints the files; headings, tables and fences stay |
 | `make visual` / `make visual-accept` | visual baselines: run by `check-task` when the SPA changed and always by `check-batch` (the `visual` lock); an intended change is accepted in its own commit and listed under `## Visual baselines` in the report (`docs/features/visual-testing.md`) |
 | `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
-| `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes]`) |
+| `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes] [--fixes <ID\|none>] [--user-word QUOTE]`) |
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
 | `make batch-move IDS=M1.3 NEXT=1` / `BEFORE=M1.2` | change the run order of not-started tasks already in the batch |
 | `.venv/bin/python tools/arg.py unblock|note|depends …` | answer a blocked task, append a note, change dependencies |
