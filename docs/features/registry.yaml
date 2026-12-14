@@ -4859,7 +4859,9 @@ tasks:
     while docs/architecture/GARMIN.md:190-192 says [] is returned as it is with no dateRange request (counted empty, not
     failed); the dateRange call at :224 goes out with no RequestDelay. Do: follow the doc for a non-object summary and
     pace the second call; tests. Sync code: deploy only after M2.11 closes. [2026-12-12 depends] added M2.11; removed
-    - [2026-12-14 depends] added -; removed M2.11'
+    - [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect 2026-12-14 (user: pull every doable row
+    into B013): the M2.11 dependency is replaced by a deploy rule. The code may land on main now; no production deploy
+    that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps its sync code.'
 - id: M6.27
   milestone: M6
   title: 'Sync: a catch-up day counts as covered when one endpoint answered, so endpoints that failed on older days are
