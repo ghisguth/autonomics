@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
 using Autonomics.ReadModels;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
@@ -168,6 +169,29 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 		JsonNode.DeepEquals(Serialize(data.ThrottleDays, options), await GetJsonAsync(client, "/autonomics/api/throttle/history" + query)).ShouldBeTrue("throttle history");
 		JsonNode.DeepEquals(Serialize(data.Today, options), await GetJsonAsync(client, "/autonomics/api/throttle?date=2026-12-10")).ShouldBeTrue("throttle today");
 		data.GeneratedAt.ShouldBe(new DateTimeOffset(2026, 12, 10, 22, 3, 0, TimeSpan.Zero));
+	}
+
+	[Fact]
+	public async Task ExportWeeklyShouldMatchTheRouteWhenLongZ2RunsFeedTheDigestAsync()
+	{
+		// Arrange: the shared seed plus long-Z2 runs in the digest week and two matched baseline weeks
+		await using var factory = await CreateFactoryAsync();
+		using var client = CreateClient(factory);
+		await SeedAsync(factory);
+		await RollupSeed.AddActivitiesAsync(
+			factory,
+			LongZ2Run(new DateOnly(2026, 12, 8), 21000, 2.2m, 126),
+			LongZ2Run(new DateOnly(2026, 11, 24), 20500, 2.17m, 130),
+			LongZ2Run(new DateOnly(2026, 11, 17), 21500, 2.15m, 132));
+		const string query = "?from=2026-11-02&to=2026-12-13";
+		var options = factory.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
+
+		// Act
+		var data = await factory.Services.GetRequiredService<ExportService>().GetAsync(new DateOnly(2026, 11, 2), new DateOnly(2026, 12, 13), TestContext.Current.CancellationToken);
+
+		// Assert: the export carries the same words as the route, longRun included
+		JsonNode.DeepEquals(Serialize(data.Weekly, options), await GetJsonAsync(client, "/autonomics/api/weekly" + query)).ShouldBeTrue("weekly");
+		data.Weekly.Digest.Select(o => o.Topic).ShouldBe([DigestTopic.LongRun]);
 	}
 
 	private static async Task SeedAsync(AutonomicsWebApplicationFactory factory)
@@ -342,6 +366,15 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 		activity.AnaerobicTe = 1.5m;
 		activity.TrainingLoad = 40m + offset;
 		return activity;
+	}
+
+	private static ActivityEntity LongZ2Run(DateOnly date, decimal distanceM, decimal avgSpeedMps, int avgHrBpm)
+	{
+		var run = RollupSeed.Activity(date, "running", "longZ2");
+		run.DistanceM = distanceM;
+		run.AvgSpeedMps = avgSpeedMps;
+		run.AvgHrBpm = avgHrBpm;
+		return run;
 	}
 
 	private static JsonNode? Serialize<T>(T part, JsonSerializerOptions options) => JsonNode.Parse(JsonSerializer.Serialize(part, options));
