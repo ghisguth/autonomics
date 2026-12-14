@@ -38,11 +38,12 @@ internal static class FitZipBuilder
 		fileId.SetManufacturer(Manufacturer.Development);
 		encode.Write(fileId);
 
+		List<byte>? previousFieldNums = null;
 		foreach (var deviceType in deviceTypes ?? [])
 		{
 			var device = new DeviceInfoMesg();
 			device.SetDeviceType(deviceType);
-			encode.Write(device);
+			previousFieldNums = WriteMessage(encode, device, previousFieldNums);
 		}
 
 		foreach (var sample in samples)
@@ -74,7 +75,7 @@ internal static class FitZipBuilder
 				record.SetPower((ushort)power);
 			}
 
-			encode.Write(record);
+			previousFieldNums = WriteMessage(encode, record, previousFieldNums);
 		}
 
 		foreach (var (seconds, kind, type) in events ?? [])
@@ -83,7 +84,7 @@ internal static class FitZipBuilder
 			timerEvent.SetTimestamp(new Dynastream.Fit.DateTime(StartSeconds + seconds));
 			timerEvent.SetEvent(kind);
 			timerEvent.SetEventType(type);
-			encode.Write(timerEvent);
+			previousFieldNums = WriteMessage(encode, timerEvent, previousFieldNums);
 		}
 
 		foreach (var (hr, power) in sessions ?? [])
@@ -99,7 +100,7 @@ internal static class FitZipBuilder
 				session.SetAvgPower(avgPower);
 			}
 
-			encode.Write(session);
+			previousFieldNums = WriteMessage(encode, session, previousFieldNums);
 		}
 
 		encode.Close();
@@ -140,4 +141,20 @@ internal static class FitZipBuilder
 	/// <summary>Samples that cover distance at a speed, one record every <paramref name="step"/> seconds.</summary>
 	public static IEnumerable<FitSample> Moving(double speed, double meters, uint step) =>
 		Enumerable.Range(0, (int)Math.Ceiling(meters / (speed * step)) + 1).Select(i => new FitSample((uint)i * step, null, (float)(i * step * speed), (float)speed));
+
+	/// <summary>Writes a message and returns its field numbers. A message whose field set differs from the previous
+	/// message's is written under a definition of its own: the SDK encoder reuses a wider definition for a narrower
+	/// record and backfills the missing fields from the shared profile template by mutating that template in place
+	/// (Dynastream.Fit Mesg.Write), which corrupts every later decode in the process.</summary>
+	private static List<byte>? WriteMessage(Encode encode, Mesg mesg, List<byte>? previousFieldNums)
+	{
+		List<byte> fieldNums = [.. mesg.Fields.Select(field => field.Num)];
+		if (previousFieldNums is null || !fieldNums.SequenceEqual(previousFieldNums))
+		{
+			encode.Write(new MesgDefinition(mesg));
+		}
+
+		encode.Write(mesg);
+		return fieldNums;
+	}
 }

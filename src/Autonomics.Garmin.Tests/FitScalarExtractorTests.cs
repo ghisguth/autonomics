@@ -304,13 +304,12 @@ public sealed class FitScalarExtractorTests
 		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
 	}
 
-	// Points are built directly: a FIT file whose records carry different field sets does not decode back to the same points under the SDK.
 	[Fact]
 	public void DecouplingShouldFallBackToSpeedWhenFewerThanOneHundredRecordsHavePower()
 	{
-		var points = Points(200, i => new FitPoint((uint)i, i < 100 ? 100 : 125, null, 3, i < 10 ? 200 : null));
+		var zip = FitZipBuilder.ZipOfSamples(TwoHalves(i => new FitSample((uint)i, i < 100 ? 100 : 125, null, 3, i < 10 ? 200 : null)));
 
-		AerobicDecoupling.Compute(points).ShouldBe(20.00m);
+		Extract(zip).DecouplingPercent.ShouldBe(20.00m);
 	}
 
 	[Fact]
