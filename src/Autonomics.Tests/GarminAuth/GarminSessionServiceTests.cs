@@ -420,6 +420,31 @@ public sealed class GarminSessionServiceTests
 	}
 
 	[Fact]
+	public async Task ACancelledLoginWithAFailedWriteShouldStillKeepTheTokensPendingAsync()
+	{
+		// Arrange
+		var fixture = new Fixture(Email);
+		fixture.SeedRow("Expired", Start);
+		fixture.Store.FailNextWrite = true;
+		fixture.Client.LoginResult = new GarminLoginConnected(new GarminTokenSet("login-access", "login-refresh", ClientId, Start.AddHours(1)));
+		using var cts = new CancellationTokenSource();
+		fixture.Store.OnRead = cts.Cancel;
+
+		// Act: the request is cancelled during the pre-login read, then Garmin's answer meets a dead database.
+		await fixture.Service.LoginAsync(PasswordSentinel, cts.Token).ShouldThrowAsync<TestDbException>();
+		fixture.Store.OnRead = null;
+		var state = await fixture.Service.GetStateAsync(TestContext.Current.CancellationToken);
+
+		// Assert
+		state.Status.ShouldBe(GarminAuthStatus.Connected);
+		fixture.Client.LoginCalls.ShouldBe(1);
+		fixture.Store.Writes.ShouldBe(1);
+		var (access, refresh) = fixture.Open(fixture.Store.Row.ShouldNotBeNull());
+		access.ShouldBe("login-access");
+		refresh.ShouldBe("login-refresh");
+	}
+
+	[Fact]
 	public async Task ASecondLoginShouldPersistAPendingRotationWithoutCallingGarminAgainAsync()
 	{
 		// Arrange: a refresh rotated the tokens but its save failed, so the row still holds the old set.

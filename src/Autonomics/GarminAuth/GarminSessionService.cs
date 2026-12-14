@@ -252,9 +252,9 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 						await WriteAsync(GarminAuthStatus.Connected, connected.Tokens, null).ConfigureAwait(false);
 						return new GarminLoginOutcome(GarminAuthStatus.Connected, null, null, null);
 					}
-					catch (DbException exception) when (!cancellationToken.IsCancellationRequested)
+					catch (DbException exception)
 					{
-						// Garmin has issued the only valid set; a dead database must not lose it, so the next call saves it first.
+						// Garmin has issued the only valid set; a dead database must not lose it, cancelled request or not, so the next call saves it first.
 						_pending = connected.Tokens;
 						LogLoginSaveFailed(_logger, exception);
 						throw;

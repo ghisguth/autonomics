@@ -10,9 +10,16 @@ internal sealed class FakeGarminAuthStore : IGarminAuthStore
 
 	public bool FailNextWrite { get; set; }
 
+	/// <summary>Gets or sets an action run at the start of every read; a test can cancel the caller's request there.</summary>
+	public Action? OnRead { get; set; }
+
 	public int Writes { get; private set; }
 
-	public Task<GarminAuthStateEntity?> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Row is null ? null : Copy(Row));
+	public Task<GarminAuthStateEntity?> ReadAsync(CancellationToken cancellationToken)
+	{
+		OnRead?.Invoke();
+		return Task.FromResult(Row is null ? null : Copy(Row));
+	}
 
 	public Task WriteAsync(GarminAuthStateEntity state, CancellationToken cancellationToken)
 	{
