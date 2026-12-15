@@ -52,4 +52,7 @@ public sealed class WellnessDay
 
 	/// <summary>Gets the VO2 max.</summary>
 	public decimal? Vo2Max { get; init; }
+
+	/// <summary>Gets the acute:chronic workload ratio.</summary>
+	public decimal? Acwr { get; init; }
 }
