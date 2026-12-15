@@ -1141,7 +1141,7 @@ tasks:
   title: FIT telemetry inspector
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'F-402. [2026-12-09 note] Owns 1 Hz FIT stream downsampling (user, 2026-12-09): no M1 task decodes or downsamples
     FIT streams for charts; DATA-MODEL.md keeps 1 Hz series out of Postgres. [2026-12-12 note] Project review 2026-12-12
@@ -1150,6 +1150,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T19:04-08:00
   brief: docs/features/briefs/M4.2.md
+  doneAt: 2026-12-14T20:02-08:00
+  report: docs/features/reports/M4.2.md
+  commits: [430d2058, 6a4c9450, '70300518', 74f1b588, 1bd91bd4, 627e2c88, 94a03fc4, 8fcbc498, e75de59f]
+  falsifierGoSha: e75de59f
 - id: M4.3
   milestone: M4
   title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
