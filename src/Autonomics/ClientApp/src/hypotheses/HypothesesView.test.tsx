@@ -40,6 +40,20 @@ describe("HypothesesView", () => {
 		});
 	});
 
+	// passes-at-base: the zebra threshold stays "more than ten tests" (M4.54 names it ZEBRA_ABOVE_WEEKS, value unchanged)
+	it("zebra-stripes only a table of more than ten tests", () => {
+		const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...hypotheses.tests[i % hypotheses.tests.length], key: `T${i}` }));
+		const striped = () =>
+			within(mainTable())
+				.getAllByRole("row")
+				.slice(1)
+				.some((row) => row.className.includes("bg-surface-muted"));
+		const { rerender } = render(<HypothesesView data={{ ...hypotheses, tests: many(10) }} h4Open={false} onToggleH4={vi.fn()} />);
+		expect(striped()).toBe(false);
+
+		rerender(<HypothesesView data={{ ...hypotheses, tests: many(11) }} h4Open={false} onToggleH4={vi.fn()} />);
+		expect(striped()).toBe(true);
+	});
 	it("marks the row whose sign is opposite of expected, and only that one", () => {
 		renderView();
 
