@@ -385,3 +385,33 @@ value (§2), read like §9 over the whole history up to the range end.
   zoom never changes a value (each value depends only on earlier readings).
 - **Rounding**: the running value stays unrounded in `decimal` across every step; each reading's `weightTrendKg` is
   rounded once to 2 decimals away from zero (API.md §6). Tape readings and weightless scale readings have `null`.
+
+## 11. Goal and cut tracker
+`GET /api/body/goal` (API.md §6) answers the cut tracker verdict as of one date: where the smoothed weight stands
+against the stored target band (`app_settings.targets`, DATA-MODEL.md §5), how fast it moves and when it reaches the
+band, and where the smoothed fat-free mass stands against the lean-mass floor. The source is `body_measurements` (§2):
+scale readings with a weight up to the date. Nothing is stored; the verdict is computed on read.
+1. **Readings**: keep the scale readings whose date part is at or before `date`; without one, every value is `null`
+   and both verdicts are `unknown`. `lastReadingDate` is the date of the last reading kept.
+2. **Trends**: `weightTrendKg` is the §10 trend at the last reading kept; `fatFreeTrendKg` the §10 trend over the
+   fat-free values at the last reading that has one, `null` without.
+3. **Rate**: the least-squares slope of the raw readings (readings that share an instant averaged), keeping the
+   observations within 28 days before the last reading; at least 4 observations spanning at least 14 days are needed,
+   else `null`. The slope is least squares in `decimal`, times 7 for kg per week; weight and fat-free rates use the
+   same anchor.
+4. **Band**: `above` when the trend is over the maximum, `below` when it is under the minimum, else `inBand`; a
+   missing edge drops that side, no edge or no trend is `unknown`. `bandDistanceKg` is the kilograms to the edge
+   crossed (`trend − max` above, `min − trend` below), `0` inside, `null` when unknown. `bandEta` is
+   `lastReadingDate + ceil(distance / |rate| × 7)` days when above and falling or below and rising, else `null`, and
+   `null` when the projection exceeds 3650 days.
+5. **Floor and share**: `floorMarginKg` is the fat-free trend minus the floor, `null` without either. `leanShare` is
+   the fat-free rate divided by the weight rate while the weight rate is at most −0.25 kg/week and the fat-free rate
+   exists, else `null`.
+6. **Lean status**, first match wins: no fat-free trend → `unknown`; trend under the floor → `belowFloor`; floor set,
+   fat-free rate negative and `margin / −rate` at most 8 weeks → `nearFloor`; share at least 0.50 → `losingLean`;
+   floor and share both `null` → `unknown`; else `ok`.
+7. **Thresholds and rounding**: thresholds compare unrounded values; the reported rates, share, distance and margin
+   are rounded to 2 decimals away from zero, and the targets enter as the `decimal` of the stored `double`.
+- **BIA caveat**: a BIA scale partly derives body fat from weight. With body fat steady at 18 %, 1.0 kg of loss reads
+  as 0.82 kg fat-free loss (share 0.82), so the 0.50 share threshold is the guard; the quarter-of-the-loss rule of
+  thumb (0.25) would fire on nearly every cut.

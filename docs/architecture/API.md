@@ -127,6 +127,7 @@ no detail), never an unhandled `500`.
 | GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
+| GET | `/api/body/goal?date=` | exists: the cut tracker verdict as of a date (`BodyGoalDto`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
 | GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
@@ -354,6 +355,18 @@ no detail), never an unhandled `500`.
   projector columns, and `weightTrendKg`: the smoothed weight at each scale reading that has a weight (`null` on
   tape readings and weightless ones), computed over the whole history up to the range end and rounded to 2 decimals
   away from zero (ANALYTICS.md §10). Picking the last reading of a day stays in the UI (ANALYTICS.md §2).
+
+### Body goal contract (exists)
+- `GET /api/body/goal?date=yyyy-MM-dd` returns the `BodyGoalDto` verdict as of the required `date`: `400` with
+  `errors.date` for a missing or bad date, `503` without a database. SPA route, no token; read-only.
+- `weightTrendKg` is the ANALYTICS.md §10 trend at the last scale reading up to `date`; `weightRateKgPerWeek` is the
+  least-squares slope of the raw readings over the 28-day window before it (`null` under four readings spanning
+  fourteen days). `bandPosition`, `bandDistanceKg` and `bandEta` place the trend against the stored `targets` band;
+  `bandEta` is `null` when the trend moves away from the band or the projection exceeds ten years.
+- `fatFreeTrendKg`, `fatFreeRateKgPerWeek`, `floorMarginKg`, `leanShare` and `leanStatus` do the same for the
+  fat-free mass against `targets.leanMassFloorKg`; the rules and the BIA caveat are ANALYTICS.md §11.
+- `targets` echoes the effective settings, `windowDays` is always 28 and `lastReadingDate` is `null` without
+  readings; every other value is `null` without readings too.
 
 ### Day tags contract (exists)
 - The tags are user input in their own table (`day_tags`, DATA-MODEL.md §5): no raw source, so no projection and no
