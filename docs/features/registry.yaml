@@ -5916,12 +5916,16 @@ tasks:
   title: 'Hypotheses page: the 14 tests, verdicts and the H4 lag scan on a new /hypotheses route'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.3, M4.48]
   notes: Split from M4.3 by its brief 2026-12-14; the M4.3 brief's Follow-up rows section sets the design.
   batch: B013
   startedAt: 2026-12-15T06:54-08:00
   brief: docs/features/briefs/M4.49.md
+  doneAt: 2026-12-15T07:29-08:00
+  report: docs/features/reports/M4.49.md
+  commits: [4d042aa8, 8dd3a190]
+  falsifierGoSha: 8dd3a190
 - id: M4.50
   milestone: M4
   title: 'Travel: a sync probes the next day for a finished sleep and, when the watch woke on it, fetches that day'
