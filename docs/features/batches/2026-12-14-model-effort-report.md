@@ -264,3 +264,25 @@ size. Decode is not slower. The batch scorecard's mean is 0.7 h per task.
    ended normally. Raising it buys nothing measured.
 4. Finish B013's review with a full code review of M4.3, M4.4, M4.47, M4.49, M4.50 and M5.27 (the largest
    changes) before counting B013's defects into this comparison.
+
+### Follow-up, same day: what changed (153b610) and the second analysis checked
+
+The user chose implementer and orchestrator at `high`, with brief writers, falsifiers and the reviewer at `xhigh`:
+- `.omp/agents/arg-implement.md` is now `thinking-level: high`. The same line produced `thinking_level_change high`
+  for B009's implementers. With `qwenTemplateReasoningEffort` set, it now reaches the server as `effort high`.
+- The orchestrator is the main session. A model role's `:xhigh` suffix in the user's `config.yml` outranks every
+  project setting, but the `--thinking` flag outranks the role (`sdk.ts` `pickInitialThinkingLevel`). So the runbook
+  (README section 5) starts it with `omp --thinking high`, which keeps working when the user changes model.
+- `task.completionProbe: false` in `.omp/config.yml`. `omp config get` reads `false` in the repo and `true`
+  elsewhere. B013 sent 100 probes, each a second request beside a running implementer, about 6.3 s each and
+  10.5 min in all.
+
+Claims in the second analysis, checked:
+
+| Claim | Verdict |
+| :-- | :-- |
+| The probe fires during generation and makes a second lane | **Right.** It runs only while the subagent is streaming (`completion-probe.ts`). |
+| Set the orchestrator in user-level `modelRoles` | Works, but it is lost on a model change. `--thinking high` does not depend on the model. |
+| M4.3's brief says every `WindowEnd` is 2026-10-05, the POC gives 2026-09-21 for H1 | **Right.** The implementer followed the POC golden output and recorded the error in its report. |
+| Reasoning share 60-73% on T2 tasks | **Right** (section 6: 60-83% per unit). |
+| Circular deliberation on small decisions | Seen in the cited turns. It is the cost of `xhigh`, which is why the implementer moves to `high`. |
