@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49]
+    M4.47, M6.48, M4.48, M4.49, M4.50]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -5842,4 +5842,24 @@ tasks:
   status: ready
   depends_on: [M4.3, M4.48]
   notes: Split from M4.3 by its brief 2026-12-14; the M4.3 brief's Follow-up rows section sets the design.
+  batch: B013
+- id: M4.50
+  milestone: M4
+  title: 'Travel: a sync probes the next day for a finished sleep and, when the watch woke on it, fetches that day'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M4.37, M2.26]
+  notes: 'Split from M4.37 (docs/features/briefs/M4.37.md, Decisions). SyncWindow.Plan: To = LocalCalendar.CurrentDay(today,
+    newestRawDay), short and full windows counted back from To; a new member Probe = today+1 while To is today, else null.
+    SyncRunner.RunDailyAsync: before the window loop one paced GetDailyAsync("sleep", Probe); a failed call goes through
+    FailCall like any call; ahead only when dailySleepDTO.sleepEndTimestampLocal (epoch ms, watch wall clock) falls on
+    the probe day and sleepEndTimestampGMT is not after TimeProvider now (pure rule in a new src/Autonomics/Sync/SleepProbe.cs
+    with unit tests); when ahead, fetch the 20 endpoints of the probe day first and add it to CoveredDays and DailyDays
+    so it is projected; the probe answer itself is not stored. The committed sleep sample ends 2026-12-06, so fakes and
+    MockGarmin never switch. SyncComponentTests that count daily requests or name the first failed call change by the
+    one probe request (ConsecutiveServerErrorsShouldStopTheRunAsync, OutageStopShouldFollowTheConfiguredLimitAsync, RejectedBetweenOutagesShouldResetTheCountAsync,
+    SecondRunTheSameDayShouldFetchTodayAndYesterdayAsync among them): update each and list it in the report. Docs: GARMIN.md
+    section 4, Window and Pacing. Sync code: no production deploy that carries it before the M2.11 day-9 checks (about
+    2026-12-19).'
   batch: B013
