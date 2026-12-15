@@ -275,8 +275,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   payload) and the application stopping (`Cancelled`); `skipped` is a session that is not connected, with its status in
   `auth_status`. `Retry-After` is not honoured: the next tick is the retry, re-planned from the database (a failed run
   never counts as a success, so it gets the same window and the activities resume at the oldest unstored one). The
-  step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>` or
-  `profile <kind>`. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
+  step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>`, `profile <kind>`,
+  `open` or `refresh`. Each failure is also stored as one element of `sync_runs.failed_steps` (endpoint, day, kind,
+  HTTP status; the first 200 of a run), which the sync details sheet lists grouped by endpoint, kind and status with
+  the days as ranges. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
 - **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit, a block or an `Outage` records
   `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A
   token refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason

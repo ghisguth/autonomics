@@ -251,6 +251,7 @@ ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protecti
 | `resume_from` | `date` null | set on a `succeeded` or `partial` run: the oldest day of its window the next run must fetch again (no successful daily call, or a 5xx or transport failure of a projected endpoint on a day older than the 7-day minimum that was not already retried once), NULL when there is none; `failed` and `skipped` runs leave it NULL. The next full window starts there (GARMIN.md section 4) |
 | `daily_upserts`, `activities_added` | `integer` | counts |
 | `failures` | `integer` | failed calls and stores of the run, default 0 |
+| `failed_steps` | `jsonb` | the run's failed steps in run order, at most the first 200 (`failures` counts every one), default `[]`: `[{"endpoint":"hrv","day":"2026-12-03","kind":"ServerError","status":503}]`; `endpoint` is the daily key of a daily step, else the whole step (`activities page 0`, `download <id>`, `activity <id>`, `profile <kind>`, `open`, `refresh`); `day` is null outside the daily phase; `status` is the HTTP status, null when no answer came; never a body, title or exception |
 | `counts` | `jsonb` | numbers only, never a body, default `{}`: `{"requests":n,"daily":{"<key>":{"stored":n,"empty":n,"noData":n,"failed":n}},"profile":{"<kind>":{…}},"activities":{"listed":n,"added":n,"updated":n,"noFile":n,"failed":n}}` |
 | `source` | `text` | `sync` (default) or `mock`: which Garmin the run read. The cursor (last success) and the cool-down read only runs of the configured source, so mock runs never move a real cursor, and the other way round |
 | `error` | `text` null | why the run did not succeed (`<n> failures; first: <Failure> at <step>`, `<Failure> at <step>` for a stop, an exception type name, `Cancelled`, `Abandoned`, `CoolingDown`), never containing a payload, tokens or the password |
@@ -293,5 +294,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20);
 `20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33);
 `20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43);
-`20261214000000_day_tags.sql` adds `day_tags` (M4.1).
+`20261214000000_day_tags.sql` adds `day_tags` (M4.1);
+`20261214000100_sync_runs_failed_steps.sql` adds `sync_runs.failed_steps` (M2.26).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).
