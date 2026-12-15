@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -178,5 +178,43 @@ describe("ThrottleStrip", () => {
 		await user.click(await screen.findByRole("button", { name: "Illness" }));
 
 		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
+	});
+
+	it("draws the read day tags on the strip's Tags row", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		expect(await screen.findByTitle("Thu, Oct 15: Travel")).toHaveClass("bg-muted");
+	});
+
+	it("says the tags are unavailable and disables the chips when the read fails", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+
+		expect(await screen.findByText("Tags unavailable: No database is configured.")).toBeInTheDocument();
+		for (const chip of within(screen.getByRole("group", { name: "Tags for Thu, Oct 15" })).getAllByRole("button")) {
+			expect(chip).toBeDisabled();
+		}
 	});
 });
