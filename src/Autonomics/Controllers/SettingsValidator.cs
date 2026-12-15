@@ -16,6 +16,7 @@ internal static class SettingsValidator
 
 	private const int MinBaselineDays = 7;
 	private const int MaxBaselineDays = 365;
+	private const int MaxBaselineGapDays = 365;
 	private const int LeastBaselineValues = 2;
 	private const double MaxSdMultiplier = 5;
 	private const double MinShortSleepHours = 2;
@@ -108,6 +109,11 @@ internal static class SettingsValidator
 		if (throttle.BaselineDays is < MinBaselineDays or > MaxBaselineDays)
 		{
 			errors.Add("throttle.baselineDays", $"Must be between {MinBaselineDays} and {MaxBaselineDays}.");
+		}
+
+		if (throttle.BaselineGapDays is < 0 or > MaxBaselineGapDays)
+		{
+			errors.Add("throttle.baselineGapDays", $"Must be between 0 and {MaxBaselineGapDays}.");
 		}
 
 		// A window that cannot fit in the baseline is checked against the baseline as given, so one bad value never hides another.

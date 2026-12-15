@@ -167,6 +167,21 @@ describe("SettingsPage", () => {
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 	});
 
+	// passes-at-base: the spread carry-over of a throttle key the form has no field for; M6.28 makes baselineGapDays a required wire field (its form field is M6.46).
+	it("carries a baselineGapDays the form has no field for through a save unchanged", async () => {
+		const zeroGap: SettingsDto = { ...loaded, throttle: { ...throttleSettings, baselineGapDays: 0 } };
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? new Response(init.body as string) : read(input, zeroGap)));
+		const { user } = await open();
+
+		await user.clear(screen.getByLabelText("Baseline window (days)"));
+		await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect(puts()).toHaveLength(1);
+		expect((putBody() as SettingsDto).throttle.baselineGapDays).toBe(0);
+	});
+
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
 		vi.mocked(fetch).mockImplementation(async (input, init) =>
 			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "$.throttle.baselineDays": ["Must be 7 to 365."] } }), { status: 400 }) : read(input),

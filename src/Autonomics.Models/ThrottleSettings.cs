@@ -2,7 +2,8 @@ namespace Autonomics.Models;
 
 /// <summary>
 /// The Readiness Throttle's configuration (stored in <c>app_settings.throttle</c>); the defaults are the rules of
-/// docs/architecture/ANALYTICS.md §8. Every window ends on the judged day, inclusive.
+/// docs/architecture/ANALYTICS.md §8. Every evaluation window ends on the judged day, inclusive; the baseline window
+/// ends <see cref="BaselineGapDays"/> days before it.
 /// </summary>
 public sealed class ThrottleSettings
 {
@@ -11,6 +12,9 @@ public sealed class ThrottleSettings
 
 	/// <summary>Gets how many days the baseline window spans (7 to 365).</summary>
 	public int BaselineDays { get; init; } = 60;
+
+	/// <summary>Gets how many days before the judged day the baseline window ends (0 to 365; 0 ends it on the judged day).</summary>
+	public int BaselineGapDays { get; init; } = 28;
 
 	/// <summary>Gets how many daily values the baseline window needs before a baseline exists.</summary>
 	public int MinimumBaselineDays { get; init; } = 21;

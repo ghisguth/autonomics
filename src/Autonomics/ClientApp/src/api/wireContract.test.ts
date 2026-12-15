@@ -259,6 +259,7 @@ const syncFailedEndpointDto: Descriptor<SyncFailedEndpointDto> = { section: "str
 const throttleSettings: Descriptor<ThrottleSettings> = {
 	minimumSignals: "number",
 	baselineDays: "number",
+	baselineGapDays: "number",
 	minimumBaselineDays: "number",
 	hrvAverageDays: "number",
 	hrvSdMultiplier: "number",

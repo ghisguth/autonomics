@@ -106,6 +106,7 @@ export interface SyncFailedEndpointDto {
 export interface ThrottleSettings {
 	minimumSignals: number;
 	baselineDays: number;
+	baselineGapDays: number;
 	minimumBaselineDays: number;
 	hrvAverageDays: number;
 	hrvSdMultiplier: number;

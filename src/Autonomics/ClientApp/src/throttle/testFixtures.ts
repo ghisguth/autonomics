@@ -4,6 +4,7 @@ import type { ThrottleDayDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleS
 export const throttleSettings: ThrottleSettings = {
 	minimumSignals: 2,
 	baselineDays: 60,
+	baselineGapDays: 28,
 	minimumBaselineDays: 21,
 	hrvAverageDays: 7,
 	hrvSdMultiplier: 1,

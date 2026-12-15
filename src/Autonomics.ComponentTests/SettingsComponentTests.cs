@@ -41,6 +41,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[
 		("minimumSignals", 2),
 		("baselineDays", 60),
+		("baselineGapDays", 28),
 		("minimumBaselineDays", 21),
 		("hrvAverageDays", 7),
 		("hrvSdMultiplier", 1),
@@ -232,6 +233,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("nullRule")]
 	[InlineData("throttle:baselineDays=6,minimumBaselineDays=6,hrvAverageDays=6")]
 	[InlineData("throttle:baselineDays=366")]
+	[InlineData("throttle:baselineGapDays=-1")]
+	[InlineData("throttle:baselineGapDays=366")]
 	[InlineData("throttle:minimumBaselineDays=1")]
 	[InlineData("throttle:minimumBaselineDays=61")]
 	[InlineData("throttle:hrvAverageDays=0")]
@@ -274,6 +277,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("baselineDays", 7)]
 	[InlineData("baselineDays", 365)]
+	[InlineData("baselineGapDays", 0)]
+	[InlineData("baselineGapDays", 365)]
 	[InlineData("minimumBaselineDays", 2)]
 	[InlineData("hrvStatusMinimumDays", 5)]
 	[InlineData("hrvSdMultiplier", 0)]
