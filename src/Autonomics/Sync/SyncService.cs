@@ -46,6 +46,9 @@ internal sealed class SyncService : ISyncService, IDisposable
 	// The live backfill job, set when it starts and cleared in its finally: while it lives, running or paused, a second backfill answers 409 with the newest run.
 	private Task? _backfillJob;
 
+	// The backfill job's newest run — never a scheduled sync's — which a second backfill's 409 carries while the job lives, the pause included.
+	private SyncRunDto? _backfillNewest;
+
 	public SyncService(
 		IGarminConnectClient client,
 		IGarminSession session,
@@ -141,10 +144,10 @@ internal sealed class SyncService : ISyncService, IDisposable
 		await _start.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
-			// A backfill job answers its own second request for its whole life, the pause included, with the newest run: the job field guards it while the gate guards the runs.
+			// A backfill job answers its own second request for its whole life, the pause included, with its newest run: the job field guards it, and a scheduled sync's run during the pause never replaces it.
 			if (trigger == SyncTrigger.Backfill && _backfillJob is not null)
 			{
-				return new SyncAlreadyRunning(_running ?? throw new InvalidOperationException("A live backfill job without a run."));
+				return new SyncAlreadyRunning(_backfillNewest ?? throw new InvalidOperationException("A live backfill job without a run."));
 			}
 
 			// A run holds the gate from before its row exists until after its last write, and _running is set before _start is released.
@@ -175,6 +178,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 				if (trigger == SyncTrigger.Backfill)
 				{
 					_backfillJob = completion;
+					_backfillNewest = running;
 				}
 
 				handedOver = true;
@@ -202,20 +206,13 @@ internal sealed class SyncService : ISyncService, IDisposable
 		SyncWindow? chunk = null;
 		if (backfillFrom is { } from)
 		{
-			var earliest = BackfillWindow.Earliest(today);
-			if (from < earliest)
+			var plan = await PlanChunkAsync(today, from, cancellationToken).ConfigureAwait(false);
+			if (plan.Refused is { } reason)
 			{
-				return new Prelude(null, null, default, null, string.Create(CultureInfo.InvariantCulture, $"A backfill reaches back at most {BackfillWindow.MaxYears} years, to {Format(earliest)}."));
+				return new Prelude(null, null, default, null, reason);
 			}
 
-			var oldestRaw = await _raw.GetOldestDailyDateAsync(cancellationToken).ConfigureAwait(false);
-			var progress = await _runs.GetBackfillProgressAsync(cancellationToken).ConfigureAwait(false);
-			var frontier = BackfillWindow.Frontier(today, oldestRaw, progress);
-			chunk = BackfillWindow.Plan(from, frontier);
-			if (chunk is null)
-			{
-				return new Prelude(null, null, default, null, $"Nothing older to fetch: the history already reaches {Format(frontier)}.");
-			}
+			chunk = plan.Chunk;
 		}
 
 		if (await _runs.GetLastStopAsync(cancellationToken).ConfigureAwait(false) is { } stop && _time.GetUtcNow() - stop < CoolDown)
@@ -246,6 +243,25 @@ internal sealed class SyncService : ISyncService, IDisposable
 		return new Prelude(null, running, window, lastSuccess);
 	}
 
+	// The backfill plan without writing anything: the chunk the next fetch takes, or the reason there is none. The job's
+	// decision before its pause and PrepareAsync share it.
+	private async Task<ChunkPlan> PlanChunkAsync(DateOnly today, DateOnly from, CancellationToken cancellationToken)
+	{
+		var earliest = BackfillWindow.Earliest(today);
+		if (from < earliest)
+		{
+			return new ChunkPlan(null, string.Create(CultureInfo.InvariantCulture, $"A backfill reaches back at most {BackfillWindow.MaxYears} years, to {Format(earliest)}."));
+		}
+
+		var oldestRaw = await _raw.GetOldestDailyDateAsync(cancellationToken).ConfigureAwait(false);
+		var progress = await _runs.GetBackfillProgressAsync(cancellationToken).ConfigureAwait(false);
+		var frontier = BackfillWindow.Frontier(today, oldestRaw, progress);
+		var chunk = BackfillWindow.Plan(from, frontier);
+		return chunk is null
+			? new ChunkPlan(null, $"Nothing older to fetch: the history already reaches {Format(frontier)}.")
+			: new ChunkPlan(chunk, null);
+	}
+
 	private async Task<SyncRunDto> RunGatedAsync(SyncRunDto running, SyncTrigger trigger, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
 		try
@@ -253,10 +269,24 @@ internal sealed class SyncService : ISyncService, IDisposable
 			var finished = await RunAsync(running, trigger, window, lastSuccess, stopping).ConfigureAwait(false);
 			if (trigger == SyncTrigger.Backfill)
 			{
-				// The job walks on (docs/architecture/GARMIN.md section 4, Backfill): a second backfill answers 409 with the newest run for the whole job, the pause included.
+				// The job walks on (docs/architecture/GARMIN.md section 4, Backfill): a second backfill answers 409 with the job's newest run for the whole job, the pause included.
 				_running = finished;
+				_backfillNewest = finished;
 				while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
 				{
+					// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
+					var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
+					if (plan.Refused is not null)
+					{
+						break;
+					}
+
+					// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
+					_gate.Release();
+					await PauseAsync(stopping).ConfigureAwait(false);
+					await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+
+					// After the pause the chunk is prepared like any first one, so a cool-down stop or an expired session recorded during the pause skips it with no request sent.
 					var prelude = await PrepareAsync(trigger, from, stopping).ConfigureAwait(false);
 					if (prelude.Refused is not null)
 					{
@@ -269,13 +299,10 @@ internal sealed class SyncService : ISyncService, IDisposable
 						break;
 					}
 
-					// The next chunk is planned before the pause, so the last chunk pauses not; the gate is released across the pause so a scheduled or manual sync runs during it.
-					_gate.Release();
-					await PauseAsync(stopping).ConfigureAwait(false);
-					await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
 					_running = prelude.Running;
 					finished = await RunAsync(prelude.Running!, trigger, prelude.Window, prelude.LastSuccess, stopping).ConfigureAwait(false);
 					_running = finished;
+					_backfillNewest = finished;
 				}
 			}
 
@@ -418,6 +445,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 	}
 
 	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window, SyncSuccess? LastSuccess, string? Refused = null);
+
+	private readonly record struct ChunkPlan(SyncWindow? Chunk, string? Refused);
 
 	private sealed class Outcome
 	{

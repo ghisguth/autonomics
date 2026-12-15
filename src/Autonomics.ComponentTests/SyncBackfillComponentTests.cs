@@ -92,22 +92,21 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
 		var status = await WaitForStatusAsync(harness, started.Run.Id);
-		(await WaitForRowsAsync(harness, 2)).ShouldBe(2);
 		var duringPause = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken);
 		var already = duringPause.ShouldBeOfType<SyncAlreadyRunning>();
-		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		await AdvancePauseAsync(harness, 2);
 
-		// The second chunk runs and the job pauses with the third planned: the 409 now carries the second chunk's finished run.
-		(await WaitForRowsAsync(harness, 3)).ShouldBe(3);
+		// The second chunk ran and the job paused again: the 409 now carries the second chunk's finished run.
+		var secondId = (long)(await harness.ReadAllAsync("SELECT id FROM sync_runs ORDER BY id"))[1][0];
+		(await WaitForStatusAsync(harness, secondId)).ShouldBe("succeeded");
 		var second = (await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken)).ShouldBeOfType<SyncAlreadyRunning>();
-		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		await AdvanceUntilDoneAsync(harness, started.Completion);
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
 		// Assert
 		status.ShouldBe("succeeded");
 		already.Run.Id.ShouldBe(started.Run.Id);
 		already.Run.Status.ShouldBe(SyncRunStatus.Succeeded);
-		var secondId = (long)(await harness.ReadAllAsync("SELECT id FROM sync_runs ORDER BY id"))[1][0];
 		second.Run.Id.ShouldBe(secondId);
 		second.Run.Status.ShouldBe(SyncRunStatus.Succeeded);
 		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
@@ -127,13 +126,12 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 		var status = await WaitForStatusAsync(harness, started.Run.Id);
 		status.ShouldBe("succeeded");
-		(await WaitForRowsAsync(harness, 2)).ShouldBe(2);
 
-		// Act: the gate is released across the pause, so the manual route starts and finishes a normal run during it.
+		// Act: the gate is released across the pause, so the manual route starts and finishes a normal run during it;
+		// the post is retried until the job has released the gate for its pause.
 		using var client = harness.CreateClient();
 		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
-		using var response = await client.PostAsync(new Uri("/autonomics/api/sync/garmin", UriKind.Relative), content, TestContext.Current.CancellationToken);
-		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+		using var response = await PostManualUntilAcceptedAsync(client, content);
 		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsObject();
 		var manualId = json["id"]!.GetValue<long>();
 		var manual = await WaitForStatusAsync(harness, manualId);
@@ -143,8 +141,92 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		json["trigger"]!.GetValue<string>().ShouldBe("manual");
 		manual.ShouldBe("succeeded");
 		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {manualId}")).ShouldBe([new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9)]);
-		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		await AdvanceUntilDoneAsync(harness, started.Completion);
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
+	}
+
+	[Fact]
+	public async Task BackfillPauseShouldShowNoRunningBackfillRowAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+
+		// The job has planned the next chunk and waits in its pause: watch the endpoint for the whole pause window.
+		using var client = harness.CreateClient();
+		var runningSeen = false;
+		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(1); waited += TimeSpan.FromMilliseconds(25))
+		{
+			using var response = await client.GetAsync(new Uri("/api/sync/runs", UriKind.Relative), TestContext.Current.CancellationToken);
+			response.StatusCode.ShouldBe(HttpStatusCode.OK);
+			var runs = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsArray();
+			runningSeen |= runs.Any(r => r!["trigger"]!.GetValue<string>() == "backfill" && r!["status"]!.GetValue<string>() == "running");
+			await Task.Delay(25, TestContext.Current.CancellationToken);
+		}
+
+		// Assert
+		status.ShouldBe("succeeded");
+		runningSeen.ShouldBeFalse();
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task ScheduledStopDuringThePauseShouldSkipTheNextChunkCoolingDownAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		status.ShouldBe("succeeded");
+
+		// A scheduled run during the pause hits the scripted 429 and records the stop; the job's gate is released across the pause.
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, null) : null;
+		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
+		scheduled.Status.ShouldBe(SyncRunStatus.Failed);
+		var requestsAfterStop = harness.Garmin.Session.Requests.Count;
+
+		await AdvanceUntilDoneAsync(harness, started.Completion);
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		finished.Status.ShouldBe(SyncRunStatus.Skipped);
+		(await harness.ReadAsync("SELECT trigger, status, error FROM sync_runs ORDER BY id DESC LIMIT 1")).ShouldBe(["backfill", "skipped", "CoolingDown"]);
+		harness.Garmin.Session.Requests.Count.ShouldBe(requestsAfterStop);
+	}
+
+	[Fact]
+	public async Task SecondBackfillDuringThePauseAfterAScheduledRunShouldNameTheBackfillRunAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		status.ShouldBe("succeeded");
+
+		// A scheduled run during the pause becomes the process's running run; the job's 409 must still name the backfill's newest run.
+		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
+		scheduled.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var duringPause = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var already = duringPause.ShouldBeOfType<SyncAlreadyRunning>();
+
+		await AdvanceUntilDoneAsync(harness, started.Completion);
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		already.Run.Id.ShouldBe(started.Run.Id);
+		already.Run.Trigger.ShouldBe(SyncTrigger.Backfill);
 		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
 	}
@@ -158,16 +240,15 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 		var status = await WaitForStatusAsync(harness, started.Run.Id);
 		status.ShouldBe("succeeded");
-		(await WaitForRowsAsync(harness, 2)).ShouldBe(2);
 
-		// Act: the session expires while the job waits in its pause: the chunk planned before the pause runs when the clock passes, and the prelude of the chunk after that is skipped.
+		// Act: the session expires while the job waits in its pause: the checks follow the pause, so the next chunk is skipped, never run.
 		harness.Session.Status = GarminAuthStatus.Expired;
-		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		await AdvanceUntilDoneAsync(harness, started.Completion);
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
 		// Assert
 		finished.Status.ShouldBe(SyncRunStatus.Skipped);
-		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
+		(await harness.ReadAllAsync("SELECT status, auth_status FROM sync_runs ORDER BY id")).ShouldBe([["succeeded", "Connected"], ["skipped", "Expired"]]);
 	}
 
 	[Fact]
@@ -293,7 +374,82 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		harness.Garmin.Session.Requests.ShouldBeEmpty();
 	}
 
-	// Polls until the job has planned <paramref name="count"/> rows: the planned row is the state the job waits in the pause, the pause timer created with it.
+	// Posts a manual sync until the backfill job has released its gate across the pause: before that the running chunk
+	// holds the gate and the route answers already-running.
+	private static async Task<HttpResponseMessage> PostManualUntilAcceptedAsync(HttpClient client, HttpContent content)
+	{
+		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(6); waited += TimeSpan.FromMilliseconds(10))
+		{
+			var response = await client.PostAsync(new Uri("/autonomics/api/sync/garmin", UriKind.Relative), content, TestContext.Current.CancellationToken);
+			if (response.StatusCode == HttpStatusCode.Accepted)
+			{
+				return response;
+			}
+
+			response.Dispose();
+			await Task.Delay(10, TestContext.Current.CancellationToken);
+		}
+
+		throw new InvalidOperationException("The manual run never started during the pause.");
+	}
+
+	// Steps the fake clock until the job leaves its pause and the run count reaches <paramref name="count"/>: the pause
+	// timer is registered just after the previous row lands, and an advance before that is lost.
+	private static async Task AdvancePauseAsync(SyncHarness harness, long count)
+	{
+		for (var step = 0; step < 5; step++)
+		{
+			harness.Time.Advance(TimeSpan.FromMinutes(11));
+			if (await WaitForRowsAsync(harness, count) >= count)
+			{
+				return;
+			}
+		}
+
+		throw new InvalidOperationException($"The job never reached {count} run rows.");
+	}
+
+	// Starts a run while the backfill job waits in its pause: the job releases its gate across the pause, so the start
+	// succeeds once it has; before that the running chunk holds the gate.
+	private static async Task<SyncRunDto> RunDuringPauseAsync(SyncHarness harness, SyncTrigger trigger)
+	{
+		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(6); waited += TimeSpan.FromMilliseconds(10))
+		{
+			var start = await harness.Sync.StartAsync(trigger, TestContext.Current.CancellationToken);
+			if (start is SyncStarted started)
+			{
+				return await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+			}
+
+			await Task.Delay(10, TestContext.Current.CancellationToken);
+		}
+
+		throw new InvalidOperationException($"The {trigger} run never started during the pause.");
+	}
+
+	// Steps the fake clock until the job's completion ends: the pause timer is registered just after the previous row
+	// lands, and an advance before that is lost.
+	private static async Task AdvanceUntilDoneAsync(SyncHarness harness, Task completion)
+	{
+		for (var step = 0; step < 5; step++)
+		{
+			harness.Time.Advance(TimeSpan.FromMinutes(11));
+			for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(2); waited += TimeSpan.FromMilliseconds(10))
+			{
+				if (completion.IsCompleted)
+				{
+					return;
+				}
+
+				await Task.Delay(10, TestContext.Current.CancellationToken);
+			}
+		}
+
+		throw new InvalidOperationException("The job never ended.");
+	}
+
+	// Polls until the run count reaches <paramref name="count"/>: the job's rows appear as its chunks start, never
+	// before a pause.
 	private static async Task<long> WaitForRowsAsync(SyncHarness harness, long count)
 	{
 		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(6); waited += TimeSpan.FromMilliseconds(10))
