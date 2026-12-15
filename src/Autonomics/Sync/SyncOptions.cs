@@ -13,4 +13,7 @@ internal sealed class SyncOptions
 
 	/// <summary>Gets or sets how many calls in a row may fail with a 5xx or a transport error before the run stops; at least 1.</summary>
 	public int MaxConsecutiveOutages { get; set; } = 5;
+
+	/// <summary>Gets or sets the wait between two chunks of a backfill job; zero or less waits not at all.</summary>
+	public TimeSpan BackfillPause { get; set; } = TimeSpan.FromMinutes(10);
 }
