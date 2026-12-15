@@ -28,6 +28,7 @@ export const throttleGroups: readonly ThrottleGroup[] = [
 		fields: [
 			{ key: "minimumSignals", label: "Signals needed for a verdict", kind: "int" },
 			{ key: "baselineDays", label: "Baseline window (days)", kind: "int" },
+			{ key: "baselineGapDays", label: "Baseline gap (days)", kind: "int", help: "Recent days the baseline leaves out, so a long dip cannot pull its own baseline down; 0 includes them" },
 			{ key: "minimumBaselineDays", label: "Minimum baseline days", kind: "int" },
 		],
 	},

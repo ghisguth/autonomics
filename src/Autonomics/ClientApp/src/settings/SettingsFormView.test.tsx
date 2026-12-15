@@ -70,4 +70,18 @@ describe("SettingsFormView", () => {
 
 		expect(screen.getByLabelText("Bad HRV status days")).toHaveAccessibleDescription("Days in the status window with HRV status LOW, UNBALANCED or POOR that fire the signal Must be 1 to 7.");
 	});
+
+	it("shows the baseline gap as a whole-day field with its help line, and links the server's range message", () => {
+		const { rerender } = render(<SettingsFormView {...props()} />);
+		const field = screen.getByLabelText("Baseline gap (days)");
+
+		expect(field).toHaveValue(28);
+		expect(field).toHaveAttribute("step", "1");
+		expect(field).toHaveAccessibleDescription("Recent days the baseline leaves out, so a long dip cannot pull its own baseline down; 0 includes them");
+
+		rerender(<SettingsFormView {...props({ errors: { "throttle.baselineGapDays": "Must be between 0 and 365." } })} />);
+
+		expect(screen.getByLabelText("Baseline gap (days)")).toHaveAttribute("aria-invalid", "true");
+		expect(screen.getByLabelText("Baseline gap (days)")).toHaveAccessibleDescription("Recent days the baseline leaves out, so a long dip cannot pull its own baseline down; 0 includes them Must be between 0 and 365.");
+	});
 });

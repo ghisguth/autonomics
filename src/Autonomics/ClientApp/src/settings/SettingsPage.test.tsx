@@ -118,7 +118,7 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("Short-sleep window (nights)")).toHaveAttribute("step", "1");
 		expect(screen.getByLabelText("Weight band low (kg)")).toHaveValue(70.5);
 		expect(screen.getByLabelText("Lean mass floor (kg)")).toHaveValue(null);
-		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(13);
+		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(14);
 		expect(within(screen.getByRole("group", { name: "Personal targets" })).getAllByRole("spinbutton")).toHaveLength(3);
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
@@ -167,19 +167,19 @@ describe("SettingsPage", () => {
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 	});
 
-	// passes-at-base: the spread carry-over of a throttle key the form has no field for; M6.28 makes baselineGapDays a required wire field (its form field is M6.46).
-	it("carries a baselineGapDays the form has no field for through a save unchanged", async () => {
+	it("shows a loaded baselineGapDays of 0 and saves the edited value", async () => {
 		const zeroGap: SettingsDto = { ...loaded, throttle: { ...throttleSettings, baselineGapDays: 0 } };
 		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? new Response(init.body as string) : read(input, zeroGap)));
 		const { user } = await open();
 
-		await user.clear(screen.getByLabelText("Baseline window (days)"));
-		await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+		expect(screen.getByLabelText("Baseline gap (days)")).toHaveValue(0);
+		await user.clear(screen.getByLabelText("Baseline gap (days)"));
+		await user.type(screen.getByLabelText("Baseline gap (days)"), "35");
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
 		expect(puts()).toHaveLength(1);
-		expect((putBody() as SettingsDto).throttle.baselineGapDays).toBe(0);
+		expect(putBody()).toEqual({ ...zeroGap, throttle: { ...throttleSettings, baselineGapDays: 35 } });
 	});
 
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
@@ -199,6 +199,24 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("Minimum baseline days")).toHaveAttribute("aria-invalid", "false");
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+	});
+
+	it("puts the server's baselineGapDays range message on the baseline gap field, not in the alert", async () => {
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "throttle.baselineGapDays": ["Must be between 0 and 365."] } }), { status: 400 }) : read(input),
+		);
+		const { user } = await open();
+
+		await user.clear(screen.getByLabelText("Baseline gap (days)"));
+		await user.type(screen.getByLabelText("Baseline gap (days)"), "400");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		const input = await screen.findByLabelText("Baseline gap (days)");
+		await screen.findByText("Must be between 0 and 365.");
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("Recent days the baseline leaves out, so a long dip cannot pull its own baseline down; 0 includes them Must be between 0 and 365.");
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect((putBody() as SettingsDto).throttle.baselineGapDays).toBe(400);
 	});
 
 	it("lists errors for unknown keys in an alert", async () => {
