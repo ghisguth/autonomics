@@ -3934,7 +3934,7 @@ tasks:
     it an outage on the auth path too'
   tier: T2
   kind: fix
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'B005 review. M2.25 renamed only the Connect-call path (GarminConnectSession Classify -> Outage); docs/features/reports/M2.25.md
     Known limitations: a refresh answered with an HTML 503 still maps to StepOutcome.Blocked -> GarminAuthFailure.Blocked
@@ -3954,7 +3954,8 @@ tasks:
     wiping a session on a non-JSON 4xx). Amend the brief for it before M4.34 leaves the backlog; do not start from the
     brief as it stands. [2026-12-15 note] Architect 2026-12-15: brief Amendment 2 adds F-011 (a non-JSON 4xx on di-refresh
     wipes a valid session). F-011 alone justifies running this after M2.11 closes and the B013 deploy; unblock it then,
-    with the decisions already recorded in the brief.'
+    with the decisions already recorded in the brief. [2026-12-15 ready] User 2026-12-15: add it to B013; the code lands
+    on main under the no-deploy rule and ships with the B013 deploy after M2.11''s day 9.'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
