@@ -1118,7 +1118,7 @@ tasks:
   title: Context annotations on charts (illness, travel, fasts, overrides)
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'F-401. [2026-12-12 note] Project review 2026-12-12 I-006.1: 1-tap day tags (illness, travel, alcohol, injury,
     race) with an option to leave tagged days out of the 60-day Throttle baseline, so a five-day flu does not lower the
@@ -1130,6 +1130,8 @@ tasks:
     or ranges, write shape, baseline exclusion, control placement). [2026-12-14 ready] Architect decided the brief''s
     questions at the user''s request (d42abec).'
   batch: B013
+  startedAt: 2026-12-14T17:26-08:00
+  brief: docs/features/briefs/M4.1.md
 - id: M4.2
   milestone: M4
   title: FIT telemetry inspector
