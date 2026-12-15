@@ -207,6 +207,78 @@ public sealed class HypothesisEngineTests
 	}
 
 	[Fact]
+	public void RunShouldNotFitFourteenPairs()
+	{
+		// Arrange: the same series at 14 and 15 weeks; H2b (lag 0) keeps one pair per week, the rest have none.
+		static HypothesisWeek[] Weeks(int count)
+		{
+			var weeks = new HypothesisWeek[count];
+			for (var i = 0; i < count; i++)
+			{
+				weeks[i] = new HypothesisWeek
+				{
+					WeekStart = new DateOnly(2026, 1, 5).AddDays(7 * i),
+					SleepScore = 70.0 + (i * 3 % 5),
+					HrvLastNightMs = 50.0 + (i * 7 % 6),
+				};
+			}
+
+			return weeks;
+		}
+
+		// Act
+		var fourteen = HypothesisEngine.Run(Weeks(14));
+		var fifteen = HypothesisEngine.Run(Weeks(15));
+
+		// Assert
+		var h2b14 = fourteen.Tests.Single(t => t.Definition.Key == "H2b");
+		h2b14.Fit.Failure.ShouldBe(HypothesisFitFailure.InsufficientData);
+		h2b14.Fit.N.ShouldBe(14);
+		h2b14.Fit.EffectiveN.ShouldBe(14);
+		h2b14.Verdict.ShouldBe(HypothesisVerdict.InsufficientData);
+		h2b14.PAdjusted.ShouldBeNull();
+		foreach (var result in fourteen.Tests.Where(t => t.Definition.Key != "H2b"))
+		{
+			result.Fit.Failure.ShouldBe(HypothesisFitFailure.InsufficientData);
+			result.Fit.N.ShouldBe(0);
+		}
+
+		var h2b15 = fifteen.Tests.Single(t => t.Definition.Key == "H2b");
+		h2b15.Fit.Failure.ShouldBe(HypothesisFitFailure.None);
+		h2b15.Fit.N.ShouldBe(15);
+	}
+
+	[Fact]
+	public void RunShouldNotCountAFlatWeekAsWeightLoss()
+	{
+		// Arrange: weight falls every second week (delta alternates 0, -0.5), so the weight-loss flag
+		// alternates 0, 1; counting a flat week as a loss makes the predictor constant. POC run on this
+		// frame (2026-12-14): H9a n 18, n_eff 6, window 2026-01-19..2026-05-18, coef -0.3333333333333428.
+		var weeks = new HypothesisWeek[20];
+		for (var i = 0; i < weeks.Length; i++)
+		{
+			weeks[i] = new HypothesisWeek
+			{
+				WeekStart = new DateOnly(2026, 1, 5).AddDays(7 * i),
+				WeightKg = 80.0 - (0.5 * (i / 2)),
+				SleepScore = 70.0 + (i * 3 % 5),
+			};
+		}
+
+		// Act
+		var report = HypothesisEngine.Run(weeks);
+
+		// Assert
+		var h9a = report.Tests.Single(t => t.Definition.Key == "H9a");
+		h9a.Fit.Failure.ShouldBe(HypothesisFitFailure.None);
+		h9a.Fit.N.ShouldBe(18);
+		h9a.Fit.EffectiveN.ShouldBe(6);
+		h9a.Fit.WindowStart.ShouldBe(new DateOnly(2026, 1, 19));
+		CloseTo(h9a.Fit.Coefficient!.Value, -0.3333333333333428);
+		CloseTo(h9a.Fit.PRaw!.Value, 0.688304340966772);
+	}
+
+	[Fact]
 	public void RunShouldAnswerInsufficientWithoutWeeks()
 	{
 		// Act
