@@ -184,17 +184,17 @@ no detail), never an unhandled `500`.
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
   (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, targets `null`), and
   `updatedAt` is `null` until the first `PUT`.
-- `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings.
-  `400` (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3;
-  `baselineDays` outside 7 to 365; `baselineGapDays` outside 0 to 365; `minimumBaselineDays` outside 2 to
-  `baselineDays`; `hrvAverageDays`, `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to
-  `baselineDays`; `hrvStatusMinimumDays` outside 1 to `hrvStatusDays`;
-  `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100; `shortSleepHours` outside 2 to
-  10; `shortSleepNights` outside 1 to 7; `baselineExcludedTags` null, listing a tag twice, or a value that is not one
-  of the six day tags; `weightMinKg` above
-  `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
-  maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together,
-  an unknown `workoutType` or a null rule.
+- `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
+  (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `baselineDays` outside 7 to 365;
+  `baselineGapDays` outside 0 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
+  `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
+  outside 1 to `hrvStatusDays`; `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100;
+  `shortSleepHours` outside 2 to 10; `shortSleepNights` outside 1 to 7; `baselineExcludedTags` null, listing a tag
+  twice, or a value that is not one of the six day tags; a target (`weightMinKg`, `weightMaxKg`, `leanMassFloorKg`) not
+  above 0 or above 1000; `weightMinKg` above `weightMaxKg`; `leanMassFloorKg` not below `weightMinKg` (or below
+  `weightMaxKg` when only that is set); a rule with an empty or repeated `name`, a `namePattern` that does not compile,
+  a minimum above its maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS`
+  not given together, an unknown `workoutType` or a null rule.
 - `POST /api/settings/hr-zones` takes `validFrom`, `method`, `maxHrBpm`, `restingHrBpm`, an optional `note` and either
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with

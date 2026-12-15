@@ -169,7 +169,7 @@ Single row (`id = 1`, a CHECK keeps it so; the migration seeds it with empty sec
 | `id` | `integer` | PK, always 1 |
 | `throttle` | `jsonb` | Readiness Throttle options: `minimumSignals`, `baselineExcludedTags` and the baseline, window, threshold keys of ANALYTICS.md §8 (a missing key takes its code default, no migration) |
 | `run_classification` | `jsonb` | `{ "rules": [...] }`, the ordered rules of ANALYTICS.md §4 |
-| `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg`; null until set |
+| `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg` in kg; the column is never null (seeded `{}`), each key is null until set |
 | `updated_at` | `timestamptz` | null until the first `PUT /api/settings` |
 
 Keys use the wire names (camelCase), so a stored value is the API body. A missing key takes the C# initializer default
