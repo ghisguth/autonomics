@@ -21,3 +21,15 @@ test.describe("sync-failed", () => {
 		await expectShot(page, "sync-details");
 	});
 });
+
+test.describe("normal", () => {
+	test.use({ scenario: "normal" });
+
+	test("strip day tags", async ({ page }, testInfo) => {
+		test.skip(themeOf(testInfo.project.name) === "dark", "the tag chips are shot in the light theme only, to keep the baselines few");
+		await page.goto("/autonomics/");
+		await page.getByRole("button", { name: /^Wed, Nov 4:/ }).click();
+		await expect(page.getByRole("group", { name: "Tags for Wed, Nov 4" })).toBeVisible();
+		await expectShot(page, "strip-day-tags");
+	});
+});

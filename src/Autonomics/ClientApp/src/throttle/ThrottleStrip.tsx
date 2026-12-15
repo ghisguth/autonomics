@@ -1,10 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { describeError } from "../api/client";
-import { settingsQuery, throttleHistoryQuery } from "../api/queries";
+import { describeError, saveDayTags } from "../api/client";
+import { dayTagResources, dayTagsQuery, settingsQuery, throttleHistoryQuery } from "../api/queries";
+import type { DayTag } from "../api/types";
 import { actionLink } from "../components/linkStyles";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
+import { DayTagToggles } from "./DayTagToggles";
+import { toggleTag } from "./dayTags";
 import { ThrottleCardView } from "./ThrottleCardView";
 import { ThrottleStripView } from "./ThrottleStripView";
 
@@ -13,6 +16,12 @@ export function ThrottleStrip() {
 	const { from, to } = useDateRange();
 	const history = useQuery(throttleHistoryQuery(from, to));
 	const settings = useQuery(settingsQuery());
+	const dayTags = useQuery(dayTagsQuery(from, to));
+	const queryClient = useQueryClient();
+	const save = useMutation({
+		mutationFn: ({ date, tags }: { date: string; tags: DayTag[] }) => saveDayTags(date, tags),
+		onSuccess: () => Promise.all(dayTagResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))),
+	});
 	const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
 	if (history.isPending) {
@@ -29,9 +38,11 @@ export function ThrottleStrip() {
 
 	// A selection whose date leaves the loaded range stops matching, so the preview disappears with no effect.
 	const selected = history.data.find((day) => day.date === selectedDate) ?? null;
+	const tagsOf = (date: string): readonly DayTag[] => dayTags.data?.find((day) => day.date === date)?.tags ?? [];
+	const tagError = dayTags.isError ? `Tags unavailable: ${describeError(dayTags.error)}` : save.isError ? `Tag not saved: ${describeError(save.error)}` : null;
 
 	return (
-		<ThrottleStripView days={history.data} selectedDate={selectedDate} onSelectDay={setSelectedDate}>
+		<ThrottleStripView days={history.data} selectedDate={selectedDate} onSelectDay={setSelectedDate} tags={dayTags.data ?? []}>
 			{selected !== null && (
 				<>
 					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -40,6 +51,13 @@ export function ThrottleStrip() {
 							Back to today
 						</button>
 					</div>
+					<DayTagToggles
+						date={selected.date}
+						tags={tagsOf(selected.date)}
+						disabled={dayTags.isPending || dayTags.isError || save.isPending}
+						error={tagError}
+						onToggle={(tag) => save.mutate({ date: selected.date, tags: toggleTag(tagsOf(selected.date), tag) })}
+					/>
 					<div className="mt-2">
 						<ThrottleCardView day={selected} settings={settings.data?.throttle ?? null} />
 					</div>

@@ -73,7 +73,7 @@ function clientGetPaths(): string[] {
 
 describe("visual fixtures", () => {
 	it("has a generator for every endpoint the client reads", () => {
-		expect(clientGetPaths()).toHaveLength(14);
+		expect(clientGetPaths()).toHaveLength(15);
 		expect([...new Set(routes.map((route) => route.path))].sort()).toEqual(clientGetPaths());
 	});
 
@@ -87,6 +87,7 @@ describe("visual fixtures", () => {
 				"HrZoneProfileDto[]",
 				"ThrottleDayDto",
 				"ThrottleDayDto[]",
+				"DayTagsDto[]",
 				"SummaryResponse",
 				"WeeklyResponse",
 				"RunComparisonsResponse",
@@ -234,6 +235,7 @@ describe("scenarios", () => {
 		expect(ask(`strength?${rangeQuery}`, "empty").body).toMatchObject({ sessions: 0, routines: [] });
 		expect(ask(`body?${rangeQuery}`, "empty").body).toEqual([]);
 		expect(ask(`throttle/history?${rangeQuery}`, "empty").body).toEqual([]);
+		expect(ask(`day-tags?${rangeQuery}`, "empty").body).toEqual([]);
 		for (const family of wellnessFamilies) {
 			expect(ask(`wellness?${rangeQuery}&metrics=${encodeURIComponent(metricsOf(family).join(","))}`, "empty").body).toMatchObject({ days: [], vo2Trend: null });
 		}

@@ -48,11 +48,27 @@ describe("ThrottleStripView", () => {
 		expect(table.parentElement).toHaveClass("sr-only");
 		const rows = within(table).getAllByRole("row");
 		expect(rows).toHaveLength(days.length + 1);
-		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear"]);
-		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear"]);
-		expect(rowText(rows[3])).toEqual(["Sat, Oct 17", "Unknown", "No data", "No data", "No data", "No data"]);
-		expect(rowText(rows[4])).toEqual(["Sun, Oct 18", "Red", "Clear", "Fired", "Fired", "Clear"]);
-		expect(rowText(rows[5])).toEqual(["Mon, Oct 19", "Green", "Clear", "Clear", "Clear", "Fired"]);
+		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[3])).toEqual(["Sat, Oct 17", "Unknown", "No data", "No data", "No data", "No data", "None"]);
+		expect(rowText(rows[4])).toEqual(["Sun, Oct 18", "Red", "Clear", "Fired", "Fired", "Clear", "None"]);
+		expect(rowText(rows[5])).toEqual(["Mon, Oct 19", "Green", "Clear", "Clear", "Clear", "Fired", "None"]);
+	});
+
+	it("draws a Tags row with a titled marker per tagged day and lists the tags in the screen-reader table", () => {
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} tags={[{ date: "2026-10-16", tags: ["illness", "travel"] }]} />);
+
+		expect(screen.getByTitle("Fri, Oct 16: Illness, Travel")).toHaveClass("bg-muted");
+		const cells = Array.from(screen.getByTestId("strip-grid").children[5].children[1].children);
+		expect(cells).toHaveLength(5);
+		expect(cells.filter((cell) => cell.classList.contains("bg-muted"))).toHaveLength(1);
+		expect(cells.indexOf(screen.getByTitle("Fri, Oct 16: Illness, Travel"))).toBe(1);
+
+		const table = screen.getByRole("table", { name: "Readiness Throttle by day" });
+		const rows = within(table).getAllByRole("row");
+		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "Illness, Travel"]);
+		expect(screen.getByText("Tagged day")).toBeInTheDocument();
 	});
 
 	it("counts the conditions and no longer names only the first and last day", () => {
@@ -103,8 +119,8 @@ describe("ThrottleStripView", () => {
 		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const grid = screen.getByTestId("strip-grid");
-		const rows = Array.from(grid.children).slice(0, 5);
-		expect(rows).toHaveLength(5);
+		const rows = Array.from(grid.children).slice(0, 6);
+		expect(rows).toHaveLength(6);
 		for (const row of rows) {
 			const cells = Array.from(row.children[1].children);
 			const dividers = cells.flatMap((cell, index) => (cell.classList.contains("before:bg-hairline-strong") ? [index] : []));

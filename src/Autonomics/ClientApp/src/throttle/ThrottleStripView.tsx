@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
+import type { DayTagsDto, ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
+import { dayTagList } from "../format/labels";
 import { formatLocalDay, formatShortDay } from "../format/time";
 
 const conditionLabel: Record<ThrottleCondition, string> = { green: "Green", red: "Red", unknown: "Unknown" };
@@ -96,10 +97,23 @@ function Legend({ fill, label }: { fill: string; label: string }) {
 	);
 }
 
-/** One cell per day for the condition and for each signal, so a threshold's effect shows over the whole range; the condition cells select a day for `children`. */
-export function ThrottleStripView({ days, selectedDate, onSelectDay, children }: { days: readonly ThrottleDayDto[]; selectedDate: string | null; onSelectDay: (date: string | null) => void; children?: ReactNode }) {
+/** One cell per day for the condition, for each signal and for the Tags row, so a threshold's effect and every tagged day show over the whole range; the condition cells select a day for `children`. */
+export function ThrottleStripView({
+	days,
+	selectedDate,
+	onSelectDay,
+	tags = [],
+	children,
+}: {
+	days: readonly ThrottleDayDto[];
+	selectedDate: string | null;
+	onSelectDay: (date: string | null) => void;
+	tags?: readonly DayTagsDto[];
+	children?: ReactNode;
+}) {
 	const count = (condition: ThrottleCondition) => days.filter((day) => day.condition === condition).length;
 	const hasData = days.some((day) => day.condition !== "unknown");
+	const tagsByDate = new Map(tags.map((day) => [day.date, day.tags]));
 
 	return (
 		<section aria-label="Readiness Throttle history" className="border-hairline bg-surface rounded-lg border p-4">
@@ -138,6 +152,20 @@ export function ThrottleStripView({ days, selectedDate, onSelectDay, children }:
 									</div>
 								</div>
 							))}
+							<div className="flex items-center gap-2">
+								<span className="text-muted w-20 shrink-0 text-xs">Tags</span>
+								<div className="flex min-w-0 flex-1 gap-px">
+									{days.map((day) => {
+										const dayTags = tagsByDate.get(day.date) ?? [];
+										const monday = isMonday(day.date) ? ` ${mondayDivider}` : "";
+										return dayTags.length === 0 ? (
+											<span key={day.date} className={`h-3 min-w-1 flex-1${monday}`} />
+										) : (
+											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className={`h-3 min-w-1 flex-1 bg-muted${monday}`} />
+										);
+									})}
+								</div>
+							</div>
 							<MonthAxis days={days} />
 						</div>
 					</div>
@@ -145,6 +173,7 @@ export function ThrottleStripView({ days, selectedDate, onSelectDay, children }:
 						<Legend fill={`${goodFill} border border-transparent`} label="Green or clear" />
 						<Legend fill={`${badFill} border border-transparent`} label="Red or fired" />
 						<Legend fill="border border-hairline-strong" label="Unknown or no data" />
+						<Legend fill="bg-muted" label="Tagged day" />
 					</div>
 					<div className="sr-only">
 						<table>
@@ -157,19 +186,24 @@ export function ThrottleStripView({ days, selectedDate, onSelectDay, children }:
 									<th scope="col">Sleep</th>
 									<th scope="col">Readiness</th>
 									<th scope="col">Short sleep</th>
+									<th scope="col">Tags</th>
 								</tr>
 							</thead>
 							<tbody>
-								{days.map((day) => (
-									<tr key={day.date}>
-										<th scope="row">{formatLocalDay(day.date)}</th>
-										<td>{conditionLabel[day.condition]}</td>
-										<td>{verdictLabel[day.hrv.verdict]}</td>
-										<td>{verdictLabel[day.sleep.verdict]}</td>
-										<td>{verdictLabel[day.readiness.verdict]}</td>
-										<td>{verdictLabel[day.shortSleep.verdict]}</td>
-									</tr>
-								))}
+								{days.map((day) => {
+									const dayTags = tagsByDate.get(day.date) ?? [];
+									return (
+										<tr key={day.date}>
+											<th scope="row">{formatLocalDay(day.date)}</th>
+											<td>{conditionLabel[day.condition]}</td>
+											<td>{verdictLabel[day.hrv.verdict]}</td>
+											<td>{verdictLabel[day.sleep.verdict]}</td>
+											<td>{verdictLabel[day.readiness.verdict]}</td>
+											<td>{verdictLabel[day.shortSleep.verdict]}</td>
+											<td>{dayTags.length === 0 ? "None" : dayTagList(dayTags)}</td>
+										</tr>
+									);
+								})}
 							</tbody>
 						</table>
 					</div>

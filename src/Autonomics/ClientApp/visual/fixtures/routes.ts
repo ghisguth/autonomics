@@ -1,5 +1,6 @@
 import { runComparisons, runComparisonsEmpty } from "./runs";
 import { bodyLastScale, bodyLastTape, bodyReadings } from "./body";
+import { dayTags } from "./dayTags";
 import { FROZEN_TODAY } from "./clock";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
@@ -60,6 +61,7 @@ export const routes: readonly FixtureRoute[] = [
 	get("settings/hr-zones", {}, "HrZoneProfileDto[]", () => hrZoneProfiles),
 	get("throttle", {}, "ThrottleDayDto", (scenario) => (scenario === "empty" ? throttleUnknownToday : scenario === "red-day" ? throttleRedToday : throttleToday)),
 	get("throttle/history", range, "ThrottleDayDto[]", (scenario) => (scenario === "empty" ? [] : scenario === "red-day" ? throttleRedHistory : throttleHistory)),
+	get("day-tags", range, "DayTagsDto[]", (scenario) => (scenario === "empty" ? [] : dayTags)),
 	get("summary", range, "SummaryResponse", (scenario) => (scenario === "empty" ? summaryEmpty : summary)),
 	// The Dashboard's getting-started check; without it every dashboard shot fails "No fixture answers".
 	get("summary", lookback, "SummaryResponse", (scenario) => (scenario === "empty" ? summaryEmpty : summary)),

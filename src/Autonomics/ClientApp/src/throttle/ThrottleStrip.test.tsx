@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,7 +44,16 @@ describe("ThrottleStrip", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-12-09T20:00:00Z"));
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => (String(input).includes("/api/settings") ? new Response(JSON.stringify({ throttle: throttleSettings })) : new Response(JSON.stringify([greenDay, redDay]))));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
 	});
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -55,14 +64,14 @@ describe("ThrottleStrip", () => {
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
 		expect(await screen.findByText("2 days: 1 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
-		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual(["/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings"]);
+		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual(["/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings", "/autonomics/api/day-tags?from=2026-11-10&to=2026-12-09"]);
 	});
 
 	it("follows a custom range", async () => {
 		renderWithProviders(<ThrottleStrip />, "/?from=2026-10-01&to=2026-10-20");
 
 		expect(await screen.findByText("2 days: 1 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
-		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual(["/autonomics/api/throttle/history?from=2026-10-01&to=2026-10-20", "/autonomics/api/settings"]);
+		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toEqual(["/autonomics/api/throttle/history?from=2026-10-01&to=2026-10-20", "/autonomics/api/settings", "/autonomics/api/day-tags?from=2026-10-01&to=2026-10-20"]);
 	});
 
 	it("previews the tapped day and goes back to today", async () => {
@@ -116,5 +125,58 @@ describe("ThrottleStrip", () => {
 		renderWithProviders(<ThrottleStrip />);
 
 		expect(await screen.findByText("Throttle history unavailable: No database is configured.")).toBeInTheDocument();
+	});
+
+	it("tags the previewed day in enum order and reloads the day tags", async () => {
+		// The day-tags-aware mock: the GET answers the stored tags, the PUT answers the stored set.
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Response(JSON.stringify({ date: "2026-10-15", tags: ["illness", "travel"] }));
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByRole("button", { name: "Travel" })).toHaveAttribute("aria-pressed", "true");
+
+		await user.click(screen.getByRole("button", { name: "Illness" }));
+
+		const puts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
+		expect(puts).toHaveLength(1);
+		expect(String(puts[0][0])).toBe("/autonomics/api/day-tags/2026-10-15");
+		expect(JSON.parse(puts[0][1]?.body as string)).toEqual({ tags: ["illness", "travel"] });
+		await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).includes("/api/day-tags") && init?.method === undefined)).toHaveLength(2));
+	});
+
+	it("says why a tag was not saved", async () => {
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		await user.click(await screen.findByRole("button", { name: "Illness" }));
+
+		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 	});
 });
