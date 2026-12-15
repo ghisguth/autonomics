@@ -422,3 +422,64 @@ scale readings with a weight up to the date. Nothing is stored; the verdict is c
 - **BIA caveat**: a BIA scale partly derives body fat from weight. With body fat steady at 18 %, 1.0 kg of loss reads
   as 0.82 kg fat-free loss (share 0.82), so the 0.50 share threshold is the guard; the quarter-of-the-loss rule of
   thumb (0.25) would fire on nearly every cut.
+
+## 12. Hypothesis engine (F-403)
+`Autonomics.Analytics/Hypotheses/` ports the POC's `analyze_hypotheses.py` statistical tests: 14 weekly questions
+("does stress this week lower the sleep score?", "does aerobic-high load predict VO2 max gains 1-10 weeks later?")
+with first-differenced outcomes, Newey-West HAC standard errors, Quenouille effective sample size and
+Benjamini-Hochberg FDR verdicts; the numbers match the POC to 1e-9 relative. The engine is a pure calculator
+(`HypothesisEngine.Run` over dense weeks); `GET /api/hypotheses` and the `/hypotheses` page run it over the whole
+history on read, nothing stored.
+1. **Inputs and weekly series**: `HypothesisWeeks.Build` turns `daily_wellness` days and `body_measurements`
+   readings into one row per Monday-Sunday week, dense from the earliest to the latest reading (empty weeks
+   included, so a lag is a row shift): per wellness column the `decimal` mean of the days that have a value (a 0
+   is a value; steps are summed, null without any day), VO2 max the value of the latest day of the week that has
+   one, weight and body fat the last non-null value of the week's readings ordered by time then seq (a tape
+   reading carries neither). `Acwr` is read as stored.
+2. **Derived series**: lean ratio (1 − body fat / 100 when body fat is over 1), total load (the three loads added
+   low, high, anaerobic in that order, null when all three are missing), the first differences of VO2 max,
+   resting heart rate, HRV, lean ratio and weight (null when either week is missing), and the weight-loss week
+   flag (1 when weight fell, 0 when it did not, null without a difference).
+3. **The 14 tests** (`HypothesisEngine.Definitions`, POC order; signs from the POC's `HYPOTHESIS_META`):
+
+| Key | Predictor | Outcome | Lag weeks | Expected sign |
+| :-- | :-- | :-- | :-- | :-- |
+| H1 | LeanRatioChange | Vo2MaxChange | 0 | +1 |
+| H2 | SleepScore | Vo2MaxChange | 1 | +1 |
+| H2b | SleepScore | HrvLastNight | 0 | +1 |
+| H3 | HrvLastNight | Vo2MaxChange | 1 | +1 |
+| H4 | LoadAerobicHigh | Vo2MaxChange | scanned 1-10 | +1 |
+| H5 | LoadAnaerobic | Vo2MaxChange | 1 | +1 |
+| H6a | Acwr | RestingHrChange | 1 | +1 |
+| H6b | Acwr | HrvChange | 1 | −1 |
+| H7 | RestingHrChange | Vo2MaxChange | 1 | −1 |
+| H8 | TotalLoad | Vo2MaxChange | 1 | −1 |
+| H9a | WeightLossWeek | SleepScore | 1 | −1 |
+| H9b | WeightLossWeek | HrvLastNight | 1 | −1 |
+| H10 | StressAvg | SleepScore | 0 | −1 |
+| H10b | Steps | HrvLastNight | 0 | −1 |
+
+4. **Fitting** (the POC's `run_simple`): the lag shifts the predictor k rows; the rows with both values are kept
+   in row order. Fewer than 15 kept pairs is `InsufficientData`; a predictor with variance at most 1e-12 is
+   `ConstantPredictor` and stays out of the BH family (the POC fitted it with `pinv` at slope 0 and p 1,
+   inflating m). The fit is OLS with Bartlett Newey-West HAC standard errors, bandwidth
+   `floor(4·(n/100)^(2/9))`, the POC's `ols_newey_west` unrolled to its two columns with the operation order
+   kept; the Quenouille effective n is `n·(1 − r₁ₓ·r₁ᵧ)/(1 + r₁ₓ·r₁ᵧ)` from the two lag-1 autocorrelations over
+   the kept pairs, at least 3, rounded half to even (it can exceed n when the two lag-1 values have opposite
+   signs, as in the POC). H4 scans lags 1-10 and keeps the first strictly smallest raw p (the POC's `min` picks
+   the first on a tie); with every lag failed it reports the lag-1 fit.
+5. **BH and verdicts**: Benjamini-Hochberg across the fitted tests in definition order — on the rank-sorted p
+   values `min(1, p·m/r)`, then a backward pass enforcing monotonicity; `Holds` when the adjusted p is under
+   0.05, else `Suggestive` when the raw p is under 0.05, else `Weak` under 0.10, else `NoEffect`; a failed fit
+   is `InsufficientData` with no adjusted p, and `SignAsExpected` compares the coefficient's sign to the
+   expected sign. The p values are the two-sided normal p of the t statistics through the POC's erfc: .NET has
+   no `erfc`, so `HypothesisStatistics.Erfc` is CPython's own fallback (a series below 1.5, a continued fraction
+   above), agreeing with `math.erfc` to 5.8e-14 relative on [-6, 26).
+6. **POC defects not carried**: (1) `W-MON` weeks (Tuesday-Monday, labelled by the ending Monday) become
+   Monday-Sunday weeks labelled by their Monday; (2) `ZERO_TO_NAN` is dropped — a stored 0 stays a value, a
+   missing value is already null; (3) an empty week's steps sum is null, not 0; (4) weight and body fat read
+   every timestamped reading, last of the week (the POC took the first FitIndex reading per day); (5) a constant
+   predictor is reported, not fitted, and stays out of the BH family; (6) the report prose (prior claims,
+   interpretation notes quoting one past dataset) and `datetime.now()` are not ported. The POC's
+   autocorrelation and missingness tables are not ported either: the per-test n, n_eff and window carry the
+   caution. The golden numbers stay in the tests, not here.
