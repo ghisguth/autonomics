@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
-import { readings } from "./body/testFixtures";
+import { bodyGoal, readings } from "./body/testFixtures";
 import { comparisons } from "./runs/testFixtures";
 import { strength } from "./strength/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
@@ -44,6 +44,7 @@ describe("App", () => {
 				"/autonomics/api/strength": strength,
 				"/autonomics/api/wellness": wellnessResponse([]),
 				"/autonomics/api/body": readings,
+				"/autonomics/api/body/goal": bodyGoal,
 			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
