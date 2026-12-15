@@ -22,6 +22,7 @@ internal static class SettingsValidator
 	private const double MinShortSleepHours = 2;
 	private const double MaxShortSleepHours = 10;
 	private const int MaxShortSleepNights = 7;
+	private const double MaxTargetKg = 1000;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -31,11 +32,7 @@ internal static class SettingsValidator
 		var errors = new Errors();
 		ValidateThrottle(settings.Throttle, errors);
 
-		var targets = settings.Targets;
-		if (targets.WeightMinKg > targets.WeightMaxKg)
-		{
-			errors.Add("targets.weightMinKg", "Must not be above weightMaxKg.");
-		}
+		ValidateTargets(settings.Targets, errors);
 
 		var rules = settings.RunClassification.Rules;
 		var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -159,6 +156,35 @@ internal static class SettingsValidator
 			errors.Add($"throttle.{field}", "Must be above 0 and below 100.");
 		}
 	}
+
+	private static void ValidateTargets(TargetSettings targets, Errors errors)
+	{
+		CheckTarget(targets.WeightMinKg, "weightMinKg", errors);
+		CheckTarget(targets.WeightMaxKg, "weightMaxKg", errors);
+		CheckTarget(targets.LeanMassFloorKg, "leanMassFloorKg", errors);
+		if (targets.WeightMinKg > targets.WeightMaxKg)
+		{
+			errors.Add("targets.weightMinKg", "Must not be above weightMaxKg.");
+		}
+
+		// The band's lower edge is weightMinKg, or weightMaxKg when only it is set; a refused value is not compared.
+		var lowEdge = targets.WeightMinKg ?? targets.WeightMaxKg;
+		if (IsTarget(targets.LeanMassFloorKg) && IsTarget(lowEdge) && targets.LeanMassFloorKg >= lowEdge)
+		{
+			errors.Add("targets.leanMassFloorKg", "Must be below the weight band.");
+		}
+	}
+
+	private static void CheckTarget(double? kg, string field, Errors errors)
+	{
+		// Written so that NaN fails too; above MaxTargetKg the goal tracker's decimal conversion could overflow.
+		if (kg is not null && !IsTarget(kg))
+		{
+			errors.Add($"targets.{field}", $"Must be above 0 and at most {MaxTargetKg}.");
+		}
+	}
+
+	private static bool IsTarget(double? kg) => kg is > 0 and <= MaxTargetKg;
 
 	private static void CheckExcludedTags(IReadOnlyList<DayTag>? tags, Errors errors)
 	{
