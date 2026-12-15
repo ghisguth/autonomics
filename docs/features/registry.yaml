@@ -5754,13 +5754,17 @@ tasks:
   title: 'Settings: the Throttle baselineGapDays field on the Settings form, after M6.28'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M6.28]
   notes: 'Architect 2026-12-14, from the decisions in the M6.28 brief (decision 3): the form field, its validation message
     and the settings visual baselines.'
   batch: B013
   startedAt: 2026-12-15T00:49-08:00
   brief: docs/features/briefs/M6.46.md
+  doneAt: 2026-12-15T01:08-08:00
+  report: docs/features/reports/M6.46.md
+  commits: [deafdcef, a8c6ba5e]
+  falsifierGoSha: a8c6ba5e
 - id: M4.42
   milestone: M4
   title: 'Day tags in the SPA: tag a day from the Throttle strip preview, and a Tags row on the strip'
