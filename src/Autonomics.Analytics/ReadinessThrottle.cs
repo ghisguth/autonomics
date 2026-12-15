@@ -10,7 +10,8 @@ namespace Autonomics.Analytics;
 /// The Readiness Throttle calculator (docs/architecture/ANALYTICS.md §8): for each day, HRV, sleep and readiness are judged against
 /// their own rolling baseline, and the condition is red when HRV fired or sleep and readiness both did. Every evaluation window ends
 /// on the judged day, inclusive; the baseline window ends <see cref="ThrottleSettings.BaselineGapDays"/> days before it, so a recent
-/// trough cannot pull its own baseline down. A day without a row or a null cell is skipped, never read as 0.
+/// trough cannot pull its own baseline down. A day without a row or a null cell is skipped, never read as 0. A day carrying a tag
+/// in <see cref="ThrottleSettings.BaselineExcludedTags"/> leaves the two baseline windows; every other window keeps it.
 /// </summary>
 public sealed class ReadinessThrottle
 {
@@ -39,12 +40,14 @@ public sealed class ReadinessThrottle
 	/// <see cref="ThrottleSettings.BaselineDays"/> + <see cref="ThrottleSettings.BaselineGapDays"/> days before <paramref name="from"/>,
 	/// or the first days have a shorter baseline.
 	/// </param>
+	/// <param name="dayTags">The tagged days; a day carrying a tag in BaselineExcludedTags leaves the baseline windows.</param>
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day, not before <paramref name="from"/>.</param>
 	/// <returns>One entry per day, ascending; a day without data is <see cref="ThrottleCondition.Unknown"/>.</returns>
-	public IReadOnlyList<ThrottleDayDto> Evaluate(IEnumerable<ThrottleDay> days, DateOnly from, DateOnly to)
+	public IReadOnlyList<ThrottleDayDto> Evaluate(IEnumerable<ThrottleDay> days, IEnumerable<DayTagsDto> dayTags, DateOnly from, DateOnly to)
 	{
 		ArgumentNullException.ThrowIfNull(days);
+		ArgumentNullException.ThrowIfNull(dayTags);
 		if (to < from)
 		{
 			throw new ArgumentException("The range must not end before it starts.", nameof(to));
@@ -56,6 +59,10 @@ public sealed class ReadinessThrottle
 			byDate[day.Date] = day;
 		}
 
+		// Days carrying an excluded tag leave the two baseline windows only; the averages, the status and short-sleep windows keep them.
+		var excluded = dayTags.Where(d => d.Tags.Any(tag => _settings.BaselineExcludedTags.Contains(tag))).Select(d => d.Date).ToHashSet();
+		var baselineByDate = excluded.Count == 0 ? byDate : byDate.Where(p => !excluded.Contains(p.Key)).ToDictionary();
+
 		var overnightDates = byDate.Values.Where(HasOvernightValue).Select(d => d.Date).Order().ToList();
 		var result = new List<ThrottleDayDto>(to.DayNumber - from.DayNumber + 1);
 		var pointer = 0;
@@ -66,7 +73,7 @@ public sealed class ReadinessThrottle
 				pointer++;
 			}
 
-			result.Add(EvaluateDay(byDate, date, pointer > 0 ? overnightDates[pointer - 1] : null));
+			result.Add(EvaluateDay(byDate, baselineByDate, date, pointer > 0 ? overnightDates[pointer - 1] : null));
 		}
 
 		return result;
@@ -105,11 +112,11 @@ public sealed class ReadinessThrottle
 
 	private static ThrottleVerdict Judge(bool evaluable, bool fired) => fired ? ThrottleVerdict.Fired : evaluable ? ThrottleVerdict.Clear : ThrottleVerdict.NoData;
 
-	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date, DateOnly? latestOvernightDate)
+	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, DateOnly date, DateOnly? latestOvernightDate)
 	{
-		var hrv = Hrv(byDate, date);
-		var sleep = Floor(byDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
-		var readiness = Floor(byDate, date, d => d.ReadinessScore, _settings.ReadinessAverageDays, _settings.ReadinessFloorPercentile, falling: true);
+		var hrv = Hrv(byDate, baselineByDate, date);
+		var sleep = Floor(byDate, baselineByDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
+		var readiness = Floor(byDate, baselineByDate, date, d => d.ReadinessScore, _settings.ReadinessAverageDays, _settings.ReadinessFloorPercentile, falling: true);
 		var shortSleep = ShortSleep(byDate, date);
 
 		var evaluable = new[] { hrv, sleep, readiness }.Count(s => s.Verdict != ThrottleVerdict.NoData);
@@ -146,9 +153,9 @@ public sealed class ReadinessThrottle
 
 	private bool HasBaseline(int count) => count >= Math.Max(_settings.MinimumBaselineDays, LeastBaselineValues);
 
-	private ThrottleSignalDto Hrv(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
+	private ThrottleSignalDto Hrv(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, DateOnly date)
 	{
-		var baseline = Window(byDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, d => d.HrvLastNightMs);
+		var baseline = Window(baselineByDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, d => d.HrvLastNightMs);
 		var value = Mean(Window(byDate, date, _settings.HrvAverageDays, d => d.HrvLastNightMs));
 		double? mean = null;
 		double? threshold = null;
@@ -200,9 +207,9 @@ public sealed class ReadinessThrottle
 		return withStatus == 0 ? null : low;
 	}
 
-	private ThrottleSignalDto Floor(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date, Func<ThrottleDay, double?> cell, int averageDays, double percentile, bool falling)
+	private ThrottleSignalDto Floor(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, DateOnly date, Func<ThrottleDay, double?> cell, int averageDays, double percentile, bool falling)
 	{
-		var baseline = Window(byDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, cell);
+		var baseline = Window(baselineByDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, cell);
 		var value = Mean(Window(byDate, date, averageDays, cell));
 		var previous = falling ? Mean(Window(byDate, date.AddDays(-1), averageDays, cell)) : null;
 		double? mean = null;

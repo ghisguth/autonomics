@@ -17,14 +17,17 @@ public sealed class ThrottleService
 {
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
 	private readonly ISettingsStore _settingsStore;
+	private readonly IDayTagStore _dayTags;
 
 	/// <summary>Initializes a new instance of the <see cref="ThrottleService"/> class.</summary>
 	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
 	/// <param name="settingsStore">The settings store.</param>
-	public ThrottleService(IDbContextFactory<AutonomicsDbContext> contextFactory, ISettingsStore settingsStore)
+	/// <param name="dayTags">The day-tag store, read when the settings exclude a tag.</param>
+	public ThrottleService(IDbContextFactory<AutonomicsDbContext> contextFactory, ISettingsStore settingsStore, IDayTagStore dayTags)
 	{
 		_contextFactory = contextFactory;
 		_settingsStore = settingsStore;
+		_dayTags = dayTags;
 	}
 
 	/// <summary>Returns the throttle of every day of an inclusive range, from one read of the settings and one of the wellness rows.</summary>
@@ -38,7 +41,8 @@ public sealed class ThrottleService
 
 		// The first day's baseline window ends baselineGapDays days before it and spans baselineDays, so the read reaches back
 		// baselineDays + baselineGapDays; the previous-day readiness average ends a day earlier still inside it, and baselineDays
-		// (at least 7) covers the 7-night maximum of shortSleepNights.
+		// (at least 7) covers the 7-night maximum of shortSleepNights. The day tags are read over the same first..to range, and only
+		// when the settings exclude a tag, so the default costs no query.
 		var first = from.AddDays(-(settings.BaselineDays + settings.BaselineGapDays));
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var days = await context.DailyWellness.AsNoTracking()
@@ -46,6 +50,7 @@ public sealed class ThrottleService
 			.Select(e => new ThrottleDay(e.Date, e.HrvLastNightMs, e.HrvStatus, e.SleepScore, e.ReadinessScore, e.SleepS))
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
-		return new ReadinessThrottle(settings).Evaluate(days, from, to);
+		var dayTags = settings.BaselineExcludedTags.Count == 0 ? [] : await _dayTags.GetAsync(first, to, cancellationToken).ConfigureAwait(false);
+		return new ReadinessThrottle(settings).Evaluate(days, dayTags, from, to);
 	}
 }

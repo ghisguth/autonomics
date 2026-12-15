@@ -217,6 +217,38 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetThrottleShouldLeaveDaysCarryingAnExcludedTagOutOfTheBaselineAsync()
+	{
+		// Arrange: 90 steady days ending on Last; the first five of the baseline window D-87..D-28 carry illness, which the settings
+		// exclude. Day D-3 is illness but outside the window, and D-50 carries travel, which is not excluded.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		await RollupSeed.AddWellnessAsync(factory, Steady(90));
+		var settings = factory.Services.GetRequiredService<ISettingsStore>();
+		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
+		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 28, BaselineExcludedTags = [DayTag.Illness] }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+		var dayTags = factory.Services.GetRequiredService<IDayTagStore>();
+		foreach (var back in new[] { 87, 86, 85, 84, 83, 3 })
+		{
+			await dayTags.ReplaceAsync(Last.AddDays(-back), [DayTag.Illness], TestContext.Current.CancellationToken);
+		}
+
+		await dayTags.ReplaceAsync(Last.AddDays(-50), [DayTag.Travel], TestContext.Current.CancellationToken);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["hrv"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["sleep"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["readiness"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["hrv"]!["value"]!.GetValue<double>().ShouldBe(60);
+	}
+
+	[Fact]
 	public async Task AStoredSettingShouldChangeTheVerdictAsync()
 	{
 		// Arrange: the last day dips from 60 to 55, which stays inside one standard deviation of the baseline.

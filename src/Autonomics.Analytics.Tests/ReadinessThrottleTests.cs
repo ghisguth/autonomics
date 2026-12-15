@@ -331,7 +331,7 @@ public sealed class ReadinessThrottleTests
 		var from = Today.AddDays(-5);
 
 		// Act
-		var range = new ReadinessThrottle(Settings(baselineDays: 5, minimumBaselineDays: 2)).Evaluate(days, from, Today);
+		var range = new ReadinessThrottle(Settings(baselineDays: 5, minimumBaselineDays: 2)).Evaluate(days, [], from, Today);
 
 		// Assert
 		range.Select(d => d.Date).ShouldBe(Enumerable.Range(0, 6).Select(i => from.AddDays(i)).ToList());
@@ -359,7 +359,7 @@ public sealed class ReadinessThrottleTests
 		};
 
 		// Act
-		var range = new ReadinessThrottle(Settings()).Evaluate(days, from, from.AddDays(4));
+		var range = new ReadinessThrottle(Settings()).Evaluate(days, [], from, from.AddDays(4));
 
 		// Assert: each judged day carries the newest overnight day on or before it; a day with its own data carries its own date.
 		range.Select(d => d.LatestOvernightDate).ShouldBe(
@@ -372,7 +372,7 @@ public sealed class ReadinessThrottleTests
 		]);
 
 		// A range whose rows all lack an overnight value has none to report.
-		var empty = new ReadinessThrottle(Settings()).Evaluate([new ThrottleDay(from.AddDays(1))], from, from.AddDays(4));
+		var empty = new ReadinessThrottle(Settings()).Evaluate([new ThrottleDay(from.AddDays(1))], [], from, from.AddDays(4));
 		empty.Select(d => d.LatestOvernightDate).ShouldBe([null, null, null, null, null]);
 	}
 
@@ -383,9 +383,10 @@ public sealed class ReadinessThrottleTests
 		var throttle = new ReadinessThrottle(new ThrottleSettings());
 
 		// Act / Assert
-		Should.Throw<ArgumentNullException>(() => throttle.Evaluate(null!, Today, Today));
+		Should.Throw<ArgumentNullException>(() => throttle.Evaluate(null!, [], Today, Today));
+		Should.Throw<ArgumentNullException>(() => throttle.Evaluate([], null!, Today, Today));
 		Should.Throw<ArgumentNullException>(() => new ReadinessThrottle(null!));
-		Should.Throw<ArgumentException>(() => throttle.Evaluate([], Today, Today.AddDays(-1)));
+		Should.Throw<ArgumentException>(() => throttle.Evaluate([], [], Today, Today.AddDays(-1)));
 	}
 
 	[Fact]
@@ -565,7 +566,7 @@ public sealed class ReadinessThrottleTests
 		};
 
 		// Act
-		var range = new ReadinessThrottle(new ThrottleSettings()).Evaluate(days, from, to);
+		var range = new ReadinessThrottle(new ThrottleSettings()).Evaluate(days, [], from, to);
 
 		// Assert
 		range.Select(d => (d.Date, d.ShortSleep.Verdict, d.ShortSleep.ShortestSleepS, d.ShortSleep.NightsInWindow)).ShouldBe(
@@ -576,6 +577,80 @@ public sealed class ReadinessThrottleTests
 			(new DateOnly(2026, 12, 9), ThrottleVerdict.Fired, 15192, 2),
 			(new DateOnly(2026, 12, 10), ThrottleVerdict.Clear, 19872, 2),
 		]);
+	}
+
+	[Fact]
+	public void ABaselineShouldLeaveOutDaysCarryingAnExcludedTag()
+	{
+		// Arrange: the five flu nights D-40..D-36 sit inside the baseline D-87..D-28 and carry illness, which the settings exclude.
+		var settings = new ThrottleSettings { BaselineExcludedTags = [DayTag.Illness] };
+
+		// Act
+		var day = Evaluate(FluSeries(), settings, Tagged(DayTag.Illness, 36, 37, 38, 39, 40));
+
+		// Assert: the flu no longer widens the spread, so the 7-night dip of 60 fires.
+		Near(day.Hrv.Value, 60.0);
+		Near(day.Hrv.Baseline, 3574.0 / 55.0);
+		Near(day.Hrv.Threshold, (3574.0 / 55.0) - Math.Sqrt(18644.0 / 55.0 / 54.0));
+		day.Hrv.BaselineCount.ShouldBe(55);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Sleep.BaselineCount.ShouldBe(55);
+		day.Readiness.BaselineCount.ShouldBe(55);
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+	}
+
+	[Fact]
+	public void ABaselineShouldKeepTaggedDaysWhoseTagIsNotExcluded()
+	{
+		// Arrange: the flu nights carry illness; the baseline excludes nothing, or travel, never illness.
+		ThrottleSettings[] settings = [new ThrottleSettings(), new ThrottleSettings { BaselineExcludedTags = [DayTag.Travel] }];
+
+		// Act
+		var days = settings.Select(s => Evaluate(FluSeries(), s, Tagged(DayTag.Illness, 36, 37, 38, 39, 40))).ToList();
+
+		// Assert: the flu stays in the baseline and hides the dip, as today's rule reads it.
+		foreach (var day in days)
+		{
+			Near(day.Hrv.Baseline, 3774.0 / 60.0);
+			Near(day.Hrv.Threshold, (3774.0 / 60.0) - Math.Sqrt(15997.0 / 5.0 / 59.0));
+			day.Hrv.BaselineCount.ShouldBe(60);
+			day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+			day.Condition.ShouldBe(ThrottleCondition.Green);
+		}
+	}
+
+	[Fact]
+	public void TaggedDaysShouldStillCountInTheAverageWindows()
+	{
+		// Arrange: illness is excluded and the seven value nights carry it; the flu nights do not.
+		var settings = new ThrottleSettings { BaselineExcludedTags = [DayTag.Illness] };
+
+		// Act
+		var day = Evaluate(FluSeries(), settings, Tagged(DayTag.Illness, 0, 1, 2, 3, 4, 5, 6));
+
+		// Assert: the exclusions touch the baseline windows only, so the tagged nights still average.
+		Near(day.Hrv.Value, 60.0);
+		day.Hrv.BaselineCount.ShouldBe(60);
+		Near(day.Hrv.Baseline, 3774.0 / 60.0);
+		Near(day.Sleep.Value, 60.0);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+	}
+
+	[Fact]
+	public void ExcludedDaysShouldCountAgainstTheMinimumBaselineDays()
+	{
+		// Arrange: five sleep days fill the 5-day baseline; one of them carries the excluded tag.
+		var days = Series(Today, sleep: [1, 2, 3, 4, 5]);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineExcludedTags: [DayTag.Illness]), Tagged(DayTag.Illness, 2));
+
+		// Assert: the excluded day drops the baseline below its minimum, so there is no floor.
+		day.Sleep.BaselineCount.ShouldBe(4);
+		day.Sleep.Threshold.ShouldBeNull();
+		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		Near(day.Sleep.Value, 5.0);
 	}
 
 	[Fact]
@@ -620,8 +695,8 @@ public sealed class ReadinessThrottleTests
 		actual.Value.ShouldBe(expected, 1e-9);
 	}
 
-	private static ThrottleDayDto Evaluate(IEnumerable<ThrottleDay> days, ThrottleSettings settings) =>
-		new ReadinessThrottle(settings).Evaluate(days, Today, Today).Single();
+	private static ThrottleDayDto Evaluate(IEnumerable<ThrottleDay> days, ThrottleSettings settings, IEnumerable<DayTagsDto>? dayTags = null) =>
+		new ReadinessThrottle(settings).Evaluate(days, dayTags ?? [], Today, Today).Single();
 
 	private static ThrottleSettings Settings(
 		int baselineDays = 5,
@@ -633,7 +708,8 @@ public sealed class ReadinessThrottleTests
 		int readinessAverageDays = 1,
 		int minimumSignals = 2,
 		double shortSleepHours = 5.0,
-		int shortSleepNights = 2) => new()
+		int shortSleepNights = 2,
+		IReadOnlyList<DayTag>? baselineExcludedTags = null) => new()
 		{
 			MinimumSignals = minimumSignals,
 			BaselineDays = baselineDays,
@@ -645,7 +721,18 @@ public sealed class ReadinessThrottleTests
 			ReadinessAverageDays = readinessAverageDays,
 			ShortSleepHours = shortSleepHours,
 			ShortSleepNights = shortSleepNights,
+			BaselineExcludedTags = baselineExcludedTags ?? [],
 		};
+
+	private static List<DayTagsDto> Tagged(DayTag tag, params int[] daysBack) => [.. daysBack.Select(back => new DayTagsDto { Date = Today.AddDays(-back), Tags = [tag] })];
+
+	/// <summary>88 nights ending on Today: HRV cycles by index, 40 on the flu nights D-40..D-36, 60 on the last 7; sleep and readiness flat 60.</summary>
+	private static List<ThrottleDay> FluSeries()
+	{
+		double?[] cycle = [61, 66, 69, 63, 67, 64, 65];
+		double?[] hrv = [.. Enumerable.Range(0, 88).Select(i => i is >= 47 and <= 51 ? 40.0 : i >= 81 ? 60.0 : cycle[i % 7])];
+		return Series(Today, hrv: hrv, sleep: [.. Enumerable.Repeat<double?>(60, 88)], readiness: [.. Enumerable.Repeat<double?>(60, 88)]);
+	}
 
 	/// <summary>Builds consecutive days ending on <paramref name="end"/>; every array is aligned to the end and may be shorter or null.</summary>
 	private static List<ThrottleDay> Series(DateOnly end, double?[]? hrv = null, string?[]? status = null, double?[]? sleep = null, double?[]? readiness = null, int?[]? sleepS = null)
