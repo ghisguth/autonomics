@@ -7,6 +7,7 @@
     "FitIndexKind": ["scale", "tape"],
     "GarminConnectionStatus": ["notConfigured", "connected", "expired", "mfaPending", "failed"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
+    "LeanMassStatus": ["unknown", "ok", "nearFloor", "losingLean", "belowFloor"],
     "ReprocessScope": ["daily", "body", "activities"],
     "RunComparisonBasis": ["peak", "steadyState"],
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
@@ -15,6 +16,7 @@
     "ThrottleCondition": ["unknown", "green", "red"],
     "ThrottleVerdict": ["fired", "clear", "noData"],
     "Vo2PhaseKind": ["improvement", "decline", "plateau"],
+    "WeightBandPosition": ["unknown", "below", "inBand", "above"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
   "types": {
@@ -62,6 +64,22 @@
       "sets": "number | null",
       "reps": "number | null",
       "maxWeightKg": "number | null"
+    },
+    "BodyGoalDto": {
+      "date": "string",
+      "lastReadingDate": "string | null",
+      "windowDays": "number",
+      "targets": "TargetSettings",
+      "weightTrendKg": "number | null",
+      "weightRateKgPerWeek": "number | null",
+      "bandPosition": "WeightBandPosition",
+      "bandDistanceKg": "number | null",
+      "bandEta": "string | null",
+      "fatFreeTrendKg": "number | null",
+      "fatFreeRateKgPerWeek": "number | null",
+      "floorMarginKg": "number | null",
+      "leanShare": "number | null",
+      "leanStatus": "LeanMassStatus"
     },
     "BodyLastDto": {
       "kind": "FitIndexKind",

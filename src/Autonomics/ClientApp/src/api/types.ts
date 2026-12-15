@@ -23,6 +23,9 @@ export type GarminConnectionStatus = (typeof GARMIN_CONNECTION_STATUSES)[number]
 export const HR_ZONE_METHODS = ["percentMax", "hrr", "garmin"] as const;
 export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 
+export const LEAN_MASS_STATUSES = ["unknown", "ok", "nearFloor", "losingLean", "belowFloor"] as const;
+export type LeanMassStatus = (typeof LEAN_MASS_STATUSES)[number];
+
 export const REPROCESS_SCOPES = ["daily", "body", "activities"] as const;
 export type ReprocessScope = (typeof REPROCESS_SCOPES)[number];
 
@@ -46,6 +49,9 @@ export type ThrottleVerdict = (typeof THROTTLE_VERDICTS)[number];
 
 export const VO2_PHASE_KINDS = ["improvement", "decline", "plateau"] as const;
 export type Vo2PhaseKind = (typeof VO2_PHASE_KINDS)[number];
+
+export const WEIGHT_BAND_POSITIONS = ["unknown", "below", "inBand", "above"] as const;
+export type WeightBandPosition = (typeof WEIGHT_BAND_POSITIONS)[number];
 
 export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
@@ -595,6 +601,23 @@ export interface Vo2PhaseDto {
 	loadAerobicLowAvg: number | null;
 	stressAvg: number | null;
 	hrvLastNightMsAvg: number | null;
+}
+
+export interface BodyGoalDto {
+	date: string;
+	lastReadingDate: string | null;
+	windowDays: number;
+	targets: TargetSettings;
+	weightTrendKg: number | null;
+	weightRateKgPerWeek: number | null;
+	bandPosition: WeightBandPosition;
+	bandDistanceKg: number | null;
+	bandEta: string | null;
+	fatFreeTrendKg: number | null;
+	fatFreeRateKgPerWeek: number | null;
+	floorMarginKg: number | null;
+	leanShare: number | null;
+	leanStatus: LeanMassStatus;
 }
 
 export interface BodyLastDto {
