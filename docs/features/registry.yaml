@@ -5752,11 +5752,13 @@ tasks:
   title: 'SPA links: muted text with a chevron for card links, neutral underlined inline links; no brand-blue link text'
   tier: T1
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'User 2026-12-14 (Dashboard Training snapshot screenshot): ''Why links are blue? Looks unusual. Can you make
     the links better? More in the style of the site.'' Highest priority in B013.'
   batch: B013
+  startedAt: 2026-12-14T16:22-08:00
+  brief: docs/features/briefs/M6.47.md
 - id: M4.47
   milestone: M4
   title: Activity detail drawer from the Runs rows and the Strength sessions
