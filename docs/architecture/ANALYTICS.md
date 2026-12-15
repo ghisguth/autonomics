@@ -131,6 +131,13 @@ trends use all of them.
   `maxWeight` or `volume` that is missing, 0, negative or not a number is `null`, so a no-load entry never becomes a
   0 kg baseline. `volume_kg` is the entry's tonnage; a session's tonnage is the sum of its rows. `UNKNOWN` entries are
   kept but excluded from progression.
+- **Strength set breakdown** (`GET /api/activities/{activityId}`): the FIT `set` messages of the stored zip are
+  decoded at read time (no stored table, no projector change): every active set in file order, named with the SDK's
+  exercise constants. The detail leaves out the `Cardio`, `UNKNOWN` and `null` category sets and the exercise
+  `Unknown` (the matrix rule above), groups the rest by exercise in first-appearance order and numbers the sets from
+  1. The top set of an exercise is exactly one: the greatest weight (a weighted set beats a bodyweight one), then the
+  most repetitions, then the earliest. A weight of 0 or less is a bodyweight set (`weightKg` null). The zones come
+  from the stored seconds and the profile the session was projected with.
 
 ## 4. Run classification (replaces name substrings)
 The POC classified by activity name (`export_progress.py:181-235`: "threshold", "interval", "long" ...), which dumped

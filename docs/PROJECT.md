@@ -100,7 +100,8 @@ Feature ids are stable; the registry tasks that build them name them in their no
 
 ### Post-v1 backlog (M4)
 - **F-401 Context annotations** — illness, travel, fasts, sleep disruption, manual workout-type overrides on charts.
-- **F-402 FIT telemetry inspector** — cardiac drift, grade-adjusted pace, strap vs. optical diagnostics.
+- **F-402 FIT telemetry inspector** — cardiac drift, grade-adjusted pace, strap vs. optical diagnostics; the detail
+  drawer slice is the activity read API (M4.2) and the drawer (M4.47).
 - **F-403 Hypothesis engine** — a C# port of `analyze_hypotheses.py` (first-differencing, Newey-West HAC, effective
   sample size, Benjamini-Hochberg FDR).
 - **F-404 Goal and cut tracker** — weight trend against the target band and the lean-mass floor.

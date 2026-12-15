@@ -71,7 +71,8 @@ Profile-level payloads that are not per day: `user_profile`, `devices`, `gear`, 
 | `created_at` | `timestamptz` | |
 | `source` | `text` | `archive` (default: seeded from files), `sync` or `mock` (§1); `blob-sync` skips `mock`, `blob-seed` retags a row `archive` |
 
-No 1 Hz time series is stored in Postgres: FIT files are decoded in memory when projecting.
+No 1 Hz time series is stored in Postgres: FIT files are decoded in memory when projecting and, for the strength set
+breakdown, when `GET /api/activities/{id}` is read.
 
 ## 4. Derived layer (`autonomics`)
 
@@ -118,7 +119,7 @@ read. A stored file that no longer parses fails the run (500 naming the upload i
 
 ### `activities` — exists
 One row per `garmin_activity_raw` row (M1.6): the meta summary plus the FIT scalars of the stored zip, projected by
-`ActivityProjector` (version 1). Values are as Garmin delivers them (no unit is guessed); a column is `null` when the
+`ActivityProjector` (version 2). Values are as Garmin delivers them (no unit is guessed); a column is `null` when the
 sources do not support it.
 
 | Column | Type | Meaning |

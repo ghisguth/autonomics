@@ -124,6 +124,7 @@ no detail), never an unhandled `500`.
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
+| GET | `/api/activities/{activityId}` | exists: one activity with its zones, matched rule and strength sets (`ActivityDetailDto`) |
 | GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
@@ -308,6 +309,21 @@ no detail), never an unhandled `500`.
   weight kept. For any other kind `sets`, `reps` and `tonnageKg` are `null` and `exercises` is `[]`.
 - The activity name and the location are never returned (the name can hold a place), and fields that `activities` does
   not hold (calories, cadence, running dynamics, session VO2 max, swim lengths and strokes) are not part of it.
+
+### Activity detail contract (exists)
+- `GET /api/activities/{activityId}` returns one activity as `ActivityDetailDto`: the list entry (`activity`),
+  `workoutRule` (the matched rule's name, `null` when none matched), `zoneProfile` (the profile the session was
+  projected with, `null` without one), `zones` and `strengthExercises`. `404` without such an activity, `500` when a
+  strength row's stored FIT file is missing, does not match its hash or cannot be decoded, `503` without a database;
+  read-only, no token, and the activity name is never returned.
+- `zones` holds the five zones against `zoneProfile`: `zone` (1..5), `floorBpm`, `ceilingBpm` (the next floor minus
+  one, `null` for zone 5), `minutes` (`z_s / 60`, 1 decimal) and `percent` (of the sum of the five zone seconds,
+  1 decimal, `null` when the sum is 0). It is empty when the profile is missing or there are no zone seconds.
+- `strengthExercises` is `null` unless the activity is a strength session and its stored zip holds a FIT file: one
+  `{ exercise, sets }` per exercise in first-appearance order, the `Cardio`, `UNKNOWN` and `null` category sets and
+  the exercise `Unknown` left out; each set has `setNumber` (from 1), `reps`, `weightKg` (1 decimal, `null` for a
+  missing weight or a bodyweight set), `durationS` (1 decimal) and `topSet` — the greatest weight, then the most
+  repetitions, then the earliest, exactly one per exercise.
 
 ### Wellness and body contract (exists)
 - Both routes take the required inclusive `from` / `to` range of the other read routes (`400` with field errors for a
