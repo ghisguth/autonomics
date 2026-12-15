@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 
 using Autonomics.Models;
 using Autonomics.ReadModels;
+using Autonomics.Storage;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,20 +20,23 @@ public sealed class ThrottleController : ControllerBase
 	private readonly TimeProvider _time;
 	private readonly LocalCalendar _calendar;
 	private readonly ThrottleService? _service;
+	private readonly IGarminRawStore? _raw;
 
 	/// <summary>Initializes a new instance of the <see cref="ThrottleController"/> class.</summary>
 	/// <param name="time">The clock.</param>
 	/// <param name="calendar">The calendar; "today" is a day in its configured zone.</param>
 	/// <param name="service">The throttle service, or <see langword="null"/> when no database is configured.</param>
-	public ThrottleController(TimeProvider time, LocalCalendar calendar, ThrottleService? service = null)
+	/// <param name="raw">The Garmin raw store that holds the newest daily day, or <see langword="null"/> when no database is configured.</param>
+	public ThrottleController(TimeProvider time, LocalCalendar calendar, ThrottleService? service = null, IGarminRawStore? raw = null)
 	{
 		_time = time;
 		_calendar = calendar;
 		_service = service;
+		_raw = raw;
 	}
 
 	/// <summary>Returns the throttle of one day.</summary>
-	/// <param name="date">The local day, <c>yyyy-MM-dd</c>; today in the configured zone when absent.</param>
+	/// <param name="date">The local day, <c>yyyy-MM-dd</c>; the current day when absent.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The day, <c>400</c> for a bad date, or <c>503</c> without a database.</returns>
 	[HttpGet]
@@ -59,6 +63,10 @@ public sealed class ThrottleController : ControllerBase
 			{
 				return ValidationProblem(new ValidationProblemDetails(errors));
 			}
+		}
+		else
+		{
+			day = LocalCalendar.CurrentDay(day, _raw is null ? null : await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false));
 		}
 
 		var days = await _service.GetAsync(day, day, cancellationToken).ConfigureAwait(false);

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 
 using Autonomics.Models;
+using Autonomics.Storage;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -77,6 +78,38 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 		var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 		text.ShouldContain("**Generated:** 2026-12-10 00:30 +01:00 (Europe/Berlin)");
 		text.ShouldContain("### Today (2026-12-10)");
+	}
+
+	[Fact]
+	public async Task CurrentDayShouldFollowARawDayDatedTomorrowAsync()
+	{
+		// Arrange: 06:30 UTC on the 16th is 22:30 on the 15th in Los Angeles, the factory's zone.
+		var connection = await postgres.CreateDatabaseAsync();
+		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 6, 30, 0, TimeSpan.Zero));
+		await using var factory = new AutonomicsWebApplicationFactory(connection, time);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var before = await client.GetAsync(new Uri("/autonomics/api/throttle", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: the raw table holds no day dated after home, so the day is the 15th.
+		before.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ReadAsync(before))["date"]!.GetValue<string>().ShouldBe("2026-12-15");
+
+		// Act: Garmin holds the night under the 16th, the day after home.
+		var day = new DateOnly(2026, 12, 16);
+		const string payload = """{"dailySleepDTO": {"calendarDate": "2026-12-16"}}""";
+		await factory.Services.GetRequiredService<IGarminRawStore>().UpsertDailyAsync(day, "sleep", payload, TestContext.Current.CancellationToken);
+
+		// Act
+		using var after = await client.GetAsync(new Uri("/autonomics/api/throttle", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var export = await client.GetAsync(new Uri("/autonomics/api/export/markdown?from=2026-12-15&to=2026-12-16", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		(await ReadAsync(after))["date"]!.GetValue<string>().ShouldBe("2026-12-16");
+		export.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var text = await export.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		text.ShouldContain("### Today (2026-12-16)");
 	}
 
 	// passes-at-base: M6.32 is a test-only determinism fix; the validator contract it locks exists at Base, and the red proof is the falsifier's neutered-validator experiment.

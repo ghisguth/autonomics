@@ -20,6 +20,12 @@ public sealed class LocalCalendar
 	/// <summary>Gets the calendar's time zone.</summary>
 	public TimeZoneInfo Zone { get; }
 
+	/// <summary>Returns the current day: <paramref name="today"/>, or the day after when <paramref name="newestRawDay"/> is exactly that day — the watch's day after an eastward trip; a row dated further ahead never moves the day.</summary>
+	/// <param name="today">The day in the configured zone.</param>
+	/// <param name="newestRawDay">The newest <c>garmin_daily_raw</c> day, or <see langword="null"/> when the table is empty.</param>
+	/// <returns><paramref name="today"/> plus one day when <paramref name="newestRawDay"/> equals it, else <paramref name="today"/>.</returns>
+	public static DateOnly CurrentDay(DateOnly today, DateOnly? newestRawDay) => newestRawDay == today.AddDays(1) ? today.AddDays(1) : today;
+
 	/// <summary>Returns the current local day.</summary>
 	/// <param name="time">The clock.</param>
 	/// <returns>The day in <see cref="ZoneId"/>.</returns>

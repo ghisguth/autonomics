@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Autonomics.ReadModels;
 
 using Microsoft.Extensions.Time.Testing;
@@ -24,7 +26,25 @@ public sealed class LocalCalendarTests
 		calendar.ZoneId.ShouldBe(zone);
 		calendar.DayOf(Instant).ShouldBe(new DateOnly(year, month, day));
 		calendar.Today(new FakeTimeProvider(Instant)).ShouldBe(new DateOnly(year, month, day));
-		calendar.ToLocal(Instant).ToString("zzz", System.Globalization.CultureInfo.InvariantCulture).ShouldBe(offset);
+		calendar.ToLocal(Instant).ToString("zzz", CultureInfo.InvariantCulture).ShouldBe(offset);
+	}
+
+	[Theory]
+	[InlineData(null, "2026-12-15")]
+	[InlineData("2026-12-14", "2026-12-15")]
+	[InlineData("2026-12-15", "2026-12-15")]
+	[InlineData("2026-12-16", "2026-12-16")]
+	[InlineData("2026-12-17", "2026-12-15")]
+	public void CurrentDayShouldBeTomorrowOnlyWhenTheNewestRawDayIsTomorrow(string? newest, string expected)
+	{
+		// Arrange: 2026-12-16T06:30Z is 2026-12-15 22:30 in Los Angeles
+		var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 6, 30, 0, TimeSpan.Zero));
+		var today = new LocalCalendar("America/Los_Angeles").Today(clock);
+		today.ShouldBe(new DateOnly(2026, 12, 15));
+		DateOnly? raw = newest is null ? null : DateOnly.Parse(newest, CultureInfo.InvariantCulture);
+
+		// Act / Assert
+		LocalCalendar.CurrentDay(today, raw).ShouldBe(DateOnly.Parse(expected, CultureInfo.InvariantCulture));
 	}
 
 	[Fact]
