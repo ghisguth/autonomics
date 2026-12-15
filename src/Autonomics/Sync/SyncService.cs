@@ -125,25 +125,26 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess)
 	{
 		var counts = state.ToCountsJson();
+		var failedSteps = state.ToFailedStepsJson();
 		var failures = state.Failures.Count;
 		if (outcome.Skipped is { } authStatus)
 		{
-			return new SyncRunFinish(SyncRunStatus.Skipped, authStatus, 0, 0, failures, counts, null);
+			return new SyncRunFinish(SyncRunStatus.Skipped, authStatus, 0, 0, failures, counts, null, FailedStepsJson: failedSteps);
 		}
 
 		if (outcome.Failed)
 		{
-			return new SyncRunFinish(SyncRunStatus.Failed, null, state.DailyStored, state.Added, failures, counts, outcome.Error);
+			return new SyncRunFinish(SyncRunStatus.Failed, null, state.DailyStored, state.Added, failures, counts, outcome.Error, FailedStepsJson: failedSteps);
 		}
 
 		if (failures > 0)
 		{
 			var first = state.Failures[0];
 			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
-			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window, lastSuccess));
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window, lastSuccess), FailedStepsJson: failedSteps);
 		}
 
-		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null);
+		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, FailedStepsJson: failedSteps);
 	}
 
 	// The oldest planned day the next full window starts from (docs/architecture/GARMIN.md section 4): a day with no successful daily call, or a day the
@@ -254,7 +255,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 				state.Requests = failed.Step is null ? 0 : 1;
 
 				// A refresh the opening 401 forced and Garmin rate-limited or blocked is that rate limit or block, as it is mid-run.
-				var failure = RefreshStop.KindOf(failed.Refresh) is { } refreshKind ? new SyncFailure(refreshKind, RefreshStop.Step, failed.Step, null) : new SyncFailure(failed.Failure.ToString(), "open", failed.Step, null);
+				var failure = RefreshStop.KindOf(failed.Refresh) is { } refreshKind ? new SyncFailure(refreshKind, RefreshStop.Step, null, failed.Step, null) : new SyncFailure(failed.Failure.ToString(), "open", null, failed.Step, null);
 				state.Failures.Add(failure);
 				SyncLog.StepFailed(_logger, failure.Step, failure.Kind, failed.Step?.Status ?? 0, failed.Step?.Body.ToString() ?? "none", failed.Step?.Result ?? "-", failed.Step?.ElapsedMs ?? 0, "-");
 				outcome.Fail($"{failure.Kind} at {failure.Step}");

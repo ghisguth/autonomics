@@ -22,7 +22,6 @@ namespace Autonomics.Sync;
 internal sealed class SyncRunner
 {
 	private const int PageSize = 100;
-	private const string DayFormat = "yyyy-MM-dd";
 	private const string StartFormat = "yyyy-MM-dd HH:mm:ss";
 
 	private readonly IGarminConnectSession _session;
@@ -75,8 +74,6 @@ internal sealed class SyncRunner
 		}
 	}
 
-	private static string Format(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
-
 	private static ListedActivity Parse(GarminActivityMeta meta)
 	{
 		try
@@ -123,21 +120,21 @@ internal sealed class SyncRunner
 		_state.Requests++;
 	}
 
-	private void Fail(string kind, string step, StepResult? detail = null, Exception? error = null)
+	private void Fail(string kind, string endpoint, DateOnly? day, StepResult? detail = null, Exception? error = null)
 	{
-		var failure = new SyncFailure(kind, step, detail, error?.GetType().Name);
+		var failure = new SyncFailure(kind, endpoint, day, detail, error?.GetType().Name);
 		_state.Failures.Add(failure);
-		SyncLog.StepFailed(_logger, step, kind, detail?.Status ?? 0, detail?.Body.ToString() ?? "none", detail?.Result ?? "-", detail?.ElapsedMs ?? 0, failure.ErrorType ?? "-");
+		SyncLog.StepFailed(_logger, failure.Step, kind, detail?.Status ?? 0, detail?.Body.ToString() ?? "none", detail?.Result ?? "-", detail?.ElapsedMs ?? 0, failure.ErrorType ?? "-");
 	}
 
-	private void FailCall(GarminFetchFailure failure, string step, StepResult? detail)
+	private void FailCall(GarminFetchFailure failure, string endpoint, DateOnly? day, StepResult? detail)
 	{
-		Fail(failure.ToString(), step, detail);
+		Fail(failure.ToString(), endpoint, day, detail);
 		_outages = failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport ? _outages + 1 : 0;
 		if (_session.Stopped is { } stopped)
 		{
 			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization.
-			_state.Stop = RefreshStop.KindOf(stopped.Refresh) is { } kind ? new SyncFailure(kind, RefreshStop.Step, detail, null) : _state.Failures[^1];
+			_state.Stop = RefreshStop.KindOf(stopped.Refresh) is { } kind ? new SyncFailure(kind, RefreshStop.Step, null, detail, null) : _state.Failures[^1];
 		}
 		else if (_outages >= _maxOutages)
 		{
@@ -161,7 +158,7 @@ internal sealed class SyncRunner
 			{
 				// A partial listing has no certain oldest end: storing its newer half would hide the older half for good.
 				_state.ActivitiesFailed++;
-				FailCall(failed.Failure, step, failed.Step);
+				FailCall(failed.Failure, step, null, failed.Step);
 				return;
 			}
 
@@ -208,7 +205,7 @@ internal sealed class SyncRunner
 			if (listed.Start is not { } start)
 			{
 				_state.ActivitiesFailed++;
-				Fail("BadStartTime", $"activity {listed.Meta.ActivityId.ToString(CultureInfo.InvariantCulture)}");
+				Fail("BadStartTime", $"activity {listed.Meta.ActivityId.ToString(CultureInfo.InvariantCulture)}", null);
 				continue;
 			}
 
@@ -231,7 +228,7 @@ internal sealed class SyncRunner
 			if (listed.Start is not { } start)
 			{
 				_state.ActivitiesFailed++;
-				Fail("BadStartTime", $"activity {idText}");
+				Fail("BadStartTime", $"activity {idText}", null);
 				return;
 			}
 
@@ -252,7 +249,7 @@ internal sealed class SyncRunner
 							break;
 						case GarminFetchFailed<byte[]> failed:
 							_state.ActivitiesFailed++;
-							FailCall(failed.Failure, step, failed.Step);
+							FailCall(failed.Failure, step, null, failed.Step);
 							return;
 						default:
 							throw new InvalidOperationException("Unknown download result.");
@@ -268,7 +265,7 @@ internal sealed class SyncRunner
 			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
 				_state.ActivitiesFailed++;
-				Fail("StoreFailed", step, error: ex);
+				Fail("StoreFailed", step, null, error: ex);
 				return;
 			}
 		}
@@ -281,7 +278,6 @@ internal sealed class SyncRunner
 			foreach (var key in GarminDailyEndpoints.All)
 			{
 				await PaceAsync(cancellationToken).ConfigureAwait(false);
-				var step = $"{key} {Format(day)}";
 				var counts = _state.Daily(key);
 				switch (await _session.GetDailyAsync(key, day, cancellationToken).ConfigureAwait(false))
 				{
@@ -304,7 +300,7 @@ internal sealed class SyncRunner
 								break;
 							case PayloadShape.Invalid:
 								counts.Failed++;
-								Fail("Unparseable", step);
+								Fail("Unparseable", key, day);
 								break;
 							default:
 								throw new InvalidOperationException("Unknown payload shape.");
@@ -324,7 +320,7 @@ internal sealed class SyncRunner
 							_state.RetryDays.Add(day);
 						}
 
-						FailCall(failed.Failure, step, failed.Step);
+						FailCall(failed.Failure, key, day, failed.Step);
 						if (_state.Stop is not null)
 						{
 							return;
@@ -359,7 +355,7 @@ internal sealed class SyncRunner
 				case GarminFetched<string>:
 					Responded();
 					counts.Failed++;
-					Fail("Unparseable", step);
+					Fail("Unparseable", step, null);
 					break;
 				case GarminNoData<string>:
 					Responded();
@@ -367,7 +363,7 @@ internal sealed class SyncRunner
 					break;
 				case GarminFetchFailed<string> failed:
 					counts.Failed++;
-					FailCall(failed.Failure, step, failed.Step);
+					FailCall(failed.Failure, step, null, failed.Step);
 					if (_state.Stop is not null)
 					{
 						return;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 
@@ -8,6 +9,9 @@ namespace Autonomics.Sync;
 /// <summary>What one run did so far: the counts that go to <c>sync_runs.counts</c> (numbers only), the failures, and the days the projections must rebuild.</summary>
 internal sealed class SyncRunState
 {
+	/// <summary>The most failed steps one run stores in <c>sync_runs.failed_steps</c>; <c>failures</c> still counts every one.</summary>
+	public const int MaxStoredFailedSteps = 200;
+
 	private readonly Dictionary<string, EndpointCounts> _daily = [];
 	private readonly Dictionary<string, EndpointCounts> _profile = [];
 
@@ -54,6 +58,26 @@ internal sealed class SyncRunState
 		["profile"] = Section(_profile),
 		["activities"] = new JsonObject { ["listed"] = Listed, ["added"] = Added, ["updated"] = Updated, ["noFile"] = NoFile, ["failed"] = ActivitiesFailed },
 	}.ToJsonString();
+
+	/// <summary>Writes the first <see cref="MaxStoredFailedSteps"/> failures as the JSON stored in <c>sync_runs.failed_steps</c>: names, a day and an HTTP status, never a body, title or exception.</summary>
+	/// <returns>The JSON text.</returns>
+	public string ToFailedStepsJson()
+	{
+		var steps = new JsonArray();
+		foreach (var failure in Failures.Take(MaxStoredFailedSteps))
+		{
+			int? status = failure.Detail is { Status: > 0 } detail ? detail.Status : null;
+			steps.Add(new JsonObject
+			{
+				["endpoint"] = failure.Endpoint,
+				["day"] = failure.Day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				["kind"] = failure.Kind,
+				["status"] = status,
+			});
+		}
+
+		return steps.ToJsonString();
+	}
 
 	private static EndpointCounts Of(Dictionary<string, EndpointCounts> map, string key)
 	{

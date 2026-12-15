@@ -420,6 +420,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		run.Status.ShouldBe(SyncRunStatus.Failed);
 		run.Error.ShouldBe("ServerError at open");
 		(await harness.CountsOfAsync(run.Id))["requests"]!.GetValue<int>().ShouldBe(1);
+		JsonNode.DeepEquals(JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0]), JsonNode.Parse("""[{"endpoint":"open","day":null,"kind":"ServerError","status":500}]""")).ShouldBeTrue();
 	}
 
 	[Fact]
@@ -706,6 +707,52 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {third.Id}")).ShouldBe([new DateOnly(2026, 12, 8), DBNull.Value]);
 		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-11-25").ShouldBe(2);
 		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-11-26").ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task FailedStepsShouldBeStoredWithEndpointDayKindAndStatusAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var serverError = new StepResult("api-get", StepOutcome.Unexpected, 503, BodyKind.Json, null, null, null, 5, null);
+		var transport = new StepResult("api-get", StepOutcome.Unexpected, 0, BodyKind.Other, null, null, null, 30000, null);
+		var notFound = new StepResult("api-get", StepOutcome.Rejected, 404, BodyKind.Json, null, null, null, 5, null);
+		harness.Garmin.Session.Daily = (key, day) => (key, day.Day) switch
+		{
+			("sleep", 9) => new GarminFetchFailed<string>(GarminFetchFailure.ServerError, serverError),
+			("steps", 8) => new GarminFetchFailed<string>(GarminFetchFailure.Transport, transport),
+			("hrv", 7) => new GarminFetched<string>("not json"),
+			_ => null,
+		};
+		harness.Garmin.Session.Profile = kind => kind == "gear" ? new GarminFetchFailed<string>(GarminFetchFailure.Rejected, notFound) : null;
+		const string expected = """[{"endpoint":"sleep","day":"2026-12-09","kind":"ServerError","status":503},{"endpoint":"steps","day":"2026-12-08","kind":"Transport","status":null},{"endpoint":"hrv","day":"2026-12-07","kind":"Unparseable","status":null},{"endpoint":"profile gear","day":null,"kind":"Rejected","status":404}]""";
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		run.Error.ShouldBe("4 failures; first: ServerError at sleep 2026-12-09");
+		var row = await harness.ReadAsync($"SELECT failed_steps::text, failures FROM sync_runs WHERE id = {run.Id}");
+		JsonNode.DeepEquals(JsonNode.Parse((string)row[0]), JsonNode.Parse(expected)).ShouldBeTrue();
+		row[1].ShouldBe(4);
+		run.FailedSteps.Count.ShouldBe(4);
+	}
+
+	[Fact]
+	public async Task FailedStepsShouldStopAtTwoHundredAsync()
+	{
+		// Arrange: the last success ended on 2026-11-20, so the window is 20 days and 20 rejected endpoints a day fail 400 times.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await SeedSuccessAsync(harness, "2026-11-20T18:00:00Z", new DateOnly(2026, 11, 20));
+		harness.Garmin.Session.Daily = (_, _) => new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		(await harness.ReadAsync($"SELECT failures, jsonb_array_length(failed_steps), failed_steps->0->>'endpoint', failed_steps->0->>'day', failed_steps->199->>'endpoint', failed_steps->199->>'day' FROM sync_runs WHERE id = {run.Id}")).ShouldBe([400, 200, "summary", "2026-12-09", "fitnessage", "2026-11-30"]);
+		run.FailedSteps.Count.ShouldBe(200);
 	}
 
 	[Fact]
@@ -1012,7 +1059,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		run.Status.ShouldBe(SyncRunStatus.Partial);
 		(await harness.ReadAsync("SELECT payload::text FROM garmin_daily_raw WHERE date = '2026-12-09' AND endpoint = 'steps'"))[0].ShouldBeOfType<string>().ShouldContain(bodySentinel);
 		(await harness.ReadAsync($"SELECT meta::text FROM garmin_activity_raw WHERE activity_id = {StrengthId}"))[0].ShouldBeOfType<string>().ShouldContain(nameSentinel);
-		var stored = (await harness.ReadAsync($"SELECT coalesce(error, ''), counts::text FROM sync_runs WHERE id = {run.Id}")).Cast<string>().ToList();
+		var stored = (await harness.ReadAsync($"SELECT coalesce(error, ''), counts::text, failed_steps::text FROM sync_runs WHERE id = {run.Id}")).Cast<string>().ToList();
 		var seen = harness.Logs.Lines.Concat(stored).Concat([run.Error ?? string.Empty]).ToList();
 		foreach (var sentinel in new[] { bodySentinel, nameSentinel, exceptionSentinel, titleSentinel })
 		{
