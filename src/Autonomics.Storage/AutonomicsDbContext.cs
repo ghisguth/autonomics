@@ -80,6 +80,7 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		syncRun.Property(e => e.ActivitiesAdded).HasColumnName("activities_added");
 		syncRun.Property(e => e.Failures).HasColumnName("failures");
 		syncRun.Property(e => e.Counts).HasColumnName("counts").HasColumnType("jsonb");
+		syncRun.Property(e => e.FailedSteps).HasColumnName("failed_steps").HasColumnType("jsonb");
 		syncRun.Property(e => e.Error).HasColumnName("error");
 		syncRun.Property(e => e.Source).HasColumnName("source");
 		syncRun.Property(e => e.ResumeFrom).HasColumnName("resume_from");

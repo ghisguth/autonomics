@@ -41,6 +41,9 @@ public sealed class SyncRunEntity
 	/// <summary>Gets or sets the per-endpoint counts as JSON text (numbers only, never a body; DATA-MODEL.md §5).</summary>
 	public string Counts { get; set; } = "{}";
 
+	/// <summary>Gets or sets the failed steps as a JSON array (names, days, kinds, HTTP status codes; DATA-MODEL.md §5).</summary>
+	public string FailedSteps { get; set; } = "[]";
+
 	/// <summary>Gets or sets the error that stopped the run.</summary>
 	public string? Error { get; set; }
 

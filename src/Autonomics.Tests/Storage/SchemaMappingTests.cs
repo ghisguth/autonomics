@@ -95,6 +95,21 @@ public sealed partial class SchemaMappingTests
 	}
 
 	[Fact]
+	public void FailedStepsShouldBeAMappedAndMigratedJsonbColumn()
+	{
+		// Arrange
+		using var main = new AutonomicsDbContext(new DbContextOptionsBuilder<AutonomicsDbContext>().UseNpgsql("Host=unused.invalid").Options);
+
+		// Act
+		var mapped = DescribeModel(main);
+		var migrated = DescribeMigrations("db/migrations");
+
+		// Assert
+		mapped.ShouldContain("sync_runs.failed_steps jsonb not null");
+		migrated.ShouldContain("sync_runs.failed_steps jsonb not null");
+	}
+
+	[Fact]
 	public void DayTagsShouldBeMappedAndMigrated()
 	{
 		// Arrange
