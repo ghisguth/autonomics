@@ -1170,6 +1170,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T18:01-08:00
   brief: docs/features/briefs/M4.4.md
+  rejections: {tests: 1}
 - id: M4.5
   milestone: M4
   title: Export to files or Google Drive
