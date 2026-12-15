@@ -5743,13 +5743,15 @@ tasks:
   batch: B013
 - id: M4.42
   milestone: M4
-  title: 'Day tags in the SPA: tag a day from the Throttle strip, a Tags row on the strip, markers on the wellness charts'
+  title: 'Day tags in the SPA: tag a day from the Throttle strip preview, and a Tags row on the strip'
   tier: T2
   kind: feature
   status: ready
   depends_on: [M4.1]
   notes: 'Architect 2026-12-14, from the decisions in the M4.1 brief (decisions 1 and 6): uses PUT /api/day-tags/{date};
-    the control sits in the strip''s selected-day preview.'
+    the control sits in the strip''s selected-day preview. [2026-12-14 retitle] was ''Day tags in the SPA: tag a day from
+    the Throttle strip, a Tags row on the strip, markers on the wellness charts'': chart markers split to their own row
+    (M4.42 brief, decision 1)'
   batch: B013
 - id: M4.43
   milestone: M4
