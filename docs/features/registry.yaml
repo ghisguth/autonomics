@@ -5779,6 +5779,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T01:09-08:00
   brief: docs/features/briefs/M4.42.md
+  rejections: {tests: 1}
 - id: M4.43
   milestone: M4
   title: 'Throttle: leave days carrying chosen tags out of the baseline windows (setting throttle.baselineExcludedTags,
