@@ -5100,7 +5100,7 @@ tasks:
   title: 'Garmin history backfill: a one-off sync with an explicit start date, for installs without the POC archive'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-025; verified by the architect
     against the code. The first sync loads at most 60 days (GARMIN.md section 4); every route to older history reads the
@@ -5109,6 +5109,8 @@ tasks:
     an explicit from date that walks daily endpoints and activity pages backwards with the existing pacing and cool-downs,
     writing raw rows like a sync. Backlog: Garmin request volume and rate limits need care; the owner has the archive.'
   batch: B013
+  startedAt: 2026-12-14T23:58-08:00
+  brief: docs/features/briefs/M5.24.md
 - id: M5.25
   milestone: M5
   title: MockGarmin varies the sample per day, so the demo and the local stack look like real data
