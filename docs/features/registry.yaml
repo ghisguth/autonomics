@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34]
+    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -6037,4 +6037,28 @@ tasks:
     day B. Do: reset the mutation when the selected day changes; a vitest case that fails a PUT on day A, selects day
     B and expects no alert.'
   fixes: M4.42
+  batch: B013
+- id: M5.29
+  milestone: M5
+  title: 'Backfill chaining: the next chunk''s run row, cool-down and auth checks happen before the pause; check and start
+    the chunk after it'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review 2026-12-15 of M5.27 at HEAD: RunGatedAsync (src/Autonomics/Sync/SyncService.cs:257-278) calls
+    PrepareAsync before the pause, and PrepareAsync checks the cool-down (GetLastStopAsync, :221) and the session state
+    (:227-229) and then writes the next run''s sync_runs row as running (StartRunAsync, :245). Then it releases the gate
+    and waits Sync:BackfillPause (10 minutes). So (1) for the whole pause a backfill row shows running while nothing runs,
+    and the status bar says Sync running; (2) a scheduled sync during the pause that hits a 429 or 5xx outage stop starts
+    a cool-down, or the session expires, and the chunk still runs after the pause, calling Garmin during the cool-down;
+    (3) a second backfill request during the pause answers 409 with _running, which may be the scheduled sync''s run.
+    Do: before the pause, only decide that another chunk exists (plan the window from the frontier and from without writing
+    anything, Refused breaks); after the pause and the gate, call PrepareAsync (cool-down, auth, window, StartRunAsync)
+    and break on Refused or Skipped (finished = skipped); keep a _backfillNewest run for the 409 answer. Red-first component
+    tests: (a) during a pause GET /api/sync/runs shows no running backfill row; (b) a scheduled run during the pause records
+    a stop (fake 429), and after the pause the chunk is recorded skipped CoolingDown with no Garmin request; (c) a second
+    backfill during the pause answers 409 with the backfill''s newest run, not the scheduled one. Sync code: no production
+    deploy before M2.11''s day-9 checks (about 2026-12-19).'
+  fixes: M5.27
   batch: B013
