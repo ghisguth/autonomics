@@ -6121,3 +6121,14 @@ tasks:
   notes: 'M6.48 report Found-not-fixed and its falsifier round 1 E4: the increment moved before the loop survives the
     81-test class because no fixture answers a 401.'
   fixes: none
+- id: M3.44
+  milestone: M3
+  title: 'Brief Scope Touch lists and red recipes keep missing toolchain-forced files: SA1402, react-refresh, test mock
+    maps, IDE0052'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B013 hit the same trap five times: M4.2 FitRawSet.cs, M4.42 dayTags.ts, M4.44 App.test.tsx, M4.47 StatusBar.test.tsx,
+    M6.26 a red recipe that cannot compile; amend the brief skill for arg-process.'
+  fixes: none
