@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEST_TIME_ZONE } from "../test/timeZone";
-import { addDays, isPickableDay, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
+import { addDays, currentDay, isPickableDay, presetRange, rangeSearch, resolveRange, todayIn, withCustomRange, withPreset, daysAfterFromChange, daysAfterToChange, shiftRange } from "./range";
 
 const now = new Date("2026-12-09T20:00:00Z");
 const defaultRange = { from: "2026-09-11", to: "2026-12-09", preset: 90 };
@@ -27,6 +27,20 @@ describe("todayIn in another zone", () => {
 
 		expect(todayIn(instant, "Europe/Berlin")).toBe("2026-12-10");
 		expect(todayIn(instant, TEST_TIME_ZONE)).toBe("2026-12-09");
+	});
+});
+
+describe("currentDay", () => {
+	it("is the server's day when it is the day after home", () => {
+		expect(currentDay("2026-12-15", "2026-12-16")).toBe("2026-12-16");
+		expect(currentDay("2026-12-31", "2027-01-01")).toBe("2027-01-01");
+	});
+
+	it("is home for every other server day", () => {
+		expect(currentDay("2026-12-15", "2026-12-15")).toBe("2026-12-15");
+		expect(currentDay("2026-12-15", "2026-12-14")).toBe("2026-12-15");
+		expect(currentDay("2026-12-15", "2026-12-17")).toBe("2026-12-15");
+		expect(currentDay("2026-12-15", null)).toBe("2026-12-15");
 	});
 });
 

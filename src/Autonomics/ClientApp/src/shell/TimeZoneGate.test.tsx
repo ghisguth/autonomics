@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StatusResponse } from "../api/types";
+import { useToday } from "../dateRange/useToday";
 import { useTimeZone } from "../dateRange/timeZone";
 import { createQueryClient, statusQuery } from "../api/queries";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +25,10 @@ function Child() {
 	return <p>zone {useTimeZone()}</p>;
 }
 
+function TodayChild() {
+	return <p>today {useToday()}</p>;
+}
+
 function renderGate() {
 	return render(
 		<QueryClientProvider client={createQueryClient(false)}>
@@ -35,7 +40,10 @@ function renderGate() {
 }
 
 describe("TimeZoneGate", () => {
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
 
 	it("renders none of its children while the status is pending", () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
@@ -114,6 +122,27 @@ describe("TimeZoneGate", () => {
 
 		expect(await screen.findByText("zone Europe/Berlin")).toBeInTheDocument();
 		expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
+	});
+
+	it("moves today to the server's day when a refetched status reports the day after", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-16T06:30:00Z"));
+		const client = createQueryClient(false);
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ ...status, timeZone: "America/Los_Angeles", today: "2026-12-15" }));
+		render(
+			<QueryClientProvider client={client}>
+				<TimeZoneGate>
+					<TodayChild />
+				</TimeZoneGate>
+			</QueryClientProvider>,
+		);
+		expect(await screen.findByText("today 2026-12-15")).toBeInTheDocument();
+
+		fetchMock.mockImplementation(async () => json({ ...status, timeZone: "America/Los_Angeles", today: "2026-12-16" }));
+		await client.refetchQueries({ queryKey: statusQuery().queryKey });
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+		expect(await screen.findByText("today 2026-12-16")).toBeInTheDocument();
 	});
 
 	it("names a zone Intl does not know instead of throwing", async () => {

@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { todayIn } from "./range";
-import { useTimeZone } from "./timeZone";
+import { useContext, useEffect, useState } from "react";
+import { currentDay, todayIn } from "./range";
+import { ServerTodayContext, useTimeZone } from "./timeZone";
 
 const DAY_CHECK_MS = 60_000;
 
-/** Today in the server's calendar zone, re-read on focus, on becoming visible and each minute, so an open tab rolls over at midnight. */
+/** The current day: today in the server's calendar zone, or the day after when `GET /api/status` reports it, re-read on focus, on becoming visible and each minute, so an open tab rolls over at midnight. */
 export function useToday(): string {
 	const timeZone = useTimeZone();
+	const serverToday = useContext(ServerTodayContext);
 	const [today, setToday] = useState(() => todayIn(new Date(), timeZone));
 	useEffect(() => {
 		const refresh = () => {
@@ -23,5 +24,5 @@ export function useToday(): string {
 			document.removeEventListener("visibilitychange", refresh);
 		};
 	}, [timeZone]);
-	return today;
+	return currentDay(today, serverToday);
 }

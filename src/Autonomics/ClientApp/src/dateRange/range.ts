@@ -59,6 +59,11 @@ export function addDays(date: string, days: number): string {
 	return fromUtcMs(ms + days * DAY_MS);
 }
 
+/** The current day: `home`, or `serverToday` when the server's current day is exactly the day after `home` (the watch's day after an eastward trip); every other server day leaves `home` alone. */
+export function currentDay(home: string, serverToday: string | null): string {
+	return serverToday === addDays(home, 1) ? serverToday : home;
+}
+
 /** The rolling range of `days` days ending on `today` (inclusive). */
 export function presetRange(preset: RangePreset, today: string): DateRange {
 	return { from: addDays(today, 1 - preset), to: today, preset };
