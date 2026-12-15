@@ -134,6 +134,7 @@ public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 				services.RemoveAll<ISyncRunStore>();
 				services.RemoveAll<ISyncService>();
 				services.RemoveAll<ThrottleService>();
+				services.RemoveAll<BodyGoalService>();
 				services.RemoveAll<ExportService>();
 				services.RemoveAll<ReprocessService>();
 				services.RemoveAll<FitIndexUploadService>();

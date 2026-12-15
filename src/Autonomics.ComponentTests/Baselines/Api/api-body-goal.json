@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-06",
+  "lastReadingDate": "2026-12-05",
+  "windowDays": 28,
+  "targets": {
+    "weightMinKg": null,
+    "weightMaxKg": null,
+    "leanMassFloorKg": null
+  },
+  "weightTrendKg": 82.31,
+  "weightRateKgPerWeek": null,
+  "bandPosition": "unknown",
+  "bandDistanceKg": null,
+  "bandEta": null,
+  "fatFreeTrendKg": 60.0,
+  "fatFreeRateKgPerWeek": null,
+  "floorMarginKg": null,
+  "leanShare": null,
+  "leanStatus": "unknown"
+}

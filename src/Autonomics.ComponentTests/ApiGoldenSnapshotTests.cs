@@ -38,6 +38,7 @@ public sealed class ApiGoldenSnapshotTests(GoldenDataset dataset) : IClassFixtur
 		("api-wellness", "api/wellness?" + Range, "api/wellness"),
 		("api-wellness-vo2", "api/wellness?" + Range + "&metrics=vo2Max", "api/wellness"),
 		("api-body", "api/body?" + Range, "api/body"),
+		("api-body-goal", "api/body/goal?date=" + GoldenDataset.To, "api/body/goal"),
 		("api-body-last", "api/body/last?kind=scale", "api/body/last"),
 		("api-settings", "api/settings", "api/settings"),
 		("api-settings-hr-zones", "api/settings/hr-zones", "api/settings/hr-zones"),
