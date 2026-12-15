@@ -63,7 +63,7 @@ describe("BodyPage", () => {
 			vi
 				.mocked(fetch)
 				.mock.calls.map((call) => String(call[0]))
-				.filter((url) => url.endsWith("/api/body/goal")),
+				.filter((url) => url.includes("/api/body/goal")),
 		).toEqual([]);
 	});
 
