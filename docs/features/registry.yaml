@@ -1155,10 +1155,11 @@ tasks:
   title: Goal and cut tracker
   tier: T2
   kind: feature
-  status: blocked
+  status: ready
   depends_on: []
   notes: F-404. [2026-12-14 blocked] Needs the user's answers to the brief's five Decisions for the user (scope, what
-    a goal is, rate method, lean warning rule, card placement).
+    a goal is, rate method, lean warning rule, card placement). [2026-12-14 ready] Architect decided the brief's questions
+    at the user's request (d42abec).
   batch: B013
 - id: M4.5
   milestone: M4
