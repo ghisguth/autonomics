@@ -5931,7 +5931,7 @@ tasks:
   title: 'Travel: a sync probes the next day for a finished sleep and, when the watch woke on it, fetches that day'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.37, M2.26]
   notes: 'Split from M4.37 (docs/features/briefs/M4.37.md, Decisions). SyncWindow.Plan: To = LocalCalendar.CurrentDay(today,
     newestRawDay), short and full windows counted back from To; a new member Probe = today+1 while To is today, else null.
@@ -5948,6 +5948,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T07:43-08:00
   brief: docs/features/briefs/M4.50.md
+  doneAt: 2026-12-15T08:36-08:00
+  report: docs/features/reports/M4.50.md
+  commits: [33a6e9d1, 3506d5a8]
+  falsifierGoSha: 3506d5a8
 - id: M5.27
   milestone: M5
   title: 'Garmin history backfill: one request walks every 30-day chunk down to the from date, with a pause between runs'
