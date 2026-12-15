@@ -6039,7 +6039,7 @@ tasks:
     save when the selected day changes'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'External review 2026-12-14, verified by the architect: ThrottleStrip.tsx:42 shows ''Tag not saved: ...'' from
     save.isError, and nothing calls save.reset() when selectedDate changes (:25), so the alert from day A shows under
@@ -6049,6 +6049,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T11:00-08:00
   brief: docs/features/briefs/M4.52.md
+  doneAt: 2026-12-15T11:21-08:00
+  report: docs/features/reports/M4.52.md
+  commits: [39acc950, f0a99925]
+  falsifierGoSha: 39acc950
 - id: M5.29
   milestone: M5
   title: 'Backfill chaining: the next chunk''s run row, cool-down and auth checks happen before the pause; check and start
