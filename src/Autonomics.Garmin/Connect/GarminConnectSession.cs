@@ -218,7 +218,8 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 
 		if (JsonNode.Parse(fetched.Value) is not JsonObject merged)
 		{
-			return new GarminFetchFailed<string>(GarminFetchFailure.Unexpected, summary.Step);
+			// GARMIN.md §3: a summary that is not an object ([] on an empty day) is returned as it is.
+			return fetched;
 		}
 
 		var range = await FetchJsonAsync(step, GarminConnectRoutes.Fill(GarminConnectRoutes.DateRange, null, day, null), privacyCheck: false, cancellationToken).ConfigureAwait(false);

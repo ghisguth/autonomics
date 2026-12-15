@@ -485,8 +485,6 @@ public sealed class GarminConnectClientTests
 	[Theory]
 	[InlineData(204, "", "NoData")]
 	[InlineData(200, "null", "NoData")]
-	[InlineData(200, "[]", "Unexpected")]
-	[InlineData(200, "7", "Unexpected")]
 	[InlineData(500, "{}", "ServerError")]
 	[InlineData(200, """{"privacyProtected":true}""", "PrivacyProtected")]
 	public async Task StatsAndBodyShouldNotAskForTheDateRangeWhenTheSummaryIsNoObjectAsync(int status, string summary, string expected)
@@ -501,13 +499,28 @@ public sealed class GarminConnectClientTests
 
 		// Assert
 		(result is GarminNoData<string> ? "NoData" : ((GarminFetchFailed<string>)result).Failure.ToString()).ShouldBe(expected);
-		if (expected == "Unexpected")
-		{
-			result.ShouldBeOfType<GarminFetchFailed<string>>().Step.ShouldNotBeNull().Step.ShouldBe("stats_and_body");
-		}
-
 		stub.Requests.Count.ShouldBe(2);
 		stub.Requests.ShouldNotContain(r => r.Endpoint.Contains("dateRange", StringComparison.Ordinal));
+	}
+
+	[Theory]
+	[InlineData("[]")]
+	[InlineData("7")]
+	public async Task StatsAndBodyShouldReturnANonObjectSummaryAsItIsAsync(string summary)
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(SummaryUrl, 200, summary);
+		using var fixture = await OpenAsync(stub);
+
+		// Act
+		var result = await fixture.Session.GetDailyAsync("stats_and_body", Day, TestContext.Current.CancellationToken);
+
+		// Assert
+		result.ShouldBeOfType<GarminFetched<string>>().Value.ShouldBe(summary);
+		stub.Requests.Count.ShouldBe(2);
+		stub.Requests.ShouldNotContain(r => r.Endpoint.Contains("dateRange", StringComparison.Ordinal));
+		fixture.Session.Stopped.ShouldBeNull();
 	}
 
 	[Fact]
