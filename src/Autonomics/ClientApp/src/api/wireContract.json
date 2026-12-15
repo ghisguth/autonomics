@@ -1,6 +1,7 @@
 {
   "enums": {
     "ActivityKind": ["other", "run", "strength", "swim"],
+    "DayTag": ["illness", "travel", "alcohol", "injury", "race", "fast"],
     "DependencyStatus": ["notConfigured", "reachable", "unreachable"],
     "DigestTopic": ["hrv", "restingHr", "load", "longRun", "weight"],
     "FitIndexKind": ["scale", "tape"],
@@ -154,6 +155,13 @@
       "bmrKcal": "number | null",
       "hydrationMl": "number | null",
       "sweatLossMl": "number | null"
+    },
+    "DayTagsDto": {
+      "date": "string",
+      "tags": "DayTag[]"
+    },
+    "DayTagsRequest": {
+      "tags": "DayTag[] | null"
     },
     "DigestObservationDto": {
       "topic": "DigestTopic",

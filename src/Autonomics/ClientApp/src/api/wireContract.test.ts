@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	ACTIVITY_KINDS,
+	DAY_TAGS,
 	DEPENDENCY_STATUSES,
 	DIGEST_TOPICS,
 	FITINDEX_KINDS,
@@ -20,6 +21,9 @@ import {
 	type ActivityDto,
 	type ActivityExerciseDto,
 	type ActivityKind,
+	type DayTag,
+	type DayTagsDto,
+	type DayTagsRequest,
 	type DependencyStatus,
 	type DigestObservationDto,
 	type DigestTopic,
@@ -88,99 +92,105 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 	? `${BaseWireType<U>}[]`
 	: [T] extends [ActivityKind]
 		? "ActivityKind"
-		: [T] extends [ActivityDto]
-			? "ActivityDto"
-			: [T] extends [ActivityExerciseDto]
-				? "ActivityExerciseDto"
-				: [T] extends [ActivitiesResponse]
-					? "ActivitiesResponse"
-					: [T] extends [Vo2PhaseKind]
-						? "Vo2PhaseKind"
-						: [T] extends [BodyMeasurementDto]
-							? "BodyMeasurementDto"
-							: [T] extends [DailyWellnessDto]
-								? "DailyWellnessDto"
-								: [T] extends [Vo2PhaseDto]
-									? "Vo2PhaseDto"
-									: [T] extends [Vo2TrendDayDto]
-										? "Vo2TrendDayDto"
-										: [T] extends [Vo2TrendDto]
-											? "Vo2TrendDto"
-											: [T] extends [DependencyStatus]
-												? "DependencyStatus"
-												: [T] extends [DigestTopic]
-													? "DigestTopic"
-													: [T] extends [FitIndexKind]
-														? "FitIndexKind"
-														: [T] extends [GarminConnectionStatus]
-															? "GarminConnectionStatus"
-															: [T] extends [HrZoneMethod]
-																? "HrZoneMethod"
-																: [T] extends [ReprocessScope]
-																	? "ReprocessScope"
-																	: [T] extends [RunComparisonBasis]
-																		? "RunComparisonBasis"
-																		: [T] extends [RunComparisonVerdict]
-																			? "RunComparisonVerdict"
-																			: [T] extends [SyncRunStatus]
-																				? "SyncRunStatus"
-																				: [T] extends [SyncTrigger]
-																					? "SyncTrigger"
-																					: [T] extends [ThrottleCondition]
-																						? "ThrottleCondition"
-																						: [T] extends [ThrottleVerdict]
-																							? "ThrottleVerdict"
-																							: [T] extends [WorkoutType]
-																								? "WorkoutType"
-																								: [T] extends [string]
-																									? "string"
-																									: [T] extends [number]
-																										? "number"
-																										: [T] extends [boolean]
-																											? "boolean"
-																											: [T] extends [ThrottleSettings]
-																												? "ThrottleSettings"
-																												: [T] extends [RunClassificationSettings]
-																													? "RunClassificationSettings"
-																													: [T] extends [TargetSettings]
-																														? "TargetSettings"
-																														: [T] extends [RunClassificationRule]
-																															? "RunClassificationRule"
-																															: [T] extends [Vo2RangeDto]
-																																? "Vo2RangeDto"
-																																: [T] extends [WeeklyWellnessDto]
-																																	? "WeeklyWellnessDto"
-																																	: [T] extends [WeeklyTrainingDto]
-																																		? "WeeklyTrainingDto"
-																																		: [T] extends [WeeklyBodyDto]
-																																			? "WeeklyBodyDto"
-																																			: [T] extends [WeeklyRollupDto]
-																																				? "WeeklyRollupDto"
-																																				: [T] extends [DigestObservationDto]
-																																					? "DigestObservationDto"
-																																					: [T] extends [RunComparisonSessionDto]
-																																						? "RunComparisonSessionDto"
-																																						: [T] extends [RunComparisonDeltaDto]
-																																							? "RunComparisonDeltaDto"
-																																							: [T] extends [RunWorkoutGroupDto]
-																																								? "RunWorkoutGroupDto"
-																																								: [T] extends [StrengthSessionDto]
-																																									? "StrengthSessionDto"
-																																									: [T] extends [StrengthCellDto]
-																																										? "StrengthCellDto"
-																																										: [T] extends [StrengthExerciseDto]
-																																											? "StrengthExerciseDto"
-																																											: [T] extends [StrengthRoutineDto]
-																																												? "StrengthRoutineDto"
-																																												: [T] extends [ThrottleSignalDto]
-																																													? "ThrottleSignalDto"
-																																													: [T] extends [ThrottleShortSleepDto]
-																																														? "ThrottleShortSleepDto"
-																																														: [T] extends [ThrottleDayDto]
-																																															? "ThrottleDayDto"
-																																															: [T] extends [SyncFailedEndpointDto]
-																																																? "SyncFailedEndpointDto"
-																																																: never;
+		: [T] extends [DayTag]
+			? "DayTag"
+			: [T] extends [ActivityDto]
+				? "ActivityDto"
+				: [T] extends [ActivityExerciseDto]
+					? "ActivityExerciseDto"
+					: [T] extends [ActivitiesResponse]
+						? "ActivitiesResponse"
+						: [T] extends [Vo2PhaseKind]
+							? "Vo2PhaseKind"
+							: [T] extends [BodyMeasurementDto]
+								? "BodyMeasurementDto"
+								: [T] extends [DailyWellnessDto]
+									? "DailyWellnessDto"
+									: [T] extends [Vo2PhaseDto]
+										? "Vo2PhaseDto"
+										: [T] extends [Vo2TrendDayDto]
+											? "Vo2TrendDayDto"
+											: [T] extends [Vo2TrendDto]
+												? "Vo2TrendDto"
+												: [T] extends [DependencyStatus]
+													? "DependencyStatus"
+													: [T] extends [DigestTopic]
+														? "DigestTopic"
+														: [T] extends [FitIndexKind]
+															? "FitIndexKind"
+															: [T] extends [GarminConnectionStatus]
+																? "GarminConnectionStatus"
+																: [T] extends [HrZoneMethod]
+																	? "HrZoneMethod"
+																	: [T] extends [ReprocessScope]
+																		? "ReprocessScope"
+																		: [T] extends [RunComparisonBasis]
+																			? "RunComparisonBasis"
+																			: [T] extends [RunComparisonVerdict]
+																				? "RunComparisonVerdict"
+																				: [T] extends [SyncRunStatus]
+																					? "SyncRunStatus"
+																					: [T] extends [SyncTrigger]
+																						? "SyncTrigger"
+																						: [T] extends [ThrottleCondition]
+																							? "ThrottleCondition"
+																							: [T] extends [ThrottleVerdict]
+																								? "ThrottleVerdict"
+																								: [T] extends [WorkoutType]
+																									? "WorkoutType"
+																									: [T] extends [string]
+																										? "string"
+																										: [T] extends [number]
+																											? "number"
+																											: [T] extends [boolean]
+																												? "boolean"
+																												: [T] extends [ThrottleSettings]
+																													? "ThrottleSettings"
+																													: [T] extends [RunClassificationSettings]
+																														? "RunClassificationSettings"
+																														: [T] extends [TargetSettings]
+																															? "TargetSettings"
+																															: [T] extends [RunClassificationRule]
+																																? "RunClassificationRule"
+																																: [T] extends [Vo2RangeDto]
+																																	? "Vo2RangeDto"
+																																	: [T] extends [WeeklyWellnessDto]
+																																		? "WeeklyWellnessDto"
+																																		: [T] extends [WeeklyTrainingDto]
+																																			? "WeeklyTrainingDto"
+																																			: [T] extends [WeeklyBodyDto]
+																																				? "WeeklyBodyDto"
+																																				: [T] extends [WeeklyRollupDto]
+																																					? "WeeklyRollupDto"
+																																					: [T] extends [DigestObservationDto]
+																																						? "DigestObservationDto"
+																																						: [T] extends [RunComparisonSessionDto]
+																																							? "RunComparisonSessionDto"
+																																							: [T] extends [RunComparisonDeltaDto]
+																																								? "RunComparisonDeltaDto"
+																																								: [T] extends [RunWorkoutGroupDto]
+																																									? "RunWorkoutGroupDto"
+																																									: [T] extends [StrengthSessionDto]
+																																										? "StrengthSessionDto"
+																																										: [T] extends [StrengthCellDto]
+																																											? "StrengthCellDto"
+																																											: [T] extends [StrengthExerciseDto]
+																																												? "StrengthExerciseDto"
+																																												: [T] extends [StrengthRoutineDto]
+																																													? "StrengthRoutineDto"
+																																													: [T] extends [ThrottleSignalDto]
+																																														? "ThrottleSignalDto"
+																																														: [T] extends [ThrottleShortSleepDto]
+																																															? "ThrottleShortSleepDto"
+																																															: [T] extends [ThrottleDayDto]
+																																																? "ThrottleDayDto"
+																																																: [T] extends [SyncFailedEndpointDto]
+																																																	? "SyncFailedEndpointDto"
+																																																	: [T] extends [DayTagsDto]
+																																																		? "DayTagsDto"
+																																																		: [T] extends [DayTagsRequest]
+																																																			? "DayTagsRequest"
+																																																			: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -188,6 +198,7 @@ type Descriptor<T> = { [K in keyof T]-?: WireType<T[K]> };
 
 const TS_ENUMS: Record<keyof typeof wireContract.enums, readonly string[]> = {
 	ActivityKind: ACTIVITY_KINDS,
+	DayTag: DAY_TAGS,
 	DependencyStatus: DEPENDENCY_STATUSES,
 	DigestTopic: DIGEST_TOPICS,
 	FitIndexKind: FITINDEX_KINDS,
@@ -775,10 +786,21 @@ const wellnessResponse: Descriptor<WellnessResponse> = {
 	vo2Trend: "Vo2TrendDto | null",
 };
 
+const dayTagsDto: Descriptor<DayTagsDto> = {
+	date: "string",
+	tags: "DayTag[]",
+};
+
+const dayTagsRequest: Descriptor<DayTagsRequest> = {
+	tags: "DayTag[] | null",
+};
+
 const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> = {
 	BodyLastDto: bodyLastDto,
 	BodyMeasurementDto: bodyMeasurementDto,
 	DailyWellnessDto: dailyWellnessDto,
+	DayTagsDto: dayTagsDto,
+	DayTagsRequest: dayTagsRequest,
 	FitIndexUploadResponse: fitIndexUploadResponse,
 	GarminAuthStatusResponse: garminAuthStatusResponse,
 	GarminLoginRequest: garminLoginRequest,

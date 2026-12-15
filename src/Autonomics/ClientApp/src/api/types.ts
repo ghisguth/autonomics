@@ -5,6 +5,9 @@
 export const ACTIVITY_KINDS = ["other", "run", "strength", "swim"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
+export const DAY_TAGS = ["illness", "travel", "alcohol", "injury", "race", "fast"] as const;
+export type DayTag = (typeof DAY_TAGS)[number];
+
 export const DEPENDENCY_STATUSES = ["notConfigured", "reachable", "unreachable"] as const;
 export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 
@@ -492,6 +495,15 @@ export interface ActivitiesResponse {
 	from: string;
 	to: string;
 	activities: ActivityDto[];
+}
+
+export interface DayTagsDto {
+	date: string;
+	tags: DayTag[];
+}
+
+export interface DayTagsRequest {
+	tags: DayTag[] | null;
 }
 
 export interface DailyWellnessDto {
