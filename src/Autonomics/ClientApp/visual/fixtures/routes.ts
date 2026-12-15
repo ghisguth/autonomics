@@ -1,3 +1,4 @@
+import { ACTIVITY_RUN_ID, ACTIVITY_STRENGTH_ID, activityRunDetail, activityStrengthDetail } from "./activity";
 import { runComparisons, runComparisonsEmpty } from "./runs";
 import { bodyGoal, bodyLastScale, bodyLastTape, bodyReadings } from "./body";
 import { dayTags } from "./dayTags";
@@ -68,6 +69,9 @@ export const routes: readonly FixtureRoute[] = [
 	get("weekly", range, "WeeklyResponse", (scenario) => (scenario === "empty" ? weeklyEmpty : weekly)),
 	get("runs/comparisons", range, "RunComparisonsResponse", (scenario) => (scenario === "empty" ? runComparisonsEmpty : runComparisons)),
 	get("strength", range, "StrengthResponse", (scenario) => (scenario === "empty" ? strengthEmpty : strength)),
+	// The activity detail behind the drawer: one route per fixture id, scenario-independent like settings/hr-zones.
+	get(`activities/${ACTIVITY_RUN_ID}`, {}, "ActivityDetailDto", () => activityRunDetail),
+	get(`activities/${ACTIVITY_STRENGTH_ID}`, {}, "ActivityDetailDto", () => activityStrengthDetail),
 	// One route per family: the `metrics` query is the family's own list, so a new family without a route is unmapped, never silently empty.
 	...wellnessFamilies.map((family) => get("wellness", { ...range, metrics: metricsOf(family).join(",") }, "WellnessResponse", (scenario) => wellnessResponse(metricsOf(family), scenario === "empty"))),
 	// The Dashboard's training snapshot reads its own metric list over 90 days ending on the range end; that window is `defaultRange`, so `range` is its query too.

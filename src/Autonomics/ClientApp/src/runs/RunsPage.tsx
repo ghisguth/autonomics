@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
+import { ActivityDrawer, withActivity } from "../activity/ActivityDrawer";
 import { describeError } from "../api/client";
 import { runComparisonsQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
@@ -6,14 +8,16 @@ import { plural } from "../format/number";
 import { RunGroupView } from "./RunGroupView";
 import { RunStrip } from "./RunStrip";
 
-/** Like-for-like runs per workout type for the date range in the URL, as the API judged them. */
+/** Like-for-like runs per workout type for the date range in the URL, as the API judged them; a date opens the activity detail drawer. */
 export function RunsPage() {
 	const { from, to } = useDateRange();
 	const comparisons = useQuery(runComparisonsQuery(from, to));
+	const [params, setParams] = useSearchParams();
 
 	return (
 		<section className="flex flex-col gap-6">
 			<h1 className="sr-only">Runs</h1>
+			<ActivityDrawer />
 			{comparisons.error ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					Run comparisons unavailable: {describeError(comparisons.error)}
@@ -29,7 +33,7 @@ export function RunsPage() {
 					</p>
 					<RunStrip groups={comparisons.data.groups} />
 					{comparisons.data.groups.map((group) => (
-						<RunGroupView key={group.workoutType} group={group} />
+						<RunGroupView key={group.workoutType} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId))} />
 					))}
 				</>
 			)}

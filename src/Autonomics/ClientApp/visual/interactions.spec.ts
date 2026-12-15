@@ -1,3 +1,4 @@
+import { ACTIVITY_RUN_ID, ACTIVITY_STRENGTH_ID } from "./fixtures/activity";
 import { expect, expectShot, test, themeOf } from "./support/test";
 
 test.use({ scenario: "garmin-expired" });
@@ -31,5 +32,19 @@ test.describe("normal", () => {
 		await page.getByRole("button", { name: /^Wed, Nov 4:/ }).click();
 		await expect(page.getByRole("group", { name: "Tags for Wed, Nov 4" })).toBeVisible();
 		await expectShot(page, "strip-day-tags");
+	});
+
+	test("activity drawer at the first run", async ({ page }, testInfo) => {
+		test.skip(themeOf(testInfo.project.name) === "dark", "the drawer is shot in the light theme only, to keep the baselines few");
+		await page.goto(`/autonomics/runs?activity=${ACTIVITY_RUN_ID}`);
+		await expect(page.getByRole("dialog", { name: /^Run ·/ })).toBeVisible();
+		await expectShot(page, "activity-run");
+	});
+
+	test("activity drawer at the first strength session", async ({ page }, testInfo) => {
+		test.skip(themeOf(testInfo.project.name) === "dark", "the drawer is shot in the light theme only, to keep the baselines few");
+		await page.goto(`/autonomics/strength?activity=${ACTIVITY_STRENGTH_ID}`);
+		await expect(page.getByRole("dialog", { name: /^Strength ·/ })).toBeVisible();
+		await expectShot(page, "activity-strength");
 	});
 });

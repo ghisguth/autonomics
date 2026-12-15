@@ -1,12 +1,56 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ActivityDetailDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { RunsPage } from "./RunsPage";
 import { comparisons } from "./testFixtures";
 
 const url = "/runs?from=2026-08-14&to=2026-11-18";
 const requested = "/autonomics/api/runs/comparisons?from=2026-08-14&to=2026-11-18";
+const detailRequested = "/autonomics/api/activities/1001";
+
+/** An invented run detail for session 1001; never local data. */
+const activityDetail: ActivityDetailDto = {
+	activity: {
+		activityId: 1001,
+		date: "2026-09-05",
+		startTimeLocal: "2026-09-05T06:30:00",
+		kind: "run",
+		typeKey: "running",
+		workoutType: "threshold",
+		distanceM: 8040,
+		durationS: 2415,
+		movingS: null,
+		avgPaceSPerKm: 300,
+		elevationGainM: 40,
+		avgHrBpm: 152,
+		maxHrBpm: 181,
+		avgPowerW: null,
+		avgRespiration: null,
+		aerobicTe: null,
+		anaerobicTe: null,
+		trainingLoad: null,
+		fastest1kS: null,
+		fastest5kS: null,
+		wPerBpm: null,
+		decouplingPercent: null,
+		hrSource: "strap",
+		z1Min: null,
+		z2Min: null,
+		z3Min: null,
+		z4Min: null,
+		z5Min: null,
+		sets: null,
+		reps: null,
+		tonnageKg: null,
+		exercises: [],
+	},
+	workoutRule: "Threshold",
+	zoneProfile: null,
+	zones: [],
+	strengthExercises: null,
+};
 
 describe("RunsPage", () => {
 	beforeEach(() => {
@@ -62,6 +106,20 @@ describe("RunsPage", () => {
 		const scroll = vi.mocked(Element.prototype.scrollIntoView);
 		expect(scroll).toHaveBeenLastCalledWith({ block: "start" });
 		expect(scroll.mock.contexts.at(-1)).toBe(section);
+	});
+
+	it("opens the activity drawer from a date button and fetches its detail", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) =>
+			String(input) === requested ? new Response(JSON.stringify(comparisons)) : String(input) === detailRequested ? new Response(JSON.stringify(activityDetail)) : new Response("", { status: 404 }),
+		);
+		renderWithProviders(<RunsPage />, url);
+		await screen.findByText("5 runs in 2 workout types");
+
+		const user = userEvent.setup();
+		await user.click(screen.getByRole("button", { name: "Details for Sep 5" }));
+
+		expect(await screen.findByRole("dialog", { name: "Run · Sat, Sep 5" })).toBeInTheDocument();
+		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain(detailRequested);
 	});
 
 	it("shows no strip in the error and empty states", async () => {

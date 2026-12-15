@@ -12,6 +12,9 @@ const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
 const noRule = "No rule matched";
 
+/** The quiet date button: inherited colour, hover underline only, so a static shot is pixel-identical to the text it replaces. */
+const dateButton = "cursor-pointer rounded-sm hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand";
+
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",
 	steadyState: "Judged on steady-state pace, HR and respiration.",
@@ -138,12 +141,14 @@ function headerClass(column: Column, basis: RunComparisonBasis): string {
 	return basis === "peak" && column.peakContext ? "text-muted" : "text-secondary";
 }
 
-function SessionRow({ session, zebra, basis, showRule }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis; showRule: boolean }) {
+function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis; showRule: boolean; onOpenActivity: (activityId: number) => void }) {
 	const marker = session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
 	return (
 		<tr className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 			<td className="sticky left-0 bg-inherit px-3 py-2 text-left whitespace-nowrap">
-				{formatShortDay(session.date)}
+				<button type="button" aria-label={`Details for ${formatShortDay(session.date)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
+					{formatShortDay(session.date)}
+				</button>
 				{showRule && (
 					<span className="text-muted block max-w-32 truncate text-xs" title={session.workoutRule ?? noRule}>
 						{session.workoutRule ?? noRule}
@@ -160,7 +165,7 @@ function SessionRow({ session, zebra, basis, showRule }: { session: RunCompariso
 	);
 }
 
-function SessionTable({ label, basis, sessions, showRule }: { label: string; basis: RunComparisonBasis; sessions: readonly RunComparisonSessionDto[]; showRule: boolean }) {
+function SessionTable({ label, basis, sessions, showRule, onOpenActivity }: { label: string; basis: RunComparisonBasis; sessions: readonly RunComparisonSessionDto[]; showRule: boolean; onOpenActivity: (activityId: number) => void }) {
 	const zebra = sessions.length > ZEBRA_ABOVE_SESSIONS;
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
@@ -184,7 +189,7 @@ function SessionTable({ label, basis, sessions, showRule }: { label: string; bas
 				</thead>
 				<tbody>
 					{[...sessions].reverse().map((session) => (
-						<SessionRow key={session.activityId} session={session} zebra={zebra} basis={basis} showRule={showRule} />
+						<SessionRow key={session.activityId} session={session} zebra={zebra} basis={basis} showRule={showRule} onOpenActivity={onOpenActivity} />
 					))}
 				</tbody>
 			</table>
@@ -264,7 +269,7 @@ function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 }
 
 /** One workout type: its verdict as the API judged it, the first-to-latest change (the API's summary sentence only when the API sent none), the matched rule in the header (or under each date in a mixed group) and the session table with a Settings hint when the Z4 minutes are all missing. */
-export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
+export function RunGroupView({ group, onOpenActivity }: { group: RunWorkoutGroupDto; onOpenActivity: (activityId: number) => void }) {
 	const headingId = useId();
 	const label = workoutLabels[group.workoutType];
 	const { label: verdictLabel, tone, Icon } = verdicts[group.verdict];
@@ -287,7 +292,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 				{group.verdictSummary === null && <span className="text-secondary">{noSummary(group)}</span>}
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
-			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} />
+			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} onOpenActivity={onOpenActivity} />
 			{lacksZones(group.sessions) && (
 				<p className="text-muted text-xs">
 					No Z4 minutes: zone time needs an HR zone profile for these dates. Add one in{" "}

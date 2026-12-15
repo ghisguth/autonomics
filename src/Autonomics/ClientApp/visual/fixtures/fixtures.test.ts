@@ -5,6 +5,7 @@ import type { ThrottleDayDto, WeeklyResponse, WeeklyRollupDto } from "../../src/
 import wireContract from "../../src/api/wireContract.json";
 import { addDays } from "../../src/dateRange/range";
 import { metricsOf, wellnessFamilies } from "../../src/wellness/wellnessFamilies";
+import { ACTIVITY_DETAIL_PATHS } from "./activity";
 import { bodyReadings } from "./body";
 import { catalog } from "./catalog";
 import { frozenDate } from "./clock";
@@ -74,7 +75,7 @@ function clientGetPaths(): string[] {
 describe("visual fixtures", () => {
 	it("has a generator for every endpoint the client reads", () => {
 		expect(clientGetPaths()).toHaveLength(16);
-		expect([...new Set(routes.map((route) => route.path))].sort()).toEqual(clientGetPaths());
+		expect([...new Set(routes.map((route) => route.path))].sort()).toEqual([...clientGetPaths(), ...ACTIVITY_DETAIL_PATHS].sort());
 	});
 
 	it("covers every DTO the endpoints answer with", () => {
@@ -92,6 +93,7 @@ describe("visual fixtures", () => {
 				"WeeklyResponse",
 				"RunComparisonsResponse",
 				"StrengthResponse",
+				"ActivityDetailDto",
 				"WellnessResponse",
 				"BodyMeasurementDto[]",
 				"BodyGoalDto",

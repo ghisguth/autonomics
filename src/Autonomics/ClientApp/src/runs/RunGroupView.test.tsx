@@ -21,19 +21,19 @@ describe("RunGroupView heading and basis", () => {
 		["trail", "Trail"],
 		["other", "Other"],
 	])("labels %s as %s with its session count", (workoutType, label) => {
-		render(<RunGroupView group={group({ workoutType })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType })} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(`${label} 4 sessions`);
 	});
 
 	it("counts a single session in the singular", () => {
-		render(<RunGroupView group={group({ sessions: [session()], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session()], deltas: null })} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("1 session");
 	});
 
 	it("says a peak group is judged on the peak and the averages are context, behind the info popover", async () => {
-		render(<RunGroupView group={group({ basis: "peak" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak" })} />);
 		const sentence = "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).";
 
 		const info = screen.getByRole("button", { name: "How this type is judged" });
@@ -51,13 +51,13 @@ describe("RunGroupView heading and basis", () => {
 	});
 
 	it("says a steady-state group is judged on steady-state pace, HR and respiration", () => {
-		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />);
 
 		expect(screen.getByText("Judged on steady-state pace, HR and respiration.")).not.toBeVisible();
 	});
 
 	it("names the rule once in the header when every session matched it", () => {
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2, workoutRule: "4 x 1 km" })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2, workoutRule: "4 x 1 km" })], deltas: null })} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("2 sessions · rule 4 x 1 km");
 		for (const row of rows()) {
@@ -66,7 +66,7 @@ describe("RunGroupView heading and basis", () => {
 	});
 
 	it("says no rule matched in the header when no session matched one", () => {
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1 }), session({ activityId: 2 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1 }), session({ activityId: 2 })], deltas: null })} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("2 sessions · no rule matched");
 	});
@@ -75,7 +75,7 @@ describe("RunGroupView heading and basis", () => {
 		render(
 			<>
 				<button type="button">elsewhere</button>
-				<RunGroupView group={group({ basis: "steadyState" })} />
+				<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />
 			</>,
 		);
 		const info = screen.getByRole("button", { name: "How this type is judged" });
@@ -93,7 +93,7 @@ describe("RunGroupView heading and basis", () => {
 		render(
 			<>
 				<button type="button">elsewhere</button>
-				<RunGroupView group={group({ basis: "steadyState" })} />
+				<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />
 			</>,
 		);
 		const elsewhere = screen.getByRole("button", { name: "elsewhere" });
@@ -109,7 +109,7 @@ describe("RunGroupView heading and basis", () => {
 		render(
 			<>
 				<button type="button">elsewhere</button>
-				<RunGroupView group={group({ basis: "steadyState" })} />
+				<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />
 			</>,
 		);
 		const info = screen.getByRole("button", { name: "How this type is judged" });
@@ -125,7 +125,7 @@ describe("RunGroupView heading and basis", () => {
 	});
 
 	it("closes the judging panel on a pointer down outside it and keeps it open on one inside", async () => {
-		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />);
 		const info = screen.getByRole("button", { name: "How this type is judged" });
 		const panel = screen.getByText("Judged on steady-state pace, HR and respiration.");
 		await userEvent.click(info);
@@ -138,13 +138,13 @@ describe("RunGroupView heading and basis", () => {
 	});
 
 	it("sits below the sticky header", () => {
-		render(<RunGroupView group={group({ basis: "peak" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak" })} />);
 
 		expect(screen.getByText(/^Judged on the peak/)).toHaveClass("z-30");
 	});
 
 	it("gives the section a stable id for the strip", () => {
-		render(<RunGroupView group={group({ workoutType: "longZ2" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType: "longZ2" })} />);
 
 		expect(screen.getByRole("heading", { level: 2 }).closest("section")).toHaveAttribute("id", "runs-longZ2");
 	});
@@ -158,7 +158,7 @@ describe("RunGroupView verdict", () => {
 		["easierAtSlowerPace", "Easier at a slower pace", "text-secondary"],
 		["insufficientData", "Not enough data", "text-muted"],
 	])("shows %s as %s in %s", (verdict, text, tone) => {
-		render(<RunGroupView group={group({ verdict })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ verdict })} />);
 
 		const badge = screen.getByText(text);
 		expect(badge).toHaveClass(tone);
@@ -167,7 +167,7 @@ describe("RunGroupView verdict", () => {
 
 	it("prints the judged deltas once, not the API's summary as well", () => {
 		const summary = "fastest 1 km -6.9 s, max HR -3.0 bpm (first 2 vs last 2 of 4)";
-		render(<RunGroupView group={group({ verdictSummary: summary })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ verdictSummary: summary })} />);
 
 		expect(screen.queryByText(summary)).toBeNull();
 		expect(screen.getAllByText(/first 2 vs last 2 of 4/)).toHaveLength(1);
@@ -175,7 +175,7 @@ describe("RunGroupView verdict", () => {
 	});
 
 	it("says there is nothing to compare for one session", () => {
-		render(<RunGroupView group={group({ sessions: [session()], deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session()], deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.getByText("One session: nothing to compare yet")).toBeInTheDocument();
 		expect(screen.queryByText(/first \d+ vs last/)).not.toBeInTheDocument();
@@ -186,13 +186,13 @@ describe("RunGroupView verdict", () => {
 		["peak" as const, "No peak data in a comparison window"],
 		["steadyState" as const, "No pace data in a comparison window"],
 	])("explains a missing summary on a %s group with several sessions", (basis, text) => {
-		render(<RunGroupView group={group({ basis, deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis, deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.getByText(text)).toBeInTheDocument();
 	});
 
 	it("shows neither window nor deltas nor disclosure without deltas", () => {
-		render(<RunGroupView group={group({ deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.queryByText(/More deltas/)).not.toBeInTheDocument();
 		expect(screen.queryByRole("group", { name: "Fastest 1 km" })).not.toBeInTheDocument();
@@ -200,7 +200,7 @@ describe("RunGroupView verdict", () => {
 	});
 
 	it("still shows the deltas when the verdict is insufficient data", () => {
-		render(<RunGroupView group={group({ verdict: "insufficientData", verdictSummary: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.getByText("Not enough data")).toBeInTheDocument();
 		expect(metric("Fastest 1 km")).toHaveTextContent("-6.9 s");
@@ -209,7 +209,7 @@ describe("RunGroupView verdict", () => {
 
 describe("RunGroupView verdict header deltas", () => {
 	it("names the windows and their dates", () => {
-		render(<RunGroupView group={group()} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group()} />);
 
 		expect(screen.getByText("first 2 vs last 2 of 4")).toBeInTheDocument();
 		expect(screen.getByText("Sep 5–12 → Oct 17–24")).toBeInTheDocument();
@@ -219,7 +219,7 @@ describe("RunGroupView verdict header deltas", () => {
 		["peak" as const, ["Fastest 1 km", "Max HR"], ["Fastest 5 km", "Avg pace", "Avg HR", "Respiration", "Avg power", "W/bpm", "Z4 time", "Load"], "More deltas (8)"],
 		["steadyState" as const, ["Avg pace", "Avg HR", "Respiration"], ["Fastest 1 km", "Fastest 5 km", "Max HR", "Avg power", "W/bpm", "Z4 time", "Load"], "More deltas (7)"],
 	])("shows the judging deltas of a %s group inline and the rest inside the disclosure", async (basis, judged, rest, summary) => {
-		render(<RunGroupView group={group({ basis })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis })} />);
 
 		const disclosure = screen.getByText(summary, { selector: "summary" }).closest("details") as HTMLElement;
 		expect(disclosure).not.toHaveAttribute("open");
@@ -239,7 +239,7 @@ describe("RunGroupView verdict header deltas", () => {
 	});
 
 	it("shows each delta signed with its unit", () => {
-		render(<RunGroupView group={group()} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group()} />);
 
 		expect(metric("Fastest 1 km")).toHaveTextContent("-6.9 s");
 		expect(metric("Fastest 5 km")).toHaveTextContent("-21.4 s");
@@ -254,7 +254,7 @@ describe("RunGroupView verdict header deltas", () => {
 	});
 
 	it("colours the peak metrics by direction and leaves the context metrics neutral", () => {
-		render(<RunGroupView group={group({ basis: "peak", deltas: deltas({ fastest1kS: -6.9, fastest5kS: 5, maxHrBpm: 3, avgHrBpm: 2, avgPaceSPerKm: -3.2, avgPowerW: 4, trainingLoad: 6.2, z4Min: 1.5 }) })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak", deltas: deltas({ fastest1kS: -6.9, fastest5kS: 5, maxHrBpm: 3, avgHrBpm: 2, avgPaceSPerKm: -3.2, avgPowerW: 4, trainingLoad: 6.2, z4Min: 1.5 }) })} />);
 
 		expect(within(metric("Fastest 1 km")).getByText("-6.9 s")).toHaveClass("text-good");
 		expect(within(metric("Fastest 5 km")).getByText("+5.0 s")).toHaveClass("text-bad");
@@ -271,7 +271,7 @@ describe("RunGroupView verdict header deltas", () => {
 	});
 
 	it("colours the steady-state metrics by direction and leaves the peak metrics neutral", () => {
-		render(<RunGroupView group={group({ basis: "steadyState", deltas: deltas({ avgHrBpm: 2, avgPaceSPerKm: -3.2, avgRespiration: -0.5, avgPowerW: 4, wPerBpm: -0.02, fastest1kS: -6.9, maxHrBpm: -3 }) })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState", deltas: deltas({ avgHrBpm: 2, avgPaceSPerKm: -3.2, avgRespiration: -0.5, avgPowerW: 4, wPerBpm: -0.02, fastest1kS: -6.9, maxHrBpm: -3 }) })} />);
 
 		expect(within(metric("Avg HR")).getByText("+2.0 bpm")).toHaveClass("text-bad");
 		expect(within(metric("Avg pace")).getByText("-3.2 s/km")).toHaveClass("text-good");
@@ -283,7 +283,7 @@ describe("RunGroupView verdict header deltas", () => {
 	});
 
 	it("shows a change that rounds to zero as 0.0, uncoloured", () => {
-		render(<RunGroupView group={group({ basis: "peak", deltas: deltas({ maxHrBpm: -0.04, fastest1kS: 0 }) })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak", deltas: deltas({ maxHrBpm: -0.04, fastest1kS: 0 }) })} />);
 
 		const maxHr = within(metric("Max HR")).getByText("0.0 bpm");
 		expect(maxHr).toHaveClass("text-secondary");
@@ -292,7 +292,7 @@ describe("RunGroupView verdict header deltas", () => {
 	});
 
 	it("shows a metric without a value in a window as a dash with a reason", () => {
-		render(<RunGroupView group={group({ deltas: deltas({ avgPowerW: null }) })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ deltas: deltas({ avgPowerW: null }) })} />);
 
 		expect(within(metric("Avg power")).getByTitle("No value in a window")).toHaveTextContent("—");
 	});
@@ -301,22 +301,22 @@ describe("RunGroupView verdict header deltas", () => {
 describe("RunGroupView session table", () => {
 	it("lists the newest session first without mutating the group", () => {
 		const input = group({ sessions: [session({ activityId: 1, date: "2026-10-01" }), session({ activityId: 2, date: "2026-10-08" })], deltas: null });
-		const { rerender } = render(<RunGroupView group={input} />);
-		rerender(<RunGroupView group={input} />);
+		const { rerender } = render(<RunGroupView onOpenActivity={vi.fn()} group={input} />);
+		rerender(<RunGroupView onOpenActivity={vi.fn()} group={input} />);
 
 		expect(rows().map((row) => cellsOf(row)[0].textContent)).toEqual(["Oct 8", "Oct 1"]);
 		expect(input.sessions.map((s) => s.activityId)).toEqual([1, 2]);
 	});
 
 	it("shows a session in its columns with units and formats", () => {
-		render(<RunGroupView group={group({ sessions: [session({ date: "2026-10-03", workoutRule: "4 x 1 km" })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ date: "2026-10-03", workoutRule: "4 x 1 km" })], deltas: null })} />);
 
 		const [first] = rows();
 		expect(cellsOf(first).map((cell) => cell.textContent)).toEqual(["Oct 3", "8.04 km", "40:15", "5:00/km", "4:32", "23:22", "152.3", "181.0", "12.4", "31.2", "262.0", "1.72", "3.4%", "94.5"]);
 	});
 
 	it("rounds a clock to whole seconds before splitting", () => {
-		render(<RunGroupView group={group({ sessions: [session({ durationS: 59.6, fastest1kS: 271.6 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ durationS: 59.6, fastest1kS: 271.6 })], deltas: null })} />);
 
 		const cells = cellsOf(rows()[0]);
 		expect(cells[2]).toHaveTextContent("1:00");
@@ -324,7 +324,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("shows a missing z4Min as a dash with a reason and a real zero as 0.0", () => {
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: 0 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: 0 })], deltas: null })} />);
 
 		const [zero, missing] = rows();
 		expect(within(cellsOf(missing)[8]).getByTitle("Not recorded")).toHaveTextContent("—");
@@ -333,7 +333,12 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("marks an optical or unknown heart-rate source and not a strap", () => {
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, hrSource: "strap" }), session({ activityId: 2, hrSource: "optical" }), session({ activityId: 3, hrSource: "unknown" })], deltas: null })} />);
+		render(
+			<RunGroupView
+				onOpenActivity={vi.fn()}
+				group={group({ sessions: [session({ activityId: 1, hrSource: "strap" }), session({ activityId: 2, hrSource: "optical" }), session({ activityId: 3, hrSource: "unknown" })], deltas: null })}
+			/>,
+		);
 
 		const [unknown, optical, strap] = rows();
 		expect(within(strap).queryByText(/HR/)).not.toBeInTheDocument();
@@ -343,7 +348,7 @@ describe("RunGroupView session table", () => {
 
 	it("renders two sessions on one date as two rows without a duplicate-key warning", () => {
 		const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, date: "2026-10-03", distanceKm: 5 }), session({ activityId: 2, date: "2026-10-03", distanceKm: 9 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, date: "2026-10-03", distanceKm: 5 }), session({ activityId: 2, date: "2026-10-03", distanceKm: 9 })], deltas: null })} />);
 
 		const [a, b] = rows();
 		expect(cellsOf(a)[1]).toHaveTextContent("9.00 km");
@@ -353,7 +358,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("emphasises the judging columns and mutes the context columns of a peak group", () => {
-		render(<RunGroupView group={group({ basis: "peak" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak" })} />);
 
 		expect(screen.getByRole("columnheader", { name: "Fast 1 km" })).toHaveClass("text-primary", "font-semibold");
 		expect(screen.getByRole("columnheader", { name: "Max HR" })).toHaveClass("text-primary", "font-semibold");
@@ -365,7 +370,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("emphasises pace, heart rate and respiration on a steady-state group, not power or W/bpm", () => {
-		render(<RunGroupView group={group({ basis: "steadyState" })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState" })} />);
 
 		for (const name of ["Avg pace", "Avg HR", "Resp"]) {
 			expect(screen.getByRole("columnheader", { name })).toHaveClass("text-primary", "font-semibold");
@@ -379,7 +384,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("emphasises the cells of the judging columns only", () => {
-		render(<RunGroupView group={group({ basis: "steadyState", sessions: [session()], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "steadyState", sessions: [session()], deltas: null })} />);
 
 		const cells = cellsOf(rows()[0]);
 		const emphasised = cells.filter((cell) => cell.className.includes("text-primary font-medium")).map((cell) => cell.textContent);
@@ -387,7 +392,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("shows each session's rule under its date when the group mixes rules", () => {
-		render(<RunGroupView group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
 
 		const heading = screen.getByRole("heading", { level: 2 });
 		expect(heading).not.toHaveTextContent("· rule");
@@ -399,7 +404,7 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("keeps the date column sticky on an opaque row", () => {
-		render(<RunGroupView group={group({ sessions: [session({ workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ workoutRule: "4 x 1 km" }), session({ activityId: 2 })], deltas: null })} />);
 
 		expect(screen.getByRole("columnheader", { name: "Date" })).toHaveClass("sticky", "left-0");
 		for (const row of rows()) {
@@ -412,7 +417,7 @@ describe("RunGroupView session table", () => {
 		[10, false],
 		[11, true],
 	])("stripes only above ten sessions: %s sessions, striped %s", (count, striped) => {
-		render(<RunGroupView group={group({ sessions: sessions(count), deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: sessions(count), deltas: null })} />);
 
 		expect(rows()).toHaveLength(count);
 		expect(rows().filter((row) => row.className.includes("even:bg-surface-muted"))).toHaveLength(striped ? count : 0);
@@ -421,7 +426,7 @@ describe("RunGroupView session table", () => {
 
 describe("RunGroupView Z4 hint", () => {
 	it("points to Settings when the group has heart rate but no Z4 minutes", () => {
-		renderWithProviders(<RunGroupView group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: null, hrSource: "optical" })], deltas: null })} />);
+		renderWithProviders(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: null, hrSource: "optical" })], deltas: null })} />);
 
 		const link = screen.getByRole("link", { name: "Settings" });
 		expect(link).toHaveAttribute("href", "/settings");
@@ -433,8 +438,20 @@ describe("RunGroupView Z4 hint", () => {
 		["a session has Z4 minutes", [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: 0 })]],
 		["no run has FIT heart rate", [session({ activityId: 1, hrSource: "unknown", z4Min: null }), session({ activityId: 2, hrSource: "unknown", z4Min: null })]],
 	])("says nothing about zones when %s", (_reason, fixture) => {
-		renderWithProviders(<RunGroupView group={group({ sessions: fixture, deltas: null })} />);
+		renderWithProviders(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: fixture, deltas: null })} />);
 
 		expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+	});
+});
+
+describe("RunGroupView activity entry", () => {
+	it("opens the activity detail of a session from its date button", async () => {
+		const onOpenActivity = vi.fn();
+		render(<RunGroupView onOpenActivity={onOpenActivity} group={group({ sessions: [session({ activityId: 42, date: "2026-10-01" })], deltas: null })} />);
+
+		const button = screen.getByRole("button", { name: "Details for Oct 1" });
+		expect(button).toHaveTextContent("Oct 1");
+		await userEvent.click(button);
+		expect(onOpenActivity).toHaveBeenCalledWith(42);
 	});
 });

@@ -10,6 +10,9 @@ const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
 
+/** The quiet date button: inherited colour, hover underline only, so a static shot is pixel-identical to the text it replaces. */
+const dateButton = "cursor-pointer rounded-sm hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand";
+
 const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
 /** Narrow screens cap the Exercise column and wrap long names so Δ kg and the sessions stay visible; from sm up it is one line. */
 const exerciseWidth = "w-40 max-w-40 min-w-40 break-words whitespace-normal sm:w-auto sm:max-w-none sm:min-w-0 sm:whitespace-nowrap";
@@ -28,7 +31,7 @@ function Duration({ session }: { session: StrengthSessionDto }) {
 	return <span title={timer}>{formatDurationHm(seconds)}</span>;
 }
 
-function SessionTable({ routine }: { routine: StrengthRoutineDto }) {
+function SessionTable({ routine, onOpenActivity }: { routine: StrengthRoutineDto; onOpenActivity: (activityId: number) => void }) {
 	const zebra = routine.sessions.length > ZEBRA_ABOVE_SESSIONS;
 	const headings = ["Duration", "Sets", "Reps", "Tonnage (kg)", "Avg HR", "Max HR", "Anaer TE", "Load"];
 	return (
@@ -49,7 +52,11 @@ function SessionTable({ routine }: { routine: StrengthRoutineDto }) {
 				<tbody>
 					{[...routine.sessions].reverse().map((session) => (
 						<tr key={session.activityId} className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
-							<td className="px-3 py-2 text-left whitespace-nowrap">{formatShortDay(session.date)}</td>
+							<td className="px-3 py-2 text-left whitespace-nowrap">
+								<button type="button" aria-label={`Details for ${formatShortDay(session.date)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
+									{formatShortDay(session.date)}
+								</button>
+							</td>
 							{[
 								<Duration key="duration" session={session} />,
 								num(session.sets, formatWhole),
@@ -152,7 +159,7 @@ function DeltaCell({ exercise }: { exercise: StrengthExerciseDto }) {
 	);
 }
 
-function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
+function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineDto; onOpenActivity: (activityId: number) => void }) {
 	if (routine.exercises.length === 0) {
 		return <p className="border-hairline bg-surface text-muted rounded-lg border p-4 text-sm">No tracked strength exercises in this routine</p>;
 	}
@@ -173,7 +180,9 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 							</th>
 							{newestFirst.map((session) => (
 								<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
-									{labels.get(session.activityId)}
+									<button type="button" aria-label={`Details for ${formatShortDay(session.date)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
+										{labels.get(session.activityId)}
+									</button>
 								</th>
 							))}
 						</tr>
@@ -201,21 +210,21 @@ function ExerciseMatrix({ routine }: { routine: StrengthRoutineDto }) {
 const focus = "outline-none focus-visible:outline-2 focus-visible:outline-brand";
 
 /** One routine: the exercise matrix first (weight × reps per set, with the API's outlier flags and thirds deltas), its sessions behind a disclosure. */
-export function StrengthRoutineView({ routine, index }: { routine: StrengthRoutineDto; index: number }) {
+export function StrengthRoutineView({ routine, index, onOpenActivity }: { routine: StrengthRoutineDto; index: number; onOpenActivity: (activityId: number) => void }) {
 	const headingId = useId();
 	return (
 		<section id={routineAnchor(index)} aria-labelledby={headingId} className="flex scroll-mt-20 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
 				{routine.routine} <span className="text-muted text-sm font-normal">{plural(routine.sessions.length, "session", "sessions")}</span>
 			</h2>
-			<ExerciseMatrix routine={routine} />
+			<ExerciseMatrix routine={routine} onOpenActivity={onOpenActivity} />
 			<details className="group">
 				<summary className={`text-secondary hover:text-primary flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden ${focus}`}>
 					<ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-90" />
 					Sessions ({routine.sessions.length})
 				</summary>
 				<div className="mt-2">
-					<SessionTable routine={routine} />
+					<SessionTable routine={routine} onOpenActivity={onOpenActivity} />
 				</div>
 			</details>
 		</section>
