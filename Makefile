@@ -44,7 +44,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: compose-up compose-down compose-seed compose-proof compose-backup compose-restore
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
-.PHONY: garmin-secret-update-prod garmin-probe
+.PHONY: garmin-secret-update-prod garmin-probe garmin-backfill
 
 help: ## Show this help
 	@awk '\
@@ -361,6 +361,11 @@ sync-run-prod: ## Trigger the day sync CronJob once in production and show its l
 	@kubectl --context=$(CTX_PROD) -n autonomics create job sync-run-manual --from=cronjob/garmin-sync-day
 	@kubectl --context=$(CTX_PROD) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
 	@kubectl --context=$(CTX_PROD) -n autonomics logs job/sync-run-manual
+
+garmin-backfill: ## Fetch the next 30 days of older Garmin history: FROM=yyyy-MM-dd [BASE_URL=http://localhost:8080/autonomics]
+##  Default BASE_URL is the local deployment (MockGarmin). Against a real install it CONTACTS GARMIN: the user's to run, never an agent
+	@test -n "$(FROM)" || { echo "❌ FROM=yyyy-MM-dd is required: the oldest day to fetch" >&2; exit 1; }
+	@curl -sSk --fail-with-body --write-out '\n' -X POST "$(or $(BASE_URL),https://localhost/autonomics)/api/sync/garmin/backfill" -H 'Content-Type: application/json' -d '{"from":"$(FROM)"}'
 
 db-backup: ## Run the production backup CronJob now and print its log
 	@$(LOCK) prod run $@ bash -c '\
