@@ -205,19 +205,33 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																																				? "SyncFailedEndpointDto"
 																																																				: [T] extends [DayTagsDto]
 																																																					? "DayTagsDto"
-																																						: [T] extends [
-																																																						DayTagsRequest,
+																																																					: [T] extends [
+																																																								DayTagsRequest,
 																																																						  ]
 																																																						? "DayTagsRequest"
-																																																						: [T] extends [HrZoneProfileDto]
+																																																						: [T] extends [
+																																																									HrZoneProfileDto,
+																																																							  ]
 																																																							? "HrZoneProfileDto"
-																																																							: [T] extends [ActivityDetailDto]
+																																																							: [T] extends [
+																																																										ActivityDetailDto,
+																																																								  ]
 																																																								? "ActivityDetailDto"
-																																																								: [T] extends [ActivityZoneDto]
+																																																								: [T] extends [
+																																																											ActivityZoneDto,
+																																																									  ]
 																																																									? "ActivityZoneDto"
-																																																									: [T] extends [ActivityStrengthExerciseDto]
+																																																									: [
+																																																												T,
+																																																										  ] extends [
+																																																												ActivityStrengthExerciseDto,
+																																																										  ]
 																																																										? "ActivityStrengthExerciseDto"
-																																																										: [T] extends [ActivityStrengthSetDto]
+																																																										: [
+																																																													T,
+																																																											  ] extends [
+																																																													ActivityStrengthSetDto,
+																																																											  ]
 																																																											? "ActivityStrengthSetDto"
 																																																											: never;
 
