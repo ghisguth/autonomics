@@ -203,6 +203,50 @@ public sealed class BodyGoalTests
 	}
 
 	[Fact]
+	public void EvaluateShouldTrendFatFreeAtTheLastReadingThatHasIt()
+	{
+		// Arrange: the last reading has no fat-free mass
+		List<BodyGoalReading> readings =
+		[
+			new BodyGoalReading { MeasuredLocal = Start, WeightKg = 80.0m, FatFreeKg = 64.0m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(7), WeightKg = 79.5m, FatFreeKg = 63.7m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(14), WeightKg = 79.0m, FatFreeKg = 63.4m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(21), WeightKg = 78.5m, FatFreeKg = 63.1m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(28), WeightKg = 78.0m },
+		];
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings());
+
+		// Assert
+		goal.FatFreeTrendKg.ShouldBe(63.57m);
+		goal.FatFreeRateKgPerWeek.ShouldBe(-0.30m);
+	}
+
+	[Fact]
+	public void EvaluateShouldAnchorTheFatFreeRateAtTheLastWeightReading()
+	{
+		// Arrange: a fat-free reading 33 days before the last weight reading, outside its 28-day window
+		List<BodyGoalReading> readings =
+		[
+			new BodyGoalReading { MeasuredLocal = new DateTime(2026, 10, 28, 7, 0, 0, DateTimeKind.Unspecified), WeightKg = 85.0m, FatFreeKg = 65.0m },
+			new BodyGoalReading { MeasuredLocal = Start, WeightKg = 80.0m, FatFreeKg = 64.0m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(7), WeightKg = 79.5m, FatFreeKg = 63.7m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(14), WeightKg = 79.0m, FatFreeKg = 63.4m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(21), WeightKg = 78.5m, FatFreeKg = 63.1m },
+			new BodyGoalReading { MeasuredLocal = Start.AddDays(28), WeightKg = 78.0m },
+		];
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings());
+
+		// Assert
+		goal.FatFreeTrendKg.ShouldBe(63.84m);
+		goal.FatFreeRateKgPerWeek.ShouldBe(-0.30m);
+		goal.WeightRateKgPerWeek.ShouldBe(-0.50m);
+	}
+
+	[Fact]
 	public void EvaluateShouldCapTheEtaAtTenYears()
 	{
 		// Arrange: a slope of -0.0001 kg/week projects far beyond any DateOnly-safe horizon
