@@ -1,10 +1,10 @@
 import type { Key, ReactElement } from "react";
-import { Area, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, DefaultZIndexes, Legend, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
 import { dayNumber, dayString } from "./calendar";
 import { ChartTooltip } from "./ChartTooltip";
-import type { ChartBand, ChartPoint, ChartRange, ChartReference, ChartSeries, ChartStatus } from "./types";
+import type { ChartBand, ChartMarker, ChartMarkers, ChartPoint, ChartRange, ChartReference, ChartSeries, ChartStatus } from "./types";
 import { decimalsOf, formatHeaderValue, formatTick } from "./units";
 import { columnTops, yScale, type YScale } from "./yDomain";
 
@@ -33,6 +33,8 @@ interface TimeSeriesChartProps {
 	stepDays?: number;
 	/** The plot height in px, also of the empty state. Default 240. */
 	height?: number;
+	/** Marked days (a tagged day), clipped to the first and last date of `data`: a dashed muted line behind the series, a key under the plot and a screen-reader list. */
+	markers?: ChartMarkers;
 }
 
 /** The dot colour and key swatch of a status tone; neutral is the muted text colour, as is a point without status. */
@@ -52,6 +54,17 @@ function clipBand(band: ChartBand, data: readonly ChartPoint[]): ChartBand | nul
 	const to = band.to < last ? band.to : last;
 	return from > to ? null : { ...band, from, to };
 }
+
+/** The marked days between the first and last day of the data, in the given order; one outside the data is left out. */
+function clipMarkers(days: readonly ChartMarker[], data: readonly ChartPoint[]): ChartMarker[] {
+	const dates = data.map((point) => point.date);
+	const first = dates.reduce((a, b) => (a < b ? a : b));
+	const last = dates.reduce((a, b) => (a > b ? a : b));
+	return days.filter((day) => day.date >= first && day.date <= last);
+}
+
+/** Markers draw above the bands and ranges (`area`, 100) and below the cursor, bars, lines and dots (200 and up), so they never cover a value. */
+const markerZIndex = DefaultZIndexes.area + 50;
 
 type Row = Record<string, unknown>;
 
@@ -252,7 +265,7 @@ function rangeText(point: ChartPoint, range: ChartRange, unit: string): string {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], note, stepDays = 1, height = HEIGHT }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], note, stepDays = 1, height = HEIGHT, markers }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
@@ -267,6 +280,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const empty = !hasValue(data, series);
 	const domain = rows.length === 0 ? undefined : xDomain(rows, series, stepDays);
 	const clipped = empty ? [] : bands.map((band) => clipBand(band, data)).filter((band) => band !== null);
+	const marked = empty || markers === undefined ? [] : clipMarkers(markers.days, data);
 	const decimals = decimalsOf(unit);
 	const scale = yScale(series, rows, ranges, decimals, references.flatMap(referenceValues));
 	const keyed = statusKey(data, series);
@@ -320,6 +334,9 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 								/>
 								{clipped.map((band) => (
 									<ReferenceArea key={`${band.label}-${band.from}`} x1={dayNumber(band.from)} x2={dayNumber(band.to)} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
+								))}
+								{marked.map((day) => (
+									<ReferenceLine key={`marker-${day.date}`} className="chart-marker" x={dayNumber(day.date)} stroke="var(--text-muted)" strokeDasharray="2 3" zIndex={markerZIndex} />
 								))}
 								{ranges.map((range) => (
 									<Area
@@ -428,6 +445,19 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 								))}
 							</ul>
 						</div>
+					)}
+					{markers !== undefined && marked.length > 0 && (
+						<>
+							<p className="text-secondary mt-2 flex items-center gap-1.5 text-xs">
+								<span aria-hidden className="border-muted inline-block h-3 border-l border-dashed" />
+								{markers.name}
+							</p>
+							<ul aria-label={`${title} markers`} className="sr-only">
+								{marked.map((day) => (
+									<li key={day.date}>{`${formatLocalDay(day.date)}: ${day.label}`}</li>
+								))}
+							</ul>
+						</>
 					)}
 					{clipped.length > 0 && (
 						<ul aria-label={`${title} bands`} className="sr-only">

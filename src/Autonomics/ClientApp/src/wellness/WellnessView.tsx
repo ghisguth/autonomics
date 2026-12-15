@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { describeError } from "../api/client";
-import type { DailyWellnessDto, Vo2PhaseDto, Vo2TrendDto, WellnessResponse } from "../api/types";
+import type { DailyWellnessDto, DayTagsDto, Vo2PhaseDto, Vo2TrendDto, WellnessResponse } from "../api/types";
 import { DailyTable, type DailyTableColumn } from "../components/DailyTable";
 import { FamilyTabs } from "../components/FamilyTabs";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
-import type { ChartPoint } from "../components/charts/types";
+import type { ChartMarkers, ChartPoint } from "../components/charts/types";
 import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
+import { dayTagList } from "../format/labels";
 import { formatDecimal, formatSigned, plural } from "../format/number";
 import { formatLocalDay } from "../format/time";
 import { addDays } from "../dateRange/range";
@@ -134,7 +135,7 @@ const phaseColumns: DailyTableColumn<Vo2PhaseDto>[] = [
 	{ key: "hrvLastNightMsAvg", header: "HRV", unit: "ms", numeric: true, render: (phase) => <Value value={phase.hrvLastNightMsAvg} format={(v) => formatDecimal(v)} /> },
 ];
 
-function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
+function Vo2Section({ trend, markers }: { trend: Vo2TrendDto | null; markers: ChartMarkers }) {
 	const points: ChartPoint[] = (trend?.days ?? []).map((day) => ({ date: day.date, values: { vo2Max: day.vo2Max, rollingMean: day.rollingMean } }));
 	return (
 		<>
@@ -147,6 +148,7 @@ function Vo2Section({ trend }: { trend: Vo2TrendDto | null }) {
 				]}
 				data={points}
 				bands={phaseBands(trend?.phases ?? [])}
+				markers={markers}
 			/>
 			{trend !== null &&
 				(trend.phases.length === 0 ? (
@@ -168,16 +170,19 @@ interface WellnessViewProps {
 	error?: unknown;
 	/** The settings' short sleep threshold in hours, or `null` / `undefined` when it is not known: the Sleep duration chart then has no line. */
 	shortSleepHours?: number | null;
+	/** The tagged days of the range, drawn as markers on every chart; none while they load or when their read failed. */
+	dayTags?: readonly DayTagsDto[];
 }
 
 /** The family tabs (always mounted, so focus survives a family change), then the charts of the chosen family and its daily table, or the loading or error state. */
-export function WellnessView({ family: familyId, onFamilyChange, data, error = null, shortSleepHours = null }: WellnessViewProps) {
+export function WellnessView({ family: familyId, onFamilyChange, data, error = null, shortSleepHours = null, dayTags = [] }: WellnessViewProps) {
 	const [onlyWithData, setOnlyWithData] = useState(true);
 	const family = familyFor(familyId);
 	const hasValue = (value: unknown) => value !== null && !(family.zeroIsEmpty === true && value === 0);
 	const withData = data === undefined ? [] : data.days.filter((day) => family.columns.some((column) => hasValue(day[column.key])));
 	const hiddenCount = data === undefined ? 0 : data.days.length - withData.length;
 	const rows = data === undefined ? [] : onlyWithData ? withData : data.days;
+	const markers: ChartMarkers = { name: "Tagged day", days: dayTags.map((day) => ({ date: day.date, label: dayTagList(day.tags) })) };
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -191,7 +196,7 @@ export function WellnessView({ family: familyId, onFamilyChange, data, error = n
 					<p className="text-muted text-sm">Loading the wellness data…</p>
 				)
 			) : (
-				<WellnessBody family={family} data={data} rows={rows} shortSleepHours={shortSleepHours} hiddenCount={hiddenCount} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
+				<WellnessBody family={family} data={data} rows={rows} shortSleepHours={shortSleepHours} markers={markers} hiddenCount={hiddenCount} onlyWithData={onlyWithData} onOnlyWithDataChange={setOnlyWithData} />
 			)}
 		</div>
 	);
@@ -213,13 +218,14 @@ interface WellnessBodyProps {
 	data: WellnessResponse;
 	rows: readonly DailyWellnessDto[];
 	shortSleepHours: number | null;
+	markers: ChartMarkers;
 	/** The days without a value in this family: the checkbox only exists when there are some. */
 	hiddenCount: number;
 	onlyWithData: boolean;
 	onOnlyWithDataChange: (value: boolean) => void;
 }
 
-function WellnessBody({ family, data, rows, shortSleepHours, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
+function WellnessBody({ family, data, rows, shortSleepHours, markers, hiddenCount, onlyWithData, onOnlyWithDataChange }: WellnessBodyProps) {
 	const caption = family.caption?.(data.days) ?? null;
 	const { shown, empty } = visibleCharts(family, data.days);
 	const lastNarrow = shown.map((chart) => chart.wide === true).lastIndexOf(false);
@@ -232,7 +238,7 @@ function WellnessBody({ family, data, rows, shortSleepHours, hiddenCount, onlyWi
 					{family.id === "load" && <LoadFocusBars days={data.days} />}
 				</div>
 			)}
-			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} />}
+			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} markers={markers} />}
 			<div className="grid gap-4 lg:grid-cols-2">
 				{shown.map((chart, index) => (
 					<div key={chart.title} className={chart.wide === true || (odd && index === lastNarrow) ? "lg:col-span-2" : undefined}>
@@ -244,6 +250,7 @@ function WellnessBody({ family, data, rows, shortSleepHours, hiddenCount, onlyWi
 							references={chart.references?.({ shortSleepHours })}
 							note={chart.note?.(data.days) ?? undefined}
 							data={chartPoints(chart, data.days)}
+							markers={markers}
 						/>
 					</div>
 				))}

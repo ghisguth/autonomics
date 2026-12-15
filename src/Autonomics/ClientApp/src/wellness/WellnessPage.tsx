@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { settingsQuery, wellnessQuery } from "../api/queries";
+import { dayTagsQuery, settingsQuery, wellnessQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
 import { WellnessView } from "./WellnessView";
 import { familyFor, metricsOf } from "./wellnessFamilies";
@@ -19,6 +19,7 @@ export function WellnessPage() {
 	const wellness = useQuery(wellnessQuery(from, to, family.id, metricsOf(family)));
 
 	const settings = useQuery({ ...settingsQuery(), enabled: family.id === "sleep" });
+	const dayTags = useQuery(dayTagsQuery(from, to));
 
 	return (
 		<section className="flex flex-col gap-6">
@@ -35,6 +36,7 @@ export function WellnessPage() {
 				data={wellness.data}
 				error={wellness.error}
 				shortSleepHours={shortSleepHoursOf(settings.data)}
+				dayTags={dayTags.data ?? []}
 			/>
 		</section>
 	);

@@ -1,19 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DailyWellnessDto } from "../api/types";
+import type { DailyWellnessDto, DayTagsDto } from "../api/types";
 import { addDays } from "../dateRange/range";
 import { formatLocalDay } from "../format/time";
 import { emptyDay, wellnessResponse } from "./testFixtures";
 import { WellnessView } from "./WellnessView";
+import { wellnessFamilies } from "./wellnessFamilies";
 
 function renderView(family: string, withTrend = true) {
 	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={wellnessResponse([], withTrend)} />);
 }
 
-function renderWith(family: string, days: DailyWellnessDto[], extra: { shortSleepHours?: number | null } = {}) {
+function renderWith(family: string, days: DailyWellnessDto[], extra: { shortSleepHours?: number | null; dayTags?: readonly DayTagsDto[] } = {}) {
 	const base = wellnessResponse([]);
-	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={{ ...base, days }} shortSleepHours={extra.shortSleepHours} />);
+	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={{ ...base, days }} shortSleepHours={extra.shortSleepHours} dayTags={extra.dayTags} />);
 }
 
 /** Whether the grid cell of a chart spans both columns. */
@@ -420,5 +421,27 @@ describe("WellnessView", () => {
 		expect(table.getByText("55 (Balanced)")).toBeInTheDocument();
 		expect(table.getByText("45–60")).toBeInTheDocument();
 		expect(screen.getByRole("list", { name: "Heart rate variability point colours" })).toHaveTextContent("Balanced");
+	});
+
+	it.each(wellnessFamilies.map((family) => family.id))("draws the day tags as markers on every chart of the %s family", (id) => {
+		const family = wellnessFamilies.find((candidate) => candidate.id === id)!;
+		const keys = family.charts.flatMap((chart) => [...chart.series.map((s) => s.source), ...(chart.ranges ?? []).flatMap((r) => [r.low, r.high])]);
+		const days = ["2026-11-10", "2026-11-11", "2026-11-12"].map((date) => ({ ...emptyDay(date), ...Object.fromEntries(keys.map((key) => [key, 1] as const)) }) as DailyWellnessDto);
+		renderWith(id, days, {
+			dayTags: [
+				{ date: "2026-11-11", tags: ["illness", "fast"] },
+				{ date: "2026-12-01", tags: ["race"] },
+			],
+		});
+
+		const titles = [...(id === "vo2" ? ["VO2 max"] : []), ...family.charts.map((chart) => chart.title)];
+		for (const title of titles) {
+			expect(
+				within(screen.getByRole("list", { name: `${title} markers` }))
+					.getAllByRole("listitem")
+					.map((item) => item.textContent),
+			).toEqual(["Wed, Nov 11: Illness, Fast"]);
+		}
+		expect(screen.getAllByText("Tagged day")).toHaveLength(titles.length);
 	});
 });

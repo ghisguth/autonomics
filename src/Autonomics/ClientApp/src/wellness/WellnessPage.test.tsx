@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +30,7 @@ function requested(): URL[] {
 describe("WellnessPage", () => {
 	beforeEach(() => {
 		vi.stubGlobal("ResizeObserver", undefined);
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(wellnessResponse([]))));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/day-tags") ? [] : wellnessResponse([]))));
 	});
 	afterEach(() => vi.restoreAllMocks());
 
@@ -103,7 +103,14 @@ describe("WellnessPage", () => {
 	});
 
 	it("asks for the settings only on the sleep family and draws the short sleep line from them", async () => {
-		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/settings") ? { throttle: { shortSleepHours: 6 } } : wellnessResponse([]))));
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+
+			return new Response(JSON.stringify(url.includes("/api/settings") ? { throttle: { shortSleepHours: 6 } } : wellnessResponse([])));
+		});
 		page(`/wellness?${range}`);
 		await screen.findByRole("heading", { level: 3, name: "VO2 max" });
 		expect(requested().some((url) => url.pathname.endsWith("/settings"))).toBe(false);
@@ -120,5 +127,20 @@ describe("WellnessPage", () => {
 		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
 		expect(requested().some((url) => url.pathname.endsWith("/settings"))).toBe(true);
 		expect(screen.queryByText(/^Short sleep:/)).not.toBeInTheDocument();
+	});
+
+	it("reads the day tags of the range and draws them on the charts", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/day-tags") ? [{ date: "2026-11-11", tags: ["travel"] }] : wellnessResponse([]))));
+		page(`/wellness?${range}`);
+
+		const list = await screen.findByRole("list", { name: "VO2 max markers" });
+		expect(
+			within(list)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Wed, Nov 11: Travel"]);
+		const tagRequests = requested().filter((url) => url.pathname === "/autonomics/api/day-tags");
+		expect(tagRequests).toHaveLength(1);
+		expect(tagRequests[0].search).toBe("?from=2026-11-10&to=2026-11-12");
 	});
 });

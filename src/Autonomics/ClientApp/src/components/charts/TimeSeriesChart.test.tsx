@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TimeSeriesChart } from "./TimeSeriesChart";
-import type { ChartPoint, ChartRange, ChartReference, ChartSeries } from "./types";
+import type { ChartMarkers, ChartPoint, ChartRange, ChartReference, ChartSeries } from "./types";
 
 const series: ChartSeries[] = [{ key: "km", label: "Distance", color: 1, kind: "bar" }];
 const data: ChartPoint[] = [
@@ -938,5 +938,69 @@ describe("TimeSeriesChart connected, thin, stacked and sized series", () => {
 
 		// 60 alone gives "60.0" and the round-up digit, 46 px; the stack reaches 110, one more digit, 53 px.
 		expect(container.querySelector("text.recharts-cartesian-axis-tick-value[orientation='left']")?.getAttribute("width")).toBe("53");
+	});
+});
+
+describe("TimeSeriesChart markers", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const mixed: ChartSeries[] = [
+		{ key: "km", label: "Distance", color: 1, kind: "bar" },
+		{ key: "pace", label: "Pace", color: 2, kind: "line" },
+	];
+	const days: ChartPoint[] = [
+		{ date: "2026-08-10", values: { km: 3, pace: 2 } },
+		{ date: "2026-08-11", values: { km: 4, pace: 3 } },
+		{ date: "2026-08-12", values: { km: 5, pace: 1 } },
+	];
+	const markers: ChartMarkers = {
+		name: "Tagged day",
+		days: [
+			{ date: "2026-08-11", label: "Illness, Fast" },
+			{ date: "2026-09-01", label: "Race" },
+		],
+	};
+
+	it("draws a dashed muted vertical line per marked day of the data, behind the bars and lines", async () => {
+		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={mixed} data={days} markers={markers} />);
+
+		await waitFor(() => expect(container.querySelector(".chart-marker .recharts-reference-line-line")).not.toBeNull());
+		const marker = container.querySelector(".chart-marker")!;
+		const line = marker.querySelector(".recharts-reference-line-line")!;
+		expect(container.querySelectorAll(".chart-marker")).toHaveLength(1);
+		expect(line.getAttribute("stroke")).toBe("var(--text-muted)");
+		expect(line.getAttribute("stroke-dasharray")).toBe("2 3");
+		expect(line.getAttribute("x1")).toBe(line.getAttribute("x2"));
+		expect(marker.compareDocumentPosition(container.querySelector(".recharts-bar")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(marker.compareDocumentPosition(container.querySelector(".recharts-line")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it("names the markers in a key under the plot and lists the marked days of the data for the screen reader", () => {
+		const { container } = render(<TimeSeriesChart title="Distance" unit="km" series={series} data={data} markers={markers} />);
+
+		const key = screen.getByText("Tagged day");
+		expect(key.querySelector("span")).toHaveClass("border-dashed", "border-muted");
+		expect(key.querySelector("span")).toHaveAttribute("aria-hidden", "true");
+		expect(container.querySelector(".recharts-legend-wrapper")).toBeNull();
+		const list = screen.getByRole("list", { name: "Distance markers" });
+		expect(list).toHaveClass("sr-only");
+		expect([...list.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["Tue, Aug 11: Illness, Fast"]);
+	});
+
+	// passes-at-base: pins the clipping — a marked day outside the data and an empty chart draw no key and no list
+	it("draws no key or list without a marked day inside the data, nor on an empty chart", () => {
+		render(<TimeSeriesChart title="Distance" unit="km" series={series} data={data} markers={{ name: "Tagged day", days: [{ date: "2026-09-01", label: "Race" }] }} />);
+
+		expect(screen.queryByText("Tagged day")).not.toBeInTheDocument();
+		expect(screen.queryByRole("list", { name: "Distance markers" })).not.toBeInTheDocument();
+
+		cleanup();
+		render(<TimeSeriesChart title="Distance" unit="km" series={series} data={[{ date: "2026-08-11", values: { km: null } }]} markers={markers} />);
+
+		expect(screen.getByText("No data in this range")).toBeInTheDocument();
+		expect(screen.queryByText("Tagged day")).not.toBeInTheDocument();
+		expect(screen.queryByRole("list", { name: "Distance markers" })).not.toBeInTheDocument();
 	});
 });

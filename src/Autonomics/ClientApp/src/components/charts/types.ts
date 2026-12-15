@@ -57,3 +57,15 @@ export interface ChartBand {
  * y domain, is no legend entry and is listed for the screen reader.
  */
 export type ChartReference = { readonly kind: "band"; readonly from: number; readonly to: number; readonly label: string; readonly tone: ChartBand["tone"] } | { readonly kind: "line"; readonly value: number; readonly label: string };
+
+/** One marked day (`YYYY-MM-DD`); `label` says what the day is (`Illness, Fast`). */
+export interface ChartMarker {
+	readonly date: string;
+	readonly label: string;
+}
+
+/** Marked days under one name (`Tagged day`): a thin dashed vertical line per day behind the series, the name in a key under the plot, the days listed for the screen reader. */
+export interface ChartMarkers {
+	readonly name: string;
+	readonly days: readonly ChartMarker[];
+}
