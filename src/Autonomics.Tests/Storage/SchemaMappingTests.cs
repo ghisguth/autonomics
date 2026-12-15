@@ -42,7 +42,7 @@ public sealed partial class SchemaMappingTests
 		var tables = context.GetService<IDesignTimeModel>().Model.GetEntityTypes().Select(e => e.GetTableName()).Order(StringComparer.Ordinal).ToArray();
 
 		// Assert
-		tables.ShouldBe(["activities", "app_settings", "body_measurements", "daily_wellness", "data_protection_keys", "fitindex_uploads", "garmin_activity_raw", "garmin_auth_state", "garmin_daily_raw", "garmin_profile_raw", "hr_zone_profiles", "strength_sets", "sync_runs"]);
+		tables.ShouldBe(["activities", "app_settings", "body_measurements", "daily_wellness", "data_protection_keys", "day_tags", "fitindex_uploads", "garmin_activity_raw", "garmin_auth_state", "garmin_daily_raw", "garmin_profile_raw", "hr_zone_profiles", "strength_sets", "sync_runs"]);
 	}
 
 	[Fact]
@@ -92,6 +92,25 @@ public sealed partial class SchemaMappingTests
 		// Assert
 		mapped.ShouldContain("sync_runs.resume_from date null");
 		migrated.ShouldContain("sync_runs.resume_from date null");
+	}
+
+	[Fact]
+	public void DayTagsShouldBeMappedAndMigrated()
+	{
+		// Arrange
+		using var context = new AutonomicsDbContext(new DbContextOptionsBuilder<AutonomicsDbContext>().UseNpgsql("Host=unused.invalid").Options);
+
+		// Act
+		var mapped = DescribeModel(context);
+		var migrated = DescribeMigrations("db/migrations");
+
+		// Assert
+		string[] expected = ["day_tags.date date not null", "day_tags.tag text not null", "day_tags pk(date,tag)"];
+		foreach (var column in expected)
+		{
+			mapped.ShouldContain(column);
+			migrated.ShouldContain(column);
+		}
 	}
 
 	[Fact]

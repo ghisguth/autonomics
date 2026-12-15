@@ -42,6 +42,9 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 	/// <summary>Gets the versioned HR zone profiles.</summary>
 	public DbSet<HrZoneProfileEntity> HrZoneProfiles => Set<HrZoneProfileEntity>();
 
+	/// <summary>Gets the user-entered day tags.</summary>
+	public DbSet<DayTagEntity> DayTags => Set<DayTagEntity>();
+
 	/// <summary>Gets the projected daily wellness rows.</summary>
 	public DbSet<DailyWellnessEntity> DailyWellness => Set<DailyWellnessEntity>();
 
@@ -155,6 +158,12 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		zones.Property(e => e.Z5Floor).HasColumnName("z5_floor");
 		zones.Property(e => e.Method).HasColumnName("method");
 		zones.Property(e => e.Note).HasColumnName("note");
+
+		var dayTags = modelBuilder.Entity<DayTagEntity>();
+		dayTags.ToTable("day_tags");
+		dayTags.HasKey(e => new { e.Date, e.Tag });
+		dayTags.Property(e => e.Date).HasColumnName("date");
+		dayTags.Property(e => e.Tag).HasColumnName("tag");
 
 		var wellness = modelBuilder.Entity<DailyWellnessEntity>();
 		wellness.ToTable("daily_wellness");

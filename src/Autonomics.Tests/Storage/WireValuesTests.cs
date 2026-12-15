@@ -69,4 +69,22 @@ public sealed class WireValuesTests
 		// Arrange / Act / Assert
 		Should.Throw<InvalidOperationException>(() => WireValues.ParseFitIndexKind("Scale"));
 	}
+
+	[Theory]
+	[InlineData(DayTag.Illness, "illness")]
+	[InlineData(DayTag.Travel, "travel")]
+	[InlineData(DayTag.Alcohol, "alcohol")]
+	[InlineData(DayTag.Injury, "injury")]
+	[InlineData(DayTag.Race, "race")]
+	[InlineData(DayTag.Fast, "fast")]
+	public void DayTagShouldMapToTheTextTheMigrationAllows(DayTag tag, string text)
+	{
+		// Arrange / Act
+		var stored = WireValues.ToText(tag);
+		var parsed = WireValues.ParseDayTag(text);
+
+		// Assert
+		stored.ShouldBe(text);
+		parsed.ShouldBe(tag);
+	}
 }

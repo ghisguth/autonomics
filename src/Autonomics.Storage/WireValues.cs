@@ -7,7 +7,7 @@ using Autonomics.Models;
 namespace Autonomics.Storage;
 
 /// <summary>
-/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c>, <c>hr_zone_profiles.method</c> and <c>body_measurements.kind</c> for each enum value. The database keeps
+/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c>, <c>hr_zone_profiles.method</c>, <c>body_measurements.kind</c> and <c>day_tags.tag</c> for each enum value. The database keeps
 /// snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
 /// </summary>
 public static class WireValues
@@ -42,6 +42,16 @@ public static class WireValues
 		[FitIndexKind.Tape] = "tape",
 	};
 
+	private static readonly Dictionary<DayTag, string> DayTags = new()
+	{
+		[DayTag.Illness] = "illness",
+		[DayTag.Travel] = "travel",
+		[DayTag.Alcohol] = "alcohol",
+		[DayTag.Injury] = "injury",
+		[DayTag.Race] = "race",
+		[DayTag.Fast] = "fast",
+	};
+
 	/// <summary>Returns the stored text of a trigger.</summary>
 	/// <param name="trigger">The trigger.</param>
 	/// <returns>The column value.</returns>
@@ -62,6 +72,11 @@ public static class WireValues
 	/// <returns>The column value.</returns>
 	public static string ToText(FitIndexKind kind) => FitIndexKinds[kind];
 
+	/// <summary>Returns the stored text of a day tag.</summary>
+	/// <param name="tag">The tag.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(DayTag tag) => DayTags[tag];
+
 	/// <summary>Parses a stored trigger.</summary>
 	/// <param name="text">The column value.</param>
 	/// <returns>The trigger.</returns>
@@ -81,6 +96,11 @@ public static class WireValues
 	/// <param name="text">The column value.</param>
 	/// <returns>The kind.</returns>
 	public static FitIndexKind ParseFitIndexKind(string text) => Parse(FitIndexKinds, text, "fitindex_uploads.kind");
+
+	/// <summary>Parses a stored day tag.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The tag.</returns>
+	public static DayTag ParseDayTag(string text) => Parse(DayTags, text, "day_tags.tag");
 
 	private static TEnum Parse<TEnum>(Dictionary<TEnum, string> map, string text, string column)
 		where TEnum : struct, Enum

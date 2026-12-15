@@ -73,6 +73,7 @@ public static class StorageServiceCollectionExtensions
 			services.AddSingleton<IRunComparisonStore, RunComparisonStore>();
 			services.AddSingleton<IStrengthStore, StrengthStore>();
 			services.AddSingleton<IActivityStore, ActivityStore>();
+			services.AddSingleton<IDayTagStore, DayTagStore>();
 			services.AddDataProtection()
 				.SetApplicationName(DataProtectionApplicationName)
 				.PersistKeysToDbContext<AutonomicsDbContext>();
