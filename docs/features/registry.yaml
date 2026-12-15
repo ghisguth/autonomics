@@ -5972,6 +5972,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T08:50-08:00
   brief: docs/features/briefs/M5.27.md
+  rejections: {tests: 1}
 - id: M6.49
   milestone: M6
   title: 'GARMIN.md section 4: a fetched activity page or FIT download does not reset the outage count; say what the code
