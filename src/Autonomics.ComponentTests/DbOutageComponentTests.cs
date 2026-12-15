@@ -26,6 +26,7 @@ public sealed class DbOutageComponentTests
 	[InlineData("api/body?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/body/goal?date=2026-12-09")]
 	[InlineData("api/day-tags?from=2026-12-07&to=2026-12-09")]
+	[InlineData("api/hypotheses")]
 	[InlineData("api/export/markdown?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/settings")]
 	[InlineData("api/settings/hr-zones")]

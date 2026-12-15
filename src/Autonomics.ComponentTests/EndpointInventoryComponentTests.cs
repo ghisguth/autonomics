@@ -53,6 +53,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/body/last", NeedsDatabase: true, Controller: true),
 		new("GET", "api/day-tags", NeedsDatabase: true, Controller: true),
 		new("PUT", "api/day-tags/{date}", NeedsDatabase: true, Controller: true),
+		new("GET", "api/hypotheses", NeedsDatabase: true, Controller: true),
 		new("GET", "api/export/markdown", NeedsDatabase: true, Controller: true),
 		new("GET", "api/settings", NeedsDatabase: true, Controller: true),
 		new("PUT", "api/settings", NeedsDatabase: true, Controller: true),

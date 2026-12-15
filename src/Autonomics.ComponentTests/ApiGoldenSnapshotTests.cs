@@ -45,6 +45,7 @@ public sealed class ApiGoldenSnapshotTests(GoldenDataset dataset) : IClassFixtur
 		("api-settings", "api/settings", "api/settings"),
 		("api-settings-hr-zones", "api/settings/hr-zones", "api/settings/hr-zones"),
 		("api-day-tags", "api/day-tags?" + Range, "api/day-tags"),
+		("api-hypotheses", "api/hypotheses", "api/hypotheses"),
 	];
 
 	public static TheoryData<string, string> Snapshots
