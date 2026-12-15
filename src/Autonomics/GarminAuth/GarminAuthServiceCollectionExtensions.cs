@@ -5,6 +5,7 @@ using Autonomics.Garmin.Connect;
 using Autonomics.Options;
 using Autonomics.ServiceDefaults;
 using Autonomics.Storage;
+using Autonomics.Sync;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,7 +43,7 @@ public static class GarminAuthServiceCollectionExtensions
 			services.AddSingleton<IGarminSession, GarminSessionService>();
 
 			// A factory, so the container owns the client and disposes it and its handler at shutdown.
-			services.AddSingleton<IGarminConnectClient>(sp => new GarminConnectClient(sp.GetRequiredService<GarminBaseUrls>(), GarminHttpHandlerFactory.CreateConnect(), sp.GetRequiredService<IGarminSession>(), sp.GetRequiredService<TimeProvider>()));
+			services.AddSingleton<IGarminConnectClient>(sp => new GarminConnectClient(sp.GetRequiredService<GarminBaseUrls>(), GarminHttpHandlerFactory.CreateConnect(), sp.GetRequiredService<IGarminSession>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<SyncOptions>>().Value.RequestDelay));
 		}
 
 		return services;

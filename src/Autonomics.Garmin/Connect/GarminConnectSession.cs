@@ -32,18 +32,20 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 	private readonly Uri _origin;
 	private readonly IGarminSession _access;
 	private readonly TimeProvider _time;
+	private readonly TimeSpan _requestDelay;
 	private string _token;
 	private bool _refreshUsed;
 	private string _displayName = string.Empty;
 	private long? _profileId;
 
-	public GarminConnectSession(HttpClient http, Uri origin, IGarminSession access, TimeProvider time, string token)
+	public GarminConnectSession(HttpClient http, Uri origin, IGarminSession access, TimeProvider time, string token, TimeSpan requestDelay)
 	{
 		_http = http;
 		_origin = origin;
 		_access = access;
 		_time = time;
 		_token = token;
+		_requestDelay = requestDelay;
 	}
 
 	public GarminConnectStop? Stopped { get; private set; }
@@ -220,6 +222,11 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 		{
 			// GARMIN.md §3: a summary that is not an object ([] on an empty day) is returned as it is.
 			return fetched;
+		}
+
+		if (_requestDelay > TimeSpan.Zero)
+		{
+			await Task.Delay(_requestDelay, _time, cancellationToken).ConfigureAwait(false);
 		}
 
 		var range = await FetchJsonAsync(step, GarminConnectRoutes.Fill(GarminConnectRoutes.DateRange, null, day, null), privacyCheck: false, cancellationToken).ConfigureAwait(false);

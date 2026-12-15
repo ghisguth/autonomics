@@ -85,7 +85,7 @@ public sealed class GarminConnectClientTests
 		using var handler = new LambdaHandler((request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("socialProfile", StringComparison.Ordinal)
 			? Text(SocialProfileBody)
 			: new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0xEF, 0xBB, 0xBF, .. "{\"a\":1}"u8.ToArray()]) }));
-		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider(), TimeSpan.Zero);
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -354,7 +354,7 @@ public sealed class GarminConnectClientTests
 		using var handler = new LambdaHandler((request, _) => request.RequestUri!.AbsolutePath.EndsWith("socialProfile", StringComparison.Ordinal)
 			? Task.FromResult(Text(SocialProfileBody))
 			: throw new TaskCanceledException("The request timed out.", new TimeoutException()));
-		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider(), TimeSpan.Zero);
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -379,7 +379,7 @@ public sealed class GarminConnectClientTests
 			await Task.Delay(Timeout.Infinite, token);
 			throw new InvalidOperationException("unreachable");
 		});
-		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider(), TimeSpan.Zero);
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 		using var cts = new CancellationTokenSource();
 		await cts.CancelAsync();
@@ -524,6 +524,45 @@ public sealed class GarminConnectClientTests
 	}
 
 	[Fact]
+	public async Task StatsAndBodyShouldWaitTheRequestDelayBeforeTheDateRangeAsync()
+	{
+		// Arrange
+		var ct = TestContext.Current.CancellationToken;
+		var time = new FakeTimeProvider();
+		using var stub = new StubHandler();
+		stub
+			.Enqueue(SocialProfileUrl, 200, SocialProfileBody)
+			.Enqueue(Api + "/wellness-service/wellness/dailyStress/2026-12-06", 200, """{"s":1}""")
+			.Enqueue(SummaryUrl, 200, """{"a":1}""")
+			.Enqueue(DateRangeUrl, 200, """{"totalAverage":{"bmi":22.5}}""");
+		using var client = new GarminConnectClient(
+			TestEndpoints.BaseUrls, stub, GrantingSession(), time, TimeSpan.FromSeconds(1));
+		var session = Opened(await client.OpenAsync(ct).WaitAsync(TimeSpan.FromSeconds(10), ct));
+
+		// Act
+		var stress = await session.GetDailyAsync("stress", Day, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
+		var pending = session.GetDailyAsync("stats_and_body", Day, ct);
+		await Task.Delay(TimeSpan.FromMilliseconds(300), ct);
+		var beforeDelay = stub.Requests.Count;
+		var completedBeforeDelay = pending.IsCompleted;
+		time.Advance(TimeSpan.FromMilliseconds(999));
+		await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+		var justBeforeDelayEnds = stub.Requests.Count;
+		time.Advance(TimeSpan.FromMilliseconds(1));
+		var result = await pending.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+		// Assert
+		stress.ShouldBeOfType<GarminFetched<string>>();
+		beforeDelay.ShouldBe(3);
+		completedBeforeDelay.ShouldBeFalse();
+		justBeforeDelayEnds.ShouldBe(3);
+		stub.Requests.Count.ShouldBe(4);
+		stub.Requests[3].Endpoint.ShouldBe(DateRangeUrl);
+		var merged = result.ShouldBeOfType<GarminFetched<string>>().Value;
+		JsonNode.DeepEquals(JsonNode.Parse(merged), JsonNode.Parse("""{"a":1,"bmi":22.5}""")).ShouldBeTrue();
+	}
+
+	[Fact]
 	public async Task GearWithoutAProfileIdShouldFailWithoutARequestAsync()
 	{
 		// Arrange
@@ -572,7 +611,7 @@ public sealed class GarminConnectClientTests
 			"/download-service/files/activity/42" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zip) },
 			_ => new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") },
 		}));
-		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider());
+		using var client = new GarminConnectClient(TestEndpoints.BaseUrls, handler, GrantingSession(), new FakeTimeProvider(), TimeSpan.Zero);
 		var session = Opened(await client.OpenAsync(TestContext.Current.CancellationToken));
 
 		// Act
@@ -853,13 +892,13 @@ public sealed class GarminConnectClientTests
 		var urls = new GarminBaseUrls { Sso = new Uri("https://sso.mock.example"), DiAuth = new Uri("https://diauth.mock.example"), ConnectApi = origin is null ? null : new Uri(origin, UriKind.RelativeOrAbsolute) };
 
 		// Act
-		var thrown = Should.Throw<ArgumentException>(() => new GarminConnectClient(urls, stub, GrantingSession(), new FakeTimeProvider()));
+		var thrown = Should.Throw<ArgumentException>(() => new GarminConnectClient(urls, stub, GrantingSession(), new FakeTimeProvider(), TimeSpan.Zero));
 
 		// Assert
 		thrown.Message.ShouldContain("ConnectApi");
 	}
 
-	private static GarminConnectClient NewClient(StubHandler stub, IGarminSession session) => new(TestEndpoints.BaseUrls, stub, session, new FakeTimeProvider());
+	private static GarminConnectClient NewClient(StubHandler stub, IGarminSession session) => new(TestEndpoints.BaseUrls, stub, session, new FakeTimeProvider(), TimeSpan.Zero);
 
 	private static IGarminSession GrantingSession()
 	{

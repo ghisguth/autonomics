@@ -244,7 +244,7 @@ public sealed class GarminConnectClientMockGarminTests
 				response.EnsureSuccessStatusCode();
 				return (GarminAccess)new GarminAccessGranted(RefreshedToken);
 			});
-			var client = new GarminConnectClient(factory.BaseUrls(), recorder, access, factory.Time);
+			var client = new GarminConnectClient(factory.BaseUrls(), recorder, access, factory.Time, TimeSpan.Zero);
 			var open = await client.OpenAsync(TestContext.Current.CancellationToken);
 			return new MockFixture(factory, recorder, access, client, open.ShouldBeOfType<GarminConnectOpened>().Session);
 		}
