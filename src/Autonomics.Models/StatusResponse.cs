@@ -29,6 +29,9 @@ public sealed class StatusResponse
 	/// <summary>Gets the IANA id of the time zone days are counted in (<c>Calendar:TimeZone</c>), for example <c>America/Los_Angeles</c>.</summary>
 	public required string TimeZone { get; init; }
 
+	/// <summary>Gets the current day: today in <see cref="TimeZone"/>, or the next day once <c>garmin_daily_raw</c> holds a row dated it.</summary>
+	public required DateOnly Today { get; init; }
+
 	/// <summary>Gets the next tick of the garmin-sync CronJobs after <see cref="ServerTimeUtc"/>, computed in <see cref="TimeZone"/>. It says when a scheduled trigger is due, not whether that run will reach Garmin (a cool-down or a disconnected login records it skipped).</summary>
 	public required DateTimeOffset NextScheduledSyncAt { get; init; }
 }

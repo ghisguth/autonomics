@@ -65,6 +65,7 @@ export interface StatusResponse {
 	database: DependencyStatus;
 	blobDatabase: DependencyStatus;
 	timeZone: string;
+	today: string;
 	nextScheduledSyncAt: string;
 }
 

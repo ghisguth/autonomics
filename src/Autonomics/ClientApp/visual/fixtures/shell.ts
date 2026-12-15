@@ -1,5 +1,5 @@
 import type { GarminAuthStatusResponse, StatusResponse, SyncRunDto } from "../../src/api/types";
-import { FROZEN_NOW, minutesBeforeNow } from "./clock";
+import { FROZEN_NOW, FROZEN_TODAY, minutesBeforeNow } from "./clock";
 
 /** `GET /api/status`: invented service info, a version and environment as long as the real ones (a footer that cannot wrap shows). */
 export const status: StatusResponse = {
@@ -11,6 +11,7 @@ export const status: StatusResponse = {
 	database: "reachable",
 	blobDatabase: "reachable",
 	timeZone: "America/Los_Angeles",
+	today: FROZEN_TODAY,
 	nextScheduledSyncAt: "2026-11-18T23:00:00.000Z",
 };
 

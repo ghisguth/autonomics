@@ -23,6 +23,7 @@ const status: StatusResponse = {
 	database: "reachable",
 	blobDatabase: "reachable",
 	timeZone: "America/Los_Angeles",
+	today: "2026-12-09",
 	nextScheduledSyncAt: "2026-12-09T17:00:00Z",
 };
 

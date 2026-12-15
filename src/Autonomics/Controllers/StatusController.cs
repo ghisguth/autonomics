@@ -20,18 +20,21 @@ public sealed class StatusController : ControllerBase
 	private readonly IHostEnvironment _environment;
 	private readonly TimeProvider _timeProvider;
 	private readonly LocalCalendar _calendar;
+	private readonly IGarminRawStore? _raw;
 
 	/// <summary>Initializes a new instance of the <see cref="StatusController"/> class.</summary>
 	/// <param name="probe">Probes both databases.</param>
 	/// <param name="environment">The hosting environment.</param>
 	/// <param name="timeProvider">The clock.</param>
 	/// <param name="calendar">The calendar whose zone is reported.</param>
-	public StatusController(IDatabaseProbe probe, IHostEnvironment environment, TimeProvider timeProvider, LocalCalendar calendar)
+	/// <param name="raw">The Garmin raw store that holds the newest daily day, or <see langword="null"/> when no database is configured.</param>
+	public StatusController(IDatabaseProbe probe, IHostEnvironment environment, TimeProvider timeProvider, LocalCalendar calendar, IGarminRawStore? raw = null)
 	{
 		_probe = probe;
 		_environment = environment;
 		_timeProvider = timeProvider;
 		_calendar = calendar;
+		_raw = raw;
 	}
 
 	/// <summary>Returns the application status.</summary>
@@ -43,6 +46,19 @@ public sealed class StatusController : ControllerBase
 		var database = await _probe.MainAsync(cancellationToken).ConfigureAwait(false);
 		var blobDatabase = await _probe.BlobsAsync(cancellationToken).ConfigureAwait(false);
 		var now = _timeProvider.GetUtcNow();
+		DateOnly? newestRawDay = null;
+		if (database == DependencyStatus.Reachable && _raw is not null)
+		{
+			try
+			{
+				newestRawDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				// The status never fails on this field: the home day stands until the read works again.
+			}
+		}
+
 		return Ok(new StatusResponse
 		{
 			Application = "Autonomics",
@@ -53,6 +69,7 @@ public sealed class StatusController : ControllerBase
 			Database = database,
 			BlobDatabase = blobDatabase,
 			TimeZone = _calendar.ZoneId,
+			Today = LocalCalendar.CurrentDay(_calendar.DayOf(now), newestRawDay),
 			NextScheduledSyncAt = SyncSchedule.NextAfter(now, _calendar.Zone),
 		});
 	}

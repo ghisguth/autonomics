@@ -103,10 +103,12 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 
 		// Act
 		using var after = await client.GetAsync(new Uri("/autonomics/api/throttle", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var status = await client.GetAsync(new Uri("/autonomics/api/status", UriKind.Relative), TestContext.Current.CancellationToken);
 		using var export = await client.GetAsync(new Uri("/autonomics/api/export/markdown?from=2026-12-15&to=2026-12-16", UriKind.Relative), TestContext.Current.CancellationToken);
 
 		// Assert
 		(await ReadAsync(after))["date"]!.GetValue<string>().ShouldBe("2026-12-16");
+		(await ReadAsync(status))["today"]!.GetValue<string>().ShouldBe("2026-12-16");
 		export.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var text = await export.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 		text.ShouldContain("### Today (2026-12-16)");
