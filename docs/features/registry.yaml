@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49]
+    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -5898,4 +5898,16 @@ tasks:
     FIT download (around :165-172 and :244-246 at ef08bc1). Architect decision: the code is the intended behaviour; correct
     the doc.'
   fixes: none
+  batch: B013
+- id: M4.51
+  milestone: M4
+  title: 'Day tags as markers on the wellness charts: a markers prop on TimeSeriesChart, drawn by WellnessView, with a
+    legend entry and a screen-reader list'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M4.42]
+  notes: 'Architect 2026-12-14, split from M4.42 (brief decision 1): a markers prop beside bands (TimeSeriesChart.tsx:24-25),
+    listed for the screen reader like the bands (:432-438), passed by WellnessView.tsx:239-247 from dayTagsQuery; wellness
+    visual baselines change.'
   batch: B013
