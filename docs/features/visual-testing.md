@@ -22,7 +22,7 @@ anti-aliasing are fixed by the image, so a host run is for debugging and never c
 ## Layout
 - `ClientApp/visual/playwright.config.ts`, `*.spec.ts`: the projects `desktop-light`, `desktop-dark` (1280x800) and
   `mobile-light`, `mobile-dark` (375x812, touch). A project named `*-dark` writes `"dark"` under `autonomics_theme`
-  before the first paint. Specs: `pages.spec.ts` (the seven routes and the non-default Wellness and Body families),
+  before the first paint. Specs: `pages.spec.ts` (the eight routes and the non-default Wellness and Body families),
   `scenarios.spec.ts` (the variants below), `interactions.spec.ts` (the Garmin login dialog).
 - `ClientApp/visual/baselines/<spec>/<name>-<project>.png`: the committed baselines.
 - `ClientApp/visual/fixtures/`: synthetic data typed with `src/api/types.ts`, one module per page (`wellness.ts`,
@@ -39,7 +39,7 @@ only the answers of the API, never the page.
 
 | Scenario | Answers | Shots |
 | :-- | :-- | :-- |
-| `normal` | the 90-day default range, today Green | the 7 routes (4 projects), Wellness and Body families (light) |
+| `normal` | the 90-day default range, today Green | the 8 routes (4 projects), Wellness and Body families (light) |
 | `red-day` | today's throttle Red (HRV and sleep fired) | dashboard |
 | `empty` | every range endpoint with its empty shape ("No data in this range"); the 3660-day summary has no wellness day, today's throttle Unknown | summary, wellness, dashboard (the Getting started card), `empty-body-tape` (desktop and mobile, light) |
 | `garmin-expired` | `auth/garmin/status` is `expired`: re-auth banner, Sync now disabled | dashboard, login dialog |
