@@ -247,4 +247,92 @@ describe("ThrottleStrip", () => {
 			expect(chip).toBeDisabled();
 		}
 	});
+
+	it("clears a failed tag save's error when another day is selected, and when the first day is selected again", async () => {
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		await user.click(await screen.findByRole("button", { name: "Illness" }));
+		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
+		expect(await screen.findByRole("group", { name: "Tags for Fri, Oct 16" })).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByRole("group", { name: "Tags for Thu, Oct 15" })).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Illness" })).toBeEnabled();
+	});
+
+	it("clears a failed tag save's error after Back to today", async () => {
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		await user.click(await screen.findByRole("button", { name: "Illness" }));
+		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Back to today" }));
+		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByRole("group", { name: "Tags for Thu, Oct 15" })).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
+	it("keeps the chips disabled on another day while a tag save runs", async () => {
+		// passes-at-base: a running save keeps every chip disabled on every day until it ends.
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Promise<Response>(() => undefined);
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		await user.click(await screen.findByRole("button", { name: "Illness" }));
+		await waitFor(() => expect(screen.getByRole("button", { name: "Illness" })).toBeDisabled());
+
+		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
+		const chips = within(await screen.findByRole("group", { name: "Tags for Fri, Oct 16" })).getAllByRole("button");
+		expect(chips).toHaveLength(6);
+		for (const chip of chips) {
+			expect(chip).toBeDisabled();
+		}
+	});
 });

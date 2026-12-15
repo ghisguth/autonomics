@@ -23,6 +23,13 @@ export function ThrottleStrip() {
 		onSuccess: () => Promise.all(dayTagResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))),
 	});
 	const [selectedDate, setSelectedDate] = useState<string | null>(null);
+	/** Selects a day, or none: a failed save's error belongs to the day it was made on, so it is cleared; a running save is kept, so the chips stay disabled until it ends. */
+	const selectDay = (date: string | null) => {
+		if (save.isError) {
+			save.reset();
+		}
+		setSelectedDate(date);
+	};
 
 	if (history.isPending) {
 		return <p className="text-muted text-sm">Loading the throttle history…</p>;
@@ -42,12 +49,12 @@ export function ThrottleStrip() {
 	const tagError = dayTags.isError ? `Tags unavailable: ${describeError(dayTags.error)}` : save.isError ? `Tag not saved: ${describeError(save.error)}` : null;
 
 	return (
-		<ThrottleStripView days={history.data} selectedDate={selectedDate} onSelectDay={setSelectedDate} tags={dayTags.data ?? []}>
+		<ThrottleStripView days={history.data} selectedDate={selectedDate} onSelectDay={selectDay} tags={dayTags.data ?? []}>
 			{selected !== null && (
 				<>
 					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
 						<p className="text-secondary text-sm">Viewing {formatLocalDay(selected.date)}</p>
-						<button type="button" onClick={() => setSelectedDate(null)} className={`${actionLink} min-h-11 px-1`}>
+						<button type="button" onClick={() => selectDay(null)} className={`${actionLink} min-h-11 px-1`}>
 							Back to today
 						</button>
 					</div>
