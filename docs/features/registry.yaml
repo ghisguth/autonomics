@@ -5985,7 +5985,7 @@ tasks:
     does'
   tier: T0
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found by the M5.24 brief writer 2026-12-14: GARMIN.md section 4 says any non-5xx answer resets the outage count
     across the activity, daily and profile phases, but SyncRunner never resets it on a fetched activity page or a successful
@@ -5995,6 +5995,9 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T10:15-08:00
   brief: docs/features/briefs/M6.49.md
+  doneAt: 2026-12-15T10:23-08:00
+  report: docs/features/reports/M6.49.md
+  commits: [8644bf6c, b4ceb962]
 - id: M4.51
   milestone: M4
   title: 'Day tags as markers on the wellness charts: a markers prop on TimeSeriesChart, drawn by WellnessView, with a
