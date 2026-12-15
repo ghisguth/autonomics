@@ -279,8 +279,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   run with the status unchanged. An **outage stop**: after `Sync:MaxConsecutiveOutages` (default 5, at least 1; a lower
   value stops the app at start) calls in a row that fail with `ServerError` or `Transport`, the run ends at once with no
   further request: `failed`, `error = "<ServerError|Transport> at <step of the last failure>"`. The count runs across
-  the activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), and any other answer
-  (fetched, no data, empty, `Rejected`, `Unexpected`, `Unparseable`, `PrivacyProtected`) resets it. It is not cooled
+  the activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), any other answer to a
+  daily, profile or sleep-probe call (fetched, no data, empty) and any other failed call (`Rejected`, `Unexpected`,
+  `Unparseable`, `PrivacyProtected`) resets it; a fetched activity page or FIT download leaves it as it is.
+  It is not cooled
   down: the next tick tries again and spends at most that many calls. Any other failed call is counted and the run goes
   on: it ends `partial`
   (`error = "<n> failures; first: <Failure> at <step>"`), and `succeeded` only with none. `failed` also covers a session
