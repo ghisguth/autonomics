@@ -54,6 +54,7 @@ describe("HypothesesView", () => {
 		rerender(<HypothesesView data={{ ...hypotheses, tests: many(11) }} h4Open={false} onToggleH4={vi.fn()} />);
 		expect(striped()).toBe(true);
 	});
+
 	it("marks the row whose sign is opposite of expected, and only that one", () => {
 		renderView();
 
