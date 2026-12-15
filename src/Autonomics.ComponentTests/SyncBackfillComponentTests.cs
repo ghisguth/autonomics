@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Autonomics.Garmin;
 using Autonomics.Garmin.Connect;
 using Autonomics.Models;
 using Autonomics.Sync;
@@ -149,6 +150,26 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		harness.Time.Advance(TimeSpan.FromMinutes(11));
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
+	}
+
+	[Fact]
+	public async Task BackfillShouldEndWithTheSkippedNextChunkAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 1), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		status.ShouldBe("succeeded");
+
+		// Act: the session expires while the job waits in its pause: the chunk planned before the pause runs when the clock passes, and the prelude of the chunk after that is skipped.
+		harness.Session.Status = GarminAuthStatus.Expired;
+		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		finished.Status.ShouldBe(SyncRunStatus.Skipped);
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
 	}
 
