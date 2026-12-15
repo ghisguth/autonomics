@@ -401,6 +401,18 @@ no detail), never an unhandled `500`.
 - `400` with field errors for a missing, bad or reversed range, a day outside 1900–2200, a missing or `null`
   `tags`, or an unknown tag; `503` without a database.
 
+### Hypotheses contract (exists)
+- `GET /api/hypotheses` takes no parameters and runs the M4.3 hypothesis engine (ANALYTICS.md §12) over the whole
+  history of `daily_wellness` and `body_measurements` on every call; nothing is stored. `503` without a database;
+  with no parameters there is no `400`.
+- The answer is `HypothesesResponse`: `weeks`, `firstWeek` and `lastWeek` of the dense Monday-Sunday span,
+  `familySize` (the tests that entered the Benjamini-Hochberg family), the 14 `tests` in definition order and the
+  `aerobicHighLagScan` (lags 1 to 10, `isBest` on the smallest raw p). Each test carries every field of its fit;
+  the statistics are rounded away from zero (r 3 decimals, coefficient and standard error 5, t 3, R² 4) and
+  `pRaw`/`pAdjusted` are unrounded. A test without a fit has every statistic `null`, its `failure`
+  (`none`, `insufficientData`, `constantPredictor`) and the `insufficientData` verdict; the golden dataset spans
+  11 weeks, below the minimum of 15 kept pairs, so its snapshot pins the shape, not fitted numbers.
+
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
    type or meaning) is a contract change named in the task's brief.
