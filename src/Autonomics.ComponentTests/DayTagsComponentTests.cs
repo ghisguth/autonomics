@@ -125,6 +125,25 @@ public sealed class DayTagsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetDayTagsShouldRejectABadRangeAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var bad = await client.GetAsync(new Uri(PathBase + "?from=2026-13-01&to=2026-11-30", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var reversed = await client.GetAsync(new Uri(PathBase + "?from=2026-11-30&to=2026-11-01", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		bad.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		(await ReadAsync(bad))!["errors"]!["from"]!.AsArray()[0]!.GetValue<string>().ShouldBe("Must be a date (yyyy-MM-dd).");
+		reversed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		(await ReadAsync(reversed))!["errors"]!["to"]!.AsArray()[0]!.GetValue<string>().ShouldBe("Must not be before from.");
+	}
+
+	[Fact]
 	public async Task TheDayTagsTableShouldRejectAnUnknownTagAsync()
 	{
 		// Arrange
