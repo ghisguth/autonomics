@@ -181,7 +181,7 @@ batches:
   milestone: M2
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
-  tasks: [M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45]
+  tasks: [M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45, M6.47]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -5746,3 +5746,13 @@ tasks:
   depends_on: []
   notes: 'Split from M4.1 by its brief 2026-12-14: an override table read inside the activity projection, a different
     design from day tags.'
+- id: M6.47
+  milestone: M6
+  title: 'SPA links: muted text with a chevron for card links, neutral underlined inline links; no brand-blue link text'
+  tier: T1
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User 2026-12-14 (Dashboard Training snapshot screenshot): ''Why links are blue? Looks unusual. Can you make
+    the links better? More in the style of the site.'' Highest priority in B013.'
+  batch: B013
