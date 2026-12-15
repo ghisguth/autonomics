@@ -455,6 +455,33 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ActivityDetailShouldServeTheMatchedRuleAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var first = await PostAsync(client, """{"scope":"activities"}""");
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"Everything","workoutType":"sprint"}]}""");
+
+		// Act
+		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri(SettingsPath, UriKind.Relative), body, TestContext.Current.CancellationToken);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		using var response = await client.GetAsync(new Uri($"/autonomics/api/activities/{RunId}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(response);
+		detail["workoutRule"]!.GetValue<string>().ShouldBe("Everything");
+		detail["activity"]!["workoutType"]!.GetValue<string>().ShouldBe("sprint");
+	}
+
+	[Fact]
 	public async Task ActivityDetailShouldAnswerNotFoundForAnUnknownIdAsync()
 	{
 		// Arrange
