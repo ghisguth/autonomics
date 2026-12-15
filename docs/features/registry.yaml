@@ -6001,7 +6001,7 @@ tasks:
   title: 'Garmin history backfill: one request walks every 30-day chunk down to the from date, with a pause between runs'
   tier: T2
   kind: feature
-  status: ready
+  status: cancelled
   depends_on: [M5.24]
   notes: 'Split from M5.24 (docs/features/briefs/M5.24.md, Decisions). After a backfill run ends succeeded or partial,
     SyncService waits Sync:BackfillPause (new option, default 10 minutes, zero or less waits not) on the TimeProvider
@@ -6010,5 +6010,6 @@ tasks:
     restart ends it and the same command resumes from the stored frontier. A backfill request while the job runs, also
     in a pause, answers 409 with its newest run; a sync in a pause runs normally. No new DI service (WithoutDatabase list).
     Component tests with pause zero; GARMIN.md section 4 Backfill, API.md, README History. Sync code: no production deploy
-    before the M2.11 day-9 checks (about 2026-12-19).'
+    before the M2.11 day-9 checks (about 2026-12-19). [2026-12-15 cancelled] Duplicate of M5.27 (same title and scope),
+    filed twice from the M5.24 brief''s add command.'
   batch: B013
