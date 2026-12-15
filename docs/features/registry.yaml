@@ -3890,7 +3890,7 @@ tasks:
   title: Sync runs store each failed step (endpoint, day, kind, HTTP status) and the sync details sheet lists them
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: '[2026-12-11 depends] added M2.11; removed - [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect
     2026-12-14 (user: pull every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may
@@ -3901,6 +3901,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T21:10-08:00
   brief: docs/features/briefs/M2.26.md
+  doneAt: 2026-12-14T22:06-08:00
+  report: docs/features/reports/M2.26.md
+  commits: [25eb3be6, 0a1a95f3, f2728e20, a08979a7, 6d1fc0e2, 5d992f65, ef08bc16]
+  falsifierGoSha: b47f36c2
 - id: M2.27
   milestone: M2
   title: 'Sync details show when the next scheduled run is due: one source for the CronJob times, locked by a test to
