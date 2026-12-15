@@ -131,7 +131,8 @@ The B002 pilot rule is retired (decision 29).
 2. No batch open: run `/arg-review` on the last batch (or, for the first batch, pick tasks from `make order`), approve
    a proposal, then `make start-batch` (or `make start-batch IDS=…`).
 3. Run `/arg-orchestrate` in a main session (Claude Code, Antigravity or `omp`). It runs the batch to the end, runs
-   `make check-batch`, spawns `arg-review`, and prints the batch report.
+   `make check-batch`, spawns `arg-review`, and prints the batch report. On Oh My Pi start the session with
+   `omp --thinking high` and send `/skill:arg-orchestrate`: the flag outranks the `:xhigh` of a user-level model role.
 4. Read the review, approve, `make end-batch REVIEW=…`; deploy to prodserver with `make deploy-prod` when you want.
 5. Workflow wrong? Open an Opus session in plan mode with `/arg-process` — not in the session where it went wrong.
 
