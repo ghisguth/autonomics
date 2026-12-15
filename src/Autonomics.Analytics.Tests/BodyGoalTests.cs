@@ -173,6 +173,27 @@ public sealed class BodyGoalTests
 	}
 
 	[Fact]
+	public void EvaluateShouldNeedFourteenDaysOfSpan()
+	{
+		// Arrange: four readings inside a 13-day span
+		List<BodyGoalReading> readings =
+		[
+			new() { MeasuredLocal = new DateTime(2026, 11, 17, 7, 0, 0, DateTimeKind.Unspecified), WeightKg = 80.0m, FatFreeKg = 64.0m },
+			new() { MeasuredLocal = new DateTime(2026, 11, 21, 7, 0, 0, DateTimeKind.Unspecified), WeightKg = 79.7m, FatFreeKg = 63.8m },
+			new() { MeasuredLocal = new DateTime(2026, 11, 26, 7, 0, 0, DateTimeKind.Unspecified), WeightKg = 79.4m, FatFreeKg = 63.6m },
+			new() { MeasuredLocal = new DateTime(2026, 11, 30, 7, 0, 0, DateTimeKind.Unspecified), WeightKg = 79.1m, FatFreeKg = 63.4m },
+		];
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMinKg = 70.0, WeightMaxKg = 72.0, LeanMassFloorKg = 58.0 });
+
+		// Assert
+		goal.WeightRateKgPerWeek.ShouldBeNull();
+		goal.FatFreeRateKgPerWeek.ShouldBeNull();
+		goal.LeanShare.ShouldBeNull();
+	}
+
+	[Fact]
 	public void EvaluateShouldBeUnknownWithoutReadings()
 	{
 		// Act
@@ -244,6 +265,34 @@ public sealed class BodyGoalTests
 		goal.FatFreeTrendKg.ShouldBe(63.84m);
 		goal.FatFreeRateKgPerWeek.ShouldBe(-0.30m);
 		goal.WeightRateKgPerWeek.ShouldBe(-0.50m);
+	}
+
+	[Fact]
+	public void EvaluateShouldGiveAnEtaWithinTheTenYearCap()
+	{
+		// Arrange: a slope of -0.0155 kg/week projects 3600 days, just inside the cap
+		var readings = Readings([80.0m, 79.9845m, 79.9690m, 79.9535m, 79.9380m], FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMaxKg = 72.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.Above);
+		goal.BandEta.ShouldBe(new DateOnly(2036, 10, 8));
+	}
+
+	[Fact]
+	public void EvaluateShouldCapTheEtaAboveTheTenYearCapForASlowerSlope()
+	{
+		// Arrange: a slope of -0.005 kg/week projects 11186 days, past the cap and far below the old fixture's
+		var readings = Readings([80.0m, 79.995m, 79.990m, 79.985m, 79.980m], FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMaxKg = 72.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.Above);
+		goal.BandEta.ShouldBeNull();
 	}
 
 	[Fact]
