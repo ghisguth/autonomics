@@ -181,7 +181,7 @@ batches:
   milestone: M2
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
-  tasks: [M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24]
+  tasks: [M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -5681,3 +5681,13 @@ tasks:
   doneAt: 2026-12-14T15:26-08:00
   report: docs/features/reports/M3.43.md
   commits: [496326aa]
+- id: M6.46
+  milestone: M6
+  title: 'Settings: the Throttle baselineGapDays field on the Settings form, after M6.28'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: [M6.28]
+  notes: 'Architect 2026-12-14, from the decisions in the M6.28 brief (decision 3): the form field, its validation message
+    and the settings visual baselines.'
+  batch: B013
