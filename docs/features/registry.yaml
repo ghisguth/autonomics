@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52]
+    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -3956,6 +3956,7 @@ tasks:
     wipes a valid session). F-011 alone justifies running this after M2.11 closes and the B013 deploy; unblock it then,
     with the decisions already recorded in the brief. [2026-12-15 ready] User 2026-12-15: add it to B013; the code lands
     on main under the no-deploy rule and ships with the B013 deploy after M2.11''s day 9.'
+  batch: B013
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
