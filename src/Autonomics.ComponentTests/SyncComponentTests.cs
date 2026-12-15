@@ -620,12 +620,15 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {short4.Id}")).ShouldBe([new DateOnly(2026, 12, 9), DBNull.Value]);
 	}
 
-	[Fact]
-	public async Task PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync()
+	[Theory]
+	[InlineData("steps", GarminFetchFailure.Rejected)]
+	[InlineData("steps", GarminFetchFailure.ServerError)]
+	[InlineData("hrv", GarminFetchFailure.Rejected)]
+	public async Task PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync(string key, GarminFetchFailure failure)
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
-		harness.Garmin.Session.Daily = (key, _) => key == "steps" ? new GarminFetchFailed<string>(GarminFetchFailure.Rejected, null) : null;
+		harness.Garmin.Session.Daily = (k, _) => k == key ? new GarminFetchFailed<string>(failure, null) : null;
 
 		// Act
 		var first = await harness.RunAsync();
@@ -636,6 +639,73 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		first.Status.ShouldBe(SyncRunStatus.Partial);
 		(await harness.ReadAsync($"SELECT resume_from IS NULL FROM sync_runs WHERE id = {first.Id}"))[0].ShouldBe(true);
 		(await harness.ReadAsync($"SELECT window_from FROM sync_runs WHERE id = {second.Id}"))[0].ShouldBe(new DateOnly(2026, 12, 4));
+	}
+
+	[Fact]
+	public async Task ProjectedEndpointServerErrorOnTheOldestDayShouldHoldTheCursorAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-03, the first day of the window and the only one the next day's 7-day minimum leaves out.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var oldest = new DateOnly(2026, 12, 3);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == oldest ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromDays(1));
+		harness.Garmin.Session.Daily = (_, _) => null;
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {first.Id}")).ShouldBe([oldest, oldest]);
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {second.Id}")).ShouldBe([oldest, DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-03").ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task ProjectedEndpointServerErrorInsideTheWeekShouldNotHoldTheCursorAsync()
+	{
+		// passes-at-base: locks that a projected endpoint's 5xx on a day the next day's 7-day minimum still covers never holds the cursor
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day > new DateOnly(2026, 12, 3) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT resume_from IS NULL FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(true);
+	}
+
+	[Fact]
+	public async Task RetriedDayThatFailsAgainShouldBeGivenUpAsync()
+	{
+		// Arrange: the last success ended on 2026-11-20; hrv and sleep answer 5xx on 2026-11-25 and 2026-11-26, and 2026-11-26 keeps failing.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await SeedSuccessAsync(harness, "2026-11-20T18:00:00Z", new DateOnly(2026, 11, 20));
+		var healed = new DateOnly(2026, 11, 25);
+		var broken = new DateOnly(2026, 11, 26);
+		harness.Garmin.Session.Daily = (key, day) => (key == "hrv" || key == "sleep") && (day == healed || day == broken) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		harness.Garmin.Session.Daily = (key, day) => (key == "hrv" || key == "sleep") && day == broken ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+		var second = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var third = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {first.Id}")).ShouldBe([new DateOnly(2026, 11, 20), healed]);
+		second.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {second.Id}")).ShouldBe([healed, DBNull.Value]);
+		third.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {third.Id}")).ShouldBe([new DateOnly(2026, 12, 8), DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-11-25").ShouldBe(2);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-11-26").ShouldBe(2);
 	}
 
 	[Fact]

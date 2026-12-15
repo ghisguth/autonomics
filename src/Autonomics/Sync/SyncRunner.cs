@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Autonomics.Analytics.Projections;
 using Autonomics.Garmin.Auth;
 using Autonomics.Garmin.Connect;
 using Autonomics.Storage;
@@ -317,6 +318,12 @@ internal sealed class SyncRunner
 						break;
 					case GarminFetchFailed<string> failed:
 						counts.Failed++;
+						var transient = failed.Failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport;
+						if (transient && DailyWellnessProjector.Endpoints.Contains(key))
+						{
+							_state.RetryDays.Add(day);
+						}
+
 						FailCall(failed.Failure, step, failed.Step);
 						if (_state.Stop is not null)
 						{

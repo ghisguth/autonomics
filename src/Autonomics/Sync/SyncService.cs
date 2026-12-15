@@ -95,7 +95,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 				var running = prelude.Running!;
 				_running = running;
 				var stopping = _lifetime.ApplicationStopping;
-				var completion = Task.Run(() => RunGatedAsync(running, trigger, prelude.Window, stopping), CancellationToken.None);
+				var completion = Task.Run(() => RunGatedAsync(running, trigger, prelude.Window, prelude.LastSuccess, stopping), CancellationToken.None);
 				CurrentRun = completion;
 				handedOver = true;
 				return new SyncStarted(running, completion);
@@ -122,7 +122,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window)
+	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess)
 	{
 		var counts = state.ToCountsJson();
 		var failures = state.Failures.Count;
@@ -140,18 +140,22 @@ internal sealed class SyncService : ISyncService, IDisposable
 		{
 			var first = state.Failures[0];
 			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
-			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window));
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window, lastSuccess));
 		}
 
 		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null);
 	}
 
-	// The oldest planned day without one successful daily call: the next full window starts there (docs/architecture/GARMIN.md section 4). Only a partial run can have one: a succeeded run had no failed call.
-	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window)
+	// The oldest planned day the next full window starts from (docs/architecture/GARMIN.md section 4): a day with no successful daily call, or a day the
+	// next day's 7-day minimum leaves out where a projected endpoint failed with a 5xx or a transport error, unless the last success already resumed for
+	// it (one retry, then the day is given up). Only a partial run can have one: a succeeded run had no failed call.
+	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window, SyncSuccess? lastSuccess)
 	{
+		var leftOut = window.To.AddDays(1 - SyncWindow.MinDays);
 		for (var day = window.From; day <= window.To; day = day.AddDays(1))
 		{
-			if (!state.CoveredDays.Contains(day))
+			var retried = lastSuccess is { ResumeFrom: { } resumedFrom } && day >= resumedFrom && day <= lastSuccess.WindowTo.AddDays(1 - SyncWindow.MinDays);
+			if (!state.CoveredDays.Contains(day) || (state.RetryDays.Contains(day) && day <= leftOut && !retried))
 			{
 				return day;
 			}
@@ -166,27 +170,27 @@ internal sealed class SyncService : ISyncService, IDisposable
 		await _runs.AbandonRunningAsync(cancellationToken).ConfigureAwait(false);
 		if (await _runs.GetLastStopAsync(cancellationToken).ConfigureAwait(false) is { } stop && _time.GetUtcNow() - stop < CoolDown)
 		{
-			return new Prelude(await _runs.AddSkippedRunAsync(trigger, null, "CoolingDown", cancellationToken).ConfigureAwait(false), null, default);
+			return new Prelude(await _runs.AddSkippedRunAsync(trigger, null, "CoolingDown", cancellationToken).ConfigureAwait(false), null, default, null);
 		}
 
 		var state = await _session.GetStateAsync(cancellationToken).ConfigureAwait(false);
 		if (state.Status != GarminAuthStatus.Connected)
 		{
-			return new Prelude(await _runs.AddSkippedRunAsync(trigger, state.Status.ToString(), null, cancellationToken).ConfigureAwait(false), null, default);
+			return new Prelude(await _runs.AddSkippedRunAsync(trigger, state.Status.ToString(), null, cancellationToken).ConfigureAwait(false), null, default, null);
 		}
 
 		var lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
 		var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
 		var window = SyncWindow.Plan(_calendar.Today(_time), _calendar, lastSuccess, newestDay);
 		var running = await _runs.StartRunAsync(trigger, window.From, window.To, GarminAuthStatus.Connected.ToString(), cancellationToken).ConfigureAwait(false);
-		return new Prelude(null, running, window);
+		return new Prelude(null, running, window, lastSuccess);
 	}
 
-	private async Task<SyncRunDto> RunGatedAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, CancellationToken stopping)
+	private async Task<SyncRunDto> RunGatedAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
 		try
 		{
-			return await RunAsync(running, trigger, window, stopping).ConfigureAwait(false);
+			return await RunAsync(running, trigger, window, lastSuccess, stopping).ConfigureAwait(false);
 		}
 		finally
 		{
@@ -194,7 +198,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	private async Task<SyncRunDto> RunAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, CancellationToken stopping)
+	private async Task<SyncRunDto> RunAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
 		var state = new SyncRunState();
 		var outcome = new Outcome();
@@ -218,7 +222,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			outcome.Fail("ProjectionFailed");
 		}
 
-		var finish = Finish(state, outcome, window);
+		var finish = Finish(state, outcome, window, lastSuccess);
 		SyncRunDto finished;
 		try
 		{
@@ -301,7 +305,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window);
+	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window, SyncSuccess? LastSuccess);
 
 	private sealed class Outcome
 	{

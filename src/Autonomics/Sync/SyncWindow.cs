@@ -23,8 +23,8 @@ public readonly record struct SyncWindow(DateOnly From, DateOnly To, bool Full)
 	/// <param name="lastSuccess">The newest run that ended <c>succeeded</c> or <c>partial</c>, or <see langword="null"/>.</param>
 	/// <param name="newestRawDay">The newest <c>garmin_daily_raw.date</c>, or <see langword="null"/> when the table is empty.</param>
 	/// <returns>
-	/// Yesterday and today when a run already succeeded today (local calendar) and covered every day of its window; else from the oldest day the last run had no successful
-	/// call for (<see cref="SyncSuccess.ResumeFrom"/>), or from its window's end when it covered them all, at least a week back and at most 60 days, to today.
+	/// Yesterday and today when a run already succeeded today (local calendar) and covered every day of its window; else from the day the last run left to fetch again
+	/// (<see cref="SyncSuccess.ResumeFrom"/>), or from its window's end when it covered them all, at least a week back and at most 60 days, to today.
 	/// </returns>
 	public static SyncWindow Plan(DateOnly today, LocalCalendar calendar, SyncSuccess? lastSuccess, DateOnly? newestRawDay)
 	{

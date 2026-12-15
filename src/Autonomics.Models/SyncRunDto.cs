@@ -36,7 +36,7 @@ public sealed class SyncRunDto
 	/// <summary>Gets the last day of the daily re-fetch window, or <see langword="null"/> for a run that has none.</summary>
 	public DateOnly? WindowTo { get; init; }
 
-	/// <summary>Gets the day the next full window starts from (the oldest day without a successful daily call), or <see langword="null"/>.</summary>
+	/// <summary>Gets the day the next full window starts from (the oldest day the run left to fetch again, docs/architecture/GARMIN.md §4), or <see langword="null"/>.</summary>
 	public DateOnly? ResumeFrom { get; init; }
 
 	/// <summary>Gets the number of failed calls and stores of the run (failures are not stored one by one).</summary>

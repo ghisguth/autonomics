@@ -31,8 +31,11 @@ internal sealed class SyncRunState
 
 	public DayRange DailyDays { get; } = new();
 
-	/// <summary>Gets the days with at least one successful daily call (fetched, stored or empty, or no data); <c>sync_runs.resume_from</c> is the oldest planned day not in it.</summary>
+	/// <summary>Gets the days with at least one successful daily call (fetched, stored or empty, or no data); a planned day not in it is fetched again (`SyncService.ResumeFrom`).</summary>
 	public HashSet<DateOnly> CoveredDays { get; } = [];
+
+	/// <summary>Gets the days where an endpoint the daily projection reads failed with a 5xx or a transport error (docs/architecture/GARMIN.md §4).</summary>
+	public HashSet<DateOnly> RetryDays { get; } = [];
 
 	public DayRange ActivityDays { get; } = new();
 
