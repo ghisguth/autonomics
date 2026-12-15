@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ApiError,
 	describeError,
+	fetchActivityDetail,
 	fetchGarminAuthStatus,
 	loginGarmin,
 	startSync,
@@ -65,6 +66,14 @@ describe("api client", () => {
 		await fetchStatus();
 
 		expect(fetchMock).toHaveBeenCalledWith("/autonomics/api/status", expect.anything());
+	});
+
+	it("keeps fetchActivityDetail on exactly /autonomics/api/activities/90000000011", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
+
+		await fetchActivityDetail(90000000011);
+
+		expect(fetchMock).toHaveBeenCalledWith("/autonomics/api/activities/90000000011", expect.anything());
 	});
 
 	it("asks for the newest sync runs with a limit", async () => {

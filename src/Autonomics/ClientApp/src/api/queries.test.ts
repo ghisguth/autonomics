@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyGoalQuery, bodyQuery, bodyResources, dayTagResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
+import { activityDetailQuery, activityResources, bodyGoalQuery, bodyQuery, bodyResources, dayTagResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
 
 describe("queries", () => {
 	it("keys the run comparisons by resource and range", () => {
@@ -30,9 +30,17 @@ describe("queries", () => {
 		expect(dayTagResources).toEqual(["day-tags", "throttle"]);
 	});
 
+	it("keys the activity detail under the activities resource", () => {
+		expect(queryKeys.activity(7)).toEqual(["activities", 7]);
+		expect(activityDetailQuery(7).queryKey).toEqual(["activities", 7]);
+		expect(activityDetailQuery(7).enabled).toBe(true);
+		expect(activityDetailQuery(null).enabled).toBe(false);
+		expect(activityResources).toEqual(["summary", "weekly", "runs", "strength", "activities"]);
+	});
+
 	it("polls the Garmin connection state every minute under the garmin-auth resource, which a sync refreshes", () => {
 		expect(garminAuthQuery().queryKey).toEqual(["garmin-auth"]);
 		expect(garminAuthQuery().refetchInterval).toBe(60_000);
-		expect(syncResources).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"]);
+		expect(syncResources).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities"]);
 	});
 });

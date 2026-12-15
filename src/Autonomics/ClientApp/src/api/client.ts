@@ -1,4 +1,5 @@
 import type {
+	ActivityDetailDto,
 	BodyGoalDto,
 	BodyLastDto,
 	BodyMeasurementDto,
@@ -243,6 +244,11 @@ export function fetchRunComparisons(from: string, to: string, signal?: AbortSign
 /** Fetches `GET /api/strength?from=&to=`: strength sessions per routine with the exercise matrix, outliers and deltas judged by the API. */
 export function fetchStrength(from: string, to: string, signal?: AbortSignal): Promise<StrengthResponse> {
 	return getJson<StrengthResponse>("strength", { from, to }, signal);
+}
+
+/** Fetches `GET /api/activities/{activityId}`: the stored stats, the matched rule, the zones against the profile in force and, for strength, the working sets. */
+export function fetchActivityDetail(activityId: number, signal?: AbortSignal): Promise<ActivityDetailDto> {
+	return getJson<ActivityDetailDto>(`activities/${activityId}`, undefined, signal);
 }
 
 /** Fetches `GET /api/wellness?from=&to=&metrics=`: one row per stored day with only the requested keys filled, plus the VO2 trend when `vo2Max` is requested. */

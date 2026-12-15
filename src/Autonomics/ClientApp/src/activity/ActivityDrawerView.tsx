@@ -1,0 +1,171 @@
+import { Trophy } from "lucide-react";
+import { Link } from "react-router";
+import type { ReactNode } from "react";
+import type { ActivityDetailDto } from "../api/types";
+import { WORKOUT_TYPES } from "../api/types";
+import { inlineLink } from "../components/linkStyles";
+import { Value } from "../components/Value";
+import { formatDecimal, formatGrouped, formatKm, formatWhole } from "../format/number";
+import { formatClock, formatPace } from "../format/time";
+import { workoutLabels } from "../runs/verdicts";
+
+const notRecorded = "Not recorded";
+const th = "px-3 py-2 text-right font-medium text-secondary";
+const td = "px-3 py-2 text-right tabular-nums";
+
+/** One stat row: the label, then the value (`Value` for the nulls); the two columns of the stat list. */
+function Row({ label, value }: { label: string; value: ReactNode }) {
+	return (
+		<>
+			<dt className="text-muted">{label}</dt>
+			<dd className="text-right tabular-nums">{value}</dd>
+		</>
+	);
+}
+
+/** The workout type as the API stored it: its label when the key is known, the raw string otherwise. */
+function workoutTypeLabel(workoutType: string): string {
+	const known = WORKOUT_TYPES.find((candidate) => candidate === workoutType);
+	return known === undefined ? workoutType : workoutLabels[known];
+}
+
+/** The stored stats of the activity: its kind's rows, then the rows both kinds share, then the workout type and the rule. */
+function StatList({ detail }: { detail: ActivityDetailDto }) {
+	const { activity } = detail;
+	return (
+		<dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+			{activity.kind === "run" ? (
+				<>
+					<Row label="Distance" value={<Value value={activity.distanceM === null ? null : activity.distanceM / 1000} format={(v) => formatKm(v, 2)} missing={notRecorded} />} />
+					<Row label="Duration" value={<Value value={activity.durationS} format={formatClock} missing={notRecorded} />} />
+					<Row label="Avg pace" value={<Value value={activity.avgPaceSPerKm} format={formatPace} missing={notRecorded} />} />
+					<Row label="Elevation" value={<Value value={activity.elevationGainM} format={(v) => `${formatWhole(v)} m`} missing={notRecorded} />} />
+				</>
+			) : (
+				<>
+					<Row label="Duration" value={<Value value={activity.durationS} format={formatClock} missing={notRecorded} />} />
+					<Row label="Sets" value={<Value value={activity.sets} format={formatWhole} missing={notRecorded} />} />
+					<Row label="Reps" value={<Value value={activity.reps} format={formatWhole} missing={notRecorded} />} />
+					<Row label="Tonnage" value={<Value value={activity.tonnageKg} format={(v) => `${formatGrouped(v)} kg`} missing={notRecorded} />} />
+				</>
+			)}
+			<Row label="Avg HR" value={<Value value={activity.avgHrBpm} format={(v) => `${formatDecimal(v)} bpm`} missing={notRecorded} />} />
+			<Row label="Max HR" value={<Value value={activity.maxHrBpm} format={(v) => `${formatDecimal(v)} bpm`} missing={notRecorded} />} />
+			<Row label="Aerobic TE" value={<Value value={activity.aerobicTe} format={formatDecimal} missing={notRecorded} />} />
+			<Row label="Anaerobic TE" value={<Value value={activity.anaerobicTe} format={formatDecimal} missing={notRecorded} />} />
+			<Row label="Load" value={<Value value={activity.trainingLoad} format={formatDecimal} missing={notRecorded} />} />
+			<Row label="HR source" value={`${activity.hrSource.charAt(0).toUpperCase()}${activity.hrSource.slice(1)}`} />
+			{activity.workoutType !== null && <Row label="Workout type" value={workoutTypeLabel(activity.workoutType)} />}
+			<Row label="Rule" value={detail.workoutRule ?? "No rule matched"} />
+		</dl>
+	);
+}
+
+/** The zone table against the profile in force, or the Settings hint when the session has no zone minutes. */
+function ZoneSection({ detail }: { detail: ActivityDetailDto }) {
+	if (detail.zones.length === 0) {
+		return (
+			<p className="text-muted text-xs">
+				Zone minutes need an HR zone profile for these dates. Add one in{" "}
+				<Link to="/settings" className={inlineLink}>
+					Settings
+				</Link>
+				, then reprocess the activities.
+			</p>
+		);
+	}
+
+	return (
+		<div className="flex flex-col gap-2">
+			<table aria-label="Zone minutes" className="w-full text-sm">
+				<thead>
+					<tr>
+						{["Zone", "bpm", "min", "%"].map((heading) => (
+							<th key={heading} scope="col" className={th}>
+								{heading}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{detail.zones.map((zone) => (
+						<tr key={zone.zone} className="border-hairline border-t">
+							<td className={td}>{zone.zone}</td>
+							<td className={td}>{zone.ceilingBpm === null ? `${zone.floorBpm}+` : `${zone.floorBpm}-${zone.ceilingBpm}`}</td>
+							<td className={td}>{formatDecimal(zone.minutes)}</td>
+							<td className={td}>
+								<Value value={zone.percent} format={(v) => `${formatDecimal(v)}%`} missing={notRecorded} />
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			{detail.zoneProfile !== null && <p className="text-muted text-xs">Profile from {detail.zoneProfile.validFrom}</p>}
+		</div>
+	);
+}
+
+/** Every working set of a strength session, one table per exercise, the top set marked; the two no-data lines when the FIT file holds no sets. */
+function StrengthSets({ detail }: { detail: ActivityDetailDto }) {
+	if (detail.strengthExercises === null) {
+		return <p className="text-muted text-sm">No per-set data: this session has no FIT file</p>;
+	}
+
+	if (detail.strengthExercises.length === 0) {
+		return <p className="text-muted text-sm">The FIT file holds no working sets.</p>;
+	}
+
+	return (
+		<div className="flex flex-col gap-3">
+			{detail.strengthExercises.map((entry) => (
+				<div key={entry.exercise} className="flex flex-col gap-1">
+					<h3 className="text-sm font-medium">{entry.exercise}</h3>
+					<table aria-label={`${entry.exercise} sets`} className="w-full text-sm">
+						<thead>
+							<tr>
+								{["Set", "kg", "Reps", "Time"].map((heading) => (
+									<th key={heading} scope="col" className={th}>
+										{heading}
+									</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{entry.sets.map((set) => (
+								<tr key={set.setNumber} className={`border-hairline border-t ${set.topSet ? "font-semibold" : ""}`}>
+									<td className={td}>
+										{set.topSet && (
+											<span className="text-muted inline-flex items-center gap-1 align-middle">
+												<Trophy aria-hidden="true" className="h-3.5 w-3.5" />
+												<span className="sr-only">Top set</span>
+											</span>
+										)}
+										{set.setNumber}
+									</td>
+									<td className={td}>{set.weightKg === null ? <span className="text-muted">BW</span> : formatDecimal(set.weightKg)}</td>
+									<td className={td}>
+										<Value value={set.reps} format={formatWhole} missing={notRecorded} />
+									</td>
+									<td className={td}>
+										<Value value={set.durationS} format={formatClock} missing={notRecorded} />
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** The drawer body: the stored stats, the matched rule, the zone table against the profile in force and, for strength, the working sets. */
+export function ActivityDrawerView({ detail }: { detail: ActivityDetailDto }) {
+	return (
+		<div className="flex flex-col gap-4">
+			<StatList detail={detail} />
+			<ZoneSection detail={detail} />
+			{detail.activity.kind === "strength" && <StrengthSets detail={detail} />}
+		</div>
+	);
+}

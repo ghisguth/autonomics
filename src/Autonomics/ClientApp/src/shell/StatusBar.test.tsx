@@ -502,7 +502,7 @@ describe("StatusBar refreshing", () => {
 		expect(invalidate).not.toHaveBeenCalled();
 		await client.refetchQueries({ queryKey: ["sync-runs"] });
 
-		await vi.waitFor(() => expect(invalidate.mock.calls.map((call) => (call[0]?.queryKey as string[])[0])).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"]));
+		await vi.waitFor(() => expect(invalidate.mock.calls.map((call) => (call[0]?.queryKey as string[])[0])).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities"]));
 	});
 
 	it("does not refresh anything on the first load", async () => {
@@ -527,7 +527,7 @@ describe("StatusBar refreshing", () => {
 		await client.refetchQueries({ queryKey: ["sync-runs"] });
 
 		expect(await screen.findByText(/Synced/)).toBeInTheDocument();
-		await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(8));
+		await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(9));
 	});
 
 	it("does not count a failed read as an empty list", async () => {

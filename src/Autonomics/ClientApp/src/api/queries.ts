@@ -1,5 +1,6 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import {
+	fetchActivityDetail,
 	fetchBody,
 	fetchBodyGoal,
 	fetchBodyLast,
@@ -33,6 +34,7 @@ export const queryKeys = {
 	weekly: (from: string, to: string) => ["weekly", from, to] as const,
 	runComparisons: (from: string, to: string) => ["runs", "comparisons", from, to] as const,
 	strength: (from: string, to: string) => ["strength", from, to] as const,
+	activity: (activityId: number) => ["activities", activityId] as const,
 	wellness: (from: string, to: string, family: string) => ["wellness", from, to, family] as const,
 	body: (from: string, to: string) => ["body", from, to] as const,
 	bodyLast: (kind: FitIndexKind) => ["body", "last", kind] as const,
@@ -43,13 +45,13 @@ export const queryKeys = {
 export const bodyResources = ["body", "weekly", "summary"] as const;
 
 /** Resources that read activity projections. */
-export const activityResources = ["summary", "weekly", "runs", "strength"] as const;
+export const activityResources = ["summary", "weekly", "runs", "strength", "activities"] as const;
 
 /** Resources that a day-tag write changes: the tags, and the throttle whose baseline can leave tagged days out. */
 export const dayTagResources = ["day-tags", "throttle"] as const;
 
 /** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
-export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"] as const;
+export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities"] as const;
 
 /** How often the Garmin connection state is re-read (ms). */
 export const GARMIN_AUTH_REFETCH_MS = 60_000;
@@ -80,6 +82,8 @@ export const weeklyQuery = (from: string, to: string) => queryOptions({ queryKey
 export const runComparisonsQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.runComparisons(from, to), queryFn: ({ signal }) => fetchRunComparisons(from, to, signal) });
 
 export const strengthQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.strength(from, to), queryFn: ({ signal }) => fetchStrength(from, to, signal) });
+
+export const activityDetailQuery = (activityId: number | null) => queryOptions({ queryKey: queryKeys.activity(activityId!), queryFn: ({ signal }) => fetchActivityDetail(activityId!, signal), enabled: activityId !== null });
 
 export const wellnessQuery = (from: string, to: string, family: string, metrics: readonly string[]) => queryOptions({ queryKey: queryKeys.wellness(from, to, family), queryFn: ({ signal }) => fetchWellness(from, to, metrics, signal) });
 
