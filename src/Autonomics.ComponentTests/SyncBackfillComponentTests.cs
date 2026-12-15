@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text.Json.Nodes;
+
 using Autonomics.Garmin.Connect;
 using Autonomics.Models;
 using Autonomics.Sync;
@@ -24,7 +27,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		await using var harness = await SyncHarness.CreateAsync(postgres);
 
 		// Act
-		var run = await RunBackfillAsync(harness, new DateOnly(2026, 1, 1));
+		var run = await RunBackfillAsync(harness, new DateOnly(2026, 11, 6));
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Succeeded);
@@ -39,23 +42,114 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
-	public async Task SecondBackfillShouldContinueBelowTheFirstUntilFromAsync()
+	public async Task BackfillShouldChainEveryChunkDownToTheFromAsync()
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
 
 		// Act
-		var first = await RunBackfillAsync(harness, new DateOnly(2026, 10, 20));
-		var second = await RunBackfillAsync(harness, new DateOnly(2026, 10, 20));
-		var third = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var run = await RunBackfillAsync(harness, new DateOnly(2026, 10, 20));
 
 		// Assert
-		first.Status.ShouldBe(SyncRunStatus.Succeeded);
-		second.Status.ShouldBe(SyncRunStatus.Succeeded);
-		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {second.Id}")).ShouldBe([new DateOnly(2026, 10, 20), new DateOnly(2026, 11, 5)]);
-		var refused = third.ShouldBeOfType<SyncBackfillRefused>();
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(2);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5)]);
+		windows[1].ShouldBe([new DateOnly(2026, 10, 20), new DateOnly(2026, 11, 5)]);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("daily ", StringComparison.Ordinal)).Count().ShouldBe(47 * GarminDailyEndpoints.All.Count);
+		var refused = (await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken)).ShouldBeOfType<SyncBackfillRefused>();
 		refused.Reason.ShouldBe("Nothing older to fetch: the history already reaches 2026-10-20.");
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(2);
+	}
+
+	// passes-at-base: guards the new chain against walking on past a run that stored nothing
+	[Fact]
+	public async Task BackfillShouldStopWhenARunStoredNothingAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (_, _) => new GarminNoData<string>();
+
+		// Act
+		var run = await RunBackfillAsync(harness, new DateOnly(2026, 1, 1));
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.DailyUpserts.ShouldBe(0);
+		run.ActivitiesAdded.ShouldBe(0);
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(1);
+		harness.Garmin.Session.Requests.Where(r => r.StartsWith("daily ", StringComparison.Ordinal)).Count().ShouldBe(30 * GarminDailyEndpoints.All.Count);
+	}
+
+	[Fact]
+	public async Task BackfillDuringAPauseShouldBe409WithTheNewestRunAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+
+		// The job plans the next chunk before the pause: its running row is the state the job waits in the pause, the pause timer created with it.
+		var planned = 0L;
+		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(6); waited += TimeSpan.FromMilliseconds(10))
+		{
+			planned = await harness.CountAsync("SELECT count(*) FROM sync_runs");
+			if (planned == 2)
+			{
+				break;
+			}
+
+			await Task.Delay(10, TestContext.Current.CancellationToken);
+		}
+
+		planned.ShouldBe(2);
+		var duringPause = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var already = duringPause.ShouldBeOfType<SyncAlreadyRunning>();
+		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		status.ShouldBe("succeeded");
+		already.Run.Id.ShouldBe(started.Run.Id);
+		already.Run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(2);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5)]);
+		windows[1].ShouldBe([new DateOnly(2026, 10, 20), new DateOnly(2026, 11, 5)]);
+	}
+
+	[Fact]
+	public async Task AManualSyncDuringAPauseShouldRunNormallyAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		status.ShouldBe("succeeded");
+
+		// Act: the gate is released across the pause, so the manual route starts and finishes a normal run during it.
+		using var client = harness.CreateClient();
+		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri("/autonomics/api/sync/garmin", UriKind.Relative), content, TestContext.Current.CancellationToken);
+		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsObject();
+		var manualId = json["id"]!.GetValue<long>();
+		var manual = await WaitForStatusAsync(harness, manualId);
+
+		// Assert
+		json["status"]!.GetValue<string>().ShouldBe("running");
+		json["trigger"]!.GetValue<string>().ShouldBe("manual");
+		manual.ShouldBe("succeeded");
+		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {manualId}")).ShouldBe([new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9)]);
+		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(3);
 	}
 
 	[Fact]
@@ -107,7 +201,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 
 		// Act
 		var first = await RunBackfillAsync(harness, new DateOnly(2026, 11, 6));
-		var second = await RunBackfillAsync(harness, new DateOnly(2026, 10, 1));
+		var second = await RunBackfillAsync(harness, new DateOnly(2026, 10, 7));
 
 		// Assert
 		first.Status.ShouldBe(SyncRunStatus.Partial);
@@ -128,7 +222,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var first = await RunBackfillAsync(harness, new DateOnly(2026, 1, 1));
 		var requestsAfterStop = harness.Garmin.Session.Requests;
 		harness.Garmin.Session.Page = _ => null;
-		var second = await RunBackfillAsync(harness, new DateOnly(2026, 1, 1));
+		var second = await RunBackfillAsync(harness, new DateOnly(2026, 11, 6));
 
 		// Assert
 		first.Status.ShouldBe(SyncRunStatus.Failed);
@@ -153,7 +247,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		harness.Time.Advance(TimeSpan.FromMinutes(31));
 		harness.Garmin.Session.Daily = (_, _) => null;
 		harness.Garmin.Session.Stopped = null;
-		var second = await RunBackfillAsync(harness, new DateOnly(2026, 1, 1));
+		var second = await RunBackfillAsync(harness, new DateOnly(2026, 11, 6));
 
 		// Assert
 		first.Status.ShouldBe(SyncRunStatus.Failed);
@@ -179,6 +273,23 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		refused.Reason.ShouldBe("A backfill reaches back at most 5 years, to 2021-12-09.");
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(0);
 		harness.Garmin.Session.Requests.ShouldBeEmpty();
+	}
+
+	// Polls the run's row until it is no longer running: the fake clock does not move, so a job in its pause waits for the test to advance it.
+	private static async Task<string> WaitForStatusAsync(SyncHarness harness, long runId)
+	{
+		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(6); waited += TimeSpan.FromMilliseconds(10))
+		{
+			var status = (string)(await harness.ReadAsync($"SELECT status FROM sync_runs WHERE id = {runId}"))[0];
+			if (status != "running")
+			{
+				return status;
+			}
+
+			await Task.Delay(10, TestContext.Current.CancellationToken);
+		}
+
+		return "running";
 	}
 
 	private static async Task<SyncRunDto> RunBackfillAsync(SyncHarness harness, DateOnly from)

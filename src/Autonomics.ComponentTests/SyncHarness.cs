@@ -55,7 +55,7 @@ internal sealed class SyncHarness : IAsyncDisposable
 	public ISyncService Sync => Services.GetRequiredService<ISyncService>();
 
 	/// <summary>Creates the harness; the main database holds the 2026-12-06 archive day (66 steps) unless <paramref name="seedArchiveDay"/> is false. With <paramref name="mock"/> the app runs in Development with <c>Sync:Source = mock</c>; <paramref name="timeZone"/> overrides <c>Calendar:TimeZone</c> when given.</summary>
-	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true, bool mock = false, string? timeZone = null)
+	public static async Task<SyncHarness> CreateAsync(PostgresFixture postgres, string requestDelay = "00:00:00", Action<IServiceCollection>? configure = null, bool seedArchiveDay = true, bool mock = false, string? timeZone = null, string backfillPause = "00:00:00")
 	{
 		ArgumentNullException.ThrowIfNull(postgres);
 		var connection = await postgres.CreateDatabaseAsync();
@@ -68,6 +68,7 @@ internal sealed class SyncHarness : IAsyncDisposable
 		var factory = inner.WithWebHostBuilder(builder =>
 		{
 			builder.UseSetting("Sync:RequestDelay", requestDelay);
+			builder.UseSetting("Sync:BackfillPause", backfillPause);
 			if (timeZone is not null)
 			{
 				builder.UseSetting("Calendar:TimeZone", timeZone);
@@ -116,6 +117,9 @@ internal sealed class SyncHarness : IAsyncDisposable
 
 		return new GarminActivityMeta(id, node.ToJsonString());
 	}
+
+	/// <summary>Creates an in-process client of the app under test, for a route that needs the real sync behind it.</summary>
+	public HttpClient CreateClient() => _factory.CreateClient();
 
 	/// <summary>Starts a run and waits for its completion.</summary>
 	/// <param name="trigger">What starts the run.</param>
