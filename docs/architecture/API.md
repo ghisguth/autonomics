@@ -15,9 +15,9 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
   never echoed), so a page on another origin cannot write. No `Origin` passes (curl, the Makefile, tests). `Origin`
   must equal the request host (default port omitted, case-insensitive) or be listed in `SameOrigin:AllowedOrigins`
   (empty by default; Development lists the Vite dev server `https://localhost:5273`); `Origin: null` is refused.
-- **JSON rule**: `POST /api/sync/garmin` and `POST /api/reprocess` also need `Content-Type: application/json`
-  (parameters such as `charset` allowed), else `415`, so no preflight-free simple request reaches them. A tab still
-  running an older SPA gets `415` on "Sync now" until it reloads.
+- **JSON rule**: `POST /api/sync/garmin` (and `/api/sync/garmin/backfill`) and `POST /api/reprocess` also need
+  `Content-Type: application/json` (parameters such as `charset` allowed), else `415`, so no preflight-free simple
+  request reaches them. A tab still running an older SPA gets `415` on "Sync now" until it reloads.
 - **Internal routes** (`/api/internal/**`) require the header `X-Autonomics-Token` equal to `ApiToken:Token`
   (`ApiTokenMiddleware`, ordinal comparison, `401` on mismatch). When the token is unset the middleware lets requests
   through in Development and **rejects them in Production**. Only the CronJobs call these routes. The Origin and JSON
@@ -40,6 +40,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 | POST | `/api/internal/sync/garmin` | exists | CronJob entry (`trigger = schedule`): starts the real sync in the background and answers at once. `202` with the `SyncRunDto` for every outcome: the new `running` run, the already `running` run (no new row), or the `skipped` run when auth is not `Connected` or the cool-down holds (the auth state stays in `sync_runs.auth_status`, not on the wire), so an expired login never fails a CronJob Job; `401` (empty body) for a missing or wrong internal token, or an unset one in Production; `503` without a database |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`: also `windowFrom`, `windowTo`, `resumeFrom`, `failures`, `failedEndpoints` (endpoint and failed count, from the run's counts), `failedSteps` (each failed step in run order, at most the first 200: `endpoint`, `day`, `kind`, `status`; empty for runs recorded before M2.26), and `coolDownUntil`, set when the run started a Garmin cool-down) |
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
+| POST | `/api/sync/garmin/backfill` | exists | History backfill (`trigger = backfill`, GARMIN.md section 4): body `SyncBackfillRequest` `{"from":"yyyy-MM-dd"}`; starts one run of at most 30 days below the oldest fetched day in the background. `202` with the `running` run; `202` with the `skipped` run when auth is not `Connected` or the cool-down holds; `409` with the running `SyncRunDto` when a run is in progress; `400` problem document when `from` is missing or malformed, more than 5 years back, or already reached (the title says which and names the day); `503` without a database |
 
 The Garmin connection is `GET /api/auth/garmin/status` (§4), the last sync is
 `GET /api/sync/runs`, and the next scheduled run is `nextScheduledSyncAt` in `GET /api/status`.

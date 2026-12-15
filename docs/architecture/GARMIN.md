@@ -241,10 +241,11 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
 - **Activities** run first. `GetActivitiesAsync(start, 100)` pages from 0 and stops after the first page that holds any
   known `activity_id`, or after a page shorter than 100; with no activity row at all it also stops at the first
-  activity that starts before the window's `From` (history comes from the archive). New = every id on the fetched pages
-  that is not stored, so a late upload that sorts below a known activity is found. New activities are stored **oldest
-  first**: the FIT zip goes to the blob database first, then the raw row carrying its hash (a reprocess in between would
-  throw on a missing blob); a blob that already exists is reused without a download; no file stores a null hash. The
+  activity that starts before the window's `From` (older history comes from the archive or a backfill). New = every id
+  on the fetched pages that is not stored, so a late upload that sorts below a known activity is found. New activities
+  are stored **oldest first**: the FIT zip goes to the blob database first, then the raw row carrying its hash (a
+  reprocess in between would throw on a missing blob); a blob that already exists is reused without a download; no file
+  stores a null hash. The
   **first failure** (download, unparseable `startTimeLocal`, store) halts the activity phase, so a newer activity never
   sits above a gap; a permanent failure keeps every run `partial` and names the id. A known id whose summary differs
   (compared as `jsonb`) gets its `meta` and `start_time_local` replaced and counts as `updated`; its FIT is never
@@ -287,6 +288,24 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their exact names;
   any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. The auth path does not
   tell an outage from a block: a refresh answered with an HTML `503` still reads `Blocked at refresh`.
+- **Backfill** (`POST /api/sync/garmin/backfill` with `{"from":"yyyy-MM-dd"}`, or `make garmin-backfill FROM=…`):
+  one run with `trigger = backfill` that fetches history older than any window. Its window is at most 30 days
+  (`BackfillWindow.ChunkDays`), newest day first, ending the day before the **frontier** and never before `from`.
+  The frontier is the oldest `garmin_daily_raw.date` or the oldest `window_from` of a backfill run of the configured
+  source that ended `succeeded` or `partial`, whichever is older (with neither, today-59); when the newest finished
+  backfill run ended `failed`, its window is planned again, since a stop can leave its last day half fetched. `from`
+  may be at most 5 years before today; an older `from` ("A backfill reaches back at most 5 years, to <day>.") or a
+  frontier at or before `from` ("Nothing older to fetch: the history already reaches <day>.") answers `400` and
+  records nothing. Call it again after the run has finished for the next 30 days. It shares the sync's gate (a
+  scheduled tick during a backfill run answers `already-running`, a backfill during a run `409`), cool-down (a
+  backfill stopped by a rate limit, a block or an `Outage` pauses every trigger, and the other way round), session
+  check, `Sync:RequestDelay` and outage stop. Activities: pages from 0 until the first activity that starts before
+  the window or a short page; only unknown activities inside the window are stored, oldest first (newer and known ones
+  are the sync's); a failed download is recorded and the next activity follows, a failed page stops the run
+  (`failed`). Then the daily payloads of the window as in a sync; no profiles. A backfill run never moves the sync's
+  cursor (the last success skips it) and records no `resume_from`. Cost: 21 requests a day (20 daily keys and the
+  weight `dateRange` of `stats_and_body`), one per new activity, one opening call and one per page: about 665 for a
+  30-day chunk with one activity a day, about 11 minutes.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
