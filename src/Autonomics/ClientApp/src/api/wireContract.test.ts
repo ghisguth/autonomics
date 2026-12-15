@@ -20,9 +20,13 @@ import {
 	WEIGHT_BAND_POSITIONS,
 	WORKOUT_TYPES,
 	type ActivitiesResponse,
+	type ActivityDetailDto,
 	type ActivityDto,
 	type ActivityExerciseDto,
 	type ActivityKind,
+	type ActivityStrengthExerciseDto,
+	type ActivityStrengthSetDto,
+	type ActivityZoneDto,
 	type DayTag,
 	type DayTagsDto,
 	type DayTagsRequest,
@@ -201,11 +205,21 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																																				? "SyncFailedEndpointDto"
 																																																				: [T] extends [DayTagsDto]
 																																																					? "DayTagsDto"
-																																																					: [T] extends [
-																																																								DayTagsRequest,
+																																						: [T] extends [
+																																																						DayTagsRequest,
 																																																						  ]
 																																																						? "DayTagsRequest"
-																																																						: never;
+																																																						: [T] extends [HrZoneProfileDto]
+																																																							? "HrZoneProfileDto"
+																																																							: [T] extends [ActivityDetailDto]
+																																																								? "ActivityDetailDto"
+																																																								: [T] extends [ActivityZoneDto]
+																																																									? "ActivityZoneDto"
+																																																									: [T] extends [ActivityStrengthExerciseDto]
+																																																										? "ActivityStrengthExerciseDto"
+																																																										: [T] extends [ActivityStrengthSetDto]
+																																																											? "ActivityStrengthSetDto"
+																																																											: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -673,6 +687,35 @@ const activitiesResponse: Descriptor<ActivitiesResponse> = {
 	activities: "ActivityDto[]",
 };
 
+const activityDetailDto: Descriptor<ActivityDetailDto> = {
+	activity: "ActivityDto",
+	workoutRule: "string | null",
+	zoneProfile: "HrZoneProfileDto | null",
+	zones: "ActivityZoneDto[]",
+	strengthExercises: "ActivityStrengthExerciseDto[] | null",
+};
+
+const activityZoneDto: Descriptor<ActivityZoneDto> = {
+	zone: "number",
+	floorBpm: "number",
+	ceilingBpm: "number | null",
+	minutes: "number",
+	percent: "number | null",
+};
+
+const activityStrengthExerciseDto: Descriptor<ActivityStrengthExerciseDto> = {
+	exercise: "string",
+	sets: "ActivityStrengthSetDto[]",
+};
+
+const activityStrengthSetDto: Descriptor<ActivityStrengthSetDto> = {
+	setNumber: "number",
+	reps: "number | null",
+	weightKg: "number | null",
+	durationS: "number | null",
+	topSet: "boolean",
+};
+
 const bodyGoalDto: Descriptor<BodyGoalDto> = {
 	date: "string",
 	lastReadingDate: "string | null",
@@ -856,8 +899,12 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	StrengthCellDto: strengthCellDto,
 	StrengthExerciseDto: strengthExerciseDto,
 	ActivitiesResponse: activitiesResponse,
+	ActivityDetailDto: activityDetailDto,
 	ActivityDto: activityDto,
 	ActivityExerciseDto: activityExerciseDto,
+	ActivityStrengthExerciseDto: activityStrengthExerciseDto,
+	ActivityStrengthSetDto: activityStrengthSetDto,
+	ActivityZoneDto: activityZoneDto,
 	StrengthResponse: strengthResponse,
 	StrengthRoutineDto: strengthRoutineDto,
 	StrengthSessionDto: strengthSessionDto,

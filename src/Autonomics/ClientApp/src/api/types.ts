@@ -503,6 +503,35 @@ export interface ActivitiesResponse {
 	activities: ActivityDto[];
 }
 
+export interface ActivityDetailDto {
+	activity: ActivityDto;
+	workoutRule: string | null;
+	zoneProfile: HrZoneProfileDto | null;
+	zones: ActivityZoneDto[];
+	strengthExercises: ActivityStrengthExerciseDto[] | null;
+}
+
+export interface ActivityZoneDto {
+	zone: number;
+	floorBpm: number;
+	ceilingBpm: number | null;
+	minutes: number;
+	percent: number | null;
+}
+
+export interface ActivityStrengthExerciseDto {
+	exercise: string;
+	sets: ActivityStrengthSetDto[];
+}
+
+export interface ActivityStrengthSetDto {
+	setNumber: number;
+	reps: number | null;
+	weightKg: number | null;
+	durationS: number | null;
+	topSet: boolean;
+}
+
 export interface DayTagsDto {
 	date: string;
 	tags: DayTag[];

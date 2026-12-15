@@ -25,6 +25,13 @@
       "to": "string",
       "activities": "ActivityDto[]"
     },
+    "ActivityDetailDto": {
+      "activity": "ActivityDto",
+      "workoutRule": "string | null",
+      "zoneProfile": "HrZoneProfileDto | null",
+      "zones": "ActivityZoneDto[]",
+      "strengthExercises": "ActivityStrengthExerciseDto[] | null"
+    },
     "ActivityDto": {
       "activityId": "number",
       "date": "string",
@@ -64,6 +71,24 @@
       "sets": "number | null",
       "reps": "number | null",
       "maxWeightKg": "number | null"
+    },
+    "ActivityStrengthExerciseDto": {
+      "exercise": "string",
+      "sets": "ActivityStrengthSetDto[]"
+    },
+    "ActivityStrengthSetDto": {
+      "setNumber": "number",
+      "reps": "number | null",
+      "weightKg": "number | null",
+      "durationS": "number | null",
+      "topSet": "boolean"
+    },
+    "ActivityZoneDto": {
+      "zone": "number",
+      "floorBpm": "number",
+      "ceilingBpm": "number | null",
+      "minutes": "number",
+      "percent": "number | null"
     },
     "BodyGoalDto": {
       "date": "string",
