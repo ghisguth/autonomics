@@ -5818,7 +5818,7 @@ tasks:
     wording'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Found by the M4.4 brief writer 2026-12-14: SettingsValidator.cs:34-36 checks only min <= max; DATA-MODEL.md:171
     says targets is null until set, but the column is jsonb NOT NULL seeded ''{}'' (only its keys are null).'
@@ -5826,6 +5826,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T02:35-08:00
   brief: docs/features/briefs/M4.45.md
+  doneAt: 2026-12-15T02:52-08:00
+  report: docs/features/reports/M4.45.md
+  commits: [6d6d8ef5, a115eb00]
+  falsifierGoSha: a115eb00
 - id: M4.46
   milestone: M4
   title: Manual workout-type overrides applied in the activity projection (the F-401 remainder)
