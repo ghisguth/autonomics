@@ -23,6 +23,15 @@ export type GarminConnectionStatus = (typeof GARMIN_CONNECTION_STATUSES)[number]
 export const HR_ZONE_METHODS = ["percentMax", "hrr", "garmin"] as const;
 export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 
+export const HYPOTHESIS_FIT_FAILURES = ["none", "insufficientData", "constantPredictor"] as const;
+export type HypothesisFitFailure = (typeof HYPOTHESIS_FIT_FAILURES)[number];
+
+export const HYPOTHESIS_SERIES = ["vo2MaxChange", "leanRatioChange", "sleepScore", "hrvLastNight", "loadAerobicHigh", "loadAnaerobic", "acwr", "restingHrChange", "hrvChange", "totalLoad", "weightLossWeek", "stressAvg", "steps"] as const;
+export type HypothesisSeries = (typeof HYPOTHESIS_SERIES)[number];
+
+export const HYPOTHESIS_VERDICTS = ["holds", "suggestive", "weak", "noEffect", "insufficientData"] as const;
+export type HypothesisVerdict = (typeof HYPOTHESIS_VERDICTS)[number];
+
 export const LEAN_MASS_STATUSES = ["unknown", "ok", "nearFloor", "losingLean", "belowFloor"] as const;
 export type LeanMassStatus = (typeof LEAN_MASS_STATUSES)[number];
 
@@ -700,4 +709,50 @@ export interface BodyMeasurementDto {
 	calfRightCm: number | null;
 	waistHipRatio: number | null;
 	weightTrendKg: number | null;
+}
+
+export interface HypothesesResponse {
+	weeks: number;
+	firstWeek: string | null;
+	lastWeek: string | null;
+	familySize: number;
+	tests: HypothesisDto[];
+	aerobicHighLagScan: HypothesisLagDto[];
+}
+
+export interface HypothesisDto {
+	key: string;
+	predictor: HypothesisSeries;
+	outcome: HypothesisSeries;
+	lagWeeks: number;
+	n: number;
+	effectiveN: number;
+	windowStart: string | null;
+	windowEnd: string | null;
+	pearsonR: number | null;
+	coefficient: number | null;
+	standardError: number | null;
+	tStatistic: number | null;
+	pRaw: number | null;
+	rSquared: number | null;
+	failure: HypothesisFitFailure;
+	pAdjusted: number | null;
+	verdict: HypothesisVerdict;
+	signAsExpected: boolean | null;
+}
+
+export interface HypothesisLagDto {
+	lagWeeks: number;
+	n: number;
+	effectiveN: number;
+	windowStart: string | null;
+	windowEnd: string | null;
+	pearsonR: number | null;
+	coefficient: number | null;
+	standardError: number | null;
+	tStatistic: number | null;
+	pRaw: number | null;
+	rSquared: number | null;
+	failure: HypothesisFitFailure;
+	isBest: boolean;
 }
