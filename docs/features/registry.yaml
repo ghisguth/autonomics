@@ -1159,10 +1159,12 @@ tasks:
   title: 'Hypothesis engine: C# port of analyze_hypotheses.py'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: F-403.
   batch: B013
+  startedAt: 2026-12-14T22:07-08:00
+  brief: docs/features/briefs/M4.3.md
 - id: M4.4
   milestone: M4
   title: Goal and cut tracker
