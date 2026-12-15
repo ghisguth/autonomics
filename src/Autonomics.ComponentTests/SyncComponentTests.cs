@@ -104,9 +104,59 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		first.Status.ShouldBe(SyncRunStatus.Succeeded);
 		second.Status.ShouldBe(SyncRunStatus.Succeeded);
 		var requests = harness.Garmin.Session.Requests.Skip(before).ToList();
-		requests.Where(r => r.StartsWith("daily ", StringComparison.Ordinal)).Select(r => r[^10..]).Distinct().ShouldBe(["2026-12-09", "2026-12-08"]);
-		requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(2 * GarminDailyEndpoints.All.Count);
+		requests.Where(r => r.StartsWith("daily ", StringComparison.Ordinal)).Select(r => r[^10..]).Distinct().ShouldBe(["2026-12-10", "2026-12-09", "2026-12-08"]);
+		requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(1 + (2 * GarminDailyEndpoints.All.Count));
 		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {second.Id}")).ShouldBe([new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9)]);
+	}
+
+	[Fact]
+	public async Task ProbeShouldNotFetchWhileAtHomeAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		harness.Garmin.Session.Requests.Where(r => r.EndsWith(" 2026-12-10", StringComparison.Ordinal)).ShouldBe(["daily sleep 2026-12-10"]);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_daily_raw WHERE date = '2026-12-10'")).ShouldBe(0);
+	}
+
+	[Fact]
+	public async Task ProbeShouldFetchTheDayTheWatchWokeOnAsync()
+	{
+		// Arrange: 21 hours on is 2026-12-10T07:00Z, still 2026-12-09 in Los Angeles, so the window ends on the 9th and the probe day is the 10th.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Time.Advance(TimeSpan.FromHours(21));
+		var probeDay = new DateOnly(2026, 12, 10);
+		var sample = JsonNode.Parse(GarminSamples.Text("metrics", "sleep", "2026-12-06.json"))!.AsObject();
+		var dto = sample["dailySleepDTO"]!.AsObject();
+		dto["sleepEndTimestampLocal"] = new DateTimeOffset(2026, 12, 10, 7, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+		dto["sleepEndTimestampGMT"] = new DateTimeOffset(2026, 12, 10, 6, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+		var wake = sample.ToJsonString();
+		harness.Garmin.Session.Daily = (key, day) => key == "sleep" && day == probeDay ? new GarminFetched<string>(wake) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		run.DailyUpserts.ShouldBe(8 * GarminDailyEndpoints.All.Count);
+		var probeDayRequests = harness.Garmin.Session.Requests.Where(r => r.EndsWith(" 2026-12-10", StringComparison.Ordinal)).ToList();
+		probeDayRequests.Count.ShouldBe(21);
+		probeDayRequests[0].ShouldBe("daily sleep 2026-12-10");
+		probeDayRequests.Skip(1).ShouldBe([.. GarminDailyEndpoints.All.Select(e => $"daily {e} 2026-12-10")]);
+		(await harness.CountAsync("SELECT count(*) FROM garmin_daily_raw WHERE date = '2026-12-10'")).ShouldBe(20);
+		(await harness.CountAsync("SELECT count(*) FROM daily_wellness WHERE date = '2026-12-10'")).ShouldBe(1);
+		(await harness.ReadAsync($"SELECT window_from, window_to FROM sync_runs WHERE id = {run.Id}")).ShouldBe([new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9)]);
+
+		// The next run's window ends on the stored watch day.
+		harness.Time.Advance(TimeSpan.FromDays(1));
+		var second = await harness.RunAsync();
+		second.Status.ShouldBe(SyncRunStatus.Succeeded);
+		(await harness.ReadAsync($"SELECT window_to FROM sync_runs WHERE id = {second.Id}")).ShouldBe([new DateOnly(2026, 12, 10)]);
 	}
 
 	[Fact]
@@ -457,10 +507,10 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Failed);
-		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[4]} 2026-12-09");
+		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[3]} 2026-12-09");
 		var requests = harness.Garmin.Session.Requests;
 		requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(5);
-		requests[^1].ShouldBe($"daily {GarminDailyEndpoints.All[4]} 2026-12-09");
+		requests[^1].ShouldBe($"daily {GarminDailyEndpoints.All[3]} 2026-12-09");
 		requests.ShouldNotContain(r => r.StartsWith("profile ", StringComparison.Ordinal));
 		(await harness.ReadAsync($"SELECT failures FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe(5);
 	}
@@ -505,8 +555,8 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"9 failures; first: ServerError at {GarminDailyEndpoints.All[0]} 2026-12-09");
-		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(7 * GarminDailyEndpoints.All.Count);
+		run.Error.ShouldBe($"9 failures; first: ServerError at sleep 2026-12-10");
+		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(1 + (7 * GarminDailyEndpoints.All.Count));
 	}
 
 	[Fact]
@@ -527,7 +577,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"8 failures; first: Transport at {GarminDailyEndpoints.All[0]} 2026-12-09");
+		run.Error.ShouldBe($"8 failures; first: Transport at sleep 2026-12-10");
 	}
 
 	[Fact]
@@ -552,7 +602,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"8 failures; first: ServerError at {GarminDailyEndpoints.All[0]} 2026-12-09");
+		run.Error.ShouldBe($"8 failures; first: ServerError at sleep 2026-12-10");
 	}
 
 	[Theory]
@@ -589,7 +639,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		var run = await harness.RunAsync();
 
 		// Assert
-		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[1]} 2026-12-09");
+		run.Error.ShouldBe($"ServerError at {GarminDailyEndpoints.All[0]} 2026-12-09");
 		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(2);
 	}
 
@@ -751,7 +801,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		var run = await harness.RunAsync();
 
 		// Assert
-		(await harness.ReadAsync($"SELECT failures, jsonb_array_length(failed_steps), failed_steps->0->>'endpoint', failed_steps->0->>'day', failed_steps->199->>'endpoint', failed_steps->199->>'day' FROM sync_runs WHERE id = {run.Id}")).ShouldBe([400, 200, "summary", "2026-12-09", "fitnessage", "2026-11-30"]);
+		(await harness.ReadAsync($"SELECT failures, jsonb_array_length(failed_steps), failed_steps->0->>'endpoint', failed_steps->0->>'day', failed_steps->199->>'endpoint', failed_steps->199->>'day' FROM sync_runs WHERE id = {run.Id}")).ShouldBe([401, 200, "sleep", "2026-12-10", "rhr_day", "2026-11-30"]);
 		run.FailedSteps.Count.ShouldBe(200);
 	}
 

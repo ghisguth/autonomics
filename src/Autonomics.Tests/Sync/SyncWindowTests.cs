@@ -20,7 +20,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, null, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -30,7 +30,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, null, new DateOnly(2026, 12, 6));
 
 		// Assert
-		window.ShouldBe(new SyncWindow(new DateOnly(2026, 12, 3), Today, Full: true));
+		window.ShouldBe(new SyncWindow(new DateOnly(2026, 12, 3), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -59,7 +59,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-10), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-10), Today, Full: true, Probe: Today.AddDays(1)));
 		(window.To.DayNumber - window.From.DayNumber + 1).ShouldBe(11);
 	}
 
@@ -73,7 +73,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -86,7 +86,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, Today);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-1), Today, Full: false));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-1), Today, Full: false, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -113,7 +113,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-20), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-20), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -126,7 +126,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -139,7 +139,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-59), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -152,7 +152,7 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-6), Today, Full: true, Probe: Today.AddDays(1)));
 	}
 
 	[Fact]
@@ -165,7 +165,41 @@ public sealed class SyncWindowTests
 		var window = SyncWindow.Plan(Today, LosAngeles, success, null);
 
 		// Assert
-		window.ShouldBe(new SyncWindow(Today.AddDays(-1), Today, Full: false));
+		window.ShouldBe(new SyncWindow(Today.AddDays(-1), Today, Full: false, Probe: Today.AddDays(1)));
+	}
+
+	[Fact]
+	public void PlanShouldEndOnTheWatchDayWhenTheRawTableHoldsIt()
+	{
+		// Arrange / Act
+		var window = SyncWindow.Plan(Today, LosAngeles, null, Today.AddDays(1));
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today.AddDays(-5), Today.AddDays(1), Full: true));
+	}
+
+	[Fact]
+	public void PlanShouldProbeTheDayAfterWhenTheWindowEndsToday()
+	{
+		// Arrange / Act
+		var window = SyncWindow.Plan(Today, LosAngeles, null, Today);
+
+		// Assert
+		window.To.ShouldBe(Today);
+		window.Probe.ShouldBe(Today.AddDays(1));
+	}
+
+	[Fact]
+	public void PlanShouldBeShortFromTheWatchDay()
+	{
+		// Arrange
+		var success = SuccessOn(Today, Today);
+
+		// Act
+		var window = SyncWindow.Plan(Today, LosAngeles, success, Today.AddDays(1));
+
+		// Assert
+		window.ShouldBe(new SyncWindow(Today, Today.AddDays(1), Full: false));
 	}
 
 	[Fact]
@@ -188,7 +222,7 @@ public sealed class SyncWindowTests
 		var losAngeles = SyncWindow.Plan(today, LosAngeles, success, null);
 
 		// Assert
-		berlin.ShouldBe(new SyncWindow(today.AddDays(-1), today, Full: false));
+		berlin.ShouldBe(new SyncWindow(today.AddDays(-1), today, Full: false, Probe: today.AddDays(1)));
 		losAngeles.Full.ShouldBeTrue();
 	}
 

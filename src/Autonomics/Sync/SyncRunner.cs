@@ -349,63 +349,103 @@ internal sealed class SyncRunner
 
 	private async Task RunDailyAsync(CancellationToken cancellationToken)
 	{
+		// The probe asks tomorrow's sleep before the window loop: when the watch already woke on that day (an eastward trip), the run fetches it first
+		// so the day is stored and projected without waiting for a home-zone day to pass. The probe answer itself is never stored and never counted.
+		if (_window.Probe is { } probe)
+		{
+			await PaceAsync(cancellationToken).ConfigureAwait(false);
+			switch (await _session.GetDailyAsync("sleep", probe, cancellationToken).ConfigureAwait(false))
+			{
+				case GarminFetched<string> fetched:
+					Responded();
+					if (SleepProbe.WokeOn(probe, fetched.Value, _time.GetUtcNow()))
+					{
+						await RunDayAsync(probe, cancellationToken).ConfigureAwait(false);
+					}
+
+					break;
+				case GarminNoData<string>:
+					Responded();
+					break;
+				case GarminFetchFailed<string> failed:
+					FailCall(failed.Failure, "sleep", probe, failed.Step);
+					break;
+				default:
+					throw new InvalidOperationException("Unknown probe result.");
+			}
+
+			if (_state.Stop is not null)
+			{
+				return;
+			}
+		}
+
 		for (var day = _window.To; day >= _window.From; day = day.AddDays(-1))
 		{
-			foreach (var key in GarminDailyEndpoints.All)
+			await RunDayAsync(day, cancellationToken).ConfigureAwait(false);
+			if (_state.Stop is not null)
 			{
-				await PaceAsync(cancellationToken).ConfigureAwait(false);
-				var counts = _state.Daily(key);
-				switch (await _session.GetDailyAsync(key, day, cancellationToken).ConfigureAwait(false))
-				{
-					case GarminFetched<string> fetched:
-						Responded();
-						switch (Classify(fetched.Value))
-						{
-							case PayloadShape.Empty:
-								counts.Empty++;
-								_state.CoveredDays.Add(day);
-								break;
-							case PayloadShape.Content:
-								_state.CoveredDays.Add(day);
-								if (await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false))
-								{
-									counts.Stored++;
-									_state.DailyDays.Add(day);
-								}
+				return;
+			}
+		}
+	}
 
-								break;
-							case PayloadShape.Invalid:
-								counts.Failed++;
-								Fail("Unparseable", key, day);
-								break;
-							default:
-								throw new InvalidOperationException("Unknown payload shape.");
-						}
+	private async Task RunDayAsync(DateOnly day, CancellationToken cancellationToken)
+	{
+		foreach (var key in GarminDailyEndpoints.All)
+		{
+			await PaceAsync(cancellationToken).ConfigureAwait(false);
+			var counts = _state.Daily(key);
+			switch (await _session.GetDailyAsync(key, day, cancellationToken).ConfigureAwait(false))
+			{
+				case GarminFetched<string> fetched:
+					Responded();
+					switch (Classify(fetched.Value))
+					{
+						case PayloadShape.Empty:
+							counts.Empty++;
+							_state.CoveredDays.Add(day);
+							break;
+						case PayloadShape.Content:
+							_state.CoveredDays.Add(day);
+							if (await _raw.UpsertDailyAsync(day, key, fetched.Value, cancellationToken).ConfigureAwait(false))
+							{
+								counts.Stored++;
+								_state.DailyDays.Add(day);
+							}
 
-						break;
-					case GarminNoData<string>:
-						Responded();
-						counts.NoData++;
-						_state.CoveredDays.Add(day);
-						break;
-					case GarminFetchFailed<string> failed:
-						counts.Failed++;
-						var transient = failed.Failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport;
-						if (transient && DailyWellnessProjector.Endpoints.Contains(key))
-						{
-							_state.RetryDays.Add(day);
-						}
+							break;
+						case PayloadShape.Invalid:
+							counts.Failed++;
+							Fail("Unparseable", key, day);
+							break;
+						default:
+							throw new InvalidOperationException("Unknown payload shape.");
+					}
 
-						FailCall(failed.Failure, key, day, failed.Step);
-						if (_state.Stop is not null)
-						{
-							return;
-						}
+					break;
+				case GarminNoData<string>:
+					Responded();
+					counts.NoData++;
+					_state.CoveredDays.Add(day);
+					break;
+				case GarminFetchFailed<string> failed:
+					counts.Failed++;
+					var transient = failed.Failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport;
+					if (transient && DailyWellnessProjector.Endpoints.Contains(key))
+					{
+						_state.RetryDays.Add(day);
+					}
 
-						break;
-					default:
-						throw new InvalidOperationException("Unknown daily result.");
-				}
+					FailCall(failed.Failure, key, day, failed.Step);
+					if (_state.Stop is not null)
+					{
+						return;
+					}
+
+					break;
+				default:
+					throw new InvalidOperationException("Unknown daily result.");
 			}
 		}
 	}
