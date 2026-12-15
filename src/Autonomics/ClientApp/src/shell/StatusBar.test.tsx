@@ -191,9 +191,36 @@ describe("StatusBarView sync details", () => {
 		expect(within(sheet).getByText("3 calls failed. The first: The connection to Garmin failed or timed out at respiration for 2026-12-08.")).toBeInTheDocument();
 		expect(within(sheet).getByText("3 failures; first: Transport at respiration 2026-12-08")).toHaveClass("font-mono");
 		expect(within(sheet).getByText("respiration: 1 failed")).toBeInTheDocument();
+		expect(within(sheet).queryByText("Failed steps")).not.toBeInTheDocument();
 		expect(within(sheet).getByText("activities: 2 failed")).toBeInTheDocument();
 		expect(within(sheet).getByText("Next run resumes from Mon, Dec 7")).toBeInTheDocument();
 		expect(within(sheet).queryByText(/paused until/)).not.toBeInTheDocument();
+	});
+
+	it("lists the stored failed steps instead of the failed endpoints, and how many more were not stored", async () => {
+		show(
+			run({
+				status: "partial",
+				error: "5 failures; first: ServerError at hrv 2026-12-08",
+				failures: 5,
+				failedEndpoints: [{ section: "daily", name: "hrv", failed: 2 }],
+				failedSteps: [
+					{ endpoint: "hrv", day: "2026-12-08", kind: "ServerError", status: 503 },
+					{ endpoint: "hrv", day: "2026-12-07", kind: "ServerError", status: 503 },
+					{ endpoint: "sleep", day: "2026-12-07", kind: "Transport", status: null },
+				],
+			}),
+		);
+
+		await userEvent.click(screen.getByRole("button", { name: /Sync partly done/ }));
+
+		const sheet = screen.getByRole("dialog", { name: "Last sync" });
+		expect(within(sheet).getByText("Failed steps")).toBeInTheDocument();
+		expect(within(sheet).getByText("hrv: server error (HTTP 503) · Mon, Dec 7 – Tue, Dec 8")).toBeInTheDocument();
+		expect(within(sheet).getByText("sleep: connection failed or timed out · Mon, Dec 7")).toBeInTheDocument();
+		expect(within(sheet).getByText("and 2 more not stored")).toHaveClass("text-muted");
+		expect(within(sheet).queryByText("Failed endpoints")).not.toBeInTheDocument();
+		expect(within(sheet).queryByText("hrv: 2 failed")).not.toBeInTheDocument();
 	});
 
 	it("opens a failed run with the pause that is still running, and says when it is over", async () => {

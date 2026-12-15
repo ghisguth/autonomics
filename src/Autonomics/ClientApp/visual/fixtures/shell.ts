@@ -58,7 +58,11 @@ export const syncRunsFailed: SyncRunDto[] = [
 			{ section: "daily", name: "stats_and_body", failed: 1 },
 			{ section: "activities", name: "activities", failed: 1 },
 		],
-		failedSteps: [],
+		failedSteps: [
+			{ endpoint: "activities page 0", day: null, kind: "ServerError", status: 503 },
+			{ endpoint: "respiration", day: "2026-11-18", kind: "Transport", status: null },
+			{ endpoint: "stats_and_body", day: "2026-11-18", kind: "Blocked", status: 403 },
+		],
 		coolDownUntil: minutesBeforeNow(-19),
 	},
 ];

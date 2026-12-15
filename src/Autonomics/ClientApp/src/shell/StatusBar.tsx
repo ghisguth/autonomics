@@ -6,7 +6,7 @@ import { STATUS_REFETCH_MS, statusQuery, syncRunsQuery, syncResources } from "..
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
 import { useTimeZone } from "../dateRange/timeZone";
 import { formatAge, formatDurationCompact, formatInstant, formatLocalDay, formatShortAge } from "../format/time";
-import { describeSyncError } from "./syncError";
+import { describeFailedSteps, describeSyncError } from "./syncError";
 import { shouldInvalidateSyncResources, syncRunsRefetchInterval } from "./syncPolling";
 
 interface StatusLook {
@@ -122,7 +122,17 @@ function SyncDetails({ run, now, timeZone, nextScheduledSyncAt, skippedAttempt }
 				</Row>
 			)}
 			{!running && sentence && !run.error && <Row label="Note">{sentence}</Row>}
-			{!running && run.failedEndpoints.length > 0 && (
+			{!running && run.failedSteps.length > 0 && (
+				<Row label="Failed steps">
+					<ul>
+						{describeFailedSteps(run.failedSteps).map((line) => (
+							<li key={line}>{line}</li>
+						))}
+						{run.failures > run.failedSteps.length && <li className="text-muted">{`and ${run.failures - run.failedSteps.length} more not stored`}</li>}
+					</ul>
+				</Row>
+			)}
+			{!running && run.failedSteps.length === 0 && run.failedEndpoints.length > 0 && (
 				<Row label="Failed endpoints">
 					<ul>
 						{run.failedEndpoints.map((e) => (

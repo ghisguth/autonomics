@@ -217,9 +217,10 @@ describe("scenarios", () => {
 	});
 
 	it("sync-failed answers a blocked run with failed endpoints and a running pause, normal a clean one", () => {
-		const [failed] = ask("sync/runs?limit=1", "sync-failed").body as { status: string; failedEndpoints: unknown[]; coolDownUntil: string }[];
+		const [failed] = ask("sync/runs?limit=1", "sync-failed").body as { status: string; failedEndpoints: unknown[]; failedSteps: unknown[]; coolDownUntil: string }[];
 		expect(failed.status).toBe("failed");
 		expect(failed.failedEndpoints).toHaveLength(3);
+		expect(failed.failedSteps).toHaveLength(3);
 		expect(new Date(failed.coolDownUntil).getTime()).toBeGreaterThan(frozenDate.getTime());
 		expect((ask("sync/runs?limit=1").body as { status: string }[])[0].status).toBe("succeeded");
 		expect(ask("sync/runs?limit=5", "sync-failed").body).toEqual(ask("sync/runs?limit=1", "sync-failed").body);

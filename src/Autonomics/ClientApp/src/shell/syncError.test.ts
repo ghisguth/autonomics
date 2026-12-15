@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SyncRunStatus } from "../api/types";
-import { describeSyncError } from "./syncError";
+import type { SyncFailedStepDto, SyncRunStatus } from "../api/types";
+import { describeFailedSteps, describeSyncError } from "./syncError";
 
 const cases: [string, SyncRunStatus, string | null, string | null][] = [
 	["abandoned", "failed", "Abandoned", "The run was interrupted before it could record its end."],
@@ -31,5 +31,52 @@ const cases: [string, SyncRunStatus, string | null, string | null][] = [
 describe("describeSyncError", () => {
 	it.each(cases)("%s", (_name, status, error, expected) => {
 		expect(describeSyncError({ status, error })).toBe(expected);
+	});
+});
+
+const step = (endpoint: string, day: string | null, kind: string, status: number | null): SyncFailedStepDto => ({ endpoint, day, kind, status });
+
+describe("describeFailedSteps", () => {
+	it("groups by endpoint, kind and status in first-failure order, with the days as ranges", () => {
+		const steps = [
+			step("hrv", "2026-12-05", "ServerError", 503),
+			step("hrv", "2026-12-04", "ServerError", 503),
+			step("sleep", "2026-12-04", "Transport", null),
+			step("hrv", "2026-12-03", "ServerError", 503),
+			step("hrv", "2026-12-02", "Rejected", 404),
+			step("hrv", "2026-12-01", "ServerError", 503),
+			step("profile gear", null, "Teapot", 418),
+			step("activities page 0", null, "ServerError", null),
+		];
+
+		expect(describeFailedSteps(steps)).toEqual([
+			"hrv: server error (HTTP 503) · Tue, Dec 1; Thu, Dec 3 – Sat, Dec 5",
+			"sleep: connection failed or timed out · Fri, Dec 4",
+			"hrv: rejected (HTTP 404) · Wed, Dec 2",
+			"profile gear: Teapot (HTTP 418)",
+			"activities page 0: server error",
+		]);
+	});
+
+	it("keeps a range across a month end and lists nothing for no steps", () => {
+		expect(describeFailedSteps([step("steps", "2026-12-01", "PrivacyProtected", null), step("steps", "2026-11-30", "PrivacyProtected", null)])).toEqual(["steps: hidden by the privacy setting · Mon, Nov 30 – Tue, Dec 1"]);
+		expect(describeFailedSteps([])).toEqual([]);
+	});
+
+	it.each([
+		["RateLimited", "rate limited"],
+		["Blocked", "blocked"],
+		["Outage", "Garmin down"],
+		["Unauthorized", "login refused"],
+		["Rejected", "rejected"],
+		["ServerError", "server error"],
+		["Transport", "connection failed or timed out"],
+		["Unexpected", "unexpected answer"],
+		["PrivacyProtected", "hidden by the privacy setting"],
+		["StoreFailed", "storing failed"],
+		["BadStartTime", "unreadable start time"],
+		["Unparseable", "unreadable answer"],
+	])("names %s as %s", (kind, words) => {
+		expect(describeFailedSteps([step("x", null, kind, null)])).toEqual([`x: ${words}`]);
 	});
 });

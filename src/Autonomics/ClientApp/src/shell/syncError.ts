@@ -1,4 +1,6 @@
-import type { SyncRunDto } from "../api/types";
+import type { SyncFailedStepDto, SyncRunDto } from "../api/types";
+import { addDays } from "../dateRange/range";
+import { formatLocalDay } from "../format/time";
 
 /** Minutes Garmin calls stay paused after a rate limit, a block or an outage (`SyncRunStore.CoolDown`, 30 min). */
 const COOL_DOWN_TEXT = "Garmin calls stop for 30 minutes.";
@@ -58,4 +60,53 @@ export function describeSyncError(run: Pick<SyncRunDto, "status" | "error">): st
 	}
 
 	return describeText(run.error);
+}
+
+/** A failure kind in a few words for the list of failed steps; an unknown kind is shown as it is. */
+const kindWords: Record<string, string> = {
+	RateLimited: "rate limited",
+	Blocked: "blocked",
+	Outage: "Garmin down",
+	Unauthorized: "login refused",
+	Rejected: "rejected",
+	ServerError: "server error",
+	Transport: "connection failed or timed out",
+	Unexpected: "unexpected answer",
+	PrivacyProtected: "hidden by the privacy setting",
+	StoreFailed: "storing failed",
+	BadStartTime: "unreadable start time",
+	Unparseable: "unreadable answer",
+};
+
+/** Days in calendar order as runs of consecutive days: `Tue, Dec 1; Thu, Dec 3 – Sat, Dec 5`. */
+function dayRuns(days: readonly string[]): string {
+	const sorted = [...new Set(days)].sort((a, b) => a.localeCompare(b));
+	const runs: string[] = [];
+	let start = 0;
+	for (let i = 1; i <= sorted.length; i++) {
+		if (i === sorted.length || sorted[i] !== addDays(sorted[i - 1], 1)) {
+			const from = sorted[start];
+			const to = sorted[i - 1];
+			runs.push(from === to ? formatLocalDay(from) : `${formatLocalDay(from)} – ${formatLocalDay(to)}`);
+			start = i;
+		}
+	}
+
+	return runs.join("; ");
+}
+
+/** One line per endpoint, kind and HTTP status, in the order they first failed: `hrv: server error (HTTP 503) · Thu, Dec 3 – Sat, Dec 5`. */
+export function describeFailedSteps(steps: readonly SyncFailedStepDto[]): string[] {
+	const groups = new Map<string, string[]>();
+	for (const step of steps) {
+		const head = `${step.endpoint}: ${kindWords[step.kind] ?? step.kind}${step.status === null ? "" : ` (HTTP ${step.status})`}`;
+		const days = groups.get(head) ?? [];
+		if (step.day !== null) {
+			days.push(step.day);
+		}
+
+		groups.set(head, days);
+	}
+
+	return [...groups].map(([head, days]) => (days.length === 0 ? head : `${head} · ${dayRuns(days)}`));
 }
