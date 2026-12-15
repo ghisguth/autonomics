@@ -1,5 +1,5 @@
 import { runComparisons, runComparisonsEmpty } from "./runs";
-import { bodyLastScale, bodyLastTape, bodyReadings } from "./body";
+import { bodyGoal, bodyLastScale, bodyLastTape, bodyReadings } from "./body";
 import { dayTags } from "./dayTags";
 import { FROZEN_TODAY } from "./clock";
 import { hrZoneProfiles } from "./hrzones";
@@ -76,6 +76,8 @@ export const routes: readonly FixtureRoute[] = [
 	// The Body page asks for the last reading of the shown kind when its range is empty; the same answers serve every scenario, as the notice names it either way.
 	get("body/last", { kind: "scale" }, "BodyLastDto", () => bodyLastScale),
 	get("body/last", { kind: "tape" }, "BodyLastDto", () => bodyLastTape),
+	// The Goal card reads the verdict as of the range end; the goal query is enabled on the scale tab even when the range is empty, so the route answers in every scenario.
+	get("body/goal", { date: defaultRange.to }, "BodyGoalDto", () => bodyGoal),
 ];
 
 function sameQuery(search: URLSearchParams, expected: Query): boolean {

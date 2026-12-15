@@ -1,7 +1,9 @@
-import type { BodyLastDto, BodyMeasurementDto, FitIndexKind, WeeklyBodyDto } from "../../src/api/types";
+import type { BodyGoalDto, BodyLastDto, BodyMeasurementDto, FitIndexKind, WeeklyBodyDto } from "../../src/api/types";
 import { addDays } from "../../src/dateRange/range";
 import { rangeDays, weekdayOf } from "./calendar";
+import { FROZEN_TODAY } from "./clock";
 import { round, seededRandom } from "./random";
+import { settings } from "./settings";
 
 /** A weekly body block with nothing measured. */
 export const noWeeklyBody: WeeklyBodyDto = {
@@ -115,3 +117,21 @@ const TAPE_BEFORE_DAYS = 55;
 /** `GET /api/body/last?kind=` for the span before the range (the Body page asks when a tab is empty): the one reading of each kind before it, so the notice names a last reading. */
 export const bodyLastScale: BodyLastDto = { kind: "scale", date: addDays(rangeDays[0], -SCALE_BEFORE_DAYS) };
 export const bodyLastTape: BodyLastDto = { kind: "tape", date: addDays(rangeDays[0], -TAPE_BEFORE_DAYS) };
+
+/** `GET /api/body/goal?date=`: the verdict as of the range end, consistent with the generated readings above (last scale reading 2026-11-16, trend 72.98 kg inside the 70–75 kg band, fat-free 60.78 kg above the 58 kg floor); the same answer serves every scenario, as the scale tab asks it even when the range is empty. */
+export const bodyGoal: BodyGoalDto = {
+	date: FROZEN_TODAY,
+	lastReadingDate: "2026-11-16",
+	windowDays: 28,
+	targets: settings.targets,
+	weightTrendKg: 72.98,
+	weightRateKgPerWeek: -0.1,
+	bandPosition: "inBand",
+	bandDistanceKg: 0,
+	bandEta: null,
+	fatFreeTrendKg: 60.78,
+	fatFreeRateKgPerWeek: -0.05,
+	floorMarginKg: 2.8,
+	leanShare: null,
+	leanStatus: "ok",
+};

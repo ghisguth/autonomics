@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_TIME_ZONE } from "../test/timeZone";
-import { formatAge, formatClock, formatDayRange, formatDurationCompact, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay, formatSignedDuration } from "./time";
+import { formatAge, formatClock, formatDayRange, formatDayYear, formatDurationCompact, formatDurationHm, formatInstant, formatLocalDay, formatMonthDay, formatPace, formatShortAge, formatShortDay, formatSignedDuration } from "./time";
 
 const now = new Date("2026-12-09T14:00:00Z");
 
@@ -92,6 +92,7 @@ describe("duration and day labels", () => {
 
 	it("labels a day from its parts", () => {
 		expect(formatShortDay("2026-08-14")).toBe("Aug 14");
+		expect(formatDayYear("2027-03-07")).toBe("Mar 7, 2027");
 	});
 
 	it("labels a range within a month, across months and across years", () => {

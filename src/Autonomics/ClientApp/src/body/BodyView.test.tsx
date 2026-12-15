@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BodyMeasurementDto } from "../api/types";
 import { BodyView } from "./BodyView";
-import { emptyReading, readings } from "./testFixtures";
+import { bodyGoal, emptyReading, readings } from "./testFixtures";
 
 function renderView(family = "scale") {
 	return render(<BodyView family={family} onFamilyChange={() => undefined} readings={readings} />);
@@ -135,6 +135,16 @@ describe("BodyView", () => {
 		expect(within(lean).getByText("65.5 kg")).toBeInTheDocument();
 		expect(within(lean).getByText("-0.2 kg")).toBeInTheDocument();
 		expect(container.querySelector(".text-good, .text-bad")).toBeNull();
+	});
+
+	it("shows the goal card above the change strip on the Scale tab and not on the Tape tab", () => {
+		const scale = render(<BodyView family="scale" onFamilyChange={() => undefined} readings={readings} goal={bodyGoal} />);
+		const tape = render(<BodyView family="tape" onFamilyChange={() => undefined} readings={readings} goal={bodyGoal} />);
+
+		const card = within(scale.container).getByRole("group", { name: "Goal" });
+		const strip = within(scale.container).getByRole("group", { name: "Weight" });
+		expect(card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(within(tape.container).queryByRole("group", { name: "Goal" })).toBeNull();
 	});
 
 	it("shows ten compact charts and no strip on the Tape tab with three tape readings", () => {

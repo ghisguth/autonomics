@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
-import { bodyLastQuery, bodyQuery, settingsQuery } from "../api/queries";
+import { bodyGoalQuery, bodyLastQuery, bodyQuery, settingsQuery } from "../api/queries";
 import { inlineLink } from "../components/linkStyles";
 import { addDays, withCustomRange } from "../dateRange/range";
 import { useDateRange } from "../dateRange/useDateRange";
@@ -34,6 +34,7 @@ export function BodyPage() {
 	const family = bodyFamilyFor(params.get("family"));
 	const body = useQuery(bodyQuery(from, to));
 	const settings = useQuery({ ...settingsQuery(), enabled: family.kind === "scale" });
+	const goal = useQuery({ ...bodyGoalQuery(to), enabled: family.kind === "scale" });
 	const rangeEmpty = body.data !== undefined && !body.data.some((reading) => reading.kind === family.kind);
 	const lastReading = useQuery({ ...bodyLastQuery(family.kind), enabled: rangeEmpty });
 	const last = lastReading.data?.date ?? undefined;
@@ -59,6 +60,7 @@ export function BodyPage() {
 					}
 					readings={body.data}
 					targets={targetsOf(settings.data)}
+					goal={goal.data}
 					emptyNotice={lastReading.data === undefined && !lastReading.isError ? undefined : <EmptyNotice last={last} known={lastReading.data !== undefined} from={from} to={to} params={params} />}
 				/>
 			)}

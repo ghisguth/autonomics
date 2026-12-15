@@ -1,6 +1,7 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import {
 	fetchBody,
+	fetchBodyGoal,
 	fetchBodyLast,
 	fetchDayTags,
 	fetchGarminAuthStatus,
@@ -35,6 +36,7 @@ export const queryKeys = {
 	wellness: (from: string, to: string, family: string) => ["wellness", from, to, family] as const,
 	body: (from: string, to: string) => ["body", from, to] as const,
 	bodyLast: (kind: FitIndexKind) => ["body", "last", kind] as const,
+	bodyGoal: (date: string) => ["body", "goal", date] as const,
 };
 
 /** Resources that a FitIndex upload changes. */
@@ -84,6 +86,8 @@ export const wellnessQuery = (from: string, to: string, family: string, metrics:
 export const bodyQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.body(from, to), queryFn: ({ signal }) => fetchBody(from, to, signal) });
 
 export const bodyLastQuery = (kind: FitIndexKind) => queryOptions({ queryKey: queryKeys.bodyLast(kind), queryFn: ({ signal }) => fetchBodyLast(kind, signal) });
+
+export const bodyGoalQuery = (date: string) => queryOptions({ queryKey: queryKeys.bodyGoal(date), queryFn: ({ signal }) => fetchBodyGoal(date, signal) });
 
 /** One client per app (and per test): no refetch on focus; `retry` is off in tests. */
 export function createQueryClient(retry: boolean | number = 1): QueryClient {

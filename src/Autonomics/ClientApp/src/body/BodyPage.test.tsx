@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { BodyPage } from "./BodyPage";
-import { readings } from "./testFixtures";
+import { bodyGoal, readings } from "./testFixtures";
 
 const range = "from=2026-11-10&to=2026-11-12";
 
@@ -33,7 +33,7 @@ function page(url: string) {
 describe("BodyPage", () => {
 	beforeEach(() => {
 		vi.stubGlobal("ResizeObserver", undefined);
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(readings)));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/body/goal") ? bodyGoal : readings)));
 	});
 	afterEach(() => vi.restoreAllMocks());
 
@@ -43,7 +43,28 @@ describe("BodyPage", () => {
 
 		expect(await screen.findByRole("table", { name: "Tape change" })).toBeInTheDocument();
 		expect(screen.getByLabelText("location")).toHaveTextContent(`${range}&family=tape`);
-		expect(bodyUrls()).toEqual([`/autonomics/api/body?${range}`]);
+		expect(bodyUrls()).toEqual([`/autonomics/api/body?${range}`, "/autonomics/api/body/goal?date=2026-11-12"]);
+	});
+
+	it("asks the goal endpoint with the range end on the scale tab and draws the card", async () => {
+		page(`/body?${range}`);
+
+		expect(await screen.findByRole("group", { name: "Goal" })).toBeInTheDocument();
+		expect(screen.getByText("6.9 kg above the band")).toBeInTheDocument();
+		expect(bodyUrls()).toContain("/autonomics/api/body/goal?date=2026-11-12");
+	});
+
+	// passes-at-base: pins that the tape tab never asks for the goal
+	it("asks for no goal on the tape tab", async () => {
+		page(`/body?${range}&family=tape`);
+
+		expect(await screen.findByRole("table", { name: "Tape change" })).toBeInTheDocument();
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map((call) => String(call[0]))
+				.filter((url) => url.endsWith("/api/body/goal")),
+		).toEqual([]);
 	});
 
 	// passes-at-base: pins that the tape tab never asks for the settings
@@ -60,7 +81,9 @@ describe("BodyPage", () => {
 	});
 
 	it("asks for the settings on the scale tab and draws the targets from them", async () => {
-		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/settings") ? { targets: { weightMinKg: 80, weightMaxKg: 82, leanMassFloorKg: null } } : readings)));
+		vi.mocked(fetch).mockImplementation(
+			async (input) => new Response(JSON.stringify(String(input).includes("/api/settings") ? { targets: { weightMinKg: 80, weightMaxKg: 82, leanMassFloorKg: null } } : String(input).includes("/api/body/goal") ? bodyGoal : readings)),
+		);
 
 		page(`/body?${range}`);
 
@@ -104,7 +127,7 @@ describe("BodyPage", () => {
 
 			expect(await screen.findByText("No readings in this range. Last reading Tue, Nov 10.")).toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
-			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/last?kind=scale"]);
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/goal?date=2026-12-10", "/autonomics/api/body/last?kind=scale"]);
 		});
 
 		it("derives the Show it range from the date the endpoint answers", async () => {
@@ -137,7 +160,7 @@ describe("BodyPage", () => {
 			expect(await screen.findByText("No readings yet. Upload a FitIndex CSV with the upload button, here or in the header.")).toBeInTheDocument();
 			expect(screen.queryByRole("link", { name: "Show it" })).not.toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
-			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/last?kind=scale"]);
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${empty}`, "/autonomics/api/body/goal?date=2026-12-10", "/autonomics/api/body/last?kind=scale"]);
 		});
 
 		it("shows the notice alone on an empty tape tab", async () => {
@@ -161,12 +184,11 @@ describe("BodyPage", () => {
 			expect(screen.getByRole("button", { name: "Upload FitIndex CSV" })).toBeInTheDocument();
 		});
 
-		// passes-at-base: pins that the fix adds no request for a range with readings
-		it("makes no extra request when the range has readings", async () => {
+		it("asks no last-reading request when the range has readings", async () => {
 			page(`/body?${range}`);
 			await screen.findByRole("heading", { level: 3, name: "Weight" });
 
-			expect(bodyUrls()).toHaveLength(1);
+			expect(bodyUrls()).toEqual([`/autonomics/api/body?${range}`, "/autonomics/api/body/goal?date=2026-11-12"]);
 			expect(screen.queryByRole("button", { name: "Upload FitIndex CSV" })).not.toBeInTheDocument();
 		});
 	});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyQuery, bodyResources, dayTagResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
+import { bodyGoalQuery, bodyQuery, bodyResources, dayTagResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
 
 describe("queries", () => {
 	it("keys the run comparisons by resource and range", () => {
@@ -17,6 +17,12 @@ describe("queries", () => {
 		expect(wellnessQuery("2026-08-14", "2026-11-18", "sleep", ["sleepS"]).queryKey).toEqual(["wellness", "2026-08-14", "2026-11-18", "sleep"]);
 		expect(bodyQuery("2026-08-14", "2026-11-18").queryKey).toEqual(["body", "2026-08-14", "2026-11-18"]);
 		expect(bodyQuery("2026-08-14", "2026-11-18").queryKey[0]).toBe(bodyResources[0]);
+	});
+
+	it("keys the body goal by its date under the resource a FitIndex upload invalidates", () => {
+		expect(queryKeys.bodyGoal("2026-11-18")).toEqual(["body", "goal", "2026-11-18"]);
+		expect(bodyGoalQuery("2026-11-18").queryKey).toEqual(["body", "goal", "2026-11-18"]);
+		expect(bodyGoalQuery("2026-11-18").queryKey[0]).toBe(bodyResources[0]);
 	});
 
 	it("keys the day tags by range under the resource a tag write invalidates", () => {

@@ -1,0 +1,59 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { GoalCard } from "./GoalCard";
+import { bodyGoal } from "./testFixtures";
+
+describe("GoalCard", () => {
+	it.each([
+		["belowFloor", "text-bad", "Below the floor"],
+		["nearFloor", "text-caution", "Near the floor"],
+		["losingLean", "text-caution", "Losing lean mass"],
+		["ok", "text-good", "Lean mass OK"],
+		["unknown", "text-muted", "No data"],
+	] as const)("maps leanStatus %s to the %s chip %s", (leanStatus, textClass, label) => {
+		render(<GoalCard goal={{ ...bodyGoal, leanStatus }} />);
+
+		expect(screen.getByText(label)).toHaveClass("rounded-full", textClass);
+	});
+
+	it("carries the band clause, the rate and the ETA on the weight line", () => {
+		render(<GoalCard goal={bodyGoal} />);
+
+		expect(screen.getByText("81.9 kg")).toBeInTheDocument();
+		expect(screen.getByText("6.9 kg above the band")).toBeInTheDocument();
+		expect(screen.getByText("-0.5 kg/week")).toBeInTheDocument();
+		expect(screen.getByText("reaching the band by Mar 7, 2027")).toBeInTheDocument();
+	});
+
+	it("says inside the band in it and draws no band clause when the position is unknown", () => {
+		const { rerender } = render(<GoalCard goal={{ ...bodyGoal, bandPosition: "inBand", bandDistanceKg: 0, bandEta: null }} />);
+
+		expect(screen.getByText("inside the band")).toBeInTheDocument();
+		expect(screen.queryByText(/above the band|below the band/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
+
+		rerender(<GoalCard goal={{ ...bodyGoal, bandPosition: "unknown", bandDistanceKg: null, bandEta: null }} />);
+
+		expect(screen.queryByText(/inside the band|above the band|below the band/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
+	});
+
+	it("shows the fat-free mass against the floor", () => {
+		render(<GoalCard goal={bodyGoal} />);
+
+		expect(screen.getByText("65.5 kg")).toBeInTheDocument();
+		expect(screen.getByText("7.5 kg above the floor")).toBeInTheDocument();
+	});
+
+	it("renders a null as a dash through Value, never as zero", () => {
+		render(<GoalCard goal={{ ...bodyGoal, weightTrendKg: null, weightRateKgPerWeek: null, fatFreeTrendKg: null, floorMarginKg: null }} />);
+
+		const dashes = screen.getAllByText("—");
+		expect(dashes).toHaveLength(3);
+		for (const dash of dashes) {
+			expect(dash).toHaveAttribute("title", "No data in this range");
+		}
+		expect(screen.queryByText(/0 kg/)).not.toBeInTheDocument();
+		expect(screen.queryByText("7.5 kg above the floor")).not.toBeInTheDocument();
+	});
+});

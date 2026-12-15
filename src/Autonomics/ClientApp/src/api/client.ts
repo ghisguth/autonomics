@@ -1,4 +1,5 @@
 import type {
+	BodyGoalDto,
 	BodyLastDto,
 	BodyMeasurementDto,
 	DayTag,
@@ -257,6 +258,11 @@ export function fetchBody(from: string, to: string, signal?: AbortSignal): Promi
 /** Fetches `GET /api/body/last?kind=`: the date of the most recent reading of the kind, `null` when it has no reading at all. */
 export function fetchBodyLast(kind: FitIndexKind, signal?: AbortSignal): Promise<BodyLastDto> {
 	return getJson<BodyLastDto>("body/last", { kind }, signal);
+}
+
+/** Fetches `GET /api/body/goal?date=`: the goal and cut-tracker verdict as of the date. */
+export function fetchBodyGoal(date: string, signal?: AbortSignal): Promise<BodyGoalDto> {
+	return getJson<BodyGoalDto>("body/goal", { date }, signal);
 }
 
 /** The file name the Markdown export of a range is saved as; the server names its download the same way. */

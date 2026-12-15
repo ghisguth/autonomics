@@ -97,6 +97,12 @@ export function formatShortDay(day: string): string {
 	return `${month} ${date}`;
 }
 
+/** A `YYYY-MM-DD` day as `Mar 7, 2027`, read from its parts. */
+export function formatDayYear(day: string): string {
+	const { year, month, date } = dayParts(day);
+	return `${month} ${date}, ${year}`;
+}
+
 /** A `YYYY-MM-DD` day as `08-04`, a narrow column header, read from its parts. */
 export function formatMonthDay(day: string): string {
 	return day.slice(5);

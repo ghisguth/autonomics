@@ -1,4 +1,4 @@
-import type { BodyMeasurementDto } from "../api/types";
+import type { BodyGoalDto, BodyMeasurementDto } from "../api/types";
 
 /** A reading with no value in any column. */
 export function emptyReading(kind: BodyMeasurementDto["kind"], measuredLocal: string, seq = 0): BodyMeasurementDto {
@@ -44,3 +44,21 @@ export const readings: BodyMeasurementDto[] = [
 	{ ...emptyReading("scale", "2026-11-11 07:10:00"), weightKg: 80.8, weightTrendKg: 80.62, bodyFatPercent: 18.9, fatFreeKg: 65.5 },
 	{ ...emptyReading("tape", "2026-11-11 08:00:00"), waistCm: 84.5, hipCm: 99.2, waistHipRatio: 0.85 },
 ];
+
+/** A self-consistent goal verdict: the trend 6.9 kg above the 75 kg band, losing 0.5 kg a week with an ETA, and fat-free mass 7.5 kg above the floor. */
+export const bodyGoal: BodyGoalDto = {
+	date: "2026-11-12",
+	lastReadingDate: "2026-11-11",
+	windowDays: 28,
+	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58 },
+	weightTrendKg: 81.9,
+	weightRateKgPerWeek: -0.5,
+	bandPosition: "above",
+	bandDistanceKg: 6.9,
+	bandEta: "2027-03-07",
+	fatFreeTrendKg: 65.5,
+	fatFreeRateKgPerWeek: -0.1,
+	floorMarginKg: 7.5,
+	leanShare: 0.2,
+	leanStatus: "ok",
+};
