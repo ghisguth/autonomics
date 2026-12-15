@@ -5957,7 +5957,7 @@ tasks:
   title: 'Garmin history backfill: one request walks every 30-day chunk down to the from date, with a pause between runs'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M5.24]
   notes: 'Split from M5.24 (docs/features/briefs/M5.24.md, Decisions). After a backfill run ends succeeded or partial,
     SyncService waits Sync:BackfillPause (new option, default 10 minutes, zero or less waits not) on the TimeProvider
@@ -5968,6 +5968,8 @@ tasks:
     Component tests with pause zero; GARMIN.md section 4 Backfill, API.md, README History. Sync code: no production deploy
     before the M2.11 day-9 checks (about 2026-12-19).'
   batch: B013
+  startedAt: 2026-12-15T08:50-08:00
+  brief: docs/features/briefs/M5.27.md
 - id: M6.49
   milestone: M6
   title: 'GARMIN.md section 4: a fetched activity page or FIT download does not reset the outage count; say what the code
