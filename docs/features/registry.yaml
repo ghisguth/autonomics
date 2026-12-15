@@ -4896,7 +4896,7 @@ tasks:
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), I-001; verified by the architect
     against the code. ReadinessThrottle.cs:139,193: the 60-day baseline includes the 7-day HRV and 3-day sleep/readiness
@@ -4907,6 +4907,8 @@ tasks:
     28, range 0-365; settings form field as a separate SPA row) or C. [2026-12-14 ready] Architect decided the brief''s
     questions at the user''s request (d42abec).'
   batch: B013
+  startedAt: 2026-12-14T16:52-08:00
+  brief: docs/features/briefs/M6.28.md
 - id: M4.37
   milestone: M4
   title: 'Travel: the calendar day follows the watch''s time zone, so an eastward trip does not lag a day all morning'
