@@ -29,6 +29,7 @@ public sealed class DiTokenClient
 		var tried = 0;
 		var blocked = false;
 		var anyHttp = false;
+		StepResult? blockStep = null;
 		GarminResponse? last = null;
 		foreach (var clientId in GarminEndpoints.DiClientIds)
 		{
@@ -57,13 +58,20 @@ public sealed class DiTokenClient
 				return reply;
 			}
 
-			blocked |= response.Failure() == StepOutcome.Blocked;
+			var answer = response.Failure();
+			blocked |= answer == StepOutcome.Blocked;
+			if (answer == StepOutcome.Blocked && !GarminResponse.IsOutage(response.Status, response.Kind, response.CfMitigated))
+			{
+				blockStep = response.ToStep(step, StepOutcome.Blocked);
+			}
 		}
 
 		var outcome = blocked ? StepOutcome.Blocked : anyHttp ? StepOutcome.Rejected : StepOutcome.Unexpected;
 		var failed = Fail(last!, step, outcome, tried);
 		last!.Dispose();
-		return failed;
+
+		// A block on any attempt wins: when a non-outage block answered, its step is reported so the outage rule never reads past it.
+		return blockStep is { } block ? failed with { Step = block } : failed;
 	}
 
 	public async Task<DiReply> RefreshAsync(GarminTokenSet tokens, CancellationToken cancellationToken)

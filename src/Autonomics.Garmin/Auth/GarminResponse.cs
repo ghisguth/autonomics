@@ -94,6 +94,9 @@ internal sealed partial class GarminResponse : IDisposable
 		return status is >= 400 and < 500 ? StepOutcome.Rejected : StepOutcome.Unexpected;
 	}
 
+	/// <summary>Garmin's own HTML error page on a 5xx with no cf-mitigated header: an outage (Garmin is down), not a block.</summary>
+	public static bool IsOutage(int status, BodyKind kind, string? cfMitigated) => status >= 500 && kind == BodyKind.Html && cfMitigated is null;
+
 	/// <summary>Maps a failed response to an outcome (see <see cref="Failure(int, string?, BodyKind)"/>).</summary>
 	/// <returns>The outcome for a response that is not a success.</returns>
 	public StepOutcome Failure() => Failure(Status, CfMitigated, Kind);

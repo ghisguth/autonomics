@@ -97,31 +97,34 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 
 		return IsRefusal(reply.Step)
 			? new GarminRefreshRejected(reply.Step)
-			: new GarminRefreshTransient(MapShared(reply.Step.Outcome), reply.Step);
+			: new GarminRefreshTransient(MapShared(reply.Step), reply.Step);
 	}
 
 	public void Dispose() => _challenges.Dispose();
 
-	/// <summary>A refusal is a Rejected step that Garmin answered with a 4xx; a 200 without tokens, or a last attempt lost in transport, is not one.</summary>
-	private static bool IsRefusal(StepResult step) => step is { Outcome: StepOutcome.Rejected, Status: >= 400 and < 500 };
+	/// <summary>A refusal is a Rejected step that Garmin answered with a JSON 400, 401 or 403; a non-JSON 4xx, a 200 without tokens, or a last attempt lost in transport, is not one.</summary>
+	private static bool IsRefusal(StepResult step) => step is { Outcome: StepOutcome.Rejected, Status: 400 or 401 or 403, Body: BodyKind.Json };
+
+	/// <summary>An outage is Garmin's own HTML error page on a 5xx with no cf-mitigated header: Garmin is down, not blocking.</summary>
+	private static bool IsOutage(StepResult step) => step.Outcome == StepOutcome.Blocked && GarminResponse.IsOutage(step.Status, step.Body, step.CfMitigated);
 
 	private static StepResult NoRequest(string step, StepOutcome outcome) => new(step, outcome, 0, BodyKind.Other, null, null, null, 0, null);
 
-	private static GarminAuthFailure MapShared(StepOutcome outcome) => outcome switch
+	private static GarminAuthFailure MapShared(StepResult step) => step.Outcome switch
 	{
 		StepOutcome.RateLimited => GarminAuthFailure.RateLimited,
-		StepOutcome.Blocked => GarminAuthFailure.Blocked,
+		StepOutcome.Blocked => IsOutage(step) ? GarminAuthFailure.Outage : GarminAuthFailure.Blocked,
 		StepOutcome.Success or StepOutcome.MfaRequired or StepOutcome.InvalidCredentials or StepOutcome.Rejected or StepOutcome.Unexpected => GarminAuthFailure.Unexpected,
 		_ => GarminAuthFailure.Unexpected,
 	};
 
-	private static GarminAuthFailure MapLogin(StepResult step) => step.Outcome == StepOutcome.InvalidCredentials ? GarminAuthFailure.InvalidCredentials : MapShared(step.Outcome);
+	private static GarminAuthFailure MapLogin(StepResult step) => step.Outcome == StepOutcome.InvalidCredentials ? GarminAuthFailure.InvalidCredentials : MapShared(step);
 
 	private static GarminAuthFailure MapVerify(StepResult step)
 	{
 		if (step.Outcome is StepOutcome.RateLimited or StepOutcome.Blocked)
 		{
-			return MapShared(step.Outcome);
+			return MapShared(step);
 		}
 
 		// Any other JSON verdict that is not SUCCESSFUL is a wrong code; a non-JSON reply or a transport error is not.
@@ -133,7 +136,7 @@ public sealed class GarminAuthClient : IGarminAuthClient, IDisposable
 		var reply = await session.Di.ExchangeAsync(ticket, cancellationToken).ConfigureAwait(false);
 		if (reply.Step.Outcome != StepOutcome.Success || reply.Tokens is null)
 		{
-			var failure = IsRefusal(reply.Step) ? GarminAuthFailure.Rejected : MapShared(reply.Step.Outcome);
+			var failure = IsRefusal(reply.Step) ? GarminAuthFailure.Rejected : MapShared(reply.Step);
 			return new GarminLoginFailed(failure, reply.Step);
 		}
 

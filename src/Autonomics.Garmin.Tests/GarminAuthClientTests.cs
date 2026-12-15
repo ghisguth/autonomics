@@ -91,6 +91,10 @@ public sealed class GarminAuthClientTests
 	[InlineData("http-429", GarminAuthFailure.RateLimited)]
 	[InlineData("buried-429", GarminAuthFailure.RateLimited)]
 	[InlineData("cloudflare", GarminAuthFailure.Blocked)]
+	[InlineData("html-503", GarminAuthFailure.Outage)]
+	[InlineData("cf-html-503", GarminAuthFailure.Blocked)]
+	[InlineData("exchange-html-503", GarminAuthFailure.Outage)]
+	[InlineData("exchange-cf-then-html-503", GarminAuthFailure.Blocked)]
 	[InlineData("transport", GarminAuthFailure.Unexpected)]
 	[InlineData("invalid-client", GarminAuthFailure.Rejected)]
 	[InlineData("no-refresh-token", GarminAuthFailure.Unexpected)]
@@ -112,6 +116,29 @@ public sealed class GarminAuthClientTests
 				break;
 			case "cloudflare":
 				rig.Stub.Enqueue(LoginUrl, 403, CloudflareHtml, "text/html");
+				break;
+			case "html-503":
+				rig.Stub.Enqueue(LoginUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+				break;
+			case "cf-html-503":
+				rig.Stub.Enqueue(LoginUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html", ("cf-mitigated", "challenge"));
+				break;
+			case "exchange-html-503":
+				rig.Stub.Enqueue(LoginUrl, 200, LoginOk);
+				for (var i = 0; i < 4; i++)
+				{
+					rig.Stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+				}
+
+				break;
+			case "exchange-cf-then-html-503":
+				rig.Stub.Enqueue(LoginUrl, 200, LoginOk);
+				rig.Stub.Enqueue(TokenUrl, 403, CloudflareHtml, "text/html", ("cf-mitigated", "challenge"));
+				for (var i = 0; i < 3; i++)
+				{
+					rig.Stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+				}
+
 				break;
 			case "transport":
 				rig.Stub.EnqueueTransportFailure(LoginUrl);
@@ -269,6 +296,7 @@ public sealed class GarminAuthClientTests
 	[InlineData("buried-429", GarminAuthFailure.RateLimited)]
 	[InlineData("http-429", GarminAuthFailure.RateLimited)]
 	[InlineData("cloudflare", GarminAuthFailure.Blocked)]
+	[InlineData("html-503", GarminAuthFailure.Outage)]
 	[InlineData("wrong-code", GarminAuthFailure.MfaRejected)]
 	[InlineData("non-json", GarminAuthFailure.Unexpected)]
 	[InlineData("transport", GarminAuthFailure.Unexpected)]
@@ -288,6 +316,9 @@ public sealed class GarminAuthClientTests
 				break;
 			case "cloudflare":
 				rig.Stub.Enqueue(VerifyUrl, 403, CloudflareHtml, "text/html");
+				break;
+			case "html-503":
+				rig.Stub.Enqueue(VerifyUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
 				break;
 			case "wrong-code":
 				rig.Stub.Enqueue(VerifyUrl, 401, """{"responseStatus":{"type":"INVALID_MFA_CODE"}}""");
@@ -396,8 +427,30 @@ public sealed class GarminAuthClientTests
 	}
 
 	[Theory]
+	[InlineData(403, "", "text/plain")]
+	[InlineData(400, "Bad Request", "text/plain")]
+	[InlineData(408, "", null)]
+	public async Task RefreshShouldStayTransientOnANonJson4xxAsync(int status, string body, string? contentType)
+	{
+		// Arrange
+		using var rig = new Rig();
+		rig.Stub.Enqueue(TokenUrl, status, body, contentType!);
+
+		// Act
+		var result = await rig.Client.RefreshAsync(new GarminTokenSet("old", "OLD", ClientId, Now), TestContext.Current.CancellationToken);
+
+		// Assert
+		var transient = result.ShouldBeOfType<GarminRefreshTransient>();
+		transient.Failure.ShouldBe(GarminAuthFailure.Unexpected);
+		transient.Diagnostics.Status.ShouldBe(status);
+	}
+
+	[Theory]
 	[InlineData("http-429", GarminAuthFailure.RateLimited)]
 	[InlineData("cloudflare", GarminAuthFailure.Blocked)]
+	[InlineData("html-503", GarminAuthFailure.Outage)]
+	[InlineData("cf-html-503", GarminAuthFailure.Blocked)]
+	[InlineData("cf-empty-html-503", GarminAuthFailure.Blocked)]
 	[InlineData("http-500", GarminAuthFailure.Unexpected)]
 	[InlineData("http-503", GarminAuthFailure.Unexpected)]
 	[InlineData("transport", GarminAuthFailure.Unexpected)]
@@ -414,6 +467,15 @@ public sealed class GarminAuthClientTests
 				break;
 			case "cloudflare":
 				rig.Stub.Enqueue(TokenUrl, 403, CloudflareHtml, "text/html");
+				break;
+			case "html-503":
+				rig.Stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+				break;
+			case "cf-html-503":
+				rig.Stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html", ("cf-mitigated", "challenge"));
+				break;
+			case "cf-empty-html-503":
+				rig.Stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html", ("cf-mitigated", string.Empty));
 				break;
 			case "http-500":
 				rig.Stub.Enqueue(TokenUrl, 500, """{"error":"server"}""");

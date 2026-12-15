@@ -153,6 +153,73 @@ public sealed class DiTokenClientTests
 		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
 	}
 
+	// passes-at-base: the exchange already answers Blocked; this locks the step shape the auth client's Outage mapping reads.
+	[Fact]
+	public async Task ExchangeShouldReportTheHtml503AnswerWhenEveryBlockIsAGarminErrorPageAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 4; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(503);
+		reply.Step.Body.ShouldBe(BodyKind.Html);
+		reply.Step.CfMitigated.ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task ExchangeShouldStayBlockedWhenACloudflareBlockSharesTheRunAnHtml503Async()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 403, "<html><title>Just a moment...</title></html>", "text/html", ("cf-mitigated", "challenge"));
+		for (var i = 0; i < 3; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(403);
+		reply.Step.CfMitigated.ShouldBe("challenge");
+	}
+
+	[Fact]
+	public async Task ExchangeShouldStayBlockedWhenAnHtml4xxBlockSharesTheRunAnHtml503Async()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 403, "<html><title>Attention Required</title></html>", "text/html");
+		for (var i = 0; i < 3; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(403);
+		reply.Step.CfMitigated.ShouldBeNull();
+	}
+
 	[Fact]
 	public async Task ExchangeShouldReportUnexpectedWhenEveryAttemptFailsInTransportAsync()
 	{

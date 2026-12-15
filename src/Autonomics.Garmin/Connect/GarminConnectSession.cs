@@ -180,7 +180,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 		}
 
 		// Garmin's own HTML error page on a 5xx is an outage; any mitigation header, or a 4xx page, is still a block.
-		if (response.Status >= 500 && response.Kind == BodyKind.Html && response.CfMitigated is null)
+		if (GarminResponse.IsOutage(response.Status, response.Kind, response.CfMitigated))
 		{
 			return GarminFetchFailure.Outage;
 		}

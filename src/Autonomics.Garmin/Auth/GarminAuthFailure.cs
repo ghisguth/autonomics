@@ -18,6 +18,9 @@ public enum GarminAuthFailure
 	/// <summary>A bot challenge (Cloudflare) answered instead of Garmin.</summary>
 	Blocked,
 
+	/// <summary>Garmin answered its own HTML error page on a 5xx without a cf-mitigated header: Garmin is down.</summary>
+	Outage,
+
 	/// <summary>The DI-OAuth2 exchange or refresh was refused (every client id, or the refresh grant).</summary>
 	Rejected,
 
