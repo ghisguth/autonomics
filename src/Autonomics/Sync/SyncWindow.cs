@@ -7,7 +7,7 @@ namespace Autonomics.Sync;
 
 /// <summary>The days a run re-fetches (docs/architecture/GARMIN.md §4).</summary>
 /// <param name="From">The first day.</param>
-/// <param name="To">The last day, always today.</param>
+/// <param name="To">The last day: today, or for a backfill run the day before the oldest fetched day.</param>
 /// <param name="Full">Whether the window is the full one (the short window is yesterday and today).</param>
 public readonly record struct SyncWindow(DateOnly From, DateOnly To, bool Full)
 {

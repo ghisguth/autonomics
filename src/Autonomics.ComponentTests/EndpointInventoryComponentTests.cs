@@ -32,6 +32,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/status", NeedsDatabase: false, Controller: true),
 		new("POST", "api/internal/sync/garmin", NeedsDatabase: true, Controller: true),
 		new("POST", "api/sync/garmin", NeedsDatabase: true, Controller: true),
+		new("POST", "api/sync/garmin/backfill", NeedsDatabase: true, Controller: true),
 		new("GET", "api/sync/runs", NeedsDatabase: true, Controller: true),
 		new("GET", "api/auth/garmin/status", NeedsDatabase: true, Controller: true),
 		new("POST", "api/auth/garmin/login", NeedsDatabase: true, Controller: true),
@@ -172,6 +173,7 @@ public sealed class EndpointInventoryComponentTests
 	[InlineData("api/sync/garmin", null)]
 	[InlineData("api/sync/garmin", "text/plain")]
 	[InlineData("api/reprocess", "text/plain")]
+	[InlineData("api/sync/garmin/backfill", null)]
 	public async Task SyncAndReprocessWithoutJsonShouldAnswer415Async(string pattern, string? contentType)
 	{
 		// Arrange
@@ -389,6 +391,9 @@ public sealed class EndpointInventoryComponentTests
 				break;
 			case "api/sync/garmin":
 				request.Content = Json("{}");
+				break;
+			case "api/sync/garmin/backfill":
+				request.Content = Json("""{"from":"2026-01-01"}""");
 				break;
 			case "api/auth/garmin/login":
 				request.Content = Json("""{"password":"inventory-password"}""");

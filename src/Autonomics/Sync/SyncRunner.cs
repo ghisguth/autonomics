@@ -28,6 +28,7 @@ internal sealed class SyncRunner
 	private readonly IGarminRawStore _raw;
 	private readonly IActivityFitBlobStore _blobs;
 	private readonly SyncWindow _window;
+	private readonly bool _backfill;
 	private readonly TimeSpan _delay;
 	private readonly TimeProvider _time;
 	private readonly SyncRunState _state;
@@ -37,12 +38,13 @@ internal sealed class SyncRunner
 	// The calls in a row that failed with a 5xx or a transport error, across all three phases; any other answer resets it.
 	private int _outages;
 
-	public SyncRunner(IGarminConnectSession session, IGarminRawStore raw, IActivityFitBlobStore blobs, SyncWindow window, TimeSpan delay, int maxOutages, TimeProvider time, SyncRunState state, ILogger logger)
+	public SyncRunner(IGarminConnectSession session, IGarminRawStore raw, IActivityFitBlobStore blobs, SyncWindow window, bool backfill, TimeSpan delay, int maxOutages, TimeProvider time, SyncRunState state, ILogger logger)
 	{
 		_session = session;
 		_raw = raw;
 		_blobs = blobs;
 		_window = window;
+		_backfill = backfill;
 		_delay = delay;
 		_maxOutages = maxOutages;
 		_time = time;
@@ -68,7 +70,7 @@ internal sealed class SyncRunner
 			await RunDailyAsync(cancellationToken).ConfigureAwait(false);
 		}
 
-		if (_state.Stop is null)
+		if (_state.Stop is null && !_backfill)
 		{
 			await RunProfilesAsync(cancellationToken).ConfigureAwait(false);
 		}
@@ -146,6 +148,12 @@ internal sealed class SyncRunner
 
 	private async Task RunActivitiesAsync(CancellationToken cancellationToken)
 	{
+		if (_backfill)
+		{
+			await RunBackfillActivitiesAsync(cancellationToken).ConfigureAwait(false);
+			return;
+		}
+
 		var hasRows = await _raw.AnyActivityAsync(cancellationToken).ConfigureAwait(false);
 		var fresh = new Dictionary<long, ListedActivity>();
 		var known = new Dictionary<long, ListedActivity>();
@@ -195,6 +203,62 @@ internal sealed class SyncRunner
 		}
 
 		await UpdateKnownAsync(known.Values, cancellationToken).ConfigureAwait(false);
+		await StoreNewAsync(fresh.Values, cancellationToken).ConfigureAwait(false);
+	}
+
+	// A backfill lists from the newest page to the first activity before its window and takes the unknown ones inside it; newer and known ones are
+	// the sync's. A failed page stops the run, so the next backfill plans the same window again.
+	private async Task RunBackfillActivitiesAsync(CancellationToken cancellationToken)
+	{
+		var fresh = new Dictionary<long, ListedActivity>();
+		for (var start = 0; ; start += PageSize)
+		{
+			await PaceAsync(cancellationToken).ConfigureAwait(false);
+			var step = $"activities page {start.ToString(CultureInfo.InvariantCulture)}";
+			var result = await _session.GetActivitiesAsync(start, PageSize, cancellationToken).ConfigureAwait(false);
+			if (result is GarminFetchFailed<IReadOnlyList<GarminActivityMeta>> failed)
+			{
+				_state.ActivitiesFailed++;
+				FailCall(failed.Failure, step, null, failed.Step);
+				_state.Stop ??= _state.Failures[^1];
+				return;
+			}
+
+			if (result is not GarminFetched<IReadOnlyList<GarminActivityMeta>> fetched)
+			{
+				break;
+			}
+
+			var page = fetched.Value;
+			_state.Listed += page.Count;
+			var knownIds = await _raw.GetKnownActivityIdsAsync([.. page.Select(m => m.ActivityId)], cancellationToken).ConfigureAwait(false);
+			var older = false;
+			foreach (var listed in page.Select(Parse))
+			{
+				if (listed.Start is not { } started)
+				{
+					continue;
+				}
+
+				var day = DateOnly.FromDateTime(started);
+				if (day < _window.From)
+				{
+					older = true;
+					break;
+				}
+
+				if (day <= _window.To && !knownIds.Contains(listed.Meta.ActivityId))
+				{
+					fresh[listed.Meta.ActivityId] = listed;
+				}
+			}
+
+			if (older || page.Count < PageSize)
+			{
+				break;
+			}
+		}
+
 		await StoreNewAsync(fresh.Values, cancellationToken).ConfigureAwait(false);
 	}
 
@@ -250,6 +314,12 @@ internal sealed class SyncRunner
 						case GarminFetchFailed<byte[]> failed:
 							_state.ActivitiesFailed++;
 							FailCall(failed.Failure, step, null, failed.Step);
+							if (_backfill && _state.Stop is null)
+							{
+								// A backfill never lists this window again, so one failed download does not hold back the rest.
+								continue;
+							}
+
 							return;
 						default:
 							throw new InvalidOperationException("Unknown download result.");

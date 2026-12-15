@@ -72,7 +72,63 @@ internal sealed class SyncService : ISyncService, IDisposable
 	/// <summary>Gets the task of the newest run, or <see langword="null"/> before the first. <see cref="SyncShutdownService"/> awaits it so the host keeps its services until the run has recorded its end.</summary>
 	public Task? CurrentRun { get; private set; }
 
-	public async Task<SyncStart> StartAsync(SyncTrigger trigger, CancellationToken cancellationToken)
+	public Task<SyncStart> StartAsync(SyncTrigger trigger, CancellationToken cancellationToken) =>
+		trigger == SyncTrigger.Backfill ? throw new ArgumentException("A backfill starts through StartBackfillAsync.", nameof(trigger)) : StartCoreAsync(trigger, null, cancellationToken);
+
+	public Task<SyncStart> StartBackfillAsync(DateOnly from, CancellationToken cancellationToken) => StartCoreAsync(SyncTrigger.Backfill, from, cancellationToken);
+
+	public void Dispose()
+	{
+		_start.Dispose();
+		_gate.Dispose();
+	}
+
+	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess, bool backfill)
+	{
+		var counts = state.ToCountsJson();
+		var failedSteps = state.ToFailedStepsJson();
+		var failures = state.Failures.Count;
+		if (outcome.Skipped is { } authStatus)
+		{
+			return new SyncRunFinish(SyncRunStatus.Skipped, authStatus, 0, 0, failures, counts, null, FailedStepsJson: failedSteps);
+		}
+
+		if (outcome.Failed)
+		{
+			return new SyncRunFinish(SyncRunStatus.Failed, null, state.DailyStored, state.Added, failures, counts, outcome.Error, FailedStepsJson: failedSteps);
+		}
+
+		if (failures > 0)
+		{
+			var first = state.Failures[0];
+			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, backfill ? null : ResumeFrom(state, window, lastSuccess), FailedStepsJson: failedSteps);
+		}
+
+		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, FailedStepsJson: failedSteps);
+	}
+
+	// The oldest planned day the next full window starts from (docs/architecture/GARMIN.md section 4): a day with no successful daily call, or a day the
+	// next day's 7-day minimum leaves out where a projected endpoint failed with a 5xx or a transport error, unless the last success already resumed for
+	// it (one retry, then the day is given up). Only a partial run can have one: a succeeded run had no failed call.
+	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window, SyncSuccess? lastSuccess)
+	{
+		var leftOut = window.To.AddDays(1 - SyncWindow.MinDays);
+		for (var day = window.From; day <= window.To; day = day.AddDays(1))
+		{
+			var retried = lastSuccess is { ResumeFrom: { } resumedFrom } && day >= resumedFrom && day <= lastSuccess.WindowTo.AddDays(1 - SyncWindow.MinDays);
+			if (!state.CoveredDays.Contains(day) || (state.RetryDays.Contains(day) && day <= leftOut && !retried))
+			{
+				return day;
+			}
+		}
+
+		return null;
+	}
+
+	private async Task<SyncStart> StartCoreAsync(SyncTrigger trigger, DateOnly? backfillFrom, CancellationToken cancellationToken)
 	{
 		await _start.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
@@ -86,7 +142,12 @@ internal sealed class SyncService : ISyncService, IDisposable
 			var handedOver = false;
 			try
 			{
-				var prelude = await PrepareAsync(trigger, cancellationToken).ConfigureAwait(false);
+				var prelude = await PrepareAsync(trigger, backfillFrom, cancellationToken).ConfigureAwait(false);
+				if (prelude.Refused is { } reason)
+				{
+					return new SyncBackfillRefused(reason);
+				}
+
 				if (prelude.Skipped is { } skipped)
 				{
 					return new SyncSkipped(skipped);
@@ -114,61 +175,30 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	public void Dispose()
-	{
-		_start.Dispose();
-		_gate.Dispose();
-	}
-
-	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess)
-	{
-		var counts = state.ToCountsJson();
-		var failedSteps = state.ToFailedStepsJson();
-		var failures = state.Failures.Count;
-		if (outcome.Skipped is { } authStatus)
-		{
-			return new SyncRunFinish(SyncRunStatus.Skipped, authStatus, 0, 0, failures, counts, null, FailedStepsJson: failedSteps);
-		}
-
-		if (outcome.Failed)
-		{
-			return new SyncRunFinish(SyncRunStatus.Failed, null, state.DailyStored, state.Added, failures, counts, outcome.Error, FailedStepsJson: failedSteps);
-		}
-
-		if (failures > 0)
-		{
-			var first = state.Failures[0];
-			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
-			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, ResumeFrom(state, window, lastSuccess), FailedStepsJson: failedSteps);
-		}
-
-		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, FailedStepsJson: failedSteps);
-	}
-
-	// The oldest planned day the next full window starts from (docs/architecture/GARMIN.md section 4): a day with no successful daily call, or a day the
-	// next day's 7-day minimum leaves out where a projected endpoint failed with a 5xx or a transport error, unless the last success already resumed for
-	// it (one retry, then the day is given up). Only a partial run can have one: a succeeded run had no failed call.
-	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window, SyncSuccess? lastSuccess)
-	{
-		var leftOut = window.To.AddDays(1 - SyncWindow.MinDays);
-		for (var day = window.From; day <= window.To; day = day.AddDays(1))
-		{
-			var retried = lastSuccess is { ResumeFrom: { } resumedFrom } && day >= resumedFrom && day <= lastSuccess.WindowTo.AddDays(1 - SyncWindow.MinDays);
-			if (!state.CoveredDays.Contains(day) || (state.RetryDays.Contains(day) && day <= leftOut && !retried))
-			{
-				return day;
-			}
-		}
-
-		return null;
-	}
-
-	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, CancellationToken cancellationToken)
+	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, DateOnly? backfillFrom, CancellationToken cancellationToken)
 	{
 		// A row still "running" while this process holds the gate belongs to a process that is gone.
 		await _runs.AbandonRunningAsync(cancellationToken).ConfigureAwait(false);
+		var today = _calendar.Today(_time);
+		SyncWindow? chunk = null;
+		if (backfillFrom is { } from)
+		{
+			var earliest = BackfillWindow.Earliest(today);
+			if (from < earliest)
+			{
+				return new Prelude(null, null, default, null, string.Create(CultureInfo.InvariantCulture, $"A backfill reaches back at most {BackfillWindow.MaxYears} years, to {Format(earliest)}."));
+			}
+
+			var oldestRaw = await _raw.GetOldestDailyDateAsync(cancellationToken).ConfigureAwait(false);
+			var progress = await _runs.GetBackfillProgressAsync(cancellationToken).ConfigureAwait(false);
+			var frontier = BackfillWindow.Frontier(today, oldestRaw, progress);
+			chunk = BackfillWindow.Plan(from, frontier);
+			if (chunk is null)
+			{
+				return new Prelude(null, null, default, null, $"Nothing older to fetch: the history already reaches {Format(frontier)}.");
+			}
+		}
+
 		if (await _runs.GetLastStopAsync(cancellationToken).ConfigureAwait(false) is { } stop && _time.GetUtcNow() - stop < CoolDown)
 		{
 			return new Prelude(await _runs.AddSkippedRunAsync(trigger, null, "CoolingDown", cancellationToken).ConfigureAwait(false), null, default, null);
@@ -180,9 +210,19 @@ internal sealed class SyncService : ISyncService, IDisposable
 			return new Prelude(await _runs.AddSkippedRunAsync(trigger, state.Status.ToString(), null, cancellationToken).ConfigureAwait(false), null, default, null);
 		}
 
-		var lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
-		var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
-		var window = SyncWindow.Plan(_calendar.Today(_time), _calendar, lastSuccess, newestDay);
+		SyncSuccess? lastSuccess = null;
+		SyncWindow window;
+		if (chunk is { } backfill)
+		{
+			window = backfill;
+		}
+		else
+		{
+			lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
+			var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
+			window = SyncWindow.Plan(today, _calendar, lastSuccess, newestDay);
+		}
+
 		var running = await _runs.StartRunAsync(trigger, window.From, window.To, GarminAuthStatus.Connected.ToString(), cancellationToken).ConfigureAwait(false);
 		return new Prelude(null, running, window, lastSuccess);
 	}
@@ -203,9 +243,10 @@ internal sealed class SyncService : ISyncService, IDisposable
 	{
 		var state = new SyncRunState();
 		var outcome = new Outcome();
+		var backfill = trigger == SyncTrigger.Backfill;
 		try
 		{
-			await ExecuteAsync(window, state, outcome, stopping).ConfigureAwait(false);
+			await ExecuteAsync(window, backfill, state, outcome, stopping).ConfigureAwait(false);
 		}
 		catch (OperationCanceledException)
 		{
@@ -223,7 +264,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			outcome.Fail("ProjectionFailed");
 		}
 
-		var finish = Finish(state, outcome, window, lastSuccess);
+		var finish = Finish(state, outcome, window, lastSuccess, backfill);
 		SyncRunDto finished;
 		try
 		{
@@ -239,7 +280,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		return finished;
 	}
 
-	private async Task ExecuteAsync(SyncWindow window, SyncRunState state, Outcome outcome, CancellationToken stopping)
+	private async Task ExecuteAsync(SyncWindow window, bool backfill, SyncRunState state, Outcome outcome, CancellationToken stopping)
 	{
 		var open = await _client.OpenAsync(stopping).ConfigureAwait(false);
 		switch (open)
@@ -262,7 +303,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 				break;
 			case GarminConnectOpened opened:
 				state.Requests = 1;
-				var runner = new SyncRunner(opened.Session, _raw, _blobs, window, _options.Value.RequestDelay, _options.Value.MaxConsecutiveOutages, _time, state, _logger);
+				var runner = new SyncRunner(opened.Session, _raw, _blobs, window, backfill, _options.Value.RequestDelay, _options.Value.MaxConsecutiveOutages, _time, state, _logger);
 				await runner.RunAsync(stopping).ConfigureAwait(false);
 				if (state.Stop is { } stop)
 				{
@@ -306,7 +347,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window, SyncSuccess? LastSuccess);
+	private readonly record struct Prelude(SyncRunDto? Skipped, SyncRunDto? Running, SyncWindow Window, SyncSuccess? LastSuccess, string? Refused = null);
 
 	private sealed class Outcome
 	{

@@ -86,6 +86,34 @@ public sealed partial class SyncController : ControllerBase
 		};
 	}
 
+	/// <summary>"Backfill history": starts a backfill run with an explicit <c>from</c> day in the background (docs/architecture/GARMIN.md §4).</summary>
+	/// <param name="request">The oldest day the backfill may fetch.</param>
+	/// <param name="cancellationToken">The request's token; it ends only this call, never the run.</param>
+	/// <returns><c>202</c> with the running run, <c>202</c> with the skipped run (not connected, or cooling down), <c>409</c> with the running run when one is already in progress, <c>400</c> problem document when nothing may or need be fetched, or <c>503</c> without a database.</returns>
+	[HttpPost("sync/garmin/backfill")]
+	[ProducesResponseType<SyncRunDto>(StatusCodes.Status202Accepted)]
+	[ProducesResponseType<SyncRunDto>(StatusCodes.Status409Conflict)]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+	public async Task<IActionResult> BackfillAsync([FromBody] SyncBackfillRequest request, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		if (_sync is null)
+		{
+			return Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+
+		var start = await _sync.StartBackfillAsync(request.From, cancellationToken).ConfigureAwait(false);
+		return start switch
+		{
+			SyncStarted started => Accepted(started.Run),
+			SyncAlreadyRunning running => Conflict(running.Run),
+			SyncSkipped skipped => Accepted(skipped.Run),
+			SyncBackfillRefused refused => Problem(title: refused.Reason, statusCode: StatusCodes.Status400BadRequest),
+			_ => throw new InvalidOperationException($"Unknown sync start result {start.GetType().Name}."),
+		};
+	}
+
 	/// <summary>Returns the most recent sync runs, newest first.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <param name="limit">How many rows (1–200, default 20).</param>

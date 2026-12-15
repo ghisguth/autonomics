@@ -9,6 +9,7 @@ internal sealed class RecordingSyncService : ISyncService
 	private readonly Lock _lock = new();
 	private readonly List<SyncTrigger> _triggers = [];
 	private readonly List<bool> _cancellable = [];
+	private readonly List<DateOnly> _backfillFroms = [];
 
 	public Func<SyncStart> Result { get; set; } = () => new SyncStarted(Run(SyncRunStatus.Running), Task.FromResult(Run(SyncRunStatus.Succeeded)));
 
@@ -35,6 +36,18 @@ internal sealed class RecordingSyncService : ISyncService
 		}
 	}
 
+	/// <summary>Gets, per backfill start, the <c>from</c> day the route passed.</summary>
+	public IReadOnlyList<DateOnly> BackfillFroms
+	{
+		get
+		{
+			lock (_lock)
+			{
+				return [.. _backfillFroms];
+			}
+		}
+	}
+
 	public static SyncRunDto Run(SyncRunStatus status, SyncTrigger trigger = SyncTrigger.Manual, string? error = null) => new()
 	{
 		Id = 41,
@@ -50,6 +63,18 @@ internal sealed class RecordingSyncService : ISyncService
 		lock (_lock)
 		{
 			_triggers.Add(trigger);
+			_cancellable.Add(cancellationToken.CanBeCanceled);
+		}
+
+		return Task.FromResult(Result());
+	}
+
+	public Task<SyncStart> StartBackfillAsync(DateOnly from, CancellationToken cancellationToken)
+	{
+		lock (_lock)
+		{
+			_triggers.Add(SyncTrigger.Backfill);
+			_backfillFroms.Add(from);
 			_cancellable.Add(cancellationToken.CanBeCanceled);
 		}
 
