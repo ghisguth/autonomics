@@ -65,6 +65,7 @@ describe("ReauthBannerView", () => {
 		["MfaExpired", "Garmin login failed: the MFA code expired."],
 		["RateLimited", "Garmin login failed: Garmin is rate limiting logins."],
 		["Blocked", "Garmin login failed: Garmin blocked the request."],
+		["Outage", "Garmin login failed: Garmin is down."],
 		["Rejected", "Garmin login failed: Garmin refused the token exchange."],
 		["Unexpected", "Garmin login failed: Garmin answered in an unexpected way."],
 		["TokensUnreadable", "Garmin login failed: the stored tokens cannot be read."],

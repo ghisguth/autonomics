@@ -12,6 +12,7 @@ const reasons: Record<string, string> = {
 	MfaExpired: "the MFA code expired",
 	RateLimited: "Garmin is rate limiting logins",
 	Blocked: "Garmin blocked the request",
+	Outage: "Garmin is down",
 	Rejected: "Garmin refused the token exchange",
 	Unexpected: "Garmin answered in an unexpected way",
 	TokensUnreadable: "the stored tokens cannot be read",

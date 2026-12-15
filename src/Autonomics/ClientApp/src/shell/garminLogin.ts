@@ -14,6 +14,7 @@ const messages: Record<string, string> = {
 	"mfa-expired": MFA_EXPIRED_MESSAGE,
 	"rate-limited": "Garmin is limiting logins right now; wait before trying again.",
 	blocked: "Garmin is limiting logins right now; wait before trying again.",
+	outage: "Garmin is down; try again later.",
 	"not-configured": "Garmin is not configured: no e-mail is set.",
 	rejected: "Garmin refused the token exchange.",
 	unexpected: "Garmin answered in a way this app does not understand.",

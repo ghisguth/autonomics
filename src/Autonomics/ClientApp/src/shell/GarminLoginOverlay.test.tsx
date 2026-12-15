@@ -80,6 +80,7 @@ describe("GarminLoginOverlay", () => {
 		["invalid-credentials", 422, "Garmin rejected the password."],
 		["rate-limited", 429, "Garmin is limiting logins right now; wait before trying again."],
 		["blocked", 502, "Garmin is limiting logins right now; wait before trying again."],
+		["outage", 502, "Garmin is down; try again later."],
 		["not-configured", 409, "Garmin is not configured: no e-mail is set."],
 		["rejected", 502, "Garmin refused the token exchange."],
 		["unexpected", 502, "Garmin answered in a way this app does not understand."],
