@@ -31,10 +31,11 @@ The like-for-like run groups are a tall image: [runs page][runs].
 - **LAN only.** Run it on a trusted home network and never expose it to the internet.
 - **Sources:** Garmin Connect and FitIndex CSV exports (scale and tape), nothing else.
 - **Units:** metric (SI), with pace in min/km.
-- **History:** the first sync loads the last 60 days. `make garmin-backfill FROM=2025-01-01` fetches the next 30 days
-  below the oldest stored day at the sync's pace (about 11 minutes; add `BASE_URL=http://localhost:8080/autonomics`
-  for the compose stack). Run it again after that run has finished, until it answers that nothing older is left.
-  It reaches at most five years back.
+- **History:** the first sync loads the last 60 days. `make garmin-backfill FROM=2025-01-01` walks every 30-day chunk
+  below the oldest stored day down to `FROM` at the sync's pace (about 11 minutes per chunk; add
+  `BASE_URL=http://localhost:8080/autonomics` for the compose stack), pausing `Sync:BackfillPause` (default 10
+  minutes) between chunks. A restart ends the job and the same command resumes from the stored frontier. It reaches
+  at most five years back.
 
 ## Garmin
 **Unofficial: not affiliated with or endorsed by Garmin Ltd.**

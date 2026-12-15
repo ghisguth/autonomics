@@ -308,8 +308,14 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   backfill run ended `failed`, its window is planned again, since a stop can leave its last day half fetched. `from`
   may be at most 5 years before today; an older `from` ("A backfill reaches back at most 5 years, to <day>.") or a
   frontier at or before `from` ("Nothing older to fetch: the history already reaches <day>.") answers `400` and
-  records nothing. Call it again after the run has finished for the next 30 days. It shares the sync's gate (a
-  scheduled tick during a backfill run answers `already-running`, a backfill during a run `409`), cool-down (a
+  records nothing. One request is the job: after a chunk ends `succeeded`/`partial` with something stored, the
+  service plans the next chunk with the same `from` and waits `Sync:BackfillPause` (default 10 minutes, zero or
+  less waits not) before running it, until `from` is reached, a run ends `failed`/`skipped`, a run stored nothing,
+  or the app stops; the job is in memory — a restart ends it and the same command resumes from the stored frontier.
+  A backfill request during the job, the pause included, answers `409` with the newest run. A job field guards the
+  job while the gate guards the runs: the gate is released across the pause, so a scheduled tick or a manual sync
+  runs normally during it, and a scheduled tick during a backfill run answers `already-running`. The job shares the
+  sync's cool-down (a
   backfill stopped by a rate limit, a block or an `Outage` pauses every trigger, and the other way round), session
   check, `Sync:RequestDelay` and outage stop. Activities: pages from 0 until the first activity that starts before
   the window or a short page; only unknown activities inside the window are stored, oldest first (newer and known ones
