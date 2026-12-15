@@ -5770,7 +5770,7 @@ tasks:
   title: 'Day tags in the SPA: tag a day from the Throttle strip preview, and a Tags row on the strip'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.1]
   notes: 'Architect 2026-12-14, from the decisions in the M4.1 brief (decisions 1 and 6): uses PUT /api/day-tags/{date};
     the control sits in the strip''s selected-day preview. [2026-12-14 retitle] was ''Day tags in the SPA: tag a day from
@@ -5780,6 +5780,10 @@ tasks:
   startedAt: 2026-12-15T01:09-08:00
   brief: docs/features/briefs/M4.42.md
   rejections: {tests: 1}
+  doneAt: 2026-12-15T01:46-08:00
+  report: docs/features/reports/M4.42.md
+  commits: [d22cb752, 5394f980, a10f7241, aa602678]
+  falsifierGoSha: 46d4e468
 - id: M4.43
   milestone: M4
   title: 'Throttle: leave days carrying chosen tags out of the baseline windows (setting throttle.baselineExcludedTags,
