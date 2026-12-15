@@ -3952,7 +3952,9 @@ tasks:
     fix this neighbour in the same task: require Body Json (and 400, 401 or 403) for a refusal; anything else is transient.
     [2026-12-12 note] Architect 2026-12-12: the committed brief predates the F-011 note (GarminAuthClient.cs:106 IsRefusal
     wiping a session on a non-JSON 4xx). Amend the brief for it before M4.34 leaves the backlog; do not start from the
-    brief as it stands.'
+    brief as it stands. [2026-12-15 note] Architect 2026-12-15: brief Amendment 2 adds F-011 (a non-JSON 4xx on di-refresh
+    wipes a valid session). F-011 alone justifies running this after M2.11 closes and the B013 deploy; unblock it then,
+    with the decisions already recorded in the brief.'
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
