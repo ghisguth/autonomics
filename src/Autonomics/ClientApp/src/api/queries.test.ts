@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityDetailQuery, activityResources, bodyGoalQuery, bodyQuery, bodyResources, dayTagResources, garminAuthQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
+import { activityDetailQuery, activityResources, bodyGoalQuery, bodyQuery, bodyResources, dayTagResources, garminAuthQuery, hypothesesQuery, queryKeys, syncResources, runComparisonsQuery, strengthQuery, wellnessQuery } from "./queries";
 
 describe("queries", () => {
 	it("keys the run comparisons by resource and range", () => {
@@ -41,6 +41,13 @@ describe("queries", () => {
 	it("polls the Garmin connection state every minute under the garmin-auth resource, which a sync refreshes", () => {
 		expect(garminAuthQuery().queryKey).toEqual(["garmin-auth"]);
 		expect(garminAuthQuery().refetchInterval).toBe(60_000);
-		expect(syncResources).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities"]);
+		expect(syncResources).toEqual(["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities", "hypotheses"]);
+	});
+
+	it("keys the hypotheses report without a range, under the resources a sync or an upload changes", () => {
+		expect(queryKeys.hypotheses()).toEqual(["hypotheses"]);
+		expect(hypothesesQuery().queryKey).toEqual(["hypotheses"]);
+		expect(bodyResources).toContain("hypotheses");
+		expect(syncResources).toContain("hypotheses");
 	});
 });

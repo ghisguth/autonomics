@@ -55,7 +55,7 @@ describe("FitIndexUpload", () => {
 		expect(await screen.findByText("Uploaded scale CSV: 12 readings")).toBeInTheDocument();
 		expect(screen.getByRole("status")).not.toHaveTextContent("private-scale-export");
 		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/fitindex/uploads");
-		expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([["body"], ["weekly"], ["summary"]]);
+		expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([["body"], ["weekly"], ["summary"], ["hypotheses"]]);
 	});
 
 	it("says when the upload was already stored", async () => {

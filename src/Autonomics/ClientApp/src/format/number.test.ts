@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { formatDecimal, formatKg, formatKm, formatMs, formatSigned, formatSignedKg, formatWhole, plural } from "./number";
+import { formatDecimal, formatKg, formatKm, formatMs, formatPValue, formatSigned, formatSignedKg, formatWhole, plural } from "./number";
 
 describe("number formatters", () => {
 	it("keeps one decimal by default and rounds half away", () => {
 		expect(formatDecimal(48.46)).toBe("48.5");
 		expect(formatDecimal(61)).toBe("61.0");
 		expect(formatDecimal(-0.04)).toBe("-0.0");
+	});
+
+	it("prints a p value like the POC: below 0.0001 as <0.0001, else four decimals", () => {
+		expect(formatPValue(5e-7)).toBe("<0.0001");
+		expect(formatPValue(0.0001)).toBe("0.0001");
+		expect(formatPValue(0.6766474974628789)).toBe("0.6766");
+		expect(formatPValue(0.09999)).toBe("0.1000");
 	});
 
 	it("takes the digits", () => {

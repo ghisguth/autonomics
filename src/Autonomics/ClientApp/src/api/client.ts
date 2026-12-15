@@ -10,6 +10,7 @@ import type {
 	GarminAuthStatusResponse,
 	GarminLoginResponse,
 	HrZoneProfileDto,
+	HypothesesResponse,
 	NewHrZoneProfile,
 	ReprocessResponse,
 	RunComparisonsResponse,
@@ -269,6 +270,11 @@ export function fetchBodyLast(kind: FitIndexKind, signal?: AbortSignal): Promise
 /** Fetches `GET /api/body/goal?date=`: the goal and cut-tracker verdict as of the date. */
 export function fetchBodyGoal(date: string, signal?: AbortSignal): Promise<BodyGoalDto> {
 	return getJson<BodyGoalDto>("body/goal", { date }, signal);
+}
+
+/** Fetches `GET /api/hypotheses`: the 14 weekly hypothesis tests over the whole history, as the API computed them. */
+export function fetchHypotheses(signal?: AbortSignal): Promise<HypothesesResponse> {
+	return getJson<HypothesesResponse>("hypotheses", undefined, signal);
 }
 
 /** The file name the Markdown export of a range is saved as; the server names its download the same way. */

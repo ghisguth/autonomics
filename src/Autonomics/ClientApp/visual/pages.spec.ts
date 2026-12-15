@@ -12,7 +12,7 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
 	expect(scrollWidth, "the page is as wide as the viewport").toBeLessThanOrEqual(width);
 }
 
-/** The seven routes in the normal scenario, on every project (desktop and mobile, light and dark). */
+/** The eight routes in the normal scenario, on every project (desktop and mobile, light and dark). */
 const pages = [
 	["dashboard", "/"],
 	["summary", "/summary"],
@@ -20,6 +20,7 @@ const pages = [
 	["strength", "/strength"],
 	["wellness", "/wellness"],
 	["body", "/body"],
+	["hypotheses", "/hypotheses"],
 	["settings", "/settings"],
 ] as const;
 

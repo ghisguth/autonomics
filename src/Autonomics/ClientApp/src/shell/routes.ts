@@ -14,6 +14,7 @@ export const routes: readonly AppRoute[] = [
 	{ path: "/strength", label: "Strength", usesRange: true },
 	{ path: "/wellness", label: "Wellness", usesRange: true },
 	{ path: "/body", label: "Body", usesRange: true },
+	{ path: "/hypotheses", label: "Hypotheses", usesRange: false },
 	{ path: "/settings", label: "Settings", usesRange: false },
 ];
 

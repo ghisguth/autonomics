@@ -8,13 +8,14 @@ import { DashboardPage } from "./shell/DashboardPage";
 import { NotFoundPage } from "./shell/Pages";
 import { routerBasename, routes, type AppRoute } from "./shell/routes";
 
-// The landing route stays eager; the six it links to load in their own chunks, behind the boundary inside the shell.
+// The landing route stays eager; the seven it links to load in their own chunks, behind the boundary inside the shell.
 const SettingsPage = lazy(() => import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const SummaryPage = lazy(() => import("./summary/SummaryPage").then((m) => ({ default: m.SummaryPage })));
 const RunsPage = lazy(() => import("./runs/RunsPage").then((m) => ({ default: m.RunsPage })));
 const StrengthPage = lazy(() => import("./strength/StrengthPage").then((m) => ({ default: m.StrengthPage })));
 const WellnessPage = lazy(() => import("./wellness/WellnessPage").then((m) => ({ default: m.WellnessPage })));
 const BodyPage = lazy(() => import("./body/BodyPage").then((m) => ({ default: m.BodyPage })));
+const HypothesesPage = lazy(() => import("./hypotheses/HypothesesPage").then((m) => ({ default: m.HypothesesPage })));
 
 function PageFor({ route }: { route: AppRoute }) {
 	switch (route.path) {
@@ -30,6 +31,8 @@ function PageFor({ route }: { route: AppRoute }) {
 			return <WellnessPage />;
 		case "/body":
 			return <BodyPage />;
+		case "/hypotheses":
+			return <HypothesesPage />;
 		case "/settings":
 			return <SettingsPage />;
 		default:

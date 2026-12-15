@@ -74,7 +74,7 @@ function clientGetPaths(): string[] {
 
 describe("visual fixtures", () => {
 	it("has a generator for every endpoint the client reads", () => {
-		expect(clientGetPaths()).toHaveLength(16);
+		expect(clientGetPaths()).toHaveLength(17);
 		expect([...new Set(routes.map((route) => route.path))].sort()).toEqual([...clientGetPaths(), ...ACTIVITY_DETAIL_PATHS].sort());
 	});
 
@@ -98,6 +98,7 @@ describe("visual fixtures", () => {
 				"BodyMeasurementDto[]",
 				"BodyGoalDto",
 				"BodyLastDto",
+				"HypothesesResponse",
 			]),
 		);
 	});

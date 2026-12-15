@@ -2,6 +2,7 @@ import { ACTIVITY_RUN_ID, ACTIVITY_STRENGTH_ID, activityRunDetail, activityStren
 import { runComparisons, runComparisonsEmpty } from "./runs";
 import { bodyGoal, bodyLastScale, bodyLastTape, bodyReadings } from "./body";
 import { dayTags } from "./dayTags";
+import { hypotheses } from "./hypotheses";
 import { FROZEN_TODAY } from "./clock";
 import { hrZoneProfiles } from "./hrzones";
 import { FAILING_PATHS, serverProblem, type Scenario } from "./scenarios";
@@ -82,6 +83,8 @@ export const routes: readonly FixtureRoute[] = [
 	get("body/last", { kind: "tape" }, "BodyLastDto", () => bodyLastTape),
 	// The Goal card reads the verdict as of the range end; the goal query is enabled on the scale tab even when the range is empty, so the route answers in every scenario.
 	get("body/goal", { date: defaultRange.to }, "BodyGoalDto", () => bodyGoal),
+	// The hypotheses report reads the whole history, never the range: scenario-independent like settings/hr-zones.
+	get("hypotheses", {}, "HypothesesResponse", () => hypotheses),
 ];
 
 function sameQuery(search: URLSearchParams, expected: Query): boolean {

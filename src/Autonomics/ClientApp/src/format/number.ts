@@ -29,6 +29,11 @@ export function formatWhole(value: number): string {
 	return String(Math.round(value));
 }
 
+/** A p value like the POC's `fp`: below `0.0001` reads `<0.0001`, else four decimals. */
+export function formatPValue(value: number): string {
+	return value < 0.0001 ? "<0.0001" : value.toFixed(4);
+}
+
 /** A count with its noun, `1 run` or `3 runs`. */
 export function plural(count: number, one: string, many: string): string {
 	return `${count} ${count === 1 ? one : many}`;

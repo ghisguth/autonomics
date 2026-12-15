@@ -4,6 +4,7 @@ import {
 	describeError,
 	fetchActivityDetail,
 	fetchGarminAuthStatus,
+	fetchHypotheses,
 	loginGarmin,
 	startSync,
 	verifyGarminMfa,
@@ -193,6 +194,14 @@ describe("api client", () => {
 		await fetchStrength("2026-08-14", "2026-11-18");
 
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/strength?from=2026-08-14&to=2026-11-18"]);
+	});
+
+	it("fetches the hypotheses report with no query", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
+
+		await fetchHypotheses();
+
+		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/hypotheses"]);
 	});
 
 	it("describes an error by its problem title, else its HTTP status", () => {

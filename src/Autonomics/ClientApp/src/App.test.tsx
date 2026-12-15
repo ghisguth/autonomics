@@ -5,6 +5,7 @@ import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
 import { bodyGoal, readings } from "./body/testFixtures";
+import { hypotheses } from "./hypotheses/testFixtures";
 import { comparisons } from "./runs/testFixtures";
 import { strength } from "./strength/testFixtures";
 import { summary, weeks } from "./summary/testFixtures";
@@ -45,6 +46,7 @@ describe("App", () => {
 				"/autonomics/api/wellness": wellnessResponse([]),
 				"/autonomics/api/body": readings,
 				"/autonomics/api/body/goal": bodyGoal,
+				"/autonomics/api/hypotheses": hypotheses,
 			};
 			return new Response(JSON.stringify(bodies[path] ?? []));
 		});
@@ -93,6 +95,7 @@ describe("App", () => {
 		["/autonomics/strength", "Strength"],
 		["/autonomics/wellness", "Wellness"],
 		["/autonomics/body", "Body"],
+		["/autonomics/hypotheses", "Hypotheses"],
 		["/autonomics/settings", "Settings"],
 	])("keeps the %s page title for screen readers only (%s)", async (url, title) => {
 		renderAt(url);

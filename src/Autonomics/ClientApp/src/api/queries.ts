@@ -7,6 +7,7 @@ import {
 	fetchDayTags,
 	fetchGarminAuthStatus,
 	fetchHrZoneProfiles,
+	fetchHypotheses,
 	fetchRunComparisons,
 	fetchSettings,
 	fetchStatus,
@@ -39,10 +40,11 @@ export const queryKeys = {
 	body: (from: string, to: string) => ["body", from, to] as const,
 	bodyLast: (kind: FitIndexKind) => ["body", "last", kind] as const,
 	bodyGoal: (date: string) => ["body", "goal", date] as const,
+	hypotheses: () => ["hypotheses"] as const,
 };
 
 /** Resources that a FitIndex upload changes. */
-export const bodyResources = ["body", "weekly", "summary"] as const;
+export const bodyResources = ["body", "weekly", "summary", "hypotheses"] as const;
 
 /** Resources that read activity projections. */
 export const activityResources = ["summary", "weekly", "runs", "strength", "activities"] as const;
@@ -51,7 +53,7 @@ export const activityResources = ["summary", "weekly", "runs", "strength", "acti
 export const dayTagResources = ["day-tags", "throttle"] as const;
 
 /** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
-export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities"] as const;
+export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth", "activities", "hypotheses"] as const;
 
 /** How often the Garmin connection state is re-read (ms). */
 export const GARMIN_AUTH_REFETCH_MS = 60_000;
@@ -92,6 +94,8 @@ export const bodyQuery = (from: string, to: string) => queryOptions({ queryKey: 
 export const bodyLastQuery = (kind: FitIndexKind) => queryOptions({ queryKey: queryKeys.bodyLast(kind), queryFn: ({ signal }) => fetchBodyLast(kind, signal) });
 
 export const bodyGoalQuery = (date: string) => queryOptions({ queryKey: queryKeys.bodyGoal(date), queryFn: ({ signal }) => fetchBodyGoal(date, signal) });
+
+export const hypothesesQuery = () => queryOptions({ queryKey: queryKeys.hypotheses(), queryFn: ({ signal }) => fetchHypotheses(signal) });
 
 /** One client per app (and per test): no refetch on focus; `retry` is off in tests. */
 export function createQueryClient(retry: boolean | number = 1): QueryClient {
