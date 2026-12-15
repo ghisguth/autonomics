@@ -49,6 +49,7 @@ public sealed class RollupStore : IRollupStore
 				VigorousMinutes = e.VigorousMinutes,
 				SleepS = e.SleepS,
 				Vo2Max = e.Vo2Max,
+				Acwr = e.Acwr,
 			})
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
