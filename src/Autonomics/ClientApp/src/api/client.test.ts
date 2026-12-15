@@ -18,6 +18,8 @@ import {
 	fetchThrottle,
 	fetchThrottleHistory,
 	fetchWeekly,
+	fetchDayTags,
+	saveDayTags,
 	getJson,
 	postJson,
 	putJson,
@@ -144,6 +146,18 @@ describe("api client", () => {
 		await fetchSettings();
 
 		expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/autonomics/api/throttle", "/autonomics/api/throttle/history?from=2026-11-10&to=2026-12-09", "/autonomics/api/settings"]);
+	});
+
+	it("reads the day tags of a range and puts a day's full set", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+
+		await fetchDayTags("2026-11-10", "2026-12-09");
+		await saveDayTags("2026-11-20", ["illness", "fast"]);
+
+		expect(fetchMock.mock.calls[0][0]).toBe("/autonomics/api/day-tags?from=2026-11-10&to=2026-12-09");
+		expect(fetchMock.mock.calls[1][0]).toBe("/autonomics/api/day-tags/2026-11-20");
+		expect(fetchMock.mock.calls[1][1]?.method).toBe("PUT");
+		expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({ tags: ["illness", "fast"] });
 	});
 
 	it("fetches the summary and the weekly rollups for a range", async () => {

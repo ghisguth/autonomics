@@ -1,6 +1,8 @@
 import type {
 	BodyLastDto,
 	BodyMeasurementDto,
+	DayTag,
+	DayTagsDto,
 	FitIndexKind,
 	FitIndexUploadResponse,
 	GarminAuthStatusResponse,
@@ -166,6 +168,16 @@ export function fetchThrottle(signal?: AbortSignal): Promise<ThrottleDayDto> {
 /** Fetches `GET /api/throttle/history?from=&to=`: one day per date, ascending. */
 export function fetchThrottleHistory(from: string, to: string, signal?: AbortSignal): Promise<ThrottleDayDto[]> {
 	return getJson<ThrottleDayDto[]>("throttle/history", { from, to }, signal);
+}
+
+/** Fetches `GET /api/day-tags?from=&to=`: the tagged days of the range, ascending. */
+export function fetchDayTags(from: string, to: string, signal?: AbortSignal): Promise<DayTagsDto[]> {
+	return getJson<DayTagsDto[]>("day-tags", { from, to }, signal);
+}
+
+/** `PUT /api/day-tags/{date}`: replaces the day's tag set; answers with the stored day. */
+export function saveDayTags(date: string, tags: readonly DayTag[], signal?: AbortSignal): Promise<DayTagsDto> {
+	return putJson<DayTagsDto>(`day-tags/${encodeURIComponent(date)}`, { tags }, signal);
 }
 
 /** Fetches `GET /api/settings`: the effective settings. */

@@ -2,6 +2,7 @@ import { QueryClient, queryOptions } from "@tanstack/react-query";
 import {
 	fetchBody,
 	fetchBodyLast,
+	fetchDayTags,
 	fetchGarminAuthStatus,
 	fetchHrZoneProfiles,
 	fetchRunComparisons,
@@ -26,6 +27,7 @@ export const queryKeys = {
 	hrZones: () => ["settings", "hr-zones"] as const,
 	throttle: () => ["throttle"] as const,
 	throttleHistory: (from: string, to: string) => ["throttle", "history", from, to] as const,
+	dayTags: (from: string, to: string) => ["day-tags", from, to] as const,
 	summary: (from: string, to: string) => ["summary", from, to] as const,
 	weekly: (from: string, to: string) => ["weekly", from, to] as const,
 	runComparisons: (from: string, to: string) => ["runs", "comparisons", from, to] as const,
@@ -40,6 +42,9 @@ export const bodyResources = ["body", "weekly", "summary"] as const;
 
 /** Resources that read activity projections. */
 export const activityResources = ["summary", "weekly", "runs", "strength"] as const;
+
+/** Resources that a day-tag write changes. */
+export const dayTagResources = ["day-tags"] as const;
 
 /** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
 export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"] as const;
@@ -63,6 +68,8 @@ export const hrZonesQuery = () => queryOptions({ queryKey: queryKeys.hrZones(), 
 export const throttleQuery = () => queryOptions({ queryKey: queryKeys.throttle(), queryFn: ({ signal }) => fetchThrottle(signal) });
 
 export const throttleHistoryQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.throttleHistory(from, to), queryFn: ({ signal }) => fetchThrottleHistory(from, to, signal) });
+
+export const dayTagsQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.dayTags(from, to), queryFn: ({ signal }) => fetchDayTags(from, to, signal) });
 
 export const summaryQuery = (from: string, to: string) => queryOptions({ queryKey: queryKeys.summary(from, to), queryFn: ({ signal }) => fetchSummary(from, to, signal) });
 

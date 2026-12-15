@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acwrStatusLabel, acwrStatusTone, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone } from "./labels";
+import { acwrStatusLabel, acwrStatusTone, dayTagLabel, dayTagList, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone } from "./labels";
 
 describe("labels", () => {
 	it.each([
@@ -90,5 +90,21 @@ describe("labels", () => {
 	])("reads ACWR status %s as %s, labelled %s", (status, tone, label) => {
 		expect(acwrStatusTone(status)).toBe(tone);
 		expect(acwrStatusLabel(status)).toBe(label);
+	});
+
+	it.each([
+		["illness", "Illness"],
+		["travel", "Travel"],
+		["alcohol", "Alcohol"],
+		["injury", "Injury"],
+		["race", "Race"],
+		["fast", "Fast"],
+	] as const)("names the six day tags and lists them in the given order: %s reads %s", (tag, label) => {
+		expect(dayTagLabel(tag)).toBe(label);
+	});
+
+	it("lists the day tags in the given order and none as an empty string", () => {
+		expect(dayTagList(["illness", "travel"])).toBe("Illness, Travel");
+		expect(dayTagList([])).toBe("");
 	});
 });

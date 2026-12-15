@@ -1,3 +1,5 @@
+import type { DayTag } from "../api/types";
+
 /** How a status reads at a glance: the chip colour, never the only signal. */
 export type Tone = "good" | "caution" | "bad" | "neutral";
 
@@ -89,4 +91,16 @@ export function acwrStatusTone(status: string): Tone {
 /** Garmin's ACWR status (`VERY_HIGH`) in sentence case (`Very high`). */
 export function acwrStatusLabel(status: string): string {
 	return sentenceCase(status);
+}
+
+const dayTagLabels: Readonly<Record<DayTag, string>> = { illness: "Illness", travel: "Travel", alcohol: "Alcohol", injury: "Injury", race: "Race", fast: "Fast" };
+
+/** A day tag as its name (`illness` reads `Illness`). */
+export function dayTagLabel(tag: DayTag): string {
+	return dayTagLabels[tag];
+}
+
+/** The day's tags as their names in the given order; no tags read as `""`. */
+export function dayTagList(tags: readonly DayTag[]): string {
+	return tags.map(dayTagLabel).join(", ");
 }
