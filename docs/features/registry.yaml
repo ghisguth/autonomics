@@ -4903,7 +4903,7 @@ tasks:
     never fetched again'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-009; verified by the architect
     against the code. A deliberate rule (docs/architecture/GARMIN.md section 4, lines 228-232; SyncComponentTests.PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync)
@@ -4916,6 +4916,8 @@ tasks:
     M2.11 dependency is replaced by a deploy rule. The code may land on main now; no production deploy that carries it
     until M2.11''s day-9 checks are done (about 2026-12-19), so the observed week keeps its sync code.'
   batch: B013
+  startedAt: 2026-12-14T20:25-08:00
+  brief: docs/features/briefs/M6.27.md
 - id: M6.28
   milestone: M6
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
