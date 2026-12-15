@@ -5790,7 +5790,7 @@ tasks:
     default [])'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M6.28, M4.1, M4.42, M6.46]
   notes: 'Architect 2026-12-14, from the decisions in the M4.1 brief (decision 5): a filter on the two baseline windows
     of ReadinessThrottle, applied to M6.28''s baselineGapDays window. [2026-12-14 depends] added M4.42, M6.46; removed
@@ -5798,6 +5798,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T01:47-08:00
   brief: docs/features/briefs/M4.43.md
+  doneAt: 2026-12-15T02:34-08:00
+  report: docs/features/reports/M4.43.md
+  commits: [d3c090aa, 5bd6a004, a69d6e5f, 393f0b1e, 604e55b7]
+  falsifierGoSha: 604e55b7
 - id: M4.44
   milestone: M4
   title: 'Body page: the Goal card at the top of the Scale tab from GET /api/body/goal'
