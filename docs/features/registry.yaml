@@ -6059,7 +6059,7 @@ tasks:
     the chunk after it'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-15 of M5.27 at HEAD: RunGatedAsync (src/Autonomics/Sync/SyncService.cs:257-278) calls
     PrepareAsync before the pause, and PrepareAsync checks the cool-down (GetLastStopAsync, :221) and the session state
@@ -6077,3 +6077,5 @@ tasks:
     deploy before M2.11''s day-9 checks (about 2026-12-19).'
   fixes: M5.27
   batch: B013
+  startedAt: 2026-12-15T11:22-08:00
+  brief: docs/features/briefs/M5.29.md
