@@ -3887,8 +3887,7 @@ tasks:
   falsifierGoSha: 5b8b6352
 - id: M2.26
   milestone: M2
-  title: Sync runs store each failed step (endpoint, day, kind, HTTP status) and the sync details sheet lists them; after
-    M2.11 ends
+  title: Sync runs store each failed step (endpoint, day, kind, HTTP status) and the sync details sheet lists them
   tier: T2
   kind: feature
   status: ready
@@ -3896,7 +3895,9 @@ tasks:
   notes: '[2026-12-11 depends] added M2.11; removed - [2026-12-14 depends] added -; removed M2.11 [2026-12-14 note] Architect
     2026-12-14 (user: pull every doable row into B013): the M2.11 dependency is replaced by a deploy rule. The code may
     land on main now; no production deploy that carries it until M2.11''s day-9 checks are done (about 2026-12-19), so
-    the observed week keeps its sync code.'
+    the observed week keeps its sync code. [2026-12-14 retitle] was ''Sync runs store each failed step (endpoint, day,
+    kind, HTTP status) and the sync details sheet lists them; after M2.11 ends'': The M2.11 dependency became a deploy
+    rule (51855b7d).'
   batch: B013
 - id: M2.27
   milestone: M2
