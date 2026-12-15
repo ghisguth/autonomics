@@ -31,7 +31,7 @@ public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 	public const string To = "2026-12-06";
 
 	private static readonly DateOnly SampleDay = new(2026, 12, 6);
-	private static readonly DateOnly FirstGeneratedDay = new(2026, 10, 19);
+	private static readonly DateOnly FirstGeneratedDay = new(2026, 9, 21);
 	private static readonly DateOnly LastGeneratedDay = new(2026, 12, 5);
 	private static readonly DateOnly MissingDay = new(2026, 11, 26);
 	private static readonly DateOnly FirstDip = new(2026, 11, 28);

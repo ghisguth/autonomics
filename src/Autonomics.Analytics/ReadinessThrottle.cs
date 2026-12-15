@@ -8,8 +8,9 @@ namespace Autonomics.Analytics;
 
 /// <summary>
 /// The Readiness Throttle calculator (docs/architecture/ANALYTICS.md §8): for each day, HRV, sleep and readiness are judged against
-/// their own rolling baseline, and the condition is red when HRV fired or sleep and readiness both did. Every window ends on the
-/// judged day, inclusive; a day without a row or a null cell is skipped, never read as 0.
+/// their own rolling baseline, and the condition is red when HRV fired or sleep and readiness both did. Every evaluation window ends
+/// on the judged day, inclusive; the baseline window ends <see cref="ThrottleSettings.BaselineGapDays"/> days before it, so a recent
+/// trough cannot pull its own baseline down. A day without a row or a null cell is skipped, never read as 0.
 /// </summary>
 public sealed class ReadinessThrottle
 {
@@ -34,8 +35,9 @@ public sealed class ReadinessThrottle
 
 	/// <summary>Evaluates every calendar day of an inclusive range.</summary>
 	/// <param name="days">
-	/// The wellness days available, in any order (a repeated date keeps the last); they should reach back <see cref="ThrottleSettings.BaselineDays"/>
-	/// days before <paramref name="from"/>, or the first days have a shorter baseline.
+	/// The wellness days available, in any order (a repeated date keeps the last); they should reach back
+	/// <see cref="ThrottleSettings.BaselineDays"/> + <see cref="ThrottleSettings.BaselineGapDays"/> days before <paramref name="from"/>,
+	/// or the first days have a shorter baseline.
 	/// </param>
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day, not before <paramref name="from"/>.</param>
@@ -146,7 +148,7 @@ public sealed class ReadinessThrottle
 
 	private ThrottleSignalDto Hrv(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)
 	{
-		var baseline = Window(byDate, date, _settings.BaselineDays, d => d.HrvLastNightMs);
+		var baseline = Window(byDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, d => d.HrvLastNightMs);
 		var value = Mean(Window(byDate, date, _settings.HrvAverageDays, d => d.HrvLastNightMs));
 		double? mean = null;
 		double? threshold = null;
@@ -200,7 +202,7 @@ public sealed class ReadinessThrottle
 
 	private ThrottleSignalDto Floor(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date, Func<ThrottleDay, double?> cell, int averageDays, double percentile, bool falling)
 	{
-		var baseline = Window(byDate, date, _settings.BaselineDays, cell);
+		var baseline = Window(byDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, cell);
 		var value = Mean(Window(byDate, date, averageDays, cell));
 		var previous = falling ? Mean(Window(byDate, date.AddDays(-1), averageDays, cell)) : null;
 		double? mean = null;

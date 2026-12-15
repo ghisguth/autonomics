@@ -36,9 +36,10 @@ public sealed class ThrottleService
 	{
 		var settings = (await _settingsStore.GetAsync(cancellationToken).ConfigureAwait(false)).Throttle;
 
-		// The first day's baseline window starts baselineDays - 1 days back, its previous-day readiness average ends a day earlier
-		// still inside it, and baselineDays (at least 7) covers the 7-night maximum of shortSleepNights.
-		var first = from.AddDays(-settings.BaselineDays);
+		// The first day's baseline window ends baselineGapDays days before it and spans baselineDays, so the read reaches back
+		// baselineDays + baselineGapDays; the previous-day readiness average ends a day earlier still inside it, and baselineDays
+		// (at least 7) covers the 7-night maximum of shortSleepNights.
+		var first = from.AddDays(-(settings.BaselineDays + settings.BaselineGapDays));
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var days = await context.DailyWellness.AsNoTracking()
 			.Where(e => e.Date >= first && e.Date <= to)

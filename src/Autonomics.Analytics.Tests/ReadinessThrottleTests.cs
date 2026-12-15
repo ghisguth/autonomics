@@ -578,6 +578,42 @@ public sealed class ReadinessThrottleTests
 		]);
 	}
 
+	[Fact]
+	public void AThreeWeekHrvTroughShouldStayRedWhileTheBaselineLeavesOutTheTrough()
+	{
+		// Arrange: 60 normal nights cycling 61 66 69 63 67 64 65, then 21 trough nights (7 each at 48, 50, 53); the judged day is trough day 21.
+		double?[] cycle = [61, 66, 69, 63, 67, 64, 65];
+		double?[] hrv = [.. Enumerable.Range(0, 60).Select(i => cycle[i % 7]), .. Enumerable.Repeat<double?>(48, 7), .. Enumerable.Repeat<double?>(50, 7), .. Enumerable.Repeat<double?>(53, 7)];
+		var days = Series(Today, hrv: hrv, sleep: [.. Enumerable.Repeat<double?>(60, 81)], readiness: [.. Enumerable.Repeat<double?>(60, 81)]);
+
+		// Act
+		var day = Evaluate(days, new ThrottleSettings());
+
+		// Assert: the baseline (D-87..D-28) holds only normal days, so 12 ms below the earlier normal still fires.
+		Near(day.Hrv.Value, 53.0);
+		Near(day.Hrv.Baseline, 3444.0 / 53.0);
+		Near(day.Hrv.Threshold, (3444.0 / 53.0) - Math.Sqrt(17542.0 / 53.0 / 52.0));
+		day.Hrv.BaselineCount.ShouldBe(53);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+	}
+
+	[Fact]
+	public void ASleepTroughShouldStayBelowTheFloorWhileTheBaselineLeavesOutTheTrough()
+	{
+		// Arrange: 60 nights at 70, then 21 at 40; HRV and readiness stay flat at 60, so only the sleep floor decides.
+		var days = Series(Today, hrv: [.. Enumerable.Repeat<double?>(60, 81)], sleep: [.. Enumerable.Repeat<double?>(70, 60), .. Enumerable.Repeat<double?>(40, 21)], readiness: [.. Enumerable.Repeat<double?>(60, 81)]);
+
+		// Act
+		var day = Evaluate(days, new ThrottleSettings());
+
+		// Assert: the floor (D-87..D-28) rests on the 70s, so the trough stays below it.
+		Near(day.Sleep.Threshold, 70.0);
+		day.Sleep.BaselineCount.ShouldBe(53);
+		Near(day.Sleep.Value, 40.0);
+		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+	}
+
 	private static void Near(double? actual, double expected)
 	{
 		actual.ShouldNotBeNull();
@@ -589,6 +625,7 @@ public sealed class ReadinessThrottleTests
 
 	private static ThrottleSettings Settings(
 		int baselineDays = 5,
+		int baselineGapDays = 0,
 		int minimumBaselineDays = 5,
 		int hrvAverageDays = 1,
 		double hrvSdMultiplier = 1,
@@ -600,6 +637,7 @@ public sealed class ReadinessThrottleTests
 		{
 			MinimumSignals = minimumSignals,
 			BaselineDays = baselineDays,
+			BaselineGapDays = baselineGapDays,
 			MinimumBaselineDays = minimumBaselineDays,
 			HrvAverageDays = hrvAverageDays,
 			HrvSdMultiplier = hrvSdMultiplier,

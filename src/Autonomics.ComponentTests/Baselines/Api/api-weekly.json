@@ -9,19 +9,19 @@
       "days": 7,
       "daysWithData": 7,
       "wellness": {
-        "restingHrBpm": 54.3,
-        "hrvLastNightMs": 60,
+        "restingHrBpm": 54,
+        "hrvLastNightMs": 60.3,
         "stressAvg": null,
-        "sleepScore": 80.7,
-        "readinessScore": 69.1,
+        "sleepScore": 80.4,
+        "readinessScore": 70.9,
         "bodyBatteryCharged": null,
         "bodyBatteryDrained": null,
         "loadAerobicLow": null,
         "loadAerobicHigh": null,
         "loadAnaerobic": null,
-        "steps": 64029,
-        "activeKcal": 3521,
-        "vigorousMinutes": 67,
+        "steps": 71281,
+        "activeKcal": 3969,
+        "vigorousMinutes": 113,
         "sleepS": 184500,
         "vo2Max": 51.0
       },
@@ -70,19 +70,19 @@
       "days": 7,
       "daysWithData": 6,
       "wellness": {
-        "restingHrBpm": 53.5,
-        "hrvLastNightMs": 50.2,
+        "restingHrBpm": 54.2,
+        "hrvLastNightMs": 50,
         "stressAvg": null,
         "sleepScore": 81,
-        "readinessScore": 71.7,
+        "readinessScore": 70.5,
         "bodyBatteryCharged": null,
         "bodyBatteryDrained": null,
         "loadAerobicLow": null,
         "loadAerobicHigh": null,
         "loadAnaerobic": null,
-        "steps": 56436,
-        "activeKcal": 3564,
-        "vigorousMinutes": 48,
+        "steps": 62652,
+        "activeKcal": 3948,
+        "vigorousMinutes": 36,
         "sleepS": 158400,
         "vo2Max": 51.0
       },
@@ -131,19 +131,19 @@
       "days": 7,
       "daysWithData": 7,
       "wellness": {
-        "restingHrBpm": 52.3,
+        "restingHrBpm": 52.1,
         "hrvLastNightMs": 56.7,
         "stressAvg": 16,
         "sleepScore": 74,
-        "readinessScore": 55.3,
+        "readinessScore": 55.8,
         "bodyBatteryCharged": 77,
         "bodyBatteryDrained": 64,
         "loadAerobicLow": 1042.7,
         "loadAerobicHigh": 506.5,
         "loadAnaerobic": 81.9,
-        "steps": 87473,
-        "activeKcal": 5566,
-        "vigorousMinutes": 233,
+        "steps": 93689,
+        "activeKcal": 4450,
+        "vigorousMinutes": 221,
         "sleepS": 109860,
         "vo2Max": 51.0
       },
@@ -187,5 +187,12 @@
     }
   ],
   "digestWeekStart": "2026-11-30",
-  "digest": []
+  "digest": [
+    {
+      "topic": "restingHr",
+      "text": "Resting HR averaged 52.1 bpm, 2.0 bpm below the previous 2 weeks (54.1 bpm)",
+      "value": 52.1,
+      "baseline": 54.1
+    }
+  ]
 }

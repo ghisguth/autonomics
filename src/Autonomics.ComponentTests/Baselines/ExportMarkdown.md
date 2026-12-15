@@ -16,9 +16,9 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 | Signal | Verdict | Value | Baseline | Threshold | Baseline days |
 | :-- | :-- | ---: | ---: | ---: | ---: |
-| HRV | noData | 59.7 | — | — | 3 |
-| Sleep | noData | 72.5 | — | — | 3 |
-| Readiness | noData | 75.5 | — | — | 3 |
+| HRV | noData | 59.7 | — | — | 0 |
+| Sleep | noData | 72.5 | — | — | 0 |
+| Readiness | noData | 75.5 | — | — | 0 |
 
 ### Per day
 

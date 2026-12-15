@@ -3,30 +3,30 @@
   "condition": "red",
   "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
   "hrv": {
-    "verdict": "clear",
+    "verdict": "fired",
     "value": 56.714285714285715,
-    "baseline": 58.291666666666664,
-    "threshold": 50.71522407997048,
-    "baselineCount": 48,
+    "baseline": 59.97959183673469,
+    "threshold": 58.54359920794721,
+    "baselineCount": 49,
     "previousValue": null,
     "lowStatusDays": 0
   },
   "sleep": {
     "verdict": "fired",
-    "value": 72.66666666666667,
-    "baseline": 79.93333333333334,
-    "threshold": 78.8,
-    "baselineCount": 45,
+    "value": 71.33333333333333,
+    "baseline": 80.44897959183673,
+    "threshold": 79,
+    "baselineCount": 49,
     "previousValue": null,
     "lowStatusDays": null
   },
   "readiness": {
     "verdict": "fired",
-    "value": 51.666666666666664,
-    "baseline": 68.8,
-    "threshold": 66.8,
-    "baselineCount": 45,
-    "previousValue": 72,
+    "value": 49.666666666666664,
+    "baseline": 70.06122448979592,
+    "threshold": 67,
+    "baselineCount": 49,
+    "previousValue": 69,
     "lowStatusDays": null
   },
   "shortSleep": {

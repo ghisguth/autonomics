@@ -5,7 +5,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.142857142857146,
+      "value": 59.714285714285715,
       "baseline": 59.96551724137931,
       "threshold": 58.514341397434386,
       "baselineCount": 29,
@@ -14,7 +14,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 81,
+      "value": 79,
       "baseline": 80.41379310344827,
       "threshold": 79,
       "baselineCount": 29,
@@ -23,11 +23,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 71.66666666666667,
+      "value": 68.66666666666667,
       "baseline": 70.13793103448276,
       "threshold": 67,
       "baselineCount": 29,
-      "previousValue": 70.33333333333333,
+      "previousValue": 67.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -43,7 +43,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60,
+      "value": 60.285714285714285,
       "baseline": 60,
       "threshold": 58.56161009554385,
       "baselineCount": 30,
@@ -52,7 +52,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 82,
+      "value": 80,
       "baseline": 80.5,
       "threshold": 79,
       "baselineCount": 30,
@@ -61,11 +61,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 69.33333333333333,
+      "value": 70,
       "baseline": 70.03333333333333,
       "threshold": 67,
       "baselineCount": 30,
-      "previousValue": 71.66666666666667,
+      "previousValue": 68.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -81,7 +81,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 59.857142857142854,
+      "value": 60.142857142857146,
       "baseline": 59.935483870967744,
       "threshold": 58.47636349962598,
       "baselineCount": 31,
@@ -99,11 +99,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 70.66666666666667,
+      "value": 71.33333333333333,
       "baseline": 70.09677419354838,
       "threshold": 67,
       "baselineCount": 31,
-      "previousValue": 69.33333333333333,
+      "previousValue": 70,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -119,7 +119,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 59.714285714285715,
+      "value": 60,
       "baseline": 59.9375,
       "threshold": 58.50206143601764,
       "baselineCount": 32,
@@ -128,7 +128,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 80,
+      "value": 82,
       "baseline": 80.375,
       "threshold": 79,
       "baselineCount": 32,
@@ -137,11 +137,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 68.33333333333333,
+      "value": 72.66666666666667,
       "baseline": 69.96875,
       "threshold": 67,
       "baselineCount": 32,
-      "previousValue": 70.66666666666667,
+      "previousValue": 71.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -157,7 +157,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.285714285714285,
+      "value": 59.857142857142854,
       "baseline": 60,
       "threshold": 58.542262026288675,
       "baselineCount": 33,
@@ -166,7 +166,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 79,
+      "value": 81,
       "baseline": 80.36363636363636,
       "threshold": 79,
       "baselineCount": 33,
@@ -175,11 +175,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 69.66666666666667,
+      "value": 70.33333333333333,
       "baseline": 70,
       "threshold": 67,
       "baselineCount": 33,
-      "previousValue": 68.33333333333333,
+      "previousValue": 72.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -195,7 +195,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.142857142857146,
+      "value": 59.714285714285715,
       "baseline": 59.970588235294116,
       "threshold": 58.52489884081412,
       "baselineCount": 34,
@@ -213,11 +213,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 67.33333333333333,
+      "value": 71.66666666666667,
       "baseline": 69.8529411764706,
       "threshold": 66.6,
       "baselineCount": 34,
-      "previousValue": 69.66666666666667,
+      "previousValue": 70.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -233,7 +233,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60,
+      "value": 60.285714285714285,
       "baseline": 60,
       "threshold": 58.565139892041124,
       "baselineCount": 35,
@@ -242,7 +242,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 81,
+      "value": 79,
       "baseline": 80.42857142857143,
       "threshold": 79,
       "baselineCount": 35,
@@ -251,11 +251,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 68.66666666666667,
+      "value": 69.33333333333333,
       "baseline": 69.85714285714286,
       "threshold": 66.8,
       "baselineCount": 35,
-      "previousValue": 67.33333333333333,
+      "previousValue": 71.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -271,7 +271,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 59.857142857142854,
+      "value": 60.142857142857146,
       "baseline": 59.94444444444444,
       "threshold": 58.49147812993088,
       "baselineCount": 36,
@@ -280,7 +280,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 82,
+      "value": 80,
       "baseline": 80.5,
       "threshold": 79,
       "baselineCount": 36,
@@ -289,11 +289,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 70,
+      "value": 70.66666666666667,
       "baseline": 70,
       "threshold": 67,
       "baselineCount": 36,
-      "previousValue": 68.66666666666667,
+      "previousValue": 69.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -309,7 +309,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 59.714285714285715,
+      "value": 60,
       "baseline": 59.945945945945944,
       "threshold": 58.5132727269066,
       "baselineCount": 37,
@@ -327,11 +327,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 71.33333333333333,
+      "value": 68.33333333333333,
       "baseline": 69.97297297297297,
       "threshold": 67,
       "baselineCount": 37,
-      "previousValue": 70,
+      "previousValue": 70.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -347,7 +347,7 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.285714285714285,
+      "value": 59.857142857142854,
       "baseline": 60,
       "threshold": 58.54806745745262,
       "baselineCount": 38,
@@ -356,7 +356,7 @@
     },
     "sleep": {
       "verdict": "clear",
-      "value": 80,
+      "value": 82,
       "baseline": 80.39473684210526,
       "threshold": 79,
       "baselineCount": 38,
@@ -365,11 +365,11 @@
     },
     "readiness": {
       "verdict": "clear",
-      "value": 72.66666666666667,
+      "value": 69.66666666666667,
       "baseline": 70.07894736842105,
       "threshold": 67,
       "baselineCount": 38,
-      "previousValue": 71.33333333333333,
+      "previousValue": 68.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -385,29 +385,29 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.333333333333336,
-      "baseline": 60,
-      "threshold": 58.54806745745262,
-      "baselineCount": 38,
+      "value": 59.666666666666664,
+      "baseline": 59.97435897435897,
+      "threshold": 58.532737455170114,
+      "baselineCount": 39,
       "previousValue": null,
       "lowStatusDays": 0
     },
     "sleep": {
-      "verdict": "fired",
-      "value": 78.5,
-      "baseline": 80.39473684210526,
+      "verdict": "clear",
+      "value": 82.5,
+      "baseline": 80.38461538461539,
       "threshold": 79,
-      "baselineCount": 38,
+      "baselineCount": 39,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 71.5,
-      "baseline": 70.07894736842105,
+      "value": 68.5,
+      "baseline": 70.02564102564102,
       "threshold": 67,
-      "baselineCount": 38,
-      "previousValue": 72.66666666666667,
+      "baselineCount": 39,
+      "previousValue": 69.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -423,29 +423,29 @@
     "directive": "Z4/Z5 work cleared, 100% strength volume.",
     "hrv": {
       "verdict": "clear",
-      "value": 60.166666666666664,
-      "baseline": 60.02564102564103,
-      "threshold": 58.58401950645217,
-      "baselineCount": 39,
+      "value": 60.333333333333336,
+      "baseline": 60,
+      "threshold": 58.56777025192113,
+      "baselineCount": 40,
       "previousValue": null,
       "lowStatusDays": 0
     },
     "sleep": {
       "verdict": "clear",
-      "value": 80,
-      "baseline": 80.41025641025641,
+      "value": 81,
+      "baseline": 80.4,
       "threshold": 79,
-      "baselineCount": 39,
+      "baselineCount": 40,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 73.5,
-      "baseline": 70.15384615384616,
+      "value": 70.5,
+      "baseline": 70.1,
       "threshold": 67,
-      "baselineCount": 39,
-      "previousValue": 71.5,
+      "baselineCount": 40,
+      "previousValue": 68.5,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -457,33 +457,33 @@
   },
   {
     "date": "2026-11-28",
-    "condition": "green",
-    "directive": "Z4/Z5 work cleared, 100% strength volume.",
+    "condition": "red",
+    "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
-      "verdict": "clear",
+      "verdict": "fired",
       "value": 55.333333333333336,
-      "baseline": 59.275,
-      "threshold": 54.31884609415108,
-      "baselineCount": 40,
+      "baseline": 59.951219512195124,
+      "threshold": 58.5029236254338,
+      "baselineCount": 41,
       "previousValue": null,
       "lowStatusDays": 1
     },
     "sleep": {
       "verdict": "clear",
-      "value": 81.5,
-      "baseline": 80.45,
+      "value": 79.5,
+      "baseline": 80.4390243902439,
       "threshold": 79,
-      "baselineCount": 40,
+      "baselineCount": 41,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 70,
-      "baseline": 70.075,
+      "value": 72.5,
+      "baseline": 70.02439024390245,
       "threshold": 67,
-      "baselineCount": 40,
-      "previousValue": 73.5,
+      "baselineCount": 41,
+      "previousValue": 70.5,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -499,29 +499,29 @@
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
       "verdict": "fired",
-      "value": 50.166666666666664,
-      "baseline": 58.5609756097561,
-      "threshold": 51.86377925423611,
-      "baselineCount": 41,
+      "value": 50,
+      "baseline": 59.95238095238095,
+      "threshold": 58.52183643806718,
+      "baselineCount": 42,
       "previousValue": null,
       "lowStatusDays": 2
     },
     "sleep": {
       "verdict": "clear",
-      "value": 82,
-      "baseline": 80.51219512195122,
+      "value": 80,
+      "baseline": 80.5,
       "threshold": 79,
-      "baselineCount": 41,
+      "baselineCount": 42,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 70.66666666666667,
-      "baseline": 70.1219512195122,
+      "value": 71.33333333333333,
+      "baseline": 70.07142857142857,
       "threshold": 67,
-      "baselineCount": 41,
-      "previousValue": 70,
+      "baselineCount": 42,
+      "previousValue": 72.5,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -537,29 +537,29 @@
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
       "verdict": "fired",
-      "value": 45.5,
-      "baseline": 57.88095238095238,
-      "threshold": 49.932329610377806,
-      "baselineCount": 42,
+      "value": 45.166666666666664,
+      "baseline": 60,
+      "threshold": 58.55250627108851,
+      "baselineCount": 43,
       "previousValue": null,
       "lowStatusDays": 3
     },
     "sleep": {
       "verdict": "clear",
       "value": 81,
-      "baseline": 80.45238095238095,
+      "baseline": 80.44186046511628,
       "threshold": 79,
-      "baselineCount": 42,
+      "baselineCount": 43,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 68.33333333333333,
-      "baseline": 70.02380952380952,
+      "value": 72.66666666666667,
+      "baseline": 69.97674418604652,
       "threshold": 67,
-      "baselineCount": 42,
-      "previousValue": 70.66666666666667,
+      "baselineCount": 43,
+      "previousValue": 71.33333333333333,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -575,29 +575,29 @@
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
       "verdict": "fired",
-      "value": 45.333333333333336,
-      "baseline": 57.906976744186046,
-      "threshold": 50.0516965864457,
-      "baselineCount": 43,
+      "value": 45,
+      "baseline": 59.97727272727273,
+      "threshold": 58.53878779491012,
+      "baselineCount": 44,
       "previousValue": null,
       "lowStatusDays": 3
     },
     "sleep": {
       "verdict": "clear",
-      "value": 80.5,
-      "baseline": 80.45238095238095,
+      "value": 81.5,
+      "baseline": 80.4090909090909,
       "threshold": 79,
-      "baselineCount": 42,
+      "baselineCount": 44,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 69,
-      "baseline": 70.02380952380952,
+      "value": 71.5,
+      "baseline": 70,
       "threshold": 67,
-      "baselineCount": 42,
-      "previousValue": 68.33333333333333,
+      "baselineCount": 44,
+      "previousValue": 72.66666666666667,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -613,29 +613,29 @@
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
       "verdict": "fired",
-      "value": 45.166666666666664,
-      "baseline": 57.97727272727273,
-      "threshold": 50.199879619566445,
-      "baselineCount": 44,
+      "value": 45.666666666666664,
+      "baseline": 60,
+      "threshold": 58.56980611613161,
+      "baselineCount": 45,
       "previousValue": null,
       "lowStatusDays": 3
     },
     "sleep": {
-      "verdict": "fired",
-      "value": 78,
-      "baseline": 80.45238095238095,
+      "verdict": "clear",
+      "value": 82,
+      "baseline": 80.4,
       "threshold": 79,
-      "baselineCount": 42,
+      "baselineCount": 45,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
-      "verdict": "fired",
-      "value": 66,
-      "baseline": 70.02380952380952,
-      "threshold": 67,
-      "baselineCount": 42,
-      "previousValue": 69,
+      "verdict": "clear",
+      "value": 74,
+      "baseline": 69.88888888888889,
+      "threshold": 66.8,
+      "baselineCount": 45,
+      "previousValue": 71.5,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -651,29 +651,29 @@
     "directive": null,
     "hrv": {
       "verdict": "fired",
-      "value": 47,
-      "baseline": 57.977777777777774,
-      "threshold": 50.289271335488,
-      "baselineCount": 45,
+      "value": 47.57142857142857,
+      "baseline": 59.95652173913044,
+      "threshold": 58.51189150210121,
+      "baselineCount": 46,
       "previousValue": null,
       "lowStatusDays": 2
     },
     "sleep": {
       "verdict": "noData",
       "value": null,
-      "baseline": 80.45238095238095,
+      "baseline": 80.41304347826087,
       "threshold": 79,
-      "baselineCount": 42,
+      "baselineCount": 46,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "noData",
       "value": null,
-      "baseline": 70.02380952380952,
+      "baseline": 69.8913043478261,
       "threshold": 67,
-      "baselineCount": 42,
-      "previousValue": 66,
+      "baselineCount": 46,
+      "previousValue": 74,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -689,28 +689,28 @@
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
       "verdict": "fired",
-      "value": 46.857142857142854,
-      "baseline": 58.02173913043478,
-      "threshold": 50.41329607044534,
-      "baselineCount": 46,
+      "value": 47.42857142857143,
+      "baseline": 59.95744680851064,
+      "threshold": 58.52859127973624,
+      "baselineCount": 47,
       "previousValue": null,
       "lowStatusDays": 1
     },
     "sleep": {
       "verdict": "clear",
-      "value": 82,
-      "baseline": 80.48837209302326,
+      "value": 80,
+      "baseline": 80.44680851063829,
       "threshold": 79,
-      "baselineCount": 43,
+      "baselineCount": 47,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 75,
-      "baseline": 70.13953488372093,
+      "value": 72,
+      "baseline": 70,
       "threshold": 67,
-      "baselineCount": 43,
+      "baselineCount": 47,
       "previousValue": null,
       "lowStatusDays": null
     },
@@ -723,33 +723,33 @@
   },
   {
     "date": "2026-12-05",
-    "condition": "green",
-    "directive": "Z4/Z5 work cleared, 100% strength volume.",
+    "condition": "red",
+    "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
-      "verdict": "clear",
+      "verdict": "fired",
       "value": 51.42857142857143,
-      "baseline": 58.1063829787234,
-      "threshold": 50.55875437747966,
-      "baselineCount": 47,
+      "baseline": 60,
+      "threshold": 58.55601025523769,
+      "baselineCount": 48,
       "previousValue": null,
       "lowStatusDays": 0
     },
     "sleep": {
       "verdict": "clear",
-      "value": 82.5,
-      "baseline": 80.54545454545455,
+      "value": 80.5,
+      "baseline": 80.5,
       "threshold": 79,
-      "baselineCount": 44,
+      "baselineCount": 48,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "clear",
-      "value": 72,
-      "baseline": 70.11363636363636,
+      "value": 69,
+      "baseline": 69.97916666666667,
       "threshold": 67,
-      "baselineCount": 44,
-      "previousValue": 75,
+      "baselineCount": 48,
+      "previousValue": 72,
       "lowStatusDays": null
     },
     "shortSleep": {
@@ -764,30 +764,30 @@
     "condition": "red",
     "directive": "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.",
     "hrv": {
-      "verdict": "clear",
+      "verdict": "fired",
       "value": 56.714285714285715,
-      "baseline": 58.291666666666664,
-      "threshold": 50.71522407997048,
-      "baselineCount": 48,
+      "baseline": 59.97959183673469,
+      "threshold": 58.54359920794721,
+      "baselineCount": 49,
       "previousValue": null,
       "lowStatusDays": 0
     },
     "sleep": {
       "verdict": "fired",
-      "value": 72.66666666666667,
-      "baseline": 79.93333333333334,
-      "threshold": 78.8,
-      "baselineCount": 45,
+      "value": 71.33333333333333,
+      "baseline": 80.44897959183673,
+      "threshold": 79,
+      "baselineCount": 49,
       "previousValue": null,
       "lowStatusDays": null
     },
     "readiness": {
       "verdict": "fired",
-      "value": 51.666666666666664,
-      "baseline": 68.8,
-      "threshold": 66.8,
-      "baselineCount": 45,
-      "previousValue": 72,
+      "value": 49.666666666666664,
+      "baseline": 70.06122448979592,
+      "threshold": 67,
+      "baselineCount": 49,
+      "previousValue": 69,
       "lowStatusDays": null
     },
     "shortSleep": {

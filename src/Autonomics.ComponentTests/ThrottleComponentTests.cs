@@ -30,6 +30,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		var connection = await postgres.CreateDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
+		await StoreNoGapAsync(factory);
 		await RollupSeed.AddWellnessAsync(factory, Steady(30));
 
 		// Act
@@ -73,6 +74,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		var rows = Steady(30);
 		rows[^2].SleepS = 25200;
 		rows[^1].SleepS = 17000;
+		await StoreNoGapAsync(factory);
 		await RollupSeed.AddWellnessAsync(factory, rows);
 
 		// Act
@@ -102,6 +104,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 			row.HrvLastNightMs = 20;
 		}
 
+		await StoreNoGapAsync(factory);
 		await RollupSeed.AddWellnessAsync(factory, rows);
 
 		// Act
@@ -123,6 +126,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		var connection = await postgres.CreateDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
+		await StoreNoGapAsync(factory);
 		await RollupSeed.AddWellnessAsync(factory, Steady(30));
 
 		// Act: the range starts before the first row and runs past the last.
@@ -160,6 +164,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		rows[^1].HrvLastNightMs = null;
 		rows[^1].SleepScore = null;
 		rows[^1].ReadinessScore = null;
+		await StoreNoGapAsync(factory);
 		await RollupSeed.AddWellnessAsync(factory, rows);
 
 		// Act: the judged day is after the newest row.
@@ -189,19 +194,43 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetThrottleShouldReadAFullBaselineWindowBeforeTheGapAsync()
+	{
+		// Arrange: 90 steady days ending on Last; with the gap the baseline window is D-87..D-28, so the read must reach that far back.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		await RollupSeed.AddWellnessAsync(factory, Steady(90));
+		var settings = factory.Services.GetRequiredService<ISettingsStore>();
+		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
+		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 28 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["hrv"]!["baselineCount"]!.GetValue<int>().ShouldBe(60);
+		json["sleep"]!["baselineCount"]!.GetValue<int>().ShouldBe(60);
+		json["readiness"]!["baselineCount"]!.GetValue<int>().ShouldBe(60);
+	}
+
+	[Fact]
 	public async Task AStoredSettingShouldChangeTheVerdictAsync()
 	{
 		// Arrange: the last day dips from 60 to 55, which stays inside one standard deviation of the baseline.
 		var connection = await postgres.CreateDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
+		await StoreNoGapAsync(factory);
 		var rows = Steady(30);
 		rows[^1].HrvLastNightMs = 55;
 		await RollupSeed.AddWellnessAsync(factory, rows);
 		var before = await ReadAsync(await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken));
 		var settings = factory.Services.GetRequiredService<ISettingsStore>();
 		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
-		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { HrvSdMultiplier = 0 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { HrvSdMultiplier = 0, BaselineGapDays = 0 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
 
 		// Act
 		var after = await ReadAsync(await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken));
@@ -253,6 +282,14 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	/// <summary>Stores the defaults with the baseline gap at 0, so these tests keep today's rule of a baseline ending on the judged day.</summary>
+	private static async Task StoreNoGapAsync(AutonomicsWebApplicationFactory factory)
+	{
+		var settings = factory.Services.GetRequiredService<ISettingsStore>();
+		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
+		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 0 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
 	}
 
 	/// <summary>Consecutive days ending on <see cref="Last"/>, every cell flat: HRV 60 (BALANCED), sleep 70, readiness 80.</summary>
