@@ -66,7 +66,7 @@ fixed title per kind and no `detail`:
 | InvalidCredentials, MfaRejected | `422` | `invalid-credentials`, `mfa-rejected` |
 | MfaExpired (unknown, used or expired challenge) | `410` | `mfa-expired` |
 | RateLimited | `429` | `rate-limited` |
-| Blocked, Rejected, Unexpected | `502` | `blocked`, `rejected`, `unexpected` |
+| Blocked, Outage, Rejected, Unexpected | `502` | `blocked`, `outage`, `rejected`, `unexpected` |
 
 An empty or blank field, a password over 256 characters, or a code or challenge id over 64 characters is
 `400 ValidationProblem` with a fixed message per field (the value is never echoed) and the session is not called.

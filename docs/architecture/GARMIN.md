@@ -144,9 +144,9 @@ Safety rules of the machine (M2.21), all under the gate:
   Garmin is not contacted and nothing is written, so a stale tab or a LAN request can never erase the valid token set
   (only a successful login result writes over a Connected row). A broken Connected session still reaches a login: a
   rejected refresh writes `Expired`.
-- **Login lockout**: after a login or MFA result `RateLimited` or `Blocked`, further logins and MFA steps answer
-  `429 rate-limited` for 15 minutes (`GarminSessionService.LoginCoolDown`) without calling Garmin or writing. It is in
-  memory only, so a restart clears it. `InvalidCredentials` never locks: a typo costs nothing.
+- **Login lockout**: after a login or MFA result `RateLimited`, `Blocked` or `Outage`, further logins and MFA steps
+  answer `429 rate-limited` for 15 minutes (`GarminSessionService.LoginCoolDown`) without calling Garmin or writing.
+  It is in memory only, so a restart clears it. `InvalidCredentials` never locks: a typo costs nothing.
 - **`KeyRingUnavailable` vs `TokensUnreadable`**: when the ring fails to load because of infrastructure (the
   `CryptographicException` has a `DbException`, `TimeoutException`, `IOException` or `SocketException` anywhere in its
   inner chain), the access call answers `Unavailable(KeyRingUnavailable)` and the row is untouched; the next call
@@ -296,12 +296,13 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   the days as ranges. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
 - **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit, a block or an `Outage` records
   `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A
-  token refresh that Garmin answers with a `429` or a block counts the same: a session that cannot open with the reason
-  `RateLimited` or `Blocked` ends `failed` with `error = "<RateLimited|Blocked> at refresh"`, and so does a run whose
-  forced refresh after a `401` on the opening social-profile call or during the run (a daily, profile, activity or
-  download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched by their exact names;
-  any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. The auth path does not
-  tell an outage from a block: a refresh answered with an HTML `503` still reads `Blocked at refresh`.
+  token refresh that Garmin answers with a `429`, a block or an outage counts the same: a session that cannot open with
+  the reason `RateLimited`, `Blocked` or `Outage` ends `failed`, `error = "<RateLimited|Blocked|Outage> at refresh"`,
+  so does a run whose forced refresh after a `401` on the opening social-profile call or during the run (a daily,
+  profile, activity or download call) gets that answer (instead of `Unauthorized at <step>`). The reasons are matched
+  by their exact names; any other reason stays `Unavailable` (or `Unauthorized at <step>`) and starts no cool-down. An
+  HTML `5xx` without `cf-mitigated` on the refresh reads `Outage at refresh` (Garmin is down); a `cf-mitigated` header
+  or an HTML `4xx` page stays `Blocked`.
 - **Backfill** (`POST /api/sync/garmin/backfill` with `{"from":"yyyy-MM-dd"}`, or `make garmin-backfill FROM=…`):
   one run with `trigger = backfill` that fetches history older than any window. Its window is at most 30 days
   (`BackfillWindow.ChunkDays`), newest day first, ending the day before the **frontier** and never before `from`.
