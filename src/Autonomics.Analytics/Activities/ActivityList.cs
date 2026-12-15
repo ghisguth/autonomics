@@ -31,7 +31,7 @@ public static class ActivityList
 		};
 	}
 
-	private static ActivityDto Activity(ActivityFacts a)
+	internal static ActivityDto Activity(ActivityFacts a)
 	{
 		var kind = ActivityKinds.Of(a.TypeKey, a.WorkoutType);
 		var strength = kind == ActivityKind.Strength;
