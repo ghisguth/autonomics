@@ -63,6 +63,7 @@ import {
 	type StrengthResponse,
 	type StrengthRoutineDto,
 	type StrengthSessionDto,
+	type SyncBackfillRequest,
 	type SyncFailedEndpointDto,
 	type SyncFailedStepDto,
 	type SyncRunDto,
@@ -428,6 +429,10 @@ const reprocessRequest: Descriptor<ReprocessRequest> = {
 	from: "string | null",
 	to: "string | null",
 	scope: "ReprocessScope | null",
+};
+
+const syncBackfillRequest: Descriptor<SyncBackfillRequest> = {
+	from: "string",
 };
 
 const reprocessResponse: Descriptor<ReprocessResponse> = {
@@ -933,6 +938,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	StrengthRoutineDto: strengthRoutineDto,
 	StrengthSessionDto: strengthSessionDto,
 	SummaryResponse: summaryResponse,
+	SyncBackfillRequest: syncBackfillRequest,
 	SyncFailedEndpointDto: syncFailedEndpointDto,
 	SyncFailedStepDto: syncFailedStepDto,
 	SyncRunDto: syncRunDto,

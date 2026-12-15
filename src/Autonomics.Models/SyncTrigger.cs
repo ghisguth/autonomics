@@ -17,4 +17,8 @@ public enum SyncTrigger
 	/// <summary>The catch-up run after a successful re-authentication.</summary>
 	[JsonStringEnumMemberName("catchUp")]
 	CatchUp,
+
+	/// <summary>A history backfill run (docs/architecture/GARMIN.md section 4).</summary>
+	[JsonStringEnumMemberName("backfill")]
+	Backfill,
 }

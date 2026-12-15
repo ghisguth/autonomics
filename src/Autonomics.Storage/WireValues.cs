@@ -17,6 +17,7 @@ public static class WireValues
 		[SyncTrigger.Schedule] = "schedule",
 		[SyncTrigger.Manual] = "manual",
 		[SyncTrigger.CatchUp] = "catch_up",
+		[SyncTrigger.Backfill] = "backfill",
 	};
 
 	private static readonly Dictionary<SyncRunStatus, string> Statuses = new()

@@ -38,7 +38,7 @@ export type RunComparisonVerdict = (typeof RUN_COMPARISON_VERDICTS)[number];
 export const SYNC_RUN_STATUSES = ["running", "succeeded", "partial", "failed", "skipped", "stub"] as const;
 export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];
 
-export const SYNC_TRIGGERS = ["schedule", "manual", "catchUp"] as const;
+export const SYNC_TRIGGERS = ["schedule", "manual", "catchUp", "backfill"] as const;
 export type SyncTrigger = (typeof SYNC_TRIGGERS)[number];
 
 export const THROTTLE_CONDITIONS = ["unknown", "green", "red"] as const;
@@ -237,6 +237,10 @@ export interface ReprocessResponse {
 	dailyWellnessRows: number | null;
 	bodyMeasurementRows: number | null;
 	activityRows: number | null;
+}
+
+export interface SyncBackfillRequest {
+	from: string;
 }
 
 export interface FitIndexUploadResponse {

@@ -12,7 +12,7 @@
     "RunComparisonBasis": ["peak", "steadyState"],
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
     "SyncRunStatus": ["running", "succeeded", "partial", "failed", "skipped", "stub"],
-    "SyncTrigger": ["schedule", "manual", "catchUp"],
+    "SyncTrigger": ["schedule", "manual", "catchUp", "backfill"],
     "ThrottleCondition": ["unknown", "green", "red"],
     "ThrottleVerdict": ["fired", "clear", "noData"],
     "Vo2PhaseKind": ["improvement", "decline", "plateau"],
@@ -424,6 +424,9 @@
       "strengthSessions": "number",
       "swimSessions": "number",
       "totalLoad": "number"
+    },
+    "SyncBackfillRequest": {
+      "from": "string"
     },
     "SyncFailedEndpointDto": {
       "section": "string",
