@@ -4903,7 +4903,7 @@ tasks:
     never fetched again'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-009; verified by the architect
     against the code. A deliberate rule (docs/architecture/GARMIN.md section 4, lines 228-232; SyncComponentTests.PartialRunWithEveryDayCoveredShouldMoveTheCursorAsync)
@@ -4918,6 +4918,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T20:25-08:00
   brief: docs/features/briefs/M6.27.md
+  doneAt: 2026-12-14T20:55-08:00
+  report: docs/features/reports/M6.27.md
+  commits: [d548c805, 989d3588]
+  falsifierGoSha: 989d3588
 - id: M6.28
   milestone: M6
   title: Readiness Throttle baseline leaves out the short evaluation window, so a multi-week trough cannot normalise itself
