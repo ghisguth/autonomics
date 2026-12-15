@@ -5867,13 +5867,17 @@ tasks:
   title: Activity detail drawer from the Runs rows and the Strength sessions
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.2]
   notes: 'Split from M4.2 by its brief 2026-12-14 (decision A): the SPA half; the M4.2 brief''s ''Part 2'' section is
     the input for this row''s brief. Decisions F, G, H of the M4.2 brief apply.'
   batch: B013
   startedAt: 2026-12-15T04:31-08:00
   brief: docs/features/briefs/M4.47.md
+  doneAt: 2026-12-15T05:14-08:00
+  report: docs/features/reports/M4.47.md
+  commits: [fd59fa26, '32666844', 546bee19]
+  falsifierGoSha: 546bee19
 - id: M6.48
   milestone: M6
   title: 'Sync: counts.requests counts stats_and_body as one request although the session sends summary and dateRange'
