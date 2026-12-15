@@ -4880,7 +4880,7 @@ tasks:
     not paced'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-014.1; verified by the
     architect against the code. GarminConnectSession.cs:219-221 returns Unexpected when the summary is not a JSON object,
@@ -4893,6 +4893,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T20:03-08:00
   brief: docs/features/briefs/M6.26.md
+  doneAt: 2026-12-14T20:25-08:00
+  report: docs/features/reports/M6.26.md
+  commits: [07ec0e86, e909e954]
+  falsifierGoSha: e909e954
 - id: M6.27
   milestone: M6
   title: 'Sync: a catch-up day counts as covered when one endpoint answered, so endpoints that failed on older days are
