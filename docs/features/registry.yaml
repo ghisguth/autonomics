@@ -3934,7 +3934,7 @@ tasks:
     it an outage on the auth path too'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B005 review. M2.25 renamed only the Connect-call path (GarminConnectSession Classify -> Outage); docs/features/reports/M2.25.md
     Known limitations: a refresh answered with an HTML 503 still maps to StepOutcome.Blocked -> GarminAuthFailure.Blocked
@@ -3957,6 +3957,8 @@ tasks:
     with the decisions already recorded in the brief. [2026-12-15 ready] User 2026-12-15: add it to B013; the code lands
     on main under the no-deploy rule and ships with the B013 deploy after M2.11''s day 9.'
   batch: B013
+  startedAt: 2026-12-15T12:07-08:00
+  brief: docs/features/briefs/M4.34.md
 - id: M5.10
   milestone: M5
   title: 'Sample activity meta carries no real elevation: replace elevation totals in resources/samples/garmin/activities/90000000010_meta.json
