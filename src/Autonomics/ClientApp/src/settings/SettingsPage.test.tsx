@@ -182,6 +182,22 @@ describe("SettingsPage", () => {
 		expect(putBody()).toEqual({ ...zeroGap, throttle: { ...throttleSettings, baselineGapDays: 35 } });
 	});
 
+	it("shows loaded excluded tags as checked boxes and saves the edited set in enum order", async () => {
+		const withFast: SettingsDto = { ...loaded, throttle: { ...throttleSettings, baselineExcludedTags: ["fast"] } };
+		vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? new Response(init.body as string) : read(input, withFast)));
+		const { user } = await open();
+
+		expect(screen.getByRole("checkbox", { name: "Fast" })).toBeChecked();
+		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+		await user.click(screen.getByRole("checkbox", { name: "Travel" }));
+		await user.click(screen.getByRole("checkbox", { name: "Illness" }));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect(puts()).toHaveLength(1);
+		expect((putBody() as SettingsDto).throttle.baselineExcludedTags).toEqual(["illness", "travel", "fast"]);
+	});
+
 	it("puts a 400 on the field it names, stripping the model binder's prefix", async () => {
 		vi.mocked(fetch).mockImplementation(async (input, init) =>
 			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "$.throttle.baselineDays": ["Must be 7 to 365."] } }), { status: 400 }) : read(input),
@@ -217,6 +233,19 @@ describe("SettingsPage", () => {
 		expect(input).toHaveAccessibleDescription("Recent days the baseline leaves out, so a long dip cannot pull its own baseline down; 0 includes them Must be between 0 and 365.");
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		expect((putBody() as SettingsDto).throttle.baselineGapDays).toBe(400);
+	});
+
+	it("puts the server's baselineExcludedTags message under the checkboxes", async () => {
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			init?.method === "PUT" ? new Response(JSON.stringify({ title: "One or more validation errors occurred.", errors: { "throttle.baselineExcludedTags": ["Must not list a tag twice."] } }), { status: 400 }) : read(input),
+		);
+		const { user } = await open();
+
+		await user.click(screen.getByRole("checkbox", { name: "Travel" }));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		await screen.findByText("Must not list a tag twice.");
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it("lists errors for unknown keys in an alert", async () => {

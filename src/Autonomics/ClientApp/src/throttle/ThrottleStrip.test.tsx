@@ -157,6 +157,36 @@ describe("ThrottleStrip", () => {
 		await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).includes("/api/day-tags") && init?.method === undefined)).toHaveLength(2));
 	});
 
+	it("reloads the throttle history after a tag write", async () => {
+		// The day-tags-aware mock: the GET answers the stored tags, the PUT answers the stored set.
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Response(JSON.stringify({ date: "2026-10-15", tags: ["illness", "travel"] }));
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByRole("button", { name: "Travel" })).toHaveAttribute("aria-pressed", "true");
+
+		await user.click(screen.getByRole("button", { name: "Illness" }));
+
+		const puts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
+		expect(puts).toHaveLength(1);
+		expect(String(puts[0][0])).toBe("/autonomics/api/day-tags/2026-10-15");
+		expect(JSON.parse(puts[0][1]?.body as string)).toEqual({ tags: ["illness", "travel"] });
+		await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).includes("/api/throttle/history") && init?.method === undefined)).toHaveLength(2));
+	});
+
 	it("says why a tag was not saved", async () => {
 		vi.mocked(fetch).mockImplementation(async (input, init) => {
 			const url = String(input);

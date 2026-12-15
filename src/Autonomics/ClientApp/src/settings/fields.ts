@@ -3,8 +3,11 @@ import type { TargetSettings, ThrottleSettings } from "../api/types";
 /** `int`: a whole number the C# model stores as an integer (step 1); `decimal`: any number (step any). */
 export type FieldKind = "int" | "decimal";
 
+/** The throttle keys that hold a number. */
+export type NumericThrottleKey = { [K in keyof ThrottleSettings]: ThrottleSettings[K] extends number ? K : never }[keyof ThrottleSettings];
+
 export interface ThrottleField {
-	readonly key: keyof ThrottleSettings;
+	readonly key: NumericThrottleKey;
 	readonly label: string;
 	readonly kind: FieldKind;
 	/** A muted line under the label, linked to the input as its description. */
@@ -73,3 +76,5 @@ export const targetFields: readonly TargetField[] = [
 /** The form's field id, which is also the server's error key: `throttle.baselineDays`, `targets.weightMinKg`. */
 export const throttlePath = (key: keyof ThrottleSettings) => `throttle.${key}`;
 export const targetPath = (key: keyof TargetSettings) => `targets.${key}`;
+
+export const EXCLUDED_TAGS_ID = throttlePath("baselineExcludedTags");

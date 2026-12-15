@@ -43,8 +43,8 @@ export const bodyResources = ["body", "weekly", "summary"] as const;
 /** Resources that read activity projections. */
 export const activityResources = ["summary", "weekly", "runs", "strength"] as const;
 
-/** Resources that a day-tag write changes. */
-export const dayTagResources = ["day-tags"] as const;
+/** Resources that a day-tag write changes: the tags, and the throttle whose baseline can leave tagged days out. */
+export const dayTagResources = ["day-tags", "throttle"] as const;
 
 /** Everything a finished sync can have changed, plus the run list and the Garmin connection. */
 export const syncResources = ["throttle", "summary", "weekly", "runs", "strength", "wellness", "sync-runs", "garmin-auth"] as const;

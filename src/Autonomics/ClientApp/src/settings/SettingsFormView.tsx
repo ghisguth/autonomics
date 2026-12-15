@@ -1,6 +1,9 @@
 import { Check } from "lucide-react";
 import type { FormEvent } from "react";
-import { targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
+import { DAY_TAGS } from "../api/types";
+import { dayTagLabel } from "../format/labels";
+import { toggleTag } from "../throttle/dayTags";
+import { EXCLUDED_TAGS_ID, targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
 import { RunRulesEditorView } from "./RunRulesEditorView";
@@ -62,6 +65,34 @@ function NumberField({ id, label, kind, value, error, help, onChange }: InputPro
 	);
 }
 
+export const EXCLUDED_TAGS_HELP = "Days carrying a checked tag do not count toward the HRV, sleep and readiness baselines";
+
+function ExcludedTagsField({ value, error, onChange }: { value: string; error: string | undefined; onChange: (id: string, value: string) => void }) {
+	const checked = DAY_TAGS.filter((tag) => value.split(",").includes(tag));
+	const describedBy = [`${EXCLUDED_TAGS_ID}-help`, error === undefined ? null : `${EXCLUDED_TAGS_ID}-error`].filter((part) => part !== null).join(" ");
+	return (
+		<fieldset aria-describedby={describedBy}>
+			<legend className="text-muted mb-2 text-sm font-medium">Leave out of the baseline</legend>
+			<p id={`${EXCLUDED_TAGS_ID}-help`} className="text-muted mb-1 text-xs">
+				{EXCLUDED_TAGS_HELP}
+			</p>
+			<div className="flex flex-wrap gap-x-4">
+				{DAY_TAGS.map((tag) => (
+					<label key={tag} className="text-secondary inline-flex min-h-11 items-center gap-2 text-sm">
+						<input type="checkbox" className="accent-[var(--brand)]" checked={checked.includes(tag)} onChange={() => onChange(EXCLUDED_TAGS_ID, toggleTag(checked, tag).join(","))} />
+						{dayTagLabel(tag)}
+					</label>
+				))}
+			</div>
+			{error !== undefined && (
+				<p id={`${EXCLUDED_TAGS_ID}-error`} className="text-bad text-xs">
+					{error}
+				</p>
+			)}
+		</fieldset>
+	);
+}
+
 /** The settings form: throttle thresholds, run-classification rules and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
 export function SettingsFormView({ values, rules, errors, saved, rulesChanged, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
@@ -83,6 +114,7 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 						</div>
 					</div>
 				))}
+				<ExcludedTagsField value={values[EXCLUDED_TAGS_ID]} error={errors[EXCLUDED_TAGS_ID]} onChange={onChange} />
 			</SettingsCard>
 			<SettingsCard as="fieldset" title="Personal targets">
 				<div className="grid items-end gap-4 sm:grid-cols-3">

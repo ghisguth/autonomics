@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { throttleSettings } from "../throttle/testFixtures";
 import { toValues } from "./form";
-import { SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView";
+import { EXCLUDED_TAGS_HELP, SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView";
 
 const values = toValues({ throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
 
@@ -69,6 +69,29 @@ describe("SettingsFormView", () => {
 		rerender(<SettingsFormView {...props({ errors: { "throttle.hrvStatusMinimumDays": "Must be 1 to 7." } })} />);
 
 		expect(screen.getByLabelText("Bad HRV status days")).toHaveAccessibleDescription("Days in the status window with HRV status LOW, UNBALANCED or POOR that fire the signal Must be 1 to 7.");
+	});
+
+	it("shows the six day tags as checkboxes under Leave out of the baseline and sends the set in enum order", async () => {
+		const onChange = vi.fn();
+		const tagValues = { ...values, "throttle.baselineExcludedTags": "illness,race" };
+		const { rerender } = render(<SettingsFormView {...props({ values: tagValues, onChange })} />);
+		const group = screen.getByRole("group", { name: "Leave out of the baseline" });
+		const boxes = within(group).getAllByRole("checkbox");
+
+		expect(boxes).toHaveLength(6);
+		expect(boxes.map((box) => box.closest("label")?.textContent?.trim())).toEqual(["Illness", "Travel", "Alcohol", "Injury", "Race", "Fast"]);
+		expect(boxes[0]).toBeChecked();
+		expect(boxes[1]).not.toBeChecked();
+		expect(boxes[4]).toBeChecked();
+		expect(group).toHaveAccessibleDescription(EXCLUDED_TAGS_HELP);
+
+		await userEvent.click(boxes[1]);
+		expect(onChange).toHaveBeenCalledWith("throttle.baselineExcludedTags", "illness,travel,race");
+		await userEvent.click(boxes[0]);
+		expect(onChange).toHaveBeenCalledWith("throttle.baselineExcludedTags", "race");
+
+		rerender(<SettingsFormView {...props({ values: tagValues, errors: { "throttle.baselineExcludedTags": "Must not list a tag twice." } })} />);
+		expect(screen.getByRole("group", { name: "Leave out of the baseline" })).toHaveAccessibleDescription(`${EXCLUDED_TAGS_HELP} Must not list a tag twice.`);
 	});
 
 	it("shows the baseline gap as a whole-day field with its help line, and links the server's range message", () => {

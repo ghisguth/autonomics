@@ -21,7 +21,7 @@ describe("queries", () => {
 
 	it("keys the day tags by range under the resource a tag write invalidates", () => {
 		expect(queryKeys.dayTags("2026-08-14", "2026-11-18")).toEqual(["day-tags", "2026-08-14", "2026-11-18"]);
-		expect(dayTagResources).toEqual(["day-tags"]);
+		expect(dayTagResources).toEqual(["day-tags", "throttle"]);
 	});
 
 	it("polls the Garmin connection state every minute under the garmin-auth resource, which a sync refreshes", () => {

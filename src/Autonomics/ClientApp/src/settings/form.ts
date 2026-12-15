@@ -1,6 +1,7 @@
 import type { ApiError } from "../api/client";
+import { DAY_TAGS } from "../api/types";
 import type { SettingsDto, TargetSettings, ThrottleSettings } from "../api/types";
-import { targetFields, targetPath, throttleGroups, throttlePath } from "./fields";
+import { EXCLUDED_TAGS_ID, targetFields, targetPath, throttleGroups, throttlePath } from "./fields";
 import { matchRulePath } from "./rules";
 
 /** Field id to the text in its input. */
@@ -9,14 +10,16 @@ export type FormValues = Record<string, string>;
 export type FieldErrors = Record<string, string>;
 
 const throttleFields = throttleGroups.flatMap((group) => group.fields);
-const fieldIds = [...throttleFields.map((field) => throttlePath(field.key)), ...targetFields.map((field) => targetPath(field.key))];
+const fieldIds = [...throttleFields.map((field) => throttlePath(field.key)), ...targetFields.map((field) => targetPath(field.key)), EXCLUDED_TAGS_ID];
 
-/** The text each input starts with; a null target is an empty input. */
+/** The text each input starts with; a null target is an empty input, and the excluded day tags are one comma-separated value in enum order. */
 export function toValues(settings: SettingsDto): FormValues {
 	const values: FormValues = {};
 	for (const field of throttleFields) {
 		values[throttlePath(field.key)] = String(settings.throttle[field.key]);
 	}
+
+	values[EXCLUDED_TAGS_ID] = DAY_TAGS.filter((tag) => settings.throttle.baselineExcludedTags.includes(tag)).join(",");
 
 	for (const field of targetFields) {
 		const target = settings.targets[field.key];
@@ -52,6 +55,8 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 			throttle[field.key] = number;
 		}
 	}
+
+	throttle.baselineExcludedTags = DAY_TAGS.filter((tag) => values[EXCLUDED_TAGS_ID].split(",").includes(tag));
 
 	const targets: TargetSettings = { ...loaded.targets };
 	for (const field of targetFields) {
