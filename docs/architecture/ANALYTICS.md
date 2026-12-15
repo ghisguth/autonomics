@@ -285,18 +285,21 @@ Three signals, each judged **against the user's own baseline**, computed on read
 
 | Signal | Default rule (starting point, tuned by backtest) |
 | :-- | :-- |
-| HRV | 7-day average below the 60-day baseline by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`, `POOR`) for ≥ 3 of the last 5 days |
-| Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the last 60 days) |
-| Readiness | 3-day average readiness below the personal floor (20th percentile of 60 days) **and** falling |
+| HRV | 7-day average below the 60-day baseline ending 28 days before D by more than 1 SD, or `hrv_status` in (`LOW`, `UNBALANCED`, `POOR`) for ≥ 3 of the last 5 days |
+| Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the 60 days ending 28 days before D) |
+| Readiness | 3-day average readiness below the personal floor (20th percentile of the 60 days ending 28 days before D) **and** falling |
 | Short sleep | Non-voting: any night of the last 2 (`shortSleepNights`) with `sleep_s` strictly under 5.0 h (`shortSleepHours`) |
 
-- **Windows** end on the judged day D, inclusive. A day without a `daily_wellness` row, and a null cell, is skipped,
-  never read as 0 (a day without a row still gets a verdict while its windows hold data).
-- **Baseline**: the values of the signal's daily column over `baselineDays` (60) days D-59..D, the short windows
-  included (leaving the recent days out is a later design choice, see the November note below). Fewer than
-  `minimumBaselineDays` (21) values, or fewer than 2, and there is no baseline: no threshold, verdict `noData`.
-  `baseline` is the mean of those values. HRV uses `hrv_last_night_ms` (Garmin's own `hrv_7d_avg_ms` stays unused);
-  sleep `sleep_score`; readiness `readiness_score`.
+- **Windows**: the evaluation windows (the HRV, sleep and readiness averages, the status window, short sleep) end on the
+  judged day D, inclusive; the baseline window ends `baselineGapDays` (28) days before D. A day without a
+  `daily_wellness` row, and a null cell, is skipped, never read as 0 (a day without a row still gets a verdict while
+  its windows hold data).
+- **Baseline**: the values of the signal's daily column over `baselineDays` (60) days, D-(baselineGapDays+59) to
+  D-baselineGapDays, ending `baselineGapDays` (28) days before D, so a sustained two-to-three-week trough cannot pull
+  its own baseline and floor down into itself (`baselineGapDays` 0 restores the old rule of a baseline ending on the
+  judged day; range 0 to 365; see the November note below). Fewer than `minimumBaselineDays` (21) values, or fewer
+  than 2, and there is no baseline: no threshold, verdict `noData`. `baseline` is the mean of those values. HRV uses
+  `hrv_last_night_ms` (Garmin's own `hrv_7d_avg_ms` stays unused); sleep `sleep_score`; readiness `readiness_score`.
 - **HRV**: `value` is the mean of `hrv_last_night_ms` over `hrvAverageDays` (7); `threshold` is the baseline minus
   `hrvSdMultiplier` (1.0) × the sample standard deviation (n - 1) of the baseline values; the average rule fires on
   `value < threshold`. The status rule fires when at least `hrvStatusMinimumDays` (3) of the `hrvStatusDays` (5) days
@@ -335,6 +338,15 @@ from 1 to 25 (median 8.2). The throttle is HRV-led by design (the causal chain i
 readiness floor was tested and rejected because it would add at most 7 Red days a year, mostly the day after a long
 run or intervals, which the training schedule already keeps easy. The readiness rule stays unchanged, and acute sleep
 loss is handled instead by the non-voting `shortSleep` gate on Green days.
+
+**November note (why the baseline leaves out the last 28 days)**: the old rule ended every window, the baseline
+included, on the judged day, so a long trough became part of its own baseline: in the October trough the HRV average
+rule fired on 3 days in 11-01..09 and on 0 days in 11-10..18, while the baseline-independent `hrv_status` rule fired
+on 9 days in both spans (M1.11). In the worked example — 60 normal nights, then a 21-night trough — the old rule
+turns Green on trough day 21, 12 ms below the earlier normal; leaving out each signal's own average window only
+moves that to day 26, because the older trough days still pull the baseline down; leaving out the last 28 days
+(`baselineGapDays`, default 28) keeps the trough Red to day 47. Chosen rule: `baselineGapDays`, default 28, range 0
+to 365, 0 restoring the old rule; the status rule needs no baseline and stays the backstop.
 
 ## 9. VO2 max trend (wellness charts)
 `GET /api/wellness` (API.md §6) carries the trend when `vo2Max` is selected: the 28-day rolling mean, its first
