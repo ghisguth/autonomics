@@ -47,6 +47,8 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/wellness", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body/last", NeedsDatabase: true, Controller: true),
+		new("GET", "api/day-tags", NeedsDatabase: true, Controller: true),
+		new("PUT", "api/day-tags/{date}", NeedsDatabase: true, Controller: true),
 		new("GET", "api/export/markdown", NeedsDatabase: true, Controller: true),
 		new("GET", "api/settings", NeedsDatabase: true, Controller: true),
 		new("PUT", "api/settings", NeedsDatabase: true, Controller: true),
@@ -371,8 +373,8 @@ public sealed class EndpointInventoryComponentTests
 
 	private static HttpRequestMessage Build(string method, string pattern, bool withPathBase)
 	{
-		var path = (withPathBase ? "/autonomics/" : "/") + pattern.Replace("{validFrom}", "2017-01-01", StringComparison.Ordinal);
-		var isRange = pattern is "api/throttle" or "api/throttle/history" or "api/summary" or "api/weekly" or "api/runs/comparisons" or "api/strength" or "api/activities" or "api/wellness" or "api/body" or "api/export/markdown";
+		var path = (withPathBase ? "/autonomics/" : "/") + pattern.Replace("{validFrom}", "2017-01-01", StringComparison.Ordinal).Replace("{date}", "2017-01-01", StringComparison.Ordinal);
+		var isRange = pattern is "api/throttle" or "api/throttle/history" or "api/summary" or "api/weekly" or "api/runs/comparisons" or "api/strength" or "api/activities" or "api/wellness" or "api/body" or "api/day-tags" or "api/export/markdown";
 		var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path + (isRange ? Range : string.Empty), UriKind.Relative));
 		switch (pattern)
 		{
@@ -396,6 +398,9 @@ public sealed class EndpointInventoryComponentTests
 				break;
 			case "api/settings/hr-zones" or "api/settings/hr-zones/{validFrom}":
 				request.Content = method is "GET" or "DELETE" ? null : Json(ZoneBody);
+				break;
+			case "api/day-tags/{date}":
+				request.Content = Json("""{"tags":["illness"]}""");
 				break;
 			case "api/fitindex/uploads":
 				request.Content = new StringContent(

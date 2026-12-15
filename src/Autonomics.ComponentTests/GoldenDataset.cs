@@ -20,7 +20,8 @@ namespace Autonomics.ComponentTests;
 
 /// <summary>
 /// The one made-up dataset every API golden snapshot reads, built only from raw input: the committed sample day, generated raw days, raw activities, FitIndex uploads and one HR zone
-/// profile, then <c>POST /api/reprocess</c>. Nothing here is real data; every value is a fixed formula of the day index (no randomness).
+/// profile, then <c>POST /api/reprocess</c>. The day tags are user input like the profile, so they are inserted directly and a reprocess never touches them. Nothing here is real data; every
+/// value is a fixed formula of the day index (no randomness).
 /// </summary>
 public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -66,6 +67,7 @@ public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 		await ExecuteAsync(
 			main,
 			"INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await ExecuteAsync(main, "INSERT INTO day_tags (date, tag) VALUES ('2026-11-28', 'illness'), ('2026-11-29', 'illness'), ('2026-11-29', 'travel')");
 
 		using var content = new StringContent("{}", Encoding.UTF8, "application/json");
 		using var response = await Client.PostAsync(new Uri("/autonomics/api/reprocess", UriKind.Relative), content, token);
