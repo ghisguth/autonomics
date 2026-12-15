@@ -218,10 +218,14 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   The docker compose stack's `tools/compose/scheduler/crontab` repeats the same two lines; `test_compose.py` locks it
   to the manifests, and a change edits it too.
 - **Window** (`SyncWindow.Plan`, local calendar, the zone of `Calendar:TimeZone`): `lastSuccess` is the newest run that
-  ended `succeeded` or `partial`. When it started on the local `today` and its `resume_from` is null, the window is
-  **short**, `[today-1, today]`. Otherwise it is **full**: `From = max(today-59, min(today-6, cursor))`, `To = today`,
-  with `cursor` = the last success's `resume_from` when set, else its `window_to`, else the newest
-  `garmin_daily_raw.date` (the archive's last day, which was partial), else `today-59`. So a full run covers at least 7
+  ended `succeeded` or `partial`. The window ends on the current day `To` — `today`, or the next day when
+  `garmin_daily_raw` already holds a row dated it (the watch's day after an eastward trip), i.e.
+  `LocalCalendar.CurrentDay(today, newestRawDay)`. When it started on the local `today`
+  and its `resume_from` is null, the window is **short**, `[To-1, To]`. Otherwise it is **full**, counting back from
+  `To`: `From = max(To-59, min(To-6, cursor))`, with `cursor` = the last success's `resume_from` when set, else its
+  `window_to`, else the newest `garmin_daily_raw.date` (the archive's last day, which was partial), else `To-59`. The
+  window carries a `Probe`: the day after `today` when `To` is `today`, else null (a backfill never probes). So a full
+  run covers at least 7
   days (Garmin keeps revising recent days; the POC froze a partial day, e.g. one stuck at 66 steps, forever), an outage
   of up to 60 days is filled, and failed or skipped runs never move the cursor. `resume_from` is recorded by every
   `succeeded` or `partial` run (`failed` and `skipped` leave it null): the oldest day of its window that must be fetched
@@ -236,6 +240,14 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   moves the cursor past a day it did not fetch, also when it started today. Days are fetched newest first,
   then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump `fetched_at`; the
   row's `source` becomes `sync`.
+- **Probe** (`SleepProbe.WokeOn`, one paced call before the daily loop): every run whose window ends on `today` asks
+  Garmin for tomorrow's sleep. The answer is never stored and never counted. When the watch already woke on that day —
+  `dailySleepDTO.sleepEndTimestampLocal` (Garmin's wall clock as epoch ms as if UTC) falls on the probe day and
+  `sleepEndTimestampGMT` is not after `TimeProvider` now — the run fetches that day's 20 endpoints first, so it is
+  stored and projected without waiting for a home-zone day to pass. A failed probe follows the failure and outage rules
+  like any call (`FailCall`, counted toward the outage stop, recorded in `failed_steps` as `sleep <probe day>`). The
+  cost: +1 request per run at home (about 156 a full run, about 51 a short one), 21 on the run that switches, 0 while
+  ahead.
 - **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
   existing row stays (an empty answer is not evidence the data vanished, and the POC never stored one). A profile is a
   snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
@@ -256,7 +268,7 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   row; the manual route maps it to `409`), so a `skipped` row never hides "running". A `running` row found at the start
   belongs to a dead process and is marked `failed` / `Abandoned`.
 - **Pacing**: requests are sequential, `Sync:RequestDelay` (default 1 s) apart, the opening profile call included: a
-  full run is about 155 requests (about 3 minutes), a short one about 50. There are no quiet hours in code: the
+  full run is about 156 requests (about 3 minutes), a short one about 51. There are no quiet hours in code: the
   CronJob schedule leaves 23:00-05:00 empty, and a manual trigger is the user's call.
 - **Stop and status**: a `429`, a Cloudflare block, an `Outage` or an unrecoverable `401` (the session reports it
   stopped) ends the run at once with no further request: `failed`, `error = "<Failure> at <step>"`. An `Outage` is
