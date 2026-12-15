@@ -6110,3 +6110,14 @@ tasks:
   notes: HypothesesView.tsx:35 vs WeeklyRollupsView.tsx:9 and :77; M4.49 report Found-not-fixed.
   fixes: M4.49
   batch: B013
+- id: M6.50
+  milestone: M6
+  title: 'No fixture answers a 401, so the stats_and_body re-send increment (M6.48) is unpinned: the falsifier E4 escape
+    stands'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'M6.48 report Found-not-fixed and its falsifier round 1 E4: the increment moved before the loop survives the
+    81-test class because no fixture answers a 401.'
+  fixes: none
