@@ -40,7 +40,7 @@ public interface ISyncRunStore
 	/// <returns>The stored row.</returns>
 	Task<SyncRunDto> AddSkippedRunAsync(SyncTrigger trigger, string? authStatus, string? reason, CancellationToken cancellationToken);
 
-	/// <summary>Reads the newest run of the configured source (real or mock, never both) that ended <c>succeeded</c> or <c>partial</c>.</summary>
+	/// <summary>Reads the newest run of the configured source (real or mock, never both) that ended <c>succeeded</c> or <c>partial</c>, never a backfill run.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>Its start and window end, or <see langword="null"/> when none ever did.</returns>
 	Task<SyncSuccess?> GetLastSuccessAsync(CancellationToken cancellationToken);
@@ -54,4 +54,9 @@ public interface ISyncRunStore
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The finish time, or <see langword="null"/> when no run stopped that way.</returns>
 	Task<DateTimeOffset?> GetLastStopAsync(CancellationToken cancellationToken);
+
+	/// <summary>Reads where the backfill of the configured source stands: the oldest day finished backfill runs walked, and the window end of a failed newest one.</summary>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The progress; both members <see langword="null"/> before the first backfill.</returns>
+	Task<BackfillProgress> GetBackfillProgressAsync(CancellationToken cancellationToken);
 }

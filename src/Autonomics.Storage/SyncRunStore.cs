@@ -130,10 +130,11 @@ public sealed class SyncRunStore : ISyncRunStore
 	{
 		var succeeded = WireValues.ToText(SyncRunStatus.Succeeded);
 		var partial = WireValues.ToText(SyncRunStatus.Partial);
+		var backfill = WireValues.ToText(SyncTrigger.Backfill);
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var row = await context.SyncRuns
 			.AsNoTracking()
-			.Where(e => e.Source == _source && (e.Status == succeeded || e.Status == partial) && e.WindowTo != null)
+			.Where(e => e.Source == _source && (e.Status == succeeded || e.Status == partial) && e.WindowTo != null && e.Trigger != backfill)
 			.OrderByDescending(e => e.Id)
 			.Select(e => new { e.StartedAt, e.WindowTo, e.ResumeFrom })
 			.FirstOrDefaultAsync(cancellationToken)
@@ -172,6 +173,25 @@ public sealed class SyncRunStore : ISyncRunStore
 			.Select(e => e.FinishedAt)
 			.FirstOrDefaultAsync(cancellationToken)
 			.ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
+	public async Task<BackfillProgress> GetBackfillProgressAsync(CancellationToken cancellationToken)
+	{
+		var backfill = WireValues.ToText(SyncTrigger.Backfill);
+		var succeeded = WireValues.ToText(SyncRunStatus.Succeeded);
+		var partial = WireValues.ToText(SyncRunStatus.Partial);
+		var failed = WireValues.ToText(SyncRunStatus.Failed);
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var rows = context.SyncRuns.AsNoTracking().Where(e => e.Source == _source && e.Trigger == backfill && e.WindowFrom != null && e.WindowTo != null);
+		var walked = await rows.Where(e => e.Status == succeeded || e.Status == partial).MinAsync(e => e.WindowFrom, cancellationToken).ConfigureAwait(false);
+		var newest = await rows
+			.Where(e => e.Status == succeeded || e.Status == partial || e.Status == failed)
+			.OrderByDescending(e => e.Id)
+			.Select(e => new { e.Status, e.WindowTo })
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		return new BackfillProgress(walked, newest is { } row && row.Status == failed ? row.WindowTo : null);
 	}
 
 	private static List<SyncFailedEndpointDto> ParseFailedEndpoints(string counts)

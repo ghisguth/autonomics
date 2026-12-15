@@ -71,6 +71,13 @@ public sealed class GarminRawStore : IGarminRawStore
 	}
 
 	/// <inheritdoc />
+	public async Task<DateOnly?> GetOldestDailyDateAsync(CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		return await context.GarminDailyRaw.AsNoTracking().MinAsync(e => (DateOnly?)e.Date, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
 	public async Task<bool> UpsertDailyAsync(DateOnly day, string endpoint, string payload, CancellationToken cancellationToken)
 	{
 		await using var command = _dataSource.CreateCommand(UpsertDailySql);

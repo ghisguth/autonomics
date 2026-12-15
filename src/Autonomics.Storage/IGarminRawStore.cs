@@ -13,6 +13,11 @@ public interface IGarminRawStore
 	/// <returns>The day, or <see langword="null"/> when the table is empty.</returns>
 	Task<DateOnly?> GetNewestDailyDateAsync(CancellationToken cancellationToken);
 
+	/// <summary>Gets the oldest <c>garmin_daily_raw.date</c>.</summary>
+	/// <param name="cancellationToken">The cancellation token.</param>
+	/// <returns>The day, or <see langword="null"/> when the table is empty.</returns>
+	Task<DateOnly?> GetOldestDailyDateAsync(CancellationToken cancellationToken);
+
 	/// <summary>Inserts or replaces one daily payload and bumps its <c>fetched_at</c>.</summary>
 	/// <param name="day">The day.</param>
 	/// <param name="endpoint">The daily key.</param>
