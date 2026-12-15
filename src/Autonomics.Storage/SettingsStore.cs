@@ -67,7 +67,7 @@ public sealed class SettingsStore : ISettingsStore
 	{
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var rows = await context.HrZoneProfiles.AsNoTracking().OrderByDescending(e => e.ValidFrom).ToListAsync(cancellationToken).ConfigureAwait(false);
-		return [.. rows.Select(ToDto)];
+		return [.. rows.Select(ToProfileDto)];
 	}
 
 	/// <inheritdoc />
@@ -95,7 +95,7 @@ public sealed class SettingsStore : ISettingsStore
 			return null;
 		}
 
-		return ToDto(entity);
+		return ToProfileDto(entity);
 	}
 
 	/// <inheritdoc />
@@ -113,7 +113,7 @@ public sealed class SettingsStore : ISettingsStore
 
 		Apply(entity, profile);
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-		return ToDto(entity);
+		return ToProfileDto(entity);
 	}
 
 	/// <inheritdoc />
@@ -139,6 +139,21 @@ public sealed class SettingsStore : ISettingsStore
 		return true;
 	}
 
+	internal static HrZoneProfileDto ToProfileDto(HrZoneProfileEntity entity) => new()
+	{
+		Id = entity.Id,
+		ValidFrom = entity.ValidFrom,
+		Method = WireValues.ParseHrZoneMethod(entity.Method),
+		MaxHrBpm = entity.MaxHrBpm,
+		RestingHrBpm = entity.RestingHrBpm,
+		Z1Floor = entity.Z1Floor,
+		Z2Floor = entity.Z2Floor,
+		Z3Floor = entity.Z3Floor,
+		Z4Floor = entity.Z4Floor,
+		Z5Floor = entity.Z5Floor,
+		Note = entity.Note,
+	};
+
 	private static void Apply(HrZoneProfileEntity entity, HrZoneProfileDto profile)
 	{
 		entity.MaxHrBpm = profile.MaxHrBpm;
@@ -162,19 +177,4 @@ public sealed class SettingsStore : ISettingsStore
 
 	private static T Read<T>(string json, string column) =>
 		JsonSerializer.Deserialize<T>(json, Json) ?? throw new InvalidOperationException($"{column} holds a JSON null.");
-
-	private static HrZoneProfileDto ToDto(HrZoneProfileEntity entity) => new()
-	{
-		Id = entity.Id,
-		ValidFrom = entity.ValidFrom,
-		Method = WireValues.ParseHrZoneMethod(entity.Method),
-		MaxHrBpm = entity.MaxHrBpm,
-		RestingHrBpm = entity.RestingHrBpm,
-		Z1Floor = entity.Z1Floor,
-		Z2Floor = entity.Z2Floor,
-		Z3Floor = entity.Z3Floor,
-		Z4Floor = entity.Z4Floor,
-		Z5Floor = entity.Z5Floor,
-		Note = entity.Note,
-	};
 }

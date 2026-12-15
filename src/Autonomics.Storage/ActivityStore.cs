@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 using Autonomics.Analytics.Activities;
 using Autonomics.Analytics.Strength;
+using Autonomics.Models;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -15,12 +16,15 @@ namespace Autonomics.Storage;
 public sealed class ActivityStore : IActivityStore
 {
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
+	private readonly IDbContextFactory<BlobDbContext>? _blobContextFactory;
 
 	/// <summary>Initializes a new instance of the <see cref="ActivityStore"/> class.</summary>
 	/// <param name="contextFactory">Creates contexts over the shared data source.</param>
-	public ActivityStore(IDbContextFactory<AutonomicsDbContext> contextFactory)
+	/// <param name="blobContextFactory">Creates contexts over the blob database, or <see langword="null"/> when none is configured.</param>
+	public ActivityStore(IDbContextFactory<AutonomicsDbContext> contextFactory, IDbContextFactory<BlobDbContext>? blobContextFactory = null)
 	{
 		_contextFactory = contextFactory;
+		_blobContextFactory = blobContextFactory;
 	}
 
 	/// <inheritdoc />
@@ -102,5 +106,105 @@ public sealed class ActivityStore : IActivityStore
 			Z5S = a.Z5S,
 			Sets = [.. byActivity[a.ActivityId]],
 		})];
+	}
+
+	/// <inheritdoc />
+	public async Task<StoredActivity?> GetActivityAsync(long activityId, CancellationToken cancellationToken)
+	{
+		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var row = await context.Activities.AsNoTracking()
+			.Where(e => e.ActivityId == activityId)
+			.Select(e => new
+			{
+				e.ActivityId,
+				e.StartTimeLocal,
+				e.Date,
+				e.TypeKey,
+				e.WorkoutType,
+				e.DistanceM,
+				e.DurationS,
+				e.MovingS,
+				e.ElevationGainM,
+				e.AvgSpeedMps,
+				e.TrainingLoad,
+				e.AerobicTe,
+				e.AnaerobicTe,
+				e.AvgRespiration,
+				e.AvgHrBpm,
+				e.MaxHrBpm,
+				e.AvgPowerW,
+				e.WPerBpm,
+				e.DecouplingPercent,
+				e.Fastest1kS,
+				e.Fastest5kS,
+				e.HrSource,
+				e.Z1S,
+				e.Z2S,
+				e.Z3S,
+				e.Z4S,
+				e.Z5S,
+				e.WorkoutRule,
+				e.ZoneProfileId,
+				e.FitSha256,
+			})
+			.SingleOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		if (row is null)
+		{
+			return null;
+		}
+
+		var facts = new ActivityFacts
+		{
+			ActivityId = row.ActivityId,
+			StartTimeLocal = row.StartTimeLocal,
+			Date = row.Date,
+			TypeKey = row.TypeKey,
+			WorkoutType = row.WorkoutType,
+			DistanceM = row.DistanceM,
+			DurationS = row.DurationS,
+			MovingS = row.MovingS,
+			ElevationGainM = row.ElevationGainM,
+			AvgSpeedMps = row.AvgSpeedMps,
+			TrainingLoad = row.TrainingLoad,
+			AerobicTe = row.AerobicTe,
+			AnaerobicTe = row.AnaerobicTe,
+			AvgRespiration = row.AvgRespiration,
+			AvgHrBpm = row.AvgHrBpm,
+			MaxHrBpm = row.MaxHrBpm,
+			AvgPowerW = row.AvgPowerW,
+			WPerBpm = row.WPerBpm,
+			DecouplingPercent = row.DecouplingPercent,
+			Fastest1kS = row.Fastest1kS,
+			Fastest5kS = row.Fastest5kS,
+			HrSource = row.HrSource,
+			Z1S = row.Z1S,
+			Z2S = row.Z2S,
+			Z3S = row.Z3S,
+			Z4S = row.Z4S,
+			Z5S = row.Z5S,
+		};
+
+		HrZoneProfileDto? profile = null;
+		if (row.ZoneProfileId is { } profileId)
+		{
+			var entity = await context.HrZoneProfiles.AsNoTracking().FirstOrDefaultAsync(e => e.Id == profileId, cancellationToken).ConfigureAwait(false);
+			profile = entity is null ? null : SettingsStore.ToProfileDto(entity);
+		}
+
+		return new StoredActivity(facts, row.WorkoutRule, profile, row.FitSha256);
+	}
+
+	/// <inheritdoc />
+	public async Task<byte[]?> GetFitZipAsync(long activityId, string sha256, CancellationToken cancellationToken)
+	{
+		if (_blobContextFactory is null)
+		{
+			return null;
+		}
+
+		await using var blobs = await _blobContextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+		var blob = await blobs.ActivityFitBlobs.AsNoTracking().FirstOrDefaultAsync(e => e.ActivityId == activityId, cancellationToken).ConfigureAwait(false);
+		return blob is not null && string.Equals(blob.Sha256, sha256, StringComparison.Ordinal) ? blob.ZipBytes : null;
 	}
 }
