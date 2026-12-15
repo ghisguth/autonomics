@@ -66,6 +66,7 @@ public sealed class GarminWireTests
 	[InlineData(GarminAuthFailure.MfaExpired, 410, "mfa-expired")]
 	[InlineData(GarminAuthFailure.RateLimited, 429, "rate-limited")]
 	[InlineData(GarminAuthFailure.Blocked, 502, "blocked")]
+	[InlineData(GarminAuthFailure.Outage, 502, "outage")]
 	[InlineData(GarminAuthFailure.Rejected, 502, "rejected")]
 	[InlineData(GarminAuthFailure.Unexpected, 502, "unexpected")]
 	[InlineData(GarminAuthFailure.AlreadyConnected, 409, "already-connected")]

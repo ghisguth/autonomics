@@ -257,6 +257,7 @@ public sealed class GarminSessionServiceTests
 	[Theory]
 	[InlineData(GarminAuthFailure.RateLimited)]
 	[InlineData(GarminAuthFailure.Blocked)]
+	[InlineData(GarminAuthFailure.Outage)]
 	public async Task ALoginAfterARateLimitOrBlockShouldWaitForTheCoolDownAsync(GarminAuthFailure failure)
 	{
 		// Arrange

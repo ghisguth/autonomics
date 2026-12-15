@@ -873,6 +873,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("RateLimited")]
 	[InlineData("Blocked")]
+	[InlineData("Outage")]
 	public async Task RefreshRateLimitAtOpenShouldCoolDownAsync(string reason)
 	{
 		// Arrange
@@ -900,6 +901,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("RateLimited")]
 	[InlineData("Blocked")]
+	[InlineData("Outage")]
 	public async Task RefreshBlockAtOpenAfterAnUnauthorizedProfileShouldCoolDownAsync(string reason)
 	{
 		// Arrange
@@ -937,6 +939,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	[Theory]
 	[InlineData("RateLimited")]
 	[InlineData("Blocked")]
+	[InlineData("Outage")]
 	public async Task RefreshBlockMidRunShouldCoolDownAsync(string reason)
 	{
 		// Arrange

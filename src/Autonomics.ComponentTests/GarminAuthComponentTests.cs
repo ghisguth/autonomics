@@ -84,6 +84,7 @@ public sealed class GarminAuthComponentTests(PostgresFixture postgres)
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.MfaExpired, 410, "mfa-expired", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.RateLimited, 429, "rate-limited", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Blocked, 502, "blocked", 0)]
+	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Outage, 502, "outage", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Rejected, 502, "rejected", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Unexpected, 502, "unexpected", 0)]
 	public async Task LoginOutcomeShouldMapToStatusAndProblemTypeAsync(GarminAuthStatus status, GarminAuthFailure? failure, int httpStatus, string? problem, int catchUps)
@@ -114,6 +115,7 @@ public sealed class GarminAuthComponentTests(PostgresFixture postgres)
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.MfaExpired, 410, "mfa-expired", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.RateLimited, 429, "rate-limited", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Blocked, 502, "blocked", 0)]
+	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Outage, 502, "outage", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Rejected, 502, "rejected", 0)]
 	[InlineData(GarminAuthStatus.Failed, GarminAuthFailure.Unexpected, 502, "unexpected", 0)]
 	public async Task MfaOutcomeShouldMapToStatusAndProblemTypeAsync(GarminAuthStatus status, GarminAuthFailure? failure, int httpStatus, string? problem, int catchUps)
@@ -241,6 +243,7 @@ public sealed class GarminAuthComponentTests(PostgresFixture postgres)
 			(GarminAuthStatus.Failed, GarminAuthFailure.MfaExpired),
 			(GarminAuthStatus.Failed, GarminAuthFailure.RateLimited),
 			(GarminAuthStatus.Failed, GarminAuthFailure.Blocked),
+			(GarminAuthStatus.Failed, GarminAuthFailure.Outage),
 			(GarminAuthStatus.Failed, GarminAuthFailure.Rejected),
 			(GarminAuthStatus.Failed, GarminAuthFailure.Unexpected),
 		})

@@ -52,7 +52,7 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	// the only valid one. Guarded by the gate.
 	private GarminTokenSet? _pending;
 
-	// Until when logins are refused after a RateLimited or Blocked answer. Guarded by the gate.
+	// Until when logins are refused after a RateLimited, Blocked or Outage answer. Guarded by the gate.
 	private DateTimeOffset? _loginLockedUntil;
 
 	public GarminSessionService(IGarminAuthClient client, IGarminAuthStore store, IDataProtectionProvider protection, IOptions<GarminOptions> options, TimeProvider time, ILogger<GarminSessionService> logger)
@@ -247,7 +247,7 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 			}
 
 			var result = await call(email, cancellationToken).ConfigureAwait(false);
-			if (result is GarminLoginFailed { Failure: GarminAuthFailure.RateLimited or GarminAuthFailure.Blocked })
+			if (result is GarminLoginFailed { Failure: GarminAuthFailure.RateLimited or GarminAuthFailure.Blocked or GarminAuthFailure.Outage })
 			{
 				_loginLockedUntil = _time.GetUtcNow() + LoginCoolDown;
 			}
