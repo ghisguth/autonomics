@@ -21,6 +21,7 @@ public sealed class DbOutageComponentTests
 	[InlineData("api/runs/comparisons?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/strength?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/activities?from=2026-12-07&to=2026-12-09")]
+	[InlineData("api/activities/90000000011")]
 	[InlineData("api/wellness?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/body?from=2026-12-07&to=2026-12-09")]
 	[InlineData("api/body/goal?date=2026-12-09")]

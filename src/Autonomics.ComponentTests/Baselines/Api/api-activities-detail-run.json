@@ -1,0 +1,88 @@
+{
+  "activity": {
+    "activityId": 90000000010,
+    "date": "2026-11-22",
+    "startTimeLocal": "2026-11-22T13:13:16",
+    "kind": "run",
+    "typeKey": "running",
+    "workoutType": "other",
+    "distanceM": 9521,
+    "durationS": 3222,
+    "movingS": 3221,
+    "avgPaceSPerKm": 338.4,
+    "elevationGainM": 60.0,
+    "avgHrBpm": 137,
+    "maxHrBpm": 161,
+    "avgPowerW": 336,
+    "avgRespiration": 37.6,
+    "aerobicTe": 4.1,
+    "anaerobicTe": 2.8,
+    "trainingLoad": 201.7,
+    "fastest1kS": 262.7,
+    "fastest5kS": 1541.2,
+    "wPerBpm": 2.45,
+    "decouplingPercent": 12.83,
+    "hrSource": "strap",
+    "z1Min": 0.4,
+    "z2Min": 24.5,
+    "z3Min": 11.3,
+    "z4Min": 17.4,
+    "z5Min": 0,
+    "sets": null,
+    "reps": null,
+    "tonnageKg": null,
+    "exercises": []
+  },
+  "workoutRule": null,
+  "zoneProfile": {
+    "id": 1,
+    "validFrom": "2026-01-01",
+    "method": "percentMax",
+    "maxHrBpm": 190,
+    "restingHrBpm": 50,
+    "z1Floor": 95,
+    "z2Floor": 114,
+    "z3Floor": 133,
+    "z4Floor": 152,
+    "z5Floor": 171,
+    "note": null
+  },
+  "zones": [
+    {
+      "zone": 1,
+      "floorBpm": 95,
+      "ceilingBpm": 113,
+      "minutes": 0.4,
+      "percent": 0.8
+    },
+    {
+      "zone": 2,
+      "floorBpm": 114,
+      "ceilingBpm": 132,
+      "minutes": 24.5,
+      "percent": 45.6
+    },
+    {
+      "zone": 3,
+      "floorBpm": 133,
+      "ceilingBpm": 151,
+      "minutes": 11.3,
+      "percent": 21.1
+    },
+    {
+      "zone": 4,
+      "floorBpm": 152,
+      "ceilingBpm": 170,
+      "minutes": 17.4,
+      "percent": 32.5
+    },
+    {
+      "zone": 5,
+      "floorBpm": 171,
+      "ceilingBpm": null,
+      "minutes": 0,
+      "percent": 0
+    }
+  ],
+  "strengthExercises": null
+}

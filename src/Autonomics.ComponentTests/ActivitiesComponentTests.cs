@@ -398,6 +398,114 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		(await HashRowsAsync(connection)).ShouldBe(before);
 	}
 
+	[Fact]
+	public async Task ActivityDetailShouldServeTheStrengthSampleWithZonesAndSetsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"/autonomics/api/activities/{StrengthId}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(response);
+		detail["activity"]!["activityId"]!.GetValue<long>().ShouldBe(StrengthId);
+		detail["activity"]!["kind"]!.GetValue<string>().ShouldBe("strength");
+		var exercises = detail["strengthExercises"]!.AsArray();
+		exercises.Select(e => e!["exercise"]!.GetValue<string>()).ShouldBe(["Leg Press", "Weighted Leg Curl", "Weighted Leg Extensions"]);
+		exercises.SelectMany(e => e!["sets"]!.AsArray().Select(s => s!["reps"]!.GetValue<int>())).ShouldBe([12, 12, 12, 20, 20, 20, 20, 20, 20]);
+		exercises.SelectMany(e => e!["sets"]!.AsArray().Select(s => s!["weightKg"]!.GetValue<decimal>())).ShouldBe([267m, 267m, 267m, 36.5m, 36.5m, 36.5m, 36.5m, 36.5m, 36.5m]);
+		exercises.SelectMany(e => e!["sets"]!.AsArray().Select(s => s!["topSet"]!.GetValue<bool>())).ShouldBe([true, false, false, true, false, false, true, false, false]);
+		detail["zones"]!.AsArray().Count.ShouldBe(5);
+		detail["zoneProfile"]!["id"]!.GetValue<long>().ShouldBe(await ReadProfileIdAsync(connection));
+		var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		body.ShouldNotContain(ReadMeta(StrengthId).GetProperty("activityName").GetString()!);
+	}
+
+	[Fact]
+	public async Task ActivityDetailShouldServeTheRunWithoutSetsAndRuleAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"/autonomics/api/activities/{RunId}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(response);
+		detail["activity"]!["kind"]!.GetValue<string>().ShouldBe("run");
+		(detail["strengthExercises"] is null).ShouldBeTrue();
+		(detail["workoutRule"] is null).ShouldBeTrue();
+		detail["zones"]!.AsArray().Count.ShouldBe(5);
+	}
+
+	[Fact]
+	public async Task ActivityDetailShouldAnswerNotFoundForAnUnknownIdAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/autonomics/api/activities/123", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var problem = await ReadAsync(response);
+		problem["title"]!.GetValue<string>().ShouldBe("No activity has id 123.");
+	}
+
+	[Fact]
+	public async Task ActivityDetailShouldAnswerInternalServerErrorWhenTheStoredBlobDoesNotMatchAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await SeedAsync(connection, factory, StrengthId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		await BreakStrengthBlobAsync(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"/autonomics/api/activities/{StrengthId}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		var problem = await ReadAsync(response);
+		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
+		problem["title"]!.GetValue<string>().ShouldBe("The stored FIT file of activity 90000000011 cannot be read.");
+	}
+
+	private static async Task BreakStrengthBlobAsync(AutonomicsWebApplicationFactory factory)
+	{
+		var token = TestContext.Current.CancellationToken;
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		var blob = await blobs.ActivityFitBlobs.SingleAsync(b => b.ActivityId == StrengthId, token);
+		blob.Sha256 = new string('0', 64);
+		await blobs.SaveChangesAsync(token);
+	}
+
 	private static string SamplePath(string name) => Path.Combine(AppContext.BaseDirectory, "Samples", name);
 
 	private static byte[] ReadZip(long id) => File.ReadAllBytes(SamplePath($"{id}.zip"));

@@ -1,0 +1,167 @@
+{
+  "activity": {
+    "activityId": 90000000011,
+    "date": "2026-12-04",
+    "startTimeLocal": "2026-12-04T14:03:36",
+    "kind": "strength",
+    "typeKey": "strength_training",
+    "workoutType": null,
+    "distanceM": 0,
+    "durationS": 1489,
+    "movingS": 721,
+    "avgPaceSPerKm": null,
+    "elevationGainM": null,
+    "avgHrBpm": 93,
+    "maxHrBpm": 113,
+    "avgPowerW": null,
+    "avgRespiration": 18.9,
+    "aerobicTe": 0.2,
+    "anaerobicTe": 0.0,
+    "trainingLoad": 3.1,
+    "fastest1kS": null,
+    "fastest5kS": null,
+    "wPerBpm": null,
+    "decouplingPercent": null,
+    "hrSource": "strap",
+    "z1Min": 9.9,
+    "z2Min": 0,
+    "z3Min": 0,
+    "z4Min": 0,
+    "z5Min": 0,
+    "sets": null,
+    "reps": null,
+    "tonnageKg": null,
+    "exercises": []
+  },
+  "workoutRule": null,
+  "zoneProfile": {
+    "id": 1,
+    "validFrom": "2026-01-01",
+    "method": "percentMax",
+    "maxHrBpm": 190,
+    "restingHrBpm": 50,
+    "z1Floor": 95,
+    "z2Floor": 114,
+    "z3Floor": 133,
+    "z4Floor": 152,
+    "z5Floor": 171,
+    "note": null
+  },
+  "zones": [
+    {
+      "zone": 1,
+      "floorBpm": 95,
+      "ceilingBpm": 113,
+      "minutes": 9.9,
+      "percent": 100
+    },
+    {
+      "zone": 2,
+      "floorBpm": 114,
+      "ceilingBpm": 132,
+      "minutes": 0,
+      "percent": 0
+    },
+    {
+      "zone": 3,
+      "floorBpm": 133,
+      "ceilingBpm": 151,
+      "minutes": 0,
+      "percent": 0
+    },
+    {
+      "zone": 4,
+      "floorBpm": 152,
+      "ceilingBpm": 170,
+      "minutes": 0,
+      "percent": 0
+    },
+    {
+      "zone": 5,
+      "floorBpm": 171,
+      "ceilingBpm": null,
+      "minutes": 0,
+      "percent": 0
+    }
+  ],
+  "strengthExercises": [
+    {
+      "exercise": "Leg Press",
+      "sets": [
+        {
+          "setNumber": 1,
+          "reps": 12,
+          "weightKg": 267,
+          "durationS": 35.9,
+          "topSet": true
+        },
+        {
+          "setNumber": 2,
+          "reps": 12,
+          "weightKg": 267,
+          "durationS": 24.0,
+          "topSet": false
+        },
+        {
+          "setNumber": 3,
+          "reps": 12,
+          "weightKg": 267,
+          "durationS": 28.3,
+          "topSet": false
+        }
+      ]
+    },
+    {
+      "exercise": "Weighted Leg Curl",
+      "sets": [
+        {
+          "setNumber": 1,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 37.3,
+          "topSet": true
+        },
+        {
+          "setNumber": 2,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 41.6,
+          "topSet": false
+        },
+        {
+          "setNumber": 3,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 157.6,
+          "topSet": false
+        }
+      ]
+    },
+    {
+      "exercise": "Weighted Leg Extensions",
+      "sets": [
+        {
+          "setNumber": 1,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 31.3,
+          "topSet": true
+        },
+        {
+          "setNumber": 2,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 35.2,
+          "topSet": false
+        },
+        {
+          "setNumber": 3,
+          "reps": 20,
+          "weightKg": 36.5,
+          "durationS": 82.7,
+          "topSet": false
+        }
+      ]
+    }
+  ]
+}

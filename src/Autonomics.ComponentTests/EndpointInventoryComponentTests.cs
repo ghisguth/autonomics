@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -44,6 +45,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/runs/comparisons", NeedsDatabase: true, Controller: true),
 		new("GET", "api/strength", NeedsDatabase: true, Controller: true),
 		new("GET", "api/activities", NeedsDatabase: true, Controller: true),
+		new("GET", "api/activities/{activityId:long}", NeedsDatabase: true, Controller: true),
 		new("GET", "api/wellness", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body/goal", NeedsDatabase: true, Controller: true),
@@ -261,7 +263,9 @@ public sealed class EndpointInventoryComponentTests
 		var paths = document!["paths"]!.AsObject();
 		foreach (var entry in Inventory.Where(e => e.Controller))
 		{
-			var operations = paths["/" + entry.Pattern].ShouldNotBeNull($"{entry.Pattern} is missing from the OpenAPI paths.").AsObject();
+			// The document drops route constraints from a path ({activityId:long} becomes {activityId}); the inventory keeps the template as mapped.
+			var documentPath = "/" + Regex.Replace(entry.Pattern, @"\{(\w+):[^}]+\}", "{$1}");
+			var operations = paths[documentPath].ShouldNotBeNull($"{entry.Pattern} is missing from the OpenAPI paths.").AsObject();
 			operations.Any(o => string.Equals(o.Key, entry.Method, StringComparison.OrdinalIgnoreCase)).ShouldBeTrue($"{entry.Method} {entry.Pattern} is missing from the OpenAPI document.");
 		}
 	}
@@ -374,7 +378,7 @@ public sealed class EndpointInventoryComponentTests
 
 	private static HttpRequestMessage Build(string method, string pattern, bool withPathBase)
 	{
-		var path = (withPathBase ? "/autonomics/" : "/") + pattern.Replace("{validFrom}", "2017-01-01", StringComparison.Ordinal).Replace("{date}", "2017-01-01", StringComparison.Ordinal);
+		var path = (withPathBase ? "/autonomics/" : "/") + pattern.Replace("{validFrom}", "2017-01-01", StringComparison.Ordinal).Replace("{date}", "2017-01-01", StringComparison.Ordinal).Replace("{activityId:long}", "90000000011", StringComparison.Ordinal);
 		var isRange = pattern is "api/throttle" or "api/throttle/history" or "api/summary" or "api/weekly" or "api/runs/comparisons" or "api/strength" or "api/activities" or "api/wellness" or "api/body" or "api/day-tags" or "api/export/markdown";
 		var query = isRange ? Range : pattern == "api/body/goal" ? "?date=2026-12-09" : string.Empty;
 		var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path + query, UriKind.Relative));
