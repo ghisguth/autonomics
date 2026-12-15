@@ -4979,6 +4979,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T23:06-08:00
   brief: docs/features/briefs/M4.37.md
+  rejections: {tests: 1}
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
