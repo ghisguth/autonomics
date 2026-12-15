@@ -111,7 +111,9 @@ Feature ids are stable; the registry tasks that build them name them in their no
 ## 5. Cross-cutting requirements
 - **Time**: all day boundaries are the user's local calendar days as Garmin reports them, in the
   configured zone (`Calendar:TimeZone`); CronJob schedules carry their own `timeZone`, set to the same zone per
-  deployment; code takes time from `TimeProvider`.
+  deployment; code takes time from `TimeProvider`. The app's "today" — the throttle card, the export's Today, every
+  range end and the picker's last day — is the current day: today in that zone, or the next day once
+  `garmin_daily_raw` holds a row dated exactly that next day, so an eastward trip does not lag a day all morning.
 - **Units**: SI internally (kg, m, s, ms, bpm, W); display formats per metric (pace min/km, durations h:mm).
 - **Traceability**: every derived row knows its source (raw table key, FIT sha256) and the projection version.
 - **Availability**: a sync or Garmin outage never blocks browsing existing data.

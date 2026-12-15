@@ -36,7 +36,7 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 ## 3. Status and sync
 | Method | Route | Status | Purpose |
 | :-- | :-- | :-- | :-- |
-| GET | `/api/status` | exists | app name, version, build commit (`commit`, 40-hex sha or `null`), environment, UTC time, database reachability, the calendar zone (`timeZone`, an IANA id), the deployed CronJobs' next tick after the server time (`nextScheduledSyncAt`, UTC) (`StatusResponse`) |
+| GET | `/api/status` | exists | app name, version, build commit (`commit`, 40-hex sha or `null`), environment, UTC time, database reachability, the calendar zone (`timeZone`, an IANA id), the current day (`today`, today in `timeZone`, or the next day once `garmin_daily_raw` holds a row dated exactly that next day), the deployed CronJobs' next tick after the server time (`nextScheduledSyncAt`, UTC) (`StatusResponse`) |
 | POST | `/api/internal/sync/garmin` | exists | CronJob entry (`trigger = schedule`): starts the real sync in the background and answers at once. `202` with the `SyncRunDto` for every outcome: the new `running` run, the already `running` run (no new row), or the `skipped` run when auth is not `Connected` or the cool-down holds (the auth state stays in `sync_runs.auth_status`, not on the wire), so an expired login never fails a CronJob Job; `401` (empty body) for a missing or wrong internal token, or an unset one in Production; `503` without a database |
 | GET | `/api/sync/runs?limit=20` | exists | recent `sync_runs` rows, newest first (`SyncRunDto[]`: also `windowFrom`, `windowTo`, `resumeFrom`, `failures`, `failedEndpoints` (endpoint and failed count, from the run's counts), `failedSteps` (each failed step in run order, at most the first 200: `endpoint`, `day`, `kind`, `status`; empty for runs recorded before M2.26), and `coolDownUntil`, set when the run started a Garmin cool-down) |
 | POST | `/api/sync/garmin` | exists | "Sync now" from the SPA (`trigger = manual`): `202` with the `running` run; `409` with the already running `SyncRunDto` as its body (not a problem document); `202` with the `skipped` run when auth is not `Connected` or the 30-minute cool-down after a rate limit holds (there is no `423`); `503` without a database |
@@ -138,11 +138,12 @@ no detail), never an unhandled `500`.
 | PUT | `/api/day-tags/{date}` | exists: replaces that day's tag set in full (`DayTagsRequest` in, `DayTagsDto` out); `[]` clears the day |
 
 ### Throttle contract (exists)
-- `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in the configured zone
-  (`Calendar:TimeZone`) from the server clock. `GET /api/throttle/history?from=&to=` takes the required inclusive range
-  of the other read routes (a missing, bad, reversed or over-3660-day range is `400`). A year before 1900 or after 2200
-  is `400` too. Both answer `503` without a database, are SPA routes (no token), and read `daily_wellness` once and the
-  settings once; the rules and their defaults are ANALYTICS.md §8.
+- `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is the current day: today in the configured
+  zone (`Calendar:TimeZone`), or the next day once `garmin_daily_raw` holds a row dated exactly that next day.
+  `GET /api/throttle/history?from=&to=` takes the required inclusive range of the other read routes (a missing, bad,
+  reversed or over-3660-day range is `400`). A year before 1900 or after 2200 is `400` too. Both answer `503` without
+  a database, are SPA routes (no token), and read `daily_wellness` once and the settings once; the rules and their
+  defaults are ANALYTICS.md §8.
 - `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`), the three
   voting signals `hrv`, `sleep`, `readiness` and the non-voting `shortSleep` (`ThrottleShortSleepDto`: `verdict`,
   `shortestSleepS`, `nightsInWindow`). A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`,
