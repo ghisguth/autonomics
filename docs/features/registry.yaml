@@ -4963,7 +4963,7 @@ tasks:
   title: 'Travel: the calendar day follows the watch''s time zone, so an eastward trip does not lag a day all morning'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-002; verified by the architect
     against the code. Sync window, default throttle day and the SPA''s today all use Calendar:TimeZone; after flying east,
@@ -4980,6 +4980,10 @@ tasks:
   startedAt: 2026-12-14T23:06-08:00
   brief: docs/features/briefs/M4.37.md
   rejections: {tests: 1}
+  doneAt: 2026-12-14T23:57-08:00
+  report: docs/features/reports/M4.37.md
+  commits: [26e85843, c037a897, f1aa68eb, 4c0b8d51, 1ec9f5bd]
+  falsifierGoSha: 1ec9f5bd
 - id: M4.38
   milestone: M4
   title: 'Weekly digest: deterministic observations in GET /api/weekly (analytics, wire contract)'
