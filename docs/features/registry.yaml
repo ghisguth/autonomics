@@ -1165,6 +1165,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-14T22:07-08:00
   brief: docs/features/briefs/M4.3.md
+  rejections: {tests: 1}
 - id: M4.4
   milestone: M4
   title: Goal and cut tracker
