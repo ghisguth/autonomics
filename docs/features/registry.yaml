@@ -5734,3 +5734,12 @@ tasks:
     says targets is null until set, but the column is jsonb NOT NULL seeded ''{}'' (only its keys are null).'
   fixes: none
   batch: B013
+- id: M4.46
+  milestone: M4
+  title: Manual workout-type overrides applied in the activity projection (the F-401 remainder)
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Split from M4.1 by its brief 2026-12-14: an override table read inside the activity projection, a different
+    design from day tags.'
