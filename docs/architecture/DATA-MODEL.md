@@ -167,7 +167,7 @@ Single row (`id = 1`, a CHECK keeps it so; the migration seeds it with empty sec
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `id` | `integer` | PK, always 1 |
-| `throttle` | `jsonb` | Readiness Throttle options: `minimumSignals` and the baseline, window, threshold keys of ANALYTICS.md §8 (a missing key takes its code default, no migration) |
+| `throttle` | `jsonb` | Readiness Throttle options: `minimumSignals`, `baselineExcludedTags` and the baseline, window, threshold keys of ANALYTICS.md §8 (a missing key takes its code default, no migration) |
 | `run_classification` | `jsonb` | `{ "rules": [...] }`, the ordered rules of ANALYTICS.md §4 |
 | `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg`; null until set |
 | `updated_at` | `timestamptz` | null until the first `PUT /api/settings` |
@@ -206,7 +206,9 @@ database is an emptyDir locally, so a re-initialised cluster gets its zones back
 
 ### `day_tags` — exists
 User input with no raw source: no projection or reprocess touches the table, so tags survive `POST /api/reprocess`.
-One row per tag per day; `PUT /api/day-tags/{date}` replaces the day's set in full and `[]` clears it.
+One row per tag per day; `PUT /api/day-tags/{date}` replaces the day's set in full and `[]` clears it. The Readiness
+Throttle reads the tags when its `baselineExcludedTags` setting (the `throttle` jsonb above) lists one, and leaves the
+tagged days out of its baseline windows (ANALYTICS.md §8).
 | Column | Type | Notes |
 | :-- | :-- | :-- |
 | `date` | `date` | part of the PK; the local day |

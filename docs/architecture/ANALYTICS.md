@@ -307,6 +307,12 @@ Three signals, each judged **against the user's own baseline**, computed on read
   judged day; range 0 to 365; see the November note below). Fewer than `minimumBaselineDays` (21) values, or fewer
   than 2, and there is no baseline: no threshold, verdict `noData`. `baseline` is the mean of those values. HRV uses
   `hrv_last_night_ms` (Garmin's own `hrv_7d_avg_ms` stays unused); sleep `sleep_score`; readiness `readiness_score`.
+- **Excluded days**: days carrying a tag in `baselineExcludedTags` (default `[]`, the `day_tags` of DATA-MODEL.md) leave
+  the HRV and floor baseline windows only; the averages, the status and short sleep keep them. `baselineCount` drops by
+  those days and `minimumBaselineDays` still guards; the window is not extended to refill 60 days. Worked example (88
+  nights, the flu nights D-40..D-36 tagged `illness`, the last 7 at 60): kept, the baseline is 3774/60 = 62.9, the
+  threshold 55.54, the count 60, the 7-night 60 is clear and the day Green; excluded, it is 3574/55 = 64.98, the
+  threshold 62.48, the count 55 and the 60 fires, Red.
 - **HRV**: `value` is the mean of `hrv_last_night_ms` over `hrvAverageDays` (7); `threshold` is the baseline minus
   `hrvSdMultiplier` (1.0) × the sample standard deviation (n - 1) of the baseline values; the average rule fires on
   `value < threshold`. The status rule fires when at least `hrvStatusMinimumDays` (3) of the `hrvStatusDays` (5) days

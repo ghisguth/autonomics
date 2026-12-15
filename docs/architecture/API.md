@@ -190,7 +190,8 @@ no detail), never an unhandled `500`.
   `baselineDays`; `hrvAverageDays`, `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to
   `baselineDays`; `hrvStatusMinimumDays` outside 1 to `hrvStatusDays`;
   `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100; `shortSleepHours` outside 2 to
-  10; `shortSleepNights` outside 1 to 7; `weightMinKg` above
+  10; `shortSleepNights` outside 1 to 7; `baselineExcludedTags` null, listing a tag twice, or a value that is not one
+  of the six day tags; `weightMinKg` above
   `weightMaxKg`; a rule with an empty or repeated `name`, a `namePattern` that does not compile, a minimum above its
   maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS` not given together,
   an unknown `workoutType` or a null rule.
