@@ -6,7 +6,7 @@ import { formatDurationHm } from "../format/time";
 import { Value } from "../components/Value";
 import { clippedLabel, isEmpty, weeklyCharts } from "./weeklyCharts";
 
-const ZEBRA_ABOVE_WEEKS = 10;
+export const ZEBRA_ABOVE_WEEKS = 10;
 const swimHeading = "Swim";
 const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", swimHeading, "Total Load", "Weight (kg)"];
 

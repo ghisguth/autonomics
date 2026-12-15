@@ -4,6 +4,7 @@ import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { formatPValue, formatSigned } from "../format/number";
 import { formatDayYear } from "../format/time";
+import { ZEBRA_ABOVE_WEEKS } from "../summary/WeeklyRollupsView";
 import { lagText, statementFor, verdictLabels } from "./labels";
 
 const notEnough = "Not enough data for this test";
@@ -32,7 +33,7 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 						</thead>
 						<tbody>
 							{data.tests.map((test) => (
-								<TestRow key={test.key} test={test} zebra={data.tests.length > 10} h4Open={h4Open} onToggleH4={onToggleH4} />
+								<TestRow key={test.key} test={test} zebra={data.tests.length > ZEBRA_ABOVE_WEEKS} h4Open={h4Open} onToggleH4={onToggleH4} />
 							))}
 						</tbody>
 					</table>
