@@ -115,6 +115,26 @@ public sealed class ActivityDetailTests
 	}
 
 	[Fact]
+	public void AZeroWeightSetShouldBeNullAndRankBelowAWeightedOne()
+	{
+		// Arrange
+		var facts = StrengthFacts();
+		var sets = new List<FitSetFacts>
+		{
+			new("PullUp", "Pull Up", 8, 0m, null),
+			new("PullUp", "Pull Up", 10, null, null),
+		};
+
+		// Act
+		var detail = ActivityDetail.Calculate(new ActivityDetailFacts { Facts = facts, FitSets = sets });
+
+		// Assert
+		var exercise = detail.StrengthExercises.ShouldNotBeNull().ShouldHaveSingleItem();
+		exercise.Sets.Select(s => s.WeightKg).ShouldBe([null, null]);
+		exercise.Sets.Select(s => s.TopSet).ShouldBe([false, true]);
+	}
+
+	[Fact]
 	public void ExercisesShouldKeepTheirFirstAppearanceOrder()
 	{
 		// Arrange
