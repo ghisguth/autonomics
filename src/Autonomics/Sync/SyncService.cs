@@ -302,7 +302,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 				outcome.Fail($"{failure.Kind} at {failure.Step}");
 				break;
 			case GarminConnectOpened opened:
-				state.Requests = 1;
 				var runner = new SyncRunner(opened.Session, _raw, _blobs, window, backfill, _options.Value.RequestDelay, _options.Value.MaxConsecutiveOutages, _time, state, _logger);
 				await runner.RunAsync(stopping).ConfigureAwait(false);
 				if (state.Stop is { } stop)

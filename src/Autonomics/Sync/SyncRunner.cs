@@ -64,15 +64,23 @@ internal sealed class SyncRunner
 	/// <returns>A task that completes when the run reached its end or stopped.</returns>
 	public async Task RunAsync(CancellationToken cancellationToken)
 	{
-		await RunActivitiesAsync(cancellationToken).ConfigureAwait(false);
-		if (_state.Stop is null)
+		try
 		{
-			await RunDailyAsync(cancellationToken).ConfigureAwait(false);
-		}
+			await RunActivitiesAsync(cancellationToken).ConfigureAwait(false);
+			if (_state.Stop is null)
+			{
+				await RunDailyAsync(cancellationToken).ConfigureAwait(false);
+			}
 
-		if (_state.Stop is null && !_backfill)
+			if (_state.Stop is null && !_backfill)
+			{
+				await RunProfilesAsync(cancellationToken).ConfigureAwait(false);
+			}
+		}
+		finally
 		{
-			await RunProfilesAsync(cancellationToken).ConfigureAwait(false);
+			// The session is the counter: a stats_and_body day sends two requests and a forced refresh re-sends, so the runner cannot count sends per call.
+			_state.Requests = _session.RequestsSent;
 		}
 	}
 
@@ -118,8 +126,6 @@ internal sealed class SyncRunner
 		{
 			await Task.Delay(_delay, _time, cancellationToken).ConfigureAwait(false);
 		}
-
-		_state.Requests++;
 	}
 
 	private void Fail(string kind, string endpoint, DateOnly? day, StepResult? detail = null, Exception? error = null)

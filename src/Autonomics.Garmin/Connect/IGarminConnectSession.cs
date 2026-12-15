@@ -11,6 +11,9 @@ public interface IGarminConnectSession
 	/// <summary>Gets the reason this session stopped (429, Cloudflare or an unrecoverable 401), or null.</summary>
 	GarminConnectStop? Stopped { get; }
 
+	/// <summary>Gets the number of HTTP requests the session sent, the opening one included.</summary>
+	int RequestsSent { get; }
+
 	/// <summary>Fetches one daily payload.</summary>
 	/// <param name="endpoint">A key of <see cref="GarminDailyEndpoints.All"/>.</param>
 	/// <param name="day">The calendar day.</param>

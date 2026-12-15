@@ -52,6 +52,18 @@ internal sealed class FakeGarminConnectSession(FakeGarminConnectClient client) :
 		}
 	}
 
+	/// <summary>Gets the number of recorded calls, the client's open record included: the fake has no HTTP layer to count.</summary>
+	public int RequestsSent
+	{
+		get
+		{
+			lock (_lock)
+			{
+				return _requests.Count;
+			}
+		}
+	}
+
 	public void Record(string request)
 	{
 		lock (_lock)

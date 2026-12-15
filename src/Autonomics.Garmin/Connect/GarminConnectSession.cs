@@ -50,6 +50,8 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 
 	public GarminConnectStop? Stopped { get; private set; }
 
+	public int RequestsSent { get; private set; }
+
 	public async Task<GarminConnectOpen> OpenAsync(CancellationToken cancellationToken)
 	{
 		using var exchange = await ExecuteAsync(SocialProfileStep, GarminConnectRoutes.SocialProfile, JsonAccept, binary: false, cancellationToken).ConfigureAwait(false);
@@ -297,6 +299,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 		while (true)
 		{
 			using var request = CreateRequest(uri, accept);
+			RequestsSent++;
 			var response = await GarminResponse.SendAsync(_http, request, _time, cancellationToken, binary).ConfigureAwait(false);
 			var failure = Classify(response);
 			if (failure != GarminFetchFailure.Unauthorized)

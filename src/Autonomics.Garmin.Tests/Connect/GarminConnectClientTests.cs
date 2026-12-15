@@ -518,9 +518,29 @@ public sealed class GarminConnectClientTests
 
 		// Assert
 		result.ShouldBeOfType<GarminFetched<string>>().Value.ShouldBe(summary);
+		fixture.Session.RequestsSent.ShouldBe(2);
 		stub.Requests.Count.ShouldBe(2);
 		stub.Requests.ShouldNotContain(r => r.Endpoint.Contains("dateRange", StringComparison.Ordinal));
 		fixture.Session.Stopped.ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task StatsAndBodyShouldCountTheRequestsItSendsAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub
+			.Enqueue(SummaryUrl, 200, """{"a":1}""")
+			.Enqueue(DateRangeUrl, 200, """{"totalAverage":{"bmi":22.5}}""");
+		using var fixture = await OpenAsync(stub);
+
+		// Act
+		var result = await fixture.Session.GetDailyAsync("stats_and_body", Day, TestContext.Current.CancellationToken);
+
+		// Assert
+		result.ShouldBeOfType<GarminFetched<string>>();
+		fixture.Session.RequestsSent.ShouldBe(3);
+		fixture.Session.RequestsSent.ShouldBe(stub.Requests.Count);
 	}
 
 	[Fact]
