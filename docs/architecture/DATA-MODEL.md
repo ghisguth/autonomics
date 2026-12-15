@@ -248,7 +248,7 @@ ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protecti
 | `started_at`, `finished_at` | `timestamptz` | |
 | `auth_status` | `text` null | Garmin auth status when the run started |
 | `window_from`, `window_to` | `date` null | daily re-fetch window |
-| `resume_from` | `date` null | set on a `succeeded` or `partial` run: the oldest day of its window with no successful daily call (a fetched or no-data answer), NULL when every day had one; `failed` and `skipped` runs leave it NULL. The next full window starts there (GARMIN.md section 4) |
+| `resume_from` | `date` null | set on a `succeeded` or `partial` run: the oldest day of its window the next run must fetch again (no successful daily call, or a 5xx or transport failure of a projected endpoint on a day older than the 7-day minimum that was not already retried once), NULL when there is none; `failed` and `skipped` runs leave it NULL. The next full window starts there (GARMIN.md section 4) |
 | `daily_upserts`, `activities_added` | `integer` | counts |
 | `failures` | `integer` | failed calls and stores of the run, default 0 |
 | `counts` | `jsonb` | numbers only, never a body, default `{}`: `{"requests":n,"daily":{"<key>":{"stored":n,"empty":n,"noData":n,"failed":n}},"profile":{"<kind>":{…}},"activities":{"listed":n,"added":n,"updated":n,"noFile":n,"failed":n}}` |

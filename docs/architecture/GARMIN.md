@@ -224,11 +224,16 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   `garmin_daily_raw.date` (the archive's last day, which was partial), else `today-59`. So a full run covers at least 7
   days (Garmin keeps revising recent days; the POC froze a partial day, e.g. one stuck at 66 steps, forever), an outage
   of up to 60 days is filled, and failed or skipped runs never move the cursor. `resume_from` is recorded by every
-  `succeeded` or `partial` run (`failed` and `skipped` leave it null): the oldest day of its window with no successful
-  daily call, where a fetched answer (stored or empty) or a no-data answer is a success and `Unparseable` or a failed
-  call is not, null when every day had one. So a partial run never moves the cursor past a day it did not fetch, also
-  when it started today; a day with at least one successful endpoint counts as covered, and one failed endpoint on an
-  otherwise covered older day is retried only while that day is inside the 7-day minimum. Days are fetched newest first,
+  `succeeded` or `partial` run (`failed` and `skipped` leave it null): the oldest day of its window that must be fetched
+  again, null when there is none. A day must be fetched again when it had no successful daily call (a fetched answer,
+  stored or empty, or a no-data answer is a success; `Unparseable` or a failed call is not), or when the next day's
+  7-day minimum leaves it out (`window_to - 6` or older) and one of the 14 endpoints `DailyWellnessProjector.Endpoints`
+  reads failed on it with `ServerError` or `Transport`, unless the last success already resumed for it (its
+  `resume_from` ≤ the day ≤ its `window_to - 6`): such a day gets one retry and is then given up, so an endpoint that
+  keeps failing costs one extra full run and never holds the cursor. Any other failure (`Rejected`, `Unexpected`,
+  `PrivacyProtected`, `Unparseable`), and a failure of an endpoint the projections do not read, never holds a day that
+  had a successful call; a newer day is fetched again by the next day's first full run anyway. So a partial run never
+  moves the cursor past a day it did not fetch, also when it started today. Days are fetched newest first,
   then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump `fetched_at`; the
   row's `source` becomes `sync`.
 - **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
