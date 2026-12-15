@@ -286,3 +286,37 @@ Claims in the second analysis, checked:
 | M4.3's brief says every `WindowEnd` is 2026-10-05, the POC gives 2026-09-21 for H1 | **Right.** The implementer followed the POC golden output and recorded the error in its report. |
 | Reasoning share 60-73% on T2 tasks | **Right** (section 6: 60-83% per unit). |
 | Circular deliberation on small decisions | Seen in the cited turns. It is the cost of `xhigh`, which is why the implementer moves to `high`. |
+
+### Correction and the precedence check (third analysis)
+
+**Correction to section 3.** "Implementers that never thought: 0 of 16" was wrong. Per session, turn by turn, Swift
+implementers at `high` (B010, the B011 fixups, B012; 18 sessions):
+- One locked in: the B011 fixups' `ImplG1` thought on 18% of its 167 turns, including a run of 137 turns with none.
+- Two thought on only about half their turns: M6.14 (58%) and M3.43 (52%).
+- At `xhigh` (B013), all 23 implementer sessions thought on every turn.
+
+So the lock-in also reaches implementers at `high`, about 1 session in 18. Moving `arg-implement` to `high`
+(153b610) brings that risk back. The falsifiers, still at `xhigh`, are the guard. The next batch must count it.
+
+**Precedence, from the omp 19.6.1 source and B009's sessions:**
+- A subagent's level does not follow the main session's. An agent with no `model` inherits the parent's active
+  model string, which carries no level (`sdk.ts` `getActiveModelString`). So the agent's `thinking-level` decides
+  (`executor.ts`: per-call level > caller effort > explicit suffix on the pattern > agent definition).
+- The user's `default: …:xhigh` role is used only when the parent has no model, so it does not reach the agents.
+- B009 shows both directions. The parent was at `high` when an agent with `xhigh` in its definition started at
+  `xhigh` (00:43). The parent was at `xhigh` when the implementer, then `high` in its definition, started at
+  `high` (01:19).
+- So `omp --thinking high` changes only the orchestrator, and the brief writers, falsifiers and reviewer stay at
+  `xhigh`.
+- The completion probe drives only the progress percentage and a widget hint (`executor.ts`, `widget-inputs.ts`).
+  It is not a watchdog.
+
+**How to judge the next batch** (implementer at `high`; orchestrator at `high`; no probe; three changes at once):
+1. The Splash log shows `effort high` on implementer and orchestrator requests and `effort xhigh` on brief,
+   falsifier and review requests.
+2. Implementer sessions that stop thinking: target 0. Any run of 20 or more turns without thinking counts.
+3. Falsifier NO-GO rate, against B013's 6 of 22.
+4. Whole-unit tokens and wall clock, rework rounds included, by tier against section 6.
+5. Defects found by the batch review, after B013's own review sets the baseline.
+
+The saving is not free. A NO-GO round costs about 12 minutes, and a lock-in costs more.
