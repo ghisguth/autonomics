@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Hypotheses;
 
 /// <summary>

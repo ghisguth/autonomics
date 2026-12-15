@@ -1,4 +1,5 @@
 using Autonomics.Analytics.Hypotheses;
+using Autonomics.Models;
 
 using Shouldly;
 

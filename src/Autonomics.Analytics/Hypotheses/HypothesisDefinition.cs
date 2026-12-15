@@ -1,3 +1,5 @@
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Hypotheses;
 
 /// <summary>One POC hypothesis test: its key, the series it predicts from and onto, and its expected direction.</summary>

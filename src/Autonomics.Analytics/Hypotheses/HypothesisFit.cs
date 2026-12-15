@@ -1,5 +1,7 @@
 using System;
 
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Hypotheses;
 
 /// <summary>The fit of one hypothesis at one lag; every value but the counts and the failure is

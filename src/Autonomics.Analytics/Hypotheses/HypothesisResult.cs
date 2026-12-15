@@ -1,3 +1,5 @@
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Hypotheses;
 
 /// <summary>One hypothesis test with its fit, its Benjamini-Hochberg verdict and its sign check.</summary>
