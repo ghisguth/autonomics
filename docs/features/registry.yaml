@@ -5814,6 +5814,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T03:42-08:00
   brief: docs/features/briefs/M4.44.md
+  rejections: {tests: 1}
 - id: M4.45
   milestone: M4
   title: 'Settings validator: targets must be positive and the lean-mass floor below the weight band; DATA-MODEL.md targets
