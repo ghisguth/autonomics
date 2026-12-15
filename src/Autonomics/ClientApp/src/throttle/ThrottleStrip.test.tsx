@@ -75,7 +75,10 @@ describe("ThrottleStrip", () => {
 		expect(screen.getByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
 		expect(screen.getByText(/60d base 50\.1/)).toBeInTheDocument();
 
-		await user.click(screen.getByRole("button", { name: "Back to today" }));
+		const back = screen.getByRole("button", { name: "Back to today" });
+		expect(back).not.toHaveClass("text-brand");
+		expect(back).toHaveClass("text-muted");
+		await user.click(back);
 		expect(screen.queryByText("Viewing Thu, Oct 15")).not.toBeInTheDocument();
 		expect(screen.queryByRole("heading", { name: "Condition Green" })).not.toBeInTheDocument();
 	});

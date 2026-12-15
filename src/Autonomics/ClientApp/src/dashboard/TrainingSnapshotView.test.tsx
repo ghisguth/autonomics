@@ -90,7 +90,11 @@ describe("TrainingSnapshotView", () => {
 		expect(within(vo2).getByText("ml/kg/min")).toBeInTheDocument();
 		expect(within(vo2).getByText("as of Tue, Nov 10")).toBeInTheDocument();
 		expect(within(vo2).getByText("Decline")).toBeInTheDocument();
-		expect(within(vo2).getByRole("link", { name: "VO2 max trend" })).toHaveAttribute("href", "/wellness?range=30d&family=vo2");
+		const trendLink = within(vo2).getByRole("link", { name: "VO2 max trend" });
+		expect(trendLink).toHaveAttribute("href", "/wellness?range=30d&family=vo2");
+		expect(trendLink).toHaveClass("text-muted");
+		expect(trendLink).not.toHaveClass("text-brand");
+		expect(trendLink.querySelector("svg")).not.toBeNull();
 		expect(vo2.querySelector("svg path[data-line]")).not.toBeNull();
 	});
 

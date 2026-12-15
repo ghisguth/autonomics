@@ -113,8 +113,11 @@ describe("BodyPage", () => {
 			page(`/body?${empty}`);
 
 			expect(await screen.findByText("No readings in this range. Last reading Tue, Oct 20.")).toBeInTheDocument();
-			const target = new URLSearchParams(screen.getByRole("link", { name: "Show it" }).getAttribute("href")?.split("?")[1]);
+			const showIt = screen.getByRole("link", { name: "Show it" });
+			const target = new URLSearchParams(showIt.getAttribute("href")?.split("?")[1]);
 			expect([target.get("from"), target.get("to")]).toEqual(["2026-09-21", "2026-10-20"]);
+			expect(showIt).not.toHaveClass("text-brand");
+			expect(showIt).toHaveClass("decoration-hairline-strong");
 		});
 
 		it("points an empty tape tab at the tape kind", async () => {

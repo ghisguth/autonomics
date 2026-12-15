@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
 import { bodyLastQuery, bodyQuery, settingsQuery } from "../api/queries";
+import { inlineLink } from "../components/linkStyles";
 import { addDays, withCustomRange } from "../dateRange/range";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
@@ -85,7 +86,7 @@ function EmptyNotice({ last, known, from, to, params }: EmptyNoticeProps) {
 				{last !== undefined && (
 					<>
 						{" "}
-						<Link to={{ search }} className="text-brand underline">
+						<Link to={{ search }} className={inlineLink}>
 							Show it
 						</Link>
 					</>

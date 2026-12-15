@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { describeError } from "../api/client";
 import { settingsQuery, throttleHistoryQuery } from "../api/queries";
+import { actionLink } from "../components/linkStyles";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
 import { ThrottleCardView } from "./ThrottleCardView";
@@ -35,7 +36,7 @@ export function ThrottleStrip() {
 				<>
 					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
 						<p className="text-secondary text-sm">Viewing {formatLocalDay(selected.date)}</p>
-						<button type="button" onClick={() => setSelectedDate(null)} className="text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded px-1 text-sm whitespace-nowrap hover:underline">
+						<button type="button" onClick={() => setSelectedDate(null)} className={`${actionLink} min-h-11 px-1`}>
 							Back to today
 						</button>
 					</div>

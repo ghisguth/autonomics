@@ -1,7 +1,9 @@
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { DailyWellnessDto, RunComparisonsResponse, StrengthResponse, WellnessResponse } from "../api/types";
 import { Sparkline } from "../components/charts/Sparkline";
+import { actionLink } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
 import { rangeSearch, type DateRange } from "../dateRange/range";
 import { acwrStatusLabel, acwrStatusTone, loadBalanceFeedbackLabel } from "../format/labels";
@@ -39,8 +41,9 @@ const lastDays = `in the last ${WELLNESS_DAYS} days`;
 
 function TileLink({ to, children }: { to: string; children: ReactNode }) {
 	return (
-		<Link to={to} className="text-brand focus-visible:outline-brand -mx-1 mt-auto inline-flex min-h-11 items-center self-start rounded px-1 text-sm whitespace-nowrap hover:underline">
+		<Link to={to} className={`${actionLink} -mx-1 mt-auto min-h-11 self-start px-1`}>
 			{children}
+			<ChevronRight aria-hidden className="size-4" />
 		</Link>
 	);
 }

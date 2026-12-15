@@ -2,6 +2,7 @@ import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
+import { inlineLink } from "../components/linkStyles";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatClock, formatDayRange, formatPace, formatShortDay } from "../format/time";
@@ -290,7 +291,7 @@ export function RunGroupView({ group }: { group: RunWorkoutGroupDto }) {
 			{lacksZones(group.sessions) && (
 				<p className="text-muted text-xs">
 					No Z4 minutes: zone time needs an HR zone profile for these dates. Add one in{" "}
-					<Link to="/settings" className="text-brand underline">
+					<Link to="/settings" className={inlineLink}>
 						Settings
 					</Link>
 					, then reprocess the activities.
