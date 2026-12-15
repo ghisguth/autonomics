@@ -203,6 +203,19 @@ a delete, not a bug. A correction is an insert, a replace or a delete; each repr
 Both tables are restored by `make db-seed` from `data/settings/` and written there by `make db-sync` (section 6): the
 database is an emptyDir locally, so a re-initialised cluster gets its zones back without a `POST`.
 
+### `day_tags` — exists
+User input with no raw source: no projection or reprocess touches the table, so tags survive `POST /api/reprocess`.
+One row per tag per day; `PUT /api/day-tags/{date}` replaces the day's set in full and `[]` clears it.
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `date` | `date` | part of the PK; the local day |
+| `tag` | `text` | part of the PK; the tag's wire text |
+
+A CHECK on `tag` keeps the six values of the `DayTag` enum (`illness`, `travel`, `alcohol`, `injury`, `race`, `fast`);
+adding a tag later needs a migration. Not round-tripped by `db-sync`/`db-seed` yet (Later item 4): a re-initialised
+local cluster loses the tags, while production has the nightly `pg_dump`
+([../infra/BACKUP-RESTORE.md](../infra/BACKUP-RESTORE.md)).
+
 ### `garmin_auth_state` — exists
 One row (`id = 1`) holds the Garmin session of the one user; the DI-OAuth2 flow is the only one.
 
@@ -278,5 +291,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7);
 `20261210000200_sync_runs_resume_from.sql` adds `sync_runs.resume_from` (M2.20);
 `20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33);
-`20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43).
+`20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43);
+`20261214000000_day_tags.sql` adds `day_tags` (M4.1).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

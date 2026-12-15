@@ -8,7 +8,8 @@ Status of each route: **exists** (bootstrap stub or real) or **planned** (milest
 
 ## 1. Access rules
 - **SPA routes** (everything under `/api/` except `/api/internal/`) are open on the LAN: the SPA cannot hold a secret,
-  and the deployment is LAN-only. They include the mutating user actions (Sync now, login/MFA, uploads, settings).
+  and the deployment is LAN-only. They include the mutating user actions (Sync now, login/MFA, uploads, settings, day
+  tags).
 - **Origin rule** (`SameOriginMiddleware`): an unsafe request (not GET, HEAD, OPTIONS or TRACE) to a SPA route whose
   `Origin` header names a different host answers `403` (problem type `urn:autonomics:problem:cross-origin`, the Origin
   never echoed), so a page on another origin cannot write. No `Origin` passes (curl, the Makefile, tests). `Origin`
@@ -131,6 +132,8 @@ no detail), never an unhandled `500`.
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
+| GET | `/api/day-tags?from=&to=` | exists: the days of the range that have a tag, tags in enum order (`DayTagsDto[]`) |
+| PUT | `/api/day-tags/{date}` | exists: replaces that day's tag set in full (`DayTagsRequest` in, `DayTagsDto` out); `[]` clears the day |
 
 ### Throttle contract (exists)
 - `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is today in the configured zone
@@ -351,6 +354,20 @@ no detail), never an unhandled `500`.
   projector columns, and `weightTrendKg`: the smoothed weight at each scale reading that has a weight (`null` on
   tape readings and weightless ones), computed over the whole history up to the range end and rounded to 2 decimals
   away from zero (ANALYTICS.md §10). Picking the last reading of a day stays in the UI (ANALYTICS.md §2).
+
+### Day tags contract (exists)
+- The tags are user input in their own table (`day_tags`, DATA-MODEL.md §5): no raw source, so no projection and no
+  `POST /api/reprocess` ever touches them, and they survive a reprocess. SPA routes, no token; the Origin rule applies
+  to the write.
+- One tag set per day. `PUT /api/day-tags/{date}` with `{"tags": [...]}` replaces that day's set in full (contract
+  rule 4 by full replacement, like the settings); `{"tags": []}` clears the day. A chip toggle sends the full set.
+- `DayTag` is one of `illness`, `travel`, `alcohol`, `injury`, `race`, `fast`; the database CHECK keeps the same six
+  texts, so an unknown tag is a `400` at the API and cannot be stored at all.
+- `GET /api/day-tags?from=&to=` returns `DayTagsDto[]` for the days of the range that have a tag, ascending by
+  `date`; a day without a tag is absent. Each `tags` array is in enum order (`illness`, `travel`, `alcohol`,
+  `injury`, `race`, `fast`), never text order; a `PUT` answer is the stored set, duplicates collapsed.
+- `400` with field errors for a missing, bad or reversed range, a day outside 1900–2200, a missing or `null`
+  `tags`, or an unknown tag; `503` without a database.
 
 ## 7. Contract rules
 1. **DTOs live in `Autonomics.Models`** and are the contract. A breaking change (removed or renamed field, changed
