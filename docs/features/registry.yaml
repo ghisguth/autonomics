@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47]
+    M4.47, M6.48]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -5768,4 +5768,16 @@ tasks:
   depends_on: [M4.2]
   notes: 'Split from M4.2 by its brief 2026-12-14 (decision A): the SPA half; the M4.2 brief''s ''Part 2'' section is
     the input for this row''s brief. Decisions F, G, H of the M4.2 brief apply.'
+  batch: B013
+- id: M6.48
+  milestone: M6
+  title: 'Sync: counts.requests counts stats_and_body as one request although the session sends summary and dateRange'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: [M6.26]
+  notes: 'Found by the M6.26 brief writer 2026-12-14: SyncRunner.cs:122 adds 1 per step, while GarminConnectSession sends
+    a second (dateRange) request for an object summary, so a run''s request count is low by one per such day. Sync code:
+    no production deploy before M2.11''s day-9 checks (about 2026-12-19).'
+  fixes: none
   batch: B013
