@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Autonomics.Models;
 
 /// <summary>
@@ -15,6 +17,9 @@ public sealed class ThrottleSettings
 
 	/// <summary>Gets how many days before the judged day the baseline window ends (0 to 365; 0 ends it on the judged day).</summary>
 	public int BaselineGapDays { get; init; } = 28;
+
+	/// <summary>Gets the day tags whose days the two baseline windows leave out (each tag at most once; empty leaves every day in).</summary>
+	public IReadOnlyList<DayTag> BaselineExcludedTags { get; init; } = [];
 
 	/// <summary>Gets how many daily values the baseline window needs before a baseline exists.</summary>
 	public int MinimumBaselineDays { get; init; } = 21;

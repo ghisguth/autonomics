@@ -73,7 +73,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = await ReadAsync(response);
 		var throttle = json["throttle"]!.AsObject();
-		throttle.Select(p => (p.Key, p.Value!.GetValue<double>())).ShouldBe(DefaultThrottle);
+		NumericThrottle(throttle).ShouldBe(DefaultThrottle);
+		throttle["baselineExcludedTags"]!.AsArray().ShouldBeEmpty();
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		var targets = json["targets"]!.AsObject();
 		targets.ContainsKey("weightMinKg").ShouldBeTrue();
@@ -131,7 +132,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 
 		// Assert
 		var json = await ReadAsync(response);
-		json["throttle"]!.AsObject().Select(p => (p.Key, p.Value!.GetValue<double>())).ShouldBe(DefaultThrottle);
+		var defaults = json["throttle"]!.AsObject();
+		NumericThrottle(defaults).ShouldBe(DefaultThrottle);
+		defaults["baselineExcludedTags"]!.AsArray().ShouldBeEmpty();
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
 		json["targets"]!["weightMaxKg"].ShouldBeNull();
@@ -158,8 +161,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 
 		// jsonb reorders keys and spaces the text, so the stored throttle is compared key by key, not as raw text.
 		var expectedThrottle = DefaultThrottle.Select(p => p.Key == "minimumSignals" ? (p.Key, Value: 3.0) : p).OrderBy(p => p.Key, StringComparer.Ordinal);
-		JsonNode.Parse(row.Throttle)!.AsObject().Select(p => (p.Key, Value: p.Value!.GetValue<double>())).OrderBy(p => p.Key, StringComparer.Ordinal)
-			.ShouldBe(expectedThrottle);
+		var stored = JsonNode.Parse(row.Throttle)!.AsObject();
+		NumericThrottle(stored).OrderBy(p => p.Key, StringComparer.Ordinal).ShouldBe(expectedThrottle);
+		stored["baselineExcludedTags"]!.AsArray().ShouldBeEmpty();
 		JsonNode.Parse(row.Targets)!["leanMassFloorKg"]!.GetValue<double>().ShouldBe(55);
 		JsonNode.Parse(row.RunClassification)!["rules"]![0]!["workoutType"]!.GetValue<string>().ShouldBe("longZ2");
 		row.UpdatedAt.ShouldNotBeNull();
@@ -308,6 +312,54 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldStoreTheBaselineExcludedTagsAsSentAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["throttle"]!["baselineExcludedTags"] = new JsonArray("travel", "illness");
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(get);
+		json["throttle"]!["baselineExcludedTags"]!.AsArray().Select(tag => tag!.GetValue<string>()).ShouldBe(["travel", "illness"]);
+	}
+
+	[Theory]
+	[InlineData("[\"illness\",\"illness\"]", "Must not list a tag twice.")]
+	[InlineData("[9]", "Must list only illness, travel, alcohol, injury, race or fast.")]
+	[InlineData("[\"flu\"]", null)]
+	[InlineData("null", null)]
+	public async Task PutSettingsShouldRejectABadBaselineExcludedTagsListAsync(string tagsJson, string? message)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["throttle"]!["baselineExcludedTags"] = JsonNode.Parse(tagsJson);
+
+		// Act
+		using var response = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+		if (message is not null)
+		{
+			(await ReadAsync(response))["errors"]!["throttle.baselineExcludedTags"]![0]!.GetValue<string>().ShouldBe(message);
+		}
+
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		(await ReadAsync(get))["updatedAt"].ShouldBeNull();
 	}
 
 	[Fact]
@@ -885,6 +937,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var stored = await ReadAsync(get);
 		stored["runClassification"]!["rules"]!.AsArray().Single()!["name"]!.GetValue<string>().ShouldBe("All trails");
 	}
+
+	private static IEnumerable<(string Key, double Value)> NumericThrottle(JsonObject throttle) => throttle.Where(p => p.Key != "baselineExcludedTags").Select(p => (p.Key, p.Value!.GetValue<double>()));
 
 	private static JsonObject ValidSettings() => new()
 	{

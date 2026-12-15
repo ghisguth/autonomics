@@ -125,6 +125,7 @@ export interface ThrottleSettings {
 	minimumSignals: number;
 	baselineDays: number;
 	baselineGapDays: number;
+	baselineExcludedTags: DayTag[];
 	minimumBaselineDays: number;
 	hrvAverageDays: number;
 	hrvSdMultiplier: number;

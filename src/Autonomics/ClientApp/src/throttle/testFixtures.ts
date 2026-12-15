@@ -5,6 +5,7 @@ export const throttleSettings: ThrottleSettings = {
 	minimumSignals: 2,
 	baselineDays: 60,
 	baselineGapDays: 28,
+	baselineExcludedTags: [],
 	minimumBaselineDays: 21,
 	hrvAverageDays: 7,
 	hrvSdMultiplier: 1,

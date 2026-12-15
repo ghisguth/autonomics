@@ -6,6 +6,7 @@ export const settings: SettingsDto = {
 		minimumSignals: 2,
 		baselineDays: 60,
 		baselineGapDays: 28,
+		baselineExcludedTags: ["illness"],
 		minimumBaselineDays: 21,
 		hrvAverageDays: 7,
 		hrvSdMultiplier: 1,

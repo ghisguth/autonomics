@@ -116,6 +116,8 @@ internal static class SettingsValidator
 			errors.Add("throttle.baselineGapDays", $"Must be between 0 and {MaxBaselineGapDays}.");
 		}
 
+		CheckExcludedTags(throttle.BaselineExcludedTags, errors);
+
 		// A window that cannot fit in the baseline is checked against the baseline as given, so one bad value never hides another.
 		var baseline = throttle.BaselineDays;
 		CheckWindow(throttle.MinimumBaselineDays, LeastBaselineValues, baseline, "minimumBaselineDays", errors);
@@ -155,6 +157,23 @@ internal static class SettingsValidator
 		if (percentile is not (> 0 and < 100))
 		{
 			errors.Add($"throttle.{field}", "Must be above 0 and below 100.");
+		}
+	}
+
+	private static void CheckExcludedTags(IReadOnlyList<DayTag>? tags, Errors errors)
+	{
+		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		if (tags is null)
+		{
+			errors.Add("throttle.baselineExcludedTags", "Must not be null.");
+		}
+		else if (tags.Any(tag => !Enum.IsDefined(tag)))
+		{
+			errors.Add("throttle.baselineExcludedTags", "Must list only illness, travel, alcohol, injury, race or fast.");
+		}
+		else if (tags.Distinct().Count() != tags.Count)
+		{
+			errors.Add("throttle.baselineExcludedTags", "Must not list a tag twice.");
 		}
 	}
 
