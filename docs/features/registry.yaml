@@ -5807,7 +5807,7 @@ tasks:
   title: 'Body page: the Goal card at the top of the Scale tab from GET /api/body/goal'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.4]
   notes: 'Architect 2026-12-14, from the decisions in the M4.4 brief (decisions 1 and 5): as of the range end; changes
     the 4 body-* page screenshots.'
@@ -5815,6 +5815,10 @@ tasks:
   startedAt: 2026-12-15T03:42-08:00
   brief: docs/features/briefs/M4.44.md
   rejections: {tests: 1}
+  doneAt: 2026-12-15T04:30-08:00
+  report: docs/features/reports/M4.44.md
+  commits: [80fdbeb4, 103fa8c9, 701fdf80, 05097632]
+  falsifierGoSha: 05097632
 - id: M4.45
   milestone: M4
   title: 'Settings validator: targets must be positive and the lean-mass floor below the weight band; DATA-MODEL.md targets
