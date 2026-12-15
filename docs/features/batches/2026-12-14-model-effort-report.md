@@ -175,3 +175,92 @@ So the risk is in work that needs calculation or diagnosis, where Swift sometime
    never think, and output per unit on one real T1 group.
 6. **Commit the telemetry script** to local-ai-bench. It should compute, per session: model, thinking level,
    requests, output, reasoning, cap hits, cache, decode speed, wall clock and the turn-by-turn thinking map.
+
+## 6. Addendum 2026-12-15: the first real `xhigh` batch (Swift, B013, partial)
+
+Written by the architect from B013 at 22 of 28 tasks done. Sources:
+- The model server's log from 16:10 on 2026-12-14 to 10:18 on 2026-12-15: 3,852 requests, of which 3,850 read
+  `effort xhigh (chat_template_kwargs)`.
+- B013's Oh My Pi session (1 parent and 72 subagent sessions).
+- The falsifier verdict files and the rows filed during the batch.
+- For comparison, Swift at `high`: B010, the B011 fixups and B012.
+
+B012 ran at `high` until request 705 (15:37). B013 is therefore the only batch run at a real `xhigh`.
+
+### Thinking: the lock-in is gone
+
+| Role | Swift at high | Swift at xhigh (B013) |
+| :-- | :-- | :-- |
+| Brief writers that never thought | 6 of 11 | **0 of 8** (every turn thought, 67-93% of output) |
+| Falsifiers that never thought | 4 of 17 (B010) | **0 of 30** |
+| Falsifier turns with thinking | 62% (B010) | 100% |
+| Implementer turns with thinking | 97% | 100% |
+| Reasoning per implementer request, mean / median / p90 | 551 / 121 / 1,298 (B010) | 702 / 152 / 1,590 |
+| Reasoning per falsifier request, mean / p90 | 271 / 824 | 642 / 2,121 |
+| Responses past 16,384 reasoning tokens | 0 | 12 (10 implementer, 2 brief); all ended in a tool call |
+
+The weakness from section 3, sessions that stop thinking for good, did not occur once at `xhigh`.
+
+### Cost
+
+| Unit | Swift at high | Swift at xhigh |
+| :-- | :-- | :-- |
+| T1 task (output / wall clock / model time) | 71 k / 32 min / 14 min (5 tasks) | 75 k / 31 min / 13 min (4 tasks) |
+| T2 task | 81 k / 35 min / 15 min (7 tasks) | 166 k / 54 min / 29 min (18 tasks) |
+| Brief writer | 11-81 k / 9-29 min | 47-151 k / 18-40 min |
+| Decode | 83 tok/s | 92 tok/s (87 under 50 k context, 95 above 100 k) |
+| Mean / median time to first token | 1.45 s | 1.23 s / 0.5 s |
+| Tool-call errors, implementer / falsifier | 1.5% / 5.3% | 2.1% / 6.6% |
+
+B013's T2 tasks were larger: about 320 changed lines (production plus tests) on average, against about 250 for the
+T2 tasks at high. Tasks of similar size:
+
+| At xhigh | At high |
+| :-- | :-- |
+| M6.27, 128 lines: 92 k / 38 min | M6.7, 142 lines: 84 k / 40 min; M6.10, 206 lines: 69 k / 33 min |
+| M4.44, 257 lines: 175 k / 56 min (3 rounds) | M6.17, 200 lines: 112 k / 37 min |
+| M4.47, 655 lines: 164 k / 50 min | M4.41, 435 lines: 54 k / 28 min |
+
+So `xhigh` costs nothing extra on T1 work, and about 1.5-2x tokens and 1.3-1.6x wall clock on T2 work of the same
+size. Decode is not slower. The batch scorecard's mean is 0.7 h per task.
+
+### Quality
+
+- **Falsifiers caught more.** 6 of 22 tasks got a NO-GO (8 verdict lines), all class `tests`. Swift at high had 1
+  in 29 tasks. Each one was a real gap, found by a mutant the falsifier made up beyond the brief's list:
+  - M4.44: a test whose URL filter can never match, so a Done-when clause was unpinned.
+  - M4.37: the explicit-date path of the Throttle was untested.
+  - M5.27: a field that no test reads, and a load race in the new tests that can fail correct code.
+  - M4.3, M4.4: boundary mutants (N=14 fitting, a zero week difference, the ETA cap, the 14-day span).
+  - M4.42: two wiring lines that the 1,091-test suite never pinned.
+- **Brief writers found pre-existing defects** and filed them as rows: M4.45 (settings validator), M6.48 (request
+  count), M6.49 (GARMIN.md outage reset).
+- **Defects still escaped.** Two so far, both outside the falsifier's tests class:
+  - M4.52: M4.42's error alert stays under another day (found by the external review).
+  - M5.29: M5.27 checks the cool-down and the session before the pause instead of after it (found by the architect).
+  B013 has had no full code review yet, so this count is a floor.
+- **Caveats:**
+  - Decision 61 (every round has an Experiments table) applied to B012 too, but B012 had only 2 falsified tasks.
+  - B013's tasks were larger and newer (features, not fixes).
+
+### Verdict
+
+- **Brief writers and falsifiers: `xhigh` is clearly worth it.** It removes the lock-in that caused 5 of B011's 8
+  defects. The falsifiers' extra mutants are where B013's NO-GOs came from. Both roles are a small share of tokens
+  (brief writers 67 k each, falsifiers 33 k a round).
+- **Implementers: probably worth it, not proven.**
+  - The implementer thought on 97% of turns at high already.
+  - The extra cost lands here: 100 k per implementer session against 56 k.
+  - The falsifier NO-GOs were the implementers' test gaps, so implementer `xhigh` did not prevent them.
+- **T1 and T0 work:** no cost difference, so there is no reason to lower it.
+
+### Recommendations
+
+1. Keep `xhigh` for every agent for now. It is the first configuration with no thinking lock-in, and its cost is
+   acceptable for overnight runs.
+2. To settle the implementer question, run one batch with `arg-implement` at `high` and the brief writers and
+   falsifiers at `xhigh`. Compare T2 output per unit, the NO-GO rate and the defects found by the batch review.
+3. Keep the server's `--thinking-token-budget=16384`. Twelve responses went past it in reasoning tokens and all
+   ended normally. Raising it buys nothing measured.
+4. Finish B013's review with a full code review of M4.3, M4.4, M4.47, M4.49, M4.50 and M5.27 (the largest
+   changes) before counting B013's defects into this comparison.
