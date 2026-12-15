@@ -5901,10 +5901,12 @@ tasks:
   title: 'Hypotheses read API: GET /api/hypotheses runs the M4.3 engine over the whole history'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.3]
   notes: Split from M4.3 by its brief 2026-12-14; the M4.3 brief's Follow-up rows section sets the design.
   batch: B013
+  startedAt: 2026-12-15T06:06-08:00
+  brief: docs/features/briefs/M4.48.md
 - id: M4.49
   milestone: M4
   title: 'Hypotheses page: the 14 tests, verdicts and the H4 lag scan on a new /hypotheses route'
