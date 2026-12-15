@@ -181,6 +181,37 @@ public sealed class SyncRunsComponentTests(PostgresFixture postgres)
 		json[mock.Id]["coolDownUntil"].ShouldBeNull();
 	}
 
+	[Fact]
+	public async Task EveryRunShouldCarryItsStoredFailedStepsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		var runs = factory.Services.GetRequiredService<ISyncRunStore>();
+		var from = Window.AddDays(-6);
+		const string steps = """[{"endpoint":"sleep","day":"2026-12-09","kind":"ServerError","status":503},{"endpoint":"profile gear","day":null,"kind":"Rejected","status":null}]""";
+		const string damaged = """[{"endpoint":"hrv","day":"12/09/2026","kind":"Transport","status":"x"},{"kind":"Rejected"},7]""";
+		var seeded = new List<(long Id, bool Picked)>();
+		var stored = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 1, 0, 2, "{}", "2 failures; first: ServerError at sleep 2026-12-09", FailedStepsJson: steps), seeded);
+		var none = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Succeeded, null, 3, 0, 0, "{}", null), seeded);
+		var notAList = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 0, 0, 1, "{}", "1 failures; first: Rejected at hrv 2026-12-09", FailedStepsJson: """{"endpoint":"hrv"}"""), seeded);
+		var broken = await FinishAsync(runs, from, new SyncRunFinish(SyncRunStatus.Partial, null, 0, 0, 3, "{}", "3 failures; first: Transport at hrv 2026-12-09", FailedStepsJson: damaged), seeded);
+		var skipped = await runs.AddSkippedRunAsync(SyncTrigger.Schedule, "Expired", null, TestContext.Current.CancellationToken);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/api/sync/runs", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = (await ReadAsync(response)).ToDictionary(r => r!["id"]!.GetValue<long>(), r => r!.AsObject());
+		JsonNode.DeepEquals(json[stored]["failedSteps"], JsonNode.Parse(steps)).ShouldBeTrue();
+		json[none]["failedSteps"]!.AsArray().ShouldBeEmpty();
+		json[notAList]["failedSteps"]!.AsArray().ShouldBeEmpty();
+		JsonNode.DeepEquals(json[broken]["failedSteps"], JsonNode.Parse("""[{"endpoint":"hrv","day":null,"kind":"Transport","status":null}]""")).ShouldBeTrue();
+		json[skipped.Id]["failedSteps"]!.AsArray().ShouldBeEmpty();
+	}
+
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 

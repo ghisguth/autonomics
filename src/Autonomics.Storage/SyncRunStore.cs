@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -96,6 +97,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		entity.ActivitiesAdded = finish.ActivitiesAdded;
 		entity.Failures = finish.Failures;
 		entity.Counts = finish.CountsJson;
+		entity.FailedSteps = finish.FailedStepsJson;
 		entity.Error = finish.Error;
 		entity.ResumeFrom = finish.ResumeFrom;
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -213,6 +215,37 @@ public sealed class SyncRunStore : ISyncRunStore
 
 	private static int? FailedOf(JsonNode? node) => node is JsonObject { } counts && counts["failed"] is JsonValue value && value.TryGetValue<int>(out var failed) ? failed : null;
 
+	// Tolerant like ParseFailedEndpoints: an element without a string endpoint and kind is skipped; an unreadable day or status reads as null.
+	private static List<SyncFailedStepDto> ParseFailedSteps(string failedSteps)
+	{
+		try
+		{
+			if (JsonNode.Parse(failedSteps) is not JsonArray steps)
+			{
+				return [];
+			}
+
+			var found = new List<SyncFailedStepDto>();
+			foreach (var node in steps)
+			{
+				if (node is JsonObject step && TextOf(step["endpoint"]) is { } endpoint && TextOf(step["kind"]) is { } kind)
+				{
+					DateOnly? day = TextOf(step["day"]) is { } text && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : null;
+					int? status = step["status"] is JsonValue value && value.TryGetValue<int>(out var code) ? code : null;
+					found.Add(new SyncFailedStepDto { Endpoint = endpoint, Day = day, Kind = kind, Status = status });
+				}
+			}
+
+			return found;
+		}
+		catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException)
+		{
+			return [];
+		}
+	}
+
+	private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
 	private SyncRunDto ToDto(SyncRunEntity entity) => new()
 	{
 		Id = entity.Id,
@@ -228,6 +261,7 @@ public sealed class SyncRunStore : ISyncRunStore
 		ResumeFrom = entity.ResumeFrom,
 		Failures = entity.Failures,
 		FailedEndpoints = ParseFailedEndpoints(entity.Counts),
+		FailedSteps = ParseFailedSteps(entity.FailedSteps),
 		CoolDownUntil = StartsCoolDown(entity) ? entity.FinishedAt + CoolDown : null,
 	};
 

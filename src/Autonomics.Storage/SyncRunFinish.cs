@@ -13,4 +13,5 @@ namespace Autonomics.Storage;
 /// <param name="CountsJson">The per-endpoint counts (numbers only, never a body).</param>
 /// <param name="Error">The error text, never a message that can quote a payload, or <see langword="null"/>.</param>
 /// <param name="ResumeFrom">The oldest day of the window that had no successful daily call (a <c>succeeded</c> or <c>partial</c> run only), or <see langword="null"/>.</param>
-public sealed record SyncRunFinish(SyncRunStatus Status, string? AuthStatus, int DailyUpserts, int ActivitiesAdded, int Failures, string CountsJson, string? Error, DateOnly? ResumeFrom = null);
+/// <param name="FailedStepsJson">The failed steps as a JSON array (names, days, kinds and HTTP status codes only, never a body).</param>
+public sealed record SyncRunFinish(SyncRunStatus Status, string? AuthStatus, int DailyUpserts, int ActivitiesAdded, int Failures, string CountsJson, string? Error, DateOnly? ResumeFrom = null, string FailedStepsJson = "[]");
