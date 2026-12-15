@@ -1162,7 +1162,7 @@ tasks:
   title: Goal and cut tracker
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: F-404. [2026-12-14 blocked] Needs the user's answers to the brief's five Decisions for the user (scope, what
     a goal is, rate method, lean warning rule, card placement). [2026-12-14 ready] Architect decided the brief's questions
@@ -1171,6 +1171,10 @@ tasks:
   startedAt: 2026-12-14T18:01-08:00
   brief: docs/features/briefs/M4.4.md
   rejections: {tests: 1}
+  doneAt: 2026-12-14T19:03-08:00
+  report: docs/features/reports/M4.4.md
+  commits: [3166d98c, e3c671fb, 03f4ceaa, 459a3d95, f808bdc5, 803e6fce]
+  falsifierGoSha: 803e6fce
 - id: M4.5
   milestone: M4
   title: Export to files or Google Drive
