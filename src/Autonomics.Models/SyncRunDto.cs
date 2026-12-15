@@ -39,11 +39,14 @@ public sealed class SyncRunDto
 	/// <summary>Gets the day the next full window starts from (the oldest day the run left to fetch again, docs/architecture/GARMIN.md §4), or <see langword="null"/>.</summary>
 	public DateOnly? ResumeFrom { get; init; }
 
-	/// <summary>Gets the number of failed calls and stores of the run (failures are not stored one by one).</summary>
+	/// <summary>Gets the number of failed calls and stores of the run; <see cref="FailedSteps"/> lists the first 200.</summary>
 	public int Failures { get; init; }
 
 	/// <summary>Gets the endpoints with at least one failed call, by section then name.</summary>
 	public IReadOnlyList<SyncFailedEndpointDto> FailedEndpoints { get; init; } = [];
+
+	/// <summary>Gets the run's failed steps in the order they happened, at most the first 200; empty for a run recorded before they were stored.</summary>
+	public IReadOnlyList<SyncFailedStepDto> FailedSteps { get; init; } = [];
 
 	/// <summary>Gets when Garmin calls resume after this run, or <see langword="null"/> when the run started no cool-down.</summary>
 	public DateTimeOffset? CoolDownUntil { get; init; }

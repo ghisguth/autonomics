@@ -429,6 +429,12 @@
       "name": "string",
       "failed": "number"
     },
+    "SyncFailedStepDto": {
+      "endpoint": "string",
+      "day": "string | null",
+      "kind": "string",
+      "status": "number | null"
+    },
     "SyncRunDto": {
       "id": "number",
       "trigger": "SyncTrigger",
@@ -443,6 +449,7 @@
       "resumeFrom": "string | null",
       "failures": "number",
       "failedEndpoints": "SyncFailedEndpointDto[]",
+      "failedSteps": "SyncFailedStepDto[]",
       "coolDownUntil": "string | null"
     },
     "TargetSettings": {

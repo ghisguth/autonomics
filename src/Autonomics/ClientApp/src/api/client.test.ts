@@ -319,6 +319,7 @@ describe("api client", () => {
 			resumeFrom: null,
 			failures: 0,
 			failedEndpoints: [],
+			failedSteps: [],
 			coolDownUntil: null,
 		};
 

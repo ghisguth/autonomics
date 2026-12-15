@@ -103,6 +103,7 @@ export interface SyncRunDto {
 	resumeFrom: string | null;
 	failures: number;
 	failedEndpoints: SyncFailedEndpointDto[];
+	failedSteps: SyncFailedStepDto[];
 	coolDownUntil: string | null;
 }
 
@@ -110,6 +111,13 @@ export interface SyncFailedEndpointDto {
 	section: string;
 	name: string;
 	failed: number;
+}
+
+export interface SyncFailedStepDto {
+	endpoint: string;
+	day: string | null;
+	kind: string;
+	status: number | null;
 }
 
 export interface ThrottleSettings {

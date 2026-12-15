@@ -33,6 +33,7 @@ export const syncRuns: SyncRunDto[] = [
 		resumeFrom: null,
 		failures: 0,
 		failedEndpoints: [],
+		failedSteps: [],
 		coolDownUntil: null,
 	},
 ];
@@ -57,6 +58,7 @@ export const syncRunsFailed: SyncRunDto[] = [
 			{ section: "daily", name: "stats_and_body", failed: 1 },
 			{ section: "activities", name: "activities", failed: 1 },
 		],
+		failedSteps: [],
 		coolDownUntil: minutesBeforeNow(-19),
 	},
 ];

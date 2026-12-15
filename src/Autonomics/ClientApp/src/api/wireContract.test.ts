@@ -64,6 +64,7 @@ import {
 	type StrengthRoutineDto,
 	type StrengthSessionDto,
 	type SyncFailedEndpointDto,
+	type SyncFailedStepDto,
 	type SyncRunDto,
 	type SyncRunStatus,
 	type SyncTrigger,
@@ -233,7 +234,13 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																																													ActivityStrengthSetDto,
 																																																											  ]
 																																																											? "ActivityStrengthSetDto"
-																																																											: never;
+																																																											: [
+																																																														T,
+																																																												  ] extends [
+																																																														SyncFailedStepDto,
+																																																												  ]
+																																																												? "SyncFailedStepDto"
+																																																												: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -307,10 +314,12 @@ const syncRunDto: Descriptor<SyncRunDto> = {
 	resumeFrom: "string | null",
 	failures: "number",
 	failedEndpoints: "SyncFailedEndpointDto[]",
+	failedSteps: "SyncFailedStepDto[]",
 	coolDownUntil: "string | null",
 };
 
 const syncFailedEndpointDto: Descriptor<SyncFailedEndpointDto> = { section: "string", name: "string", failed: "number" };
+const syncFailedStepDto: Descriptor<SyncFailedStepDto> = { endpoint: "string", day: "string | null", kind: "string", status: "number | null" };
 
 const throttleSettings: Descriptor<ThrottleSettings> = {
 	minimumSignals: "number",
@@ -924,6 +933,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	StrengthSessionDto: strengthSessionDto,
 	SummaryResponse: summaryResponse,
 	SyncFailedEndpointDto: syncFailedEndpointDto,
+	SyncFailedStepDto: syncFailedStepDto,
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
 	ThrottleDayDto: throttleDayDto,
