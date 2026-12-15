@@ -6004,7 +6004,7 @@ tasks:
     legend entry and a screen-reader list'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.42]
   notes: 'Architect 2026-12-14, split from M4.42 (brief decision 1): a markers prop beside bands (TimeSeriesChart.tsx:24-25),
     listed for the screen reader like the bands (:432-438), passed by WellnessView.tsx:239-247 from dayTagsQuery; wellness
@@ -6012,6 +6012,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T10:26-08:00
   brief: docs/features/briefs/M4.51.md
+  doneAt: 2026-12-15T10:57-08:00
+  report: docs/features/reports/M4.51.md
+  commits: [af0a8d2d, f1af72cb]
+  falsifierGoSha: f1af72cb
 - id: M5.28
   milestone: M5
   title: 'Garmin history backfill: one request walks every 30-day chunk down to the from date, with a pause between runs'
