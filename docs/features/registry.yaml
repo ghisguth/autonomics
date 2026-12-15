@@ -6094,7 +6094,7 @@ tasks:
   title: visual-testing.md still says pages.spec.ts covers "the seven routes"; it covers eight since /hypotheses (M4.49)
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: docs/features/visual-testing.md:25 and :42; pages.spec.ts lists eight routes since 4d042aa; the M4.49 report
     left the doc drift to the batch.
@@ -6103,12 +6103,15 @@ tasks:
   startedAt: 2026-12-15T13:09-08:00
   brief: docs/features/briefs/M4.53.md
   group: M4.53,M4.54
+  doneAt: 2026-12-15T13:37-08:00
+  report: docs/features/reports/M4.53.md
+  commits: [0cd147fd, 8b3cbe1f, 8b12f2aa, c47dbf75]
 - id: M4.54
   milestone: M4
   title: HypothesesView inlines the zebra rule (data.tests.length > 10); export ZEBRA_ABOVE_WEEKS and share it with WeeklyRollupsView
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: HypothesesView.tsx:35 vs WeeklyRollupsView.tsx:9 and :77; M4.49 report Found-not-fixed.
   fixes: M4.49
@@ -6116,6 +6119,10 @@ tasks:
   startedAt: 2026-12-15T13:09-08:00
   brief: docs/features/briefs/M4.54.md
   group: M4.53,M4.54
+  doneAt: 2026-12-15T13:37-08:00
+  report: docs/features/reports/M4.54.md
+  commits: [0cd147fd, 8b3cbe1f, 8b12f2aa, c47dbf75]
+  falsifierGoSha: c47dbf75
 - id: M6.50
   milestone: M6
   title: 'No fixture answers a 401, so the stats_and_body re-send increment (M6.48) is unpinned: the falsifier E4 escape
