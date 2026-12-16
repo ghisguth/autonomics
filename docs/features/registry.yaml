@@ -6812,6 +6812,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T10:50-08:00
   brief: docs/features/briefs/M6.80.md
+  rejections: {tests: 1}
 - id: M6.81
   milestone: M6
   title: 'Database handler: only transient database errors answer 503, and each is logged; API.md notes Development'
