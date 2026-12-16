@@ -7503,3 +7503,13 @@ tasks:
     floor. The reviewer says it would have fired on 2026-12-16. Effect: the Green directive says hold intervals (as GreenShortSleepDirective,
     ReadinessThrottle.cs:19), the condition stays as computed. Backtest it over the history the way the short-sleep directive
     was, and report how often it fires. Thresholds are settings.'
+- id: M4.59
+  milestone: M4
+  title: 'Strength page: sessions per week against a planned number (setting, default 3), so a gap shows'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
+    weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
+    (done vs planned, per week and over the range) on the Strength page and in the weekly rollup.'
