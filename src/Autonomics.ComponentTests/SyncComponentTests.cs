@@ -776,6 +776,28 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task TheResumeDayItselfFailingAgainShouldBeGivenUpAsync()
+	{
+		// passes-at-base: additive coverage of the day >= resumedFrom branch, which the window cleanup must keep
+		// Arrange: the last success ended on 2026-11-20; hrv and sleep answer 5xx on 2026-11-25 in both runs, so the resume point itself fails again.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		await SeedSuccessAsync(harness, "2026-11-20T18:00:00Z", new DateOnly(2026, 11, 20));
+		var broken = new DateOnly(2026, 11, 25);
+		harness.Garmin.Session.Daily = (key, day) => (key == "hrv" || key == "sleep") && day == broken ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var first = await harness.RunAsync();
+		harness.Time.Advance(TimeSpan.FromHours(1));
+		var second = await harness.RunAsync();
+
+		// Assert
+		first.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {first.Id}")).ShouldBe([new DateOnly(2026, 11, 20), broken]);
+		second.Status.ShouldBe(SyncRunStatus.Partial);
+		(await harness.ReadAsync($"SELECT window_from, resume_from FROM sync_runs WHERE id = {second.Id}")).ShouldBe([broken, DBNull.Value]);
+	}
+
+	[Fact]
 	public async Task FailedStepsShouldBeStoredWithEndpointDayKindAndStatusAsync()
 	{
 		// Arrange
