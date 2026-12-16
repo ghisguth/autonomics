@@ -5,7 +5,7 @@ const toneClasses: Readonly<Record<Tone, string>> = {
 	good: "bg-good-subtle text-good",
 	caution: "bg-caution-subtle text-caution",
 	bad: "bg-bad-subtle text-bad",
-	neutral: "border border-hairline bg-surface-muted text-muted",
+	neutral: "border border-hairline-strong bg-surface text-muted",
 };
 
 /** A small pill for a status: the tone colours it, the text always says it (never colour alone). */
