@@ -358,8 +358,9 @@ rule fired on 3 days in 11-01..09 and on 0 days in 11-10..18, while the baseline
 on 9 days in both spans (M1.11). In the worked example — 60 normal nights, then a 21-night trough — the old rule
 turns Green on trough day 21, 12 ms below the earlier normal; leaving out each signal's own average window only
 moves that to day 26, because the older trough days still pull the baseline down; leaving out the last 28 days
-(`baselineGapDays`, default 28) keeps the trough Red to day 47. Chosen rule: `baselineGapDays`, default 28, range 0
-to 365, 0 restoring the old rule; the status rule needs no baseline and stays the backstop.
+(`baselineGapDays`, default 28) keeps the trough Red through day 46, Green from day 47. Chosen rule:
+`baselineGapDays`, default 28, range 0 to 365, 0 restoring the old rule; the status rule needs no baseline and stays
+the backstop.
 
 ## 9. VO2 max trend (wellness charts)
 `GET /api/wellness` (API.md §6) carries the trend when `vo2Max` is selected: the 28-day rolling mean, its first
@@ -473,7 +474,8 @@ history on read, nothing stored.
    kept; the Quenouille effective n is `n·(1 − r₁ₓ·r₁ᵧ)/(1 + r₁ₓ·r₁ᵧ)` from the two lag-1 autocorrelations over
    the kept pairs, at least 3, rounded half to even (it can exceed n when the two lag-1 values have opposite
    signs, as in the POC). H4 scans lags 1-10 and keeps the first strictly smallest raw p (the POC's `min` picks
-   the first on a tie); with every lag failed it reports the lag-1 fit.
+   the first on a tie); with every lag failed it reports the lag-1 fit. The scan is biased toward significance:
+   one test of 10 lags' smallest p under BH over-rejects.
 5. **BH and verdicts**: Benjamini-Hochberg across the fitted tests in definition order — on the rank-sorted p
    values `min(1, p·m/r)`, then a backward pass enforcing monotonicity; `Holds` when the adjusted p is under
    0.05, else `Suggestive` when the raw p is under 0.05, else `Weak` under 0.10, else `NoEffect`; a failed fit

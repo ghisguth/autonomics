@@ -137,6 +137,7 @@ no detail), never an unhandled `500`.
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
 | GET | `/api/day-tags?from=&to=` | exists: the days of the range that have a tag, tags in enum order (`DayTagsDto[]`) |
 | PUT | `/api/day-tags/{date}` | exists: replaces that day's tag set in full (`DayTagsRequest` in, `DayTagsDto` out); `[]` clears the day |
+| GET | `/api/hypotheses` | exists: the 14 POC tests with their verdicts and the H4 lag scan (`HypothesesResponse`) |
 
 ### Throttle contract (exists)
 - `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is the current day: today in the configured
