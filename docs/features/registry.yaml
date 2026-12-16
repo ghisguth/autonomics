@@ -6318,7 +6318,7 @@ tasks:
   title: 'Dark mode: neutral status chips stay visible on zebra rows'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. index.css
     dark: --hairline and --surface-muted are the same value, so neutral chips (''Weak'', ''No effect'', ''Not enough data'',
@@ -6329,6 +6329,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T23:38-08:00
   brief: docs/features/briefs/M6.58.md
+  doneAt: 2026-12-15T23:57-08:00
+  report: docs/features/reports/M6.58.md
+  commits: [0a66f095, 900383b7]
+  falsifierGoSha: 900383b7
 - id: M6.59
   milestone: M6
   title: One ZEBRA_ABOVE_ROWS constant in components/, used by all five tables
