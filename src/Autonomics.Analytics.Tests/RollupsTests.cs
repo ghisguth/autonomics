@@ -508,7 +508,11 @@ public sealed class RollupsTests
 	[Fact]
 	public void WeeklyShouldLetALongZ2RunReachTheDigest()
 	{
-		// Arrange: six full weeks; one long-Z2 run in W and two matched ones in the baseline weeks
+		// Arrange: six full weeks, each with a body reading so none is empty (the digest skips empty weeks);
+		// one long-Z2 run in W and two matched ones in the baseline weeks
+		var body = new[] { new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 9), new DateOnly(2026, 11, 16), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 7) }
+			.Select(monday => Reading(monday, 8, 0, new WeeklyBodyDto { WeightKg = 80m }))
+			.ToList();
 		var runs = new[]
 		{
 			LongZ2(1, new DateOnly(2026, 12, 8), 21000, 2.2m, 126),
@@ -517,7 +521,7 @@ public sealed class RollupsTests
 		};
 
 		// Act
-		var result = WeeklyRollups.Calculate(new DateOnly(2026, 11, 2), new DateOnly(2026, 12, 13), [], [], [], runs);
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 11, 2), new DateOnly(2026, 12, 13), [], [], body, runs);
 
 		// Assert
 		var observation = result.Digest.ShouldHaveSingleItem();
