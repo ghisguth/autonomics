@@ -6666,7 +6666,7 @@ tasks:
   title: 'Docs: /api/hypotheses in the API.md route table; H4 best-lag caveat; M6.28 ''Green from day 47'' wording'
   tier: T0
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. API.md section
     6 route table (:121-139) has no GET /api/hypotheses row. ANALYTICS.md:475 H4 takes the smallest p of 10 lags into
@@ -6678,13 +6678,16 @@ tasks:
   startedAt: 2026-12-16T07:58-08:00
   brief: docs/features/briefs/M6.74.md
   group: M6.74,M6.75
+  doneAt: 2026-12-16T08:35-08:00
+  report: docs/features/reports/M6.74.md
+  commits: [440169f4, 29cb3d95, 06af510d]
 - id: M6.75
   milestone: M6
   title: 'Analytics cleanups: HypothesisEngine lag scan extracted, private SqrtPi, one hypotheses fit mapping, throttle
     test settings helper, validator null branch'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. HypothesisEngine.cs:45
     Run is ~85 lines with the H4 scan inline (extract ScanLags; Fit can use Average; HypothesisWeeks.Build min/max loops);
@@ -6699,6 +6702,10 @@ tasks:
   brief: docs/features/briefs/M6.75.md
   group: M6.74,M6.75
   rejections: {work: 1}
+  doneAt: 2026-12-16T08:35-08:00
+  report: docs/features/reports/M6.75.md
+  commits: [440169f4, 29cb3d95, 06af510d]
+  falsifierGoSha: 06af510d
 - id: M6.76
   milestone: M6
   title: db-sync never deletes the HR zone profile archive from an empty table; help, usage and summary say what it removes
