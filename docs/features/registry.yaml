@@ -7598,3 +7598,12 @@ tasks:
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). A weekly template
     setting, matched against the week''s activities by type; an adherence score per week in the weekly rollup, including
     the rule that a hilly long run cancels the next day''s base run.'
+- id: M4.66
+  milestone: M4
+  title: 'Daily steps: a steps target setting and a 7-day compliance tile'
+  tier: T1
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Steps are
+    already in the daily table; the target is a setting.'
