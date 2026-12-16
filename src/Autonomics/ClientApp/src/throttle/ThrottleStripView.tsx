@@ -145,7 +145,7 @@ export function ThrottleStripView({
 				<p className="text-muted mt-3 text-sm">No wellness data in this range</p>
 			) : (
 				<>
-					<p className="text-secondary mt-1 text-sm tabular-nums">{`${days.length} days: ${count("green")} Green, ${count("red")} Red, ${count("unknown")} Unknown`}</p>
+					<p className="text-secondary mt-1 text-sm tabular-nums">{`${days.length} ${days.length === 1 ? "day" : "days"}: ${count("green")} Green, ${count("red")} Red, ${count("unknown")} Unknown`}</p>
 					{children}
 					<div className="mt-3 overflow-x-auto">
 						<div data-testid="strip-grid" className="flex flex-col gap-1">

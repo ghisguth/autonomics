@@ -1,44 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { createQueryClient } from "../api/queries";
-import { TimeZoneContext } from "../dateRange/timeZone";
-import { TEST_TIME_ZONE } from "../test/timeZone";
+import { renderWithNavigate } from "../test/renderWithNavigate";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ThrottleStrip } from "./ThrottleStrip";
 import { greenDay, redDay, throttleSettings } from "./testFixtures";
-
-/** The same providers as `renderWithProviders`, plus a navigate button so one mounted instance can change its URL range. */
-function renderWithNavigate(url: string) {
-	function Controls() {
-		const navigate = useNavigate();
-		return (
-			<>
-				<button type="button" onClick={() => navigate("/?from=2026-10-01&to=2026-10-16")}>
-					Widen to October
-				</button>
-				<button type="button" onClick={() => navigate("/?from=2026-10-16&to=2026-12-09")}>
-					Shift past the selection
-				</button>
-			</>
-		);
-	}
-
-	return render(
-		<QueryClientProvider client={createQueryClient(false)}>
-			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>
-				<MemoryRouter initialEntries={[url]}>
-					<Controls />
-					<Routes>
-						<Route path="/" element={<ThrottleStrip />} />
-					</Routes>
-				</MemoryRouter>
-			</TimeZoneContext.Provider>
-		</QueryClientProvider>,
-	);
-}
 
 /** The 503 the failure cases answer with. */
 const unavailable = () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
@@ -122,7 +88,7 @@ describe("ThrottleStrip", () => {
 			return new Response(JSON.stringify([greenDay, redDay].filter((day) => day.date >= from && day.date <= to)));
 		});
 		const user = userEvent.setup();
-		renderWithNavigate("/?from=2026-10-01&to=2026-10-16");
+		renderWithNavigate(<ThrottleStrip />, "/?from=2026-10-01&to=2026-10-16");
 
 		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
 		expect(await screen.findByText("Viewing Thu, Oct 15")).toBeInTheDocument();
@@ -130,9 +96,21 @@ describe("ThrottleStrip", () => {
 		// The same mounted instance moves to a range that excludes 2026-10-15, so `selectedDate` survives the change.
 		await user.click(screen.getByRole("button", { name: "Shift past the selection" }));
 
-		expect(await screen.findByText("1 days: 0 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
+		expect(await screen.findByText("1 day: 0 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
 		expect(screen.queryByText("Viewing Thu, Oct 15")).not.toBeInTheDocument();
 		expect(screen.queryByRole("heading", { name: "Condition Green" })).not.toBeInTheDocument();
+	});
+
+	// passes-at-base: coverage of the existing range change; the click test pins it.
+	it("widens the range when the navigate button is clicked", async () => {
+		mockStrip();
+		const user = userEvent.setup();
+		renderWithNavigate(<ThrottleStrip />, "/?range=7d");
+
+		await screen.findByRole("button", { name: "Thu, Oct 15: Green" });
+		await user.click(screen.getByRole("button", { name: "Widen to October" }));
+
+		await waitFor(() => expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain("/autonomics/api/throttle/history?from=2026-10-01&to=2026-10-16"));
 	});
 
 	it("says why the history is unavailable", async () => {
