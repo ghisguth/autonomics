@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import { MemoryRouter, useNavigate, useSearchParams } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router";
 import { createQueryClient } from "../api/queries";
 import type { ActivityDetailDto } from "../api/types";
 import { TimeZoneContext } from "../dateRange/timeZone";
@@ -79,6 +79,12 @@ function ForwardButton() {
 	);
 }
 
+/** The current pathname as text, so a test can see which page Back landed on. */
+function PathProbe() {
+	const location = useLocation();
+	return <p>path:{location.pathname}</p>;
+}
+
 /** Renders under the app's providers with a router whose history is `entries` (the last one is the current one); an entry may carry `state`, as `setParams` does. */
 function renderAt(entries: (string | { pathname: string; search?: string; state?: unknown })[], ui: ReactElement) {
 	return render(
@@ -141,6 +147,25 @@ describe("ActivityDrawer", () => {
 		expect(screen.getByText(/^search:/)).not.toHaveTextContent("activity");
 		await user.click(screen.getByRole("button", { name: "Forward" }));
 		expect(await screen.findByRole("dialog", { name: "Run · Thu, Oct 1" })).toBeInTheDocument();
+	});
+
+	// passes-at-base: a deep-linked drawer's close replaces, so Back lands on the runs page, never the page before the open.
+	it("closes a deep-linked drawer by replacing its entry, so Back lands on the runs page", async () => {
+		renderAt(
+			["/summary", "/runs", "/runs?activity=7"],
+			<>
+				<ActivityDrawer />
+				<PathProbe />
+				<BackButton />
+			</>,
+		);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole("button", { name: "Close dialog" }));
+
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Back" }));
+		expect(screen.getByText("path:/runs")).toBeInTheDocument();
 	});
 
 	it("stays closed and unfetched at /runs without the parameter", () => {
