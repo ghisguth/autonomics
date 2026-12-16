@@ -28,7 +28,7 @@ export function DayTagToggles({ date, tags, disabled, error, onToggle }: { date:
 									onToggle(tag);
 								}
 							}}
-							className={`${chip} ${on ? chipOn : chipOff}${disabled ? "opacity-60" : ""}`}
+							className={`${chip} ${on ? chipOn : chipOff} ${disabled ? "opacity-60" : ""}`}
 						>
 							{on && <Check aria-hidden className="size-3.5" />}
 							{dayTagLabel(tag)}
