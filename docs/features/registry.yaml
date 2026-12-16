@@ -6623,7 +6623,7 @@ tasks:
   title: 'Day tags PUT: an undefined numeric tag answers 400, not 500'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DayTagsController.cs:87
     -> DayTagStore.cs:57: {"tags":[9]} binds to (DayTag)9 (JsonStringEnumConverter accepts numbers) and WireValues.ToText
@@ -6635,12 +6635,16 @@ tasks:
   startedAt: 2026-12-16T07:14-08:00
   brief: docs/features/briefs/M6.72.md
   group: M6.72,M6.73
+  doneAt: 2026-12-16T07:54-08:00
+  report: docs/features/reports/M6.72.md
+  commits: [f73a75f6, b93516aa, b844e33c]
+  falsifierGoSha: b844e33c
 - id: M6.73
   milestone: M6
   title: 'Goal tracker: tests for below-and-rising ETA and a min-only band; ETA from the unrounded distance; API.md wording'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. BodyGoal.cs:83-85
     below-and-rising ETA branch and the min-only band are untested; :81,85 the ETA divides the rounded bandDistanceKg
@@ -6653,6 +6657,10 @@ tasks:
   brief: docs/features/briefs/M6.73.md
   group: M6.72,M6.73
   rejections: {tests: 1}
+  doneAt: 2026-12-16T07:54-08:00
+  report: docs/features/reports/M6.73.md
+  commits: [f73a75f6, b93516aa, b844e33c]
+  falsifierGoSha: b844e33c
 - id: M6.74
   milestone: M6
   title: 'Docs: /api/hypotheses in the API.md route table; H4 best-lag caveat; M6.28 ''Green from day 47'' wording'
