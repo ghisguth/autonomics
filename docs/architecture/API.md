@@ -318,7 +318,8 @@ no detail), never an unhandled `500`.
   `workoutRule` (the matched rule's name, `null` when none matched), `zoneProfile` (the profile the session was
   projected with, `null` without one), `zones` and `strengthExercises`. `404` without such an activity, `500` when a
   strength row's stored FIT file is missing, does not match its hash or cannot be decoded, `503` without a database;
-  read-only, no token, and the activity name is never returned.
+  read-only, no token, and the activity name is never returned. The blob database is required for a strength
+  session's detail: without it the stored FIT file counts as missing and the same `500` is returned.
 - `zones` holds the five zones against `zoneProfile`: `zone` (1..5), `floorBpm`, `ceilingBpm` (the next floor minus
   one, `null` for zone 5), `minutes` (`z_s / 60`, 1 decimal) and `percent` (of the sum of the five zone seconds,
   1 decimal, `null` when the sum is 0). It is empty when the profile is missing or there are no zone seconds.
