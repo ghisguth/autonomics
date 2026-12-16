@@ -977,6 +977,22 @@ describe("TimeSeriesChart markers", () => {
 		expect(marker.compareDocumentPosition(container.querySelector(".recharts-line")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	it("titles each marker line with the day and its tags, the title first so the native tooltip fires", async () => {
+		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={mixed} data={days} markers={markers} />);
+
+		await waitFor(() => expect(container.querySelector(".chart-marker .recharts-reference-line-line title")).not.toBeNull());
+		const line = container.querySelector(".chart-marker .recharts-reference-line-line")!;
+		const title = line.querySelector("title")!;
+		expect(line.firstElementChild).toBe(title);
+		expect(title.textContent).toBe("Tue, Aug 11: Illness, Fast");
+	});
+
+	it("centres the marker key like the legend", () => {
+		render(<TimeSeriesChart title="Training" unit="km" series={mixed} data={days} markers={markers} />);
+
+		expect(screen.getByText("Tagged day")).toHaveClass("justify-center");
+	});
+
 	it("names the markers in a key under the plot and lists the marked days of the data for the screen reader", () => {
 		const { container } = render(<TimeSeriesChart title="Distance" unit="km" series={series} data={data} markers={markers} />);
 

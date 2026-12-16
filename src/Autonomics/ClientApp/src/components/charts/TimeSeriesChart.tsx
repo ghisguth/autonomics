@@ -1,4 +1,4 @@
-import type { Key, ReactElement } from "react";
+import type { Key, ReactElement, SVGProps } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, DefaultZIndexes, Legend, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatDecimal } from "../../format/number";
 import { formatDayRange, formatLocalDay, formatShortDay } from "../../format/time";
@@ -336,7 +336,20 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 									<ReferenceArea key={`${band.label}-${band.from}`} x1={dayNumber(band.from)} x2={dayNumber(band.to)} fill={bandFill[band.tone]} fillOpacity={1} ifOverflow="visible" />
 								))}
 								{marked.map((day) => (
-									<ReferenceLine key={`marker-${day.date}`} className="chart-marker" x={dayNumber(day.date)} stroke="var(--text-muted)" strokeDasharray="2 3" zIndex={markerZIndex} />
+									<ReferenceLine
+										key={`marker-${day.date}`}
+										className="chart-marker"
+										x={dayNumber(day.date)}
+										stroke="var(--text-muted)"
+										strokeDasharray="2 3"
+										zIndex={markerZIndex}
+										// The shape is the line's own: the <title> must be its first child for the native tooltip to fire.
+										shape={(lineProps: SVGProps<SVGLineElement>) => (
+											<line {...lineProps} className="recharts-reference-line-line">
+												<title>{`${formatLocalDay(day.date)}: ${day.label}`}</title>
+											</line>
+										)}
+									/>
 								))}
 								{ranges.map((range) => (
 									<Area
@@ -448,7 +461,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 					)}
 					{markers !== undefined && marked.length > 0 && (
 						<>
-							<p className="text-secondary mt-2 flex items-center gap-1.5 text-xs">
+							<p className="text-secondary mt-2 flex items-center justify-center gap-1.5 text-xs">
 								<span aria-hidden className="border-muted inline-block h-3 border-l border-dashed" />
 								{markers.name}
 							</p>
