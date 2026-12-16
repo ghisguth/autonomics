@@ -6431,6 +6431,7 @@ tasks:
   startedAt: 2026-12-16T01:33-08:00
   brief: docs/features/briefs/M6.63.md
   group: M6.63,M6.64,M6.65,M6.66
+  rejections: {tests: 1}
 - id: M6.64
   milestone: M6
   title: 'Request count: a request re-sent after the forced refresh counts twice, pinned by a test; the open-failure count
