@@ -184,7 +184,7 @@ batches:
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
     M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51, M6.52, M6.53,
     M6.54, M6.55, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68, M6.69, M6.70,
-    M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77]
+    M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77, M6.78]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -6562,4 +6562,20 @@ tasks:
     helper for PUT and DELETE; share the lock SQL with ReprocessService; rename the ''OnReprocess'' tests (OnDelete);
     busy computed per row in HrZonesSectionView.tsx:160.'
   fixes: M4.41
+  batch: B013
+- id: M6.78
+  milestone: M6
+  title: 'Settings and zone saves after a reprocess-integrity 500: refresh the stored state and point to Apply; ANALYTICS.md
+    section 4; dead code'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SettingsPage.tsx:46-56
+    and HrZonesSection.tsx:51-52 keep stale state after the 500 although the write was stored: a retry re-PUTs unchanged
+    rules and shows ''Activities reprocessed'' when nothing ran; re-adding a zone profile gives 409. Refresh settings/hrZones,
+    reset the draft, point to ''Apply to activities''. ANALYTICS.md:165-167 still says saving does not reproject. useReprocessActivities
+    retry, ReprocessOutcome.range and run''s range parameter are unused. One parameterised SQL helper in Autonomics.Testing
+    for the 6 copies of ExecuteAsync/ScalarAsync.'
+  fixes: M6.13
   batch: B013
