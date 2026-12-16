@@ -7299,7 +7299,9 @@ tasks:
     contract stays string-valued) with a component test per input enum. The message ''Must list only illness, travel,
     alcohol, injury, race or fast.'' is hard-coded at DayTagsController.cs:85 and SettingsValidator.cs:196: build it once
     from the enum. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect,
-    next we will work on open source'''
+    next we will work on open source'' [2026-12-16 note] orchestrator 2026-12-16: retiered T1 -> T2 — the fix touches
+    several enum attribute sites plus two controllers and the shared message helper (more than T1''s two-file budget);
+    T2 brief via arg-brief writer'
   fixes: M6.72
   batch: B013
 - id: M6.103
