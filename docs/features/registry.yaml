@@ -7576,3 +7576,14 @@ tasks:
     (2) Cadence lock: a sample with HR above the Z4 top while pace is slower than a set pace (plan: 162 bpm and 6:30 /km)
     is excluded from zone seconds and decoupling, and the run says how many minutes were excluded. Both thresholds are
     settings. Reprocess needed; goldens change.'
+- id: M4.64
+  milestone: M4
+  title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
+    the Summary and in the Throttle directive'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
+    wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
+    set guidance (2 sets, 3-4 RIR).'
