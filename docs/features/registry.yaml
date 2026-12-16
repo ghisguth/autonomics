@@ -7587,3 +7587,14 @@ tasks:
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
     set guidance (2 sets, 3-4 RIR).'
+- id: M4.65
+  milestone: M4
+  title: 'Weekly template adherence: a planned week (long run, strength sessions, one intensity run, Z2 base runs, rest
+    days) against the actual week'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.59]
+  notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). A weekly template
+    setting, matched against the week''s activities by type; an adherence score per week in the weekly rollup, including
+    the rule that a hilly long run cancels the next day''s base run.'
