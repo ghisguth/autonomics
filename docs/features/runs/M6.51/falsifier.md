@@ -153,3 +153,50 @@ none
 ### Not reviewed
 `make check`, `make check-task` and a `make visual` re-run (expensive; claim-evidenced; no tracked surface changed
 since round 2).
+
+## Round 4 — 45f9178 (image check of the README PNGs)
+**CODE:** GO
+**Class:** —
+**TASK:** GO
+**Experiment:** I tried to break the image rule at HEAD 45f91783 three ways: (E1) probe whether the seven PNGs on
+disk still match README commit f094509's blobs, since a re-save or swap would show in git; (E2) open each of the
+seven and scan every frame for an e-mail, a person or Garmin display name, a hostname, a URL bar or a map; (E3)
+enumerate the PNG chunk types of all seven for hidden tEXt/zTXt/iTXt metadata that could carry a home path or
+hostname. I expected an empty provenance diff, clean frames, and IHDR/IDAT/IEND only; all three held.
+
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | `git diff f094509..HEAD -- docs/images/` + `git status --porcelain -- docs/images/` | gate: images (provenance) | caught: both empty — the seven PNGs are byte-identical to f094509's blobs; nothing changed, moved or re-saved this round |
+| E2 | opened all seven PNGs (read renders them) and scanned each frame | gate: images (AGENTS.md image rule) | caught: clean — only the app's own chrome ("Autonomics", nav tabs, "Synced · N min ago"), dates and health/training metrics; no e-mail, person/Garmin name, hostname, URL bar or map in any of the seven |
+| E3 | enumerated PNG chunk types of all seven files (struct walk over the byte stream) | bug class: docs/images (hidden-metadata path into identifier leak) | caught: every file carries only IHDR/IDAT/IEND — no text chunk, so no home path, hostname or owner name hidden inside the files |
+
+### Findings
+none
+
+### Outside the change
+none
+
+### Done-when
+- red first — met: round 2 (E1/E8); no code changed since bd193105 (`git diff bd193105..HEAD --stat` shows only
+  registry.yaml, reports/M6.51.md and this file).
+- all pass incl. the pins — met: round 2 (E9, 110 passed, 7 files); code unchanged since.
+- falsifier experiment — met: round 2 (E1).
+- `make visual` — met: round 1 (E8); no baseline changed since (this round's diffs touch none).
+- orphan hex — met: round 1 (E9); no `.tsx` changed since.
+- `make check` then `make check-task` — met by claim: 45f9178 is HEAD; the falsifier never runs `check-task`.
+
+### Observations
+- Per-image verdicts, all seven clean under the AGENTS.md image rule: docs/images/dashboard-light.png — light
+  Dashboard, Condition Green card, throttle matrix, training snapshot; chrome and metrics only.
+  docs/images/dashboard-dark.png — the same frame in dark theme. docs/images/dashboard-phone-dark.png — phone-width
+  dark Dashboard, same content. docs/images/hypotheses.png — Hypotheses table H1–H10b over "496 weeks · Jun 19,
+  2017 · Dec 14, 2026". docs/images/runs.png — Runs tables (34 runs, 6 workout types): dates, distances, paces, HR
+  only, no map. docs/images/wellness-recovery.png — HRV scatter, resting HR, readiness, body battery; the tooltip
+  shows a date only. docs/images/wellness-vo2.png — VO2 max chart, phase table, ACWR chart.
+- The seven PNGs come from README commit f094509, inside 413fd02..HEAD but outside the task's commits, as round 1
+  noted; this round names them with the extension for the end-task image gate.
+
+### Not reviewed
+`make check`, `make check-task` and a `make visual` re-run (expensive; claim-evidenced; no code, config or image
+changed since round 3).
