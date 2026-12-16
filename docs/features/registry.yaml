@@ -7525,3 +7525,16 @@ tasks:
     at :222 as POC behaviour): H6a shows 171 on 148. Cap it at n (display only; p-values do not use it). p-values use
     a normal approximation (erfc, :17); use Student t with n-2 degrees of freedom so small-n tests (H9, n=42) are more
     conservative. This departs from the POC on purpose: the goldens move, POC-PORTING.md and ANALYTICS.md say so.'
+- id: M4.61
+  milestone: M4
+  title: 'Hypotheses: H4 as one pre-specified predictor instead of a 10-lag scan; H10 and H2b rerun with sleep duration'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: [M4.60]
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). H4 fell from p 0.036 to 0.052 as
+    weeks were added and its best lag moved: picking the minimum p over 10 lags. Replace the scan with one pre-specified
+    predictor, the 3-week rolling mean of high-aerobic load, as a single test (the M4.49 lag-scan view goes or becomes
+    descriptive). H10 and H2b are partly circular: Garmin''s stress score is computed from HRV and the sleep score includes
+    stress during sleep. Add or switch to sleep duration as the sleep variable; if they still hold the recovery chain
+    is real. Decide in the brief: replace or add beside, and the family-size effect on the multiple-testing correction.'
