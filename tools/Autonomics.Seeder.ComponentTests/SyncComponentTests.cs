@@ -140,6 +140,44 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SyncShouldRefuseToRemoveTheWholeProfileArchiveWhenTheTableIsEmptyAsync()
+	{
+		// Arrange: two profiles synced into a target, then the rows deleted by SQL, standing in for an empty or wrong database.
+		_archive.WithValidContent().WithSettings();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("hr_zone_profiles").ShouldBe([2, 2, 0, 0]);
+		await ExecuteAsync(main, "delete from hr_zone_profiles");
+		var first = Path.Combine(target, "settings", "hr_zone_profiles", "2026-01-01.json");
+		var second = Path.Combine(target, "settings", "hr_zone_profiles", "2026-06-01.json");
+
+		// Act and assert, in order: the dry run and the real run each refuse the wipe with a warning and keep both files, and the explicit override removes them.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("hr_zone_profiles").ShouldBe([0, 0, 0, 0]);
+		dry.Output.ShouldContain("WARNING");
+		dry.Output.ShouldContain("hr_zone_profiles");
+		dry.Output.ShouldContain("--force-empty-removal");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("hr_zone_profiles").ShouldBe([0, 0, 0, 0]);
+		run.Output.ShouldContain("WARNING");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var forced = await SyncAsync("sync", main, target, "--force-empty-removal");
+		forced.ExitCode.ShouldBe(0, forced.Output);
+		forced.Row("hr_zone_profiles").ShouldBe([0, 0, 0, 2]);
+		forced.Output.ShouldContain("removed 2 file(s)");
+		File.Exists(first).ShouldBeFalse();
+		File.Exists(second).ShouldBeFalse();
+	}
+
+	[Fact]
 	public async Task SyncShouldWriteTheCanonicalJsonFormatAsync()
 	{
 		// Arrange

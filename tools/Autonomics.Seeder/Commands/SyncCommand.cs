@@ -22,8 +22,10 @@ namespace Autonomics.Seeder.Commands;
 /// format, one file per row, from one read-only snapshot. A file is rewritten only when its bytes differ, through a
 /// temporary file in the same directory. No file is deleted, with one exception: the tables that opt into a removal
 /// (today only <c>hr_zone_profiles</c>) lose the archive files of rows the database no longer holds, so a profile
-/// deleted through the API does not come back on the next <c>db-seed</c>. A dry run counts the same way and writes
-/// (and creates, and removes) nothing.
+/// deleted through the API does not come back on the next <c>db-seed</c>. That removal is refused when the table
+/// holds no rows while the directory does hold files — the wipe would delete the whole archive — unless
+/// <c>--force-empty-removal</c> is passed; a refusal prints a warning badge and keeps the exit code 0. A dry run
+/// counts the same way and writes (and creates, and removes) nothing.
 /// </summary>
 internal sealed class SyncCommand : ISeederCommand
 {
@@ -78,9 +80,10 @@ internal sealed class SyncCommand : ISeederCommand
 		}
 
 		var results = new List<SyncTableResult>();
+		var refusedRemovals = new List<(string Table, long Candidates)>();
 		foreach (var table in _tables)
 		{
-			results.Add(await SyncTableAsync(connection, transaction, table, context, options.DryRun, cancellationToken).ConfigureAwait(false));
+			results.Add(await SyncTableAsync(connection, transaction, table, context, options.DryRun, options.ForceEmptyRemoval, refusedRemovals, cancellationToken).ConfigureAwait(false));
 		}
 
 		ResultTable.Print(
@@ -88,13 +91,20 @@ internal sealed class SyncCommand : ISeederCommand
 			["Rows", "Written", "Unchanged", "Removed"],
 			results.Select(r => (r.Table, (IReadOnlyList<string>)[ResultTable.Count(r.Rows), ResultTable.Delta(r.Written), ResultTable.Count(r.Unchanged), ResultTable.Count(r.Removed)])));
 		_console.WriteLine();
+		foreach (var (tableName, candidates) in refusedRemovals)
+		{
+			_console.WriteBadge(StatusBadge.Warning, $"Refused to remove {Format.Count(candidates)} archive file(s) of {tableName}: the table holds no rows, so the removal would delete every file. Pass --force-empty-removal to remove them anyway.");
+		}
+
 		if (options.DryRun)
 		{
 			_console.WriteBadge(StatusBadge.DryRun, "Nothing was written.");
 		}
 		else
 		{
-			_console.WriteBadge(StatusBadge.Success, $"Wrote {Format.Count(results.Sum(r => r.Written))} file(s) from {results.Count} tables.");
+			var removed = results.Sum(r => r.Removed);
+			var removedText = removed > 0 ? $", removed {Format.Count(removed)} file(s)" : string.Empty;
+			_console.WriteBadge(StatusBadge.Success, $"Wrote {Format.Count(results.Sum(r => r.Written))} file(s){removedText} from {results.Count} tables.");
 		}
 
 		return 0;
@@ -106,7 +116,7 @@ internal sealed class SyncCommand : ISeederCommand
 		return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
 	}
 
-	private static async Task<long> RemoveStaleFilesAsync(string directory, string heldFileNamesSql, NpgsqlConnection connection, NpgsqlTransaction transaction, bool dryRun, CancellationToken cancellationToken)
+	private static async Task<(long Removed, long RefusedEmpty)> RemoveStaleFilesAsync(string directory, string heldFileNamesSql, NpgsqlConnection connection, NpgsqlTransaction transaction, bool dryRun, bool forceEmptyRemoval, CancellationToken cancellationToken)
 	{
 		var held = new HashSet<string>(StringComparer.Ordinal);
 		await using var command = new NpgsqlCommand(heldFileNamesSql, connection, transaction);
@@ -120,10 +130,10 @@ internal sealed class SyncCommand : ISeederCommand
 
 		if (!Directory.Exists(directory))
 		{
-			return 0;
+			return (0, 0);
 		}
 
-		long removed = 0;
+		var stale = new List<string>();
 		foreach (var file in Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal))
 		{
 			var name = Path.GetFileName(file);
@@ -132,15 +142,23 @@ internal sealed class SyncCommand : ISeederCommand
 				continue;
 			}
 
-			if (!dryRun)
+			stale.Add(file);
+		}
+
+		if (stale.Count > 0 && held.Count == 0 && !forceEmptyRemoval)
+		{
+			return (0, stale.Count);
+		}
+
+		if (!dryRun)
+		{
+			foreach (var file in stale)
 			{
 				File.Delete(file);
 			}
-
-			removed++;
 		}
 
-		return removed;
+		return (stale.Count, 0);
 	}
 
 	private static async Task<bool> WriteIfChangedAsync(SyncFile file, bool dryRun, CancellationToken cancellationToken)
@@ -194,6 +212,8 @@ internal sealed class SyncCommand : ISeederCommand
 		ISyncTable table,
 		SyncContext context,
 		bool dryRun,
+		bool forceEmptyRemoval,
+		List<(string Table, long Candidates)> refusedRemovals,
 		CancellationToken cancellationToken)
 	{
 		var total = await CountAsync(connection, transaction, table.CountSql, cancellationToken).ConfigureAwait(false);
@@ -222,7 +242,12 @@ internal sealed class SyncCommand : ISeederCommand
 		long removed = 0;
 		if (table.Removal(context.Layout) is { } removal)
 		{
-			removed = await RemoveStaleFilesAsync(removal.Directory, removal.HeldFileNamesSql, connection, transaction, dryRun, cancellationToken).ConfigureAwait(false);
+			var (tableRemoved, refusedEmpty) = await RemoveStaleFilesAsync(removal.Directory, removal.HeldFileNamesSql, connection, transaction, dryRun, forceEmptyRemoval, cancellationToken).ConfigureAwait(false);
+			removed = tableRemoved;
+			if (refusedEmpty > 0)
+			{
+				refusedRemovals.Add((table.Name, refusedEmpty));
+			}
 		}
 
 		return new SyncTableResult(table.Name, total, written, unchanged, removed);

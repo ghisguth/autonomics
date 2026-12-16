@@ -21,6 +21,9 @@ public sealed class SeederOptions
 	/// <summary>Gets or sets a value indicating whether nothing is written.</summary>
 	public bool DryRun { get; set; }
 
+	/// <summary>Gets or sets a value indicating whether stale-file removals run even when the table holds no rows, which would otherwise delete the whole archive.</summary>
+	public bool ForceEmptyRemoval { get; set; }
+
 	/// <summary>Gets or sets a value indicating whether debug logging is on.</summary>
 	public bool Debug { get; set; }
 }

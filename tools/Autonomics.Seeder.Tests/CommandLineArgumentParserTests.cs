@@ -12,7 +12,7 @@ public sealed class CommandLineArgumentParserTests
 	public void ParseShouldReadCommandDataAndFlags()
 	{
 		// Act
-		var values = CommandLineArgumentParser.Parse(["blobs-seed", "--data", "/archive", "--connection", "Host=db", "--dry-run"]);
+		var values = CommandLineArgumentParser.Parse(["blobs-seed", "--data", "/archive", "--connection", "Host=db", "--dry-run", "--force-empty-removal"]);
 
 		// Assert
 		values["Seeder:Command"].ShouldBe("blobs-seed");
@@ -20,6 +20,7 @@ public sealed class CommandLineArgumentParserTests
 		values["Seeder:ConnectionString"].ShouldBe("Host=db");
 		values["Seeder:DryRun"].ShouldBe("True");
 		values["Seeder:Debug"].ShouldBe("False");
+		values["Seeder:ForceEmptyRemoval"].ShouldBe("True");
 	}
 
 	[Fact]
