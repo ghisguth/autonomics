@@ -7153,6 +7153,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T14:40-08:00
   brief: docs/features/briefs/M6.93.md
+  rejections: {tests: 1}
 - id: M6.94
   milestone: M6
   title: 'Throttle strip selection: the ring hides the selected day''s data on phones; touch users get a real path; the
