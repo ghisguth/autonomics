@@ -7116,7 +7116,7 @@ tasks:
   title: 'Settings form: fields with help text sit higher than their row (items-end grid); align every input''s top'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16 (verified on visual/baselines/pages.spec.ts/settings-desktop-dark.png at HEAD):
     after M6.60 moved the help under the input, the grids at SettingsFormView.tsx:109 and :120 are ''grid items-end'',
@@ -7128,6 +7128,8 @@ tasks:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.60
   batch: B013
+  startedAt: 2026-12-16T14:39-08:00
+  brief: docs/features/briefs/M6.92.md
 - id: M6.93
   milestone: M6
   title: 'Throttle strip: the in-flight tag-save test asserts before the PUT settles, so it passes with the bug back'
