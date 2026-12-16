@@ -146,6 +146,21 @@ public sealed class BodyGoalTests
 	}
 
 	[Fact]
+	public void EvaluateShouldProjectTheBelowEtaFromTheUnroundedDistanceKg()
+	{
+		// Arrange: the trend is 71.09 and the min 72.017, so the distance is 0.927; rounded to 0.93 the ETA is a day later
+		var readings = Readings([70.0m, 70.5m, 71.0m, 71.5m, 72.0m], FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMinKg = 72.017, LeanMassFloorKg = 58.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.Below);
+		goal.BandDistanceKg.ShouldBe(0.93m);
+		goal.BandEta.ShouldBe(new DateOnly(2026, 12, 13));
+	}
+
+	[Fact]
 	public void EvaluateShouldUseOnlyTheMaximumWhenTheMinimumIsUnset()
 	{
 		// Arrange
