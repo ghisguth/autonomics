@@ -4,7 +4,7 @@ import type { DigestObservationDto, DigestTopic } from "../api/types";
 import { WeeklyDigest } from "./WeeklyDigest";
 
 const hrvText = "HRV averaged 55.0 ms, 10% above the previous 2 weeks (50.0 ms)";
-const loadText = "Total load 150.0, 50% above the previous 4-week average (100.0).";
+const loadText = "Total load 150.0, 50% above the previous 4-week average (100.0)";
 
 function observation(topic: DigestTopic, text: string): DigestObservationDto {
 	return { topic, text, value: 1, baseline: 1 };

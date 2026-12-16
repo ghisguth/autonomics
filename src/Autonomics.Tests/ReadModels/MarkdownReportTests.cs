@@ -1,3 +1,4 @@
+using Autonomics.Analytics.Rollups;
 using Autonomics.Models;
 using Autonomics.ReadModels;
 
@@ -258,31 +259,23 @@ public sealed class MarkdownReportTests
 	[Fact]
 	public void RenderShouldPrintTheWeeklyDigestAfterTheWeeklyTable()
 	{
-		// Arrange
+		// Arrange: the digest is computed from real weeks, so the fixture text is the digest's own text
+		var weeks = new List<WeeklyRollupDto>
+		{
+			DigestWeek(new DateOnly(2026, 11, 2), hrv: 50m, totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 9), hrv: 50m, totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 16), hrv: 50m, totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 23), hrv: 50m, totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 30), hrv: 60m, totalLoad: 200m),
+		};
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, []);
 		var weekly = new WeeklyResponse
 		{
 			From = From,
 			To = To,
-			Weeks =
-			[
-				new WeeklyRollupDto
-				{
-					WeekStart = From,
-					From = From,
-					To = To,
-					Days = 3,
-					DaysWithData = 0,
-					Wellness = new(),
-					Training = new() { RunSessions = 0, RunDistanceKm = 0m, RunTimeS = 0m, StrengthSessions = 0, SwimSessions = 0, SwimDistanceM = 0m, TotalLoad = 0m },
-					Body = new(),
-				},
-			],
-			DigestWeekStart = new DateOnly(2026, 12, 7),
-			Digest =
-			[
-				new DigestObservationDto { Topic = DigestTopic.Hrv, Text = "HRV averaged 62.1 ms, 18% above the previous 4 weeks (52.5 ms).", Value = 62.1m, Baseline = 52.5m },
-				new DigestObservationDto { Topic = DigestTopic.Weight, Text = "Weight averaged 74.2 kg, 0.8 kg above the previous 4 weeks (73.4 kg).", Value = 74.2m, Baseline = 73.4m },
-			],
+			Weeks = [DigestWeek(From, days: 3)],
+			DigestWeekStart = digestWeekStart,
+			Digest = digest,
 		};
 
 		// Act
@@ -292,15 +285,9 @@ public sealed class MarkdownReportTests
 		var lines = text.Split('\n');
 		var heading = lines.IndexOf("## Weekly Digest");
 		heading.ShouldBeGreaterThan(lines.IndexOf("## Weekly Summary"));
-		lines[heading..(heading + 6)].ShouldBe(
-		[
-			"## Weekly Digest",
-			string.Empty,
-			"**Week of 2026-12-07:**",
-			string.Empty,
-			"- HRV averaged 62.1 ms, 18% above the previous 4 weeks (52.5 ms).",
-			"- Weight averaged 74.2 kg, 0.8 kg above the previous 4 weeks (73.4 kg).",
-		]);
+		lines[heading..(heading + 4)].ShouldBe(["## Weekly Digest", string.Empty, $"**Week of {digestWeekStart:yyyy-MM-dd}:**", string.Empty]);
+		var observation = digest.ShouldHaveSingleItem();
+		lines.ShouldContain($"- {observation.Text}");
 	}
 
 	// passes-at-base: pins that an empty digest prints no section
@@ -318,14 +305,23 @@ public sealed class MarkdownReportTests
 	[Fact]
 	public void RenderShouldPrintNoWeekOfLineWhenDigestWeekStartIsNull()
 	{
-		// Arrange
+		// Arrange: the load observation is computed from real weeks, so the fixture text is the digest's own text
+		var weeks = new List<WeeklyRollupDto>
+		{
+			DigestWeek(new DateOnly(2026, 11, 2), totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 9), totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 16), totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 23), totalLoad: 100m),
+			DigestWeek(new DateOnly(2026, 11, 30), totalLoad: 200m),
+		};
+		var (_, digest) = WeeklyDigest.Calculate(weeks, []);
 		var weekly = new WeeklyResponse
 		{
 			From = From,
 			To = To,
 			Weeks = [],
 			DigestWeekStart = null,
-			Digest = [new DigestObservationDto { Topic = DigestTopic.Load, Text = "Total load averaged 812.4, 12% above the previous 4 weeks (725.4).", Value = 812.4m, Baseline = 725.4m }],
+			Digest = digest,
 		};
 
 		// Act
@@ -435,6 +431,18 @@ public sealed class MarkdownReportTests
 		text.ShouldEndWith("## Activities\n\n_No data in range._\n");
 		text.ShouldNotContain("### Runs (");
 	}
+
+	private static WeeklyRollupDto DigestWeek(DateOnly monday, decimal? hrv = null, decimal totalLoad = 0m, int days = 7) => new()
+	{
+		WeekStart = monday,
+		From = monday,
+		To = monday.AddDays(days - 1),
+		Days = days,
+		DaysWithData = days,
+		Wellness = new WeeklyWellnessDto { HrvLastNightMs = hrv },
+		Training = new WeeklyTrainingDto { RunSessions = 0, RunDistanceKm = 0m, RunTimeS = 0m, StrengthSessions = 0, SwimSessions = 0, SwimDistanceM = 0m, TotalLoad = totalLoad },
+		Body = new WeeklyBodyDto(),
+	};
 
 	private static ExportData Data()
 	{

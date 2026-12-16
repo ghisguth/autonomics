@@ -7,7 +7,7 @@ using Autonomics.Models;
 
 namespace Autonomics.Analytics.Rollups;
 
-/// <summary>The weekly digest: at most five one-sentence observations about the latest full week of a range, each fired only when its signal clears a stated threshold (docs/architecture/ANALYTICS.md §7).</summary>
+/// <summary>The weekly digest: at most five one-sentence observations about the latest full week with data of a range, each fired only when its signal clears a stated threshold; weeks with nothing in it (<see cref="WeeklyRollups.IsEmpty"/>) are skipped for W and the baseline (docs/architecture/ANALYTICS.md §7).</summary>
 public static class WeeklyDigest
 {
 	/// <summary>The relative HRV move that counts as a real change.</summary>
@@ -40,7 +40,7 @@ public static class WeeklyDigest
 	/// <returns>The digest week's Monday (null without a full week) and the observations, in topic order.</returns>
 	public static (DateOnly? DigestWeekStart, IReadOnlyList<DigestObservationDto> Digest) Calculate(IReadOnlyList<WeeklyRollupDto> weeks, IReadOnlyList<RunComparisonSessionDto> longZ2Runs)
 	{
-		var full = weeks.Where(w => w.Days == 7).ToList();
+		var full = weeks.Where(w => w.Days == 7 && !WeeklyRollups.IsEmpty(w)).ToList();
 		if (full.Count == 0)
 		{
 			return (null, []);
@@ -161,7 +161,7 @@ public static class WeeklyDigest
 		var printedBaseline = Rounding.Round(mean, 1);
 		var percent = Rounding.Round(Math.Abs(value - mean) / mean * 100m, 0);
 		var direction = value > mean ? "above" : "below";
-		var text = string.Create(CultureInfo.InvariantCulture, $"Total load {value:0.0}, {percent:0}% {direction} the previous {baseline.Count}-week average ({printedBaseline:0.0}).");
+		var text = string.Create(CultureInfo.InvariantCulture, $"Total load {value:0.0}, {percent:0}% {direction} the previous {baseline.Count}-week average ({printedBaseline:0.0})");
 		return new DigestObservationDto { Topic = DigestTopic.Load, Text = text, Value = value, Baseline = printedBaseline };
 	}
 
@@ -267,7 +267,7 @@ public static class WeeklyDigest
 	private static string LoadClause(WeeklyRollupDto week, List<WeeklyRollupDto> baseline, string text)
 	{
 		var mean = baseline.Average(w => w.Training.TotalLoad);
-		if (mean == 0m)
+		if (mean <= 0m)
 		{
 			return text;
 		}

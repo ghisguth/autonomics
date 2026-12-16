@@ -252,11 +252,12 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   (4) a VO2 max of 0 is a value, not missing (the POC's `if r["vo2_max"]`). Defect (1), `W-MON` weeks, is above.
 - **Weekly digest** (`WeeklyDigest.Calculate`, computed on read from the weekly values and the run sessions the
   routes already return; nothing is stored, so the raw-first invariant does not apply): `GET /api/weekly` also
-  answers `digestWeekStart` — the Monday of the digest week W, the last week with `Days == 7`, null without one —
-  and `digest`, at most five one-sentence observations in the fixed order `hrv`, `restingHr`, `load`, `longRun`,
-  `weight`, each fired alone when its signal clears its threshold against the baseline B, the up to 4 full weeks
-  right before W (full weeks are contiguous; only the first and last week of a range are clipped). No W, or fewer
-  than 2 B weeks: no observation. Thresholds compare unrounded decimals; sentence numbers are rounded away from
+  answers `digestWeekStart` — the Monday of the digest week W, the last full week with data (`Days == 7` and not
+  `WeeklyRollups.IsEmpty`), null without one — and `digest`, at most five one-sentence observations in the fixed
+  order `hrv`, `restingHr`, `load`, `longRun`, `weight`, each fired alone when its signal clears its threshold
+  against the baseline B, the up to 4 full weeks with data right before W (empty weeks are skipped for W and B;
+  full weeks are contiguous; only the first and last week of a range are clipped). No W, or fewer than 2 B weeks:
+  no observation. Thresholds compare unrounded decimals; sentence numbers are rounded away from
   zero (`Rounding.Round`), percents whole; "previous 4 weeks" and "4-week average" say the real B count (2 to 4).
   A full week that ends on the range's last day has a partial last day; accepted.
 - **Digest wellness topics** (`hrv`, `restingHr`): need `W.DaysWithData >= 4`, the value in W and at least 2 B
@@ -277,8 +278,8 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   from whole seconds rounded once (459.5 s is `7:40`, 479.6 s is `8:00`, never `7:60`); the percent comes from the
   two pace/HR pairs the sentence prints (the efficiency of the medians), not a median of per-run efficiencies, so
   a reader can recompute it. `Value` and `Baseline` are `E(W)` and `E(B)`, 3 decimals.
-- **Digest weight topic**: needs 8 full weeks ending at W; L = W and the 3 before, P = the 4 before L, each with
-  >= 2 `WeightKg`; fires on `|mean(L) - mean(P)| >= 1.0 kg`. The kg/week rate prints unsigned (the word says
+- **Digest weight topic**: needs 8 full weeks with data ending at W; L = W and the 3 before, P = the 4 before L,
+  each with >= 2 `WeightKg`; fires on `|mean(L) - mean(P)| >= 1.0 kg`. The kg/week rate prints unsigned (the word says
   above or below); the fat-free clause appears only when both halves have >= 2 `FatFreeKg`, as a number, never
   "holding" (FitIndex derives fat-free mass from weight, so "holding" would claim what the scale cannot measure),
   and a change of 0.00 prints `0.00 kg` without a sign.

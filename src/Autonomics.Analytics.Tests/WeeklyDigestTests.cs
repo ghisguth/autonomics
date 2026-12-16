@@ -127,8 +127,8 @@ public sealed class WeeklyDigestTests
 	public void LoadShouldFireAtTheRatioBoundaries()
 	{
 		// Arrange / Act / Assert: 150/100 and 50/100 are exactly the 1.5 and 0.5 boundaries
-		AssertLoadText(150m, "Total load 150.0, 50% above the previous 4-week average (100.0).");
-		AssertLoadText(50m, "Total load 50.0, 50% below the previous 4-week average (100.0).");
+		AssertLoadText(150m, "Total load 150.0, 50% above the previous 4-week average (100.0)");
+		AssertLoadText(50m, "Total load 50.0, 50% below the previous 4-week average (100.0)");
 	}
 
 	[Fact]
@@ -162,6 +162,42 @@ public sealed class WeeklyDigestTests
 	}
 
 	[Fact]
+	public void AnEmptyWeekFiresNoSentenceAndIsSkippedAsTheDigestWeek()
+	{
+		// Arrange: five full weeks with data, then a week with nothing in it (no day, session or body value)
+		var weeks = FiveWeeks(wLoad: 100m, bLoad: 100m);
+		weeks.Add(Week(new DateOnly(2026, 12, 7), daysWithData: 0));
+
+		// Act
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, []);
+
+		// Assert: the empty week is skipped; the digest week is the last full week with data, and no "Total load 0.0, 100% below" sentence fires
+		digestWeekStart.ShouldBe(WMonday);
+		digest.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public void TheBaselineExcludesAnEmptyWeek()
+	{
+		// Arrange: W fires HRV; the four full weeks before it include one with nothing in it
+		var weeks = new List<WeeklyRollupDto>
+		{
+			Week(new DateOnly(2026, 10, 26), hrv: 50m),
+			Week(new DateOnly(2026, 11, 2), daysWithData: 0),
+			Week(new DateOnly(2026, 11, 9), hrv: 50m),
+			Week(new DateOnly(2026, 11, 16), hrv: 50m),
+			Week(WMonday, hrv: 60m),
+		};
+
+		// Act
+		var (_, digest) = WeeklyDigest.Calculate(weeks, []);
+
+		// Assert: the empty week is not a baseline week; the baseline is the three weeks with data
+		var observation = digest.ShouldHaveSingleItem();
+		observation.Text.ShouldBe("HRV averaged 60.0 ms, 20% above the previous 3 weeks (50.0 ms)");
+	}
+
+	[Fact]
 	public void DigestShouldIgnoreATrailingClippedWeek()
 	{
 		// Arrange: a clipped week after W must not become the digest week nor leak into the baseline
@@ -192,7 +228,7 @@ public sealed class WeeklyDigestTests
 		{
 			Week(new DateOnly(2026, 10, 26), hrv: 100m, days: 3),
 			Week(new DateOnly(2026, 11, 2), hrv: 50m),
-			Week(new DateOnly(2026, 11, 9), daysWithData: 0),
+			Week(new DateOnly(2026, 11, 9), daysWithData: 0, weight: 80m),
 			Week(new DateOnly(2026, 11, 16), hrv: 50m),
 			Week(new DateOnly(2026, 11, 23), hrv: 50m),
 			Week(WMonday, hrv: 60m),

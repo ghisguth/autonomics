@@ -15,6 +15,44 @@ public static class WeeklyRollups
 	/// <returns>The Monday on or before <paramref name="day"/>.</returns>
 	public static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
+	/// <summary>Whether the week came back with nothing in it: no day with data, no run, strength or swim session and no body value — the review strip's rule (src/Autonomics/ClientApp/src/summary/weeklyCharts.ts). The weekly digest skips these weeks for W and the baseline; M6.80 strips them from the /api/weekly baseline too.</summary>
+	/// <param name="week">The weekly rollup.</param>
+	/// <returns>True when the week has no day with data, no session and no body value.</returns>
+	public static bool IsEmpty(WeeklyRollupDto week)
+	{
+		ArgumentNullException.ThrowIfNull(week);
+		return week.DaysWithData == 0
+		&& week.Training.RunSessions == 0
+		&& week.Training.StrengthSessions == 0
+		&& week.Training.SwimSessions == 0
+		&& week.Body.WeightKg is null
+		&& week.Body.Bmi is null
+		&& week.Body.BodyFatPercent is null
+		&& week.Body.FatFreeKg is null
+		&& week.Body.SubcutaneousFatPercent is null
+		&& week.Body.VisceralFat is null
+		&& week.Body.BodyWaterPercent is null
+		&& week.Body.SkeletalMusclePercent is null
+		&& week.Body.MuscleMassKg is null
+		&& week.Body.BoneMassKg is null
+		&& week.Body.ProteinPercent is null
+		&& week.Body.BmrKcal is null
+		&& week.Body.MetabolicAge is null
+		&& week.Body.NeckCm is null
+		&& week.Body.ShoulderCm is null
+		&& week.Body.ChestCm is null
+		&& week.Body.WaistCm is null
+		&& week.Body.AbdomenCm is null
+		&& week.Body.HipCm is null
+		&& week.Body.BicepsLeftCm is null
+		&& week.Body.BicepsRightCm is null
+		&& week.Body.ThighLeftCm is null
+		&& week.Body.ThighRightCm is null
+		&& week.Body.CalfLeftCm is null
+		&& week.Body.CalfRightCm is null
+		&& week.Body.WaistHipRatio is null;
+	}
+
 	/// <summary>Computes every week that overlaps an inclusive range, oldest first, including weeks without any row.</summary>
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day.</param>
