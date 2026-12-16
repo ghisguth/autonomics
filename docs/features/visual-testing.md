@@ -56,7 +56,8 @@ is; its fix lists the PNGs that change.
   `America/Los_Angeles`, `en-US` and the light theme; animations are disabled.
 - Any request the fixtures cannot answer (an unknown API path or query, another origin, a missing file) fails the test
   with its URL: nothing reaches a real API or the network.
-- `maxDiffPixels: 0` by default; a looser value is allowed per shot only with a comment saying why.
+- Every pixel must match: `maxDiffPixels: 0` and the per-pixel YIQ distance no greater than `SHOT_THRESHOLD` (0.05);
+  a looser value is allowed per shot only with a comment saying why.
 - Fixtures are invented (sine waves, a seeded generator); never data from `data/`, the POC or a real account.
 - Keep full-page shots under 4,000 px (a taller page is cut at 4,000 px by `expectShot`) and the matrix small: every
   viewport or theme multiplies the committed bytes. Families and the login dialog are shot in light themes only.

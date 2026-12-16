@@ -44,11 +44,11 @@ export async function settle(page: Page): Promise<void> {
 }
 
 /**
- * The pixelmatch YIQ distance a shot tolerates per channel: below the ~0.07 a same-hue token lightness shift reached
- * (M6.21, M6.40), so such a shift fails a shot instead of passing under pixelmatch's default 0.2. A shot that
- * legitimately needs looser passes its own `threshold` with a comment saying why.
+ * The per-pixel YIQ distance a shot tolerates: below the ~0.07 a same-hue token lightness shift reached (M6.21,
+ * M6.40), so such a shift fails a shot instead of passing under pixelmatch's default 0.2. A shot that legitimately
+ * needs looser passes its own `threshold` with a comment saying why.
  */
-export const SHOT_THRESHOLD = 0.05;
+const SHOT_THRESHOLD = 0.05;
 
 /**
  * Full-page screenshot compared with `baselines/<spec>/<name>-<project>.png` (`snapshotPathTemplate`). A tolerance
