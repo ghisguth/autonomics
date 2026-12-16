@@ -7479,7 +7479,7 @@ tasks:
   title: 'Runs: grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three runs classified as long Z2
     had 46, 21 and 32 minutes in Z4. Classification is by name only (RunClassificationSettings.cs:15-19 NamePattern),
