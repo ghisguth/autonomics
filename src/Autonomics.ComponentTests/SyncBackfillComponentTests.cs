@@ -7,6 +7,9 @@ using Autonomics.Models;
 using Autonomics.Sync;
 using Autonomics.Testing;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
 using Shouldly;
 
 using Xunit;
@@ -372,6 +375,74 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		refused.Reason.ShouldBe("A backfill reaches back at most 5 years, to 2021-12-09.");
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(0);
 		harness.Garmin.Session.Requests.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task ShutdownShouldWaitForAChunkThatStartedAfterASyncDuringThePauseAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		status.ShouldBe("succeeded");
+
+		// A scheduled sync runs during the pause: it replaces the process's current run with its own finished task.
+		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
+		scheduled.Status.ShouldBe(SyncRunStatus.Succeeded);
+
+		// The job leaves its pause and chunk 2 is held at its first request while the shutdown guard is called directly.
+		var reached = new TaskCompletionSource();
+		harness.Garmin.Session.BeforeRequest = async (request, token) =>
+		{
+			if (request == "activities 0")
+			{
+				reached.SetResult();
+				await Task.Delay(Timeout.Infinite, token);
+			}
+		};
+
+		await AdvancePauseAsync(harness, 3);
+		await reached.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		var shutdown = new SyncShutdownService(harness.Services.GetRequiredService<SyncService>());
+		var guard = shutdown.StopAsync(TestContext.Current.CancellationToken);
+
+		// Act: the guard must stay open while chunk 2 runs, and the stop ends the chunk at its request.
+		guard.IsCompleted.ShouldBeFalse();
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		await guard.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		finished.Status.ShouldBe(SyncRunStatus.Failed);
+		finished.Error.ShouldBe("Cancelled");
+		(await harness.ReadAllAsync("SELECT status, error FROM sync_runs ORDER BY id")).ShouldBe([["succeeded", DBNull.Value], ["succeeded", DBNull.Value], ["failed", "Cancelled"]]);
+	}
+
+	[Fact]
+	public async Task AStopDuringThePauseShouldEndTheJobAtThePauseAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		var status = await WaitForStatusAsync(harness, started.Run.Id);
+		var requestsAfterChunk1 = harness.Garmin.Session.Requests.Count;
+
+		// Act: the application stops while the job waits in its pause; the job ends at the pause, never faulting on the cancelled token.
+		// A beat so the job is suspended in its pause before the stop: the pause is the one place the stop ends the job at the pause.
+		await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		await AdvanceUntilDoneAsync(harness, started.Completion);
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		status.ShouldBe("succeeded");
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		finished.Id.ShouldBe(started.Run.Id);
+		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(1);
+		(await harness.ReadAllAsync("SELECT status, error FROM sync_runs ORDER BY id")).ShouldBe([["succeeded", DBNull.Value]]);
+		harness.Garmin.Session.Requests.Count.ShouldBe(requestsAfterChunk1);
 	}
 
 	// Posts a manual sync until the backfill job has released its gate across the pause: before that the running chunk

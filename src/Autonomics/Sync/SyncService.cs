@@ -43,8 +43,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private readonly SemaphoreSlim _gate = new(1, 1);
 	private SyncRunDto? _running;
 
-	// The live backfill job, set when it starts and cleared in its finally: while it lives, running or paused, a second backfill answers 409 with the newest run.
-	private Task? _backfillJob;
+	// The live backfill job flag, set before Task.Run and cleared only in the job's finally: while it lives, running or paused, a second backfill answers 409 with the newest run, and a job that ends at once is never left behind as live.
+	private bool _backfillLive;
 
 	// The backfill job's newest run — never a scheduled sync's — which a second backfill's 409 carries while the job lives, the pause included.
 	private SyncRunDto? _backfillNewest;
@@ -77,6 +77,9 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 	/// <summary>Gets the task of the newest run, or <see langword="null"/> before the first. <see cref="SyncShutdownService"/> awaits it so the host keeps its services until the run has recorded its end.</summary>
 	public Task? CurrentRun { get; private set; }
+
+	/// <summary>Gets the backfill job's task, assigned right after Task.Run and read only by <see cref="SyncShutdownService"/>, which awaits a finished task harmlessly; <see langword="null"/> when the process has none — a chunk that starts after a sync ran during the pause records its end before the host disposes its services.</summary>
+	internal Task? BackfillJob { get; private set; }
 
 	public Task<SyncStart> StartAsync(SyncTrigger trigger, CancellationToken cancellationToken) =>
 		trigger == SyncTrigger.Backfill ? throw new ArgumentException("A backfill starts through StartBackfillAsync.", nameof(trigger)) : StartCoreAsync(trigger, null, cancellationToken);
@@ -143,8 +146,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 		await _start.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
-			// A backfill job answers its own second request for its whole life, the pause included, with its newest run: the job field guards it, and a scheduled sync's run during the pause never replaces it.
-			if (trigger == SyncTrigger.Backfill && _backfillJob is not null)
+			// A backfill job answers its own second request for its whole life, the pause included, with its newest run: the flag guards it, and a scheduled sync's run during the pause never replaces it.
+			if (trigger == SyncTrigger.Backfill && _backfillLive)
 			{
 				return new SyncAlreadyRunning(_backfillNewest ?? throw new InvalidOperationException("A live backfill job without a run."));
 			}
@@ -172,12 +175,18 @@ internal sealed class SyncService : ISyncService, IDisposable
 				var running = prelude.Running!;
 				_running = running;
 				var stopping = _lifetime.ApplicationStopping;
+				if (trigger == SyncTrigger.Backfill)
+				{
+					// The flag and the newest run are set before the task starts, so a job whose body ends at once is never left behind as live, answering 409 to every later backfill.
+					_backfillLive = true;
+					_backfillNewest = running;
+				}
+
 				var completion = Task.Run(() => RunGatedAsync(running, trigger, backfillFrom, prelude.Window, prelude.LastSuccess, stopping), CancellationToken.None);
 				CurrentRun = completion;
 				if (trigger == SyncTrigger.Backfill)
 				{
-					_backfillJob = completion;
-					_backfillNewest = running;
+					BackfillJob = completion;
 				}
 
 				handedOver = true;
@@ -263,64 +272,100 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 	private async Task<SyncRunDto> RunGatedAsync(SyncRunDto running, SyncTrigger trigger, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
+		// The chain releases the gate across its pause and reports whether it still holds it; the finally releases only when held, never a gate a pause-time run has taken. A throw can only happen with the gate held: the one released window, the pause, cannot throw.
+		var gateHeld = true;
 		try
 		{
-			var finished = await RunAsync(running, trigger, window, lastSuccess, stopping).ConfigureAwait(false);
-			if (trigger == SyncTrigger.Backfill)
-			{
-				// The job walks on (docs/architecture/GARMIN.md section 4, Backfill): a second backfill answers 409 with the job's newest run for the whole job, the pause included.
-				_running = finished;
-				_backfillNewest = finished;
-				while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
-				{
-					// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
-					var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
-					if (plan.Refused is not null)
-					{
-						break;
-					}
-
-					// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
-					_gate.Release();
-					await PauseAsync(stopping).ConfigureAwait(false);
-					await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-
-					// After the pause the chunk is prepared like any first one, so a cool-down stop or an expired session recorded during the pause skips it with no request sent.
-					var prelude = await PrepareAsync(trigger, from, stopping).ConfigureAwait(false);
-					if (prelude.Refused is not null)
-					{
-						break;
-					}
-
-					if (prelude.Skipped is { } skipped)
-					{
-						finished = skipped;
-						break;
-					}
-
-					_running = prelude.Running;
-					finished = await RunAsync(prelude.Running!, trigger, prelude.Window, prelude.LastSuccess, stopping).ConfigureAwait(false);
-					_running = finished;
-					_backfillNewest = finished;
-				}
-			}
-
+			var (finished, held) = trigger == SyncTrigger.Backfill
+				? await RunBackfillJobAsync(running, backfillFrom, window, lastSuccess, stopping).ConfigureAwait(false)
+				: (await RunAsync(running, trigger, window, lastSuccess, stopping).ConfigureAwait(false), true);
+			gateHeld = held;
 			return finished;
 		}
 		finally
 		{
 			if (trigger == SyncTrigger.Backfill)
 			{
-				_backfillJob = null;
+				_backfillLive = false;
 			}
 
-			_gate.Release();
+			if (gateHeld)
+			{
+				_gate.Release();
+			}
 		}
 	}
 
-	// The pause between two chunks waits on the TimeProvider and ends early when the application stops, so the gated task — and with it the
-	// SyncShutdownService's wait — completes at shutdown; the job field answers a second backfill across it, the gate released for the pause.
-	private async Task PauseAsync(CancellationToken stopping)
+	// The chain behind a backfill's first chunk (docs/architecture/GARMIN.md section 4, Backfill): it walks on while a chunk stored something and the application is not stopping, and reports whether the gate is still held — a stop at the pause ends the job with the gate left released for the pause's run.
+	private async Task<(SyncRunDto Finished, bool GateHeld)> RunBackfillJobAsync(SyncRunDto running, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
+	{
+		var gateHeld = true;
+		var finished = await RunAsync(running, SyncTrigger.Backfill, window, lastSuccess, stopping).ConfigureAwait(false);
+
+		// A second backfill answers 409 with the job's newest run for the whole job, the pause included.
+		await MarkChainAsync(finished, true).ConfigureAwait(false);
+		while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
+		{
+			// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
+			var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
+			if (plan.Refused is not null)
+			{
+				break;
+			}
+
+			// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
+			_gate.Release();
+			gateHeld = false;
+			if (!await PauseAsync(stopping).ConfigureAwait(false))
+			{
+				// The application stopped during the pause: the job ends at the pause, before it takes the gate back.
+				break;
+			}
+
+			await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+			gateHeld = true;
+
+			// After the pause the chunk is prepared like any first one, so a cool-down stop or an expired session recorded during the pause skips it with no request sent.
+			var prelude = await PrepareAsync(SyncTrigger.Backfill, from, stopping).ConfigureAwait(false);
+			if (prelude.Refused is not null)
+			{
+				break;
+			}
+
+			if (prelude.Skipped is { } skipped)
+			{
+				finished = skipped;
+				break;
+			}
+
+			await MarkChainAsync(prelude.Running!, false).ConfigureAwait(false);
+			finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping).ConfigureAwait(false);
+			await MarkChainAsync(finished, true).ConfigureAwait(false);
+		}
+
+		return (finished, gateHeld);
+	}
+
+	// The chain's _running and _backfillNewest writes take _start, the lock StartCoreAsync reads them under for its already-running answers; the prelude never blocks on the gate while holding _start, so this cannot deadlock.
+	private async Task MarkChainAsync(SyncRunDto run, bool newest)
+	{
+		await _start.WaitAsync().ConfigureAwait(false);
+		try
+		{
+			_running = run;
+			if (newest)
+			{
+				_backfillNewest = run;
+			}
+		}
+		finally
+		{
+			_start.Release();
+		}
+	}
+
+	// The pause between two chunks waits on the TimeProvider and returns false when the application stops, so the chain breaks before it takes the gate back and the job ends at the pause with the last chunk's row; the job flag answers a second backfill across it, the gate released for the pause.
+	private async Task<bool> PauseAsync(CancellationToken stopping)
 	{
 		var pause = _options.Value.BackfillPause;
 		if (pause > TimeSpan.Zero)
@@ -334,6 +379,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 				// The application is stopping: the pause ends with it and the job stops too.
 			}
 		}
+
+		return !stopping.IsCancellationRequested;
 	}
 
 	private async Task<SyncRunDto> RunAsync(SyncRunDto running, SyncTrigger trigger, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
