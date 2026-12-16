@@ -6230,7 +6230,7 @@ tasks:
   title: 'Throttle strip: a tag-save error shows only under the day it was saved for, also when it fails after a day switch'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ThrottleStrip.tsx:27-32,49
     resets only an error present at the switch: tap on day A, switch to B while the PUT is in flight, the PUT fails, ''Tag
@@ -6242,12 +6242,16 @@ tasks:
   startedAt: 2026-12-15T21:40-08:00
   brief: docs/features/briefs/M6.54.md
   group: M6.54,M6.55,M6.83,M6.86
+  doneAt: 2026-12-15T22:25-08:00
+  report: docs/features/reports/M6.54.md
+  commits: [77c86172, 5bcf6adc, d9094d81, 3943f586, 26c103c4, bcb1b82e, 626ddc9f]
+  falsifierGoSha: 626ddc9f
 - id: M6.55
   milestone: M6
   title: Tag chips keep keyboard focus while a save runs; no Monday ticks on empty Tags cells; one strip test fetch helper
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DayTagToggles
     disables the pressed chip during the save, so focus falls to body after every toggle: use aria-disabled and ignore
@@ -6260,6 +6264,10 @@ tasks:
   startedAt: 2026-12-15T21:40-08:00
   brief: docs/features/briefs/M6.55.md
   group: M6.54,M6.55,M6.83,M6.86
+  doneAt: 2026-12-15T22:25-08:00
+  report: docs/features/reports/M6.55.md
+  commits: [77c86172, 5bcf6adc, d9094d81, 3943f586, 26c103c4, bcb1b82e, 626ddc9f]
+  falsifierGoSha: 626ddc9f
 - id: M6.56
   milestone: M6
   title: 'Goal card: a settings save refreshes it; the weight line has separators and a rate label; ''no floor saved''
@@ -6671,7 +6679,7 @@ tasks:
   title: 'Throttle strip cells: a visible selected state and one tab stop with arrow keys'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ThrottleStripView.tsx:10,133-141:
     day buttons are h-5 min-w-1 (about 4 px on a 90-day phone strip, frontend-ux 44 px rule), the selected cell has only
@@ -6682,6 +6690,10 @@ tasks:
   startedAt: 2026-12-15T21:40-08:00
   brief: docs/features/briefs/M6.83.md
   group: M6.54,M6.55,M6.83,M6.86
+  doneAt: 2026-12-15T22:25-08:00
+  report: docs/features/reports/M6.83.md
+  commits: [77c86172, 5bcf6adc, d9094d81, 3943f586, 26c103c4, bcb1b82e, 626ddc9f]
+  falsifierGoSha: 626ddc9f
 - id: M6.84
   milestone: M6
   title: 'MockGarmin: red readiness scores spread over 10-25; template parity helper and named constants; GARMIN.md VarySamples
@@ -6714,7 +6726,7 @@ tasks:
   title: 'Throttle strip tests and text: no dead ''Widen'' button, renderWithProviders reused, ''1 day'' not ''1 days'''
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ThrottleStrip.test.tsx
     never clicks ''Widen to October''; renderWithNavigate copies renderWithProviders. ThrottleStripView.tsx:125 renders
@@ -6724,6 +6736,10 @@ tasks:
   startedAt: 2026-12-15T21:40-08:00
   brief: docs/features/briefs/M6.86.md
   group: M6.54,M6.55,M6.83,M6.86
+  doneAt: 2026-12-15T22:25-08:00
+  report: docs/features/reports/M6.86.md
+  commits: [77c86172, 5bcf6adc, d9094d81, 3943f586, 26c103c4, bcb1b82e, 626ddc9f]
+  falsifierGoSha: 626ddc9f
 - id: M6.87
   milestone: M6
   title: 'Visual testing: the 0.05 threshold is documented; SHOT_THRESHOLD comment is right and not exported'
