@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { HypothesisDto, HypothesisLagDto, HypothesesResponse } from "../api/types";
+import { dateButton } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { formatPValue, formatSigned } from "../format/number";
-import { formatDayYear } from "../format/time";
 import { ZEBRA_ABOVE_WEEKS } from "../summary/WeeklyRollupsView";
-import { lagText, statementFor, verdictLabels } from "./labels";
+import { lagScanTests, lagText, statementFor, verdictLabels, weekRange } from "./labels";
 
 const notEnough = "Not enough data for this test";
 const signedR = (value: number) => formatSigned(value, 3);
@@ -17,7 +17,7 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-secondary text-sm">
-				{data.weeks} weeks · {dayOrDash(data.firstWeek)} · {dayOrDash(data.lastWeek)} · {data.familySize} of {data.tests.length} tests evaluable · BH q = 0.05
+				{data.weeks} weeks · {weekRange(data.firstWeek, data.lastWeek)} · {data.familySize} of {data.tests.length} tests evaluable · BH q = 0.05
 			</p>
 			<div className="hidden sm:block">
 				<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
@@ -25,7 +25,7 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 						<thead>
 							<tr>
 								{headings.map((heading, index) => (
-									<th key={heading} scope="col" className={`bg-surface text-muted px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
+									<th key={heading} scope="col" className={`bg-surface text-secondary px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
 										{heading}
 									</th>
 								))}
@@ -33,7 +33,16 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 						</thead>
 						<tbody>
 							{data.tests.map((test) => (
-								<TestRow key={test.key} test={test} zebra={data.tests.length > ZEBRA_ABOVE_WEEKS} h4Open={h4Open} onToggleH4={onToggleH4} />
+								<Fragment key={test.key}>
+									<TestRow test={test} zebra={data.tests.length > ZEBRA_ABOVE_WEEKS} h4Open={h4Open} onToggleH4={onToggleH4} />
+									{h4Open && lagScanTests[test.key] === true && (
+										<tr id="h4-lag-scan" className="border-hairline border-t">
+											<td colSpan={headings.length} className="px-3 py-2">
+												<LagScanTable rows={data.aerobicHighLagScan} />
+											</td>
+										</tr>
+									)}
+								</Fragment>
 							))}
 						</tbody>
 					</table>
@@ -41,20 +50,18 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 			</div>
 			<ul className="flex flex-col gap-4 sm:hidden">
 				{data.tests.map((test) => (
-					<TestCard key={test.key} test={test} h4Open={h4Open} onToggleH4={onToggleH4} />
+					<Fragment key={test.key}>
+						<TestCard test={test} h4Open={h4Open} onToggleH4={onToggleH4} />
+						{h4Open && lagScanTests[test.key] === true && (
+							<li id="h4-lag-scan-cards" className="border-hairline bg-surface rounded-lg border p-4">
+								<LagScanTable rows={data.aerobicHighLagScan} />
+							</li>
+						)}
+					</Fragment>
 				))}
 			</ul>
-			{h4Open && (
-				<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
-					<LagScanTable rows={data.aerobicHighLagScan} />
-				</div>
-			)}
 		</div>
 	);
-}
-
-function dayOrDash(day: string | null): string {
-	return day === null ? "—" : formatDayYear(day);
 }
 
 function Cell({ children }: { children: ReactNode }) {
@@ -68,7 +75,7 @@ function TestRow({ test, zebra, h4Open, onToggleH4 }: { test: HypothesisDto; zeb
 			<td className="px-3 py-2 text-left whitespace-nowrap">
 				{test.key} <span className="text-muted block text-xs">{statementFor(test.predictor, test.outcome)}</span>
 				{test.signAsExpected === false && <span className="text-caution block text-xs">Opposite of expected</span>}
-				{test.key === "H4" && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} />}
+				{lagScanTests[test.key] === true && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan" />}
 			</td>
 			<td className="px-3 py-2 text-right whitespace-nowrap">{lagText(test.key, test.lagWeeks)}</td>
 			<Cell>{test.n}</Cell>
@@ -98,7 +105,7 @@ function TestCard({ test, h4Open, onToggleH4 }: { test: HypothesisDto; h4Open: b
 					<p className="font-medium">{test.key}</p>
 					<p className="text-muted text-xs">{statementFor(test.predictor, test.outcome)}</p>
 					{test.signAsExpected === false && <p className="text-caution text-xs">Opposite of expected</p>}
-					{test.key === "H4" && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} />}
+					{lagScanTests[test.key] === true && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan-cards" />}
 				</div>
 				<StatusChip tone={verdict.tone}>{verdict.label}</StatusChip>
 			</div>
@@ -129,9 +136,9 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
 	);
 }
 
-function LagToggle({ h4Open, onToggleH4 }: { h4Open: boolean; onToggleH4: () => void }) {
+function LagToggle({ h4Open, onToggleH4, controls }: { h4Open: boolean; onToggleH4: () => void; controls: string }) {
 	return (
-		<button type="button" className="text-brand text-xs underline" aria-expanded={h4Open} onClick={onToggleH4}>
+		<button type="button" className={`${dateButton} text-xs`} aria-expanded={h4Open} aria-controls={controls} onClick={onToggleH4}>
 			{h4Open ? "Hide the H4 lag scan" : "Show the H4 lag scan"}
 		</button>
 	);
@@ -143,7 +150,7 @@ function LagScanTable({ rows }: { rows: HypothesisLagDto[] }) {
 			<thead>
 				<tr>
 					{scanHeadings.map((heading, index) => (
-						<th key={heading} scope="col" className={`bg-surface text-muted px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
+						<th key={heading} scope="col" className={`bg-surface text-secondary px-3 py-2 font-medium whitespace-nowrap ${index === 0 ? "text-left" : "text-right"}`}>
 							{heading}
 						</th>
 					))}

@@ -24,10 +24,10 @@ function rowOf(key: string): HTMLElement {
 }
 
 describe("HypothesesView", () => {
-	it("prints the header line with weeks, both weeks, the evaluable count and the family size", () => {
+	it("prints the header line with weeks, the week range, the evaluable count and the family size", () => {
 		renderView();
 
-		expect(screen.getByText("52 weeks · Nov 24, 2025 · Nov 16, 2026 · 12 of 14 tests evaluable · BH q = 0.05")).toBeInTheDocument();
+		expect(screen.getByText("52 weeks · Nov 24, 2025 – Nov 16, 2026 · 12 of 14 tests evaluable · BH q = 0.05")).toBeInTheDocument();
 	});
 
 	it("shows one row per test in the API's order", () => {
@@ -103,7 +103,9 @@ describe("HypothesesView", () => {
 		collapsed.unmount();
 
 		renderView({ h4Open: true });
-		const scan = within(screen.getByRole("table", { name: "H4 lag scan" }));
+		// The open scan panel sits inside the table block, right under the H4 row; the card list carries its own copy.
+		const block = mainTable().closest("div.sm\\:block") as HTMLElement;
+		const scan = within(within(block).getByRole("table", { name: "H4 lag scan" }));
 		const rows = scan.getAllByRole("row");
 		expect(rows).toHaveLength(11);
 		const best = rows.slice(1).find((row) => within(row).queryByText("best") !== null);
@@ -121,6 +123,41 @@ describe("HypothesesView", () => {
 
 		const list = screen.getByRole("list");
 		expect(list).toHaveClass("sm:hidden");
-		expect(within(list).getAllByRole("listitem")).toHaveLength(hypotheses.tests.length);
+		// The open scan panel is one extra list item, right after the H4 card.
+		expect(within(list).getAllByRole("listitem")).toHaveLength(hypotheses.tests.length + 1);
+	});
+
+	it("opens the scan as a row right after the H4 row, and the toggle names it with aria-controls", () => {
+		renderView({ h4Open: true });
+
+		const row = rowOf("H4");
+		const panel = row.nextElementSibling as HTMLElement | null;
+		expect(panel).not.toBeNull();
+		expect(panel!.id).toBe("h4-lag-scan");
+		expect(within(panel!).getByRole("table", { name: "H4 lag scan" })).toBeInTheDocument();
+		expect(within(row).getByRole("button", { name: "Hide the H4 lag scan" })).toHaveAttribute("aria-controls", "h4-lag-scan");
+	});
+
+	it("opens the scan as a card right after the H4 card in the small-screen list", () => {
+		renderView({ h4Open: true });
+
+		const cards = within(screen.getByRole("list")).getAllByRole("listitem");
+		const h4Card = cards.find((card) => card.textContent?.startsWith("H4") === true);
+		expect(h4Card, "the H4 card").toBeDefined();
+		const panel = h4Card!.nextElementSibling as HTMLElement | null;
+		expect(panel).not.toBeNull();
+		expect(panel!.id).toBe("h4-lag-scan-cards");
+		expect(within(panel!).getByRole("table", { name: "H4 lag scan" })).toBeInTheDocument();
+		expect(within(h4Card!).getByRole("button", { name: "Hide the H4 lag scan" })).toHaveAttribute("aria-controls", "h4-lag-scan-cards");
+	});
+
+	it("styles the toggle like the M6.51 link affordance with a 44 px target and no brand text", () => {
+		renderView();
+
+		const toggle = within(rowOf("H4")).getByRole("button", { name: "Show the H4 lag scan" });
+		for (const cls of ["underline", "decoration-hairline-strong", "underline-offset-2", "hover:decoration-current", "h-11", "sm:h-8", "focus-visible:outline-2", "focus-visible:outline-brand"]) {
+			expect(toggle, cls).toHaveClass(cls);
+		}
+		expect(toggle).not.toHaveClass("text-brand");
 	});
 });
