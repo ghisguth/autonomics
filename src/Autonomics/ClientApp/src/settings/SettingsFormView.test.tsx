@@ -110,6 +110,21 @@ describe("SettingsFormView", () => {
 		expect(field).toHaveAttribute("aria-describedby", "throttle.baselineGapDays-help throttle.baselineGapDays-error");
 	});
 
+	it("aligns every row's inputs at the top: the help-bearing grid and the targets grid start-align their cells", () => {
+		render(<SettingsFormView {...props()} />);
+		const gapGrid = screen.getByLabelText("Baseline gap (days)").closest("div.grid");
+		const hrvGrid = screen.getByLabelText("Bad HRV status days").closest("div.grid");
+		const targetsGrid = screen.getByLabelText("Weight band low (kg)").closest("div.grid");
+
+		expect(gapGrid).not.toBeNull();
+		expect(hrvGrid).not.toBeNull();
+		expect(targetsGrid).not.toBeNull();
+		for (const grid of [gapGrid, hrvGrid, targetsGrid]) {
+			expect(grid!.className).toContain("items-start");
+			expect(grid!.className).not.toContain("items-end");
+		}
+	});
+
 	it("shows the baseline gap as a whole-day field with its help line, and links the server's range message", () => {
 		const { rerender } = render(<SettingsFormView {...props()} />);
 		const field = screen.getByLabelText("Baseline gap (days)");

@@ -106,7 +106,7 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 				{throttleGroups.map((group) => (
 					<div key={group.title}>
 						<h3 className="text-muted mb-2 text-sm font-medium">{group.title}</h3>
-						<div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+						<div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
 							{group.fields.map((field) => {
 								const id = throttlePath(field.key);
 								return <NumberField key={id} id={id} label={field.label} kind={field.kind} value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
@@ -117,7 +117,7 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 				<ExcludedTagsField value={values[EXCLUDED_TAGS_ID]} error={errors[EXCLUDED_TAGS_ID]} onChange={onChange} />
 			</SettingsCard>
 			<SettingsCard as="fieldset" title="Personal targets">
-				<div className="grid items-end gap-4 sm:grid-cols-3">
+				<div className="grid items-start gap-4 sm:grid-cols-3">
 					{targetFields.map((field) => {
 						const id = targetPath(field.key);
 						return <NumberField key={id} id={id} label={field.label} kind="decimal" value={values[id]} error={errors[id]} onChange={onChange} />;
