@@ -7466,3 +7466,15 @@ tasks:
     type 1 covers treadmill_running; RunComparisons.cs groups by workout type and name. Decide in the brief: a Treadmill
     workout type or a per-run indoor flag from the activity type key (and the FIT sub_sport), its own group on the Runs
     page, never mixed into an outdoor group''s deltas, pace and decoupling. Reprocess needed.'
+- id: M4.56
+  milestone: M4
+  title: 'Runs: grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three runs classified as long Z2
+    had 46, 21 and 32 minutes in Z4. Classification is by name only (RunClassificationSettings.cs:15-19 NamePattern),
+    and Z4 time already exists per run (RunFacts.Z4S, RunComparisons.cs:97). The flag is a compliance marker, not a reclassification:
+    the run keeps its type. Threshold (5 min) is a setting. Decide in the brief whether a flagged run counts in its group''s
+    deltas.'
