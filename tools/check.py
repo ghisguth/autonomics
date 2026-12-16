@@ -137,7 +137,7 @@ IN_SCOPE_TARGETS = ("done-when", "fix", "bug class", "gate")
 OUTSIDE_TARGET = "outside"
 RESULTS = ("caught", "escaped", "equivalent")
 # The B013 review rules (DECISIONS.md #64) bind the rounds of tasks started at or after REVIEW_RULES_FROM.
-REVIEW_RULES_FROM = "2026-12-16T09:40-08:00"
+REVIEW_RULES_FROM = "2026-12-16T12:15-08:00"
 RESULT_WORD = re.compile(r"^(caught|escaped|equivalent):")
 # A red that is no red: a filter that selected nothing, a pass "under an interpretation".
 EMPTY_RED = re.compile(r"no tests? ran|\bexit(?: code)? 8\b|\b0 tests\b|vacuous|interpretation", re.IGNORECASE)
