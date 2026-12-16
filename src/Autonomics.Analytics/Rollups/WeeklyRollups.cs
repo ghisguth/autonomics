@@ -15,6 +15,17 @@ public static class WeeklyRollups
 	/// <returns>The Monday on or before <paramref name="day"/>.</returns>
 	public static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
+	/// <summary>The comparison window shared by the weekly digest and the weekly review (M6.80): the full non-empty weeks of the range, oldest first, and the baseline B — the up to 4 full non-empty weeks right before the last of them (W); W is never in B.</summary>
+	/// <param name="weeks">The weekly rollups of the range, oldest first.</param>
+	/// <returns>The full non-empty weeks and the baseline weeks.</returns>
+	public static (IReadOnlyList<WeeklyRollupDto> Full, IReadOnlyList<WeeklyRollupDto> Baseline) Window(IReadOnlyList<WeeklyRollupDto> weeks)
+	{
+		ArgumentNullException.ThrowIfNull(weeks);
+		var full = weeks.Where(w => w.Days == 7 && !IsEmpty(w)).ToList();
+		var baseline = full.Count == 0 ? [] : full.Where(w => w.WeekStart < full[^1].WeekStart).TakeLast(4).ToList();
+		return (full, baseline);
+	}
+
 	/// <summary>Whether the week came back with nothing in it: no day with data, no run, strength or swim session and no body value — the review strip's rule (src/Autonomics/ClientApp/src/summary/weeklyCharts.ts). The weekly digest skips these weeks for W and the baseline; M6.80 strips them from the /api/weekly baseline too.</summary>
 	/// <param name="week">The weekly rollup.</param>
 	/// <returns>True when the week has no day with data, no session and no body value.</returns>
@@ -71,6 +82,7 @@ public static class WeeklyRollups
 		var activityRows = activities.ToList();
 		var bodyRows = body.OrderBy(b => b.MeasuredLocal).ThenBy(b => b.Seq).ToList();
 		var weeks = new List<WeeklyRollupDto>();
+		var nightlySleep = new Dictionary<DateOnly, decimal?>();
 		for (var monday = WeekStart(from); monday <= to; monday = monday.AddDays(7))
 		{
 			var first = monday < from ? from : monday;
@@ -88,6 +100,7 @@ public static class WeeklyRollups
 				Body = Body([.. bodyRows.Where(b => b.Date >= first && b.Date <= last)]),
 			});
 
+			nightlySleep[monday] = NightlySleep(days);
 			if (DateOnly.MaxValue.DayNumber - monday.DayNumber < 7)
 			{
 				break;
@@ -95,11 +108,18 @@ public static class WeeklyRollups
 		}
 
 		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, LongZ2Sessions(from, to, runs));
-		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest };
+		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest, Review = WeeklyReview.Calculate(weeks, nightlySleep) };
 	}
 
 	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs) =>
 		RunComparisons.Calculate(from, to, runs).Groups.FirstOrDefault(g => g.WorkoutType == WorkoutType.LongZ2)?.Sessions ?? [];
+
+	/// <summary>The nightly sleep of a week: its <c>SleepS</c> sum over the nights that have sleep, over the count of those nights (never over <c>DaysWithData</c>); null when no night has sleep. Unrounded; the review rounds it.</summary>
+	private static decimal? NightlySleep(List<WellnessDay> days)
+	{
+		var nights = days.Select(d => d.SleepS).OfType<decimal>().ToList();
+		return nights.Count == 0 ? null : nights.Sum() / nights.Count;
+	}
 
 	private static WeeklyWellnessDto Wellness(List<WellnessDay> days) => new()
 	{

@@ -40,14 +40,13 @@ public static class WeeklyDigest
 	/// <returns>The digest week's Monday (null without a full week) and the observations, in topic order.</returns>
 	public static (DateOnly? DigestWeekStart, IReadOnlyList<DigestObservationDto> Digest) Calculate(IReadOnlyList<WeeklyRollupDto> weeks, IReadOnlyList<RunComparisonSessionDto> longZ2Runs)
 	{
-		var full = weeks.Where(w => w.Days == 7 && !WeeklyRollups.IsEmpty(w)).ToList();
+		var (full, baseline) = WeeklyRollups.Window(weeks);
 		if (full.Count == 0)
 		{
 			return (null, []);
 		}
 
 		var week = full[^1];
-		var baseline = full.Where(k => k.WeekStart < week.WeekStart).TakeLast(4).ToList();
 		if (baseline.Count < 2)
 		{
 			return (week.WeekStart, []);
@@ -83,7 +82,7 @@ public static class WeeklyDigest
 		return (week.WeekStart, digest);
 	}
 
-	private static DigestObservationDto? Hrv(WeeklyRollupDto week, List<WeeklyRollupDto> baseline)
+	private static DigestObservationDto? Hrv(WeeklyRollupDto week, IReadOnlyList<WeeklyRollupDto> baseline)
 	{
 		if (week.DaysWithData < 4 || week.Wellness.HrvLastNightMs is not { } value)
 		{
@@ -116,7 +115,7 @@ public static class WeeklyDigest
 		};
 	}
 
-	private static DigestObservationDto? RestingHr(WeeklyRollupDto week, List<WeeklyRollupDto> baseline)
+	private static DigestObservationDto? RestingHr(WeeklyRollupDto week, IReadOnlyList<WeeklyRollupDto> baseline)
 	{
 		if (week.DaysWithData < 4 || week.Wellness.RestingHrBpm is not { } value)
 		{
@@ -143,7 +142,7 @@ public static class WeeklyDigest
 		return new DigestObservationDto { Topic = DigestTopic.RestingHr, Text = text, Value = printed, Baseline = printedBaseline };
 	}
 
-	private static DigestObservationDto? Load(WeeklyRollupDto week, List<WeeklyRollupDto> baseline)
+	private static DigestObservationDto? Load(WeeklyRollupDto week, IReadOnlyList<WeeklyRollupDto> baseline)
 	{
 		var mean = baseline.Average(w => w.Training.TotalLoad);
 		if (mean <= 0m)
@@ -165,7 +164,7 @@ public static class WeeklyDigest
 		return new DigestObservationDto { Topic = DigestTopic.Load, Text = text, Value = value, Baseline = printedBaseline };
 	}
 
-	private static DigestObservationDto? LongRun(WeeklyRollupDto week, List<WeeklyRollupDto> baseline, IReadOnlyList<RunComparisonSessionDto> longZ2Runs)
+	private static DigestObservationDto? LongRun(WeeklyRollupDto week, IReadOnlyList<WeeklyRollupDto> baseline, IReadOnlyList<RunComparisonSessionDto> longZ2Runs)
 	{
 		var weekRuns = longZ2Runs.Where(r => InWeek(r.Date, week.WeekStart) && Usable(r)).ToList();
 		if (weekRuns.Count == 0)
@@ -211,7 +210,7 @@ public static class WeeklyDigest
 		};
 	}
 
-	private static DigestObservationDto? Weight(List<WeeklyRollupDto> full)
+	private static DigestObservationDto? Weight(IReadOnlyList<WeeklyRollupDto> full)
 	{
 		if (full.Count < 8)
 		{
@@ -251,7 +250,7 @@ public static class WeeklyDigest
 		};
 	}
 
-	private static string? FatFreeClause(List<WeeklyRollupDto> last, List<WeeklyRollupDto> before)
+	private static string? FatFreeClause(IReadOnlyList<WeeklyRollupDto> last, IReadOnlyList<WeeklyRollupDto> before)
 	{
 		var lastValues = last.Select(w => w.Body.FatFreeKg).OfType<decimal>().ToList();
 		var beforeValues = before.Select(w => w.Body.FatFreeKg).OfType<decimal>().ToList();
@@ -264,7 +263,7 @@ public static class WeeklyDigest
 		return change.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
 	}
 
-	private static string LoadClause(WeeklyRollupDto week, List<WeeklyRollupDto> baseline, string text)
+	private static string LoadClause(WeeklyRollupDto week, IReadOnlyList<WeeklyRollupDto> baseline, string text)
 	{
 		var mean = baseline.Average(w => w.Training.TotalLoad);
 		if (mean <= 0m)
@@ -278,7 +277,7 @@ public static class WeeklyDigest
 		return string.Create(CultureInfo.InvariantCulture, $"{text}, while total load was {percent:0}% {word} ({value:0.0} vs {Rounding.Round(mean, 1):0.0})");
 	}
 
-	private static List<decimal> BaselineValues(List<WeeklyRollupDto> baseline, Func<WeeklyRollupDto, decimal?> select) =>
+	private static List<decimal> BaselineValues(IReadOnlyList<WeeklyRollupDto> baseline, Func<WeeklyRollupDto, decimal?> select) =>
 		[.. baseline.Select(select).OfType<decimal>()];
 
 	private static bool Usable(RunComparisonSessionDto run) => run.AvgPaceSPerKm is not null && run.AvgHrBpm is not null && run.DistanceKm is not null;
