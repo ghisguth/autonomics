@@ -6744,10 +6744,12 @@ tasks:
   title: 'README for the public release: land the architect''s readme-oss commit (new text, two production dashboard screenshots)'
   tier: T1
   kind: docs
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'User 2026-12-15 asked the architect for a README with screenshots of the production dashboard. The architect
     wrote it on branch readme-oss (commit 486d5cf, one commit on top of 88a67963): README.md rewritten top half (what
     it does, feature list) and two new PNGs under docs/images/. It lands as a T1 row so a falsifier opens both images
-    (the image rule) before it reaches main. Brief: docs/features/briefs/M6.90.md.'
+    (the image rule) before it reaches main. Brief: docs/features/briefs/M6.90.md. [2026-12-15 cancelled] Superseded:
+    at the user''s word (2026-12-15) the architect committed the public README and seven screenshots on main outside the
+    process (f094509); branch readme-oss is dropped.'
   batch: B013
