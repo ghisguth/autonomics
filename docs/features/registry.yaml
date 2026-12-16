@@ -7478,3 +7478,15 @@ tasks:
     and Z4 time already exists per run (RunFacts.Z4S, RunComparisons.cs:97). The flag is a compliance marker, not a reclassification:
     the run keeps its type. Threshold (5 min) is a setting. Decide in the brief whether a flagged run counts in its group''s
     deltas.'
+- id: M4.57
+  milestone: M4
+  title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). RunComparisons.cs:16,67 use a third
+    of the runs from 6 sessions and one session per window below that, so ''first 1 vs last 1'' compares two single sessions.
+    Options for the brief: the median of the first 3 against the last 3 (insufficient data below 6), or a least-squares
+    slope with a confidence interval over all sessions. Applies to the Runs page and the export (MarkdownReport); goldens
+    change.'
