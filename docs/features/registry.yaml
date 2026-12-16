@@ -6378,7 +6378,7 @@ tasks:
     legend'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. Only the
     sr-only list names a marker''s tags (brief decision 6): name them in the tooltip or a <title>. TimeSeriesChart.tsx:448-453
@@ -6388,6 +6388,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T00:40-08:00
   brief: docs/features/briefs/M6.61.md
+  doneAt: 2026-12-16T01:02-08:00
+  report: docs/features/reports/M6.61.md
+  commits: [e3cc7bb2, cbcacbc0]
+  falsifierGoSha: cbcacbc0
 - id: M6.62
   milestone: M6
   title: 'Garmin login: an exchange whose only blocks were outage pages is an Outage; refusal tests pin 400/401/403 JSON'
