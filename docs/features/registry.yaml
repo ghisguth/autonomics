@@ -7477,7 +7477,9 @@ tasks:
     threshold verdict. Today nothing reads the treadmill type: ActivityProjector.cs:89 only notes that Garmin''s parent
     type 1 covers treadmill_running; RunComparisons.cs groups by workout type and name. Decide in the brief: a Treadmill
     workout type or a per-run indoor flag from the activity type key (and the FIT sub_sport), its own group on the Runs
-    page, never mixed into an outdoor group''s deltas, pace and decoupling. Reprocess needed.'
+    page, never mixed into an outdoor group''s deltas, pace and decoupling. Reprocess needed. [2026-12-16 note] User''s
+    coach 2026-12-16: on the treadmill run by heart rate and ignore its pace. So a treadmill run''s pace is never a verdict
+    input; HR-based figures (time in zones, average HR) still count.'
 - id: M4.56
   milestone: M4
   title: 'Runs: grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'
