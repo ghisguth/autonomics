@@ -124,6 +124,27 @@ public sealed class SyncNowComponentTests
 		json["status"]!.GetValue<string>().ShouldBe("running");
 	}
 
+	// passes-at-base: the backfill route already maps a skipped run to 202 (docs/architecture/API.md documents it); the test pins it
+	[Fact]
+	public async Task BackfillSkippedShouldBe202WithTheSkippedRunAsync()
+	{
+		// Arrange
+		var sync = new RecordingSyncService { Result = () => new SyncSkipped(RecordingSyncService.Run(SyncRunStatus.Skipped, SyncTrigger.Backfill, error: "CoolingDown")) };
+		await using var host = new SyncNowHost(sync);
+		using var client = host.CreateClient();
+
+		// Act
+		using var content = new StringContent(BackfillBody, System.Text.Encoding.UTF8, "application/json");
+		using var response = await client.PostAsync(new Uri(BackfillPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+		var json = await ReadAsync(response);
+		json["status"]!.GetValue<string>().ShouldBe("skipped");
+		json["trigger"]!.GetValue<string>().ShouldBe("backfill");
+		json["error"]!.GetValue<string>().ShouldBe("CoolingDown");
+	}
+
 	[Fact]
 	public async Task BackfillRefusedShouldBe400WithTheReasonAsync()
 	{

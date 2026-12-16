@@ -179,6 +179,20 @@ internal sealed class SyncHarness : IAsyncDisposable
 		await command.ExecuteNonQueryAsync(token);
 	}
 
+	/// <summary>Stores a sample activity as a fileless row: the raw row with a null hash and no blob, the state a file-less activity leaves (docs/architecture/GARMIN.md section 4).</summary>
+	/// <param name="id">The sample activity id (90000000010 or 90000000011).</param>
+	public async Task SeedFilelessKnownActivityAsync(long id)
+	{
+		var token = TestContext.Current.CancellationToken;
+		var meta = await File.ReadAllTextAsync(GarminSamples.Path($"{id}_meta.json"), token);
+		var start = DateTime.Parse(JsonNode.Parse(meta)!["startTimeLocal"]!.GetValue<string>(), CultureInfo.InvariantCulture);
+		await using var command = _data.CreateCommand("INSERT INTO garmin_activity_raw (activity_id, meta, fit_sha256, start_time_local, fetched_at, source) VALUES (@id, @meta::jsonb, NULL, @start, '2026-12-08T00:00:00Z', 'archive')");
+		command.Parameters.AddWithValue("id", id);
+		command.Parameters.AddWithValue("meta", meta);
+		command.Parameters.AddWithValue("start", start);
+		await command.ExecuteNonQueryAsync(token);
+	}
+
 	public async ValueTask DisposeAsync()
 	{
 		await _factory.DisposeAsync();

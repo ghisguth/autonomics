@@ -337,7 +337,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
-		await harness.SeedKnownActivityAsync(StrengthId);
+		await harness.SeedFilelessKnownActivityAsync(StrengthId);
 		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(90000000020, "2026-12-07 08:00:00"));
 		harness.Garmin.Session.Activities.Add(new GarminActivityMeta(StrengthId, GarminSamples.Text($"{StrengthId}_meta.json")));
 		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(90000000021, "2026-11-20 08:00:00"));
