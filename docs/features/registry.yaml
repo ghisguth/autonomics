@@ -7490,3 +7490,16 @@ tasks:
     Options for the brief: the median of the first 3 against the last 3 (insufficient data below 6), or a least-squares
     slope with a confidence interval over all sessions. Applies to the Runs page and the export (MarkdownReport); goldens
     change.'
+- id: M4.58
+  milestone: M4
+  title: 'Readiness Throttle: an ''HRV falling'' directive (hold intervals) that never turns the day Red, backtested like
+    short sleep'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Fire when the 7-day HRV average
+    dropped by more than half of the 60-day standard deviation over the last 5 days and last night''s HRV is below the
+    floor. The reviewer says it would have fired on 2026-12-16. Effect: the Green directive says hold intervals (as GreenShortSleepDirective,
+    ReadinessThrottle.cs:19), the condition stays as computed. Backtest it over the history the way the short-sleep directive
+    was, and report how often it fires. Thresholds are settings.'
