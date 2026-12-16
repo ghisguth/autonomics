@@ -328,7 +328,11 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   the window or a short page; only unknown activities inside the window are stored, oldest first (newer and known ones
   are the sync's); a failed download is recorded and the next activity follows, a failed page stops the run
   (`failed`). Then the daily payloads of the window as in a sync; no profiles. A backfill run never moves the sync's
-  cursor (the last success skips it) and records no `resume_from`. Cost: 21 requests a day (20 daily keys and the
+  cursor (the last success skips it); a partial backfill run records `resume_from` — the oldest day of its window
+  whose projected-endpoint call failed with a 5xx or a transport error — and the job fetches the window
+  [resume day, the chunk's `window_to`] once more before walking on, a day that fails again being given up (each
+  chunk is retried at most once, and a restart between a chunk and its retry loses the retry, like the rest of the
+  job state). Cost: 21 requests a day (20 daily keys and the
   weight `dateRange` of `stats_and_body`), one per new activity, one opening call and one per page: about 665 for a
   30-day chunk with one activity a day, about 11 minutes.
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
