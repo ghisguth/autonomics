@@ -6274,7 +6274,7 @@ tasks:
     is not ''No data'''
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SettingsPage.tsx:41-43
     invalidates throttle and activity resources but not [''body'',''goal''] (staleTime 30 s), so after a target change
@@ -6286,6 +6286,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T22:31-08:00
   brief: docs/features/briefs/M6.56.md
+  doneAt: 2026-12-15T23:10-08:00
+  report: docs/features/reports/M6.56.md
+  commits: [843b1a12, 6a6c93c8, dfcd564f]
+  falsifierGoSha: dfcd564f
 - id: M6.57
   milestone: M6
   title: 'Hypotheses page: H4 toggle as an action link with focus ring and target, the lag scan opens under H4, consistent
