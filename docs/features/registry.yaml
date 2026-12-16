@@ -7513,3 +7513,15 @@ tasks:
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
     (done vs planned, per week and over the range) on the Strength page and in the weekly rollup.'
+- id: M4.60
+  milestone: M4
+  title: 'Hypotheses statistics beyond POC parity: effective n capped at n, Student t p-values for small n'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). HypothesisStatistics.cs:217-243
+    return a Quenouille effective n that exceeds n when the two lag-1 autocorrelations have opposite signs (documented
+    at :222 as POC behaviour): H6a shows 171 on 148. Cap it at n (display only; p-values do not use it). p-values use
+    a normal approximation (erfc, :17); use Student t with n-2 degrees of freedom so small-n tests (H9, n=42) are more
+    conservative. This departs from the POC on purpose: the goldens move, POC-PORTING.md and ANALYTICS.md say so.'
