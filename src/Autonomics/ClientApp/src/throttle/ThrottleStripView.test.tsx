@@ -115,6 +115,15 @@ describe("ThrottleStripView", () => {
 		expect(labels.filter((label) => label === "Feb")).toHaveLength(3);
 	});
 
+	// passes-at-base: a single-year range's January tick reads plain "Jan" with no year
+	it("shows plain January with no year in a single-year range", () => {
+		render(<ThrottleStripView days={rangeDays("2026-01-01", 365)} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		const labels = screen.getAllByTestId("month-tick").map((tick) => tick.textContent);
+		expect(labels[0]).toBe("Jan");
+		expect(labels).not.toContain("Jan '26");
+	});
+
 	it("draws a divider before each Monday cell in every row but the Tags row, from a range that starts mid-week", () => {
 		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 

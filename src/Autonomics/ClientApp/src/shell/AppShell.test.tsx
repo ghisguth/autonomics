@@ -1,14 +1,40 @@
+import type { ReactElement } from "react";
 import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { AppShell } from "./AppShell";
+
+/** A page whose render throws, as a rejected lazy chunk import does after a redeploy. */
+function ThrowingPage(): ReactElement {
+	throw new Error("Failed to fetch dynamically imported module");
+}
+
+function HomePage(): ReactElement {
+	return <h1>Dashboard home</h1>;
+}
+
+/** The shell over two routes: `/settings` throws, `/` renders. */
+function shellWithFailingRoute(): ReactElement {
+	return (
+		<Routes>
+			<Route element={<AppShell />}>
+				<Route path="/" element={<HomePage />} />
+				<Route path="/settings" element={<ThrowingPage />} />
+			</Route>
+		</Routes>
+	);
+}
 
 describe("AppShell", () => {
 	beforeEach(() => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
 	});
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
 
 	it("scrolls the active tab into view on mount and after every navigation", async () => {
 		renderWithProviders(<AppShell />, "/runs");
@@ -57,6 +83,34 @@ describe("AppShell", () => {
 		renderWithProviders(<AppShell />, "/runs");
 
 		expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+	});
+
+	describe("page failure boundary", () => {
+		it("shows a Reload fallback when the page below the shell throws", () => {
+			renderWithProviders(shellWithFailingRoute(), "/settings");
+
+			expect(screen.getByText(/failed to load/i)).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+		});
+
+		it("reloads the app from the fallback's button", () => {
+			const reload = vi.fn();
+			vi.stubGlobal("location", { ...window.location, reload });
+			renderWithProviders(shellWithFailingRoute(), "/settings");
+
+			fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+			expect(reload).toHaveBeenCalledTimes(1);
+		});
+
+		it("resets the fallback on navigation so a nav click renders the new route", async () => {
+			renderWithProviders(shellWithFailingRoute(), "/settings");
+			expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+
+			await userEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+
+			expect(screen.queryByRole("button", { name: "Reload" })).not.toBeInTheDocument();
+			expect(await screen.findByRole("heading", { name: "Dashboard home" })).toBeInTheDocument();
+		});
 	});
 
 	describe("nav scroll cue", () => {

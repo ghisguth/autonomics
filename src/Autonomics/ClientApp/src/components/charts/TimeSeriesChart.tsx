@@ -406,7 +406,8 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 										);
 									}
 
-									const joinedDays = otherDayValues(rows, s);
+									// Only a `connect` series reads it (seriesDot's `joined`); computing it for the others is wasted work per series.
+									const joinedDays: readonly boolean[] = s.connect === true ? otherDayValues(rows, s) : [];
 									return s.kind === "point" ? (
 										<Line
 											key={s.key}
