@@ -593,3 +593,19 @@ allows writing the verdict file through a heredoc redirection).
     missing path or an empty filter is committed; a GO round hides an escaped experiment in Observations or a
     qualifier; a new branch or a changed shot is stamped without a named mutation or judgement; a test-only member
     lands.
+
+65. **The orchestrator's TODO panel is rebuilt from the registry, never patched** (2026-12-16, B013). The user
+    watches OMP's todo panel; no skill named it, so the orchestrator kept it on its own initiative. In B013's session
+    the last update was 05:40Z; 26 spawns and about 25 settled rows later it still showed "M6.51 drawer" next while
+    `make status-short` said 64/90. Its items were ranges no unit finishes ("M6.56-M6.66 (T1)"), the same brief work
+    twice, and shape errors (`list[0].phase must be a string`, `Task entries must be plain strings`) were dropped
+    unretried, the last one leaving the list unrebuilt after the batch changed. Now `make todo` (`tools/arg.py todo`)
+    prints the whole panel as one OMP `init` call from the open batch: one item per row (id and title) in batch
+    order, phases in progress, ready, blocked and close, the settled count in the phase name, `{"op":"rm"}` with no
+    open batch; `--plain` gives the same items as lines for Claude Code's task list, where the rule holds too.
+    arg-orchestrate sends it verbatim to show the plan, before every spawn, after every hand-back and after every
+    registry command it runs; it writes no item and no incremental op; a todo error gets one verbatim resend, then
+    one line to the user. Rule retired: "Show the plan (the batch file)" (the panel is the plan). Red proof:
+    `TodoTest` in `tools/tests/test_arg.py` fails with settled rows left in the ready phase. Not mechanical: when to
+    send is still prose (OMP gives an extension no way to set the list). Now impossible: a panel item no registry
+    row finishes, a hand-shaped todo call, and a recovery that needs the orchestrator to remember what changed.

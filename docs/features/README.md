@@ -102,6 +102,7 @@ The B002 pilot rule is retired (decision 29).
 | Command | Does |
 | :-- | :-- |
 | `make status-short` / `make status` | milestones and tasks, current batch |
+| `make todo` | the TODO panel as one OMP `todo` init call from the open batch (`ARGS=--plain`: Claude Code) |
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
 | `make order` | open tasks in dependency order, `batch.tasks` first (as `make next`), batch position, fix groups |
 | `make show ID=M1.4` | one task row |

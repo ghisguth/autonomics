@@ -52,7 +52,15 @@ subagent a complete input, check what it hands back, and report the truth. The r
   lane lands while main has its uncommitted work. A
   batch whose `docs/features/batches/<B>.md` names a pilot follows the pilot rule in `docs/features/README.md` §3
   (the `B002` pilot only; it is no standing pairing rule, and later batches may pair `T2 + T2`).
-- Show the plan (the batch file), then start at once. Do not ask for approval unless a task needs a decision.
+- **The TODO panel the user watches mirrors the registry.** `make todo` prints the whole list as one OMP `todo` call
+  (`{"op":"init","list":[{"phase":…,"items":[…]}]}`: in progress, ready, blocked, the batch close); send that line
+  verbatim as the call's arguments. Claude Code: `make todo ARGS=--plain` prints `status<TAB>phase<TAB>item` lines;
+  replace the whole task list with them. A harness with no task list skips this. Send it to show the plan, then
+  again before every subagent spawn, after every hand-back and after every registry command you run (a batch-add,
+  block, fail, a row the review files, the batch close). The list is rebuilt whole, never patched: no `append`,
+  `done`, `start` or `rm` of your own and no item you write. A todo error: send `make todo`'s line once more,
+  unchanged; a second error: say so to the user in one line and go on (the registry is the truth, the panel its
+  view). Then start at once; do not ask for approval unless a task needs a decision.
 
 ## 1. One lane (`caps.lanes` 1): per task (or group), in the batch order
 
