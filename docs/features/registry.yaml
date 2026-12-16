@@ -186,7 +186,7 @@ batches:
     M6.54, M6.55, M6.83, M6.86, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68,
     M6.69, M6.70, M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77, M6.78, M6.79, M6.80, M6.81, M6.82, M6.84, M6.85, M6.87,
     M6.88, M6.89, M6.90, M6.92, M6.93, M6.94, M6.95, M6.96, M6.97, M6.98, M6.99, M6.100, M6.101, M6.102, M6.103, M6.104,
-    M6.105, M6.106]
+    M6.105, M6.106, M6.107]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -7294,4 +7294,25 @@ tasks:
     the resume day on the next run. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure
     ALL code is perfect, next we will work on open source'''
   fixes: M6.69
+  batch: B013
+- id: M6.107
+  milestone: M6
+  title: 'Backfill tests: AdvanceUntilDoneAsync counts pauses absolutely and ends on completion, not on a 5 s real-time
+    timeout; the stage seams are internal'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review 2026-12-16: SyncBackfillComponentTests.cs:567-586 starts a local pauses counter at 0 while
+    the service count is cumulative, so in the 409-in-pause and 409-in-chunk-2 tests the first iterations advance the
+    clock 11 min during a running chunk (the blind advances the row asked to remove), and job end is detected by a 5 s
+    real-time timeout (each test costs 5.6-6.7 s; under load a chunk slower than 5 s parks the job and the test fails
+    after 60 s). Fix: seed pauses from the current count and end on Task.WhenAny of the stage signal and the job''s completion.
+    The stage counters and signals (SyncService.cs:46-59, 104-132, 419-438) are production members used only by tests,
+    against M6.67''s ''no test-only seams'': make them internal (InternalsVisibleTo the component tests) with a doc comment
+    saying they exist for deterministic tests. Also the tiny window between PrepareAsync''s row insert and MarkChainAsync
+    (:409) where a 409 names the previous chunk: set the newest run inside PrepareAsync''s insert path, or document the
+    window. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect,
+    next we will work on open source'''
+  fixes: M6.68
   batch: B013
