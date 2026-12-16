@@ -18,7 +18,7 @@
 #             batch puts the row in that batch, a fix of a fix waits on the user's word; DECISIONS.md #60).
 #             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
 
-caps: {lanes: 1, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}
+caps: {lanes: 2, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4}
 milestones:
 - {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
     import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point
