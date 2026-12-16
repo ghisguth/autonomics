@@ -173,6 +173,8 @@ describe("ThrottleStripView", () => {
 
 		expect(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveAttribute("aria-pressed", "false");
+		// The cells wear the app's focus-visible style, as the tag chips and the range stepper do.
+		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveClass("outline-none", "focus-visible:outline-2", "focus-visible:outline-brand");
 
 		await user.tab();
 		// The roving stop of the row is the selected day's cell.
