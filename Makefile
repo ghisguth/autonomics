@@ -239,8 +239,8 @@ blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verba
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-db-sync: ## Write the raw tables, settings and HR zone profiles back into data/ as canonical files (fixed point; never deletes)
-##  TARGET=local|prod  DRY_RUN=1
+db-sync: ## Write the raw tables, settings and HR zone profiles back into data/ as canonical files (fixed point; removes the stale HR zone profile files; refuses an empty-table removal without ARGS='--force-empty-removal')
+##  TARGET=local|prod  DRY_RUN=1  ARGS='--force-empty-removal' overrides the empty-table refusal
 	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
 blob-sync: ## Write the FIT zips back into data/ verbatim (never deletes)

@@ -17,7 +17,7 @@ public static class SeederUsage
 		console.WriteLine("Commands:");
 		console.WriteLine("  seed                       Load daily payloads, activity meta, profiles, FitIndex CSVs, settings and HR zone profiles (default).");
 		console.WriteLine("  blobs-seed                 Load activity FIT zips, with their sha256, into the blob database.");
-		console.WriteLine("  sync                       Write the main database (settings and HR zone profiles included) back into data/ in the canonical format; never deletes.");
+		console.WriteLine("  sync                       Write the main database (settings and HR zone profiles included) back into data/ in the canonical format; removes the profile files the database no longer holds (a removal against a zero-row table is refused without --force-empty-removal).");
 		console.WriteLine("  blobs-sync                 Write the activity FIT zips back into data/ verbatim; never deletes.");
 		console.WriteLine("  mock-clean                 Delete the rows the local mock sync wrote (source 'mock', its sync_runs and FIT blobs) from both databases.");
 		console.WriteLine();
@@ -26,6 +26,7 @@ public static class SeederUsage
 		console.WriteLine("  --connection <cs>          Postgres connection string (default: AUTONOMICS_POSTGRES[_BLOBS], then local 5440).");
 		console.WriteLine("  --blobs-connection <cs>    mock-clean only: the blob database (default: AUTONOMICS_POSTGRES_BLOBS, then local 5440).");
 		console.WriteLine("  --dry-run                  Report what would change without writing.");
+		console.WriteLine("  --force-empty-removal      sync only: remove stale files even when the table holds no rows (an empty-table wipe is refused without it).");
 		console.WriteLine("  --debug, --verbose         Enable debug logging.");
 		console.WriteLine("  --help, -h                 Print this usage and exit.");
 	}
