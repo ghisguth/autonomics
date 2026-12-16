@@ -6296,7 +6296,7 @@ tasks:
     labels; a test bans text-brand'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. HypothesesView.tsx:134
     brings back text-brand (M6.47 rule) with no focus ring and no 44 px target; :47-51 the scan opens below all 14 rows,
@@ -6309,6 +6309,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T23:13-08:00
   brief: docs/features/briefs/M6.57.md
+  doneAt: 2026-12-15T23:38-08:00
+  report: docs/features/reports/M6.57.md
+  commits: [8d48115b, d6de5884]
+  falsifierGoSha: d6de5884
 - id: M6.58
   milestone: M6
   title: 'Dark mode: neutral status chips stay visible on zebra rows'
