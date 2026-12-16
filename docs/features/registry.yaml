@@ -6557,7 +6557,7 @@ tasks:
   title: 'Backfill: a chunk whose transient failures hit projected endpoints is fetched again once, not walked past'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. BackfillWindow.cs:32-43
     and SyncRunStore.cs:186 move the frontier past a partial chunk and backfill runs write no resume_from (SyncService.cs:113),
@@ -6567,6 +6567,8 @@ tasks:
     word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M5.24
   batch: B013
+  startedAt: 2026-12-16T05:35-08:00
+  brief: docs/features/briefs/M6.69.md
 - id: M6.70
   milestone: M6
   title: 'Backfill and probe docs: GARMIN.md wording, wraps and page cost; Makefile BASE_URL help; migration newline;
