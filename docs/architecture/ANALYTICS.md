@@ -265,6 +265,15 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   of 28 days, traceable to the table by design. `hrv` fires on `|v - base| / base >= 10 %`, is skipped when the
   baseline is not above 0, and its sentence carries the load clause (`higher`/`lower`, `unchanged` when the
   percent rounds to 0, left out when the B load mean is 0). `restingHr` fires on `|v - base| >= 2.0 bpm`.
+- **Weekly review** (`WeeklyReview.Calculate`, computed beside the digest from the same weeks): `GET /api/weekly`
+  also answers `review` — `weekStart` (W, the last full non-empty week), `baselineWeeks` (the up to 4 full non-empty
+  weeks right before W, W never in it) and six metrics (`totalLoad`, `runDistanceKm`, `strengthSessions`,
+  `hrvLastNightMs`, `sleepS`, `weightKg`), each with `value` (W's), `change` (W minus the prior full week) and `mean`
+  (the mean of the baseline weeks' present values); null when the range holds fewer than two full non-empty weeks.
+  Numbers are rounded away from zero (`Rounding.Round`, 1 decimal, sleep seconds whole). Nightly sleep is the week's
+  `SleepS` sum over the days whose `SleepS` is non-null, divided by that day count — never over `DaysWithData` — and
+  its mean is the mean of the weekly nightly means (null weeks skipped), never pooled nights. W and the baseline use
+  the same window rule as the digest (`WeeklyRollups.Window`, the `WeeklyRollups.IsEmpty` rule).
 - **Digest load topic**: fires on B mean > 0 and `v / base >= 1.5` or `<= 0.5`; not shown when `hrv` fired (that
   sentence carries it).
 - **Digest long-run topic** (`longRun`, decision B 2026-12-12): reads the stored `longZ2` workout type's sessions

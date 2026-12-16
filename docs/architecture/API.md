@@ -239,10 +239,11 @@ no detail), never an unhandled `500`.
   each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
   `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
   (the last non-null value of each scale and tape column by reading time, then `seq`); plus `digestWeekStart` (the
-  Monday of the digest week, the last full week of the range, null without one) and `digest` (the week's
-  deterministic observations in topic order, empty when no signal clears its threshold). The route also reads the
-  range's runs, the same store as `GET /api/runs/comparisons`, and answers `503` when either store is missing. The
-  rules are in ANALYTICS.md §7.
+  Monday of the digest week, the last full week of the range, null without one), `digest` (the week's
+  deterministic observations in topic order, empty when no signal clears its threshold) and `review` (the weekly
+  review — W's six metrics against the prior full week and the baseline mean, null when the range holds fewer than
+  two full non-empty weeks). The route also reads the range's runs, the same store as `GET /api/runs/comparisons`,
+  and answers `503` when either store is missing. The rules are in ANALYTICS.md §7.
 - Numbers are `decimal` and rounded on output only (midpoints away from zero); a "last" value keeps its column's scale.
 - Zero versus null (rule 5): an absent activity is a fact, so counts and activity sums are 0 in a week without
   activities; a daily mean, sum or last value that no day of the week has is `null`, never 0.
