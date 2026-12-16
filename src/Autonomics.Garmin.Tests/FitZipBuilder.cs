@@ -36,16 +36,17 @@ internal static class FitZipBuilder
 		var fileId = new FileIdMesg();
 		fileId.SetType(Dynastream.Fit.File.Activity);
 		fileId.SetManufacturer(Manufacturer.Development);
-		encode.Write(fileId);
+		WriteMessage(encode, fileId, null);
 
+		List<byte>? deviceFieldNums = null;
 		foreach (var deviceType in deviceTypes ?? [])
 		{
 			var device = new DeviceInfoMesg();
 			device.SetDeviceType(deviceType);
-			encode.Write(device);
+			deviceFieldNums = WriteMessage(encode, device, deviceFieldNums);
 		}
 
-		List<byte>? previousFieldNums = null;
+		List<byte>? recordFieldNums = null;
 		foreach (var sample in samples)
 		{
 			var record = new RecordMesg();
@@ -75,18 +76,20 @@ internal static class FitZipBuilder
 				record.SetPower((ushort)power);
 			}
 
-			previousFieldNums = WriteMessage(encode, record, previousFieldNums);
+			recordFieldNums = WriteMessage(encode, record, recordFieldNums);
 		}
 
+		List<byte>? eventFieldNums = null;
 		foreach (var (seconds, kind, type) in events ?? [])
 		{
 			var timerEvent = new EventMesg();
 			timerEvent.SetTimestamp(new Dynastream.Fit.DateTime(StartSeconds + seconds));
 			timerEvent.SetEvent(kind);
 			timerEvent.SetEventType(type);
-			encode.Write(timerEvent);
+			eventFieldNums = WriteMessage(encode, timerEvent, eventFieldNums);
 		}
 
+		List<byte>? sessionFieldNums = null;
 		foreach (var (hr, power) in sessions ?? [])
 		{
 			var session = new SessionMesg();
@@ -100,7 +103,7 @@ internal static class FitZipBuilder
 				session.SetAvgPower(avgPower);
 			}
 
-			encode.Write(session);
+			sessionFieldNums = WriteMessage(encode, session, sessionFieldNums);
 		}
 
 		encode.Close();
@@ -142,11 +145,11 @@ internal static class FitZipBuilder
 	public static IEnumerable<FitSample> Moving(double speed, double meters, uint step) =>
 		Enumerable.Range(0, (int)Math.Ceiling(meters / (speed * step)) + 1).Select(i => new FitSample((uint)i * step, null, (float)(i * step * speed), (float)speed));
 
-	/// <summary>Writes a message and returns its field numbers. A message whose field set differs from the previous
-	/// message's is written under a definition of its own: the SDK encoder reuses a wider definition for a narrower
-	/// record and backfills the missing fields from the shared profile template by mutating that template in place
-	/// (Dynastream.Fit Mesg.Write), which corrupts every later decode in the process.</summary>
-	private static List<byte>? WriteMessage(Encode encode, Mesg mesg, List<byte>? previousFieldNums)
+	/// <summary>Writes a message and returns its field numbers, never null. A message whose field set differs from the
+	/// previous message of the same number is written under a definition of its own: the SDK encoder reuses a wider
+	/// definition for a narrower record and backfills the missing fields from the shared profile template by mutating
+	/// that template in place (Dynastream.Fit Mesg.Write), which corrupts every later decode in the process.</summary>
+	private static List<byte> WriteMessage(Encode encode, Mesg mesg, List<byte>? previousFieldNums)
 	{
 		List<byte> fieldNums = [.. mesg.Fields.Select(field => field.Num)];
 		if (previousFieldNums is null || !fieldNums.SequenceEqual(previousFieldNums))
