@@ -6769,3 +6769,17 @@ tasks:
     deploy/scripts/*, skaffold profiles, tools/tests/test_manifests.py and any golden) works the same with the override
     in place. DEPLOY.md, LOCAL-DEV.md and SECRETS.md say how to create the override. The owner''s own override is written
     by the owner, never committed. Red first: a test that fails while site.env carries a non-example value.'
+- id: M5.31
+  milestone: M5
+  title: 'Open source: the workflow tools and make targets work with no registry and no briefs, reports, runs or batches
+    folders'
+  tier: T2
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-15 (open-source prep, PUBLIC-EXPORT.md ''Before the export'' 3). The public copy drops docs/features/registry.yaml
+    and docs/features/{briefs,reports,runs,batches}/ from every commit (filter-repo, M5.35). tools/arg.py, tools/check.py
+    and the Makefile workflow targets (make status, status-short, next, check, check-task, start-batch, start-task, add)
+    must then behave as on an empty registry: no traceback, ''make status'' prints that the registry is empty, ''make
+    check'' passes on a clean tree, and ''tools/arg.py add'' creates the registry file on first use. Prove it with tests
+    that run the tools on a temporary repo with none of those paths. No change in behaviour when the registry exists.'
