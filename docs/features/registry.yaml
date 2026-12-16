@@ -7197,7 +7197,7 @@ tasks:
     hint is a description'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: StrengthRoutineView.tsx:181 keeps aria-label=''Details for <label>'' on the header
     buttons, so every matrix column header is announced as ''Details for 10-01 #2'' (the row asked to stop renaming the
@@ -7207,6 +7207,8 @@ tasks:
     source'''
   fixes: M6.51
   batch: B013
+  startedAt: 2026-12-16T15:17-08:00
+  brief: docs/features/briefs/M6.96.md
 - id: M6.97
   milestone: M6
   title: 'Activity drawer and dateButton: no 8 px drift from right-aligned headers and dates; a swim shows its distance;
