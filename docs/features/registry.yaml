@@ -7491,7 +7491,7 @@ tasks:
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). RunComparisons.cs:16,67 use a third
     of the runs from 6 sessions and one session per window below that, so ''first 1 vs last 1'' compares two single sessions.
