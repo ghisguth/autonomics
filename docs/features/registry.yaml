@@ -6797,3 +6797,16 @@ tasks:
     and the Makefile target(s) that call it, and every doc line that names them (grep -rn poc_parity). Decide in the brief
     whether data-import/data-export (tools/data_archive.py, POC_DIR) stay: they import any archive in the POC''s layout,
     so keep them unless they only make sense with the POC checkout; say why.'
+- id: M5.33
+  milestone: M5
+  title: 'Open source: SECURITY.md and CONTRIBUTING.md'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-15 (open-source prep). SECURITY.md: the app has no login and is LAN-only by design (README
+    Scope and limits); report a vulnerability privately through the repository''s private vulnerability reporting (GitHub
+    Security tab), not an issue; supported version: main only. CONTRIBUTING.md: a single-user project maintained by one
+    person; issues welcome, pull requests by agreement in an issue first; how to run make bootstrap / make check; the
+    agent workflow in AGENTS.md; never commit personal data (the rule in AGENTS.md). Plain text, no badges. README links
+    both.'
