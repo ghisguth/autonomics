@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51]
+    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51, M6.52]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -6161,5 +6161,22 @@ tasks:
     it also renames the column th. Do: visible affordance, 44 px target, name = sr-only ''Details for'' + visible label
     incl. #n. Baselines change. [2026-12-15 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL
     code is perfect, next we will work on open source'''
+  fixes: M4.47
+  batch: B013
+- id: M6.52
+  milestone: M6
+  title: 'Activity drawer formatting: whole bpm, a swim/other branch, an HR-source label, no zone hint for strength; one
+    shared Sheet and dateButton'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ActivityDrawerView.tsx:52-53
+    shows ''108.0 bpm'' (formatDecimal) where tables show whole bpm; :37,44 swim and other take the strength branch (Sets/Reps/Tonnage
+    ''Not recorded''); :57 capitalises hrSource by hand (use a label map in format/labels.ts); the ''Zone minutes need
+    an HR zone profile'' hint shows for strength sessions, which never have zones. ActivityDrawer.tsx:53 copies RangeSheet''s
+    dialog class string: extract a shared Sheet; dateButton is duplicated in two files: move it to components/linkStyles.ts.
+    [2026-12-15 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we
+    will work on open source'''
   fixes: M4.47
   batch: B013
