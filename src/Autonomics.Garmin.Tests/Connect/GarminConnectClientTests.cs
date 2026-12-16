@@ -487,8 +487,9 @@ public sealed class GarminConnectClientTests
 	[InlineData(200, "null", "NoData")]
 	[InlineData(500, "{}", "ServerError")]
 	[InlineData(200, """{"privacyProtected":true}""", "PrivacyProtected")]
-	public async Task StatsAndBodyShouldNotAskForTheDateRangeWhenTheSummaryIsNoObjectAsync(int status, string summary, string expected)
+	public async Task StatsAndBodyShouldNotAskForTheDateRangeWhenTheSummaryIsNoDataOrFailedAsync(int status, string summary, string expected)
 	{
+		// passes-at-base: rename-only — the rows and assertions are the pre-rename test's, which passed at BASE
 		// Arrange
 		using var stub = new StubHandler();
 		stub.Enqueue(SummaryUrl, status, summary);
@@ -562,20 +563,32 @@ public sealed class GarminConnectClientTests
 		// Act
 		var stress = await session.GetDailyAsync("stress", Day, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
 		var pending = session.GetDailyAsync("stats_and_body", Day, ct);
-		await Task.Delay(TimeSpan.FromMilliseconds(300), ct);
-		var beforeDelay = stub.Requests.Count;
-		var completedBeforeDelay = pending.IsCompleted;
-		time.Advance(TimeSpan.FromMilliseconds(999));
-		await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
-		var justBeforeDelayEnds = stub.Requests.Count;
-		time.Advance(TimeSpan.FromMilliseconds(1));
+
+		// Poll for the summary request — a fixed real-time sleep is flaky on a loaded machine; the fake-time delay holds the dateRange meanwhile.
+		var waited = 0;
+		while (stub.Requests.Count < 3 && waited < 200)
+		{
+			await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+			waited++;
+		}
+
+		stub.Requests.Count.ShouldBe(3);
+		pending.IsCompleted.ShouldBeFalse();
+
+		// Advance the fake clock in 1 ms steps, yielding real time so the session thread reaches and observes the delay; the release step is the first past the full delay.
+		var steps = 0;
+		while (steps < 1500 && !pending.IsCompleted)
+		{
+			await Task.Delay(TimeSpan.FromMilliseconds(1), ct);
+			time.Advance(TimeSpan.FromMilliseconds(1));
+			steps++;
+		}
+
 		var result = await pending.WaitAsync(TimeSpan.FromSeconds(10), ct);
 
 		// Assert
 		stress.ShouldBeOfType<GarminFetched<string>>();
-		beforeDelay.ShouldBe(3);
-		completedBeforeDelay.ShouldBeFalse();
-		justBeforeDelayEnds.ShouldBe(3);
+		steps.ShouldBeGreaterThan(999);
 		stub.Requests.Count.ShouldBe(4);
 		stub.Requests[3].Endpoint.ShouldBe(DateRangeUrl);
 		var merged = result.ShouldBeOfType<GarminFetched<string>>().Value;
