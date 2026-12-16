@@ -260,7 +260,7 @@ public sealed class StrengthProgressionTests
 
 	// passes-at-base: the old rule already flags both; this locks that a capped candidate cannot un-flag an uncapped neighbour (Amendment order).
 	[Fact]
-	public void CalculateShouldNotLetACappedCandidateUnflagANeighbour()
+	public void CalculateShouldSkipACappedCandidateInTheInnerScanBeforeItCanUnflagANeighbour()
 	{
 		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 and stays flagged, and 35 has no uncapped candidate within 10 % of it.
 		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 35m, 37m);
@@ -272,14 +272,12 @@ public sealed class StrengthProgressionTests
 		exercise.Cells.Select(c => c.Outlier).ShouldBe([false, false, false, false, false, false, true, true]);
 	}
 
-	// passes-at-base: both orders pass at Base (the guards shipped with M6.7); it pins both the outer and the inner IsCapped guard, one order killing each (M6.37, M6.39).
-	[Theory]
-	[InlineData(37, 34)]
-	[InlineData(34, 37)]
-	public void CalculateShouldSkipACappedCandidateInTheOuterScanBeforeItCanPair(int firstKg, int secondKg)
+	// passes-at-base: the outer IsCapped guard shipped with M6.7, so the [37, 34] order passes at Base; removing the guard turns it red.
+	[Fact]
+	public void CalculateShouldSkipACappedCandidateInTheOuterScanBeforeItCanPair()
 	{
-		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 (capped) and 34 is within 10 % of it (|37 - 34| = 3 <= 3.7). Order [37, 34] pins the outer guard: the scan must skip capped 37 before it can pair with 34; order [34, 37] pins the inner guard: 34's inner scan must skip capped 37. Both stay flagged.
-		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, firstKg, secondKg);
+		// Arrange: median 20, bound 7; 37 is at least 1.8 * 20 = 36 (capped) and 34 is within 10 % of it (|37 - 34| = 3 <= 3.7). The outer scan must skip capped 37 before it can pair with 34; both stay flagged.
+		var sessions = Weighted("Row", 20m, 20m, 20m, 20m, 20m, 20m, 37m, 34m);
 
 		// Act
 		var exercise = Single(Calculate(sessions));

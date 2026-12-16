@@ -20,6 +20,9 @@ namespace Autonomics.ComponentTests;
 /// <summary>The calendar zone is configuration: <c>Calendar:TimeZone</c> decides "today", and a bad value stops the host from starting.</summary>
 public sealed class CalendarComponentTests(PostgresFixture postgres)
 {
+	private const int DisposalWaitBoundMs = 2000;
+	private const int DisposalWaitPollMs = 2;
+
 	[Fact]
 	public async Task GetThrottleWithoutADateShouldTakeTodayInTheConfiguredZoneAsync()
 	{
@@ -151,12 +154,12 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 	}
 
 	// The host-start tests above drive the start themselves; this one pins the factory's hold on the app's entry
-	// point. At Base the entry point thread fails the host's start and RunAsync's finally disposes the host, and
-	// that disposal can land between BuildHost's return and the test's StartAsync prologue — the
-	// ObjectDisposedException the B009/B010 full-suite host-start clusters surfaced. The bounded wait lets that
-	// disposal land first (at Base it does, within milliseconds); the fixed factory holds the entry point until
-	// the test drives the start, so the wait expires and the start itself proves the ordering.
-	// passes-at-base: the fix it pins lives in this project, so the batch-base judgement copies it in and the test passes; the red is run-15's ObjectDisposedException at 610863f8 plus the falsifier's undo experiment.
+	// point. At Base the entry point thread fails the host's start and RunAsync's finally disposes the host; that
+	// disposal can land between BuildHost's return and the test's StartAsync prologue, and the test then dies with
+	// ObjectDisposedException instead of the start surfacing the zone's OptionsValidationException. The bounded
+	// wait lets that disposal land first (at Base it does, within milliseconds); the fixed factory holds the entry
+	// point until the test drives the start, so the wait expires and the start itself proves the ordering.
+	// passes-at-base: the fix it pins lives in this project, so the batch-base judgement copies it in and the test passes; the red is the falsifier's undo experiment.
 	[Fact]
 	public async Task HostStartShouldDeliverTheOptionsValidationExceptionNotTheEntryPointDisposalAsync()
 	{
@@ -183,7 +186,7 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 	// ObjectDisposedException under load. Bounded: the fixed factory holds the entry point, so the wait expires.
 	private static async Task WaitUntilHostServicesDisposedAsync(UnstartedHostFactory factory)
 	{
-		var deadline = Environment.TickCount64 + 2000;
+		var deadline = Environment.TickCount64 + DisposalWaitBoundMs;
 		while (Environment.TickCount64 < deadline)
 		{
 			try
@@ -195,7 +198,7 @@ public sealed class CalendarComponentTests(PostgresFixture postgres)
 				return;
 			}
 
-			await Task.Delay(2, TestContext.Current.CancellationToken);
+			await Task.Delay(DisposalWaitPollMs, TestContext.Current.CancellationToken);
 		}
 	}
 }
