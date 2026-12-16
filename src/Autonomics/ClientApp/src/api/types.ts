@@ -59,6 +59,9 @@ export type ThrottleVerdict = (typeof THROTTLE_VERDICTS)[number];
 export const VO2_PHASE_KINDS = ["improvement", "decline", "plateau"] as const;
 export type Vo2PhaseKind = (typeof VO2_PHASE_KINDS)[number];
 
+export const WEEKLY_REVIEW_METRICS = ["totalLoad", "runDistanceKm", "strengthSessions", "hrvLastNightMs", "sleepS", "weightKg"] as const;
+export type WeeklyReviewMetric = (typeof WEEKLY_REVIEW_METRICS)[number];
+
 export const WEIGHT_BAND_POSITIONS = ["unknown", "below", "inBand", "above"] as const;
 export type WeightBandPosition = (typeof WEIGHT_BAND_POSITIONS)[number];
 
@@ -365,12 +368,26 @@ export interface DigestObservationDto {
 	baseline: number;
 }
 
+export interface WeeklyReviewMetricDto {
+	metric: WeeklyReviewMetric;
+	value: number | null;
+	change: number | null;
+	mean: number | null;
+}
+
+export interface WeeklyReviewDto {
+	weekStart: string;
+	baselineWeeks: number;
+	metrics: WeeklyReviewMetricDto[];
+}
+
 export interface WeeklyResponse {
 	from: string;
 	to: string;
 	weeks: WeeklyRollupDto[];
 	digestWeekStart: string | null;
 	digest: DigestObservationDto[];
+	review: WeeklyReviewDto | null;
 }
 
 export interface RunComparisonSessionDto {

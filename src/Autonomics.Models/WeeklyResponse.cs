@@ -20,4 +20,7 @@ public sealed class WeeklyResponse
 
 	/// <summary>Gets the observations of the digest week, in topic order; empty when no signal clears its threshold.</summary>
 	public required IReadOnlyList<DigestObservationDto> Digest { get; init; }
+
+	/// <summary>Gets the weekly review — the digest week against the prior full week and the baseline mean; null when the range holds fewer than two full non-empty weeks.</summary>
+	public WeeklyReviewDto? Review { get; init; }
 }

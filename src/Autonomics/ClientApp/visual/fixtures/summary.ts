@@ -1,4 +1,4 @@
-import type { DigestObservationDto, SummaryResponse, WeeklyBodyDto, WeeklyResponse, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../../src/api/types";
+import type { DigestObservationDto, SummaryResponse, WeeklyBodyDto, WeeklyResponse, WeeklyReviewDto, WeeklyReviewMetric, WeeklyReviewMetricDto, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../../src/api/types";
 import { addDays } from "../../src/dateRange/range";
 import { bodyReadings, noWeeklyBody } from "./body";
 import { mondayOf, rangeDays, weekdayOf } from "./calendar";
@@ -7,6 +7,7 @@ import { runSessions } from "./runs";
 import { mean, sum } from "./stats";
 import { strengthSessions } from "./strength";
 import { defaultRange } from "./throttle";
+import { isEmpty } from "../../src/summary/weeklyCharts";
 import { wellnessDays } from "./wellness";
 
 /** A Sunday swim every other week (counted in the training blocks only: no endpoint lists swims). */
@@ -150,6 +151,96 @@ const fixtureDigest: DigestObservationDto[] = [
 	{ topic: "weight", value: 80.1, baseline: 79.05, text: "Weight averaged 80.10 kg over the last 4 weeks, 1.05 kg above the 4 weeks before (79.05 kg), 0.26 kg/week; fat-free mass +0.42 kg" },
 ];
 
+/** The server's rounding, away from zero: 1 decimal, sleep seconds whole. */
+function away(value: number, digits: number): number {
+	const factor = 10 ** digits;
+	return (Math.sign(value) * Math.round(Math.abs(value) * factor)) / factor;
+}
+
+/** The API's review of the fixture weeks: W the last full non-empty week, the baseline the up to 4 full weeks before it, nightly sleep over the nights that have sleep — the numbers the strip shows. */
+function reviewOf(weeks: WeeklyRollupDto[]): WeeklyReviewDto | null {
+	const full = weeks.filter((week) => week.days === 7 && !isEmpty(week));
+	if (full.length < 2) {
+		return null;
+	}
+
+	const latest = full[full.length - 1];
+	const prior = full[full.length - 2];
+	const baseline = full.slice(-5, -1);
+	const nightlySleep = (week: WeeklyRollupDto): number | null => {
+		const nights = wellnessDays.filter((day) => day.date >= week.from && day.date <= week.to && day.sleepS !== null).length;
+		return week.wellness.sleepS === null || nights === 0 ? null : week.wellness.sleepS / nights;
+	};
+	const change = (value: number | null, other: number | null) => (value === null || other === null ? null : value - other);
+	const meanOf = (values: readonly (number | null)[], digits: number) => {
+		const present = values.filter((value): value is number => value !== null);
+		return present.length === 0 ? null : away(present.reduce((total, value) => total + value, 0) / present.length, digits);
+	};
+	const metric = (name: WeeklyReviewMetric, value: number | null, difference: number | null, baselineMean: number | null, digits: number): WeeklyReviewMetricDto => ({
+		metric: name,
+		value: value === null ? null : away(value, digits),
+		change: difference === null ? null : away(difference, digits),
+		mean: baselineMean,
+	});
+	return {
+		weekStart: latest.weekStart,
+		baselineWeeks: baseline.length,
+		metrics: [
+			metric(
+				"totalLoad",
+				latest.training.totalLoad,
+				change(latest.training.totalLoad, prior.training.totalLoad),
+				meanOf(
+					baseline.map((week) => week.training.totalLoad),
+					1,
+				),
+				1,
+			),
+			metric(
+				"runDistanceKm",
+				latest.training.runDistanceKm,
+				change(latest.training.runDistanceKm, prior.training.runDistanceKm),
+				meanOf(
+					baseline.map((week) => week.training.runDistanceKm),
+					1,
+				),
+				1,
+			),
+			metric(
+				"strengthSessions",
+				latest.training.strengthSessions,
+				change(latest.training.strengthSessions, prior.training.strengthSessions),
+				meanOf(
+					baseline.map((week) => week.training.strengthSessions),
+					1,
+				),
+				1,
+			),
+			metric(
+				"hrvLastNightMs",
+				latest.wellness.hrvLastNightMs,
+				change(latest.wellness.hrvLastNightMs, prior.wellness.hrvLastNightMs),
+				meanOf(
+					baseline.map((week) => week.wellness.hrvLastNightMs),
+					1,
+				),
+				1,
+			),
+			metric("sleepS", nightlySleep(latest), change(nightlySleep(latest), nightlySleep(prior)), meanOf(baseline.map(nightlySleep), 0), 0),
+			metric(
+				"weightKg",
+				latest.body.weightKg,
+				change(latest.body.weightKg, prior.body.weightKg),
+				meanOf(
+					baseline.map((week) => week.body.weightKg),
+					1,
+				),
+				1,
+			),
+		],
+	};
+}
+
 function buildWeekly(empty: boolean): WeeklyResponse {
 	const weeks: WeeklyRollupDto[] = [];
 	for (let weekStart = mondayOf(defaultRange.from); weekStart <= defaultRange.to; weekStart = addDays(weekStart, 7)) {
@@ -162,6 +253,7 @@ function buildWeekly(empty: boolean): WeeklyResponse {
 		weeks,
 		digestWeekStart: weeks.filter((week) => week.days === 7).at(-1)?.weekStart ?? null,
 		digest: empty ? [] : fixtureDigest,
+		review: reviewOf(weeks),
 	};
 }
 

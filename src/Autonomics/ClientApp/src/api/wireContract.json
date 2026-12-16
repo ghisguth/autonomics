@@ -19,6 +19,7 @@
     "ThrottleCondition": ["unknown", "green", "red"],
     "ThrottleVerdict": ["fired", "clear", "noData"],
     "Vo2PhaseKind": ["improvement", "decline", "plateau"],
+    "WeeklyReviewMetric": ["totalLoad", "runDistanceKm", "strengthSessions", "hrvLastNightMs", "sleepS", "weightKg"],
     "WeightBandPosition": ["unknown", "below", "inBand", "above"],
     "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
   },
@@ -611,7 +612,19 @@
       "to": "string",
       "weeks": "WeeklyRollupDto[]",
       "digestWeekStart": "string | null",
-      "digest": "DigestObservationDto[]"
+      "digest": "DigestObservationDto[]",
+      "review": "WeeklyReviewDto | null"
+    },
+    "WeeklyReviewDto": {
+      "weekStart": "string",
+      "baselineWeeks": "number",
+      "metrics": "WeeklyReviewMetricDto[]"
+    },
+    "WeeklyReviewMetricDto": {
+      "metric": "WeeklyReviewMetric",
+      "value": "number | null",
+      "change": "number | null",
+      "mean": "number | null"
     },
     "WeeklyRollupDto": {
       "weekStart": "string",
