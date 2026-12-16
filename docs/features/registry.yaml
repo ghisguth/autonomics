@@ -7517,7 +7517,10 @@ tasks:
     dropped by more than half of the 60-day standard deviation over the last 5 days and last night''s HRV is below the
     floor. The reviewer says it would have fired on 2026-12-16. Effect: the Green directive says hold intervals (as GreenShortSleepDirective,
     ReadinessThrottle.cs:19), the condition stays as computed. Backtest it over the history the way the short-sleep directive
-    was, and report how often it fires. Thresholds are settings.'
+    was, and report how often it fires. Thresholds are settings. [2026-12-16 note] User''s coach 2026-12-16 also gates
+    intervals: do them only when the HRV 7-day average is back to about 54 or higher, otherwise threshold. The brief decides
+    whether that gate (a setting, default off or 54) belongs in the same directive: ''intervals cleared'' vs ''threshold,
+    not intervals''.'
 - id: M4.59
   milestone: M4
   title: 'Strength page: sessions per week against a planned number (setting, default 3), so a gap shows'
