@@ -278,6 +278,8 @@ describe("ActivityDrawerView", () => {
 		for (const label of ["Distance", "Avg pace", "Elevation", "Sets", "Reps", "Tonnage"]) {
 			expect(screen.queryByText(label, { selector: "dt" })).not.toBeInTheDocument();
 		}
+		// The hint hides for strength only: a swim with empty zones still points to Settings.
+		expect(screen.getByText(/Zone minutes need an HR zone profile/)).toBeInTheDocument();
 	});
 
 	it("shows an unknown workout type as it is stored", () => {
