@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { SettingsDto } from "../api/types";
 import { ApiError, describeError, REPROCESS_INTEGRITY_PROBLEM, saveSettings } from "../api/client";
-import { activityResources, queryKeys, settingsQuery } from "../api/queries";
+import { invalidateActivityQueries, queryKeys, settingsQuery } from "../api/queries";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
@@ -42,7 +42,7 @@ export function SettingsPage() {
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
 			await queryClient.invalidateQueries({ queryKey: ["body", "goal"] });
 			if (changed) {
-				await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
+				await invalidateActivityQueries(queryClient);
 			}
 		},
 		onError: (error) => {

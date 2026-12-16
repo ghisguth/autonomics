@@ -49,6 +49,11 @@ export const bodyResources = ["body", "weekly", "summary", "hypotheses"] as cons
 /** Resources that read activity projections. */
 export const activityResources = ["summary", "weekly", "runs", "strength", "activities"] as const;
 
+/** Invalidates every query that reads the activity projections; a stored write calls it once the server's reprocess finished. */
+export async function invalidateActivityQueries(queryClient: QueryClient): Promise<void> {
+	await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
+}
+
 /** Resources that a day-tag write changes: the tags, and the throttle whose baseline can leave tagged days out. */
 export const dayTagResources = ["day-tags", "throttle"] as const;
 

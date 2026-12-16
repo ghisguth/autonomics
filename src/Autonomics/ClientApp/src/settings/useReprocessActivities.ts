@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, reprocessActivities, type ReprocessRange } from "../api/client";
-import { activityResources } from "../api/queries";
+import { invalidateActivityQueries } from "../api/queries";
 
 export interface ReprocessOutcome {
 	activityRows: number;
@@ -21,7 +21,7 @@ export function useReprocessActivities() {
 		onSuccess: async (response, range) => {
 			setFailure(null);
 			setOutcome({ activityRows: response.activityRows ?? 0, range });
-			await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
+			await invalidateActivityQueries(queryClient);
 		},
 		onError: (error) => {
 			setFailure(error instanceof ApiError ? (error.detail ?? error.title ?? `HTTP ${error.status}`) : error.message);

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError, appendHrZoneProfile, deleteHrZoneProfile, describeError, REPROCESS_INTEGRITY_PROBLEM, replaceHrZoneProfile } from "../api/client";
 import type { HrZoneProfileDto, NewHrZoneProfile } from "../api/types";
-import { activityResources, hrZonesQuery, queryKeys } from "../api/queries";
+import { hrZonesQuery, invalidateActivityQueries, queryKeys } from "../api/queries";
 import type { FieldErrors } from "./form";
 import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView, type DeleteNotice } from "./HrZonesSectionView";
@@ -26,7 +26,7 @@ export function HrZonesSection() {
 	const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 	const [deleteNotice, setDeleteNotice] = useState<DeleteNotice | null>(null);
 
-	const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }), ...activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))]);
+	const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }), invalidateActivityQueries(queryClient)]);
 
 	const save = useMutation({
 		mutationFn: ({ profile, editing: replacing }: Save) => (replacing === null ? appendHrZoneProfile(profile) : replaceHrZoneProfile(replacing, profile)),
