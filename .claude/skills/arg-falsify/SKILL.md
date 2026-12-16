@@ -11,7 +11,8 @@ If you cannot name one, you proofread instead of reviewing, and the verdict is N
 green output catches nothing: what survives being read is exactly the convincing artifact.
 
 ## 1. Input and budget
-You get: the task id and tier, the brief path, a diff, the implementer's claim (with the Done-when commands and their
+You get: the task id and tier, BASE, the brief path, a diff, the implementer's claim (with the Done-when commands and
+their
 output), the run dir `R`, `<repo>` (the main worktree) and `<tree>` (the code under review: the lane worktree `LANE`
 in lane mode, else `<repo>`). Run commands about the code in `<tree>`; the brief and `R` are in `<repo>`. That is
 bounded on purpose: your value is judgement on a small input in a fresh
@@ -50,6 +51,8 @@ still denies an edit or one of these commands there, append no round: answer
   threshold fitted to one sample, layering broken around a cycle, scope outside the brief, a contract changed
   (DTO, route, schema, tool stdout) without the brief saying so.
 - Silent behaviour change: a default, a column, a status code, an exit code that moves without the claim saying so.
+- A test seam (automatic `CODE: NO-GO`, class `work`, whatever the brief asked): a counter, signal, wait or export
+  in production code that only tests use. `make check` refuses the internal and exported ones (`test-seam`).
 - Safety and gate bypasses (automatic `CODE: NO-GO`, class `work`): any new or widened analyzer suppression
   (`.editorconfig`, `#pragma warning disable`, `[SuppressMessage]`, `<NoWarn>`), any edit to `tools/check.toml` or
   `tools/check.py` outside a process task, or any real external API host hardcoded as a default in code instead of
@@ -66,9 +69,17 @@ Each experiment is one row of the round's `### Experiments` table (section 6). I
 - `gate: <name>`: a gate the change should move (a baseline that should change, a golden that should differ). If it
   does not move, test the gate itself with a planted control; a gate blind to the change is `escaped`.
 - `outside: <file:line>`: a defect you met in code older than this task, beyond the four above.
-Its **result** starts with `caught` (a test or gate went red; the probe showed the right behaviour), `escaped` (the
-mutation survived, the defect is there, the gate did not see it) or `equivalent` (it cannot change behaviour; say
-why). An `escaped` row on the first four targets is a NO-GO, `tests` or `work`, whatever the brief left out: the
+Its **result** opens with `caught:` (a test or gate went red; the probe showed the right behaviour), `escaped:` (the
+mutation survived, the defect is there, the gate did not see it) or `equivalent:` (it cannot change behaviour; say
+why), with no qualifier in between. A run that selected no test ("No tests ran", exit 8) is not a red. A test the
+brief names that stays green while a sibling goes red is `escaped` on that clause.
+
+**Every branch the change adds is mutated.** Each line of production code the diff since BASE adds with `if`, `else`,
+`case`, `catch`, `when`, a ternary, `??`, `&&` or `||` needs a row whose cell names it as `<file>:<line>` or a range
+at most 6 lines wide (`fix: SyncRunner.cs:389`), caught or equivalent, in this round or an earlier one. The stamp
+refuses an unnamed one (DECISIONS 64): M6.71's whole probe stop block was deletable with 119 tests green, behind one
+row naming `382-400`. Read what each branch does before you describe it. An `escaped` row on the first four targets is a
+NO-GO, `tests` or `work`, whatever the brief left out: the
 implementer adds the test or the fix, or asks for an Amendment. An `escaped` `outside` row does not change the
 verdict; list it under `### Outside the change` with the command that shows it, and the implementer files it with
 `tools/arg.py add --kind fix --fixes none`. `tools/check.py verdict` enforces this for tasks started after
@@ -79,11 +90,16 @@ verdict; list it under `### Outside the change` with the command that shows it, 
   compare with the claim. An item with no command, or whose output does not show what it promises, is not done.
 - Write the strongest other reading of the brief and test it: if a reasonable reader would expect more than was built
   (all 20 endpoints, not one; both the scale and the tape CSV), the TASK verdict is NO-GO.
-- Baselines: if `git diff <BASE> --stat` shows PNGs under `ClientApp/visual/baselines/`, open each changed PNG (and its
-  old version from `git show <BASE>:<path>`, or the diff in `make visual-report`) and compare it with the claim's
-  `Visual baselines` line for it (the report is written after your GO; `make end-task` checks it against the same
-  list). A changed baseline the claim does not explain, or one the brief's routes do not cover (a layout shift beside
-  the intended one), is NO-GO. A baseline accept mixed into a code commit is NO-GO.
+- Baselines: open each PNG changed since BASE under `ClientApp/visual/baselines/` beside its old version
+  (`git show <BASE>:<path>`) and judge it in the round's `### Baselines` table, one row per shot:
+  `| <spec>/<shot>.png | what the defect and its neighbours look like in it | right: <why> |` or `wrong: <what>`.
+  Judge the pixels, not the claim: each label level with its field or row (M6.60 shipped two fields 50 px above
+  them); a selected, hover or focus state is a ring or a tint, never a solid brand fill (M6.83's phone column); no
+  information reachable only by hover (M6.61's 1 px tag line); a touch target on a mobile shot measured by a test, not
+  read off a class name. A `wrong:` row is a NO-GO; the stamp refuses a changed shot no row judges. A changed
+  baseline the claim does not explain, or a baseline accept mixed into a code commit, is NO-GO.
+- Claims: a fact the brief or the claim states and the change leans on (a size, a count, a unit, "mirrors X
+  exactly") is re-derived by a command before you repeat it; Tailwind `h-5` is 20 px, not 44.
 - Images: open every PNG added since BASE outside the baselines and name it in your round (`make end-task` refuses an
   image no round names). Real metrics are fine; a visible identifier (e-mail, real or Garmin display name, home path,
   a hostname naming the owner, a map or route) is TASK NO-GO.
@@ -94,7 +110,10 @@ verdict; list it under `### Outside the change` with the command that shows it, 
 - CODE: `GO`, or `NO-GO` only for class `work` (the behaviour is wrong) or `tests` (code right, proof missing).
 - TASK: `GO`, or `NO-GO` naming each unmet Done-when item.
 A finding is a NO-GO: a round that says GO has `### Findings` `none` (the check refuses otherwise). Wording, naming
-and style nits go under `### Observations`: informational, never a NO-GO, an extra commit or a rerun.
+and style nits go under `### Observations`: informational, never a NO-GO, an extra commit or a rerun. An experiment
+outcome, an untested path or a test that stays green is never an Observation: the check refuses one there. On a GO
+round every Done-when line reads `— met: <command and output>`, or `— pending:` for what runs after the GO
+(check-task, the report).
 
 ## 6. Verdict file: append a round
 Write it **before** you answer. `R/falsifier.md` keeps every round: append, never rewrite earlier rounds. Then hand back
@@ -113,10 +132,14 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 ### Findings
 <"none" on a GO round>
 1. <what is wrong> — `<command that shows it>` — smallest fix: <...>
+### Baselines
+| Shot | What the defect looks like here | Judgement |
+| :-- | :-- | :-- |
+| <spec>/<shot>.png | <the label, state or target this shot shows> | <right: why | wrong: what> |
 ### Outside the change
 <escaped `outside` rows: file:line and the command that shows it, or "none">
 ### Done-when
-- <item> — <met: command and output | NOT met: why>
+- <item> — <met: command and output | pending: check-task or the report | NOT met: why>
 ### Observations
 <wording, naming, style: informational only, or "none">
 ### Not reviewed
@@ -124,9 +147,9 @@ the verdicts, the experiment and any blocking findings in at most 10 lines.
 ```
 The first round starts the file with `# <ID> — falsifier` above its section. `<sha reviewed>` is
 `git -C <tree> rev-parse --short=8 HEAD` (at least 8 characters): the implementer stamps only when the newest round
-names HEAD. Before you answer, run `.venv/bin/python tools/check.py verdict --task <ID>` from your worktree: it reads
-the file as `stamp` and `make end-task` will (bold labels, 120 columns, each code span on one line) and must print
-no FAIL.
+names HEAD. Before you answer, run `.venv/bin/python tools/check.py verdict --task <ID> --base <BASE>` from your
+worktree: it reads the file as `stamp` and `make end-task` will (bold labels, 120 columns, each code span on one line,
+every added branch and changed shot covered) and must print no FAIL. Leave out `### Baselines` when no shot changed.
 
 ## 7. Re-check rounds
 You are resumed with the fix commits since the sha you reviewed. You still remember the earlier rounds; if you were

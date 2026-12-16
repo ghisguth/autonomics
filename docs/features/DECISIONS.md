@@ -560,3 +560,36 @@ allows writing the verdict file through a heredoc redirection).
     `node_modules` link stays allowed. Red proof: the committed guard fails three of the four new `FileCommandsTest`
     tests. No rule retired: the skill already states the boundary. Now impossible: an OMP falsifier changes a file
     of the main checkout or a lane with `cp`, `mv` or `rm`.
+64. **What a brief, a falsifier round and a report state is checked, not believed** (2026-12-16, the architect's
+    review of B013's fix rows). Seven failures passed every gate. (1) Briefs named paths that never existed (M6.72-81
+    `src/Autonomics.Api/`, M6.85 `tools/Autonomics.FitIndex`) and filters that select no test (M6.75 `*Hypothesis*`,
+    M6.79 `*WeeklyDigest*`), restated row notes as a Diagnosis (M6.77, M6.78) and missed a helper (M6.86 `plural()`);
+    ten briefs needed amending (681f39f). Now `save-brief` refuses, outside the Touch: line, a path that does not exist
+    (a new file is marked `(new)`), a `path:line` past the end of its file, a `--filter-class`/`--filter-method`
+    selecting no class or test of its project, `--filter`, a T1/T2 Diagnosis with no `path:line`, and a T1/T2 brief
+    with no `Searched:` line of `git grep` commands, each re-run, every file found named in the brief. (2) GOs with an
+    unmet Done-when: M6.54's in-flight test stayed green ("E1 left it green", an Observation), M6.52's grep passed
+    "under the documented interpretation", M6.70 counted "No tests ran" as caught. (5) M6.71's probe stop block was
+    deletable with 119 tests green behind one row naming `382-400`. Now, for tasks started from
+    `check.REVIEW_RULES_FROM`, the newest round's results open with a bare `caught:`/`escaped:`/`equivalent:`, a
+    caught run that tested nothing is refused, Observations naming an experiment, a mutation, an untested path or a
+    green test are refused, and a GO round's Done-when lines read `met:` or `pending:` (only check-task, the report);
+    and the stamp and end-task need every branch line the change adds to production code (if, else, case, catch,
+    when, ternary, `??`, `&&`, `||`) named by a caught or equivalent row at most 6 lines wide. (3) M6.60, M6.83 and
+    M6.61 shipped visual regressions the rounds had opened. Now every changed baseline needs a `### Baselines` row
+    whose last judgement is `right:`, against a checklist in arg-falsify (labels level with their rows, no solid brand
+    fill for a state, nothing reachable only by hover, touch targets measured). (4) M6.83 said `h-5` (20 px) met the
+    44 px rule. Now briefs (save-brief) and reports (end-task) refuse a target size said to be met with no test or
+    `boundingBox` in its paragraph. (6) M6.67's brief banned test seams, M6.68's asked for them. The ban wins:
+    `make check` `test-seam` refuses an added `internal` C# member or SPA export that only tests use (a comment is no
+    use; whole history: one hit, `SyncService.WaitForBackfillAsync`); a brief that asks for one is
+    `BLOCKED <ID> brief:`. (7) `.omp/config.yml` said implementers at high never stopped thinking; it now cites the
+    lock-in (ImplG1, 1 of 18) and B013's 22 sessions at 87-100%. Red proofs: `tools/tests/test_review_rules.py` (each
+    case is the cited one, cut down) fails on the committed `check.py`; on the real files the rules refuse M6.54
+    round 1, M6.52 round 2, M6.70 round 1, M6.71's four branches at 8b8b3fe8, the ten pre-amendment briefs, M6.83's
+    brief and report, and M6.68's `WaitForBackfillAsync` at bcf08ad. Not mechanical: a falsifier can still write a
+    false `right:`; the row now names it. Rules retired: arg-falsify's baselines paragraph (replaced by the table)
+    and arg-brief's "aliases or test-only members" trap (now the `test-seam` check). Now impossible: a brief naming a
+    missing path or an empty filter is committed; a GO round hides an escaped experiment in Observations or a
+    qualifier; a new branch or a changed shot is stamped without a named mutation or judgement; a test-only member
+    lands.

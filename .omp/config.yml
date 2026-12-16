@@ -3,9 +3,12 @@
 
 task:
   # Each agent's `thinking-level` in .omp/agents/ is final: a caller cannot override it per spawn. arg-brief,
-  # arg-falsify and arg-review run at xhigh, arg-implement at high (B013: at high, Swift brief writers and
-  # falsifiers stopped thinking; the implementers did not). The main session (arg-orchestrate) takes the level
-  # given on the command line: start it with `omp --thinking high`.
+  # arg-falsify and arg-review run at xhigh, arg-implement at high: a measured one-batch trade of a rare lock-in for
+  # 1.5-2x fewer tokens. Implementers at high do lock in: 1 of 18 Swift sessions in B010-B012 (the B011 fixups'
+  # ImplG1, 137 turns without thinking; 2026-12-14-model-effort-report.md, third analysis). In B013, 22 sessions at
+  # high thought on 87-100% of their turns, the longest run without thinking 1 turn (B013-implementer-effort.md).
+  # A run of 20 turns without thinking sends arg-implement back to xhigh. The main session (arg-orchestrate) takes
+  # the level given on the command line: start it with `omp --thinking high`.
   enableEffort: false
   # The completion probe asks a running subagent for a progress estimate as a second request beside its stream:
   # on one local server that is a second lane, which halves decode (B013: 100 probes, 10.5 min of server time).

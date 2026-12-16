@@ -26,14 +26,18 @@ most. Do not commit it: the orchestrator commits it with `tools/arg.py save-brie
 1. Read `AGENTS.md` (rules, layout, invariants), the task row and its spec, then **the code it touches**: every claim in
    the brief cites `path:line` you actually opened. Budget: 30 minutes, a handful of files. Needing a fourth large file
    means the task is too big: say so and propose the split (as new rows the orchestrator can add).
-2. Find what already exists: `git grep` for helpers, DTOs, constants, formatters and test fixtures the task needs. Name
-   them in the brief ("reuse `Format.Duration`, do not write a new formatter").
+2. Find what already exists: `git grep` for helpers, DTOs, constants, formatters and test fixtures the task needs. Put
+   each command on the Scope's `Searched:` line; `save-brief` runs it again and refuses a file it finds that the brief
+   never names (reuse it, or say why not). M6.86 missed `plural()` in `format/number.ts`.
 3. List every existing test on the changed code path (`git grep -l <type or method> -- '*Tests*'`).
 4. For behaviour ported from the POC, open the POC source (`$POC_DIR/<script>.py:<line>`, the POC checkout; ask the
    user where it is when unset) and the matching section of `docs/architecture/POC-PORTING.md`; quote the line that
    defines the behaviour and name the POC defect the port must not carry.
-5. Every number, count or list the brief states (a contrast ratio, the PNGs that change, the tests to migrate, "this
-   guard is unpinned") is the output of a command you ran, quoted with it. A coverage-gap claim quotes the mutation
+5. Every number, count or list the brief states (a contrast ratio, a target size, the PNGs that change, the tests to
+   migrate, "this guard is unpinned") is the output of a command you ran, quoted with it. `save-brief` refuses a path
+   that does not exist (mark a file the task creates `(new)` after its span), a `path:line` past the end of the file,
+   a `dotnet test` filter that selects no test, a Diagnosis with no `path:line`, and a target size said to be met with
+   no test that measures it (DECISIONS 64). A coverage-gap claim quotes the mutation
    that survives, run in `/tmp/autonomics/<checkout>/worktrees/brief-<ID>` (removed after). M6.39's premise was
    already pinned, M6.33 named 6 of 22 changed PNGs, M6.21's contrast math was wrong: none came from a command.
 6. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
@@ -68,6 +72,7 @@ Tier: <T0 | T1 | T2>
 ## Scope
 Touch: `<path from the repo root>`, … (1–4 files or one new project).
 Do not touch: <files/areas>.  Reuse: <existing helpers>.
+Searched: `git grep -n <helper> -- <folder>` (each file it finds is named above: reused, or why not).
 Existing tests on this path: <list>.
 
 ## Contracts
@@ -104,8 +109,9 @@ unchanged | changes: <what and why>
 - A test that cannot fail (asserting the absence of a string nothing prints; comparing a value with itself).
 - A behaviour change not reported, or a doc comment edited to match it silently.
 - Real names, e-mail addresses, GPS points or tokens in a fixture, a log line or a brief.
-- Aliases or test-only members added to dodge a design problem, or a function-local import to dodge an import cycle:
-  fix the layering instead.
+- A function-local import to dodge an import cycle: fix the layering instead. A brief never asks for a test-only
+  member (a counter, signal or wait only tests call): `make check` refuses it (`test-seam`, DECISIONS 64); a test
+  that needs one is a design question under Decisions for the user.
 - Console output checked only at the default width (check a narrow and a wide `COLUMNS`), and a number quoted from a
   different run than the one the report shows.
 - A dependency that was cancelled: say whether this task still needs what the cancelled task would have provided, and

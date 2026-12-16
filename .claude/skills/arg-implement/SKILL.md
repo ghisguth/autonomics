@@ -81,7 +81,9 @@ mutating code) is the falsifier's, in its scratch worktree only: never revert pr
 Only the brief's scope. The rules that no check can enforce:
 - Search before writing: reuse the helpers the brief names and any `git grep` finds. No second formatter, client,
   options class or constant.
-- Fix the layering instead of working around it; no aliases, compatibility shims or test-only members.
+- Fix the layering instead of working around it; no aliases, compatibility shims or test-only members. This rule
+  beats a brief that asks for a seam (M6.68): `make check` refuses an internal member or SPA export only tests use
+  (`test-seam`); hand back `BLOCKED <ID> brief: <the seam it asks for>` for an Amendment.
 - Report every behaviour change you cause or notice. Never edit a doc comment to hide one.
 - Never contact the real Garmin API: only `tools/Autonomics.MockGarmin` (local or in-cluster). Never touch the
   production cluster or its database.
@@ -125,7 +127,8 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
    `## Visual baselines` will carry; the falsifier judges the PNGs against them). Never add your reasoning about why
    it is correct.
 4. **First round**: spawn the falsifier with **only** `<repo>`, `<tree>`, the task id and tier, the brief path,
-   `git diff <BASE>`, the claim, and `$R`. One call; wait for the result (on async harnesses, end the turn until the
+   BASE, `git diff <BASE>`, the claim, and `$R`. One call; wait for the result (on async harnesses, end the turn until
+   the
    reply arrives). Save its id in **main's** arg folder, keyed by the task, so a lane round and a fix round on main
    resume the same falsifier: `F="$(git -C <repo> rev-parse --path-format=absolute --git-path arg)/falsifier-<ID>"`.
    - Claude Code: `Agent(subagent_type="arg-falsify", prompt=...)`, then `echo <agent id> > "$F"`.
