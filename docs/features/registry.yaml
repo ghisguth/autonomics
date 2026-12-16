@@ -7634,3 +7634,13 @@ tasks:
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Routes are
     identified by name and elevation gain band, never by GPS (no GPS in git or the app''s stored projections). Builds
     on the like-for-like groups in RunComparisons.cs.'
+- id: M6.112
+  milestone: M6
+  title: 'Gate rerun record: M6.92 check-task visual-baselines RED at 0cb8c28b, re-run GREEN with no code change'
+  tier: T0
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'B013 M6.92 run: the first make check-task on main failed visual-baselines because the draft report did not list
+    the two changed settings PNGs; the implementer fixed the report (workflow file, no code change) and the re-run gate
+    is GREEN. Row exists so the report''s Gate reruns line has a registry id; no work intended.'
