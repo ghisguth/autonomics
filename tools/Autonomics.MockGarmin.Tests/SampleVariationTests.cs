@@ -70,6 +70,28 @@ public sealed class SampleVariationTests
 	}
 
 	[Fact]
+	public async Task ReadinessRedScoresShouldSpreadOverTenToTwentyFiveAsync()
+	{
+		await using var factory = VaryingFactory();
+		using var client = factory.CreateAuthorizedClient();
+
+		var redScores = new List<int>();
+		for (var day = WindowStart; day <= WindowEnd; day = day.AddDays(1))
+		{
+			var scores = ReadinessScores(await GetAsync(client, "/metrics-service/metrics/trainingreadiness/" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+			redScores.AddRange(scores.Where(score => score < 30));
+		}
+
+		redScores.ShouldNotBeEmpty("the 60-day window must contain red days");
+		foreach (var score in redScores)
+		{
+			score.ShouldBeInRange(10, 25);
+		}
+
+		redScores.Distinct().Count().ShouldBeGreaterThanOrEqualTo(3, "the red score must vary across more than two values");
+	}
+
+	[Fact]
 	public async Task SyntheticActivitiesShouldSpanTheWindowAsync()
 	{
 		await using var factory = VaryingFactory();

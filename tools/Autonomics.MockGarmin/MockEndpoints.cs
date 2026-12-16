@@ -6,8 +6,6 @@ namespace Autonomics.MockGarmin;
 /// <summary>The mock's pipeline and routes: guards, admin routes and the Connect routes.</summary>
 public static class MockEndpoints
 {
-	private const string DateFormat = "yyyy-MM-dd";
-
 	/// <summary>Scripted failures first, then the token check; <c>/health</c> and <c>/mock/**</c> are exempt from both.</summary>
 	public static void UseMockGuards(this WebApplication app)
 	{
@@ -119,7 +117,7 @@ public static class MockEndpoints
 		var dates = new List<DateOnly>();
 		foreach (var raw in PathDates(route, context).Concat(route.DateQueryNames.Select(name => (string?)context.Request.Query[name])))
 		{
-			if (!DateOnly.TryParseExact(raw, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+			if (!DateOnly.TryParseExact(raw, SampleStore.DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
 			{
 				return Results.BadRequest(new { error = "dates must be yyyy-MM-dd" });
 			}
@@ -132,7 +130,7 @@ public static class MockEndpoints
 			return Results.BadRequest(new { error = "the end date is before the start date" });
 		}
 
-		var calendarDate = dates.Count == 0 ? null : dates[0].ToString(DateFormat, CultureInfo.InvariantCulture);
+		var calendarDate = dates.Count == 0 ? null : dates[0].ToString(SampleStore.DateFormat, CultureInfo.InvariantCulture);
 		return Results.Content(samples.ReadJson(route.File, calendarDate), "application/json");
 	}
 

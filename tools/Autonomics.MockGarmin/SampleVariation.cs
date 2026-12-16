@@ -13,7 +13,6 @@ internal static class SampleVariation
 {
 	private const uint FnvOffsetBasis = 2166136261;
 	private const uint FnvPrime = 16777619;
-	private const string DateFormat = "yyyy-MM-dd";
 
 	/// <summary>The daily keys whose sample varies by date when the flag is on.</summary>
 	public static bool IsVaried(string key) => key is "hrv" or "sleep" or "training_readiness";
@@ -22,7 +21,7 @@ internal static class SampleVariation
 	public static uint Seed(string key, DateOnly day)
 	{
 		var hash = FnvOffsetBasis;
-		foreach (var b in Encoding.UTF8.GetBytes(key + "|" + day.ToString(DateFormat, CultureInfo.InvariantCulture)))
+		foreach (var b in Encoding.UTF8.GetBytes(key + "|" + day.ToString(SampleStore.DateFormat, CultureInfo.InvariantCulture)))
 		{
 			hash ^= b;
 			hash *= FnvPrime;
@@ -70,7 +69,7 @@ internal static class SampleVariation
 		for (var index = 0; index < payload.Count; index++)
 		{
 			var seed = Seed("training_readiness#" + index.ToString(CultureInfo.InvariantCulture), day);
-			payload[index]!["score"] = seed % 8u == 0 ? 10 + (int)(seed % 16u) : 55 + (int)(seed % 21u) - 10;
+			payload[index]!["score"] = seed % 8u == 0 ? 10 + (int)((seed >> 3) % 16u) : 55 + (int)(seed % 21u) - 10;
 		}
 	}
 }

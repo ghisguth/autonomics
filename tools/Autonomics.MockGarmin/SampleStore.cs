@@ -9,7 +9,9 @@ namespace Autonomics.MockGarmin;
 /// <param name="varySamples">When on, the three daily keys vary deterministically by date and synthetic activities join the list (M5.25, docs/architecture/GARMIN.md section 6).</param>
 public sealed class SampleStore(string root, TimeProvider time, bool varySamples)
 {
-	private const string DateFormat = "yyyy-MM-dd";
+	/// <summary>The wire format of every date the mock parses or renders; shared with <see cref="SampleVariation"/> and <see cref="MockEndpoints"/>.</summary>
+	internal const string DateFormat = "yyyy-MM-dd";
+
 	private const string StartTimeFormat = "yyyy-MM-dd HH:mm:ss";
 
 	private const long RunningTemplateId = 90000000010;
@@ -20,6 +22,16 @@ public sealed class SampleStore(string root, TimeProvider time, bool varySamples
 
 	private const int SyntheticCount = 8;
 
+	/// <summary>The earliest local hour a synthetic activity may start.</summary>
+	private const int StartHourBase = 7;
+
+	/// <summary>The fixed offset from UTC to the samples' local time zone.</summary>
+	private const int LocalOffsetHours = -8;
+
+	/// <summary>The synthetic runs' pace: the moving seconds of a run are its distance divided by it.</summary>
+	private const double RunMetersPerSecond = 3.0;
+
+	/// <summary>Kept on purpose: the activity list is read per request, and the cache limits each template to one disk read.</summary>
 	private readonly JsonNode?[] _activityTemplates = new JsonNode?[2];
 
 	/// <summary>
@@ -73,13 +85,18 @@ public sealed class SampleStore(string root, TimeProvider time, bool varySamples
 
 		if (varySamples && id is > SyntheticIdBase and <= SyntheticIdBase + SyntheticCount)
 		{
-			var templateId = (id - SyntheticIdBase) % 2 == 1 ? RunningTemplateId : StrengthTemplateId;
+			var templateId = TemplateId(IsRun(id - SyntheticIdBase));
 			var templatePath = ActivityZip(templateId.ToString(CultureInfo.InvariantCulture));
 			return File.Exists(templatePath) ? templatePath : null;
 		}
 
 		return null;
 	}
+
+	/// <summary>The one parity rule: an odd offset from <see cref="SyntheticIdBase"/> is a run, an even offset a strength session.</summary>
+	private static bool IsRun(long offsetFromIdBase) => offsetFromIdBase % 2 == 1;
+
+	private static long TemplateId(bool isRun) => isRun ? RunningTemplateId : StrengthTemplateId;
 
 	private IEnumerable<JsonNode> SyntheticMetas()
 	{
@@ -88,20 +105,20 @@ public sealed class SampleStore(string root, TimeProvider time, bool varySamples
 		{
 			var day = today.AddDays(-7 * k);
 			var id = SyntheticIdBase + k;
-			var isRun = k % 2 == 1;
-			var meta = ActivityTemplate(isRun ? 0 : 1).DeepClone();
+			var isRun = IsRun(k);
+			var meta = ActivityTemplate(isRun).DeepClone();
 			var seed = SampleVariation.Seed("activity" + id.ToString(CultureInfo.InvariantCulture), day);
 			var minuteOfDay = (int)(seed % 600u);
-			var start = new DateTime(day.Year, day.Month, day.Day, 7 + (minuteOfDay / 60), minuteOfDay % 60, (int)((seed >> 16) % 60u), DateTimeKind.Utc);
+			var start = new DateTime(day.Year, day.Month, day.Day, StartHourBase + (minuteOfDay / 60), minuteOfDay % 60, (int)((seed >> 16) % 60u), DateTimeKind.Utc);
 			meta["activityId"] = id;
 			meta["activityName"] = (isRun ? "Sample run " : "Sample strength ") + day.ToString(DateFormat, CultureInfo.InvariantCulture);
 			meta["startTimeGMT"] = start.ToString(StartTimeFormat, CultureInfo.InvariantCulture);
-			meta["startTimeLocal"] = start.AddHours(-8).ToString(StartTimeFormat, CultureInfo.InvariantCulture);
+			meta["startTimeLocal"] = start.AddHours(LocalOffsetHours).ToString(StartTimeFormat, CultureInfo.InvariantCulture);
 			if (isRun)
 			{
 				var distance = 8000 + (int)(seed / 600u % 6000u);
 				meta["distance"] = distance;
-				meta["duration"] = (int)(distance / 3.0) + (int)((seed >> 8) % 120u);
+				meta["duration"] = (int)(distance / RunMetersPerSecond) + (int)((seed >> 8) % 120u);
 			}
 			else
 			{
@@ -113,16 +130,16 @@ public sealed class SampleStore(string root, TimeProvider time, bool varySamples
 		}
 	}
 
-	private JsonNode ActivityTemplate(int index)
+	private JsonNode ActivityTemplate(bool isRun)
 	{
-		if (_activityTemplates[index] is JsonNode { } cached)
+		var slot = isRun ? 0 : 1;
+		if (_activityTemplates[slot] is JsonNode { } cached)
 		{
 			return cached;
 		}
 
-		var id = index == 0 ? RunningTemplateId : StrengthTemplateId;
-		var template = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "activities", id.ToString(CultureInfo.InvariantCulture) + "_meta.json")))!;
-		_activityTemplates[index] = template;
+		var template = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "activities", TemplateId(isRun).ToString(CultureInfo.InvariantCulture) + "_meta.json")))!;
+		_activityTemplates[slot] = template;
 		return template;
 	}
 
