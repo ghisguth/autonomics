@@ -1,27 +1,55 @@
 # Autonomics
 
-![The Readiness Throttle on the dashboard, rendered from synthetic data][dashboard]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img alt="The dashboard: today's Readiness Throttle, the strip of recent days and the training snapshot"
+    src="docs/images/dashboard-light.png" width="830">
+</picture>
 
-Autonomics is a private health and fitness system for one person. It pulls Garmin Connect data (daily wellness,
-activities, FIT files) and FitIndex smart-scale exports into Postgres, keeps the raw payloads untouched, and projects
-them into daily, activity and body-composition tables. On top sits an interactive report: a Readiness Throttle (train
-hard today or not), weekly rollups, like-for-like run comparisons and strength progression. Because the raw data is
-kept, every derived number can be recomputed. It began as a Python proof of concept and is now a .NET API with a React
-single-page app.
+Autonomics is a self-hosted health and fitness dashboard for one person. It pulls your Garmin Connect data (daily
+wellness, activities, FIT files) and FitIndex smart-scale exports into Postgres, keeps every raw payload untouched,
+and answers one question each morning: **train hard today, or not?** Because the raw data is kept, every derived
+number can be recomputed after a fix or a new rule (`POST /api/reprocess`). It is a .NET 11 API with a React 19
+single-page app, run with Docker Compose or on k3s.
+
+## What it does
+- **Dashboard.** The Readiness Throttle compares HRV, sleep score, training readiness and short sleep with your own
+  baseline and gives one verdict: Green or Red. A strip shows every day of the range signal by signal. The training
+  snapshot shows VO2 max, load focus, the acute:chronic workload ratio (ACWR) and the last 7 days.
+- **Summary.** Weekly cards, charts, a rollup table and a written weekly digest.
+- **Runs.** Runs grouped like for like by your own rules, a trend per group, and a detail drawer per run read from its
+  FIT file.
+- **Strength.** Per-exercise volume and tonnage from the FIT sets.
+- **Wellness.** HRV and recovery, sleep, vitals, load balance, acclimation, activity and energy, VO2 max and ACWR.
+  Day tags such as illness, travel, race and fast are marked on the charts.
+- **Body.** Scale and tape measurements, the weight trend and a goal card: the rate per week, when the trend reaches
+  your target band and the margin above your lean-mass floor.
+- **Hypotheses.** 14 statistical tests on your own weekly history, with Benjamini-Hochberg correction.
+- **Settings.** Heart-rate zones, the throttle baseline and the run classification rules.
+- **Export.** The selected range as one Markdown report, ready for an assistant chat.
+- **Data in.** A scheduled, resumable Garmin sync with a backfill up to five years, and FitIndex CSV upload.
 
 ## Screenshots
-The data in every image is synthetic: invented fixtures, not anyone's real activity.
+The screenshots show the author's own data.
 
-![Summary page: cards, weekly charts and the rollup table][summary]
-
-![Dashboard on a phone, dark theme][phone]
-
-The like-for-like run groups are a tall image: [runs page][runs].
-
-[dashboard]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-desktop-light.png
-[summary]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/summary-desktop-light.png
-[phone]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/dashboard-mobile-dark.png
-[runs]: src/Autonomics/ClientApp/visual/baselines/pages.spec.ts/runs-desktop-light.png
+<table>
+  <tr>
+    <td><img alt="Hypotheses page: 14 tests with r, p, corrected p and a verdict each"
+      src="docs/images/hypotheses.png" width="400"></td>
+    <td><img alt="Runs page: like-for-like groups with a trend verdict per group"
+      src="docs/images/runs.png" width="400"></td>
+  </tr>
+  <tr>
+    <td><img alt="Wellness, HRV and recovery tab: HRV range, resting heart rate, readiness, body battery"
+      src="docs/images/wellness-recovery.png" width="400"></td>
+    <td><img alt="Wellness, VO2 and ACWR tab: VO2 max phases and the acute:chronic workload ratio"
+      src="docs/images/wellness-vo2.png" width="400"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img alt="The dashboard on a phone, dark theme"
+      src="docs/images/dashboard-phone-dark.png" width="250"></td>
+  </tr>
+</table>
 
 ## Scope and limits
 - **One user.** There are no accounts and no multi-tenancy.
@@ -63,18 +91,31 @@ To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) an
 [docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts, production
 TLS source) live in `deploy/site.env`, copied from `deploy/site.example.env`.
 
+## How it is built
+Postgres holds the data and dbmate owns the schema; EF Core maps the existing tables and never migrates. Raw
+payloads are immutable and every projection can be recomputed from them. The C# DTOs in `Autonomics.Models` are the
+wire contract, locked to the SPA's TypeScript types by tests on both sides. The app is served under the `/autonomics`
+path base. Read more in [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md),
+[DATA-MODEL.md](docs/architecture/DATA-MODEL.md), [API.md](docs/architecture/API.md),
+[GARMIN.md](docs/architecture/GARMIN.md) and [ANALYTICS.md](docs/architecture/ANALYTICS.md).
+
+The code was written by AI coding agents: Claude Code, and Oh My Pi running local models. They work one registry
+task at a time: an architect writes a one-page brief, an implementer works from it, and an independent falsifier
+tries to break the implementer's claim before the expensive gate. The gates (`make check`, `make check-task`,
+`make check-batch`) decide. The workflow is in [AGENTS.md](AGENTS.md) and
+[docs/features/README.md](docs/features/README.md); [DECISIONS.md](docs/features/DECISIONS.md) records why each rule
+exists.
+
 ## Development
 `make bootstrap` sets up the toolchain and `make check` is the quick gate (lint, format, build; about a minute).
-`make help` lists every target. The agent workflow and its rules are in [AGENTS.md](AGENTS.md) and
-[docs/features/README.md](docs/features/README.md).
+`make help` lists every target.
 
 | Question | Read |
 | :-- | :-- |
 | What are we building? | [docs/PROJECT.md](docs/PROJECT.md) |
-| In what order? | [docs/ROADMAP.md](docs/ROADMAP.md), then `make status` |
 | How is it built? | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
-| How do agents and I work on it? | [AGENTS.md](AGENTS.md), [docs/features/README.md](docs/features/README.md) |
 | How do I deploy and operate it? | [docs/infra/](docs/infra/) |
+| How do agents work on it? | [AGENTS.md](AGENTS.md) |
 
 ## Licence
 MIT, see [LICENSE](LICENSE). The Garmin FIT SDK is a separate component under Garmin's own terms and is not covered by
