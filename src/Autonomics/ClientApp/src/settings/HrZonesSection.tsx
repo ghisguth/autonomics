@@ -6,7 +6,7 @@ import { hrZonesQuery, invalidateActivityQueries, queryKeys } from "../api/queri
 import type { FieldErrors } from "./form";
 import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView, type DeleteNotice } from "./HrZonesSectionView";
-import { integrityText } from "./integrity";
+import { integrityText, refreshStoredWrite, storedWriteFailedText } from "./integrity";
 
 interface Save {
 	profile: NewHrZoneProfile;
@@ -36,7 +36,7 @@ export function HrZonesSection() {
 			setSaved(true);
 			await refresh();
 		},
-		onError: (error) => {
+		onError: async (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
 				const { fields, others } = splitHrZoneProblem(error);
 				setErrors(fields);
@@ -44,7 +44,10 @@ export function HrZonesSection() {
 			} else if (error instanceof ApiError && error.status === 409) {
 				setErrors({ validFrom: describeError(error) });
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
-				setFormError(integrityText(error));
+				await refreshStoredWrite(queryClient);
+				setValues(emptyHrZoneValues);
+				setEditing(null);
+				setFormError(storedWriteFailedText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
 			}

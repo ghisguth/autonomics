@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activityResources, createQueryClient } from "../api/queries";
+import { activityResources, createQueryClient, queryKeys } from "../api/queries";
 import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
 import { bodyGoal } from "../body/testFixtures";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -73,6 +73,14 @@ function reprocessBodies(): unknown[] {
 		.mocked(fetch)
 		.mock.calls.filter((call) => call[1]?.method === "POST" && String(call[0]).endsWith("/reprocess"))
 		.map((call) => JSON.parse(call[1]?.body as string));
+}
+
+function settingsGets(): number {
+	return vi.mocked(fetch).mock.calls.filter((call) => !call[1]?.method && String(call[0]).endsWith("/settings")).length;
+}
+
+function hrZoneGets(): number {
+	return vi.mocked(fetch).mock.calls.filter((call) => !call[1]?.method && String(call[0]).endsWith("/settings/hr-zones")).length;
 }
 
 function putBody(): unknown {
@@ -541,10 +549,33 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("Profile saved; the reprocess failed: Activity 90000000010 cannot be used.");
+			expect(await screen.findByRole("alert")).toHaveTextContent("Saved. Reprocessing failed: Profile saved; the reprocess failed. Use Apply to activities below to retry.");
 			expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 			expect(screen.getAllByRole("row")).toHaveLength(3);
 			expect(hrZonePuts()).toHaveLength(1);
+		});
+
+		it("refreshes the stored state, resets the draft and points to Apply after a stored-write 500", async () => {
+			serve((input, init) =>
+				init?.method === "PUT" && String(input).includes("/hr-zones/")
+					? new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Profile saved; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), { status: 500 })
+					: undefined,
+			);
+			const { client, user } = await open();
+			client.setQueryData(["body", "goal", "2026-11-12"], bodyGoal);
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Saved. Reprocessing failed: Profile saved; the reprocess failed. Use Apply to activities below to retry.");
+			await waitFor(() => expect(settingsGets()).toBeGreaterThanOrEqual(2));
+			await waitFor(() => expect(hrZoneGets()).toBeGreaterThanOrEqual(2));
+			expect(client.getQueryState(queryKeys.throttle())?.isInvalidated).toBe(true);
+			expect(client.getQueryState(["body", "goal", "2026-11-12"])?.isInvalidated).toBe(true);
+			expect(screen.getByRole("button", { name: "Add profile" })).toBeInTheDocument();
+			expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+			expect(screen.queryByRole("heading", { name: "Edit the profile valid from 2026-01-01" })).not.toBeInTheDocument();
 		});
 
 		it("reads the reprocess-integrity message as one sentence", async () => {
@@ -560,7 +591,7 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
 			const alert = await screen.findByRole("alert");
-			expect(alert.textContent).toBe("Profile saved; the reprocess failed: Activity 90000000010 cannot be used.");
+			expect(alert.textContent).toBe("Saved. Reprocessing failed: Profile saved; the reprocess failed. Use Apply to activities below to retry.");
 		});
 
 		it("shows a 404 on replace as a form alert", async () => {
@@ -834,7 +865,28 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("Settings saved; the reprocess failed: Activity 90000000010 cannot be used.");
+			expect(await screen.findByRole("alert")).toHaveTextContent("Saved. Reprocessing failed: Settings saved; the reprocess failed. Use Apply to activities below to retry.");
+		});
+
+		it("refreshes the stored state, resets the draft and points to Apply after a stored rules-save 500", async () => {
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT"
+					? new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Settings saved; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), { status: 500 })
+					: new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [] : twoRules)),
+			);
+			const { client, user } = await open();
+			client.setQueryData(["body", "goal", "2026-11-12"], bodyGoal);
+
+			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Saved. Reprocessing failed: Settings saved; the reprocess failed. Use Apply to activities below to retry.");
+			await waitFor(() => expect(settingsGets()).toBeGreaterThanOrEqual(2));
+			await waitFor(() => expect(hrZoneGets()).toBeGreaterThanOrEqual(2));
+			expect(client.getQueryState(queryKeys.throttle())?.isInvalidated).toBe(true);
+			expect(client.getQueryState(["body", "goal", "2026-11-12"])?.isInvalidated).toBe(true);
+			expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+			expect(screen.getByRole("heading", { level: 3, name: "Rule 1 · Easy run · baseRecovery" })).toBeInTheDocument();
 		});
 
 		it("Discard restores the rules and clears the field errors and the form error", async () => {

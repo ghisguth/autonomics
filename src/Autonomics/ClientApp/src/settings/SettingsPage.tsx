@@ -6,7 +6,7 @@ import { invalidateActivityQueries, queryKeys, settingsQuery } from "../api/quer
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
-import { integrityText } from "./integrity";
+import { refreshStoredWrite, storedWriteFailedText } from "./integrity";
 import { ReprocessSection } from "./ReprocessSection";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { ServiceInfo } from "../shell/ServiceInfo";
@@ -45,13 +45,16 @@ export function SettingsPage() {
 				await invalidateActivityQueries(queryClient);
 			}
 		},
-		onError: (error) => {
+		onError: async (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
 				const { fields, others } = splitProblem(error, rules.length);
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
-				setFormError(integrityText(error));
+				await refreshStoredWrite(queryClient);
+				setDraft(null);
+				setRulesDraft(null);
+				setFormError(storedWriteFailedText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
 			}
@@ -123,6 +126,11 @@ export function SettingsPage() {
 		<section className="flex flex-col gap-6">
 			{heading}
 			<SettingsFormView key={discards} values={values} rules={rules} errors={errors} saved={saved} rulesChanged={rulesChanged} onChange={change} onRulesChange={changeRules} onSubmit={submit} />
+			{formError !== null && pristine && (
+				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
+					{formError}
+				</p>
+			)}
 			<HrZonesSection />
 			<ReprocessSection />
 			<ServiceInfo />

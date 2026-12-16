@@ -1,26 +1,23 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, reprocessActivities, type ReprocessRange } from "../api/client";
+import { ApiError, reprocessActivities } from "../api/client";
 import { invalidateActivityQueries } from "../api/queries";
 
 export interface ReprocessOutcome {
 	activityRows: number;
-	range: ReprocessRange;
 }
 
-const allDates: ReprocessRange = { from: null, to: null };
-
-/** Reprocesses the activity projections (every date, or one range), refreshes the activity queries and keeps the outcome. */
+/** Reprocesses the activity projections over every date, refreshes the activity queries and keeps the outcome. */
 export function useReprocessActivities() {
 	const queryClient = useQueryClient();
 	const [outcome, setOutcome] = useState<ReprocessOutcome | null>(null);
 	const [failure, setFailure] = useState<string | null>(null);
 
 	const mutation = useMutation({
-		mutationFn: (range: ReprocessRange) => reprocessActivities(range),
-		onSuccess: async (response, range) => {
+		mutationFn: () => reprocessActivities(),
+		onSuccess: async (response) => {
 			setFailure(null);
-			setOutcome({ activityRows: response.activityRows ?? 0, range });
+			setOutcome({ activityRows: response.activityRows ?? 0 });
 			await invalidateActivityQueries(queryClient);
 		},
 		onError: (error) => {
@@ -38,15 +35,9 @@ export function useReprocessActivities() {
 		outcome,
 		failure,
 		clear,
-		run: (range: ReprocessRange = allDates) => {
+		run: () => {
 			clear();
-			mutation.mutate(range);
-		},
-		/** Runs the last range again, keeping the failure on screen until it succeeds. */
-		retry: () => {
-			if (mutation.variables !== undefined) {
-				mutation.mutate(mutation.variables);
-			}
+			mutation.mutate();
 		},
 	};
 }
