@@ -66,6 +66,21 @@ describe("AppShell", () => {
 		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
 	});
 
+	// Class only, like the test above: the row structure is the proof, no font metrics or layout measurement.
+	it("renders the range controls in their own row below the nav so the nav keeps the full width", () => {
+		renderWithProviders(<AppShell />, "/");
+
+		const nav = screen.getByRole("navigation", { name: "Views" });
+		const group = screen.getByRole("group", { name: "Range" });
+		const navRow = nav.parentElement?.parentElement;
+		expect(navRow).toHaveClass("mx-auto", "max-w-6xl", "px-4");
+		expect(navRow).not.toContainElement(group);
+		const pickerRow = group.parentElement;
+		expect(pickerRow).not.toBe(navRow);
+		expect(pickerRow).toHaveClass("hidden", "sm:flex", "max-w-6xl");
+		expect(pickerRow?.previousElementSibling).toBe(navRow);
+	});
+
 	it("draws the focus ring on keyboard focus only, for the nav links and the header buttons", () => {
 		renderWithProviders(<AppShell />, "/runs");
 

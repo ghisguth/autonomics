@@ -52,8 +52,12 @@ export function AppShell() {
 						</nav>
 						{moreRight && <div aria-hidden="true" data-testid="nav-more" className="from-surface pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l to-transparent sm:hidden" />}
 					</div>
-					{showRange && <RangePicker />}
 				</div>
+				{showRange && (
+					<div className="mx-auto hidden max-w-6xl items-center px-4 sm:flex">
+						<RangePicker />
+					</div>
+				)}
 			</header>
 			{showRange && (
 				<div className="mx-auto w-full max-w-6xl px-4 sm:hidden">
