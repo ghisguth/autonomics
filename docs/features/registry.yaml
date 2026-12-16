@@ -7480,12 +7480,12 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M4.63]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three runs classified as long Z2
     had 46, 21 and 32 minutes in Z4. Classification is by name only (RunClassificationSettings.cs:15-19 NamePattern),
     and Z4 time already exists per run (RunFacts.Z4S, RunComparisons.cs:97). The flag is a compliance marker, not a reclassification:
     the run keeps its type. Threshold (5 min) is a setting. Decide in the brief whether a flagged run counts in its group''s
-    deltas.'
+    deltas. [2026-12-16 depends] added M4.63; removed -'
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
