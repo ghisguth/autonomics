@@ -33,7 +33,7 @@ export function RunsPage() {
 					</p>
 					<RunStrip groups={comparisons.data.groups} />
 					{comparisons.data.groups.map((group) => (
-						<RunGroupView key={group.workoutType} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId))} />
+						<RunGroupView key={group.workoutType} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
 					))}
 				</>
 			)}

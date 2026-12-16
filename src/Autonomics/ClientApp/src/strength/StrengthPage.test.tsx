@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useLocation } from "react-router";
 import type { ActivityDetailDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { StrengthPage } from "./StrengthPage";
@@ -52,6 +53,12 @@ const activityDetail: ActivityDetailDto = {
 	strengthExercises: null,
 };
 
+/** The current location state as text, so a test can see the flag the page sets when it opens the drawer. */
+function StateProbe() {
+	const location = useLocation();
+	return <p>state:{JSON.stringify(location.state ?? null)}</p>;
+}
+
 describe("StrengthPage", () => {
 	beforeEach(() => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => (String(input) === requested ? new Response(JSON.stringify(strength)) : new Response("", { status: 404 })));
@@ -87,6 +94,22 @@ describe("StrengthPage", () => {
 
 		expect(await screen.findByRole("dialog", { name: "Strength · Mon, Oct 5" })).toBeInTheDocument();
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain(detailRequested);
+	});
+
+	it("opens the drawer with a location.state flag that says it was opened in the app", async () => {
+		renderWithProviders(
+			<>
+				<StrengthPage />
+				<StateProbe />
+			</>,
+			url,
+		);
+		await screen.findByRole("group", { name: "Sets per week" });
+
+		const user = userEvent.setup();
+		await user.click(screen.getAllByRole("button", { name: "Details for Oct 5" })[0]);
+
+		expect(screen.getByText('state:{"activityOpened":true}')).toBeInTheDocument();
 	});
 
 	it("says so when the range has no session", async () => {

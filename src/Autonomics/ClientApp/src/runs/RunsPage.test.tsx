@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useLocation } from "react-router";
 import type { ActivityDetailDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { RunsPage } from "./RunsPage";
@@ -51,6 +52,12 @@ const activityDetail: ActivityDetailDto = {
 	zones: [],
 	strengthExercises: null,
 };
+
+/** The current location state as text, so a test can see the flag the page sets when it opens the drawer. */
+function StateProbe() {
+	const location = useLocation();
+	return <p>state:{JSON.stringify(location.state ?? null)}</p>;
+}
 
 describe("RunsPage", () => {
 	beforeEach(() => {
@@ -120,6 +127,22 @@ describe("RunsPage", () => {
 
 		expect(await screen.findByRole("dialog", { name: "Run · Sat, Sep 5" })).toBeInTheDocument();
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain(detailRequested);
+	});
+
+	it("opens the drawer with a location.state flag that says it was opened in the app", async () => {
+		renderWithProviders(
+			<>
+				<RunsPage />
+				<StateProbe />
+			</>,
+			url,
+		);
+		await screen.findByText("5 runs in 2 workout types");
+
+		const user = userEvent.setup();
+		await user.click(screen.getByRole("button", { name: "Details for Sep 5" }));
+
+		expect(screen.getByText('state:{"activityOpened":true}')).toBeInTheDocument();
 	});
 
 	it("shows no strip in the error and empty states", async () => {

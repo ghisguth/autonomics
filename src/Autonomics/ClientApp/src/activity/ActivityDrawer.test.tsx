@@ -70,8 +70,17 @@ function BackButton() {
 	);
 }
 
-/** Renders under the app's providers with a router whose history is `entries` (the last one is the current one). */
-function renderAt(entries: string[], ui: ReactElement) {
+function ForwardButton() {
+	const navigate = useNavigate();
+	return (
+		<button type="button" onClick={() => navigate(1)}>
+			Forward
+		</button>
+	);
+}
+
+/** Renders under the app's providers with a router whose history is `entries` (the last one is the current one); an entry may carry `state`, as `setParams` does. */
+function renderAt(entries: (string | { pathname: string; search?: string; state?: unknown })[], ui: ReactElement) {
 	return render(
 		<QueryClientProvider client={createQueryClient(false)}>
 			<TimeZoneContext.Provider value={TEST_TIME_ZONE}>
@@ -113,6 +122,25 @@ describe("ActivityDrawer", () => {
 		expect(screen.getByText(/^search:/)).not.toHaveTextContent("activity");
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("closes an in-app-opened drawer by popping its entry, so Forward reopens it", async () => {
+		renderAt(
+			["/runs", { pathname: "/runs", search: "?activity=7", state: { activityOpened: true } }],
+			<>
+				<ActivityDrawer />
+				<UrlProbe />
+				<ForwardButton />
+			</>,
+		);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole("button", { name: "Close dialog" }));
+
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		expect(screen.getByText(/^search:/)).not.toHaveTextContent("activity");
+		await user.click(screen.getByRole("button", { name: "Forward" }));
+		expect(await screen.findByRole("dialog", { name: "Run · Thu, Oct 1" })).toBeInTheDocument();
 	});
 
 	it("stays closed and unfetched at /runs without the parameter", () => {

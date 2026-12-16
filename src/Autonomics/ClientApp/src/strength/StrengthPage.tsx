@@ -27,7 +27,7 @@ export function StrengthPage() {
 				<>
 					<StrengthOverviewView data={strength.data} />
 					{strength.data.routines.map((routine, index) => (
-						<StrengthRoutineView key={routine.routine} routine={routine} index={index} onOpenActivity={(activityId) => setParams(withActivity(params, activityId))} />
+						<StrengthRoutineView key={routine.routine} routine={routine} index={index} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
 					))}
 				</>
 			)}

@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
 import { activityDetailQuery } from "../api/queries";
 import type { ActivityKind } from "../api/types";
@@ -29,9 +29,11 @@ export function withoutActivity(params: URLSearchParams): URLSearchParams {
 	return next;
 }
 
-/** The activity detail drawer: a bottom sheet below `sm`, a right panel from `sm`, open by `activity=<id>`; closing replaces the history entry, so one back does not reopen it. */
+/** The activity detail drawer: a bottom sheet below `sm`, a right panel from `sm`, open by `activity=<id>`; closing pops the history entry when the drawer was opened in the app (the pages set `location.state` `{ activityOpened: true }`), so Back lands on the entry before the open, and replaces otherwise, so a deep link does not strand Back. */
 export function ActivityDrawer() {
 	const [params, setParams] = useSearchParams();
+	const location = useLocation();
+	const navigate = useNavigate();
 	const id = params.get(ACTIVITY_PARAM);
 	const activityId = id !== null && /^\d+$/.test(id) ? Number(id) : null;
 	const detail = useQuery(activityDetailQuery(activityId));
@@ -42,7 +44,11 @@ export function ActivityDrawer() {
 			open={activityId !== null}
 			onOpenChange={(open) => {
 				if (!open) {
-					setParams(withoutActivity(params), { replace: true });
+					if ((location.state as { activityOpened?: boolean } | null)?.activityOpened === true) {
+						navigate(-1);
+					} else {
+						setParams(withoutActivity(params), { replace: true });
+					}
 				}
 			}}
 		>
