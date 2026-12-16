@@ -182,7 +182,7 @@ batches:
   status: open
   base: ee2201a88bc09aa4d4c1625d6593d9f5da106cb5
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
-    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54]
+    M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -6145,3 +6145,21 @@ tasks:
   notes: 'B013 hit the same trap five times: M4.2 FitRawSet.cs, M4.42 dayTags.ts, M4.44 App.test.tsx, M4.47 StatusBar.test.tsx,
     M6.26 a red recipe that cannot compile; amend the brief skill for arg-process.'
   fixes: none
+- id: M6.51
+  milestone: M6
+  title: 'Activity drawer: Back after close works, entry buttons meet 44 px with a visible affordance and names that match
+    their labels'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ActivityDrawer.tsx:45
+    closes with replace after a push, so the first Back does nothing visible: close with navigate(-1) when the drawer
+    was opened in the app (location.state flag), replace only for deep links. RunGroupView.tsx:149 and StrengthRoutineView.tsx:56,183
+    entry buttons are text-sized (frontend-ux: 44 px) with a hover-only underline; StrengthRoutineView.tsx:183 aria-label
+    ''Details for Oct 1'' does not contain the visible ''10-01 #2'' (WCAG 2.5.3) and two sessions on one day get one name;
+    it also renames the column th. Do: visible affordance, 44 px target, name = sr-only ''Details for'' + visible label
+    incl. #n. Baselines change. [2026-12-15 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL
+    code is perfect, next we will work on open source'''
+  fixes: M4.47
+  batch: B013
