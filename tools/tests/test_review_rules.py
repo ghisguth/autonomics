@@ -36,7 +36,7 @@ def rules(text, started=STARTED):
 
 
 class RoundRulesTest(unittest.TestCase):
-    def test_a_clean_round_passes(self):
+    def test_a_clean_round_passes(self):  # passes-at-base: a clean round passed before the rules too
         self.assertEqual(rules(CLEAN_ROUND), [])
 
     def test_m6_54_the_green_in_flight_test_written_as_an_observation(self):
@@ -71,12 +71,12 @@ class RoundRulesTest(unittest.TestCase):
         text = CLEAN_ROUND.replace("— met: E1 red, restored green.", "— pending: I will look later.")
         self.assertIn("`pending:` is only for", rules(text)[0])
 
-    def test_a_no_go_round_may_leave_done_when_unmet(self):
+    def test_a_no_go_round_may_leave_done_when_unmet(self):  # passes-at-base: a NO-GO round is untouched
         text = CLEAN_ROUND.replace("**TASK:** GO", "**TASK:** NO-GO").replace(
             "— met: E1 red, restored green.", "— NOT met: the stop branch is unpinned.")
         self.assertEqual(rules(text), ["round 1: TASK is NO-GO"])
 
-    def test_tasks_started_before_the_rule_keep_the_old_checks(self):
+    def test_tasks_started_before_the_rule_keep_the_old_checks(self):  # passes-at-base: old tasks keep the old rules
         text = CLEAN_ROUND + "1. E1 left it green.\n"
         self.assertEqual(rules(text, started="2026-12-16T09:23-08:00"), [])
 
