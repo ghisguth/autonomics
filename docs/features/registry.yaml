@@ -6183,7 +6183,7 @@ tasks:
     shared Sheet and dateButton'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ActivityDrawerView.tsx:52-53
     shows ''108.0 bpm'' (formatDecimal) where tables show whole bpm; :37,44 swim and other take the strength branch (Sets/Reps/Tonnage
@@ -6197,6 +6197,10 @@ tasks:
   startedAt: 2026-12-15T20:33-08:00
   brief: docs/features/briefs/M6.52.md
   rejections: {tests: 1}
+  doneAt: 2026-12-15T21:06-08:00
+  report: docs/features/reports/M6.52.md
+  commits: [aff0ea5e, e7311ade, b41e90e7]
+  falsifierGoSha: b41e90e7
 - id: M6.53
   milestone: M6
   title: 'Activity detail: load strength_sets so the detail''s activity equals the list entry; one shared ActivityFacts
