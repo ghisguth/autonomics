@@ -6837,3 +6837,13 @@ tasks:
   notes: 'Architect 2026-12-15. The user''s word: keep the history in the public repository, do not squash it to one commit;
     the author identity stays. Plan: docs/infra/PUBLIC-EXPORT.md (c69ae46). Brief: docs/features/briefs/M5.35.md (detailed,
     written by the architect).'
+- id: M6.91
+  milestone: M6
+  title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
+  tier: T0
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'B013 M6.51 run: the first make check-task at bd193105 failed tests-cs (exit 2, EF Database.Connection and Hosting
+    noise) while make test on main passed (2103); the re-run gate is GREEN with no code change. Row exists so the report''s
+    Gate reruns line has a registry id; no work intended.'
