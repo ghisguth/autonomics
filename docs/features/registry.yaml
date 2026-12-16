@@ -6810,3 +6810,18 @@ tasks:
     person; issues welcome, pull requests by agreement in an issue first; how to run make bootstrap / make check; the
     agent workflow in AGENTS.md; never commit personal data (the rule in AGENTS.md). Plain text, no badges. README links
     both.'
+- id: M5.34
+  milestone: M5
+  title: 'Open source: a CI workflow that builds and runs the unit, component, Python and SPA tests on push and pull request,
+    and publishes nothing'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-15 (open-source prep). .github/workflows/ci.yml on GitHub Actions: checkout, setup .NET from
+    global.json, Node from the ClientApp''s engines, Python from requirements-dev.txt; make bootstrap, make build, make
+    test, make test-py, make test-client (component tests need Postgres: use the mechanism the tests already use, a service
+    container or Testcontainers, and say which). Never build or push a container image or upload a binary or publish folder
+    (the FIT SDK licence forbids redistribution, THIRD-PARTY-NOTICES.md); no secrets; read-only token permissions. The
+    workflow file is not run here (no GitHub remote): prove it with actionlint if available and by running the same make
+    targets locally, and name the first real run as the owner''s check after the first push.'
