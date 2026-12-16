@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
 import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
+import { bodyGoal } from "../body/testFixtures";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { greenDay, throttleSettings } from "../throttle/testFixtures";
 import { SettingsPage } from "./SettingsPage";
@@ -165,6 +166,18 @@ describe("SettingsPage", () => {
 		expect(client.getQueryState(["throttle", "history", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 		expect(client.getQueryData<SettingsDto>(["settings"])?.throttle.baselineDays).toBe(90);
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+	});
+
+	it("invalidates the body-goal query after a save that changed the targets", async () => {
+		const { client, user } = await open();
+		client.setQueryData(["body", "goal", "2026-11-12"], bodyGoal);
+
+		await user.clear(screen.getByLabelText("Lean mass floor (kg)"));
+		await user.type(screen.getByLabelText("Lean mass floor (kg)"), "56.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect(client.getQueryState(["body", "goal", "2026-11-12"])?.isInvalidated).toBe(true);
 	});
 
 	it("shows a loaded baselineGapDays of 0 and saves the edited value", async () => {

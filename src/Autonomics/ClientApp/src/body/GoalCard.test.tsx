@@ -16,19 +16,19 @@ describe("GoalCard", () => {
 		expect(screen.getByText(label)).toHaveClass("rounded-full", textClass);
 	});
 
-	it("carries the band clause, the rate and the ETA on the weight line", () => {
+	it("carries the band clause, the rate and the ETA on the weight line, separated by ' · ' and the rate labelled as a trend", () => {
 		render(<GoalCard goal={bodyGoal} />);
 
 		expect(screen.getByText("81.9 kg")).toBeInTheDocument();
-		expect(screen.getByText("6.9 kg above the band")).toBeInTheDocument();
-		expect(screen.getByText("-0.5 kg/week")).toBeInTheDocument();
-		expect(screen.getByText("reaching the band by Mar 7, 2027")).toBeInTheDocument();
+		expect(screen.getByText("· 6.9 kg above the band")).toBeInTheDocument();
+		expect(screen.getByText("· trend -0.5 kg/week")).toBeInTheDocument();
+		expect(screen.getByText("· reaching the band by Mar 7, 2027")).toBeInTheDocument();
 	});
 
 	it("says inside the band in it and draws no band clause when the position is unknown", () => {
 		const { rerender } = render(<GoalCard goal={{ ...bodyGoal, bandPosition: "inBand", bandDistanceKg: 0, bandEta: null }} />);
 
-		expect(screen.getByText("inside the band")).toBeInTheDocument();
+		expect(screen.getByText("· inside the band")).toBeInTheDocument();
 		expect(screen.queryByText(/above the band|below the band/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
 
@@ -36,6 +36,12 @@ describe("GoalCard", () => {
 
 		expect(screen.queryByText(/inside the band|above the band|below the band/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
+	});
+
+	it("says No floor saved when the status is unknown and no floor is saved", () => {
+		render(<GoalCard goal={{ ...bodyGoal, leanStatus: "unknown", targets: { ...bodyGoal.targets, leanMassFloorKg: null } }} />);
+
+		expect(screen.getByText("No floor saved")).toHaveClass("rounded-full", "text-muted");
 	});
 
 	it("shows the fat-free mass against the floor", () => {

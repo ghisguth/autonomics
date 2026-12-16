@@ -39,6 +39,7 @@ export function SettingsPage() {
 			setSaved(true);
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
+			await queryClient.invalidateQueries({ queryKey: ["body", "goal"] });
 			if (changed) {
 				await Promise.all(activityResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
 			}
