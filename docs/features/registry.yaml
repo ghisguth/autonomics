@@ -6397,7 +6397,7 @@ tasks:
   title: 'Garmin login: an exchange whose only blocks were outage pages is an Outage; refusal tests pin 400/401/403 JSON'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DiTokenClient.cs:61-74:
     HTML 503s on early client ids then a JSON 400 on the last gives blocked=true, blockStep null, outcome Blocked (lockout,
@@ -6410,6 +6410,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T01:02-08:00
   brief: docs/features/briefs/M6.62.md
+  doneAt: 2026-12-16T01:33-08:00
+  report: docs/features/reports/M6.62.md
+  commits: [39dbca2f, 9ec661d2]
+  falsifierGoSha: 9ec661d2
 - id: M6.63
   milestone: M6
   title: 'Sync: a refresh stop during a run is listed in failed_steps, as at open; one yyyy-MM-dd helper'
