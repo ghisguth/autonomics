@@ -163,8 +163,10 @@ the rest on steady state.
   Long run (named) needs the words "long run" (`\blong[ -]?run\b`: "Long Run", "long-run"), so an auto-name such as
   "Long Beach Running" is not a long run by name.
 - **Rule changes**: the classification is part of the projection (`ActivityProjector.Version` 2). A saved rule change
-  takes effect at the next activities reprocess (`POST /api/reprocess`), like an HR zone profile change; saving the
-  settings does not reproject.
+  reprojects the activities during the save (`SettingsController.PutAsync` runs the activities reprocess when the
+  stored rules changed), like an HR zone profile write, which reprojects the dates the written profile covers;
+  `POST /api/reprocess` stays the manual path. When the reprocess after a stored write fails, the write stays stored
+  and the save answers `500` (reprocess-integrity); the client refreshes and points to Apply to activities.
 
 ## 5. Like-for-like run comparisons
 Per workout type (`workout_type` of a run, M1.7), a table over the range (date, distance, average pace, fastest 1 km,
