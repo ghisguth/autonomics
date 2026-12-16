@@ -7135,7 +7135,7 @@ tasks:
   title: 'Throttle strip: the in-flight tag-save test asserts before the PUT settles, so it passes with the bug back'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: ThrottleStrip.test.tsx (about :270) ''shows a tag-save error only under the day
     its PUT was made for'' checks ''no error under Fri'' right after findByRole, before the rejected PUT updates the UI;
@@ -7147,6 +7147,8 @@ tasks:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.54
   batch: B013
+  startedAt: 2026-12-16T14:40-08:00
+  brief: docs/features/briefs/M6.93.md
 - id: M6.94
   milestone: M6
   title: 'Throttle strip selection: the ring hides the selected day''s data on phones; touch users get a real path; the
