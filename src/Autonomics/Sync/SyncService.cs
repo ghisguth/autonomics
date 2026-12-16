@@ -150,7 +150,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		{
 			var first = state.Failures[0];
 			var error = string.Create(CultureInfo.InvariantCulture, $"{failures} failures; first: {first.Kind} at {first.Step}");
-			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, backfill ? null : ResumeFrom(state, window, lastSuccess), FailedStepsJson: failedSteps);
+			return new SyncRunFinish(SyncRunStatus.Partial, null, state.DailyStored, state.Added, failures, counts, error, backfill ? BackfillResumeFrom(state, window) : ResumeFrom(state, window, lastSuccess), FailedStepsJson: failedSteps);
 		}
 
 		return new SyncRunFinish(SyncRunStatus.Succeeded, null, state.DailyStored, state.Added, 0, counts, null, FailedStepsJson: failedSteps);
@@ -167,6 +167,22 @@ internal sealed class SyncService : ISyncService, IDisposable
 		{
 			var retried = lastSuccess is { ResumeFrom: { } resumedFrom } && day >= resumedFrom && lastLeftOut is { } lastOut && day <= lastOut;
 			if (!state.CoveredDays.Contains(day) || (state.RetryDays.Contains(day) && day <= leftOut && !retried))
+			{
+				return day;
+			}
+		}
+
+		return null;
+	}
+
+	// The oldest day of a partial backfill chunk the job fetches again (docs/architecture/GARMIN.md section 4, Backfill): one where an endpoint the
+	// projections read failed with a 5xx or a transport error. No 7-day bound and no last-success guard: no later window re-covers a backfill day, and
+	// the job retries a chunk at most once, so a day that fails again is given up.
+	private static DateOnly? BackfillResumeFrom(SyncRunState state, SyncWindow window)
+	{
+		for (var day = window.From; day <= window.To; day = day.AddDays(1))
+		{
+			if (state.RetryDays.Contains(day))
 			{
 				return day;
 			}
@@ -200,7 +216,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			var handedOver = false;
 			try
 			{
-				var prelude = await PrepareAsync(trigger, backfillFrom, cancellationToken).ConfigureAwait(false);
+				var prelude = await PrepareAsync(trigger, backfillFrom, null, cancellationToken).ConfigureAwait(false);
 				if (prelude.Refused is { } reason)
 				{
 					return new SyncBackfillRefused(reason);
@@ -245,13 +261,12 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, DateOnly? backfillFrom, CancellationToken cancellationToken)
+	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, DateOnly? backfillFrom, SyncWindow? chunk, CancellationToken cancellationToken)
 	{
 		// A row still "running" while this process holds the gate belongs to a process that is gone.
 		await _runs.AbandonRunningAsync(cancellationToken).ConfigureAwait(false);
 		var today = _calendar.Today(_time);
-		SyncWindow? chunk = null;
-		if (backfillFrom is { } from)
+		if (chunk is null && backfillFrom is { } from)
 		{
 			var plan = await PlanChunkAsync(today, from, cancellationToken).ConfigureAwait(false);
 			if (plan.Refused is { } reason)
@@ -339,6 +354,9 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private async Task<(SyncRunDto Finished, bool GateHeld)> RunBackfillJobAsync(SyncRunDto running, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
 		var gateHeld = true;
+
+		// Whether the chunk that just finished was the retry chunk: a retry is never retried again, the day is given up.
+		var retried = false;
 		SignalChunkStarted();
 		var finished = await RunAsync(running, SyncTrigger.Backfill, window, lastSuccess, stopping).ConfigureAwait(false);
 
@@ -346,11 +364,21 @@ internal sealed class SyncService : ISyncService, IDisposable
 		await MarkChainAsync(finished).ConfigureAwait(false);
 		while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
 		{
-			// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
-			var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
-			if (plan.Refused is not null)
+			// A chunk that ended partial with a resume day is fetched once more as the retry window [resume day, the chunk's To], before the job
+			// walks on; a retry chunk that fails again is given up, and the walk-on plans the next chunk as today. The once-only bound is
+			// structural: the job retries each chunk at most once.
+			SyncWindow? retry = !retried && finished.ResumeFrom is { } resume && finished.WindowTo is { } chunkTo ? new SyncWindow(resume, chunkTo, Full: true) : null;
+			var next = retry;
+			if (next is null)
 			{
-				break;
+				// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
+				var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
+				if (plan.Refused is not null)
+				{
+					break;
+				}
+
+				next = plan.Chunk;
 			}
 
 			// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
@@ -366,7 +394,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			gateHeld = true;
 
 			// After the pause the chunk is prepared like any first one, so a cool-down stop or an expired session recorded during the pause skips it with no request sent.
-			var prelude = await PrepareAsync(SyncTrigger.Backfill, from, stopping).ConfigureAwait(false);
+			var prelude = await PrepareAsync(SyncTrigger.Backfill, from, next, stopping).ConfigureAwait(false);
 			if (prelude.Refused is not null)
 			{
 				break;
@@ -382,6 +410,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			SignalChunkStarted();
 			finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping).ConfigureAwait(false);
 			await MarkChainAsync(finished).ConfigureAwait(false);
+			retried = retry is not null;
 		}
 
 		return (finished, gateHeld);

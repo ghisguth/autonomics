@@ -497,6 +497,57 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		harness.Garmin.Session.Requests.Count.ShouldBe(requestsAfterChunk1);
 	}
 
+	[Fact]
+	public async Task FetchARetryDayOnceBeforeWalkingOnAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-01 in the chunk's first fetch; the retry chunk heals it and the job walks on.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var retryDay = new DateOnly(2026, 12, 1);
+		var healed = false;
+		harness.Garmin.Session.Daily = (key, day) =>
+		{
+			if (key == "hrv" && day == retryDay && !healed)
+			{
+				healed = true;
+				return new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null);
+			}
+
+			return null;
+		};
+
+		// Act
+		var run = await RunBackfillAsync(harness, new DateOnly(2026, 11, 1));
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(3);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", retryDay]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "succeeded", DBNull.Value]);
+		windows[2].ShouldBe([new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5), "succeeded", DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task GiveUpARetryDayThatFailsAgainAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-01 in the chunk and in its retry; the day is given up and the job walks on.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 1) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+
+		// Act
+		var run = await RunBackfillAsync(harness, new DateOnly(2026, 11, 1));
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(3);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[2].ShouldBe([new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5), "succeeded", DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(2);
+	}
+
 	// Waits for the job's stage signals with a cap: a stage that never arrives fails the test instead of hanging it.
 	private static Task WaitForStageAsync(SyncService service, int chunkStarts, int pauses) =>
 		service
