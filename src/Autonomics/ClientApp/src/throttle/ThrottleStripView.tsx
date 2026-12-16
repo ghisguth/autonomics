@@ -157,11 +157,11 @@ export function ThrottleStripView({
 								<div className="flex min-w-0 flex-1 gap-px">
 									{days.map((day) => {
 										const dayTags = tagsByDate.get(day.date) ?? [];
-										const monday = isMonday(day.date) ? ` ${mondayDivider}` : "";
+										// No Monday divider here: this row shows tag presence, and a tick in the gap before a Monday reads as a marker on a phone.
 										return dayTags.length === 0 ? (
-											<span key={day.date} className={`h-3 min-w-1 flex-1${monday}`} />
+											<span key={day.date} className="h-3 min-w-1 flex-1" />
 										) : (
-											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className={`h-3 min-w-1 flex-1 bg-muted${monday}`} />
+											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className="bg-muted h-3 min-w-1 flex-1" />
 										);
 									})}
 								</div>

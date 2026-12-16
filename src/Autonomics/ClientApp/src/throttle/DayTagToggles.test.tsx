@@ -37,12 +37,20 @@ describe("DayTagToggles", () => {
 		expect(onToggle).toHaveBeenCalledWith("travel");
 	});
 
-	it("disables every chip and shows the error", () => {
-		render(<DayTagToggles date="2026-10-15" tags={[]} disabled error="Tag not saved: X" onToggle={vi.fn()} />);
+	it("marks every chip aria-disabled, keeps it focusable, and shows the error", async () => {
+		const onToggle = vi.fn();
+		const user = userEvent.setup();
+		render(<DayTagToggles date="2026-10-15" tags={[]} disabled error="Tag not saved: X" onToggle={onToggle} />);
 
 		for (const button of chips(screen.getByRole("group", { name: "Tags for Thu, Oct 15" }))) {
-			expect(button).toBeDisabled();
+			expect(button).toHaveAttribute("aria-disabled", "true");
+			expect(button).not.toBeDisabled();
+			expect(button).toHaveClass("opacity-60");
 		}
+
+		// The click guard enforces "pending": no tag is handed over while disabled.
+		await user.click(screen.getByRole("button", { name: "Travel" }));
+		expect(onToggle).not.toHaveBeenCalled();
 
 		expect(screen.getByRole("alert")).toHaveTextContent("Tag not saved: X");
 	});

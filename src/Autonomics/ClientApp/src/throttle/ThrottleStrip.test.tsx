@@ -40,20 +40,32 @@ function renderWithNavigate(url: string) {
 	);
 }
 
+/** The 503 the failure cases answer with. */
+const unavailable = () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
+/** The tags GET that answers one stored travel day. */
+const travelTags = () => new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
+
+/** The strip's fetch mock: settings and history answer fixed; `dayTags` answers the tags GET, `put` the tags PUT. Both are factories, so a deferred save stays controllable and every read gets a fresh body. */
+function mockStrip({ dayTags = () => new Response("[]"), put = () => new Response(JSON.stringify({ date: "2026-10-15", tags: [] })) }: { dayTags?: () => Response; put?: () => Response | Promise<Response> } = {}) {
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+		const url = String(input);
+		if (url.includes("/api/settings")) {
+			return new Response(JSON.stringify({ throttle: throttleSettings }));
+		}
+		if (init?.method === "PUT") {
+			return put();
+		}
+		if (url.includes("/api/day-tags")) {
+			return dayTags();
+		}
+		return new Response(JSON.stringify([greenDay, redDay]));
+	});
+}
+
 describe("ThrottleStrip", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-12-09T20:00:00Z"));
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
 	});
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -61,6 +73,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("asks for the selected range", async () => {
+		mockStrip();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
 		expect(await screen.findByText("2 days: 1 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
@@ -68,6 +81,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("follows a custom range", async () => {
+		mockStrip();
 		renderWithProviders(<ThrottleStrip />, "/?from=2026-10-01&to=2026-10-20");
 
 		expect(await screen.findByText("2 days: 1 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
@@ -75,6 +89,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("previews the tapped day and goes back to today", async () => {
+		mockStrip();
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -93,7 +108,8 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("drops the preview when the selection leaves the loaded range", async () => {
-		// The range-aware mock: only the fixture days inside the requested `from`/`to` come back.
+		mockStrip();
+		// The range-aware override: only the fixture days inside the requested `from`/`to` come back.
 		vi.mocked(fetch).mockImplementation(async (input) => {
 			const url = String(input);
 			if (url.includes("/api/settings")) {
@@ -120,6 +136,8 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("says why the history is unavailable", async () => {
+		mockStrip();
+		// Every answer fails: the strip says so and renders nothing else.
 		vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 }));
 
 		renderWithProviders(<ThrottleStrip />);
@@ -128,20 +146,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("tags the previewed day in enum order and reloads the day tags", async () => {
-		// The day-tags-aware mock: the GET answers the stored tags, the PUT answers the stored set.
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Response(JSON.stringify({ date: "2026-10-15", tags: ["illness", "travel"] }));
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ dayTags: travelTags });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -158,20 +163,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("reloads the throttle history after a tag write", async () => {
-		// The day-tags-aware mock: the GET answers the stored tags, the PUT answers the stored set.
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Response(JSON.stringify({ date: "2026-10-15", tags: ["illness", "travel"] }));
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ dayTags: travelTags });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -188,19 +180,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("says why a tag was not saved", async () => {
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ put: unavailable });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -211,32 +191,14 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("draws the read day tags on the strip's Tags row", async () => {
-		vi.mocked(fetch).mockImplementation(async (input) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response(JSON.stringify([{ date: "2026-10-15", tags: ["travel"] }]));
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ dayTags: travelTags });
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
 		expect(await screen.findByTitle("Thu, Oct 15: Travel")).toHaveClass("bg-muted");
 	});
 
-	it("says the tags are unavailable and disables the chips when the read fails", async () => {
-		vi.mocked(fetch).mockImplementation(async (input) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+	it("says the tags are unavailable and marks the chips aria-disabled when the read fails", async () => {
+		mockStrip({ dayTags: unavailable });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -244,24 +206,13 @@ describe("ThrottleStrip", () => {
 
 		expect(await screen.findByText("Tags unavailable: No database is configured.")).toBeInTheDocument();
 		for (const chip of within(screen.getByRole("group", { name: "Tags for Thu, Oct 15" })).getAllByRole("button")) {
-			expect(chip).toBeDisabled();
+			expect(chip).toHaveAttribute("aria-disabled", "true");
+			expect(chip).toHaveClass("opacity-60");
 		}
 	});
 
 	it("hides a failed tag save's error on another day and shows it again when the saved-for day is selected", async () => {
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ put: unavailable });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -281,19 +232,7 @@ describe("ThrottleStrip", () => {
 	});
 
 	it("clears a failed tag save's error after Back to today", async () => {
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Response(JSON.stringify({ title: "No database is configured." }), { status: 503 });
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ put: unavailable });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -309,24 +248,39 @@ describe("ThrottleStrip", () => {
 		expect(screen.getByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 	});
 
+	it("keeps the chip focused while its save runs, and a second click fires no second PUT", async () => {
+		// The deferred PUT: the test resolves it at the end.
+		let releasePut: ((response: Response) => void) | undefined;
+		const putResult = new Promise<Response>((resolve) => {
+			releasePut = resolve;
+		});
+		mockStrip({ put: () => putResult });
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		const illness = await screen.findByRole("button", { name: "Illness" });
+		await user.click(illness);
+
+		// The chip keeps focus while its save runs — a `disabled` button is not focusable, an `aria-disabled` one is.
+		expect(illness).toHaveAttribute("aria-disabled", "true");
+		expect(illness).not.toBeDisabled();
+		illness.focus();
+		expect(document.activeElement).toBe(illness);
+		await user.click(illness);
+		expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
+
+		releasePut?.(new Response(JSON.stringify({ date: "2026-10-15", tags: ["illness"] })));
+		await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).includes("/api/day-tags") && init?.method === undefined)).toHaveLength(2));
+	});
+
 	it("shows a tag-save error only under the day its PUT was made for, also when the save fails after a switch", async () => {
 		// The deferred PUT: the test rejects it after switching to another day.
 		let rejectPut: ((error: Error) => void) | undefined;
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Promise<Response>((_, reject) => {
-					rejectPut = reject;
-				});
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
+		const putFailure = new Promise<Response>((_, reject) => {
+			rejectPut = reject;
 		});
+		mockStrip({ put: () => putFailure });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
@@ -348,31 +302,19 @@ describe("ThrottleStrip", () => {
 
 	it("keeps the chips disabled on another day while a tag save runs", async () => {
 		// passes-at-base: a running save keeps every chip disabled on every day until it ends.
-		vi.mocked(fetch).mockImplementation(async (input, init) => {
-			const url = String(input);
-			if (url.includes("/api/settings")) {
-				return new Response(JSON.stringify({ throttle: throttleSettings }));
-			}
-			if (init?.method === "PUT") {
-				return new Promise<Response>(() => undefined);
-			}
-			if (url.includes("/api/day-tags")) {
-				return new Response("[]");
-			}
-			return new Response(JSON.stringify([greenDay, redDay]));
-		});
+		mockStrip({ put: () => new Promise<Response>(() => undefined) });
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
 
 		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
 		await user.click(await screen.findByRole("button", { name: "Illness" }));
-		await waitFor(() => expect(screen.getByRole("button", { name: "Illness" })).toBeDisabled());
+		await waitFor(() => expect(screen.getByRole("button", { name: "Illness" })).toHaveAttribute("aria-disabled", "true"));
 
 		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
 		const chips = within(await screen.findByRole("group", { name: "Tags for Fri, Oct 16" })).getAllByRole("button");
 		expect(chips).toHaveLength(6);
 		for (const chip of chips) {
-			expect(chip).toBeDisabled();
+			expect(chip).toHaveAttribute("aria-disabled", "true");
 		}
 	});
 });

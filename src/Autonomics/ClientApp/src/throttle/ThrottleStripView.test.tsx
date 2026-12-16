@@ -115,17 +115,20 @@ describe("ThrottleStripView", () => {
 		expect(labels.filter((label) => label === "Feb")).toHaveLength(3);
 	});
 
-	it("draws a divider before each Monday cell in every row, from a range that starts mid-week", () => {
+	it("draws a divider before each Monday cell in every row but the Tags row, from a range that starts mid-week", () => {
 		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const grid = screen.getByTestId("strip-grid");
 		const rows = Array.from(grid.children).slice(0, 6);
 		expect(rows).toHaveLength(6);
-		for (const row of rows) {
+		// The Condition row and the four signal rows navigate by Monday; the Tags row shows tag presence and draws no ticks (M6.55).
+		for (const row of rows.slice(0, 5)) {
 			const cells = Array.from(row.children[1].children);
 			const dividers = cells.flatMap((cell, index) => (cell.classList.contains("before:bg-hairline-strong") ? [index] : []));
 			expect(dividers).toEqual([4, 11]);
 		}
+		const tagsCells = Array.from(rows[5].children[1].children);
+		expect(tagsCells.some((cell) => cell.classList.contains("before:bg-hairline-strong"))).toBe(false);
 		expect(screen.getByTitle("Mon, Oct 19: Green")).toHaveClass("before:bg-hairline-strong");
 		expect(screen.getByTitle("Sun, Oct 18: Green")).not.toHaveClass("before:bg-hairline-strong");
 		expect(screen.getByTitle("Thu, Oct 15: Green")).not.toHaveClass("before:bg-hairline-strong");
