@@ -386,7 +386,7 @@ no detail), never an unhandled `500`.
 - `fatFreeTrendKg`, `fatFreeRateKgPerWeek`, `floorMarginKg`, `leanShare` and `leanStatus` do the same for the
   fat-free mass against `targets.leanMassFloorKg`; the rules and the BIA caveat are ANALYTICS.md §11.
 - `targets` echoes the effective settings, `windowDays` is always 28 and `lastReadingDate` is `null` without
-  readings; every other value is `null` without readings too.
+  readings; without readings `bandPosition` and `leanStatus` are `unknown` and every other value is `null` too.
 
 ### Day tags contract (exists)
 - The tags are user input in their own table (`day_tags`, DATA-MODEL.md §5): no raw source, so no projection and no

@@ -58,31 +58,34 @@ public static class BodyGoal
 		var fatFreeRate = Rate(fatFree.Select(f => (f.MeasuredLocal, f.FatFree)), last);
 
 		var bandPosition = WeightBandPosition.Unknown;
-		var bandDistanceKg = (decimal?)null;
+		decimal? bandDistance = null;
 		if (max is not null && weightTrendKg > max)
 		{
 			bandPosition = WeightBandPosition.Above;
-			bandDistanceKg = Rounding.Round(weightTrendKg - max.Value, 2);
+			bandDistance = weightTrendKg - max.Value;
 		}
 		else if (min is not null && weightTrendKg < min)
 		{
 			bandPosition = WeightBandPosition.Below;
-			bandDistanceKg = Rounding.Round(min.Value - weightTrendKg, 2);
+			bandDistance = min.Value - weightTrendKg;
 		}
 		else if (min is not null || max is not null)
 		{
 			bandPosition = WeightBandPosition.InBand;
-			bandDistanceKg = 0m;
+			bandDistance = 0m;
 		}
+
+		// The ETA projects from the unrounded distance (ANALYTICS.md §11.7); only the reported distance is rounded.
+		var bandDistanceKg = Round(bandDistance);
 
 		DateOnly? bandEta = null;
 		if (bandPosition == WeightBandPosition.Above && weightRate is < 0)
 		{
-			bandEta = ProjectEta(lastReadingDate, bandDistanceKg!.Value, -weightRate.Value);
+			bandEta = ProjectEta(lastReadingDate, bandDistance!.Value, -weightRate.Value);
 		}
 		else if (bandPosition == WeightBandPosition.Below && weightRate is > 0)
 		{
-			bandEta = ProjectEta(lastReadingDate, bandDistanceKg!.Value, weightRate.Value);
+			bandEta = ProjectEta(lastReadingDate, bandDistance!.Value, weightRate.Value);
 		}
 
 		decimal? leanShare = null;

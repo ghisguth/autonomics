@@ -115,6 +115,37 @@ public sealed class BodyGoalTests
 	}
 
 	[Fact]
+	public void EvaluateShouldProjectTheEtaFromTheUnroundedDistanceKg()
+	{
+		// Arrange: the trend is 78.91 and the max 71.983, so the distance is 6.927; rounded to 6.93 the ETA is a day later
+		var readings = Readings(Weights, FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMaxKg = 71.983, LeanMassFloorKg = 58.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.Above);
+		goal.BandDistanceKg.ShouldBe(6.93m);
+		goal.BandEta.ShouldBe(new DateOnly(2027, 3, 7));
+	}
+
+	[Fact]
+	public void EvaluateShouldGiveAnEtaWhenBelowAndRising()
+	{
+		// passes-at-base: the below-and-rising ETA branch already computes the right date
+		// Arrange: rising weight under the minimum
+		var readings = Readings([70.0m, 70.5m, 71.0m, 71.5m, 72.0m], FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMinKg = 72.0, LeanMassFloorKg = 58.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.Below);
+		goal.BandDistanceKg.ShouldBe(0.91m);
+		goal.BandEta.ShouldBe(new DateOnly(2026, 12, 13));
+	}
+
+	[Fact]
 	public void EvaluateShouldUseOnlyTheMaximumWhenTheMinimumIsUnset()
 	{
 		// Arrange
@@ -126,6 +157,22 @@ public sealed class BodyGoalTests
 		// Assert
 		goal.BandPosition.ShouldBe(WeightBandPosition.Above);
 		goal.BandDistanceKg.ShouldBe(6.91m);
+	}
+
+	[Fact]
+	public void EvaluateShouldUseOnlyTheMinimumWhenTheMaximumIsUnset()
+	{
+		// passes-at-base: the min-only band already lands inBand
+		// Arrange
+		var readings = Readings(Weights, FatFree);
+
+		// Act
+		var goal = BodyGoal.Evaluate(Date, readings, new TargetSettings { WeightMinKg = 70.0, LeanMassFloorKg = 58.0 });
+
+		// Assert
+		goal.BandPosition.ShouldBe(WeightBandPosition.InBand);
+		goal.BandDistanceKg.ShouldBe(0m);
+		goal.BandEta.ShouldBeNull();
 	}
 
 	[Fact]
