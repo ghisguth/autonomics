@@ -7466,7 +7466,7 @@ tasks:
   title: 'Runs: treadmill runs get their own category and stay out of the outdoor like-for-like comparisons'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). A treadmill threshold run showed
     a 3:56 fastest km and a 21:49 5 km at average HR 133 with 35% decoupling: a foot-pod pace artifact that skews the
