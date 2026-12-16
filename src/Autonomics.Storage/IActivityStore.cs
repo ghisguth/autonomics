@@ -17,7 +17,7 @@ public interface IActivityStore
 	/// <returns>The activities, oldest first, strength sessions with all their exercise entries.</returns>
 	Task<IReadOnlyList<ActivityFacts>> GetActivitiesAsync(DateOnly firstDay, DateOnly lastDay, CancellationToken cancellationToken);
 
-	/// <summary>Returns one activity with the rule it matched, the zone profile it points at and the FIT hash; the activity name is never read.</summary>
+	/// <summary>Returns one activity with the rule it matched, the zone profile it points at, the FIT hash and — for a strength session — its exercise entries; the activity name is never read.</summary>
 	/// <param name="activityId">The Garmin activity id.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>The stored activity, or <see langword="null"/> when no row has that id.</returns>
