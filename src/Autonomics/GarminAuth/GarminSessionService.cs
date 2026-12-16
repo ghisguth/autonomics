@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Data.Common;
 using System.IO;
 using System.Net.Sockets;
@@ -9,6 +8,7 @@ using System.Threading.Tasks;
 
 using Autonomics.Garmin;
 using Autonomics.Garmin.Auth;
+using Autonomics.Middlewares;
 using Autonomics.Options;
 using Autonomics.Storage;
 using Autonomics.Storage.Entities;
@@ -49,7 +49,8 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	private readonly ILogger<GarminSessionService> _logger;
 
 	// A refreshed or issued set whose save failed: Garmin has rotated the token or issued a new one at login, so this is
-	// the only valid one. Guarded by the gate.
+	// the only valid one. Written under the gate; the status fast path in GetStateAsync reads it unlocked and may report
+	// a state one step behind a transition in flight, which polling accepts.
 	private GarminTokenSet? _pending;
 
 	// Until when logins are refused after a RateLimited, Blocked or Outage answer. Guarded by the gate.
@@ -138,7 +139,7 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 		return AccessAsync(rejectedAccessToken, cancellationToken);
 	}
 
-	[LoggerMessage(Level = LogLevel.Error, Message = "Garmin refreshed the tokens but saving them failed; the new set is kept in memory and saved first on the next call")]
+	[LoggerMessage(Level = LogLevel.Error, Message = "Saving the Garmin session state failed; the set is kept in memory and saved first on the next call")]
 	private static partial void LogSaveFailed(ILogger logger, Exception exception);
 
 	[LoggerMessage(Level = LogLevel.Warning, Message = "A Garmin login issued the tokens but saving them failed; the set is kept in memory and saved first on the next call")]
@@ -154,33 +155,8 @@ internal sealed partial class GarminSessionService : IGarminSession, IDisposable
 	private static partial void LogKeyRingUnavailable(ILogger logger, string causeType);
 
 	// A ring that fails to load because the database or the disk hiccuped carries that error as the inner exception; a ring that really lacks the key has none.
-	private static Exception? InfrastructureCause(Exception exception)
-	{
-		var pending = new Stack<Exception>();
-		pending.Push(exception);
-		while (pending.Count > 0)
-		{
-			var current = pending.Pop();
-			if (current is DbException or TimeoutException or IOException or SocketException)
-			{
-				return current;
-			}
-
-			if (current is AggregateException aggregate)
-			{
-				foreach (var inner in aggregate.InnerExceptions)
-				{
-					pending.Push(inner);
-				}
-			}
-			else if (current.InnerException is { } next)
-			{
-				pending.Push(next);
-			}
-		}
-
-		return null;
-	}
+	private static Exception? InfrastructureCause(Exception exception) =>
+		DatabaseErrors.Find(exception, static e => e is DbException or TimeoutException or IOException or SocketException);
 
 	private static GarminAuthStatus ParseStatus(string text) => text switch
 	{
