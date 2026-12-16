@@ -89,8 +89,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 		_gate.Dispose();
 	}
 
-	private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
 	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess, bool backfill)
 	{
 		var counts = state.ToCountsJson();
@@ -250,7 +248,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		var earliest = BackfillWindow.Earliest(today);
 		if (from < earliest)
 		{
-			return new ChunkPlan(null, string.Create(CultureInfo.InvariantCulture, $"A backfill reaches back at most {BackfillWindow.MaxYears} years, to {Format(earliest)}."));
+			return new ChunkPlan(null, string.Create(CultureInfo.InvariantCulture, $"A backfill reaches back at most {BackfillWindow.MaxYears} years, to {SyncDayFormat.Format(earliest)}."));
 		}
 
 		var oldestRaw = await _raw.GetOldestDailyDateAsync(cancellationToken).ConfigureAwait(false);
@@ -258,7 +256,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		var frontier = BackfillWindow.Frontier(today, oldestRaw, progress);
 		var chunk = BackfillWindow.Plan(from, frontier);
 		return chunk is null
-			? new ChunkPlan(null, $"Nothing older to fetch: the history already reaches {Format(frontier)}.")
+			? new ChunkPlan(null, $"Nothing older to fetch: the history already reaches {SyncDayFormat.Format(frontier)}.")
 			: new ChunkPlan(chunk, null);
 	}
 
@@ -374,7 +372,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 			throw;
 		}
 
-		SyncLog.RunFinished(_logger, finished.Id, trigger, finished.Status, Format(window.From), Format(window.To), finish.CountsJson);
+		SyncLog.RunFinished(_logger, finished.Id, trigger, finished.Status, SyncDayFormat.Format(window.From), SyncDayFormat.Format(window.To), finish.CountsJson);
 		return finished;
 	}
 

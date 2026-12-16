@@ -141,8 +141,17 @@ internal sealed class SyncRunner
 		_outages = failure is GarminFetchFailure.ServerError or GarminFetchFailure.Transport ? _outages + 1 : 0;
 		if (_session.Stopped is { } stopped)
 		{
-			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization.
-			_state.Stop = RefreshStop.KindOf(stopped.Refresh) is { } kind ? new SyncFailure(kind, RefreshStop.Step, null, detail, null) : _state.Failures[^1];
+			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization; like every other failure it lands in failed_steps.
+			if (RefreshStop.KindOf(stopped.Refresh) is { } kind)
+			{
+				var refresh = new SyncFailure(kind, RefreshStop.Step, null, detail, null);
+				_state.Failures.Add(refresh);
+				_state.Stop = refresh;
+			}
+			else
+			{
+				_state.Stop = _state.Failures[^1];
+			}
 		}
 		else if (_outages >= _maxOutages)
 		{

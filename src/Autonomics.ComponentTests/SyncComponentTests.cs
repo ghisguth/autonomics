@@ -964,6 +964,25 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task RefreshStopMidRunShouldBeListedInTheFailedStepsAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.RefreshOnUnauthorized = new GarminAccessUnavailable("RateLimited");
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Unauthorized, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("RateLimited at refresh");
+		var steps = JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0])!;
+		JsonNode.DeepEquals(steps, JsonNode.Parse("""[{"endpoint":"hrv","day":"2026-12-09","kind":"Unauthorized","status":null},{"endpoint":"refresh","day":null,"kind":"RateLimited","status":null}]""")).ShouldBeTrue();
+		run.FailedSteps.Count.ShouldBe(2);
+	}
+
+	[Fact]
 	public async Task RefreshUnavailableForAnotherReasonShouldNotCoolDownAsync()
 	{
 		// Arrange

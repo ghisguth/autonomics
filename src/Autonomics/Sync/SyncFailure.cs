@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 using Autonomics.Garmin.Auth;
 
@@ -14,5 +13,5 @@ namespace Autonomics.Sync;
 internal sealed record SyncFailure(string Kind, string Endpoint, DateOnly? Day, StepResult? Detail, string? ErrorType)
 {
 	/// <summary>Gets the printable step: <c>&lt;key&gt; &lt;yyyy-MM-dd&gt;</c> for a daily step, else <see cref="Endpoint"/>.</summary>
-	public string Step => Day is { } day ? $"{Endpoint} {day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" : Endpoint;
+	public string Step => Day is { } day ? $"{Endpoint} {SyncDayFormat.Format(day)}" : Endpoint;
 }

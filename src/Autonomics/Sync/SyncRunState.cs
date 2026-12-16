@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 
@@ -70,7 +69,7 @@ internal sealed class SyncRunState
 			steps.Add(new JsonObject
 			{
 				["endpoint"] = failure.Endpoint,
-				["day"] = failure.Day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				["day"] = failure.Day is { } day ? SyncDayFormat.Format(day) : null,
 				["kind"] = failure.Kind,
 				["status"] = status,
 			});
