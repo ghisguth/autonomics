@@ -63,35 +63,9 @@ public static class HypothesisEngine
 			var definition = Definitions[d];
 			if (definition.LagWeeks is null)
 			{
-				var lagFits = new HypothesisFit[MaxScanLag];
-				for (var k = 0; k < MaxScanLag; k++)
-				{
-					lagFits[k] = Fit(definition, series, weeks, k + 1);
-				}
-
-				var best = -1;
-				var bestP = double.PositiveInfinity;
-				for (var k = 0; k < MaxScanLag; k++)
-				{
-					if (lagFits[k].Failure != HypothesisFitFailure.None)
-					{
-						continue;
-					}
-
-					var p = lagFits[k].PRaw!.Value;
-					if (best < 0 || p < bestP)
-					{
-						best = k;
-						bestP = p;
-					}
-				}
-
-				for (var k = 0; k < MaxScanLag; k++)
-				{
-					scan.Add(new HypothesisLagScanRow(lagFits[k], k == best));
-				}
-
-				fits[d] = best >= 0 ? lagFits[best] : lagFits[0];
+				var (scanFit, scanRows) = ScanLags(definition, series, weeks);
+				scan.AddRange(scanRows);
+				fits[d] = scanFit;
 			}
 			else
 			{
@@ -214,6 +188,42 @@ public static class HypothesisEngine
 		return diff;
 	}
 
+	// The H4 scan: every lag from 1 to MaxScanLag is fitted, and the fitted lag with the smallest raw p is best
+	// (the first on a tie); without a fitted lag the lag-1 fit stands in and no row is best.
+	private static (HypothesisFit Fit, List<HypothesisLagScanRow> Rows) ScanLags(HypothesisDefinition definition, double?[][] series, IReadOnlyList<HypothesisWeek> weeks)
+	{
+		var lagFits = new HypothesisFit[MaxScanLag];
+		for (var k = 0; k < MaxScanLag; k++)
+		{
+			lagFits[k] = Fit(definition, series, weeks, k + 1);
+		}
+
+		var best = -1;
+		var bestP = double.PositiveInfinity;
+		for (var k = 0; k < MaxScanLag; k++)
+		{
+			if (lagFits[k].Failure != HypothesisFitFailure.None)
+			{
+				continue;
+			}
+
+			var p = lagFits[k].PRaw!.Value;
+			if (best < 0 || p < bestP)
+			{
+				best = k;
+				bestP = p;
+			}
+		}
+
+		var rows = new List<HypothesisLagScanRow>(MaxScanLag);
+		for (var k = 0; k < MaxScanLag; k++)
+		{
+			rows.Add(new HypothesisLagScanRow(lagFits[k], k == best));
+		}
+
+		return (best >= 0 ? lagFits[best] : lagFits[0], rows);
+	}
+
 	// The POC's run_simple: shift the predictor by the lag, keep the rows with both values, and fit when at
 	// least MinimumN pairs remain and the predictor is not constant.
 	private static HypothesisFit Fit(HypothesisDefinition definition, double?[][] series, IReadOnlyList<HypothesisWeek> weeks, int lag)
@@ -251,13 +261,7 @@ public static class HypothesisEngine
 
 		var xArray = xs.ToArray();
 		var yArray = ys.ToArray();
-		var meanX = 0.0;
-		foreach (var value in xArray)
-		{
-			meanX += value;
-		}
-
-		meanX /= n;
+		var meanX = xArray.Average();
 		var spread = 0.0;
 		foreach (var value in xArray)
 		{

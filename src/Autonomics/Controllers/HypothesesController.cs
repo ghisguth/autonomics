@@ -58,27 +58,32 @@ public sealed class HypothesesController : ControllerBase
 		AerobicHighLagScan = [.. report.AerobicHighLagScan.Select(MapLag)],
 	};
 
+	// The twelve fields both wire shapes carry: the fit's lag, counts and window, and the statistics rounded away
+	// from zero (r 3, coefficient and standard error 5, t 3, R² 4); the p values stay unrounded.
+	private static (int lagWeeks, int n, int effectiveN, DateOnly? windowStart, DateOnly? windowEnd, double? pearsonR, double? coefficient, double? standardError, double? tStatistic, double? pRaw, double? rSquared, HypothesisFitFailure failure) MapFit(HypothesisFit fit) =>
+		(fit.LagWeeks, fit.N, fit.EffectiveN, fit.WindowStart, fit.WindowEnd, Round(fit.PearsonR, 3), Round(fit.Coefficient, 5), Round(fit.StandardError, 5), Round(fit.TStatistic, 3), fit.PRaw, Round(fit.RSquared, 4), fit.Failure);
+
 	private static HypothesisDto MapTest(HypothesisResult result)
 	{
 		var definition = result.Definition;
-		var fit = result.Fit;
+		var (lagWeeks, n, effectiveN, windowStart, windowEnd, pearsonR, coefficient, standardError, tStatistic, pRaw, rSquared, failure) = MapFit(result.Fit);
 		return new HypothesisDto
 		{
 			Key = definition.Key,
 			Predictor = definition.Predictor,
 			Outcome = definition.Outcome,
-			LagWeeks = fit.LagWeeks,
-			N = fit.N,
-			EffectiveN = fit.EffectiveN,
-			WindowStart = fit.WindowStart,
-			WindowEnd = fit.WindowEnd,
-			PearsonR = Round(fit.PearsonR, 3),
-			Coefficient = Round(fit.Coefficient, 5),
-			StandardError = Round(fit.StandardError, 5),
-			TStatistic = Round(fit.TStatistic, 3),
-			PRaw = fit.PRaw,
-			RSquared = Round(fit.RSquared, 4),
-			Failure = fit.Failure,
+			LagWeeks = lagWeeks,
+			N = n,
+			EffectiveN = effectiveN,
+			WindowStart = windowStart,
+			WindowEnd = windowEnd,
+			PearsonR = pearsonR,
+			Coefficient = coefficient,
+			StandardError = standardError,
+			TStatistic = tStatistic,
+			PRaw = pRaw,
+			RSquared = rSquared,
+			Failure = failure,
 			PAdjusted = result.PAdjusted,
 			Verdict = result.Verdict,
 			SignAsExpected = result.SignAsExpected,
@@ -87,21 +92,21 @@ public sealed class HypothesesController : ControllerBase
 
 	private static HypothesisLagDto MapLag(HypothesisLagScanRow row)
 	{
-		var fit = row.Fit;
+		var (lagWeeks, n, effectiveN, windowStart, windowEnd, pearsonR, coefficient, standardError, tStatistic, pRaw, rSquared, failure) = MapFit(row.Fit);
 		return new HypothesisLagDto
 		{
-			LagWeeks = fit.LagWeeks,
-			N = fit.N,
-			EffectiveN = fit.EffectiveN,
-			WindowStart = fit.WindowStart,
-			WindowEnd = fit.WindowEnd,
-			PearsonR = Round(fit.PearsonR, 3),
-			Coefficient = Round(fit.Coefficient, 5),
-			StandardError = Round(fit.StandardError, 5),
-			TStatistic = Round(fit.TStatistic, 3),
-			PRaw = fit.PRaw,
-			RSquared = Round(fit.RSquared, 4),
-			Failure = fit.Failure,
+			LagWeeks = lagWeeks,
+			N = n,
+			EffectiveN = effectiveN,
+			WindowStart = windowStart,
+			WindowEnd = windowEnd,
+			PearsonR = pearsonR,
+			Coefficient = coefficient,
+			StandardError = standardError,
+			TStatistic = tStatistic,
+			PRaw = pRaw,
+			RSquared = rSquared,
+			Failure = failure,
 			IsBest = row.IsBest,
 		};
 	}

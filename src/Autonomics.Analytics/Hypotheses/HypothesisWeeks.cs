@@ -23,38 +23,14 @@ public static class HypothesisWeeks
 		ArgumentNullException.ThrowIfNull(body);
 		var days = wellness.ToList();
 		var readings = body.ToList();
-		DateOnly? earliest = null;
-		DateOnly? latest = null;
-		foreach (var day in days)
-		{
-			if (earliest is null || day.Date < earliest)
-			{
-				earliest = day.Date;
-			}
-
-			if (latest is null || day.Date > latest)
-			{
-				latest = day.Date;
-			}
-		}
-
-		foreach (var reading in readings)
-		{
-			if (earliest is null || reading.Date < earliest)
-			{
-				earliest = reading.Date;
-			}
-
-			if (latest is null || reading.Date > latest)
-			{
-				latest = reading.Date;
-			}
-		}
-
-		if (earliest is null || latest is null)
+		var dates = days.Select(d => d.Date).Concat(readings.Select(r => r.Date)).ToList();
+		if (dates.Count == 0)
 		{
 			return [];
 		}
+
+		var earliest = dates.Min();
+		var latest = dates.Max();
 
 		var dayGroups = days.GroupBy(d => WeeklyRollups.WeekStart(d.Date)).ToDictionary(g => g.Key, g => g.ToList());
 		var readingGroups = readings
@@ -63,7 +39,7 @@ public static class HypothesisWeeks
 			.GroupBy(b => WeeklyRollups.WeekStart(b.Date))
 			.ToDictionary(g => g.Key, g => g.ToList());
 		var weeks = new List<HypothesisWeek>();
-		for (var monday = WeeklyRollups.WeekStart(earliest.Value); monday <= WeeklyRollups.WeekStart(latest.Value); monday = monday.AddDays(7))
+		for (var monday = WeeklyRollups.WeekStart(earliest); monday <= WeeklyRollups.WeekStart(latest); monday = monday.AddDays(7))
 		{
 			var weekDays = dayGroups.GetValueOrDefault(monday) ?? [];
 			var weekReadings = readingGroups.GetValueOrDefault(monday) ?? [];

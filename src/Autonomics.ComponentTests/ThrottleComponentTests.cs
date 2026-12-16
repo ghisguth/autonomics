@@ -201,9 +201,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		await RollupSeed.AddWellnessAsync(factory, Steady(90));
-		var settings = factory.Services.GetRequiredService<ISettingsStore>();
-		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
-		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 28 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+		await StoreThrottleAsync(factory, new ThrottleSettings { BaselineGapDays = 28 });
 
 		// Act
 		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
@@ -225,9 +223,7 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		await using var factory = new AutonomicsWebApplicationFactory(connection);
 		using var client = CreateClient(factory);
 		await RollupSeed.AddWellnessAsync(factory, Steady(90));
-		var settings = factory.Services.GetRequiredService<ISettingsStore>();
-		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
-		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 28, BaselineExcludedTags = [DayTag.Illness] }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+		await StoreThrottleAsync(factory, new ThrottleSettings { BaselineGapDays = 28, BaselineExcludedTags = [DayTag.Illness] });
 		var dayTags = factory.Services.GetRequiredService<IDayTagStore>();
 		foreach (var back in new[] { 87, 86, 85, 84, 83, 3 })
 		{
@@ -316,13 +312,17 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
 	}
 
-	/// <summary>Stores the defaults with the baseline gap at 0, so these tests keep today's rule of a baseline ending on the judged day.</summary>
-	private static async Task StoreNoGapAsync(AutonomicsWebApplicationFactory factory)
+	/// <summary>Stores the settings with the given throttle options, keeping the current run classification and targets.</summary>
+	private static async Task StoreThrottleAsync(AutonomicsWebApplicationFactory factory, ThrottleSettings throttle)
 	{
 		var settings = factory.Services.GetRequiredService<ISettingsStore>();
 		var current = await settings.GetAsync(TestContext.Current.CancellationToken);
-		await settings.ReplaceAsync(new SettingsDto { Throttle = new ThrottleSettings { BaselineGapDays = 0 }, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
+		await settings.ReplaceAsync(new SettingsDto { Throttle = throttle, RunClassification = current.RunClassification, Targets = current.Targets }, TestContext.Current.CancellationToken);
 	}
+
+	/// <summary>Stores the defaults with the baseline gap at 0, so these tests keep today's rule of a baseline ending on the judged day.</summary>
+	private static Task StoreNoGapAsync(AutonomicsWebApplicationFactory factory) =>
+		StoreThrottleAsync(factory, new ThrottleSettings { BaselineGapDays = 0 });
 
 	/// <summary>Consecutive days ending on <see cref="Last"/>, every cell flat: HRV 60 (BALANCED), sleep 70, readiness 80.</summary>
 	private static DailyWellnessEntity[] Steady(int count) =>

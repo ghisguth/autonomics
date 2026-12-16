@@ -12,7 +12,7 @@ namespace Autonomics.Analytics.Hypotheses;
 public static class HypothesisStatistics
 {
 	/// <summary>The square root of pi, the normalisation of the <c>erfc</c> series and continued fraction.</summary>
-	public const double SqrtPi = 1.772453850905516027298167483341145182798;
+	private const double SqrtPi = 1.772453850905516027298167483341145182798;
 
 	/// <summary>Computes the complementary error function erfc(x) with CPython's fallback algorithm: a series
 	/// below 1.5, a continued fraction above; it agrees with Python's <c>math.erfc</c> to 5.8e-14 relative on
