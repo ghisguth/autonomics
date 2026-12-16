@@ -6547,6 +6547,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T03:57-08:00
   brief: docs/features/briefs/M6.68.md
+  rejections: {tests: 1}
 - id: M6.69
   milestone: M6
   title: 'Backfill: a chunk whose transient failures hit projected endpoints is fetched again once, not walked past'
