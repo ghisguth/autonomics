@@ -6885,7 +6885,7 @@ tasks:
     row'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SampleVariation.cs:73
     seed % 8 == 0 ? 10 + seed % 16 gives only 10 or 18: use other bits ((seed >> 3) % 16) and test three distinct red
@@ -6893,12 +6893,15 @@ tasks:
     in an array, declares DateFormat twice. GARMIN.md section 6 lacks MockGarmin:VarySamples.'
   fixes: M5.25
   batch: B013
+  startedAt: 2026-12-16T13:17-08:00
+  brief: docs/features/briefs/M6.84.md
+  group: M6.84,M6.85
 - id: M6.85
   milestone: M6
   title: 'FitZipBuilder: every message goes through WriteMessage, with a shrinking-session test'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. FitZipBuilder.cs:103
     still writes sessions with encode.Write and sets AvgPower only when non-null, so a session list that drops power partway
@@ -6906,6 +6909,9 @@ tasks:
     test with (125, 250), (130, null); comment why the two decoupling test classes are separate.'
   fixes: M3.34
   batch: B013
+  startedAt: 2026-12-16T13:17-08:00
+  brief: docs/features/briefs/M6.85.md
+  group: M6.84,M6.85
 - id: M6.86
   milestone: M6
   title: 'Throttle strip tests and text: no dead ''Widen'' button, renderWithProviders reused, ''1 day'' not ''1 days'''
