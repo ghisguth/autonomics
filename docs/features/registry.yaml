@@ -6579,7 +6579,7 @@ tasks:
     stray $ strings'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. GARMIN.md:304
     ''one run with trigger = backfill''; :324-326 dangling wrap; :221-229 ragged wraps; the cost line ignores that every
@@ -6592,12 +6592,16 @@ tasks:
   startedAt: 2026-12-16T06:25-08:00
   brief: docs/features/briefs/M6.70.md
   group: M6.70,M6.71
+  doneAt: 2026-12-16T07:10-08:00
+  report: docs/features/reports/M6.70.md
+  commits: [7c52351c, 8b8b3fe8]
+  falsifierGoSha: 8b8b3fe8
 - id: M6.71
   milestone: M6
   title: 'Sleep probe: a failed probe counts toward the outage stop but does not make the run partial'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncRunner
     RunDailyAsync sends a failed probe through FailCall, so any probe failure turns a good run partial and leads its error
@@ -6610,6 +6614,10 @@ tasks:
   startedAt: 2026-12-16T06:25-08:00
   brief: docs/features/briefs/M6.71.md
   group: M6.70,M6.71
+  doneAt: 2026-12-16T07:10-08:00
+  report: docs/features/reports/M6.71.md
+  commits: [7c52351c, 8b8b3fe8]
+  falsifierGoSha: 8b8b3fe8
 - id: M6.72
   milestone: M6
   title: 'Day tags PUT: an undefined numeric tag answers 400, not 500'
