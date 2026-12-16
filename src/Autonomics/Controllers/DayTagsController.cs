@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -54,7 +55,7 @@ public sealed class DayTagsController : ControllerBase
 	/// <param name="date">The local day, <c>yyyy-MM-dd</c>.</param>
 	/// <param name="request">The day's new tag set.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The stored set, <c>400</c> for a bad date or a missing <c>tags</c>, or <c>503</c> without a database.</returns>
+	/// <returns>The stored set, <c>400</c> for a bad date, a missing <c>tags</c> or a tag outside the enum, or <c>503</c> without a database.</returns>
 	[HttpPut("{date}")]
 	[ProducesResponseType<DayTagsDto>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -77,6 +78,12 @@ public sealed class DayTagsController : ControllerBase
 		{
 			errors["tags"] = ["Is required."];
 			return ValidationProblem(new ValidationProblemDetails(errors));
+		}
+
+		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		if (request.Tags.Any(tag => !Enum.IsDefined(tag)))
+		{
+			errors["tags"] = ["Must list only illness, travel, alcohol, injury, race or fast."];
 		}
 
 		if (errors.Count > 0)
