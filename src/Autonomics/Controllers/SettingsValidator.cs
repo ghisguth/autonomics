@@ -186,14 +186,12 @@ internal static class SettingsValidator
 
 	private static bool IsTarget(double? kg) => kg is > 0 and <= MaxTargetKg;
 
-	private static void CheckExcludedTags(IReadOnlyList<DayTag>? tags, Errors errors)
+	// Model binding refuses an explicit JSON null for BaselineExcludedTags ("The BaselineExcludedTags field is
+	// required.") before the validator runs, so the list is never null here.
+	private static void CheckExcludedTags(IReadOnlyList<DayTag> tags, Errors errors)
 	{
 		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
-		if (tags is null)
-		{
-			errors.Add("throttle.baselineExcludedTags", "Must not be null.");
-		}
-		else if (tags.Any(tag => !Enum.IsDefined(tag)))
+		if (tags.Any(tag => !Enum.IsDefined(tag)))
 		{
 			errors.Add("throttle.baselineExcludedTags", "Must list only illness, travel, alcohol, injury, race or fast.");
 		}
