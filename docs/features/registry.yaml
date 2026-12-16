@@ -6885,7 +6885,7 @@ tasks:
     row'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SampleVariation.cs:73
     seed % 8 == 0 ? 10 + seed % 16 gives only 10 or 18: use other bits ((seed >> 3) % 16) and test three distinct red
@@ -6896,12 +6896,16 @@ tasks:
   startedAt: 2026-12-16T13:17-08:00
   brief: docs/features/briefs/M6.84.md
   group: M6.84,M6.85
+  doneAt: 2026-12-16T13:47-08:00
+  report: docs/features/reports/M6.84.md
+  commits: [798043ff, 8952409e, 1aac9d27]
+  falsifierGoSha: 1aac9d27
 - id: M6.85
   milestone: M6
   title: 'FitZipBuilder: every message goes through WriteMessage, with a shrinking-session test'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. FitZipBuilder.cs:103
     still writes sessions with encode.Write and sets AvgPower only when non-null, so a session list that drops power partway
@@ -6912,6 +6916,10 @@ tasks:
   startedAt: 2026-12-16T13:17-08:00
   brief: docs/features/briefs/M6.85.md
   group: M6.84,M6.85
+  doneAt: 2026-12-16T13:47-08:00
+  report: docs/features/reports/M6.85.md
+  commits: [798043ff, 8952409e, 1aac9d27]
+  falsifierGoSha: 1aac9d27
 - id: M6.86
   milestone: M6
   title: 'Throttle strip tests and text: no dead ''Widen'' button, renderWithProviders reused, ''1 day'' not ''1 days'''
