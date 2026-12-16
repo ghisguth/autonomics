@@ -6956,7 +6956,7 @@ tasks:
     fonts'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect, 2026-12-15, seen on production (build 5bb680d) in Chrome on macOS at 1280 and 1440 px: on /?range=90d
     the Views nav (src/Autonomics/ClientApp/src/shell/AppShell.tsx:36-54, max-w-6xl row, sm:flex-nowrap, nav overflow-x-auto)
@@ -6970,6 +6970,8 @@ tasks:
     or the cue''s presence), and re-accept the affected baselines. README screenshots are retaken after this ships.'
   fixes: M4.49
   batch: B013
+  startedAt: 2026-12-16T12:50-08:00
+  brief: docs/features/briefs/M6.89.md
 - id: M6.90
   milestone: M6
   title: 'README for the public release: land the architect''s readme-oss commit (new text, two production dashboard screenshots)'
