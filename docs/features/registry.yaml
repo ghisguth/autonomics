@@ -6207,7 +6207,7 @@ tasks:
     projection'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ActivityStore.cs:112-195
     GetActivityAsync never loads strength_sets, so the detail''s activity has sets/reps/tonnageKg null and exercises []
@@ -6219,6 +6219,8 @@ tasks:
     you ensure ALL code is perfect, next we will work on open source'''
   fixes: M4.2
   batch: B013
+  startedAt: 2026-12-15T21:19-08:00
+  brief: docs/features/briefs/M6.53.md
 - id: M6.54
   milestone: M6
   title: 'Throttle strip: a tag-save error shows only under the day it was saved for, also when it fails after a day switch'
