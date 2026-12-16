@@ -571,7 +571,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"9 failures; first: ServerError at sleep 2026-12-10");
+		run.Error.ShouldBe("9 failures; first: ServerError at sleep 2026-12-10");
 		harness.Garmin.Session.Requests.Count(r => r.StartsWith("daily ", StringComparison.Ordinal)).ShouldBe(1 + (7 * GarminDailyEndpoints.All.Count));
 	}
 
@@ -593,7 +593,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"8 failures; first: Transport at sleep 2026-12-10");
+		run.Error.ShouldBe("8 failures; first: Transport at sleep 2026-12-10");
 	}
 
 	[Fact]
@@ -618,7 +618,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 
 		// Assert
 		run.Status.ShouldBe(SyncRunStatus.Partial);
-		run.Error.ShouldBe($"8 failures; first: ServerError at sleep 2026-12-10");
+		run.Error.ShouldBe("8 failures; first: ServerError at sleep 2026-12-10");
 	}
 
 	[Theory]

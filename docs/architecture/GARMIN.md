@@ -220,34 +220,33 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 - **Window** (`SyncWindow.Plan`, local calendar, the zone of `Calendar:TimeZone`): `lastSuccess` is the newest run that
   ended `succeeded` or `partial`. The window ends on the current day `To` — `today`, or the next day when
   `garmin_daily_raw` already holds a row dated it (the watch's day after an eastward trip), i.e.
-  `LocalCalendar.CurrentDay(today, newestRawDay)`. When it started on the local `today`
-  and its `resume_from` is null, the window is **short**, `[To-1, To]`. Otherwise it is **full**, counting back from
-  `To`: `From = max(To-59, min(To-6, cursor))`, with `cursor` = the last success's `resume_from` when set, else its
+  `LocalCalendar.CurrentDay(today, newestRawDay)`. When it started on the local `today` and its `resume_from` is null,
+  the window is **short**, `[To-1, To]`. Otherwise it is **full**, counting back from `To`:
+  `From = max(To-59, min(To-6, cursor))`, with `cursor` = the last success's `resume_from` when set, else its
   `window_to`, else the newest `garmin_daily_raw.date` (the archive's last day, which was partial), else `To-59`. The
   window carries a `Probe`: the day after `today` when `To` is `today`, else null (a backfill never probes). So a full
-  run covers at least 7
-  days (Garmin keeps revising recent days; the POC froze a partial day, e.g. one stuck at 66 steps, forever), an outage
-  of up to 60 days is filled, and failed or skipped runs never move the cursor. `resume_from` is recorded by every
-  `succeeded` or `partial` run (`failed` and `skipped` leave it null): the oldest day of its window that must be fetched
-  again, null when there is none. A day must be fetched again when it had no successful daily call (a fetched answer,
-  stored or empty, or a no-data answer is a success; `Unparseable` or a failed call is not), or when the next day's
-  7-day minimum leaves it out (`window_to - 6` or older) and one of the 14 endpoints `DailyWellnessProjector.Endpoints`
-  reads failed on it with `ServerError` or `Transport`, unless the last success already resumed for it (its
-  `resume_from` ≤ the day ≤ its `window_to - 6`): such a day gets one retry and is then given up, so an endpoint that
-  keeps failing costs one extra full run and never holds the cursor. Any other failure (`Rejected`, `Unexpected`,
-  `PrivacyProtected`, `Unparseable`), and a failure of an endpoint the projections do not read, never holds a day that
-  had a successful call; a newer day is fetched again by the next day's first full run anyway. So a partial run never
-  moves the cursor past a day it did not fetch, also when it started today. Days are fetched newest first,
-  then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump `fetched_at`; the
-  row's `source` becomes `sync`.
+  run covers at least 7 days (Garmin keeps revising recent days; the POC froze a partial day, e.g. one stuck at 66
+  steps, forever), an outage of up to 60 days is filled, and failed or skipped runs never move the cursor.
+  `resume_from` is recorded by every `succeeded` or `partial` run (`failed` and `skipped` leave it null): the oldest
+  day of its window that must be fetched again, null when there is none. A day must be fetched again when it had no
+  successful daily call (a fetched answer, stored or empty, or a no-data answer is a success; `Unparseable` or a failed
+  call is not), or when the next day's 7-day minimum leaves it out (`window_to - 6` or older) and one of the 14
+  endpoints `DailyWellnessProjector.Endpoints` reads failed on it with `ServerError` or `Transport`, unless the last
+  success already resumed for it (its `resume_from` ≤ the day ≤ its `window_to - 6`): such a day gets one retry and is
+  then given up, so an endpoint that keeps failing costs one extra full run and never holds the cursor. Any other
+  failure (`Rejected`, `Unexpected`, `PrivacyProtected`, `Unparseable`), and a failure of an endpoint the projections
+  do not read, never holds a day that had a successful call; a newer day is fetched again by the next day's first full
+  run anyway. So a partial run never moves the cursor past a day it did not fetch, also when it started today. Days are
+  fetched newest first, then the 20 endpoints in `GarminDailyEndpoints.All` order. Upserts replace the payload and bump
+  `fetched_at`; the row's `source` becomes `sync`.
 - **Probe** (`SleepProbe.WokeOn`, one paced call before the daily loop): every run whose window ends on `today` asks
   Garmin for tomorrow's sleep. The answer is never stored and never counted. When the watch already woke on that day —
   `dailySleepDTO.sleepEndTimestampLocal` (Garmin's wall clock as epoch ms as if UTC) falls on the probe day and
   `sleepEndTimestampGMT` is not after `TimeProvider` now — the run fetches that day's 20 endpoints first, so it is
-  stored and projected without waiting for a home-zone day to pass. A failed probe follows the failure and outage rules
-  like any call (`FailCall`, counted toward the outage stop, recorded in `failed_steps` as `sleep <probe day>`). The
-  cost: +1 request per run at home (about 156 a full run, about 51 a short one), 21 on the run that switches, 0 while
-  ahead.
+  stored and projected without waiting for a home-zone day to pass. A failed probe counts toward the outage stop only:
+  it is not a run failure, lands in no `failed_steps` and never resets the outage count; a `429`, a block or an
+  `Outage` on it stops the session like any call. The cost: +1 request per run at home (about 156 a full run, about 51
+  a short one), 21 on the run that switches, 0 while ahead.
 - **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
   existing row stays (an empty answer is not evidence the data vanished, and the POC never stored one). A profile is a
   snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
@@ -281,7 +280,8 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   further request: `failed`, `error = "<ServerError|Transport> at <step of the last failure>"`. The count runs across
   the activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), any other answer to a
   daily, profile or sleep-probe call (fetched, no data, empty) and any other failed call (`Rejected`, `Unexpected`,
-  `Unparseable`, `PrivacyProtected`) resets it; a fetched activity page or FIT download leaves it as it is.
+  `Unparseable`, `PrivacyProtected`) resets it — a failed sleep-probe call excepted, which counts toward the stop only
+  and never resets it; a fetched activity page or FIT download leaves it as it is.
   It is not cooled
   down: the next tick tries again and spends at most that many calls. Any other failed call is counted and the run goes
   on: it ends `partial`
@@ -304,8 +304,9 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   HTML `5xx` without `cf-mitigated` on the refresh reads `Outage at refresh` (Garmin is down); a `cf-mitigated` header
   or an HTML `4xx` page stays `Blocked`.
 - **Backfill** (`POST /api/sync/garmin/backfill` with `{"from":"yyyy-MM-dd"}`, or `make garmin-backfill FROM=…`):
-  one run with `trigger = backfill` that fetches history older than any window. Its window is at most 30 days
-  (`BackfillWindow.ChunkDays`), newest day first, ending the day before the **frontier** and never before `from`.
+  a job of chunk runs, each one a run with `trigger = backfill`, that fetches history older than any window. A chunk's
+  window is at most 30 days (`BackfillWindow.ChunkDays`), newest day first, the first chunk ending the day before the
+  **frontier** and no chunk reaching before `from`.
   The frontier is the oldest `garmin_daily_raw.date` or the oldest `window_from` of a backfill run of the configured
   source that ended `succeeded` or `partial`, whichever is older (with neither, today-59); when the newest finished
   backfill run ended `failed`, its window is planned again, since a stop can leave its last day half fetched. `from`
@@ -321,9 +322,8 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   A backfill request during the job, the pause included, answers `409` with the job's newest run, never a
   scheduled sync's. A job field guards the job while the gate guards the runs: the gate is released across the
   pause, so a scheduled tick or a manual sync runs normally during it, and a scheduled tick during a backfill run
-  answers `already-running`. The job shares the
-  sync's cool-down (a
-  backfill stopped by a rate limit, a block or an `Outage` pauses every trigger, and the other way round), session
+  answers `already-running`. The job shares the sync's cool-down (a backfill stopped by a rate limit, a block or an
+  `Outage` pauses every trigger, and the other way round), session
   check, `Sync:RequestDelay` and outage stop. Activities: pages from 0 until the first activity that starts before
   the window or a short page; only unknown activities inside the window are stored, oldest first (newer and known ones
   are the sync's); a failed download is recorded and the next activity follows, a failed page stops the run
@@ -332,9 +332,10 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   whose projected-endpoint call failed with a 5xx or a transport error — and the job fetches the window
   [resume day, the chunk's `window_to`] once more before walking on, a day that fails again being given up (each
   chunk is retried at most once, and a restart between a chunk and its retry loses the retry, like the rest of the
-  job state). Cost: 21 requests a day (20 daily keys and the
-  weight `dateRange` of `stats_and_body`), one per new activity, one opening call and one per page: about 665 for a
-  30-day chunk with one activity a day, about 11 minutes.
+  job state). Cost: 21 requests a day (20 daily keys and the weight `dateRange` of `stats_and_body`), one per new
+  activity, one opening call and one per page: about 665 for a 30-day chunk with one activity a day, about 11 minutes.
+  Every chunk lists activity pages from 0 until it reaches its window (about N/100 pages at a depth of N days, ~600
+  extra over a 5-year backfill).
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run

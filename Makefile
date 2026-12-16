@@ -362,7 +362,7 @@ sync-run-prod: ## Trigger the day sync CronJob once in production and show its l
 	@kubectl --context=$(CTX_PROD) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
 	@kubectl --context=$(CTX_PROD) -n autonomics logs job/sync-run-manual
 
-garmin-backfill: ## Walk 30-day chunks of older Garmin history down to FROM: FROM=yyyy-MM-dd [BASE_URL=http://localhost:8080/autonomics]
+garmin-backfill: ## Walk 30-day chunks of older Garmin history down to FROM: FROM=yyyy-MM-dd [BASE_URL=https://localhost/autonomics]
 ##  Default BASE_URL is the local deployment (MockGarmin). Against a real install it CONTACTS GARMIN: the user's to run, never an agent
 	@test -n "$(FROM)" || { echo "❌ FROM=yyyy-MM-dd is required: the oldest day to fetch" >&2; exit 1; }
 	@curl -sSk --fail-with-body --write-out '\n' -X POST "$(or $(BASE_URL),https://localhost/autonomics)/api/sync/garmin/backfill" -H 'Content-Type: application/json' -d '{"from":"$(FROM)"}'
