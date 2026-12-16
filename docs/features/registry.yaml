@@ -7340,7 +7340,7 @@ tasks:
   tier: T1
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M6.109]
   notes: 'Architect review 2026-12-16: SyncBackfillComponentTests.cs:567-586 starts a local pauses counter at 0 while
     the service count is cumulative, so in the 409-in-pause and 409-in-chunk-2 tests the first iterations advance the
     clock 11 min during a running chunk (the blind advances the row asked to remove), and job end is detected by a 5 s
@@ -7351,7 +7351,7 @@ tasks:
     saying they exist for deterministic tests. Also the tiny window between PrepareAsync''s row insert and MarkChainAsync
     (:409) where a 409 names the previous chunk: set the newest run inside PrepareAsync''s insert path, or document the
     window. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect,
-    next we will work on open source'''
+    next we will work on open source'' [2026-12-16 depends] added M6.109; removed -'
   fixes: M6.68
   batch: B013
 - id: M6.108
