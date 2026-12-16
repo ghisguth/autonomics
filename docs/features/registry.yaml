@@ -7602,7 +7602,10 @@ tasks:
   depends_on: [M4.59]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). A weekly template
     setting, matched against the week''s activities by type; an adherence score per week in the weekly rollup, including
-    the rule that a hilly long run cancels the next day''s base run.'
+    the rule that a hilly long run cancels the next day''s base run. [2026-12-16 note] User 2026-12-16, the template to
+    check against: per week one quality run (threshold OR intervals), one long run, 2-3 strength sessions; Z2 base runs
+    and rest days are not scored. Adherence per week = these three counts against the template, all settings. A long run
+    with Z4 time over the M4.56 limit counts as a long run but not as compliant. Promoted to ready on the user''s word.'
 - id: M4.66
   milestone: M4
   title: 'Daily steps: a steps target setting and a 7-day compliance tile'
