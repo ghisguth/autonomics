@@ -38,6 +38,14 @@ describe("GoalCard", () => {
 		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
 	});
 
+	it("says once that the goal is unavailable when the read failed", () => {
+		render(<GoalCard error={new Error("read failed")} />);
+
+		const alerts = screen.getAllByRole("alert");
+		expect(alerts).toHaveLength(1);
+		expect(alerts[0]).toHaveTextContent("Goal unavailable: read failed");
+	});
+
 	it("says No floor saved when the status is unknown and no floor is saved", () => {
 		render(<GoalCard goal={{ ...bodyGoal, leanStatus: "unknown", targets: { ...bodyGoal.targets, leanMassFloorKg: null } }} />);
 

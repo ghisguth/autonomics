@@ -54,6 +54,16 @@ describe("BodyPage", () => {
 		expect(bodyUrls()).toContain("/autonomics/api/body/goal?date=2026-11-12");
 	});
 
+	it("says the goal is unavailable once when the goal read failed", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => (String(input).includes("/api/body/goal") ? new Response("", { status: 500 }) : new Response(JSON.stringify(readings))));
+
+		page(`/body?${range}`);
+
+		const alerts = await screen.findAllByRole("alert");
+		expect(alerts).toHaveLength(1);
+		expect(alerts[0]).toHaveTextContent("Goal unavailable: HTTP 500");
+	});
+
 	// passes-at-base: pins that the tape tab never asks for the goal
 	it("asks for no goal on the tape tab", async () => {
 		page(`/body?${range}&family=tape`);

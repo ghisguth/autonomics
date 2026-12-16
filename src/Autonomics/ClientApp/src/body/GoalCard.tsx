@@ -1,3 +1,4 @@
+import { describeError } from "../api/client";
 import type { BodyGoalDto, LeanMassStatus } from "../api/types";
 import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
@@ -34,8 +35,16 @@ function floorClause(floorMarginKg: number | null): string | null {
 
 const formatRate = (value: number) => `trend ${formatSignedKg(value)}/week`;
 
-/** The Goal card: the smoothed weight against the saved band with its rate and ETA, the fat-free mass against the floor, and the lean-status chip. */
-export function GoalCard({ goal }: { goal: BodyGoalDto }) {
+/** The Goal card: the smoothed weight against the saved band with its rate and ETA, the fat-free mass against the floor, and the lean-status chip; a failed read says so once. */
+export function GoalCard({ goal, error }: { goal?: BodyGoalDto; error?: Error | null }) {
+	if (goal === undefined) {
+		return error ? (
+			<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
+				Goal unavailable: {describeError(error)}
+			</p>
+		) : null;
+	}
+
 	const band = bandClause(goal);
 	const floor = floorClause(goal.floorMarginKg);
 	const chip = goal.leanStatus === "unknown" && goal.targets.leanMassFloorKg === null ? { ...leanChip.unknown, label: "No floor saved" } : leanChip[goal.leanStatus];

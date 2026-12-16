@@ -68,22 +68,24 @@ interface BodyViewProps {
 	targets?: BodyTargets;
 	/** The goal verdict as of the range end; the card is drawn on the Scale tab only while it is known. */
 	goal?: BodyGoalDto;
+	/** The failure of the goal read, when it failed; the card is replaced by its alert line. */
+	goalError?: Error | null;
 }
 
 /** The scale and tape tabs: charts of every reading and a daily table, as the API returned them. */
-export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice, targets = noTargets, goal }: BodyViewProps) {
+export function BodyView({ family: familyId, onFamilyChange, readings, emptyNotice, targets = noTargets, goal, goalError }: BodyViewProps) {
 	const family = bodyFamilyFor(familyId);
 	const ofKind = readings.filter((reading) => reading.kind === family.kind);
 
 	return (
 		<div className="flex flex-col gap-4">
 			<FamilyTabs label="Body measurements" tabs={tabs} value={family.id} onChange={onFamilyChange} />
-			{ofKind.length === 0 ? emptyNotice : <BodyReadings family={family} ofKind={ofKind} targets={targets} goal={goal} />}
+			{ofKind.length === 0 ? emptyNotice : <BodyReadings family={family} ofKind={ofKind} targets={targets} goal={goal} goalError={goalError} />}
 		</div>
 	);
 }
 
-function BodyReadings({ family, ofKind, targets, goal }: { family: BodyFamily; ofKind: readonly BodyMeasurementDto[]; targets: BodyTargets; goal?: BodyGoalDto }) {
+function BodyReadings({ family, ofKind, targets, goal, goalError }: { family: BodyFamily; ofKind: readonly BodyMeasurementDto[]; targets: BodyTargets; goal?: BodyGoalDto; goalError?: Error | null }) {
 	const [lastOnly, setLastOnly] = useState(true);
 	const [showCharts, setShowCharts] = useState(false);
 	const rows = lastOnly ? lastPerDate(ofKind) : ofKind;
@@ -97,7 +99,7 @@ function BodyReadings({ family, ofKind, targets, goal }: { family: BodyFamily; o
 		<>
 			{family.kind === "scale" && (
 				<>
-					{goal !== undefined && <GoalCard goal={goal} />}
+					<GoalCard goal={goal} error={goalError} />
 					<ChangeStrip readings={ofKind} />
 				</>
 			)}

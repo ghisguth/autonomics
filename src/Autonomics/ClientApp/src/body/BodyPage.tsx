@@ -61,6 +61,7 @@ export function BodyPage() {
 					readings={body.data}
 					targets={targetsOf(settings.data)}
 					goal={goal.data}
+					goalError={goal.error}
 					emptyNotice={lastReading.data === undefined && !lastReading.isError ? undefined : <EmptyNotice last={last} known={lastReading.data !== undefined} from={from} to={to} params={params} />}
 				/>
 			)}
