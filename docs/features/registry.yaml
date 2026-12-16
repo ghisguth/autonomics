@@ -6510,7 +6510,7 @@ tasks:
     it starts'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncService.cs:177
     sets CurrentRun once; a sync during a pause replaces it, and SyncShutdownService.cs:25-28 then waits for a finished
@@ -6525,6 +6525,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T03:13-08:00
   brief: docs/features/briefs/M6.67.md
+  doneAt: 2026-12-16T03:53-08:00
+  report: docs/features/reports/M6.67.md
+  commits: [f68ee638]
+  falsifierGoSha: f68ee638
 - id: M6.68
   milestone: M6
   title: Backfill 409 during chunk 2 or later answers that chunk's running run; deterministic backfill tests
