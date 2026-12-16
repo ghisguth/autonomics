@@ -99,13 +99,13 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 
 		// The job is parked in its first pause: the 409 carries chunk 1's finished run.
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		var duringPause = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken);
 		var already = duringPause.ShouldBeOfType<SyncAlreadyRunning>();
 		harness.Time.Advance(TimeSpan.FromMinutes(11));
 
 		// The second chunk ran and the job is parked again: the 409 now carries the second chunk's finished run.
-		await service.WaitForBackfillAsync(0, 2, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 2);
 		var secondId = (long)(await harness.ReadAllAsync("SELECT id FROM sync_runs ORDER BY id"))[1][0];
 		var second = (await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken)).ShouldBeOfType<SyncAlreadyRunning>();
 		await AdvanceUntilDoneAsync(harness, started.Completion);
@@ -136,13 +136,13 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 
 		// The job is parked in its first pause; from there the hold keeps every request of chunk 2 until the test releases it.
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		harness.Garmin.Session.BeforeRequest = async (_, token) => await released.Task.WaitAsync(TimeSpan.FromSeconds(60), token);
 		harness.Time.Advance(TimeSpan.FromMinutes(11));
 
 		// Chunk 2 has started and holds at its first request: the 409 must name it, running, not chunk 1's finished run.
-		await service.WaitForBackfillAsync(2, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 2, 1);
 		var secondId = (long)(await harness.ReadAllAsync("SELECT id FROM sync_runs ORDER BY id"))[1][0];
 		var duringChunk = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 9, 20), TestContext.Current.CancellationToken);
 		var already = duringChunk.ShouldBeOfType<SyncAlreadyRunning>();
@@ -169,9 +169,9 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		// Act: two chunks with one pause between; after chunk 2 the job ends with the clock unmoved, so no pause can follow it.
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		harness.Time.Advance(TimeSpan.FromMinutes(11));
-		await service.WaitForBackfillAsync(2, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 2, 1);
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
 		// Assert
@@ -194,7 +194,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 
 		// Act: the job is parked in its pause with its gate released, so the manual route starts and finishes a normal run during it.
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		using var client = harness.CreateClient();
 		using var content = new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
 		using var response = await client.PostAsync(new Uri("/autonomics/api/sync/garmin", UriKind.Relative), content, TestContext.Current.CancellationToken);
@@ -226,7 +226,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 
 		// The job is parked in its pause: watch the endpoint for the whole pause window.
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		using var client = harness.CreateClient();
 		var runningSeen = false;
 		for (var waited = TimeSpan.Zero; waited < TimeSpan.FromSeconds(1); waited += TimeSpan.FromMilliseconds(25))
@@ -253,7 +253,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		// Act
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 
 		// A scheduled run during the pause hits the scripted 429 and records the stop; the job's gate is released across the pause.
 		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, null) : null;
@@ -280,7 +280,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		// Act
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 
 		// A scheduled run during the pause becomes the process's running run; the job's 409 must still name the backfill's newest run.
 		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
@@ -306,7 +306,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var service = harness.Services.GetRequiredService<SyncService>();
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 1), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 
 		// Act: the session expires while the job waits in its pause: the checks follow the pause, so the next chunk is skipped, never run.
 		harness.Session.Status = GarminAuthStatus.Expired;
@@ -449,7 +449,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var service = harness.Services.GetRequiredService<SyncService>();
 		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 
 		// A scheduled sync runs during the pause: it replaces the process's current run with its own finished task.
 		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
@@ -458,7 +458,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		// The job leaves its pause and chunk 2 is held at its first request while the shutdown guard is called directly.
 		harness.Garmin.Session.BeforeRequest = (_, token) => Task.Delay(Timeout.Infinite, token);
 		harness.Time.Advance(TimeSpan.FromMinutes(11));
-		await service.WaitForBackfillAsync(2, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 2, 1);
 		var shutdown = new SyncShutdownService(service);
 		var guard = shutdown.StopAsync(TestContext.Current.CancellationToken);
 
@@ -484,7 +484,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var started = start.ShouldBeOfType<SyncStarted>();
 
 		// Act: the job's own pause signal proves it is suspended in its pause when the application stops; the job ends at the pause, never faulting on the cancelled token.
-		await service.WaitForBackfillAsync(0, 1, TestContext.Current.CancellationToken);
+		await WaitForStageAsync(service, 0, 1);
 		var requestsAfterChunk1 = harness.Garmin.Session.Requests.Count;
 		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
 		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
@@ -496,6 +496,12 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		(await harness.ReadAllAsync("SELECT status, error FROM sync_runs ORDER BY id")).ShouldBe([["succeeded", DBNull.Value]]);
 		harness.Garmin.Session.Requests.Count.ShouldBe(requestsAfterChunk1);
 	}
+
+	// Waits for the job's stage signals with a cap: a stage that never arrives fails the test instead of hanging it.
+	private static Task WaitForStageAsync(SyncService service, int chunkStarts, int pauses) =>
+		service
+			.WaitForBackfillAsync(chunkStarts, pauses, TestContext.Current.CancellationToken)
+			.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
 	// Starts a run while the backfill job waits in its pause: the job's gate is released across the pause, so the start succeeds at once.
 	private static async Task<SyncRunDto> RunDuringPauseAsync(SyncHarness harness, SyncTrigger trigger)

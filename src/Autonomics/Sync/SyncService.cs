@@ -426,18 +426,20 @@ internal sealed class SyncService : ISyncService, IDisposable
 	// The pause between two chunks waits on the TimeProvider and returns false when the application stops, so the chain breaks before it takes the gate back and the job ends at the pause with the last chunk's row; the job flag answers a second backfill across it, the gate released for the pause.
 	private async Task<bool> PauseAsync(CancellationToken stopping)
 	{
-		SignalPauseEntered();
 		var pause = _options.Value.BackfillPause;
-		if (pause > TimeSpan.Zero)
+		try
 		{
-			try
+			if (pause > TimeSpan.Zero)
 			{
-				await Task.Delay(pause, _time, stopping).ConfigureAwait(false);
+				// The timer is registered before the signal: a clock advance right after the signal fires a timer that already exists, so the signal never precedes the pause it proves.
+				var waiting = Task.Delay(pause, _time, stopping);
+				SignalPauseEntered();
+				await waiting.ConfigureAwait(false);
 			}
-			catch (OperationCanceledException)
-			{
-				// The application is stopping: the pause ends with it and the job stops too.
-			}
+		}
+		catch (OperationCanceledException)
+		{
+			// The application is stopping: the pause ends with it and the job stops too.
 		}
 
 		return !stopping.IsCancellationRequested;
