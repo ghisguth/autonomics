@@ -30,6 +30,7 @@ public sealed class DiTokenClient
 		var blocked = false;
 		var anyHttp = false;
 		StepResult? blockStep = null;
+		StepResult? outageStep = null;
 		GarminResponse? last = null;
 		foreach (var clientId in GarminEndpoints.DiClientIds)
 		{
@@ -60,18 +61,32 @@ public sealed class DiTokenClient
 
 			var answer = response.Failure();
 			blocked |= answer == StepOutcome.Blocked;
-			if (answer == StepOutcome.Blocked && !GarminResponse.IsOutage(response.Status, response.Kind, response.CfMitigated))
+			if (answer == StepOutcome.Blocked)
 			{
-				blockStep = response.ToStep(step, StepOutcome.Blocked);
+				// An outage-shaped block is remembered as the step an exchange of only outage blocks reads as; a challenge or an HTML 4xx block stays the reported step.
+				if (GarminResponse.IsOutage(response.Status, response.Kind, response.CfMitigated))
+				{
+					outageStep = response.ToStep(step, StepOutcome.Blocked);
+				}
+				else
+				{
+					blockStep = response.ToStep(step, StepOutcome.Blocked);
+				}
 			}
 		}
 
 		var outcome = blocked ? StepOutcome.Blocked : anyHttp ? StepOutcome.Rejected : StepOutcome.Unexpected;
 		var failed = Fail(last!, step, outcome, tried);
+		var refusal = last!.Status is 400 or 401 or 403 && last.Kind == BodyKind.Json;
 		last!.Dispose();
 
 		// A block on any attempt wins: when a non-outage block answered, its step is reported so the outage rule never reads past it.
-		return blockStep is { } block ? failed with { Step = block } : failed;
+		// A JSON refusal that lands after an outage step reports the outage step, so the exchange reads as an Outage, not a block; Blocked stays only when no outage preceded the refusal.
+		return blockStep is { } block
+			? failed with { Step = block }
+			: refusal && outageStep is { } outage
+				? failed with { Step = outage }
+				: failed;
 	}
 
 	public async Task<DiReply> RefreshAsync(GarminTokenSet tokens, CancellationToken cancellationToken)

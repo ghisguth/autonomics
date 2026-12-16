@@ -177,6 +177,29 @@ public sealed class DiTokenClientTests
 	}
 
 	[Fact]
+	public async Task ExchangeShouldReportTheOutageStepWhenAJsonRefusalFollowsAnOutageAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+		for (var i = 1; i < 4; i++)
+		{
+			stub.Enqueue(TokenUrl, 400, "{\"error\":\"invalid_client\"}");
+		}
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(503);
+		reply.Step.Body.ShouldBe(BodyKind.Html);
+		reply.Tried.ShouldBe(4);
+	}
+
+	[Fact]
 	public async Task ExchangeShouldStayBlockedWhenACloudflareBlockSharesTheRunAnHtml503Async()
 	{
 		// Arrange
