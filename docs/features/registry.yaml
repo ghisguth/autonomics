@@ -7504,7 +7504,7 @@ tasks:
     short sleep'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Fire when the 7-day HRV average
     dropped by more than half of the 60-day standard deviation over the last 5 days and last night''s HRV is below the
