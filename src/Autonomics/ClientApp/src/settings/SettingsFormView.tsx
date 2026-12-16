@@ -41,11 +41,6 @@ function NumberField({ id, label, kind, value, error, help, onChange }: InputPro
 			<label htmlFor={id} className="text-secondary text-sm">
 				{label}
 			</label>
-			{help !== undefined && (
-				<p id={`${id}-help`} className="text-muted text-xs">
-					{help}
-				</p>
-			)}
 			<input
 				id={id}
 				type="number"
@@ -56,6 +51,11 @@ function NumberField({ id, label, kind, value, error, help, onChange }: InputPro
 				onChange={(event) => onChange(id, event.target.value)}
 				className={`bg-surface h-11 rounded-md border px-3 text-sm tabular-nums ${error === undefined ? "border-hairline-strong" : "border-bad"}`}
 			/>
+			{help !== undefined && (
+				<p id={`${id}-help`} className="text-muted text-xs">
+					{help}
+				</p>
+			)}
 			{error !== undefined && (
 				<p id={`${id}-error`} className="text-bad text-xs">
 					{error}

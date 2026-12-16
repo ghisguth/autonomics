@@ -94,6 +94,22 @@ describe("SettingsFormView", () => {
 		expect(screen.getByRole("group", { name: "Leave out of the baseline" })).toHaveAccessibleDescription(`${EXCLUDED_TAGS_HELP} Must not list a tag twice.`);
 	});
 
+	it("renders the help line under its input, with the label first and the description list unchanged", () => {
+		const { container } = render(<SettingsFormView {...props({ errors: { "throttle.baselineGapDays": "Must be between 0 and 365." } })} />);
+		const label = container.querySelector('label[for="throttle.baselineGapDays"]');
+		const field = screen.getByLabelText("Baseline gap (days)");
+		const help = document.getElementById("throttle.baselineGapDays-help");
+		const error = document.getElementById("throttle.baselineGapDays-error");
+
+		expect(label).not.toBeNull();
+		expect(help).not.toBeNull();
+		expect(error).not.toBeNull();
+		expect(label!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+		expect(field.compareDocumentPosition(help!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+		expect(help!.compareDocumentPosition(error!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+		expect(field).toHaveAttribute("aria-describedby", "throttle.baselineGapDays-help throttle.baselineGapDays-error");
+	});
+
 	it("shows the baseline gap as a whole-day field with its help line, and links the server's range message", () => {
 		const { rerender } = render(<SettingsFormView {...props()} />);
 		const field = screen.getByLabelText("Baseline gap (days)");
