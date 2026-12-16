@@ -6534,7 +6534,7 @@ tasks:
   title: Backfill 409 during chunk 2 or later answers that chunk's running run; deterministic backfill tests
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncService.cs:302
     sets _running but not _backfillNewest at chunk start, so a 409 carries the previous chunk''s finished run (API.md:43
@@ -6545,6 +6545,8 @@ tasks:
     the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M5.29
   batch: B013
+  startedAt: 2026-12-16T03:57-08:00
+  brief: docs/features/briefs/M6.68.md
 - id: M6.69
   milestone: M6
   title: 'Backfill: a chunk whose transient failures hit projected endpoints is fetched again once, not walked past'
