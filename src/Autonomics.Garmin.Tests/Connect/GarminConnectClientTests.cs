@@ -748,6 +748,24 @@ public sealed class GarminConnectClientTests
 	}
 
 	[Fact]
+	public async Task ARequestResentAfterTheForcedRefreshShouldCountEachSendAsync()
+	{
+		// passes-at-base: the 401 re-send counts twice; the increment stays inside the retry loop
+		// Arrange
+		using var stub = new StubHandler();
+		stub.Enqueue(SummaryUrl, 401, "{}").Enqueue(SummaryUrl, 200, """{"ok":true}""");
+		using var fixture = await OpenAsync(stub);
+
+		// Act
+		var result = await fixture.Session.GetDailyAsync("summary", Day, TestContext.Current.CancellationToken);
+
+		// Assert
+		result.ShouldBe(new GarminFetched<string>("""{"ok":true}"""));
+		fixture.Session.RequestsSent.ShouldBe(3);
+		fixture.Session.RequestsSent.ShouldBe(stub.Requests.Count);
+	}
+
+	[Fact]
 	public async Task ARetryThatIsUnauthorizedAgainShouldStopAsync()
 	{
 		// Arrange

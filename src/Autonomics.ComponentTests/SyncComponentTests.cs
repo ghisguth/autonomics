@@ -461,7 +461,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
-		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.ServerError, new StepResult("social_profile", StepOutcome.Success, 500, BodyKind.Json, null, null, null, 12, null));
+		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.ServerError, new StepResult("social_profile", StepOutcome.Success, 500, BodyKind.Json, null, null, null, 12, null), RequestsSent: 1);
 
 		// Act
 		var run = await harness.RunAsync();
@@ -471,6 +471,22 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		run.Error.ShouldBe("ServerError at open");
 		(await harness.CountsOfAsync(run.Id))["requests"]!.GetValue<int>().ShouldBe(1);
 		JsonNode.DeepEquals(JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0]), JsonNode.Parse("""[{"endpoint":"open","day":null,"kind":"ServerError","status":500}]""")).ShouldBeTrue();
+	}
+
+	[Fact]
+	public async Task OpenFailedAfterARefreshShouldReportTheRequestsTheSessionSentAsync()
+	{
+		// Arrange: the opening 401 forced the run's one refresh and the re-sent open failed too: two requests went out.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.OpenResult = new GarminConnectFailed(GarminFetchFailure.Unauthorized, new StepResult("social_profile", StepOutcome.Rejected, 401, BodyKind.Json, null, null, null, 12, null), RequestsSent: 2);
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("Unauthorized at open");
+		(await harness.CountsOfAsync(run.Id))["requests"]!.GetValue<int>().ShouldBe(2);
 	}
 
 	[Fact]

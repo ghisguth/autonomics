@@ -388,8 +388,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 				outcome.Fail(RefreshStop.KindOf(unavailable.Reason) is { } kind ? $"{kind} at {RefreshStop.Step}" : "Unavailable");
 				break;
 			case GarminConnectFailed failed:
-				// Only the failure decides: the step's own outcome field is not trusted.
-				state.Requests = failed.Step is null ? 0 : 1;
+				// Only the failure decides: the step's own outcome field is not trusted; the count is the session's own.
+				state.Requests = failed.RequestsSent;
 
 				// A refresh the opening 401 forced and Garmin rate-limited or blocked is that rate limit or block, as it is mid-run.
 				var failure = RefreshStop.KindOf(failed.Refresh) is { } refreshKind ? new SyncFailure(refreshKind, RefreshStop.Step, null, failed.Step, null) : new SyncFailure(failed.Failure.ToString(), "open", null, failed.Step, null);

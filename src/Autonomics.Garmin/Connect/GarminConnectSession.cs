@@ -57,7 +57,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 		using var exchange = await ExecuteAsync(SocialProfileStep, GarminConnectRoutes.SocialProfile, JsonAccept, binary: false, cancellationToken).ConfigureAwait(false);
 		if (exchange.Failure is { } failure)
 		{
-			return new GarminConnectFailed(failure, exchange.FailureStep, Stopped?.Refresh);
+			return new GarminConnectFailed(failure, exchange.FailureStep, Stopped?.Refresh, RequestsSent);
 		}
 
 		var response = exchange.Response!;
@@ -71,7 +71,7 @@ internal sealed class GarminConnectSession : IGarminConnectSession
 			return new GarminConnectOpened(this);
 		}
 
-		return new GarminConnectFailed(GarminFetchFailure.Unexpected, exchange.Describe(StepOutcome.Unexpected));
+		return new GarminConnectFailed(GarminFetchFailure.Unexpected, exchange.Describe(StepOutcome.Unexpected), RequestsSent: RequestsSent);
 	}
 
 	public async Task<GarminFetch<string>> GetDailyAsync(string endpoint, DateOnly day, CancellationToken cancellationToken)
