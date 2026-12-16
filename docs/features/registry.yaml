@@ -7516,7 +7516,7 @@ tasks:
   title: 'Strength page: sessions per week against a planned number (setting, default 3), so a gap shows'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
