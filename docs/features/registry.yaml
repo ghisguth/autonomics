@@ -184,7 +184,7 @@ batches:
   tasks: [M6.47, M6.28, M4.1, M4.4, M4.2, M6.26, M6.27, M2.26, M4.3, M4.37, M5.24, M6.46, M4.42, M4.43, M4.44, M4.45,
     M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51, M6.52, M6.53,
     M6.54, M6.55, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68, M6.69, M6.70,
-    M6.71]
+    M6.71, M6.72]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -6471,4 +6471,18 @@ tasks:
     is not a run failure and not in failed_steps; tests. [2026-12-15 note] joined B013 on the user''s word: User 2026-12-15:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M4.50
+  batch: B013
+- id: M6.72
+  milestone: M6
+  title: 'Day tags PUT: an undefined numeric tag answers 400, not 500'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DayTagsController.cs:87
+    -> DayTagStore.cs:57: {"tags":[9]} binds to (DayTag)9 (JsonStringEnumConverter accepts numbers) and WireValues.ToText
+    throws KeyNotFoundException (500). Guard with Enum.IsDefined like SettingsValidator and ReprocessController; add [9]
+    to PutDayTagsShouldRejectABadRequestAsync. [2026-12-15 note] joined B013 on the user''s word: User 2026-12-15: ''Can
+    you ensure ALL code is perfect, next we will work on open source'''
+  fixes: M4.1
   batch: B013
