@@ -179,6 +179,7 @@ public sealed class GarminConnectClientTests
 		var failed = open.ShouldBeOfType<GarminConnectFailed>();
 		failed.Failure.ShouldBe(GarminFetchFailure.Unexpected);
 		failed.Step.ShouldNotBeNull().Step.ShouldBe("social_profile");
+		failed.RequestsSent.ShouldBe(1);
 		stub.Requests.Count.ShouldBe(1);
 	}
 
@@ -868,6 +869,7 @@ public sealed class GarminConnectClientTests
 		var failed = open.ShouldBeOfType<GarminConnectFailed>();
 		failed.Failure.ShouldBe(GarminFetchFailure.Unauthorized);
 		failed.Refresh.ShouldBe(answer);
+		failed.RequestsSent.ShouldBe(1);
 	}
 
 	[Fact]
