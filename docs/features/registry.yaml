@@ -6357,7 +6357,7 @@ tasks:
   title: 'Settings form: help lines sit under their inputs, so the General row''s labels line up'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SettingsFormView.tsx:40-46
     with fields.ts:31: help text between label and input pushes the other labels down (ragged General row, settings-desktop-dark.png);
@@ -6366,6 +6366,8 @@ tasks:
     perfect, next we will work on open source'''
   fixes: M6.46
   batch: B013
+  startedAt: 2026-12-16T00:12-08:00
+  brief: docs/features/briefs/M6.60.md
 - id: M6.61
   milestone: M6
   title: 'Wellness markers: the tag names are visible to sighted users and the Tagged day key lines up with the series
