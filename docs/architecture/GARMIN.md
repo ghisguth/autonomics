@@ -376,6 +376,7 @@ app cannot add a header to its own Garmin calls):
 | Route | Effect |
 | :-- | :-- |
 | `MockGarmin:AccessToken` (config) | a token accepted from startup |
+| `MockGarmin:VarySamples` (config) | `true` varies the `hrv`, `sleep` and `training_readiness` samples deterministically by date (the red readiness score spread over 10-25) and lets synthetic runs and strength sessions join the list (default off) |
 | `POST /mock/tokens` `{"accessToken", "expiresAt"?}` | accept a token, optionally until `expiresAt` (`TimeProvider`) |
 | `DELETE /mock/tokens/{token}` | revoke a token |
 | `POST /mock/scenarios` `{"pathPrefix", "status"?, "retryAfterSeconds"?, "times"?, "body"?}` | the next `times` (default 1) requests under `pathPrefix` answer `status` (with `Retry-After`), before the token check; `status` is required unless `body` is given; `body` `cloudflare` is an HTML challenge (default `403`, `text/html`, `server: cloudflare`, `cf-mitigated: challenge`, `<title>Just a moment...</title>`), `error-429` is `{"error":{"status-code":"429"}}` (default `200`); another `body` is `400` |
