@@ -6652,6 +6652,7 @@ tasks:
   startedAt: 2026-12-16T07:14-08:00
   brief: docs/features/briefs/M6.73.md
   group: M6.72,M6.73
+  rejections: {tests: 1}
 - id: M6.74
   milestone: M6
   title: 'Docs: /api/hypotheses in the API.md route table; H4 best-lag caveat; M6.28 ''Green from day 47'' wording'
