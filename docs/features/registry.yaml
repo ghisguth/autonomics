@@ -185,7 +185,7 @@ batches:
     M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51, M6.52, M6.53,
     M6.54, M6.55, M6.83, M6.86, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68,
     M6.69, M6.70, M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77, M6.78, M6.79, M6.80, M6.81, M6.82, M6.84, M6.85, M6.87,
-    M6.88, M6.89, M6.90, M6.92, M6.93]
+    M6.88, M6.89, M6.90, M6.92, M6.93, M6.94]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -7063,4 +7063,26 @@ tasks:
     no hover change and a default cursor while disabled. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.54
+  batch: B013
+- id: M6.94
+  milestone: M6
+  title: 'Throttle strip selection: the ring hides the selected day''s data on phones; touch users get a real path; the
+    cell group is a labelled toolbar with the app''s focus style'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review 2026-12-16 (verified on visual/baselines/interactions.spec.ts/strip-day-tags-mobile-light.png):
+    cells are 3-4 px wide on a phone, so ''ring-2 ring-inset ring-brand'' (ThrottleStripView.tsx:12, :139) paints the
+    whole selected column brand blue in all six rows, hiding its Green/Red/fired colours and tag state and reading as
+    a fourth status colour. The M6.83 report says the 44 px rule is met by the row height (h-5 = 20 px): false, the tap
+    target is about 4x20 px. Decisions: mark the selected day outside the cells (a caret or bar under the column, not
+    on it), never a fill or inset ring; give touch users 44 px previous-day and next-day buttons beside ''Viewing <date>''
+    in the preview, the strip cells staying a dense visual target (say so in a comment, not as a met rule); the button
+    row gets role=toolbar with an aria-label (''Days in the strip; arrow keys move''); the cells get the app''s focus-visible:outline-brand
+    style; clicking the selected cell to deselect leaves tabIndex 0 on the cell that has focus. Tests: ArrowLeft and both
+    end clamps (an ArrowLeft-as-+1 mutation goes red), the toolbar role and label, the deselect focus rule, the prev/next
+    buttons. Re-accept the strip baselines after opening them. [2026-12-16 note] joined B013 on the user''s word: User
+    2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
+  fixes: M6.83
   batch: B013
