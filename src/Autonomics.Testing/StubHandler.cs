@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 
 namespace Autonomics.Testing;
@@ -15,7 +16,7 @@ public sealed class StubHandler : HttpMessageHandler
 	/// <summary>How many times this handler was disposed (a session that was parked must be disposed exactly once).</summary>
 	public int DisposeCount { get; private set; }
 
-	public StubHandler Enqueue(string endpoint, int status, string body, string contentType = "application/json", params (string Name, string Value)[] headers)
+	public StubHandler Enqueue(string endpoint, int status, string body, string? contentType = "application/json", params (string Name, string Value)[] headers)
 	{
 		if (!_routes.TryGetValue(endpoint, out var queue))
 		{
@@ -27,7 +28,7 @@ public sealed class StubHandler : HttpMessageHandler
 		{
 			var response = new HttpResponseMessage((HttpStatusCode)status)
 			{
-				Content = new StringContent(body, Encoding.UTF8, contentType),
+				Content = ContentOf(body, contentType),
 			};
 			foreach (var (name, value) in headers)
 			{
@@ -78,5 +79,13 @@ public sealed class StubHandler : HttpMessageHandler
 		}
 
 		return queue.Dequeue()();
+	}
+
+	// A null content type sends no Content-Type header: StringContent would default a null media type to text/plain, which is not what a row claiming none means.
+	private static StringContent ContentOf(string body, string? contentType)
+	{
+		var content = new StringContent(body, Encoding.UTF8);
+		content.Headers.ContentType = contentType is null ? null : MediaTypeHeaderValue.Parse(contentType);
+		return content;
 	}
 }

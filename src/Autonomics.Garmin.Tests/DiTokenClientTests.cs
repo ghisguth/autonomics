@@ -161,7 +161,7 @@ public sealed class DiTokenClientTests
 		using var stub = new StubHandler();
 		for (var i = 0; i < 4; i++)
 		{
-			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
 		}
 
 		using var client = new HttpClient(stub);
@@ -181,7 +181,7 @@ public sealed class DiTokenClientTests
 	{
 		// Arrange
 		using var stub = new StubHandler();
-		stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+		stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
 		for (var i = 1; i < 4; i++)
 		{
 			stub.Enqueue(TokenUrl, 400, "{\"error\":\"invalid_client\"}");
@@ -207,7 +207,7 @@ public sealed class DiTokenClientTests
 		stub.Enqueue(TokenUrl, 403, "<html><title>Just a moment...</title></html>", "text/html", ("cf-mitigated", "challenge"));
 		for (var i = 0; i < 3; i++)
 		{
-			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
 		}
 
 		using var client = new HttpClient(stub);
@@ -229,7 +229,7 @@ public sealed class DiTokenClientTests
 		stub.Enqueue(TokenUrl, 403, "<html><title>Attention Required</title></html>", "text/html");
 		for (var i = 0; i < 3; i++)
 		{
-			stub.Enqueue(TokenUrl, 503, "<html><title>Service Unavailable</title></html>", "text/html");
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
 		}
 
 		using var client = new HttpClient(stub);
