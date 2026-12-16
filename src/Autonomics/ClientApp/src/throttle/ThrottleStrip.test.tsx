@@ -300,6 +300,38 @@ describe("ThrottleStrip", () => {
 		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 	});
 
+	it("gives the strip's day row one Tab stop, moves the selection with the arrow keys, and rings the selected day", async () => {
+		mockStrip();
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		const firstDay = await screen.findByRole("button", { name: "Thu, Oct 15: Green" });
+		const secondDay = screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" });
+		// One Tab stop in the row: the first day's cell until a day is selected.
+		expect(firstDay).toHaveAttribute("tabindex", "0");
+		expect(secondDay).toHaveAttribute("tabindex", "-1");
+
+		firstDay.focus();
+		await user.keyboard("{ArrowRight}");
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+		expect(document.activeElement).toBe(secondDay);
+		expect(secondDay).toHaveClass("ring-2", "ring-inset", "ring-brand");
+		expect(firstDay).not.toHaveClass("ring-brand");
+		// The ring renders in the other rows' cells for the selected day too.
+		expect(screen.getByTitle("Thu, Oct 15, HRV: Clear")).not.toHaveClass("ring-brand");
+		expect(screen.getByTitle("Fri, Oct 16, HRV: Fired")).toHaveClass("ring-brand");
+
+		await user.keyboard("{Home}");
+		expect(firstDay).toHaveAttribute("aria-pressed", "true");
+		await user.keyboard("{End}");
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+
+		// Clicking the selected day still toggles the selection off.
+		await user.click(secondDay);
+		expect(secondDay).toHaveAttribute("aria-pressed", "false");
+		expect(secondDay).not.toHaveClass("ring-brand");
+	});
+
 	it("keeps the chips disabled on another day while a tag save runs", async () => {
 		// passes-at-base: a running save keeps every chip disabled on every day until it ends.
 		mockStrip({ put: () => new Promise<Response>(() => undefined) });

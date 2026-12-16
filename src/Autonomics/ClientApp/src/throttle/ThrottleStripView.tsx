@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { DayTagsDto, ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
 import { dayTagList } from "../format/labels";
 import { formatLocalDay, formatShortDay } from "../format/time";
@@ -8,6 +8,8 @@ const verdictLabel: Record<ThrottleVerdict, string> = { fired: "Fired", clear: "
 
 /** Every cell keeps the size and border of a filled one; an empty cell only has its fill taken away. */
 const cellBase = "h-5 min-w-1 flex-1 border";
+/** The selected day wears this ring in every row's cell for it. */
+const selectedRing = "ring-2 ring-inset ring-brand";
 const filled = "border-transparent";
 /** Softer in light mode by opacity on the status tokens; dark keeps the solid fill. */
 const goodFill = "bg-good/80 dark:bg-good";
@@ -114,6 +116,27 @@ export function ThrottleStripView({
 	const count = (condition: ThrottleCondition) => days.filter((day) => day.condition === condition).length;
 	const hasData = days.some((day) => day.condition !== "unknown");
 	const tagsByDate = new Map(tags.map((day) => [day.date, day.tags]));
+	const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
+	// One Tab stop per row: the selected day's cell, or the first day's when nothing is selected.
+	const tabbableIndex = Math.max(
+		0,
+		days.findIndex((day) => day.date === selectedDate),
+	);
+	const moveSelection = (to: number) => {
+		const index = Math.min(days.length - 1, Math.max(0, to));
+		onSelectDay(days[index].date);
+		cellRefs.current[index]?.focus();
+	};
+	const onCellKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+		const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: days.length - 1 };
+		const to = moves[event.key];
+		if (to === undefined) {
+			return;
+		}
+		event.preventDefault();
+		moveSelection(to);
+	};
+	const ringOf = (date: string) => (date === selectedDate ? ` ${selectedRing}` : "");
 
 	return (
 		<section aria-label="Readiness Throttle history" className="border-hairline bg-surface rounded-lg border p-4">
@@ -129,15 +152,20 @@ export function ThrottleStripView({
 							<div className="flex items-center gap-2">
 								<span className="text-muted w-20 shrink-0 text-xs">Condition</span>
 								<div className="flex min-w-0 flex-1 gap-px">
-									{days.map((day) => (
+									{days.map((day, index) => (
 										<button
 											key={day.date}
 											type="button"
+											ref={(element) => {
+												cellRefs.current[index] = element;
+											}}
 											title={conditionTitle(day)}
 											aria-label={conditionTitle(day)}
 											aria-pressed={day.date === selectedDate}
+											tabIndex={index === tabbableIndex ? 0 : -1}
 											onClick={() => onSelectDay(day.date === selectedDate ? null : day.date)}
-											className={`appearance-none ${cellClass(day, conditionFill[day.condition])}`}
+											onKeyDown={(event) => onCellKeyDown(event, index)}
+											className={`appearance-none ${cellClass(day, conditionFill[day.condition])}${ringOf(day.date)}`}
 										/>
 									))}
 								</div>
@@ -147,7 +175,11 @@ export function ThrottleStripView({
 									<span className="text-muted w-20 shrink-0 text-xs">{signal.label}</span>
 									<div className="flex min-w-0 flex-1 gap-px">
 										{days.map((day) => (
-											<span key={day.date} title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`} className={cellClass(day, verdictFill[day[signal.key].verdict])} />
+											<span
+												key={day.date}
+												title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`}
+												className={`${cellClass(day, verdictFill[day[signal.key].verdict])}${ringOf(day.date)}`}
+											/>
 										))}
 									</div>
 								</div>
@@ -159,9 +191,9 @@ export function ThrottleStripView({
 										const dayTags = tagsByDate.get(day.date) ?? [];
 										// No Monday divider here: this row shows tag presence, and a tick in the gap before a Monday reads as a marker on a phone.
 										return dayTags.length === 0 ? (
-											<span key={day.date} className="h-3 min-w-1 flex-1" />
+											<span key={day.date} className={`h-3 min-w-1 flex-1${ringOf(day.date)}`} />
 										) : (
-											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className="bg-muted h-3 min-w-1 flex-1" />
+											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className={`bg-muted h-3 min-w-1 flex-1${ringOf(day.date)}`} />
 										);
 									})}
 								</div>

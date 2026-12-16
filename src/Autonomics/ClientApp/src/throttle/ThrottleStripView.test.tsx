@@ -166,12 +166,13 @@ describe("ThrottleStripView", () => {
 		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveAttribute("aria-pressed", "false");
 
 		await user.tab();
-		expect(screen.getByRole("button", { name: "Thu, Oct 15: Green" })).toHaveFocus();
+		// The roving stop of the row is the selected day's cell.
+		expect(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" })).toHaveFocus();
 		await user.keyboard("{Enter}");
-		expect(onSelectDay).toHaveBeenCalledWith("2026-10-15");
-
-		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
 		expect(onSelectDay).toHaveBeenCalledWith(null);
+
+		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(onSelectDay).toHaveBeenCalledWith("2026-10-15");
 	});
 
 	it("leaves the drawn grid to assistive technology now that its condition cells are focusable buttons", () => {
