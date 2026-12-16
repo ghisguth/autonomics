@@ -6338,7 +6338,7 @@ tasks:
   title: One ZEBRA_ABOVE_ROWS constant in components/, used by all five tables
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. HypothesesView.tsx:7
     imports ZEBRA_ABOVE_WEEKS from a sibling feature for 14 tests; the ''more than 10 rows'' rule is still copied in DailyTable,
@@ -6346,6 +6346,8 @@ tasks:
     word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M4.54
   batch: B013
+  startedAt: 2026-12-15T23:57-08:00
+  brief: docs/features/briefs/M6.59.md
 - id: M6.60
   milestone: M6
   title: 'Settings form: help lines sit under their inputs, so the General row''s labels line up'
