@@ -248,7 +248,7 @@ describe("ThrottleStrip", () => {
 		}
 	});
 
-	it("clears a failed tag save's error when another day is selected, and when the first day is selected again", async () => {
+	it("hides a failed tag save's error on another day and shows it again when the saved-for day is selected", async () => {
 		vi.mocked(fetch).mockImplementation(async (input, init) => {
 			const url = String(input);
 			if (url.includes("/api/settings")) {
@@ -273,9 +273,10 @@ describe("ThrottleStrip", () => {
 		expect(await screen.findByRole("group", { name: "Tags for Fri, Oct 16" })).toBeInTheDocument();
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
+		// M6.54 replaces M4.52's decision: returning to the day of the failure shows the error again.
 		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
 		expect(await screen.findByRole("group", { name: "Tags for Thu, Oct 15" })).toBeInTheDocument();
-		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(screen.getByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Illness" })).toBeEnabled();
 	});
 
@@ -301,9 +302,48 @@ describe("ThrottleStrip", () => {
 		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 
 		await user.click(screen.getByRole("button", { name: "Back to today" }));
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		// M6.54 replaces M4.52's decision: re-selecting the saved-for day shows the error again.
 		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
 		expect(await screen.findByRole("group", { name: "Tags for Thu, Oct 15" })).toBeInTheDocument();
-		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(screen.getByText("Tag not saved: No database is configured.")).toBeInTheDocument();
+	});
+
+	it("shows a tag-save error only under the day its PUT was made for, also when the save fails after a switch", async () => {
+		// The deferred PUT: the test rejects it after switching to another day.
+		let rejectPut: ((error: Error) => void) | undefined;
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/settings")) {
+				return new Response(JSON.stringify({ throttle: throttleSettings }));
+			}
+			if (init?.method === "PUT") {
+				return new Promise<Response>((_, reject) => {
+					rejectPut = reject;
+				});
+			}
+			if (url.includes("/api/day-tags")) {
+				return new Response("[]");
+			}
+			return new Response(JSON.stringify([greenDay, redDay]));
+		});
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		await user.click(await screen.findByRole("button", { name: "Illness" }));
+		await waitFor(() => expect(rejectPut).toBeDefined());
+
+		// The switch happens while the PUT is in flight; the save then fails under the new day.
+		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
+		rejectPut?.(new Error("No database is configured."));
+
+		await screen.findByRole("group", { name: "Tags for Fri, Oct 16" });
+		expect(screen.queryByText("Tag not saved: No database is configured.")).not.toBeInTheDocument();
+
+		// Returning to the day the PUT was made for shows the error there.
+		await user.click(screen.getByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 	});
 
 	it("keeps the chips disabled on another day while a tag save runs", async () => {

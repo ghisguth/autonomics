@@ -23,11 +23,8 @@ export function ThrottleStrip() {
 		onSuccess: () => Promise.all(dayTagResources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] }))),
 	});
 	const [selectedDate, setSelectedDate] = useState<string | null>(null);
-	/** Selects a day, or none: a failed save's error belongs to the day it was made on, so it is cleared; a running save is kept, so the chips stay disabled until it ends. */
+	/** Selects a day, or none: a failed save's error belongs to the day its PUT was made for, so it shows only under that day; a running save is kept, so the chips stay disabled until it ends. */
 	const selectDay = (date: string | null) => {
-		if (save.isError) {
-			save.reset();
-		}
 		setSelectedDate(date);
 	};
 
@@ -46,7 +43,7 @@ export function ThrottleStrip() {
 	// A selection whose date leaves the loaded range stops matching, so the preview disappears with no effect.
 	const selected = history.data.find((day) => day.date === selectedDate) ?? null;
 	const tagsOf = (date: string): readonly DayTag[] => dayTags.data?.find((day) => day.date === date)?.tags ?? [];
-	const tagError = dayTags.isError ? `Tags unavailable: ${describeError(dayTags.error)}` : save.isError ? `Tag not saved: ${describeError(save.error)}` : null;
+	const tagError = dayTags.isError ? `Tags unavailable: ${describeError(dayTags.error)}` : save.isError && save.variables?.date === selectedDate ? `Tag not saved: ${describeError(save.error)}` : null;
 
 	return (
 		<ThrottleStripView days={history.data} selectedDate={selectedDate} onSelectDay={selectDay} tags={dayTags.data ?? []}>
