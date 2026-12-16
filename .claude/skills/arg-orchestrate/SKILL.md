@@ -112,7 +112,7 @@ dirties main and the hooks block git there), no Antigravity `Workspace="branch"`
   The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
 - OMP: the `task` tool takes `{ context, tasks: [{ agent, name, task }] }`, with the agent inside each `tasks[]`
   entry, never top-level: `agent: "arg-implement"`, `"arg-brief"` for briefs and `"arg-review"` for the review.
-  OMP allows up to 5 concurrent subagents (`.omp/config.yml`), but use
+  OMP allows up to 3 concurrent subagents per agent (`.omp/config.yml`), but use
   one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
   is being written). Never two agents that write files or commit at the same time, and never let a subagent spawn its
   own subagents (the falsifier under the implementer is the one exception).
