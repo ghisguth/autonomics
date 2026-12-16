@@ -6802,7 +6802,7 @@ tasks:
   title: 'Weekly review strip: nightly sleep and the baselines come from /api/weekly, not the browser'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. WeeklyReviewStrip.tsx:44-47
     divides sleepS by daysWithData, which counts days with any daily_wellness row, so a night without sleep data lowers
@@ -6810,6 +6810,8 @@ tasks:
     from the digest. Serve them from /api/weekly next to the digest (wire change); hard-coded id='weekly-review' -> useId.
   fixes: M6.23
   batch: B013
+  startedAt: 2026-12-16T10:50-08:00
+  brief: docs/features/briefs/M6.80.md
 - id: M6.81
   milestone: M6
   title: 'Database handler: only transient database errors answer 503, and each is logged; API.md notes Development'
