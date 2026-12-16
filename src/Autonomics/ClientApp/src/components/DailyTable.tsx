@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-
-const ZEBRA_ABOVE_ROWS = 10;
+import { ZEBRA_ABOVE_ROWS } from "./zebra";
 
 /** One column of a {@link DailyTable}; `render` returns the cell content (a `Value` for anything that can be `null`). */
 export interface DailyTableColumn<T> {

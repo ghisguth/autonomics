@@ -4,9 +4,9 @@ import { TimeSeriesChart } from "../components/charts/TimeSeriesChart";
 import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
 import { formatDurationHm } from "../format/time";
 import { Value } from "../components/Value";
+import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { clippedLabel, isEmpty, weeklyCharts } from "./weeklyCharts";
 
-export const ZEBRA_ABOVE_WEEKS = 10;
 const swimHeading = "Swim";
 const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", swimHeading, "Total Load", "Weight (kg)"];
 
@@ -74,7 +74,7 @@ export function WeeklyRollupsView({ weeks }: { weeks: readonly WeeklyRollupDto[]
 		return <p className="border-hairline bg-surface text-muted rounded-lg border p-6 text-sm">No weekly data in this range</p>;
 	}
 
-	const zebra = weeks.length > ZEBRA_ABOVE_WEEKS;
+	const zebra = weeks.length > ZEBRA_ABOVE_ROWS;
 	const swim = weeks.some((week) => week.training.swimSessions > 0);
 	const shown = swim ? headings : headings.filter((heading) => heading !== swimHeading);
 	return (

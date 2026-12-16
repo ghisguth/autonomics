@@ -3,8 +3,8 @@ import type { HypothesisDto, HypothesisLagDto, HypothesesResponse } from "../api
 import { dateButton } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
+import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { formatPValue, formatSigned } from "../format/number";
-import { ZEBRA_ABOVE_WEEKS } from "../summary/WeeklyRollupsView";
 import { lagScanTests, lagText, statementFor, verdictLabels, weekRange } from "./labels";
 
 const notEnough = "Not enough data for this test";
@@ -34,7 +34,7 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 						<tbody>
 							{data.tests.map((test) => (
 								<Fragment key={test.key}>
-									<TestRow test={test} zebra={data.tests.length > ZEBRA_ABOVE_WEEKS} h4Open={h4Open} onToggleH4={onToggleH4} />
+									<TestRow test={test} zebra={data.tests.length > ZEBRA_ABOVE_ROWS} h4Open={h4Open} onToggleH4={onToggleH4} />
 									{h4Open && lagScanTests[test.key] === true && (
 										<tr id="h4-lag-scan" className="border-hairline border-t">
 											<td colSpan={headings.length} className="px-3 py-2">

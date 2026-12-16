@@ -3,11 +3,11 @@ import { useId } from "react";
 import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
 import { dateButton } from "../components/linkStyles";
 import { Value } from "../components/Value";
+import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { formatDecimal, formatGrouped, formatKg, formatSignedKg, formatWhole, plural } from "../format/number";
 import { formatDurationHm, formatMonthDay, formatShortDay } from "../format/time";
 import { routineAnchor } from "./routineAnchor";
 
-const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
 
@@ -30,7 +30,7 @@ function Duration({ session }: { session: StrengthSessionDto }) {
 }
 
 function SessionTable({ routine, onOpenActivity }: { routine: StrengthRoutineDto; onOpenActivity: (activityId: number) => void }) {
-	const zebra = routine.sessions.length > ZEBRA_ABOVE_SESSIONS;
+	const zebra = routine.sessions.length > ZEBRA_ABOVE_ROWS;
 	const headings = ["Duration", "Sets", "Reps", "Tonnage (kg)", "Avg HR", "Max HR", "Anaer TE", "Load"];
 	return (
 		<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">

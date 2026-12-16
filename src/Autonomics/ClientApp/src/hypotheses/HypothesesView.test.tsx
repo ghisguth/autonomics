@@ -40,7 +40,7 @@ describe("HypothesesView", () => {
 		});
 	});
 
-	// passes-at-base: the zebra threshold stays "more than ten tests" (M4.54 names it ZEBRA_ABOVE_WEEKS, value unchanged)
+	// passes-at-base: the zebra threshold stays "more than ten tests" (M6.59 names it ZEBRA_ABOVE_ROWS, value unchanged)
 	it("zebra-stripes only a table of more than ten tests", () => {
 		const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...hypotheses.tests[i % hypotheses.tests.length], key: `T${i}` }));
 		const striped = () =>

@@ -4,11 +4,11 @@ import { Link } from "react-router";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
 import { dateButton, inlineLink } from "../components/linkStyles";
 import { Value } from "../components/Value";
+import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatClock, formatDayRange, formatPace, formatShortDay } from "../format/time";
 import { sectionId, verdicts, workoutLabels } from "./verdicts";
 
-const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
 const noRule = "No rule matched";
 
@@ -163,7 +163,7 @@ function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { sessi
 }
 
 function SessionTable({ label, basis, sessions, showRule, onOpenActivity }: { label: string; basis: RunComparisonBasis; sessions: readonly RunComparisonSessionDto[]; showRule: boolean; onOpenActivity: (activityId: number) => void }) {
-	const zebra = sessions.length > ZEBRA_ABOVE_SESSIONS;
+	const zebra = sessions.length > ZEBRA_ABOVE_ROWS;
 	return (
 		<div className="border-hairline bg-surface w-full overflow-x-auto rounded-lg border">
 			<table aria-label={`${label} sessions`} className="w-full text-sm">
