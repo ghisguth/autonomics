@@ -7561,3 +7561,18 @@ tasks:
     A per-exercise rep range (and optional increment) is a setting keyed by the exercise name the Strength page already
     shows. Warm-up sets (well under the working weight) are not working sets: the brief defines the rule. The Strength
     page shows the advice per exercise with the sets it read.'
+- id: M4.63
+  milestone: M4
+  title: 'Runs: heart-rate source checks: intervals and threshold on the wrist sensor are flagged; cadence-lock samples
+    leave zone time and decoupling'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: the user''s training plan, 2026-12-16 (ideas the architect proposed; the user chose this one). The plan
+    measured a 57% anomaly rate for the wrist sensor in high-intensity blocks against 4% for the strap, and requires the
+    strap for Z4/Z5 work. Each run already carries its source (ActivityRow.HrSource, ActivityProjector.cs:73). (1) An
+    interval, threshold or VO2 run whose source is not the strap gets a visible flag on the Runs page and in the export.
+    (2) Cadence lock: a sample with HR above the Z4 top while pace is slower than a set pace (plan: 162 bpm and 6:30 /km)
+    is excluded from zone seconds and decoupling, and the run says how many minutes were excluded. Both thresholds are
+    settings. Reprocess needed; goldens change.'
