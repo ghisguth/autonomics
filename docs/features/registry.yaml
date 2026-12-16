@@ -6196,6 +6196,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-15T20:33-08:00
   brief: docs/features/briefs/M6.52.md
+  rejections: {tests: 1}
 - id: M6.53
   milestone: M6
   title: 'Activity detail: load strength_sets so the detail''s activity equals the list entry; one shared ActivityFacts
