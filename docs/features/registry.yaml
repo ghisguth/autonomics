@@ -6449,6 +6449,7 @@ tasks:
   startedAt: 2026-12-16T01:33-08:00
   brief: docs/features/briefs/M6.64.md
   group: M6.63,M6.64,M6.65,M6.66
+  rejections: {tests: 1}
 - id: M6.65
   milestone: M6
   title: 'Cursor retry: ResumeFrom doc states the retry rule; retried range computed once; the day >= resumedFrom half
