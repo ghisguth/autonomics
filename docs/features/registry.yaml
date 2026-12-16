@@ -7351,7 +7351,12 @@ tasks:
     saying they exist for deterministic tests. Also the tiny window between PrepareAsync''s row insert and MarkChainAsync
     (:409) where a 409 names the previous chunk: set the newest run inside PrepareAsync''s insert path, or document the
     window. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect,
-    next we will work on open source'' [2026-12-16 depends] added M6.109; removed -'
+    next we will work on open source'' [2026-12-16 depends] added M6.109; removed - [2026-12-16 note] [2026-12-16 architect,
+    after DECISIONS 64 / test-seam check 5c7b133] Supersedes ''make them internal'': the new rule refuses an internal
+    member only tests use, and the ban beats a brief. Remove the test-only counters and signals from SyncService (SyncService.cs:46-59,
+    104-132, 419-438 at 1f8f632; re-check lines at HEAD). The tests wait instead on observable things: the fake clock''s
+    timer creation (the signalling TimeProvider M6.109 adds, hence the dependency), the sync_runs rows and the 409 body.
+    The PrepareAsync/MarkChainAsync window part of the row stands.'
   fixes: M6.68
   batch: B013
 - id: M6.108
