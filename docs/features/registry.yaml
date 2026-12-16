@@ -185,7 +185,7 @@ batches:
     M4.47, M6.48, M4.48, M4.49, M4.50, M5.27, M6.49, M4.51, M5.28, M4.52, M4.34, M5.29, M4.53, M4.54, M6.51, M6.52, M6.53,
     M6.54, M6.55, M6.83, M6.86, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68,
     M6.69, M6.70, M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77, M6.78, M6.79, M6.80, M6.81, M6.82, M6.84, M6.85, M6.87,
-    M6.88, M6.89, M6.90]
+    M6.88, M6.89, M6.90, M6.92]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -7030,3 +7030,20 @@ tasks:
   notes: 'B013 M6.51 run: the first make check-task at bd193105 failed tests-cs (exit 2, EF Database.Connection and Hosting
     noise) while make test on main passed (2103); the re-run gate is GREEN with no code change. Row exists so the report''s
     Gate reruns line has a registry id; no work intended.'
+- id: M6.92
+  milestone: M6
+  title: 'Settings form: fields with help text sit higher than their row (items-end grid); align every input''s top'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review 2026-12-16 (verified on visual/baselines/pages.spec.ts/settings-desktop-dark.png at HEAD):
+    after M6.60 moved the help under the input, the grids at SettingsFormView.tsx:109 and :120 are ''grid items-end'',
+    so ''Baseline gap (days)'' and ''Bad HRV status days'' (label and input) sit about 52 px above the other fields of
+    their rows; before M6.60 only the labels were ragged. Fix: items-start on both grids (the help keeps its place under
+    the input), or a fixed help slot; the labels and inputs of each row line up. The M6.60 test only pins DOM order: add
+    a test that pins the grid alignment class, and re-accept the settings baselines after looking at them (the falsifier
+    opens them and checks every row''s input tops line up). [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15:
+    ''Can you ensure ALL code is perfect, next we will work on open source'''
+  fixes: M6.60
+  batch: B013
