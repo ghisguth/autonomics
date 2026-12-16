@@ -110,9 +110,14 @@ class ArgCase(RepoCase):
             self.save_brief(task_id, "# %s\nbrief\n" % task_id)
 
     def save_brief(self, task_id, text):
-        """Write a task's brief and commit it with save-brief."""
-        self.write("docs/features/briefs/%s.md" % task_id, text)
+        """Write a task's brief and commit it with save-brief (a Diagnosis citation and a Searched: line are added
+        when the text has none: save-brief requires both)."""
+        self.write("docs/features/briefs/%s.md" % task_id, text + ("" if "Searched:" in text else BRIEF_FACTS))
         self.ok("save-brief", task_id)
+
+
+BRIEF_FACTS = ("\n## Diagnosis\n- `docs/features/registry.yaml:1` opens the registry.\n\n"
+               "Searched: `git grep -n no-such-helper-anywhere`\n")
 
 
 class LintTest(ArgCase):
@@ -842,7 +847,7 @@ class StartTest(ArgCase):
     def test_refuses_an_uncommitted_or_unlinted_brief(self):
         self.ok("batch-start", "--ids", "M0.2")
         brief = "docs/features/briefs/M0.2.md"
-        self.write(brief, "# M0.2\nbrief\n")
+        self.write(brief, "# M0.2\nbrief\n" + BRIEF_FACTS)
         head = self.head()
         err = self.refused("start", "M0.2")
         self.assertIn("M0.2: the brief is not committed: tools/arg.py save-brief M0.2", err)
@@ -1467,7 +1472,7 @@ class SaveBriefTest(ArgCase):
         sh(self.repo, "add", "src/App/Auth/GarminResponse.cs")
         sh(self.repo, "commit", "-q", "-m", "api: response")
         self.ok("batch-start", "--ids", "M0.2")
-        brief = "# M0.2\n\n## Scope\nTouch: `GarminResponse.cs`.\nDo not touch: nothing.\n"
+        brief = "# M0.2\n\n## Scope\nTouch: `GarminResponse.cs`.\nDo not touch: nothing.\n" + BRIEF_FACTS
         self.write("docs/features/briefs/M0.2.md", brief)
         err = self.refused("save-brief", "M0.2")
         self.assertIn("did you mean `src/App/Auth/GarminResponse.cs`?", err)
@@ -1485,7 +1490,7 @@ class SaveBriefTest(ArgCase):
         self.ok("batch-start", "--ids", "M0.2")
         brief = ("# M0.2\n\n## Commit plan\n- `summary`: add the strip — one commit.\n"
                  "  green under `make check`: yes.\n"
-                 "export: a section\n\n## Amendment\nclient: not a plan line\n")
+                 "export: a section\n\n## Amendment\nclient: not a plan line\n" + BRIEF_FACTS)
         self.write("docs/features/briefs/M0.2.md", brief)
         err = self.refused("save-brief", "M0.2")
         self.assertIn("the area `summary`", err)
@@ -1529,11 +1534,11 @@ class LaneTest(ArgCase):
         self.assertEqual(out.splitlines()[-1], "M0.6")
         self.assertEqual(self.subject(), "task(M0.6): added")
         self.assertIn("title: from a lane", self.ok("show", "M0.6", cwd=self.wt))
-        self.write("docs/features/briefs/M0.6.md", "# M0.6\nbrief\n")
+        self.write("docs/features/briefs/M0.6.md", "# M0.6\nbrief\n" + BRIEF_FACTS)
         self.ok("save-brief", "M0.6", cwd=self.wt)
         self.assertEqual(self.subject(), "task(M0.6): brief")
         for ident in ("M0.6", "docs/features/briefs/M0.6.md"):
-            self.assertEqual(self.ok("brief", ident, "--cat", cwd=self.wt), "# M0.6\nbrief\n")
+            self.assertEqual(self.ok("brief", ident, "--cat", cwd=self.wt), "# M0.6\nbrief\n" + BRIEF_FACTS)
         self.assertIn("registry: ok", self.ok("check", cwd=self.wt))
         self.assertEqual(sh(self.wt, "rev-parse", "HEAD"), lane_head)
         self.assertEqual(sh(self.wt, "status", "--porcelain"), "")

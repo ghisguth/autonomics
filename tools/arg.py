@@ -2070,7 +2070,7 @@ def cmd_milestone_add(repo, args):
 def cmd_save_brief(repo, args):
     """arg.py save-brief ID: commit a task's brief as soon as it is written, so it cannot be lost or overwritten
     unnoticed (a brief stays a workflow file: committing it never disturbs a running gate)."""
-    task_of(load(repo), args.id)
+    task = task_of(load(repo), args.id)
     path = brief_path(args.id)
     if not exists(repo, path):
         raise RefusedError("%s does not exist" % path)
@@ -2081,8 +2081,10 @@ def cmd_save_brief(repo, args):
              "brief or task. " % (path, args.id))
     refuse_findings(again + "The brief breaks a rule", lint_workflow_files(repo, [path]))
     scope = brief_scope_problems(repo, args.id)
+    text = check.read_text(os.path.join(repo, path))
+    scope += ["%s: %s" % (args.id, p) for p in check.brief_fact_findings(repo, text, task.get("tier"))]
     if scope:
-        raise RefusedError(again + "The brief's Touch: line or Commit plan fails a check:\n  - %s" %
+        raise RefusedError(again + "The brief's Touch: line, Commit plan or facts fail a check:\n  - %s" %
                            "\n  - ".join(scope))
     commit_paths(repo, [path], "task(%s): brief" % args.id)
     return 0

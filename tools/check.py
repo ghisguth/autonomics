@@ -31,11 +31,13 @@ import contextlib
 import datetime
 import difflib
 import fnmatch
+import glob
 import hashlib
 import io
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -134,6 +136,28 @@ EXPERIMENT_ROW = re.compile(r"^\|\s*(E\d+)\s*\|(.*)\|\s*$", re.MULTILINE)
 IN_SCOPE_TARGETS = ("done-when", "fix", "bug class", "gate")
 OUTSIDE_TARGET = "outside"
 RESULTS = ("caught", "escaped", "equivalent")
+# The B013 review rules (DECISIONS.md #64) bind the rounds of tasks started at or after REVIEW_RULES_FROM.
+REVIEW_RULES_FROM = "2026-12-16T09:40-08:00"
+RESULT_WORD = re.compile(r"^(caught|escaped|equivalent):")
+# A red that is no red: a filter that selected nothing, a pass "under an interpretation".
+EMPTY_RED = re.compile(r"no tests? ran|\bexit(?: code)? 8\b|\b0 tests\b|vacuous|interpretation", re.IGNORECASE)
+# Observations are wording, naming and style: an experiment outcome or a coverage gap written there is a finding.
+COVERAGE_WORDS = re.compile(r"\b(?:untested|unpinned|uncovered|not covered|no test\w*|unmutated|not mutated|"
+                            r"mutat\w*|vacuous\w*|stay(?:s|ed)? green|left (?:it|them) green|still green|"
+                            r"pass(?:es|ed)? with the bug|passes at base|no tests? ran|E\d+)\b", re.IGNORECASE)
+DONE_WHEN_STATUS = re.compile(r"\s[—–-]{1,2}\s+(?P<status>[^:]{0,40}?):")
+DONE_WHEN_LATER = re.compile(r"check-task|check-batch|\breport\b|end-task", re.IGNORECASE)
+# Branch lines of production code: every one is mutated (or shown equivalent) by a row no wider than MUTATION_SPAN.
+BRANCH_LINE = re.compile(r"^(?:\}\s*)?(?:if|else|elif|case|catch|except|when|switch|default|finally)\b|"
+                         r"\bif\s*\(|\bwhen\s|^[?:]\s|\s\?\s|\?\?|\s(?:&&|\|\|)\s")
+COMMENT_LINE = re.compile(r"^\s*(?://|#|\*|/\*)")
+MUTATION_SPAN = 6
+FILE_LINE = re.compile(r"([\w./-]+\.[A-Za-z]{1,4}):(\d+)(?:-(\d+))?")
+CODE_EXTENSIONS = (".cs", ".ts", ".tsx", ".py")
+TEST_PATH = re.compile(r"(?:^|/)(?:tests?|visual)/|Tests?/|\.Testing/|\.(?:test|spec)\.tsx?$|(?:^|/)test_[^/]*\.py$|"
+                       r"(?:^|/)test[A-Z]\w*\.tsx?$")
+BASELINE_ROW = re.compile(r"^\|\s*`?([^|`]+?\.png)`?\s*\|(.*)\|\s*$", re.MULTILINE)
+BASELINE_VERDICTS = ("right", "wrong")
 REPORT_FIELD = re.compile(r"^>\s*\*\*[^*\n]+:\*\*")
 QUOTES = (re.compile(r"""^\s*>\s*["“]([^"”\n]{20,})["”]""", re.MULTILINE),
           re.compile(r"""\*["“]([^"”\n]{20,})["”]\*"""))
@@ -174,6 +198,8 @@ MEANINGS = {
     "arg-allow": ("an arg-allow comment has no reason or an unknown check", "write: arg-allow: <check> <reason>"),
     "alias": ("a module-level name only renames another name", "use the original name where it is needed"),
     "test-only": ("a new top-level name is used by tests only, or nowhere", "use it in the tool or delete it"),
+    "test-seam": ("an internal C# member or an SPA export is used by tests only",
+                  "test through the public behaviour, or move the seam into the test project"),
     "dup-func": ("a function copies another one", "reuse it; a real exception: arg-allow on the def line"),
     "getattr-default": ("getattr with a default hides a missing field", "read the attribute directly"),
     "markdown": ("a Markdown line is too wide, has trailing space or a split code span",
@@ -556,6 +582,190 @@ def commit_plan_findings(text):
             found.append("the Commit plan names the area `%s`, which make check refuses in a subject; use one of: %s"
                          % (m.group(1), " ".join(AREAS)))
     return found
+
+
+REPO_PATH = re.compile(r"(?<![\w./-])((?:src|tools|db|deploy|docs|resources|visual)/[\w.*/@+-]*[\w*/])"
+                       r"(?::(\d+)(?:-(\d+))?)?")
+NEW_MARK = re.compile(r"^`?\s*\((?:new|created|added)\b", re.IGNORECASE)
+LATER_FILES = ("docs/features/reports/", "docs/features/runs/", "docs/features/batches/")
+FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+DOTNET_TEST = re.compile(r"dotnet test\b([^`\n]*)")
+TEST_NAMESPACE = re.compile(r"^namespace\s+([\w.]+)", re.MULTILINE)
+CS_CLASS_OR_TEST = re.compile(r"\bclass\s+(\w+)|"
+                              r"\b(?:public|internal)\s+(?:async\s+)?(?:Task|ValueTask|void)\s+(\w+)\s*\(")
+SEARCHED = re.compile(r"^\s*(?:[-*]\s+)?Searched:(.*)$", re.MULTILINE)
+SEARCH_LIMIT = 15
+TARGET_CLAIM = re.compile(r"\b(?:44|24)\s?(?:CSS\s)?px\b|\btarget[- ]size\b|\b2\.5\.[58]\b", re.IGNORECASE)
+CLAIM_MET = re.compile(r"\b(?:meets?|met|satisf\w*|clears?|passes|complies|at least|large enough)\b|≥", re.IGNORECASE)
+CLAIM_NOT = re.compile(r"\b(?:not|never|below|under|smaller|fails?|misses|short of|too small)\b|n't", re.IGNORECASE)
+MEASURED = re.compile(r"boundingBox|getBoundingClientRect|\.(?:test|spec)\.tsx?\b", re.IGNORECASE)
+
+
+def repo_or_client(repo, path):
+    """The existing location of a path written from the repo root or, as vitest and playwright commands write it,
+    from the ClientApp folder; None when it is in neither."""
+    for root in (repo, os.path.join(repo, CLIENT)):
+        full = os.path.join(root, path)
+        if any(c in path for c in "*?[") and glob.glob(full):
+            return full
+        if os.path.exists(full):
+            return full
+    return None
+
+
+def touchless(text):
+    """The brief with its Touch: regions blanked (same length, so offsets hold)."""
+    for region in touch_regions(text):
+        at = text.find(region)
+        if at >= 0:
+            text = text[:at] + re.sub(r"[^\n]", " ", region) + text[at + len(region):]
+    return text
+
+
+def brief_code(text):
+    """(text, end offset in the brief) of each code span and fenced block of a brief: where it names paths and
+    commands."""
+    found = [(m.group(1), m.end()) for m in FENCE.finditer(text)]
+    rest = FENCE.sub(lambda m: " " * len(m.group(0)), text)
+    return found + [(m.group(1), m.end()) for m in CODE_SPAN.finditer(rest)]
+
+
+def path_fact_findings(repo, text):
+    """Each repo path a brief names in code (a span or a fence) outside its Touch: line (a plan, which scope_findings
+    reads) exists at HEAD, from the root or from ClientApp, unless `(new)` follows its span; a path:line points inside
+    the file (DECISIONS.md #64)."""
+    found = []
+    for code, end in brief_code(touchless(text)):
+        for m in REPO_PATH.finditer(code):
+            path = m.group(1)
+            if path.startswith(LATER_FILES) or "." not in path.rsplit("/", 1)[-1] and not path.endswith(("/", "*")):
+                continue  # a report written later, or a bare word such as kubectl's deploy/postgres
+            where = repo_or_client(repo, path)
+            if where is None:
+                if not NEW_MARK.match(text[end:end + 12].lstrip()):
+                    found.append("`%s` does not exist at HEAD (a file the task creates is marked `(new)` right after "
+                                 "its span)" % path)
+                continue
+            line = int(m.group(3) or m.group(2) or 0)
+            if line and os.path.isfile(where):
+                count = len(read_text(where).splitlines())
+                if line > count:
+                    found.append("`%s:%d` is past the end of the file (%d lines)" % (path, line, count))
+    return found
+
+
+def test_names(repo, project):
+    """{"--filter-class": fully qualified class names, "--filter-method": fully qualified method names} declared in
+    a C# project folder."""
+    names = {"--filter-class": [], "--filter-method": []}
+    for path in git(repo, "ls-files", "--", project.rstrip("/") + "/*.cs").stdout.splitlines():
+        text = read_text(os.path.join(repo, path))
+        ns = TEST_NAMESPACE.search(text)
+        prefix = ns.group(1) + "." if ns else ""
+        current = ""
+        for m in CS_CLASS_OR_TEST.finditer(text):
+            if m.group(1):
+                current = prefix + m.group(1)
+                names["--filter-class"].append(current)
+            elif current:
+                names["--filter-method"].append(current + "." + m.group(2))
+    return names
+
+
+def test_command_findings(repo, text):
+    """Each `dotnet test` a brief names runs a real project and its --filter-class / --filter-method selects at least
+    one class or test there; --filter (VSTest syntax) is refused, Microsoft Testing Platform ignores it."""
+    found = []
+    for code, _ in brief_code(text):
+        for m in DOTNET_TEST.finditer(code):
+            try:
+                words = shlex.split(m.group(1))
+            except ValueError:
+                continue
+            project = next((b for a, b in zip(words, words[1:], strict=False) if a == "--project"), None)
+            if "--filter" in words:
+                found.append("`dotnet test … --filter` is VSTest syntax: use --filter-class or --filter-method")
+            if not project or not os.path.isdir(os.path.join(repo, project.rstrip("/"))):
+                continue
+            names = None
+            for flag, pattern in zip(words, words[1:], strict=False):
+                if flag not in ("--filter-class", "--filter-method"):
+                    continue
+                names = test_names(repo, project) if names is None else names
+                if not any(fnmatch.fnmatchcase(n, pattern) or fnmatch.fnmatchcase(n.rsplit(".", 1)[-1], pattern)
+                           for n in names[flag]):
+                    found.append("`%s %s` selects no test in %s" % (flag, pattern, project))
+    return found
+
+
+def diagnosis_findings(text):
+    """The Diagnosis cites the code it diagnoses: at least one `path:line` (a diagnosis that restates the row's notes
+    cites none)."""
+    head = re.search(r"^## Diagnosis[ \t]*$", text, re.MULTILINE)
+    if not head:
+        return []
+    section = text[head.end():]
+    end = re.search(r"^## ", section, re.MULTILINE)
+    section = section[:end.start()] if end else section
+    if any(m.group(2) for code, _ in brief_code(section) for m in REPO_PATH.finditer(code)):
+        return []
+    return ["the Diagnosis cites no `path:line` it opened: read the code, not the row's notes"]
+
+
+def search_findings(repo, text):
+    """The brief's `Searched:` line names the `git grep` commands its writer ran for helpers to reuse; each is run
+    again, and every file it finds is named in the brief (reused, or said why not)."""
+    lines = SEARCHED.findall(text)
+    commands = [c for line in lines for c in CODE_SPAN.findall(line) if c.strip().startswith("git grep")]
+    if not commands:
+        return ["no `Searched:` line with a backticked `git grep` command: search for the helpers, constants and "
+                "formatters the task needs and name what it found"]
+    found = []
+    for command in commands:
+        try:
+            words = shlex.split(command)
+        except ValueError:
+            found.append("`%s` does not parse" % command)
+            continue
+        if any(w.startswith(("-O", "--open-files-in-pager", "--ext")) or w in ("|", ";", "&&") for w in words[2:]):
+            found.append("`%s` is not a plain git grep" % command)
+            continue
+        files = [f for f in git(repo, "grep", "-l", *words[2:], check=False).stdout.splitlines()
+                 if not f.startswith("docs/features/")]
+        if len(files) > SEARCH_LIMIT:
+            found.append("`%s` finds %d files: narrow it to at most %d" % (command, len(files), SEARCH_LIMIT))
+            continue
+        found += ["`%s` finds %s, which the brief never names: reuse it or say why not" % (command, f)
+                  for f in files if os.path.basename(f) not in text]
+    return found
+
+
+def target_size_findings(text):
+    """A paragraph about a target size (44 px, 24 px, target size, WCAG 2.5.5/2.5.8) with a sentence that says it is
+    met needs a measurement in it: the test that reads the size (boundingBox). M6.83 claimed the 44 px rule met by
+    `h-5`, which is 20 px."""
+    found = []
+    for block in re.split(r"\n\s*\n|\n(?=#)", text):
+        paragraph = re.sub(r"^#.*$", "", block, flags=re.MULTILINE)
+        if MEASURED.search(paragraph):
+            continue
+        if not TARGET_CLAIM.search(paragraph):
+            continue
+        for sentence in re.split(r"(?<=[.;])\s+", normalise_space(paragraph)):
+            if CLAIM_MET.search(sentence) and not CLAIM_NOT.search(sentence):
+                found.append("a target-size claim with no measurement in its paragraph (name the test that reads "
+                             "the size): %s" % sentence[:90])
+                break
+    return found
+
+
+def brief_fact_findings(repo, text, tier):
+    """What save-brief checks a brief states truly (DECISIONS.md #64): its paths and lines exist, its test commands
+    select tests, its Diagnosis cites code, its search is on record (T1/T2), its target-size claims are measured."""
+    found = path_fact_findings(repo, text) + test_command_findings(repo, text) + target_size_findings(text)
+    if tier != "T0":
+        found += diagnosis_findings(text) + search_findings(repo, text)
+    return list(dict.fromkeys(found))
 
 
 def scope_findings(repo, text):
@@ -1028,6 +1238,59 @@ def used_elsewhere(name, own_path, own_line, texts):
             if word.search(line) and not (path == own_path and n == own_line):
                 return True
     return False
+
+
+CS_INTERNAL_HEAD = re.compile(r"^[^(){}=;]*\binternal\b[^(){}=;]*")
+CS_TYPE_WORDS = re.compile(r"\b(?:class|record|struct|interface|enum|delegate|event|operator|implicit|explicit)\b")
+CS_MODIFIERS = {"internal", "public", "private", "protected", "static", "async", "sealed", "override", "virtual",
+                "readonly", "new", "partial", "required", "const", "volatile", "extern", "unsafe", "abstract"}
+TS_EXPORT = re.compile(r"^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)")
+
+
+def seam_name(path, line):
+    """The member a changed line declares as a seam candidate: an `internal` C# member (not a type), or a TypeScript
+    export of the SPA's src (a function, const or class); None otherwise."""
+    if COMMENT_LINE.match(line):
+        return None
+    if path.endswith(".cs"):
+        head = CS_INTERNAL_HEAD.match(line)
+        if not head or CS_TYPE_WORDS.search(head.group(0)):
+            return None
+        words = re.findall(r"[A-Za-z_]\w*", re.sub(r"<[^<>]*>", " ", head.group(0)))
+        return words[-1] if words and words[-1] not in CS_MODIFIERS else None
+    m = TS_EXPORT.match(line.strip())
+    return m.group(1) if m else None
+
+
+def seam_path(path):
+    """True for production C# (src/ and tools/ projects) and the SPA's non-test TypeScript."""
+    if TEST_PATH.search(path):
+        return False
+    if path.endswith(".cs"):
+        return path.startswith(("src/", "tools/"))
+    return path.startswith(CLIENT + "/src/") and path.endswith((".ts", ".tsx"))
+
+
+def check_test_seams(ctx):
+    """An internal C# member or an exported SPA function that only tests use: a test seam in production code, which no
+    brief can license (DECISIONS.md #64). A use in code outside the tests, its own file included, clears it; a
+    comment is no use."""
+    found = []
+    for path in ctx.changed(seam_path):
+        lines = ctx.lines(path) or []
+        for number in sorted(ctx.added[path]):
+            name = seam_name(path, lines[number - 1]) if number <= len(lines) else None
+            if not name:
+                continue
+            glob = "*.cs" if path.endswith(".cs") else CLIENT + "/*.ts*"
+            hits = git(ctx.repo, "grep", "-n", "-w", "--untracked", "-e", name, "--", glob, check=False).stdout
+            uses = [h.split(":", 2) for h in hits.splitlines() if h.count(":") >= 2]
+            elsewhere = [f for f, n, text in uses
+                         if not (f == path and int(n) == number) and not COMMENT_LINE.match(text)]
+            if elsewhere and all(TEST_PATH.search(f) for f in elsewhere):
+                found.append(fail("test-seam", path, number, "%s is used by tests only: a test seam in production "
+                                                             "code; test through the public behaviour" % name))
+    return found
 
 
 def check_test_only(ctx):
@@ -2041,6 +2304,7 @@ QUICK_CHECKS = (
     (("arg-allow",), check_allow, "scanning added lines for arg-allow comments"),
     (("alias",), check_alias, "parsing changed tools for one-name aliases"),
     (("test-only",), check_test_only, "looking for new names that only tests use"),
+    (("test-seam",), check_test_seams, "looking for new internal C# members and SPA exports only tests use"),
     (("dup-func",), check_dup_func, "comparing new or changed functions with every tool function"),
     (("getattr-default",), check_getattr_default, "parsing changed tools for getattr with a default"),
     (("markdown",), check_markdown, "scanning added lines of changed .md files"),
@@ -2740,10 +3004,10 @@ def subsection(section, title):
     return section[m.end():m.end() + end.start() if end else len(section)]
 
 
-def under_experiments_rule(rows):
-    """True when the unit's tasks started at or after EXPERIMENTS_FROM (a row with no startedAt has not started yet:
+def started_since(rows, since):
+    """True when the unit's tasks started at or after since, an ISO time (a row with no startedAt has not started yet:
     it will start under the rule)."""
-    cutoff = datetime.datetime.fromisoformat(EXPERIMENTS_FROM)
+    cutoff = datetime.datetime.fromisoformat(since)
     for row in rows:
         started = row.get("startedAt")
         if started and datetime.datetime.fromisoformat(str(started)) < cutoff:
@@ -2806,19 +3070,144 @@ def verdict_problems(text, tier, ids, rows=()):
         problems += ["round %d has no '**TASK (%s):**' line" % (number, i) for i in ids if i not in named]
     if not EXPERIMENT.search(section):
         problems.append("round %d has no '**Experiment:**' line" % number)
-    if under_experiments_rule(rows):
+    if started_since(rows, EXPERIMENTS_FROM):
         problems += experiments_problems(number, section, rows)
+    if started_since(rows, REVIEW_RULES_FROM):
+        problems += round_rule_problems(number, section)
     return problems
 
 
-def check_verdict(repo, ids, name="verdict"):
+def experiment_cells(section):
+    """(name, change, target, result) of each `| E<n> |` row of a round's Experiments table."""
+    table = subsection(section, "Experiments") or ""
+    cells = [(m.group(1), [c.strip() for c in m.group(2).split("|")]) for m in EXPERIMENT_ROW.finditer(table)]
+    return [(name, " | ".join(c[:-2]), c[-2], c[-1]) for name, c in cells if len(c) >= 3]
+
+
+def round_rule_problems(number, section):
+    """DECISIONS.md #64 on the newest round: each result is a bare `caught:`/`escaped:`/`equivalent:` and a caught
+    one is a real red; Observations hold no experiment outcome or coverage gap; on a GO round every Done-when line
+    is `met:`, or `pending:` for what runs after the GO (check-task, the report)."""
+    problems = []
+    for name, _, _, result in experiment_cells(section):
+        plain = result.strip("`* ")
+        if not RESULT_WORD.match(plain.lower()):
+            problems.append("round %d: %s's result must open with `caught:`, `escaped:` or `equivalent:` (no "
+                            "qualifier: a red that needs one is an escape)" % (number, name))
+        elif plain.lower().startswith("caught") and EMPTY_RED.search(plain):
+            problems.append("round %d: %s is `caught` by a run that tested nothing (%s): it is escaped"
+                            % (number, name, EMPTY_RED.search(plain).group(0)))
+    observations = subsection(section, "Observations") or ""
+    for line in observations.splitlines():
+        hit = COVERAGE_WORDS.search(line)
+        if hit:
+            problems.append("round %d: an Observation says `%s`: an experiment outcome or a coverage gap is a row of "
+                            "the Experiments table (escaped = NO-GO), never an Observation" % (number, hit.group(0)))
+    if any(value == "NO-GO" for _, _, value in VERDICT.findall(section)):
+        return problems
+    done_when = subsection(section, "Done-when") or ""
+    for item in re.split(r"\n(?=- )", done_when.strip()):
+        if not item.startswith("- "):
+            continue
+        status = DONE_WHEN_STATUS.search(item)
+        word = status.group("status").strip().lower() if status else ""
+        head = normalise_space(item)[:70]
+        if word not in ("met", "pending"):
+            problems.append("round %d says GO but a Done-when line is not `— met:`: %s" % (number, head))
+        elif word == "pending" and not DONE_WHEN_LATER.search(item):
+            problems.append("round %d: `pending:` is only for what runs after the GO (check-task, the report): %s"
+                            % (number, head))
+        elif EMPTY_RED.search(item):
+            problems.append("round %d says GO on a Done-when line met %s: %s"
+                            % (number, EMPTY_RED.search(item).group(0), head))
+    return problems
+
+
+def production_path(path):
+    """True for a source file whose new branches the falsifier mutates: C#, TypeScript and Python under src/ or
+    tools/, test projects, test files, the visual harness and fixtures left out."""
+    return path.startswith(("src/", "tools/")) and path.endswith(CODE_EXTENSIONS) and not TEST_PATH.search(path)
+
+
+def branch_lines(repo, base):
+    """{path: [(line, text)]} of the branch lines (if, else, case, catch, when, ternary, ??, && and ||) a change
+    adds to production code since base."""
+    diff = git(repo, "diff", base, "HEAD", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff",
+               "--diff-filter=d").stdout
+    found = {}
+    for path, numbers in parse_added(diff).items():
+        if not production_path(path):
+            continue
+        lines = read_text(os.path.join(repo, path)).splitlines()
+        hits = [(n, lines[n - 1].strip()) for n in sorted(numbers) if n <= len(lines)
+                and not COMMENT_LINE.match(lines[n - 1]) and BRANCH_LINE.search(lines[n - 1].strip())]
+        if hits:
+            found[path] = hits
+    return found
+
+
+def mutated_spans(text):
+    """(file, first, last) of each file:line or file:a-b no wider than MUTATION_SPAN named in an Experiments row of
+    any round with a caught or equivalent result: what a falsifier mutated."""
+    spans = []
+    for section in round_sections(text):
+        for _, change, target, result in experiment_cells(section):
+            if not result.strip("`* ").lower().startswith(("caught", "equivalent")):
+                continue
+            for m in FILE_LINE.finditer(change + " " + target):
+                first = int(m.group(2))
+                last = int(m.group(3) or first)
+                if 0 <= last - first < MUTATION_SPAN:
+                    spans.append((m.group(1), first, last))
+    return spans
+
+
+def coverage_problems(repo, base, text, rows):
+    """DECISIONS.md #64, for the stamp and end-task: every branch line the change adds to production code is named by
+    a narrow caught or equivalent experiment row of some round; every baseline PNG changed since base has a
+    `### Baselines` row of some round, the last one `right:`."""
+    if not started_since(rows, REVIEW_RULES_FROM):
+        return []
+    spans = mutated_spans(text)
+    problems = []
+    for path, hits in branch_lines(repo, base).items():
+        for line, code in hits:
+            if not any((path == f or path.endswith("/" + f)) and a <= line <= b for f, a, b in spans):
+                problems.append("no experiment row mutates `%s:%d` (`%s`), a branch the change adds: one row naming "
+                                "that line (at most %d lines wide), caught or equivalent" %
+                                (path, line, code[:60], MUTATION_SPAN))
+    judged = {}
+    for m in BASELINE_ROW.finditer("\n".join(subsection(s, "Baselines") or "" for s in round_sections(text))):
+        verdict = m.group(2).split("|")[-1].strip().strip("`* ").lower()
+        judged[m.group(1).strip()] = verdict
+    for png in [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")]:
+        name = png[len(BASELINES):]
+        verdict = next((v for k, v in judged.items() if k == png or k.endswith(name) or png.endswith("/" + k)), None)
+        if verdict is None:
+            problems.append("baseline %s changed and no round's `### Baselines` table judges it against the defect"
+                            % name)
+        elif not verdict.startswith(BASELINE_VERDICTS[0] + ":"):
+            problems.append("baseline %s: the last judgement is not `right:` (%s)" % (name, verdict[:60]))
+    return problems
+
+
+def round_sections(text):
+    """The text of every '## Round <n>' section, oldest first."""
+    starts = [m.start() for m in ROUND.finditer(text)] + [len(text)]
+    return [text[a:b] for a, b in zip(starts, starts[1:], strict=False)]
+
+
+def check_verdict(repo, ids, name="verdict", base=None):
     """Findings for runs/<ID>/falsifier.md, read from the main worktree (a lane has no copy): the newest round's
-    verdict lines, and the Markdown and personal-data rules make end-task applies to the whole file."""
+    verdict lines, and the Markdown and personal-data rules make end-task applies to the whole file; with a base,
+    also the branch and baseline coverage of the change since it."""
     path = os.path.join(run_dir(ids), "falsifier.md")
     lines = read_text(os.path.join(workflow_root(repo), path)).splitlines()
     numbers = range(1, len(lines) + 1)
     rows = task_rows(repo, ids)
     found = [fail(name, path, 0, p) for p in verdict_problems("\n".join(lines), group_tier(rows), ids, rows)]
+    if base:
+        found += [fail(name, path, 0, p) for p in coverage_problems(repo, base, "\n".join(lines), rows)]
     found += [fail(name, f[2], f[3], f[4]) for f in markdown_findings(path, lines, numbers)
               + content_findings(path, lines, numbers, redact_rules(repo)) if f[1] == "FAIL"]
     return found
@@ -2833,7 +3222,7 @@ def check_stamp(repo, ids):
     dirty = dirty_paths(repo)
     if dirty:
         return [fail("stamp", p, 0, "uncommitted: commit first, the stamp is for HEAD") for p in dirty[:10]]
-    found = check_verdict(repo, ids, "stamp")
+    found = check_verdict(repo, ids, "stamp", resolve_base(repo)[0])
     if found:
         return found
     write_arg(repo, "falsifier-go", head_sha(repo))
@@ -2875,6 +3264,7 @@ def falsifier_findings(repo, ids):
     rows = task_rows(repo, ids)
     text = read_text(os.path.join(workflow_root(repo), path))
     found += [fail("report", path, 0, p) for p in verdict_problems(text, group_tier(rows), ids, rows)]
+    found += [fail("report", path, 0, p) for p in coverage_problems(repo, resolve_base(repo)[0], text, rows)]
     return found
 
 
@@ -2955,6 +3345,8 @@ def check_report(repo, ids):
         found += unlanded_commit_findings(repo, path, body)
         if tier != "T0":
             found += experiment_findings(path, body, falsifier_text)
+        if started_since(task_rows(repo, [task_id]), REVIEW_RULES_FROM):
+            found += [fail("report", path, 0, p) for p in target_size_findings(body)]
     bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
     base = resolve_base(repo)[0]
     return found + baseline_findings(repo, base, bodies) + unnamed_image_findings(repo, base, falsifier_text)
@@ -2990,6 +3382,8 @@ def build_parser():
                        ("report", "validate the report(s) of a task or group")):
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("--task", required=True, help="task id, or a comma-separated fix group")
+        if name == "verdict":
+            cmd.add_argument("--base", help="the task's BASE: also judge the branch and baseline coverage since it")
     gate = sub.add_parser("deploy-gate", help="refuse a production deploy without check-batch.pass at HEAD")
     gate.add_argument("--why", help="override the gate, with the reason printed")
     return parser
@@ -3110,7 +3504,9 @@ def main(argv=None):
             return command_levels(repo, args)
         report = Report()
         if args.command == "verdict":
-            report.run(["verdict"], check_verdict, repo, split_ids(args.task), doing="falsifier.md as stamp reads it")
+            base = resolve_base(repo, args.base)[0] if args.base else None
+            report.run(["verdict"], check_verdict, repo, split_ids(args.task), "verdict", base,
+                       doing="falsifier.md as stamp reads it")
         elif args.command == "stamp":
             report.run(["stamp"], check_stamp, repo, split_ids(args.task), doing="the newest falsifier round")
         elif args.command == "wrap":
