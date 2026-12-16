@@ -5,7 +5,8 @@ import { formatLocalDay } from "../format/time";
 
 const chip = "inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-brand sm:min-h-8";
 const chipOn = "border-hairline-strong bg-surface-muted text-primary";
-const chipOff = "border-hairline text-secondary hover:bg-surface-muted hover:text-primary";
+const chipOff = "border-hairline text-secondary";
+const chipHover = "hover:bg-surface-muted hover:text-primary";
 
 /** Six toggle chips that tag one day; each tap hands the caller the tag, the caller saves the day's full set. While a save runs (`disabled`), the chips keep focus and ignore clicks, so focus never falls to the body. */
 export function DayTagToggles({ date, tags, disabled, error, onToggle }: { date: string; tags: readonly DayTag[]; disabled: boolean; error: string | null; onToggle: (tag: DayTag) => void }) {
@@ -28,7 +29,7 @@ export function DayTagToggles({ date, tags, disabled, error, onToggle }: { date:
 									onToggle(tag);
 								}
 							}}
-							className={`${chip} ${on ? chipOn : chipOff} ${disabled ? "opacity-60" : ""}`}
+							className={`${chip} ${on ? chipOn : chipOff} ${disabled ? "cursor-default opacity-60" : on ? "" : chipHover}`}
 						>
 							{on && <Check aria-hidden className="size-3.5" />}
 							{dayTagLabel(tag)}

@@ -270,7 +270,11 @@ describe("ThrottleStrip", () => {
 		await user.click(screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" }));
 		rejectPut?.(new Error("No database is configured."));
 
-		await screen.findByRole("group", { name: "Tags for Fri, Oct 16" });
+		// The negative assertion needs the PUT settled: the Fri chips drop aria-disabled once the save ends.
+		await waitFor(() => {
+			const chip = within(screen.getByRole("group", { name: "Tags for Fri, Oct 16" })).getByRole("button", { name: "Illness" });
+			expect(chip).toHaveAttribute("aria-disabled", "false");
+		});
 		expect(screen.queryByText("Tag not saved: No database is configured.")).not.toBeInTheDocument();
 
 		// Returning to the day the PUT was made for shows the error there.

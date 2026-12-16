@@ -7,6 +7,7 @@ import { toggleTag } from "./dayTags";
 const chips = (group: HTMLElement) => within(group).getAllByRole("button");
 
 describe("DayTagToggles", () => {
+	// passes-at-base: an enabled chip keeps today's hover pair; the fix must not drop it.
 	it("shows the six tags in enum order, pressed for the day's tags", () => {
 		render(<DayTagToggles date="2026-10-15" tags={["illness", "race"]} disabled={false} error={null} onToggle={vi.fn()} />);
 
@@ -19,6 +20,7 @@ describe("DayTagToggles", () => {
 		for (const tag of ["Travel", "Alcohol", "Injury", "Fast"]) {
 			expect(screen.getByRole("button", { name: tag })).toHaveAttribute("aria-pressed", "false");
 		}
+		expect(screen.getByRole("button", { name: "Travel" })).toHaveClass("hover:bg-surface-muted");
 
 		for (const button of chips(group)) {
 			expect(button).toHaveClass("min-h-11");
@@ -46,6 +48,8 @@ describe("DayTagToggles", () => {
 			expect(button).toHaveAttribute("aria-disabled", "true");
 			expect(button).not.toBeDisabled();
 			expect(button).toHaveClass("opacity-60");
+			expect(button).not.toHaveClass("hover:bg-surface-muted");
+			expect(button).toHaveClass("cursor-default");
 		}
 
 		// The click guard enforces "pending": no tag is handed over while disabled.
