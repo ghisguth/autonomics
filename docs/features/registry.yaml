@@ -6487,6 +6487,7 @@ tasks:
   startedAt: 2026-12-16T01:33-08:00
   brief: docs/features/briefs/M6.66.md
   group: M6.63,M6.64,M6.65,M6.66
+  rejections: {tests: 1}
 - id: M6.67
   milestone: M6
   title: 'Backfill job: shutdown waits for it and a stop ends it at the pause; the job flag and newest run are set before
