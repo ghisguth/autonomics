@@ -133,6 +133,26 @@ public sealed class WeeklyReviewTests
 	}
 
 	[Fact]
+	public void SleepShouldBeNullWhenNoDayHasSleep()
+	{
+		// Arrange: two full weeks whose days have steps but no sleep
+		var wellness = new List<WellnessDay>();
+		for (var i = 0; i < 14; i++)
+		{
+			wellness.Add(new WellnessDay { Date = new DateOnly(2026, 11, 16).AddDays(i), Steps = 8000m });
+		}
+
+		// Act
+		var response = WeeklyRollups.Calculate(new DateOnly(2026, 11, 16), new DateOnly(2026, 11, 29), wellness, [], [], []);
+
+		// Assert
+		var sleep = response.Review.ShouldNotBeNull().Metrics.Single(m => m.Metric == WeeklyReviewMetric.SleepS);
+		sleep.Value.ShouldBeNull();
+		sleep.Change.ShouldBeNull();
+		sleep.Mean.ShouldBeNull();
+	}
+
+	[Fact]
 	public void SleepMeanShouldBeTheMeanOfWeeklyNightlyMeansNeverPooledNights()
 	{
 		// Arrange: W with 7 nights of 42 000 s; the baseline weeks with 1, 2 and 3 nights
