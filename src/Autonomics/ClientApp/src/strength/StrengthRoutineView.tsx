@@ -158,6 +158,7 @@ function DeltaCell({ exercise }: { exercise: StrengthExerciseDto }) {
 }
 
 function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineDto; onOpenActivity: (activityId: number) => void }) {
+	const hintId = useId();
 	if (routine.exercises.length === 0) {
 		return <p className="border-hairline bg-surface text-muted rounded-lg border p-4 text-sm">No tracked strength exercises in this routine</p>;
 	}
@@ -167,6 +168,9 @@ function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineD
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="border-hairline bg-surface relative w-full overflow-x-auto rounded-lg border">
+				<span id={hintId} className="sr-only">
+					open details
+				</span>
 				<table aria-label={`${routine.routine} exercises`} className="w-full text-sm">
 					<thead>
 						<tr>
@@ -178,7 +182,7 @@ function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineD
 							</th>
 							{newestFirst.map((session) => (
 								<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
-									<button type="button" aria-label={`Details for ${labels.get(session.activityId)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
+									<button type="button" aria-describedby={hintId} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
 										{labels.get(session.activityId)}
 									</button>
 								</th>

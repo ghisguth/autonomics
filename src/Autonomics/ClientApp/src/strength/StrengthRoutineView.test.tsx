@@ -249,7 +249,7 @@ describe("StrengthRoutineView activity entry", () => {
 		);
 
 		// The matrix header is named by its visible label (10-01), the session table by its visible date (Oct 1).
-		const matrixHeader = screen.getByRole("button", { name: "Details for 10-01" });
+		const matrixHeader = within(matrix()).getByRole("button", { name: "10-01" });
 		const dateButton = screen.getByRole("button", { name: "Details for Oct 1" });
 		// Class only: jsdom has no layout. The 44 px mobile target and the always-visible underline are proven by make visual.
 		for (const button of [matrixHeader, dateButton]) {
@@ -266,9 +266,17 @@ describe("StrengthRoutineView activity entry", () => {
 	it("names two same-day matrix headers distinctly", () => {
 		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine({ sessions: [session({ activityId: 5001, date: "2026-10-01" }), session({ activityId: 5002, date: "2026-10-01" })] })} />);
 
-		const first = screen.getByRole("button", { name: "Details for 10-01 #1" });
-		const second = screen.getByRole("button", { name: "Details for 10-01 #2" });
+		const first = within(matrix()).getByRole("button", { name: "10-01 #1" });
+		const second = within(matrix()).getByRole("button", { name: "10-01 #2" });
 		expect(first).toHaveTextContent("10-01 #1");
 		expect(second).toHaveTextContent("10-01 #2");
+	});
+
+	it("names the matrix column header by its visible label, with the hint as a description", () => {
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine()} />);
+
+		const header = within(matrix()).getByRole("button", { name: "10-05" });
+		expect(header).toHaveAccessibleName("10-05");
+		expect(header).toHaveAccessibleDescription("open details");
 	});
 });

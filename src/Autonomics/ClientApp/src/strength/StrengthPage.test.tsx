@@ -90,7 +90,7 @@ describe("StrengthPage", () => {
 		await screen.findByRole("group", { name: "Sets per week" });
 
 		const user = userEvent.setup();
-		await user.click(screen.getAllByRole("button", { name: "Details for Oct 5" })[0]);
+		await user.click(screen.getByRole("button", { name: "10-05" }));
 
 		expect(await screen.findByRole("dialog", { name: "Strength · Mon, Oct 5" })).toBeInTheDocument();
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain(detailRequested);
@@ -107,7 +107,7 @@ describe("StrengthPage", () => {
 		await screen.findByRole("group", { name: "Sets per week" });
 
 		const user = userEvent.setup();
-		await user.click(screen.getAllByRole("button", { name: "Details for Oct 5" })[0]);
+		await user.click(screen.getByRole("button", { name: "10-05" }));
 
 		expect(screen.getByText('state:{"activityOpened":true}')).toBeInTheDocument();
 	});
