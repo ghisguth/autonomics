@@ -6419,7 +6419,7 @@ tasks:
   title: 'Sync: a refresh stop during a run is listed in failed_steps, as at open; one yyyy-MM-dd helper'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncRunner.cs:145
     builds the refresh failure only as _state.Stop, never in Failures, so failed_steps lacks the ''refresh'' element GARMIN.md
@@ -6428,13 +6428,16 @@ tasks:
     next we will work on open source'''
   fixes: M2.26
   batch: B013
+  startedAt: 2026-12-16T01:33-08:00
+  brief: docs/features/briefs/M6.63.md
+  group: M6.63,M6.64,M6.65,M6.66
 - id: M6.64
   milestone: M6
   title: 'Request count: a request re-sent after the forced refresh counts twice, pinned by a test; the open-failure count
     uses the session''s number'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. Falsifier
     E4 moved the increment out of the retry loop and stayed green. GarminConnectClientTests: 401 then refresh then 200,
@@ -6443,13 +6446,16 @@ tasks:
     2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.48
   batch: B013
+  startedAt: 2026-12-16T01:33-08:00
+  brief: docs/features/briefs/M6.64.md
+  group: M6.63,M6.64,M6.65,M6.66
 - id: M6.65
   milestone: M6
   title: 'Cursor retry: ResumeFrom doc states the retry rule; retried range computed once; the day >= resumedFrom half
     is tested'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncRunFinish.cs:15
     still describes the old rule; SyncRunState.cs:38 uses Markdown backticks in an XML doc (use <c>); SyncService.cs:127
@@ -6458,12 +6464,15 @@ tasks:
     next we will work on open source'''
   fixes: M6.27
   batch: B013
+  startedAt: 2026-12-16T01:33-08:00
+  brief: docs/features/briefs/M6.65.md
+  group: M6.63,M6.64,M6.65,M6.66
 - id: M6.66
   milestone: M6
   title: Pacing test waits on the request count, not on fixed real-time sleeps; the non-object test name matches its rows
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. GarminConnectClientTests
     StatsAndBodyShouldWaitTheRequestDelayBeforeTheDateRangeAsync asserts after a fixed 300 ms and 100 ms sleep: flaky
@@ -6472,6 +6481,9 @@ tasks:
     you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.26
   batch: B013
+  startedAt: 2026-12-16T01:33-08:00
+  brief: docs/features/briefs/M6.66.md
+  group: M6.63,M6.64,M6.65,M6.66
 - id: M6.67
   milestone: M6
   title: 'Backfill job: shutdown waits for it and a stop ends it at the pause; the job flag and newest run are set before
