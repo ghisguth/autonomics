@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
-import { inlineLink } from "../components/linkStyles";
+import { dateButton, inlineLink } from "../components/linkStyles";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
 import { formatClock, formatDayRange, formatPace, formatShortDay } from "../format/time";
@@ -11,9 +11,6 @@ import { sectionId, verdicts, workoutLabels } from "./verdicts";
 const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
 const noRule = "No rule matched";
-
-/** The date button: inherited colour with an always-visible hairline underline that darkens on hover, 44 px tall on mobile and 32 px from `sm` up (the `JudgingInfo` sizing precedent). */
-const dateButton = "inline-flex h-11 items-center px-2 cursor-pointer rounded-sm underline decoration-hairline-strong underline-offset-2 hover:decoration-current sm:h-8 focus-visible:outline-2 focus-visible:outline-brand";
 
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",

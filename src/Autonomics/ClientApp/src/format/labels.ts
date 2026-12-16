@@ -59,6 +59,13 @@ export function hrvStatusLabel(status: string): string {
 	return ownValue(hrvStatusTones, status) !== undefined ? status.charAt(0) + status.slice(1).toLowerCase() : status;
 }
 
+const hrSourceLabels: Readonly<Record<string, string>> = { strap: "Strap", optical: "Optical", unknown: "Unknown" };
+
+/** The HR source as its name (`strap` reads `Strap`); a source not listed reads unchanged. */
+export function hrSourceLabel(source: string): string {
+	return ownValue(hrSourceLabels, source) ?? source;
+}
+
 const loadBalanceFeedbacks: Readonly<Record<string, string>> = {
 	ABOVE_TARGETS: "Above targets",
 	AEROBIC_HIGH_FOCUS: "High aerobic focus",

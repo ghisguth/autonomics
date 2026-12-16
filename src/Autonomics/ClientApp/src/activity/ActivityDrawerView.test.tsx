@@ -109,6 +109,49 @@ const strengthDetail: ActivityDetailDto = {
 	],
 };
 
+/** An invented swim detail of the first fixture swim; never local data. */
+const swimDetail: ActivityDetailDto = {
+	...runDetail,
+	activity: {
+		...runDetail.activity,
+		activityId: 8100,
+		date: "2026-09-05",
+		startTimeLocal: "2026-09-05T07:15:00",
+		kind: "swim",
+		typeKey: "lap_swimming",
+		workoutType: null,
+		distanceM: 1520,
+		durationS: 2700,
+		movingS: null,
+		avgPaceSPerKm: null,
+		elevationGainM: null,
+		avgHrBpm: 128,
+		maxHrBpm: 171,
+		avgPowerW: null,
+		avgRespiration: null,
+		aerobicTe: null,
+		anaerobicTe: null,
+		trainingLoad: null,
+		fastest1kS: null,
+		fastest5kS: null,
+		wPerBpm: null,
+		decouplingPercent: null,
+		hrSource: "strap",
+		z1Min: null,
+		z2Min: null,
+		z3Min: null,
+		z4Min: null,
+		z5Min: null,
+		sets: null,
+		reps: null,
+		tonnageKg: null,
+	},
+	workoutRule: null,
+	zoneProfile: null,
+	zones: [],
+	strengthExercises: null,
+};
+
 describe("ActivityDrawerView", () => {
 	it("shows the run stats, the workout type label and the rule", () => {
 		renderWithProviders(<ActivityDrawerView detail={runDetail} />);
@@ -117,8 +160,8 @@ describe("ActivityDrawerView", () => {
 		expect(stat("Duration")).toBe("1:41:13");
 		expect(stat("Avg pace")).toBe("5:47/km");
 		expect(stat("Elevation")).toBe("85 m");
-		expect(stat("Avg HR")).toBe("139.0 bpm");
-		expect(stat("Max HR")).toBe("161.0 bpm");
+		expect(stat("Avg HR")).toBe("139 bpm");
+		expect(stat("Max HR")).toBe("161 bpm");
 		expect(stat("Aerobic TE")).toBe("3.2");
 		expect(stat("Anaerobic TE")).toBe("0.3");
 		expect(stat("Load")).toBe("130.5");
@@ -211,12 +254,30 @@ describe("ActivityDrawerView", () => {
 		expect(screen.getByText("The FIT file holds no working sets.")).toBeInTheDocument();
 	});
 
+	// passes-at-base: the hint still points to Settings for a non-strength kind with empty zones.
 	it("points to Settings when the zones are empty", () => {
-		renderWithProviders(<ActivityDrawerView detail={strengthDetail} />);
+		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, zones: [] }} />);
 
 		const hint = screen.getByText(/Zone minutes need an HR zone profile/);
 		expect(hint.closest("p")).toHaveTextContent("Zone minutes need an HR zone profile for these dates. Add one in Settings, then reprocess the activities.");
 		expect(within(hint.closest("p") as HTMLElement).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+	});
+
+	it("hides the zone hint for a strength session, which never has zones", () => {
+		renderWithProviders(<ActivityDrawerView detail={strengthDetail} />);
+
+		expect(screen.queryByText(/Zone minutes need an HR zone profile/)).not.toBeInTheDocument();
+		expect(screen.queryByRole("table", { name: "Zone minutes" })).not.toBeInTheDocument();
+	});
+
+	it("shows the shared rows only for a swim session", () => {
+		renderWithProviders(<ActivityDrawerView detail={swimDetail} />);
+
+		expect(stat("Duration")).toBe("45:00");
+		expect(stat("Avg HR")).toBe("128 bpm");
+		for (const label of ["Distance", "Avg pace", "Elevation", "Sets", "Reps", "Tonnage"]) {
+			expect(screen.queryByText(label, { selector: "dt" })).not.toBeInTheDocument();
+		}
 	});
 
 	it("shows an unknown workout type as it is stored", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acwrStatusLabel, acwrStatusTone, dayTagLabel, dayTagList, fitnessTrendLabel, fitnessTrendTone, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone } from "./labels";
+import { acwrStatusLabel, acwrStatusTone, dayTagLabel, dayTagList, fitnessTrendLabel, fitnessTrendTone, hrSourceLabel, hrvStatusLabel, hrvStatusTone, loadBalanceFeedbackLabel, trainingStatusLabel, trainingStatusTone } from "./labels";
 
 describe("labels", () => {
 	it.each([
@@ -90,6 +90,16 @@ describe("labels", () => {
 	])("reads ACWR status %s as %s, labelled %s", (status, tone, label) => {
 		expect(acwrStatusTone(status)).toBe(tone);
 		expect(acwrStatusLabel(status)).toBe(label);
+	});
+
+	it.each([
+		["strap", "Strap"],
+		["optical", "Optical"],
+		["unknown", "Unknown"],
+		["wrist", "wrist"],
+		["constructor", "constructor"],
+	])("labels the HR source %s as %s, passing the rest through", (source, label) => {
+		expect(hrSourceLabel(source)).toBe(label);
 	});
 
 	it.each([

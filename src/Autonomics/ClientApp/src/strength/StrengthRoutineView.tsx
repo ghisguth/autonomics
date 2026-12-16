@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
+import { dateButton } from "../components/linkStyles";
 import { Value } from "../components/Value";
 import { formatDecimal, formatGrouped, formatKg, formatSignedKg, formatWhole, plural } from "../format/number";
 import { formatDurationHm, formatMonthDay, formatShortDay } from "../format/time";
@@ -9,9 +10,6 @@ import { routineAnchor } from "./routineAnchor";
 const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
-
-/** The date button: inherited colour with an always-visible hairline underline that darkens on hover, 44 px tall on mobile and 32 px from `sm` up (the `JudgingInfo` sizing precedent). */
-const dateButton = "inline-flex h-11 items-center px-2 cursor-pointer rounded-sm underline decoration-hairline-strong underline-offset-2 hover:decoration-current sm:h-8 focus-visible:outline-2 focus-visible:outline-brand";
 
 const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
 /** Narrow screens cap the Exercise column and wrap long names so Δ kg and the sessions stay visible; from sm up it is one line. */

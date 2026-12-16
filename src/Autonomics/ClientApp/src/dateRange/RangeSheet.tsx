@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarDays, X } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { Sheet } from "../components/Sheet";
 import { formatDayRange } from "../format/time";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
 import { RangeStepButton } from "./RangeStepper";
@@ -91,30 +92,27 @@ export function RangeSheet() {
 					<CalendarDays className="text-muted h-4 w-4 shrink-0" aria-hidden />
 					{rangeLabel(range)}
 				</Dialog.Trigger>
-				<Dialog.Portal>
-					<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
-					<Dialog.Content aria-describedby={undefined} className="bg-surface border-hairline text-primary fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg border-t p-4 shadow-lg">
-						<div className="flex items-center justify-between gap-2">
-							<Dialog.Title className="text-lg font-semibold">Date range</Dialog.Title>
-							<Dialog.Close
-								aria-label="Close dialog"
-								className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2"
-							>
-								<X className="h-4 w-4" aria-hidden />
-							</Dialog.Close>
-						</div>
-						<RangePanelView
-							range={range}
-							today={today}
-							onPreset={(preset) => {
-								setParams(withPreset(params, preset));
-								setOpen(false);
-							}}
-							onDates={(from, to) => setParams(withCustomRange(params, from, to))}
-						/>
-						<Dialog.Close className="border-hairline-strong bg-surface-muted text-primary focus-visible:outline-brand h-11 rounded-md border px-4 text-sm font-medium outline-none focus-visible:outline-2">Done</Dialog.Close>
-					</Dialog.Content>
-				</Dialog.Portal>
+				<Sheet>
+					<div className="flex items-center justify-between gap-2">
+						<Dialog.Title className="text-lg font-semibold">Date range</Dialog.Title>
+						<Dialog.Close
+							aria-label="Close dialog"
+							className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2"
+						>
+							<X className="h-4 w-4" aria-hidden />
+						</Dialog.Close>
+					</div>
+					<RangePanelView
+						range={range}
+						today={today}
+						onPreset={(preset) => {
+							setParams(withPreset(params, preset));
+							setOpen(false);
+						}}
+						onDates={(from, to) => setParams(withCustomRange(params, from, to))}
+					/>
+					<Dialog.Close className="border-hairline-strong bg-surface-muted text-primary focus-visible:outline-brand h-11 rounded-md border px-4 text-sm font-medium outline-none focus-visible:outline-2">Done</Dialog.Close>
+				</Sheet>
 			</Dialog.Root>
 			<RangeStepButton direction={1} range={range} today={today} onShift={onShift} />
 		</div>
