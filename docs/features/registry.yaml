@@ -6753,3 +6753,19 @@ tasks:
     at the user''s word (2026-12-15) the architect committed the public README and seven screenshots on main outside the
     process (f094509); branch readme-oss is dropped.'
   batch: B013
+- id: M5.30
+  milestone: M5
+  title: 'Open source: deploy/site.env holds the neutral example values; this site''s values move to a gitignored deploy/site.local.env
+    that the Makefile includes when present'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-15 (open-source prep, PUBLIC-EXPORT.md ''Before the export'' 3). Today deploy/site.env is
+    tracked with this site''s registry, kube context, production hosts and TLS source (M5.4 kept it tracked on purpose);
+    the Makefile does ''include deploy/site.env'' (Makefile:10). After: site.env carries the values of deploy/site.example.env
+    (or site.example.env is retired in its favour, say which), the Makefile adds ''-include deploy/site.local.env'' after
+    it so local values override, .gitignore lists deploy/site.local.env, and every reader of the site values (Makefile,
+    deploy/scripts/*, skaffold profiles, tools/tests/test_manifests.py and any golden) works the same with the override
+    in place. DEPLOY.md, LOCAL-DEV.md and SECRETS.md say how to create the override. The owner''s own override is written
+    by the owner, never committed. Red first: a test that fails while site.env carries a non-example value.'
