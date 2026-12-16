@@ -167,6 +167,9 @@ status: ## Milestones, the open batch and every task
 status-short: ## Milestones, the open batch and the open milestone's tasks
 	@$(PYTHON) tools/arg.py status-short $(ARGS)
 
+todo: ## The orchestrator's TODO panel from the open batch: one OMP todo init call (ARGS=--plain: Claude Code lines)
+	@$(PYTHON) tools/arg.py todo $(ARGS)
+
 order: ## Open tasks in dependency order, in steps
 	@$(PYTHON) tools/arg.py order $(ARGS)
 

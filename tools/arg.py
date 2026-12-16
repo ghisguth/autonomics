@@ -5,6 +5,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
   order                       open tasks in dependency order, the open batch's run order (batch.tasks) first, each
                               row's batch position (b1, b2, ...; - outside), fix groups start-task takes as one
+  todo [--plain]              the orchestrator's TODO panel rebuilt from the open batch: one OMP `todo` init call as
+                              a JSON line (--plain: one 'status<TAB>phase<TAB>item' line per item, for Claude Code)
   show ID                     one task row, and whether its brief and report exist
   brief|report ID [--cat]     a task's brief or report (an id or a file path) through mdcat; --cat: plain text
   check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
@@ -50,6 +52,7 @@ import argparse
 import contextlib
 import datetime
 import fcntl
+import json
 import os
 import re
 import shutil
@@ -632,6 +635,47 @@ def cmd_status(repo, args):
     out += milestone_blocks(repo, reg, args.short) + pool_block(repo, reg, args.short)
     out += ["", paint(Clr.DIM, "order: make order")]
     sys.stdout.write("\n".join(out) + "\n")
+    return 0
+
+
+TODO_CLOSE = ("make check-batch", "arg-review", "make end-batch (on your approval)")
+TODO_TITLE = 60
+
+
+def todo_item(task):
+    """One panel item: the task id and its title cut to one line."""
+    title = " ".join(str(task.get("title")).split())
+    return "%s %s" % (task["id"], "%s…" % title[:TODO_TITLE - 1] if len(title) > TODO_TITLE else title)
+
+
+def todo_phases(reg):
+    """(phase, items) of the open batch for the TODO panel, in run order: in progress, ready, blocked, the close.
+    Settled rows leave the list (the first phase's name counts them); an empty phase is left out."""
+    batch = open_batch(reg)
+    if batch is None:
+        return []
+    rows = {t["id"]: t for t in reg["tasks"]}
+    tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
+    settled = sum(t.get("status") in SETTLED for t in tasks)
+    head = "%s %d/%d settled" % (batch["id"], settled, len(tasks))
+    phases = [("%s · in progress" % head, [t for t in tasks if t.get("status") == "in-progress"]),
+              ("%s · ready" % head, [t for t in tasks if t.get("status") in ("ready", "backlog")]),
+              ("%s · blocked, questions for you" % head, [t for t in tasks if t.get("status") == "blocked"])]
+    out = [(name, [todo_item(t) for t in items]) for name, items in phases if items]
+    return out + [("%s · close" % batch["id"], list(TODO_CLOSE))]
+
+
+def cmd_todo(repo, args):
+    """arg.py todo: the whole TODO panel as one call, so it is rebuilt, never patched."""
+    phases = todo_phases(load(repo))
+    if args.plain:
+        lines = ["%s\t%s\t%s" % ("in_progress" if not n and not k else "pending", name, item)
+                 for k, (name, items) in enumerate(phases) for n, item in enumerate(items)]
+        sys.stdout.write("".join(line + "\n" for line in lines))
+        return 0
+    call = {"op": "init", "list": [{"phase": name, "items": items} for name, items in phases]} if phases \
+        else {"op": "rm"}
+    sys.stdout.write(json.dumps(call, ensure_ascii=False) + "\n")
     return 0
 
 
@@ -2370,6 +2414,7 @@ def build_parser():
         sub.add_parser(name)
     sub.add_parser("status").set_defaults(short=False)
     sub.add_parser("status-short").set_defaults(short=True)
+    sub.add_parser("todo", help="the TODO panel rebuilt from the open batch").add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
     relane = sub.add_parser("relane", help="a fresh lane at main's HEAD for a refused unit; the old branch is kept")
@@ -2449,6 +2494,7 @@ def build_parser():
 
 
 COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, "order": cmd_order, "show": cmd_show,
+            "todo": cmd_todo,
             "brief": cmd_view, "report": cmd_view, "check": cmd_check, "batch-facts": cmd_batch_facts, "add": cmd_add,
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,

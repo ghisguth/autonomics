@@ -1,6 +1,7 @@
 """Tests for tools/arg.py: the registry commands, each refusal (red proof) next to the path that works."""
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -300,6 +301,69 @@ class GoldenCase(ArgCase):
         self.write("docs/features/briefs/M0.2.md", "brief\n")
         self.write("docs/features/runs/M0.1/falsifier.md", FALSIFIER)
         self.commit("docs: golden registry")
+
+
+class TodoTest(GoldenCase):
+    """arg.py todo: the orchestrator's TODO panel is one OMP init call rebuilt from the open batch."""
+
+    def todo(self, *argv):
+        return json.loads(self.ok("todo", *argv))
+
+    def status_rows(self):
+        """(status, id) of the open batch's rows as status-short lists them."""
+        out = self.ok("--no-color", "status-short")
+        block = out.split("\n\n[~] M")[0]
+        return re.findall(r"^ {6}(\S+) +(M\d+\.\d+) ", block, re.M)
+
+    def test_the_call_has_the_shape_the_omp_todo_tool_takes(self):
+        call = self.todo()
+        self.assertEqual(sorted(call), ["list", "op"])
+        self.assertEqual(call["op"], "init")
+        for phase in call["list"]:
+            self.assertEqual(sorted(phase), ["items", "phase"])
+            self.assertIsInstance(phase["phase"], str)
+            self.assertTrue(phase["items"])
+            for item in phase["items"]:
+                self.assertIsInstance(item, str)
+                self.assertNotIn("\n", item)
+                self.assertLessEqual(len(item), len("M0.2 ") + arg.TODO_TITLE)
+
+    def test_every_open_row_of_status_short_is_one_item_in_batch_order(self):
+        phases = {p["phase"].rsplit(" · ", 1)[1]: [i.split()[0] for i in p["items"]] for p in self.todo()["list"]}
+        rows = self.status_rows()
+        self.assertEqual(phases["in progress"], [i for s, i in rows if s == "in-progress"])
+        self.assertEqual(phases["ready"], [i for s, i in rows if s == "ready"])
+        self.assertEqual(phases["blocked, questions for you"], [i for s, i in rows if s == "blocked"])
+        self.assertEqual(self.todo()["list"][-1]["items"], list(arg.TODO_CLOSE))
+        self.assertEqual(list(phases), ["in progress", "ready", "blocked, questions for you", "close"])
+
+    def test_the_phase_names_carry_the_settled_count_of_status_short(self):
+        settled = re.search(r"(\d+/\d+) settled", self.ok("--no-color", "status-short")).group(1)
+        self.assertEqual(self.todo()["list"][0]["phase"], "B001 %s settled · in progress" % settled)
+
+    def test_a_registry_change_is_in_the_next_call(self):
+        self.ok("block", "M0.3", "--why", "a question")
+        phases = {p["phase"].rsplit(" · ", 1)[1]: [i.split()[0] for i in p["items"]] for p in self.todo()["list"]}
+        self.assertEqual(phases["blocked, questions for you"], ["M0.3", "M0.5"])
+        self.assertNotIn("M0.3", phases["ready"])
+        self.assertIn("B001 3/6 settled", self.todo()["list"][0]["phase"])
+
+    def test_an_empty_phase_is_left_out(self):
+        self.ok("unblock", "M0.5", "--why", "answered")
+        self.assertNotIn("blocked", " ".join(p["phase"] for p in self.todo()["list"]))
+
+    def test_no_open_batch_clears_the_list(self):
+        reg = self.reg()
+        for batch in reg["batches"]:
+            batch["status"] = "closed"
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.assertEqual(self.todo(), {"op": "rm"})
+
+    def test_plain_lists_the_same_items_with_the_first_in_progress(self):
+        items = [i for p in self.todo()["list"] for i in p["items"]]
+        lines = [line.split("\t") for line in self.ok("todo", "--plain").splitlines()]
+        self.assertEqual([line[2] for line in lines], items)
+        self.assertEqual([line[0] for line in lines], ["in_progress"] + ["pending"] * (len(items) - 1))
 
 
 class StatusGoldenTest(GoldenCase):
