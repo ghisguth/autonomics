@@ -7526,7 +7526,7 @@ tasks:
   title: 'Hypotheses statistics beyond POC parity: effective n capped at n, Student t p-values for small n'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). HypothesisStatistics.cs:217-243
     return a Quenouille effective n that exceeds n when the two lag-1 autocorrelations have opposite signs (documented
