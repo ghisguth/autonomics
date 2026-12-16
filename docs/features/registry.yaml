@@ -7336,7 +7336,7 @@ tasks:
 - id: M6.107
   milestone: M6
   title: 'Backfill tests: AdvanceUntilDoneAsync counts pauses absolutely and ends on completion, not on a 5 s real-time
-    timeout; the stage seams are internal'
+    timeout; the test-only stage seams leave SyncService'
   tier: T1
   kind: fix
   status: ready
@@ -7356,7 +7356,9 @@ tasks:
     member only tests use, and the ban beats a brief. Remove the test-only counters and signals from SyncService (SyncService.cs:46-59,
     104-132, 419-438 at 1f8f632; re-check lines at HEAD). The tests wait instead on observable things: the fake clock''s
     timer creation (the signalling TimeProvider M6.109 adds, hence the dependency), the sync_runs rows and the 409 body.
-    The PrepareAsync/MarkChainAsync window part of the row stands.'
+    The PrepareAsync/MarkChainAsync window part of the row stands. [2026-12-16 retitle] was ''Backfill tests: AdvanceUntilDoneAsync
+    counts pauses absolutely and ends on completion, not on a 5 s real-time timeout; the stage seams are internal'': DECISIONS
+    64: the test-seam ban beats the row''s ''make them internal'''
   fixes: M6.68
   batch: B013
 - id: M6.108
