@@ -112,7 +112,7 @@ dirties main and the hooks block git there), no Antigravity `Workspace="branch"`
   The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
 - OMP: the `task` tool takes `{ context, tasks: [{ agent, name, task }] }`, with the agent inside each `tasks[]`
   entry, never top-level: `agent: "arg-implement"`, `"arg-brief"` for briefs and `"arg-review"` for the review.
-  OMP allows up to 3 concurrent subagents (`.omp/config.yml`), but use
+  OMP allows up to 5 concurrent subagents (`.omp/config.yml`), but use
   one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
   is being written). Never two agents that write files or commit at the same time, and never let a subagent spawn its
   own subagents (the falsifier under the implementer is the one exception).
@@ -134,8 +134,9 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
 2. **Spawn** one background `arg-implement` per started unit with `<repo>`, `LANE=<lane>`, `R=<run dir>`, the id(s),
    tier, brief path and batch id, and "lane mode: work only in LANE, stop at READY-TO-LAND". Claude Code: `Agent(...)`
    in the background (the completion notice wakes you); Antigravity: one `invoke_subagent` per lane, then end the turn
-   until each `send_message` arrives. OMP: one `tasks[]` entry (`agent: "arg-implement"`) per lane, up to
-   `caps.lanes` 3 (`.omp/config.yml`).
+   until each `send_message` arrives. OMP: one background `task` call per lane, each with one `tasks[]` entry
+   (`agent: "arg-implement"`), never one call holding every lane: a `task` call returns only when all its entries
+   end, so a finished lane would wait for the slowest. `wait` for the next result.
 3. **Land in arrival order**: queue the `READY-TO-LAND <ID> <sha>` hand-backs as they arrive and land the head of the
    queue only when no unit holds the landing (a landed unit holds it until its `make end-task`). Check first that
    `git -C <lane> status --porcelain` is empty and `git -C <lane> rev-parse HEAD` is that sha. Then on main

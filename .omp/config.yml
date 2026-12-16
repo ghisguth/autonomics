@@ -15,11 +15,11 @@ task:
   completionProbe: false
   # The task widget shows the model each subagent resolved to.
   showResolvedModelBadge: true
-  # arg-orchestrate runs one or two subagent at a time; up to 5 only for independent read-only work.
+  # arg-orchestrate runs one implementer per lane (caps.lanes); each runs its own falsifier, so 2 lanes hold up to
+  # 4 subagents. The fifth slot is for independent read-only work (a brief); never two writers in one tree.
   maxConcurrency: 5
-  # Lanes (caps.lanes 2 or 3) may run here too: one task per lane. maxConcurrency 3 is the ceiling for the
-  # implementers; on a single-slot local server set caps.lanes 1 (make set-cap LANES=1). tools/arg.py makes the
-  # lanes in /tmp/autonomics/<checkout>/lanes/<ID>.
+  # Lanes: tools/arg.py makes them in /tmp/autonomics/<checkout>/lanes/<ID>. On a server that decodes one request at a
+  # time set caps.lanes 1 (make set-cap LANES=1).
   # orchestrator -> arg-implement -> arg-falsify; arg-falsify has no `task` tool, so nothing goes deeper.
   maxRecursionDepth: 2
   isolation:
