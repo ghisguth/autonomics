@@ -421,8 +421,9 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		after.ShouldNotBe(before);
 	}
 
+	// passes-at-base: rename only (OnReprocess to OnDelete); the delete reprocesses its range, unchanged
 	[Fact]
-	public async Task DeletedProfileShouldNullZoneProfileIdOnReprocessAsync()
+	public async Task DeletedProfileShouldNullZoneProfileIdOnDeleteAsync()
 	{
 		// Arrange
 		var main = await postgres.CreateDatabaseAsync();
@@ -449,8 +450,9 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		(await ScalarAsync(main, "SELECT count(*)::text FROM hr_zone_profiles")).ShouldBe("0");
 	}
 
+	// passes-at-base: rename only (OnReprocess to OnDelete); the delete reprocesses its range, unchanged
 	[Fact]
-	public async Task DeletedProfileShouldFallBackToTheOlderProfileOnReprocessAsync()
+	public async Task DeletedProfileShouldFallBackToTheOlderProfileOnDeleteAsync()
 	{
 		// Arrange
 		var main = await postgres.CreateDatabaseAsync();

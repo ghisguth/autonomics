@@ -60,9 +60,12 @@ public sealed class SettingsControllerTests
 		// Act
 		var result = await controller.DeleteHrZoneAsync("2017-01-01", cts.Token);
 
-		// Assert: the reprocess ran — its sentinel failure is the 500 — so the disconnect could not skip it.
+		// Assert: the reprocess ran directly — the store factory was called and its sentinel failure is the 500 carrying
+		// the delete's title — so the disconnect could not skip it.
+		await factory.Received(1).CreateDbContextAsync(Arg.Any<CancellationToken>());
 		var problem = result.ShouldBeOfType<ObjectResult>();
 		problem.StatusCode.ShouldBe(StatusCodes.Status500InternalServerError);
+		problem.Value.ShouldBeOfType<ProblemDetails>().Title.ShouldBe("Profile deleted; the reprocess failed.");
 	}
 
 	private static NewHrZoneProfile Profile() => new()

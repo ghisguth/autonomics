@@ -17,6 +17,9 @@ namespace Autonomics.Storage;
 /// <summary>EF Core implementation of <see cref="ISettingsStore"/>.</summary>
 public sealed class SettingsStore : ISettingsStore
 {
+	/// <summary>The activities-scope table lock <c>ReprocessService</c> takes and the profile delete takes before reading the profile table, so a delete and a reprocess serialize and a delete never races a projection mid-read.</summary>
+	public const string ActivitiesLockSql = "LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE";
+
 	// The options a bare AddControllers() uses, so the stored jsonb keys equal the wire keys.
 	private static readonly JsonSerializerOptions Json = JsonSerializerOptions.Web;
 
@@ -122,9 +125,8 @@ public sealed class SettingsStore : ISettingsStore
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-		// The same lock ReprocessService takes for the activities scope, so a delete and a reprocess serialize and a delete never races a projection
-		// mid-read of the profile table; the lock comes first and the rows are read only after it.
-		await context.Database.ExecuteSqlRawAsync("LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
+		// The shared activities-scope lock; it comes first and the rows are read only after it.
+		await context.Database.ExecuteSqlRawAsync(ActivitiesLockSql, cancellationToken).ConfigureAwait(false);
 		var entity = await context.HrZoneProfiles.SingleOrDefaultAsync(e => e.ValidFrom == validFrom, cancellationToken).ConfigureAwait(false);
 		if (entity is null)
 		{

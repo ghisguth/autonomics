@@ -6,12 +6,7 @@ import { activityResources, hrZonesQuery, queryKeys } from "../api/queries";
 import type { FieldErrors } from "./form";
 import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView, type DeleteNotice } from "./HrZonesSectionView";
-
-/** The `title: detail` message of a reprocess-integrity problem, shared by the save and the delete. */
-function integrityText(error: ApiError): string {
-	const title = error.title ?? `HTTP ${error.status}`;
-	return error.detail === null ? title : `${title}: ${error.detail}`;
-}
+import { integrityText } from "./integrity";
 
 interface Save {
 	profile: NewHrZoneProfile;

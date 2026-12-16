@@ -6,6 +6,7 @@ import { activityResources, queryKeys, settingsQuery } from "../api/queries";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
+import { integrityText } from "./integrity";
 import { ReprocessSection } from "./ReprocessSection";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { ServiceInfo } from "../shell/ServiceInfo";
@@ -50,8 +51,7 @@ export function SettingsPage() {
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
-				const title = error.title ?? `HTTP ${error.status}`;
-				setFormError(error.detail === null ? title : `${title}: ${error.detail}`);
+				setFormError(integrityText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
 			}

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createQueryClient } from "../api/queries";
+import { activityResources, createQueryClient } from "../api/queries";
 import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
 import { bodyGoal } from "../body/testFixtures";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -541,10 +541,26 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
 			await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("Profile saved; the reprocess failed.: Activity 90000000010 cannot be used.");
+			expect(await screen.findByRole("alert")).toHaveTextContent("Profile saved; the reprocess failed: Activity 90000000010 cannot be used.");
 			expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 			expect(screen.getAllByRole("row")).toHaveLength(3);
 			expect(hrZonePuts()).toHaveLength(1);
+		});
+
+		it("reads the reprocess-integrity message as one sentence", async () => {
+			serve((input, init) =>
+				init?.method === "PUT" && String(input).includes("/hr-zones/")
+					? new Response(JSON.stringify({ type: "urn:autonomics:problem:reprocess-integrity", title: "Profile saved; the reprocess failed.", detail: "Activity 90000000010 cannot be used." }), { status: 500 })
+					: undefined,
+			);
+			const { user } = await open();
+			await screen.findByRole("table");
+
+			await user.click(screen.getByRole("button", { name: "Edit 2026-01-01" }));
+			await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+			const alert = await screen.findByRole("alert");
+			expect(alert.textContent).toBe("Profile saved; the reprocess failed: Activity 90000000010 cannot be used.");
 		});
 
 		it("shows a 404 on replace as a form alert", async () => {
@@ -591,8 +607,8 @@ describe("SettingsPage", () => {
 		it("deletes after a confirm: DELETE by date, no client reprocess, refreshes the list and the activity queries, focuses the outcome", async () => {
 			serveMutableList([newest, profile]);
 			const { client, user } = await open();
-			for (const key of ["summary", "weekly", "runs", "strength"]) {
-				client.setQueryData([key, "a", "b"], {});
+			for (const resource of activityResources) {
+				client.setQueryData([resource, "a", "b"], {});
 			}
 
 			await screen.findByRole("table");
@@ -607,8 +623,8 @@ describe("SettingsPage", () => {
 			expect(hrZoneDeletes()).toEqual(["/autonomics/api/settings/hr-zones/2026-06-01"]);
 			expect(reprocessBodies()).toEqual([]);
 			await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
-			for (const key of ["summary", "weekly", "runs", "strength"]) {
-				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
+			for (const resource of activityResources) {
+				expect(client.getQueryState([resource, "a", "b"])?.isInvalidated).toBe(true);
 			}
 		});
 
@@ -668,7 +684,7 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Delete 2026-06-01" }));
 			await user.click(screen.getByRole("button", { name: "Confirm delete 2026-06-01" }));
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("Profile deleted; the reprocess failed.: Activity 90000000010 cannot be used.");
+			expect(await screen.findByRole("alert")).toHaveTextContent("Profile deleted; the reprocess failed: Activity 90000000010 cannot be used.");
 			await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
 			expect(client.getQueryState(["summary", "a", "b"])?.isInvalidated).toBe(true);
 		});
@@ -793,8 +809,8 @@ describe("SettingsPage", () => {
 
 		it("says the activities were reprocessed and refreshes what reads activities after a rules save", async () => {
 			const { client, user } = await open();
-			for (const key of ["summary", "weekly", "runs", "strength"]) {
-				client.setQueryData([key, "a", "b"], {});
+			for (const resource of activityResources) {
+				client.setQueryData([resource, "a", "b"], {});
 			}
 
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
@@ -802,8 +818,8 @@ describe("SettingsPage", () => {
 
 			expect(await screen.findByText("Activities reprocessed with the new rules")).toBeInTheDocument();
 			expect(reprocessBodies()).toEqual([]);
-			for (const key of ["summary", "weekly", "runs", "strength"]) {
-				expect(client.getQueryState([key, "a", "b"])?.isInvalidated).toBe(true);
+			for (const resource of activityResources) {
+				expect(client.getQueryState([resource, "a", "b"])?.isInvalidated).toBe(true);
 			}
 		});
 
@@ -818,7 +834,7 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("Settings saved; the reprocess failed.: Activity 90000000010 cannot be used.");
+			expect(await screen.findByRole("alert")).toHaveTextContent("Settings saved; the reprocess failed: Activity 90000000010 cannot be used.");
 		});
 
 		it("Discard restores the rules and clears the field errors and the form error", async () => {

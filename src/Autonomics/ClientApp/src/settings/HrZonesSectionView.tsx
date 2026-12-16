@@ -124,6 +124,7 @@ export function HrZonesSectionView({
 		<Input id={id} label={label} type={type} values={values} errors={errors} required={required} readOnly={id === "validFrom" && editing !== null} onChange={onChange} />
 	);
 	const methodError = errors.method;
+	const busy = saving || deleting !== null;
 
 	return (
 		<SettingsCard as="section" title="Heart rate zones">
@@ -157,7 +158,6 @@ export function HrZonesSectionView({
 						<tbody>
 							{profiles.map((profile) => {
 								const confirming = confirmingDelete === profile.validFrom;
-								const busy = saving || deleting !== null;
 								return (
 									<tr key={profile.id} className="border-hairline border-t">
 										<td className="px-3 py-2 whitespace-nowrap">{profile.validFrom}</td>

@@ -85,7 +85,7 @@ public sealed class ReprocessService
 	{
 		ReprocessScope.Daily => context.Database.ExecuteSqlRawAsync("LOCK TABLE daily_wellness IN SHARE ROW EXCLUSIVE MODE", cancellationToken),
 		ReprocessScope.Body => context.Database.ExecuteSqlRawAsync("LOCK TABLE body_measurements IN SHARE ROW EXCLUSIVE MODE", cancellationToken),
-		ReprocessScope.Activities => context.Database.ExecuteSqlRawAsync("LOCK TABLE activities, strength_sets IN SHARE ROW EXCLUSIVE MODE", cancellationToken),
+		ReprocessScope.Activities => context.Database.ExecuteSqlRawAsync(SettingsStore.ActivitiesLockSql, cancellationToken),
 		_ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown reprocess scope."),
 	};
 }

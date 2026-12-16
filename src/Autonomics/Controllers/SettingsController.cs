@@ -156,9 +156,9 @@ public sealed class SettingsController : ControllerBase
 			return NoDatabase();
 		}
 
-		if (!DateOnly.TryParseExact(validFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+		if (TryParseRouteDate(validFrom, out var date) is { } problem)
 		{
-			return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["validFrom"] = ["Must be an ISO date (yyyy-MM-dd)."] }));
+			return problem;
 		}
 
 		var errors = SettingsValidator.Validate(request, out var floors);
@@ -203,9 +203,9 @@ public sealed class SettingsController : ControllerBase
 			return NoDatabase();
 		}
 
-		if (!DateOnly.TryParseExact(validFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+		if (TryParseRouteDate(validFrom, out var date) is { } problem)
 		{
-			return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["validFrom"] = ["Must be an ISO date (yyyy-MM-dd)."] }));
+			return problem;
 		}
 
 		if (!await _store.DeleteHrZoneProfileAsync(date, cancellationToken).ConfigureAwait(false))
@@ -241,6 +241,18 @@ public sealed class SettingsController : ControllerBase
 		Note = request.Note,
 	};
 
+	/// <summary>Parses the route's <c>validFrom</c> as an ISO date, or returns the 400 problem the PUT and the DELETE share; <paramref name="date"/> is default when it fails.</summary>
+	private ActionResult? TryParseRouteDate(string validFrom, out DateOnly date)
+	{
+		if (DateOnly.TryParseExact(validFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+		{
+			return null;
+		}
+
+		date = default;
+		return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["validFrom"] = ["Must be an ISO date (yyyy-MM-dd)."] }));
+	}
+
 	/// <summary>Reprocesses the activities over a range after a stored write; the write is committed, so the reprocess runs without the request token and a failure answers <c>500</c> without rolling the write back.</summary>
 	private async Task<IActionResult?> ReprocessActivitiesAsync(DateOnly? from, DateOnly? to, string savedTitle)
 	{
@@ -259,7 +271,7 @@ public sealed class SettingsController : ControllerBase
 
 	/// <summary>Reprocesses the dates the written profile covers: from its <c>ValidFrom</c> to the day before the next newer profile's, open when it is the newest (raw data ends today).</summary>
 	private Task<IActionResult?> ReprocessWrittenProfileAsync(HrZoneProfileDto stored) =>
-ReprocessProfileRangeAsync(stored.ValidFrom, "Profile saved; the reprocess failed.");
+		ReprocessProfileRangeAsync(stored.ValidFrom, "Profile saved; the reprocess failed.");
 
 	/// <summary>Reprocesses the range a profile covers: from its <c>validFrom</c> to the day before the next newer profile's, open when there is none (raw data ends today).</summary>
 	private async Task<IActionResult?> ReprocessProfileRangeAsync(DateOnly validFrom, string savedTitle)
