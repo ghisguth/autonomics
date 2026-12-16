@@ -6733,7 +6733,7 @@ tasks:
     check every activity resource and the reprocess directly'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. integrityText
     builds title + '': '' + detail and server titles end in ''.'', so users see ''the reprocess failed.: Activity ...''
@@ -6748,13 +6748,17 @@ tasks:
   startedAt: 2026-12-16T09:23-08:00
   brief: docs/features/briefs/M6.77.md
   group: M6.77,M6.78,M6.79
+  doneAt: 2026-12-16T10:37-08:00
+  report: docs/features/reports/M6.77.md
+  commits: [3b2c690f, 801ef315, 539097ff, 9ec692f4, 8ae169f6, 4db6a795, 3c04c705]
+  falsifierGoSha: 3c04c705
 - id: M6.78
   milestone: M6
   title: 'Settings and zone saves after a reprocess-integrity 500: refresh the stored state and point to Apply; ANALYTICS.md
     section 4; dead code'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SettingsPage.tsx:46-56
     and HrZonesSection.tsx:51-52 keep stale state after the 500 although the write was stored: a retry re-PUTs unchanged
@@ -6767,13 +6771,17 @@ tasks:
   startedAt: 2026-12-16T09:23-08:00
   brief: docs/features/briefs/M6.78.md
   group: M6.77,M6.78,M6.79
+  doneAt: 2026-12-16T10:37-08:00
+  report: docs/features/reports/M6.78.md
+  commits: [3b2c690f, 801ef315, 539097ff, 9ec692f4, 8ae169f6, 4db6a795, 3c04c705]
+  falsifierGoSha: 3c04c705
 - id: M6.79
   milestone: M6
   title: 'Weekly digest: empty weeks are skipped by one shared rule; one punctuation convention; export tests use real
     digest text'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. WeeklyDigest.cs:43
     full = Days == 7 keeps weeks with no data: Load fires ''Total load 0.0, 100% below'' and empty weeks dilute the baseline,
@@ -6785,6 +6793,10 @@ tasks:
   startedAt: 2026-12-16T09:23-08:00
   brief: docs/features/briefs/M6.79.md
   group: M6.77,M6.78,M6.79
+  doneAt: 2026-12-16T10:37-08:00
+  report: docs/features/reports/M6.79.md
+  commits: [3b2c690f, 801ef315, 539097ff, 9ec692f4, 8ae169f6, 4db6a795, 3c04c705]
+  falsifierGoSha: 3c04c705
 - id: M6.80
   milestone: M6
   title: 'Weekly review strip: nightly sleep and the baselines come from /api/weekly, not the browser'
