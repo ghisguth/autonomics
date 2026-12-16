@@ -7207,7 +7207,7 @@ tasks:
   milestone: M6
   title: 'Activity drawer and dateButton: no 8 px drift from right-aligned headers and dates; a swim shows its distance;
     run rows keep distance, duration and pace together'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
