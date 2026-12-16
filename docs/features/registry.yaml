@@ -7337,7 +7337,7 @@ tasks:
   milestone: M6
   title: 'Backfill tests: AdvanceUntilDoneAsync counts pauses absolutely and ends on completion, not on a 5 s real-time
     timeout; the test-only stage seams leave SyncService'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: [M6.109]
