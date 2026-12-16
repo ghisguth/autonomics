@@ -6944,7 +6944,7 @@ tasks:
   title: 'Visual testing: the 0.05 threshold is documented; SHOT_THRESHOLD comment is right and not exported'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. docs/features/visual-testing.md:59
     describes only maxDiffPixels 0; visual/support/test.ts:51 exports SHOT_THRESHOLD used only there and calls it 'per
@@ -6954,12 +6954,16 @@ tasks:
   startedAt: 2026-12-16T13:48-08:00
   brief: docs/features/briefs/M6.87.md
   group: M6.87,M6.88
+  doneAt: 2026-12-16T14:13-08:00
+  report: docs/features/reports/M6.87.md
+  commits: [af09584a, cc7bce7b]
+  falsifierGoSha: cc7bce7b
 - id: M6.88
   milestone: M6
   title: 'Test hygiene: no investigation history in comments, named waits; M6.39 test name'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. CalendarComponentTests.cs:153-159
     cites B009/B010, run-15 and a sha: describe the race instead; :184-200 burns a fixed 2 s with magic numbers: name
@@ -6970,6 +6974,10 @@ tasks:
   startedAt: 2026-12-16T13:48-08:00
   brief: docs/features/briefs/M6.88.md
   group: M6.87,M6.88
+  doneAt: 2026-12-16T14:13-08:00
+  report: docs/features/reports/M6.88.md
+  commits: [af09584a, cc7bce7b]
+  falsifierGoSha: cc7bce7b
 - id: M6.89
   milestone: M6
   title: 'Desktop nav: with the range controls shown, the eighth tab (Settings) scrolls out of sight with no cue on macOS
