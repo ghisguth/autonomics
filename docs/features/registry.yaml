@@ -7289,7 +7289,7 @@ tasks:
   milestone: M6
   title: 'Enums on input: numbers are refused everywhere (a tag is one of its names), and the tag-list message is built
     once from the enum'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
