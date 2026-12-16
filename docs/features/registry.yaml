@@ -6158,7 +6158,7 @@ tasks:
     their labels'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. ActivityDrawer.tsx:45
     closes with replace after a push, so the first Back does nothing visible: close with navigate(-1) when the drawer
@@ -6173,6 +6173,10 @@ tasks:
   startedAt: 2026-12-15T19:38-08:00
   brief: docs/features/briefs/M6.51.md
   rejections: {tests: 1}
+  doneAt: 2026-12-15T20:23-08:00
+  report: docs/features/reports/M6.51.md
+  commits: [f0945096, b35f9aa2, ae00224e, 76e1117f, bd193105]
+  falsifierGoSha: bd193105
 - id: M6.52
   milestone: M6
   title: 'Activity drawer formatting: whole bpm, a swim/other branch, an HR-source label, no zone hint for strength; one
