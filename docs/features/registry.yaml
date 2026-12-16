@@ -186,7 +186,7 @@ batches:
     M6.54, M6.55, M6.83, M6.86, M6.56, M6.57, M6.58, M6.59, M6.60, M6.61, M6.62, M6.63, M6.64, M6.65, M6.66, M6.67, M6.68,
     M6.69, M6.70, M6.71, M6.72, M6.73, M6.74, M6.75, M6.76, M6.77, M6.78, M6.79, M6.80, M6.81, M6.82, M6.84, M6.85, M6.87,
     M6.88, M6.89, M6.90, M6.92, M6.93, M6.94, M6.95, M6.96, M6.97, M6.98, M6.99, M6.100, M6.101, M6.102, M6.103, M6.104,
-    M6.105, M6.106, M6.107, M6.108, M6.109]
+    M6.105, M6.106, M6.107, M6.108, M6.109, M6.110]
   openedAt: 2026-12-14T15:43-08:00
 tasks:
 - id: M0.1
@@ -7345,4 +7345,18 @@ tasks:
     requested delay directly, then advance once. No real-time waits remain in the test. [2026-12-16 note] joined B013
     on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.66
+  batch: B013
+- id: M6.110
+  milestone: M6
+  title: 'SyncWindowBounds: the doc names the newest day left out, and SyncWindow.Plan uses the same helper'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review 2026-12-16: SyncWindowBounds.cs:8 says ''the oldest day a window''s seven-day minimum leaves
+    out'' while windowTo - 6 is the newest day left out (day <= LeftOut is the held range); SyncWindow.Plan:43 computes
+    the same value (to.AddDays(1 - MinDays)) without the helper. Fix: a static on SyncWindow used by both, the one-method
+    class goes, the doc says ''newest''. [2026-12-16 note] joined B013 on the user''s word: User 2026-12-15: ''Can you
+    ensure ALL code is perfect, next we will work on open source'''
+  fixes: M6.65
   batch: B013
