@@ -27,7 +27,7 @@ export function SummaryPage() {
 				<>
 					<WeeklyDigest weekStart={weekly.data.digestWeekStart} digest={weekly.data.digest} />
 					<SummaryCardsView summary={summary.data} />
-					<WeeklyReviewStrip weeks={weekly.data.weeks} />
+					<WeeklyReviewStrip weeks={weekly.data.weeks} review={weekly.data.review} />
 					<h2 className="text-lg font-semibold">Weekly rollups</h2>
 					<WeeklyRollupsView weeks={weekly.data.weeks} />
 				</>
