@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,13 +42,21 @@ internal sealed class SyncService : ISyncService, IDisposable
 	// _start serializes the prelude of StartAsync; _gate is held by a run from its start row to its end row, and a backfill job releases it across its pause.
 	private readonly SemaphoreSlim _start = new(1, 1);
 	private readonly SemaphoreSlim _gate = new(1, 1);
+
+	// The job's stage signals: every chunk start and every pause entry is counted, and a waiter of WaitForBackfillAsync completes when both counts it asks for have passed.
+	private readonly Lock _signals = new();
+	private readonly List<TaskCompletionSource> _signalWaiters = [];
 	private SyncRunDto? _running;
 
 	// The live backfill job flag, set before Task.Run and cleared only in the job's finally: while it lives, running or paused, a second backfill answers 409 with the newest run, and a job that ends at once is never left behind as live.
 	private bool _backfillLive;
 
-	// The backfill job's newest run — never a scheduled sync's — which a second backfill's 409 carries while the job lives, the pause included.
+	// The backfill job's newest run — never a scheduled sync's — which a second backfill's 409 carries while the job lives: the running chunk during a chunk, the newest finished run in a pause.
 	private SyncRunDto? _backfillNewest;
+
+	// The stage counts the job's signals rise, which WaitForBackfillAsync waits for.
+	private int _chunksStarted;
+	private int _pausesEntered;
 
 	public SyncService(
 		IGarminConnectClient client,
@@ -90,6 +99,36 @@ internal sealed class SyncService : ISyncService, IDisposable
 	{
 		_start.Dispose();
 		_gate.Dispose();
+	}
+
+	/// <summary>Waits until the job has started at least <paramref name="chunkStarts"/> chunks and entered its pause at least <paramref name="pauses"/> times, so a caller never races the job between two of its stages.</summary>
+	internal async Task WaitForBackfillAsync(int chunkStarts, int pauses, CancellationToken cancellationToken)
+	{
+		while (true)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			TaskCompletionSource waiter;
+			lock (_signals)
+			{
+				if (_chunksStarted >= chunkStarts && _pausesEntered >= pauses)
+				{
+					return;
+				}
+
+				waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+				_signalWaiters.Add(waiter);
+			}
+
+			using (cancellationToken.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), waiter))
+			{
+				await waiter.Task.ConfigureAwait(false);
+			}
+
+			lock (_signals)
+			{
+				_signalWaiters.Remove(waiter);
+			}
+		}
 	}
 
 	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess, bool backfill)
@@ -300,10 +339,11 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private async Task<(SyncRunDto Finished, bool GateHeld)> RunBackfillJobAsync(SyncRunDto running, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, CancellationToken stopping)
 	{
 		var gateHeld = true;
+		SignalChunkStarted();
 		var finished = await RunAsync(running, SyncTrigger.Backfill, window, lastSuccess, stopping).ConfigureAwait(false);
 
 		// A second backfill answers 409 with the job's newest run for the whole job, the pause included.
-		await MarkChainAsync(finished, true).ConfigureAwait(false);
+		await MarkChainAsync(finished).ConfigureAwait(false);
 		while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
 		{
 			// Before the pause the job decides only that another chunk exists: the plan writes nothing, and a refused plan ends the chain.
@@ -338,25 +378,44 @@ internal sealed class SyncService : ISyncService, IDisposable
 				break;
 			}
 
-			await MarkChainAsync(prelude.Running!, false).ConfigureAwait(false);
+			await MarkChainAsync(prelude.Running!).ConfigureAwait(false);
+			SignalChunkStarted();
 			finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping).ConfigureAwait(false);
-			await MarkChainAsync(finished, true).ConfigureAwait(false);
+			await MarkChainAsync(finished).ConfigureAwait(false);
 		}
 
 		return (finished, gateHeld);
 	}
 
-	// The chain's _running and _backfillNewest writes take _start, the lock StartCoreAsync reads them under for its already-running answers; the prelude never blocks on the gate while holding _start, so this cannot deadlock.
-	private async Task MarkChainAsync(SyncRunDto run, bool newest)
+	// The job publishes its stage so a caller can wait for it: the counts rise under the signal lock and every waiter wakes to re-check its counts.
+	private void SignalChunkStarted() => SignalBackfill(1, 0);
+
+	private void SignalPauseEntered() => SignalBackfill(0, 1);
+
+	private void SignalBackfill(int chunks, int pauses)
+	{
+		TaskCompletionSource[] waiters;
+		lock (_signals)
+		{
+			_chunksStarted += chunks;
+			_pausesEntered += pauses;
+			waiters = [.. _signalWaiters];
+		}
+
+		foreach (var waiter in waiters)
+		{
+			waiter.TrySetResult();
+		}
+	}
+
+	// The chain's _running and _backfillNewest writes take _start, the lock StartCoreAsync reads them under for its already-running answers; the prelude never blocks on the gate while holding _start, so this cannot deadlock. Every write names the run newest, so a 409 during a chunk carries the running chunk, as API.md promises.
+	private async Task MarkChainAsync(SyncRunDto run)
 	{
 		await _start.WaitAsync().ConfigureAwait(false);
 		try
 		{
 			_running = run;
-			if (newest)
-			{
-				_backfillNewest = run;
-			}
+			_backfillNewest = run;
 		}
 		finally
 		{
@@ -367,6 +426,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 	// The pause between two chunks waits on the TimeProvider and returns false when the application stops, so the chain breaks before it takes the gate back and the job ends at the pause with the last chunk's row; the job flag answers a second backfill across it, the gate released for the pause.
 	private async Task<bool> PauseAsync(CancellationToken stopping)
 	{
+		SignalPauseEntered();
 		var pause = _options.Value.BackfillPause;
 		if (pause > TimeSpan.Zero)
 		{
