@@ -451,6 +451,8 @@ describe("RunGroupView activity entry", () => {
 
 		const button = screen.getByRole("button", { name: "Details for Oct 1" });
 		expect(button).toHaveTextContent("Oct 1");
+		// Class only: jsdom has no layout. The 44 px mobile target and the always-visible underline are proven by make visual.
+		expect(button).toHaveClass("h-11", "underline");
 		await userEvent.click(button);
 		expect(onOpenActivity).toHaveBeenCalledWith(42);
 	});

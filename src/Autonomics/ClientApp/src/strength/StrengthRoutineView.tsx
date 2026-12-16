@@ -10,8 +10,8 @@ const ZEBRA_ABOVE_SESSIONS = 10;
 const noData = "No data";
 const outlierTitle = "Flagged outlier (excluded from delta)";
 
-/** The quiet date button: inherited colour, hover underline only, so a static shot is pixel-identical to the text it replaces. */
-const dateButton = "cursor-pointer rounded-sm hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand";
+/** The date button: inherited colour with an always-visible hairline underline that darkens on hover, 44 px tall on mobile and 32 px from `sm` up (the `JudgingInfo` sizing precedent). */
+const dateButton = "inline-flex h-11 items-center px-2 cursor-pointer rounded-sm underline decoration-hairline-strong underline-offset-2 hover:decoration-current sm:h-8 focus-visible:outline-2 focus-visible:outline-brand";
 
 const th = "bg-surface px-3 py-2 font-medium whitespace-nowrap text-secondary";
 /** Narrow screens cap the Exercise column and wrap long names so Δ kg and the sessions stay visible; from sm up it is one line. */
@@ -180,7 +180,7 @@ function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineD
 							</th>
 							{newestFirst.map((session) => (
 								<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
-									<button type="button" aria-label={`Details for ${formatShortDay(session.date)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
+									<button type="button" aria-label={`Details for ${labels.get(session.activityId)}`} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
 										{labels.get(session.activityId)}
 									</button>
 								</th>

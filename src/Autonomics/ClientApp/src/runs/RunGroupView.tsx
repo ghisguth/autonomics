@@ -12,8 +12,8 @@ const ZEBRA_ABOVE_SESSIONS = 10;
 const notRecorded = "Not recorded";
 const noRule = "No rule matched";
 
-/** The quiet date button: inherited colour, hover underline only, so a static shot is pixel-identical to the text it replaces. */
-const dateButton = "cursor-pointer rounded-sm hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand";
+/** The date button: inherited colour with an always-visible hairline underline that darkens on hover, 44 px tall on mobile and 32 px from `sm` up (the `JudgingInfo` sizing precedent). */
+const dateButton = "inline-flex h-11 items-center px-2 cursor-pointer rounded-sm underline decoration-hairline-strong underline-offset-2 hover:decoration-current sm:h-8 focus-visible:outline-2 focus-visible:outline-brand";
 
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",

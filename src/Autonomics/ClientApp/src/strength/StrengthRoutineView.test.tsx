@@ -248,12 +248,27 @@ describe("StrengthRoutineView activity entry", () => {
 			/>,
 		);
 
-		const buttons = screen.getAllByRole("button", { name: "Details for Oct 1" });
-		expect(buttons).toHaveLength(2);
+		// The matrix header is named by its visible label (10-01), the session table by its visible date (Oct 1).
+		const matrixHeader = screen.getByRole("button", { name: "Details for 10-01" });
+		const dateButton = screen.getByRole("button", { name: "Details for Oct 1" });
+		// Class only: jsdom has no layout. The 44 px mobile target and the always-visible underline are proven by make visual.
+		for (const button of [matrixHeader, dateButton]) {
+			expect(button).toHaveClass("h-11", "underline");
+		}
+
 		const user = userEvent.setup();
-		await user.click(buttons[0]);
-		await user.click(buttons[1]);
+		await user.click(matrixHeader);
+		await user.click(dateButton);
 		expect(onOpenActivity).toHaveBeenNthCalledWith(1, 5001);
 		expect(onOpenActivity).toHaveBeenNthCalledWith(2, 5001);
+	});
+
+	it("names two same-day matrix headers distinctly", () => {
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine({ sessions: [session({ activityId: 5001, date: "2026-10-01" }), session({ activityId: 5002, date: "2026-10-01" })] })} />);
+
+		const first = screen.getByRole("button", { name: "Details for 10-01 #1" });
+		const second = screen.getByRole("button", { name: "Details for 10-01 #2" });
+		expect(first).toHaveTextContent("10-01 #1");
+		expect(second).toHaveTextContent("10-01 #2");
 	});
 });
