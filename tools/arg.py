@@ -2414,7 +2414,8 @@ def build_parser():
         sub.add_parser(name)
     sub.add_parser("status").set_defaults(short=False)
     sub.add_parser("status-short").set_defaults(short=True)
-    sub.add_parser("todo", help="the TODO panel rebuilt from the open batch").add_argument("--plain", action="store_true")
+    todo = sub.add_parser("todo", help="the TODO panel rebuilt from the open batch")
+    todo.add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
     relane = sub.add_parser("relane", help="a fresh lane at main's HEAD for a refused unit; the old branch is kept")
