@@ -26,10 +26,10 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		_archive.WithValidContent();
 		var main = await postgres.CreateDatabaseAsync();
 		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
-		await ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-12-01', 'steps', '[1]', now(), 'mock')");
-		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (900, '{}', '2026-12-01', now(), 'mock'), (-9, '{}', '2026-12-01', now(), 'mock')");
-		await ExecuteAsync(main, "insert into garmin_profile_raw values ('gear', '[]', now(), 'mock')");
-		await ExecuteAsync(main, "update garmin_profile_raw set source = 'sync' where kind = 'devices'");
+		await TestSql.ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-12-01', 'steps', '[1]', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (900, '{}', '2026-12-01', now(), 'mock'), (-9, '{}', '2026-12-01', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_profile_raw values ('gear', '[]', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "update garmin_profile_raw set source = 'sync' where kind = 'devices'");
 		var target = NewTarget();
 		string[] extra = dryRun ? ["--dry-run"] : [];
 
@@ -54,7 +54,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 	{
 		// Arrange
 		var blobs = await postgres.CreateBlobDatabaseAsync();
-		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (7, 'aa', '\\x504b01'::bytea, 'archive'), (8, 'bb', '\\x504b02'::bytea, 'mock'), (-8, 'cc', '\\x504b03'::bytea, 'mock'), (9, 'dd', '\\x504b04'::bytea, 'sync')");
+		await TestSql.ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (7, 'aa', '\\x504b01'::bytea, 'archive'), (8, 'bb', '\\x504b02'::bytea, 'mock'), (-8, 'cc', '\\x504b03'::bytea, 'mock'), (9, 'dd', '\\x504b04'::bytea, 'sync')");
 		var target = NewTarget();
 		string[] extra = dryRun ? ["--dry-run"] : [];
 
@@ -75,8 +75,8 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		// Arrange
 		_archive.WithValidContent();
 		var main = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-01-01', 'sleep', '{\"score\": 1}', now(), 'mock')");
-		await ExecuteAsync(main, "insert into garmin_profile_raw values ('devices', '[]', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-01-01', 'sleep', '{\"score\": 1}', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_profile_raw values ('devices', '[]', now(), 'mock')");
 
 		// Act
 		var run = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
@@ -94,7 +94,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		_archive.WriteBytes("garmin/activities/41.zip", [0x50, 0x4B, 0x03, 0x04, 9]);
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time)).ExitCode.ShouldBe(0);
-		await ExecuteAsync(blobs, "update activity_fit_blobs set source = 'mock'");
+		await TestSql.ExecuteAsync(blobs, "update activity_fit_blobs set source = 'mock'");
 		_time.Advance(TimeSpan.FromHours(1));
 
 		// Act
@@ -113,7 +113,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		_archive.WithValidContent();
 		var main = await postgres.CreateDatabaseAsync();
 		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
-		await ExecuteAsync(main, "update garmin_daily_raw set source = 'mock' where date = '2026-01-01' and endpoint = 'sleep'");
+		await TestSql.ExecuteAsync(main, "update garmin_daily_raw set source = 'mock' where date = '2026-01-01' and endpoint = 'sleep'");
 
 		// Act
 		var first = await SeedRun.ExecuteAsync(main, _archive.Root, _time);
@@ -133,7 +133,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		_archive.WriteBytes("garmin/activities/41.zip", [0x50, 0x4B, 0x03, 0x04, 9]);
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time)).ExitCode.ShouldBe(0);
-		await ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync', sha256 = 'zz', zip_bytes = '\\x0102'::bytea");
+		await TestSql.ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync', sha256 = 'zz', zip_bytes = '\\x0102'::bytea");
 
 		// Act
 		var run = await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time);
@@ -151,7 +151,7 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		_archive.WriteBytes("garmin/activities/41.zip", [0x50, 0x4B, 0x03, 0x04, 9]);
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		(await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time)).ExitCode.ShouldBe(0);
-		await ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync'");
+		await TestSql.ExecuteAsync(blobs, "update activity_fit_blobs set source = 'sync'");
 
 		// Act
 		var run = await SeedRun.ExecuteCommandAsync("blobs-seed", blobs, _archive.Root, _time);
@@ -190,10 +190,10 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		// Arrange
 		var (main, _) = await SeededWithMockRowsAsync();
 		await ProjectActivitiesAsync(main);
-		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (3, '{}', '2026-12-01', now(), 'sync')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (3, '{}', '2026-12-01', now(), 'sync')");
 
 		// Act
-		await ExecuteAsync(main, MigrationDown("20261210000100_mock_source.sql"));
+		await TestSql.ExecuteAsync(main, MigrationDown("20261210000100_mock_source.sql"));
 
 		// Assert
 		(await QueryAsync(main, "select activity_id from activities order by activity_id")).ShouldBe([[1L]]);
@@ -255,14 +255,6 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 		}
 	}
 
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = new NpgsqlConnection(connection);
-		await source.OpenAsync(TestContext.Current.CancellationToken);
-		await using var command = new NpgsqlCommand(sql, source);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
-
 	private static async Task<List<object?[]>> QueryAsync(string connection, string sql)
 	{
 		await using var source = new NpgsqlConnection(connection);
@@ -282,8 +274,8 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 
 	private static async Task ProjectActivitiesAsync(string main)
 	{
-		await ExecuteAsync(main, "insert into activities (activity_id, start_time_local, date, hr_source, projector_version, projected_at) values (1, '2026-12-01', '2026-12-01', 'unknown', 1, now()), (2, '2026-12-01', '2026-12-01', 'unknown', 1, now())");
-		await ExecuteAsync(main, "insert into strength_sets (activity_id, ordinal, exercise, projector_version, projected_at) values (1, 0, 'squat', 1, now()), (2, 0, 'squat', 1, now())");
+		await TestSql.ExecuteAsync(main, "insert into activities (activity_id, start_time_local, date, hr_source, projector_version, projected_at) values (1, '2026-12-01', '2026-12-01', 'unknown', 1, now()), (2, '2026-12-01', '2026-12-01', 'unknown', 1, now())");
+		await TestSql.ExecuteAsync(main, "insert into strength_sets (activity_id, ordinal, exercise, projector_version, projected_at) values (1, 0, 'squat', 1, now()), (2, 0, 'squat', 1, now())");
 	}
 
 	private static string MigrationDown(string file)
@@ -306,11 +298,11 @@ public sealed class MockSourceComponentTests(PostgresFixture postgres) : IDispos
 	{
 		var main = await postgres.CreateDatabaseAsync();
 		var blobs = await postgres.CreateBlobDatabaseAsync();
-		await ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-12-01', 'steps', '[1]', now(), 'archive'), ('2026-12-02', 'steps', '[2]', now(), 'mock')");
-		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (1, '{}', '2026-12-01', now(), 'archive'), (2, '{}', '2026-12-01', now(), 'mock')");
-		await ExecuteAsync(main, "insert into garmin_profile_raw values ('gear', '[]', now(), 'archive'), ('devices', '[]', now(), 'mock')");
-		await ExecuteAsync(main, "insert into sync_runs (trigger, status, started_at, source) values ('manual', 'succeeded', now(), 'sync'), ('manual', 'succeeded', now(), 'mock'), ('manual', 'failed', now(), 'sync')");
-		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (1, 'aa', '\\x01'::bytea, 'archive'), (2, 'bb', '\\x02'::bytea, 'mock'), (3, 'cc', '\\x03'::bytea, 'sync')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_daily_raw values ('2026-12-01', 'steps', '[1]', now(), 'archive'), ('2026-12-02', 'steps', '[2]', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (1, '{}', '2026-12-01', now(), 'archive'), (2, '{}', '2026-12-01', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_profile_raw values ('gear', '[]', now(), 'archive'), ('devices', '[]', now(), 'mock')");
+		await TestSql.ExecuteAsync(main, "insert into sync_runs (trigger, status, started_at, source) values ('manual', 'succeeded', now(), 'sync'), ('manual', 'succeeded', now(), 'mock'), ('manual', 'failed', now(), 'sync')");
+		await TestSql.ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes, source) values (1, 'aa', '\\x01'::bytea, 'archive'), (2, 'bb', '\\x02'::bytea, 'mock'), (3, 'cc', '\\x03'::bytea, 'sync')");
 		return (main, blobs);
 	}
 

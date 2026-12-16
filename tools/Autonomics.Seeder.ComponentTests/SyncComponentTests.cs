@@ -123,7 +123,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		var stale = Path.Combine(target, "settings", "hr_zone_profiles", "2026-06-01.json");
 		var stray = Path.Combine(target, "settings", "hr_zone_profiles", "stray.json");
 		await File.WriteAllTextAsync(stray, "{}", TestContext.Current.CancellationToken);
-		await ExecuteAsync(main, "delete from hr_zone_profiles where valid_from = '2026-06-01'");
+		await TestSql.ExecuteAsync(main, "delete from hr_zone_profiles where valid_from = '2026-06-01'");
 
 		// Act and assert, in order: the dry run counts the removal and deletes nothing, then the real sync removes the file of the row the database no longer holds.
 		var dry = await SyncAsync("sync", main, target, "--dry-run");
@@ -148,7 +148,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
 		var target = NewTarget();
 		(await SyncAsync("sync", main, target)).Row("hr_zone_profiles").ShouldBe([2, 2, 0, 0]);
-		await ExecuteAsync(main, "delete from hr_zone_profiles");
+		await TestSql.ExecuteAsync(main, "delete from hr_zone_profiles");
 		var first = Path.Combine(target, "settings", "hr_zone_profiles", "2026-01-01.json");
 		var second = Path.Combine(target, "settings", "hr_zone_profiles", "2026-06-01.json");
 
@@ -305,7 +305,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		_archive.WithValidContent();
 		var main = await postgres.CreateDatabaseAsync();
 		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
-		await ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (-5, '{}', '2026-01-01', now(), 'sync')");
+		await TestSql.ExecuteAsync(main, "insert into garmin_activity_raw (activity_id, meta, start_time_local, fetched_at, source) values (-5, '{}', '2026-01-01', now(), 'sync')");
 		var target = NewTarget();
 
 		// Act
@@ -323,7 +323,7 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	{
 		// Arrange
 		var blobs = await postgres.CreateBlobDatabaseAsync();
-		await ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes) values (-7, 'abc', '\\x504b'::bytea), (7, 'def', '\\x504b01'::bytea)");
+		await TestSql.ExecuteAsync(blobs, "insert into activity_fit_blobs (activity_id, sha256, zip_bytes) values (-7, 'abc', '\\x504b'::bytea), (7, 'def', '\\x504b01'::bytea)");
 		var target = NewTarget();
 
 		// Act
@@ -378,14 +378,6 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 			? Directory.GetFiles(root, "*", SearchOption.AllDirectories)
 				.ToDictionary(p => Path.GetRelativePath(root, p).Replace('\\', '/'), File.ReadAllBytes, StringComparer.Ordinal)
 			: [];
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = new NpgsqlConnection(connection);
-		await source.OpenAsync(TestContext.Current.CancellationToken);
-		await using var command = new NpgsqlCommand(sql, source);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
 
 	[GeneratedRegex(@"^(scale|tape)-[0-9a-f]{12}\.csv$")]
 	private static partial Regex NeutralName();

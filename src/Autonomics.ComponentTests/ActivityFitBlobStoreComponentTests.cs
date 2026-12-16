@@ -58,7 +58,7 @@ public sealed class ActivityFitBlobStoreComponentTests(PostgresFixture postgres)
 
 		// Assert
 		second.ShouldBe(first);
-		(await ScalarAsync(connection, "SELECT count(*) FROM activity_fit_blobs")).ShouldBe(2L);
+		(await TestSql.ScalarAsync(connection, "SELECT count(*) FROM activity_fit_blobs")).ShouldBe(2L);
 		(await store.GetSha256Async(1, token)).ShouldBe(first);
 		(await store.GetSha256Async(2, token)).ShouldBe(first);
 	}
@@ -80,7 +80,7 @@ public sealed class ActivityFitBlobStoreComponentTests(PostgresFixture postgres)
 		interceptor.Fired.ShouldBeTrue();
 		returned.ShouldBe("winner");
 		(await store.GetSha256Async(7, token)).ShouldBe("winner");
-		(await ScalarAsync(connection, "SELECT count(*) FROM activity_fit_blobs")).ShouldBe(1L);
+		(await TestSql.ScalarAsync(connection, "SELECT count(*) FROM activity_fit_blobs")).ShouldBe(1L);
 	}
 
 	private static ServiceProvider BuildProvider(string connection, IInterceptor? interceptor = null)
@@ -99,13 +99,6 @@ public sealed class ActivityFitBlobStoreComponentTests(PostgresFixture postgres)
 
 	private static ActivityFitBlobStore CreateStore(ServiceProvider provider) =>
 		new(provider.GetRequiredService<IDbContextFactory<BlobDbContext>>(), new FakeTimeProvider(), Microsoft.Extensions.Options.Options.Create(new SyncSourceOptions { Source = "sync" }));
-
-	private static async Task<object?> ScalarAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
-	}
 
 	/// <summary>Runs a competing statement over another connection right before the store's first INSERT: a deterministic lost race.</summary>
 	private sealed class CompetingInsertInterceptor(string connection, long activityId, string sql) : DbCommandInterceptor

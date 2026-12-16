@@ -861,7 +861,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
 		using var client = CreateClient(factory);
-		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await TestSql.ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
 		await SeedActivityAsync(main, factory, RunId);
 		using var projected = await PostActivitiesReprocessAsync(client);
 		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -883,11 +883,11 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
 		using var client = CreateClient(factory);
-		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
-		await ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-06-01', 180, 48, 90, 108, 126, 144, 162, 'percent_max')");
+		await TestSql.ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2000-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
+		await TestSql.ExecuteAsync(main, "INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-06-01', 180, 48, 90, 108, 126, 144, 162, 'percent_max')");
 		await SeedActivityAsync(main, factory, RunId);
 		await SeedActivityAsync(main, factory, SecondRunId);
-		await ExecuteAsync(main, "UPDATE garmin_activity_raw SET start_time_local = '2026-03-01 08:00:00' WHERE activity_id = 90000000010");
+		await TestSql.ExecuteAsync(main, "UPDATE garmin_activity_raw SET start_time_local = '2026-03-01 08:00:00' WHERE activity_id = 90000000010");
 		using var projected = await PostActivitiesReprocessAsync(client);
 		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
 		static string ProjectedAtOf(long id) => $"SELECT to_char(projected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"0Z\"') FROM activities WHERE activity_id = {id}";
@@ -918,8 +918,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		await SeedActivityAsync(main, factory, RunId);
 		var garbage = Encoding.UTF8.GetBytes("not a zip");
 		var garbageSha = Convert.ToHexStringLower(SHA256.HashData(garbage));
-		await ExecuteAsync(blobs, $"UPDATE activity_fit_blobs SET zip_bytes = '\\x{Convert.ToHexStringLower(garbage)}', sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
-		await ExecuteAsync(main, $"UPDATE garmin_activity_raw SET fit_sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
+		await TestSql.ExecuteAsync(blobs, $"UPDATE activity_fit_blobs SET zip_bytes = '\\x{Convert.ToHexStringLower(garbage)}', sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
+		await TestSql.ExecuteAsync(main, $"UPDATE garmin_activity_raw SET fit_sha256 = '{garbageSha}' WHERE activity_id = {RunId}");
 		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
 		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"All trails","workoutType":"trail"}]}""");
 
@@ -1105,20 +1105,6 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		return await client.PostAsync(new Uri("/autonomics/api/reprocess", UriKind.Relative), content, TestContext.Current.CancellationToken);
 	}
 
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
-
-	private static async Task<string> ScalarAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		return (string)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
-	}
-
 	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response)
 	{
 		var json = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
@@ -1128,6 +1114,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>
 		factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+	private static async Task<string> ScalarAsync(string connection, string sql) => (string)(await TestSql.ScalarAsync(connection, sql))!;
 
 	private sealed class FixedContextFactory(DbContextOptions<AutonomicsDbContext> options) : IDbContextFactory<AutonomicsDbContext>
 	{

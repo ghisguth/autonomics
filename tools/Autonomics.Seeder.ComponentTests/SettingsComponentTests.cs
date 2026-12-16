@@ -72,7 +72,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		// Arrange
 		_archive.WithValidContent();
 		var connection = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(connection, "update app_settings set targets = '{\"kept\": true}', updated_at = '2026-02-01T00:00:00Z'");
+		await TestSql.ExecuteAsync(connection, "update app_settings set targets = '{\"kept\": true}', updated_at = '2026-02-01T00:00:00Z'");
 
 		// Act
 		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
@@ -92,7 +92,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		// Arrange
 		_archive.WithValidContent().WithSettings();
 		var connection = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(connection, $"update app_settings set targets = '{{\"kept\": true}}', updated_at = '{savedAt}'");
+		await TestSql.ExecuteAsync(connection, $"update app_settings set targets = '{{\"kept\": true}}', updated_at = '{savedAt}'");
 
 		// Act
 		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, dryRun ? ["--dry-run"] : []);
@@ -112,7 +112,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		// Arrange
 		_archive.WithValidContent().WithSettings();
 		var connection = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(connection, "update app_settings set targets = '{\"old\": true}', updated_at = '2026-02-01T00:00:00Z'");
+		await TestSql.ExecuteAsync(connection, "update app_settings set targets = '{\"old\": true}', updated_at = '2026-02-01T00:00:00Z'");
 
 		// Act
 		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
@@ -130,7 +130,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		// Arrange
 		_archive.WithValidContent().WithSettings();
 		var connection = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(connection, "insert into hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) values ('2026-01-01', 190, 50, 99, 120, 140, 160, 175, 'percent_max')");
+		await TestSql.ExecuteAsync(connection, "insert into hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) values ('2026-01-01', 190, 50, 99, 120, 140, 160, 175, 'percent_max')");
 
 		// Act
 		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
@@ -267,14 +267,6 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		}
 
 		return rows;
-	}
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = new NpgsqlConnection(connection);
-		await source.OpenAsync(TestContext.Current.CancellationToken);
-		await using var command = new NpgsqlCommand(sql, source);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 	}
 
 	private static async Task AssertUntouchedAsync(string connection)

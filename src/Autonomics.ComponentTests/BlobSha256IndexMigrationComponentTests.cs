@@ -21,11 +21,11 @@ public sealed class BlobSha256IndexMigrationComponentTests(PostgresFixture postg
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 
 		// Act
-		await ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (1, 'aa', '\\x00'), (2, 'aa', '\\x00')");
+		await TestSql.ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (1, 'aa', '\\x00'), (2, 'aa', '\\x00')");
 
 		// Assert
-		(await ScalarAsync(blobs, "SELECT count(*) FROM activity_fit_blobs WHERE sha256 = 'aa'")).ShouldBe(2L);
-		var definition = (string)(await ScalarAsync(blobs, IndexSql))!;
+		(await TestSql.ScalarAsync(blobs, "SELECT count(*) FROM activity_fit_blobs WHERE sha256 = 'aa'")).ShouldBe(2L);
+		var definition = (string)(await TestSql.ScalarAsync(blobs, IndexSql))!;
 		definition.ShouldContain("(sha256)");
 		definition.ShouldNotContain("UNIQUE");
 	}
@@ -37,12 +37,12 @@ public sealed class BlobSha256IndexMigrationComponentTests(PostgresFixture postg
 		var blobs = await postgres.CreateBlobDatabaseAsync();
 
 		// Act
-		await ExecuteAsync(blobs, DownSection(Migration));
+		await TestSql.ExecuteAsync(blobs, DownSection(Migration));
 
 		// Assert
-		((string)(await ScalarAsync(blobs, IndexSql))!).ShouldContain("UNIQUE");
-		await ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (1, 'aa', '\\x00')");
-		await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (2, 'aa', '\\x00')"));
+		((string)(await TestSql.ScalarAsync(blobs, IndexSql))!).ShouldContain("UNIQUE");
+		await TestSql.ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (1, 'aa', '\\x00')");
+		await Should.ThrowAsync<PostgresException>(() => TestSql.ExecuteAsync(blobs, "INSERT INTO activity_fit_blobs (activity_id, sha256, zip_bytes) VALUES (2, 'aa', '\\x00')"));
 	}
 
 	private static string DownSection(string relativePath)
@@ -55,19 +55,5 @@ public sealed class BlobSha256IndexMigrationComponentTests(PostgresFixture postg
 
 		var text = File.ReadAllText(Path.Combine(directory!.FullName, relativePath));
 		return text[(text.IndexOf("-- migrate:down", StringComparison.Ordinal) + "-- migrate:down".Length)..];
-	}
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
-
-	private static async Task<object?> ScalarAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
 	}
 }

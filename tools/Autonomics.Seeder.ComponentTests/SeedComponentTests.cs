@@ -253,7 +253,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 			update garmin_activity_raw set source = 'sync', fit_sha256 = 'zzz', fetched_at = '2026-12-08T08:00:00Z' where activity_id = 43;
 			update garmin_profile_raw set source = 'sync', payload = '{"displayName":"x"}', fetched_at = '2026-12-08T08:00:00Z' where kind = 'user_profile'
 			""";
-		await ExecuteAsync(connection, markSync);
+		await TestSql.ExecuteAsync(connection, markSync);
 		var before = await SnapshotAsync(connection);
 		_time.Advance(TimeSpan.FromHours(3));
 		_archive.Write("garmin/metrics/sleep/2026-01-02.json", """{"score": 1}""");
@@ -286,7 +286,7 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		_archive.WithValidContent();
 		var connection = await postgres.CreateDatabaseAsync();
 		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
-		await ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z' where endpoint = 'sleep' and date = '2026-01-01'");
+		await TestSql.ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z' where endpoint = 'sleep' and date = '2026-01-01'");
 		var before = await SnapshotAsync(connection);
 		_time.Advance(TimeSpan.FromHours(3));
 		_archive.Write("garmin/metrics/sleep/2026-01-01.json", "{\n  \"stages\": [1, 2, 3],\n  \"score\": 80\n}");
@@ -310,10 +310,10 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 		_archive.WithValidContent();
 		var connection = await postgres.CreateDatabaseAsync();
 		await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
-		await ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z'");
+		await TestSql.ExecuteAsync(connection, "update garmin_daily_raw set source = 'sync', fetched_at = '2026-12-08T08:00:00Z'");
 		if (!equal)
 		{
-			await ExecuteAsync(connection, "update garmin_daily_raw set payload = '{\"score\":91}' where endpoint = 'sleep' and date = '2026-01-01'");
+			await TestSql.ExecuteAsync(connection, "update garmin_daily_raw set payload = '{\"score\":91}' where endpoint = 'sleep' and date = '2026-01-01'");
 		}
 
 		var before = await SnapshotAsync(connection);
@@ -328,14 +328,6 @@ public sealed class SeedComponentTests(PostgresFixture postgres) : IDisposable
 	}
 
 	public void Dispose() => _archive.Dispose();
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = new NpgsqlConnection(connection);
-		await source.OpenAsync(TestContext.Current.CancellationToken);
-		await using var command = new NpgsqlCommand(sql, source);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
 
 	private static async Task<string[]> SnapshotAsync(string connection)
 	{

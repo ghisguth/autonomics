@@ -64,10 +64,10 @@ public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 		await SeedActivitiesAsync(main, _factory);
 		await UploadAsync(Client, Utf8WithBom(string.Join('\n', [ScaleHeader, Scale("12/01/2026, 07:10:00", "82.4"), Scale("12/05/2026, 07:05:00", "81.9")]) + "\n"));
 		await UploadAsync(Client, Utf8WithBom(string.Join('\n', [TapeHeader, Tape("12/01/2026, 07:10:00", "38.5")]) + "\n"));
-		await ExecuteAsync(
+		await TestSql.ExecuteAsync(
 			main,
 			"INSERT INTO hr_zone_profiles (valid_from, max_hr_bpm, resting_hr_bpm, z1_floor, z2_floor, z3_floor, z4_floor, z5_floor, method) VALUES ('2026-01-01', 190, 50, 95, 114, 133, 152, 171, 'percent_max')");
-		await ExecuteAsync(main, "INSERT INTO day_tags (date, tag) VALUES ('2026-11-28', 'illness'), ('2026-11-29', 'illness'), ('2026-11-29', 'travel')");
+		await TestSql.ExecuteAsync(main, "INSERT INTO day_tags (date, tag) VALUES ('2026-11-28', 'illness'), ('2026-11-29', 'illness'), ('2026-11-29', 'travel')");
 
 		using var content = new StringContent("{}", Encoding.UTF8, "application/json");
 		using var response = await Client.PostAsync(new Uri("/autonomics/api/reprocess", UriKind.Relative), content, token);
@@ -184,11 +184,4 @@ public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 	}
 
 	private static JsonObject Object(string name, JsonNode? value) => new() { [name] = value };
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-	}
 }

@@ -25,7 +25,7 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 	{
 		// Arrange
 		var connection = await postgres.CreateDatabaseAsync();
-		await ExecuteAsync(connection, "INSERT INTO garmin_daily_raw VALUES ('2026-12-06', 'steps', '{\"totalSteps\": 66}', '2026-12-07T00:00:00Z', 'archive')");
+		await TestSql.ExecuteAsync(connection, "INSERT INTO garmin_daily_raw VALUES ('2026-12-06', 'steps', '{\"totalSteps\": 66}', '2026-12-07T00:00:00Z', 'archive')");
 		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
 		var store = factory.Services.GetRequiredService<IGarminRawStore>();
 
@@ -185,13 +185,6 @@ public sealed class SyncStoresComponentTests(PostgresFixture postgres)
 		// Assert
 		stop.ShouldBe(outage.StartedAt);
 		rows.Single().CoolDownUntil.ShouldNotBeNull();
-	}
-
-	private static async Task ExecuteAsync(string connection, string sql)
-	{
-		await using var source = NpgsqlDataSource.Create(connection);
-		await using var command = source.CreateCommand(sql);
-		await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 	}
 
 	private static async Task<object[]> ReadAsync(string connection, string sql)
