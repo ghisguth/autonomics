@@ -39,6 +39,27 @@ describe("SummaryPage", () => {
 		).toEqual(["/autonomics/api/summary?from=2026-08-14&to=2026-11-18", "/autonomics/api/weekly?from=2026-08-14&to=2026-11-18"]);
 	});
 
+	it("renders the API's review in the strip", async () => {
+		vi.mocked(fetch).mockImplementation(async (input) =>
+			String(input).includes("/api/weekly")
+				? new Response(
+						JSON.stringify({
+							from: "2026-08-14",
+							to: "2026-11-18",
+							weeks,
+							digestWeekStart: "2026-11-09",
+							digest: [],
+							review: { weekStart: "2026-08-17", baselineWeeks: 1, metrics: [{ metric: "totalLoad", value: 600, change: 100, mean: 500 }] },
+						}),
+					)
+				: new Response(JSON.stringify(summary)),
+		);
+		renderWithProviders(<SummaryPage />, url);
+
+		expect(await screen.findByRole("group", { name: "Weekly review" })).toHaveTextContent("week of Aug 17");
+		expect(screen.getByRole("group", { name: "Total load" })).toHaveTextContent("Total load600.0+100.0mean of the 1 week before: 500.0");
+	});
+
 	it("shows the digest above the cards", async () => {
 		renderWithProviders(<SummaryPage />, url);
 
