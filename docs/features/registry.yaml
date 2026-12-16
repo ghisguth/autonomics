@@ -7490,7 +7490,9 @@ tasks:
     and Z4 time already exists per run (RunFacts.Z4S, RunComparisons.cs:97). The flag is a compliance marker, not a reclassification:
     the run keeps its type. Threshold (5 min) is a setting. Decide in the brief whether a flagged run counts in its group''s
     deltas. [2026-12-16 depends] added M4.63; removed - [2026-12-16 note] Runs after M4.63: cadence-lock samples inflate
-    Z4 time on climbs, so the Z2 compliance flag must read zone seconds with them removed.'
+    Z4 time on climbs, so the Z2 compliance flag must read zone seconds with them removed. [2026-12-16 note] User''s coach
+    2026-12-16 defines a Z2 long run as average HR at or below 130, no Z4, Z3 only on short climbs. Use these as the defaults
+    of the settings (average-HR ceiling 130, Z4 limit), beside the 5-minute Z4 flag.'
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
