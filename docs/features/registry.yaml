@@ -6698,6 +6698,7 @@ tasks:
   startedAt: 2026-12-16T07:58-08:00
   brief: docs/features/briefs/M6.75.md
   group: M6.74,M6.75
+  rejections: {work: 1}
 - id: M6.76
   milestone: M6
   title: db-sync never deletes the HR zone profile archive from an empty table; help, usage and summary say what it removes
