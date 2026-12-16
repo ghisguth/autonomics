@@ -184,6 +184,31 @@ describe("ThrottleStripView", () => {
 		expect(onSelectDay).toHaveBeenCalledWith("2026-10-15");
 	});
 
+	it("labels the Condition cell track as a toolbar for arrow-key navigation", () => {
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		const toolbar = screen.getByRole("toolbar", { name: "Days in the strip; arrow keys move" });
+		expect(within(toolbar).getByRole("button", { name: "Thu, Oct 15: Green" })).toBeInTheDocument();
+	});
+
+	it("marks the selected day with a bar in its slot under the Tags row and draws no ring anywhere", () => {
+		const { unmount } = render(<ThrottleStripView days={days} selectedDate="2026-10-16" onSelectDay={onSelectDay} />);
+
+		const grid = screen.getByTestId("strip-grid");
+		const bar = screen.getByTestId("selection-bar");
+		const slots = Array.from(bar.parentElement!.parentElement!.children);
+		expect(slots.indexOf(bar.parentElement!)).toBe(1);
+		expect(bar).toHaveClass("bg-brand", "h-1");
+		for (const element of Array.from(grid.querySelectorAll("*"))) {
+			expect(Array.from(element.classList).some((name) => name.startsWith("ring-"))).toBe(false);
+		}
+		unmount();
+
+		// No selection draws no marker row, so the unselected dashboard shots stay byte-identical.
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
+		expect(screen.queryByTestId("selection-bar")).not.toBeInTheDocument();
+	});
+
 	it("leaves the drawn grid to assistive technology now that its condition cells are focusable buttons", () => {
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 

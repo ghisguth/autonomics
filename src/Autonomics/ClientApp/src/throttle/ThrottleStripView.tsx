@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DayTagsDto, ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
 import { dayTagList } from "../format/labels";
 import { formatLocalDay, formatShortDay } from "../format/time";
@@ -6,10 +6,10 @@ import { formatLocalDay, formatShortDay } from "../format/time";
 const conditionLabel: Record<ThrottleCondition, string> = { green: "Green", red: "Red", unknown: "Unknown" };
 const verdictLabel: Record<ThrottleVerdict, string> = { fired: "Fired", clear: "Clear", noData: "No data" };
 
-/** Every cell keeps the size and border of a filled one; an empty cell only has its fill taken away. */
+/** Every cell keeps the size and border of a filled one; an empty cell only has its fill taken away. The cells stay a dense visual target: the 44 px touch path is the preview's Previous/Next day buttons, not the cells. */
 const cellBase = "h-5 min-w-1 flex-1 border";
-/** The selected day wears this ring in every row's cell for it. */
-const selectedRing = "ring-2 ring-inset ring-brand";
+/** The app's focus-visible style, as on the tag chips and the range stepper. */
+const cellFocus = "outline-none focus-visible:outline-2 focus-visible:outline-brand";
 const filled = "border-transparent";
 /** Softer in light mode by opacity on the status tokens; dark keeps the solid fill. */
 const goodFill = "bg-good/80 dark:bg-good";
@@ -117,11 +117,10 @@ export function ThrottleStripView({
 	const hasData = days.some((day) => day.condition !== "unknown");
 	const tagsByDate = new Map(tags.map((day) => [day.date, day.tags]));
 	const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
-	// One Tab stop per row: the selected day's cell, or the first day's when nothing is selected.
-	const tabbableIndex = Math.max(
-		0,
-		days.findIndex((day) => day.date === selectedDate),
-	);
+	// One Tab stop per row: the selected day's cell while a day is selected, else the last focused cell.
+	const selectedIndex = days.findIndex((day) => day.date === selectedDate);
+	const [lastFocused, setLastFocused] = useState(0);
+	const tabbableIndex = selectedIndex >= 0 ? selectedIndex : Math.min(Math.max(0, lastFocused), days.length - 1);
 	const moveSelection = (to: number) => {
 		const index = Math.min(days.length - 1, Math.max(0, to));
 		onSelectDay(days[index].date);
@@ -136,7 +135,6 @@ export function ThrottleStripView({
 		event.preventDefault();
 		moveSelection(to);
 	};
-	const ringOf = (date: string) => (date === selectedDate ? ` ${selectedRing}` : "");
 
 	return (
 		<section aria-label="Readiness Throttle history" className="border-hairline bg-surface rounded-lg border p-4">
@@ -151,7 +149,7 @@ export function ThrottleStripView({
 						<div data-testid="strip-grid" className="flex flex-col gap-1">
 							<div className="flex items-center gap-2">
 								<span className="text-muted w-20 shrink-0 text-xs">Condition</span>
-								<div className="flex min-w-0 flex-1 gap-px">
+								<div role="toolbar" aria-label="Days in the strip; arrow keys move" className="flex min-w-0 flex-1 gap-px">
 									{days.map((day, index) => (
 										<button
 											key={day.date}
@@ -165,7 +163,8 @@ export function ThrottleStripView({
 											tabIndex={index === tabbableIndex ? 0 : -1}
 											onClick={() => onSelectDay(day.date === selectedDate ? null : day.date)}
 											onKeyDown={(event) => onCellKeyDown(event, index)}
-											className={`appearance-none ${cellClass(day, conditionFill[day.condition])}${ringOf(day.date)}`}
+											onFocus={() => setLastFocused(index)}
+											className={`appearance-none ${cellClass(day, conditionFill[day.condition])} ${cellFocus}`}
 										/>
 									))}
 								</div>
@@ -175,11 +174,7 @@ export function ThrottleStripView({
 									<span className="text-muted w-20 shrink-0 text-xs">{signal.label}</span>
 									<div className="flex min-w-0 flex-1 gap-px">
 										{days.map((day) => (
-											<span
-												key={day.date}
-												title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`}
-												className={`${cellClass(day, verdictFill[day[signal.key].verdict])}${ringOf(day.date)}`}
-											/>
+											<span key={day.date} title={`${formatLocalDay(day.date)}, ${signal.label}: ${verdictLabel[day[signal.key].verdict]}`} className={cellClass(day, verdictFill[day[signal.key].verdict])} />
 										))}
 									</div>
 								</div>
@@ -191,13 +186,25 @@ export function ThrottleStripView({
 										const dayTags = tagsByDate.get(day.date) ?? [];
 										// No Monday divider here: this row shows tag presence, and a tick in the gap before a Monday reads as a marker on a phone.
 										return dayTags.length === 0 ? (
-											<span key={day.date} className={`h-3 min-w-1 flex-1${ringOf(day.date)}`} />
+											<span key={day.date} className="h-3 min-w-1 flex-1" />
 										) : (
-											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className={`bg-muted h-3 min-w-1 flex-1${ringOf(day.date)}`} />
+											<span key={day.date} title={`${formatLocalDay(day.date)}: ${dayTagList(dayTags)}`} className="bg-muted h-3 min-w-1 flex-1" />
 										);
 									})}
 								</div>
 							</div>
+							{selectedIndex >= 0 && (
+								<div className="flex items-center gap-2">
+									<span className="w-20 shrink-0" />
+									<div className="flex min-w-0 flex-1 gap-px">
+										{days.map((day, index) => (
+											<div key={day.date} className="min-w-1 flex-1">
+												{index === selectedIndex ? <div data-testid="selection-bar" className="bg-brand h-1" /> : null}
+											</div>
+										))}
+									</div>
+								</div>
+							)}
 							<MonthAxis days={days} />
 						</div>
 					</div>

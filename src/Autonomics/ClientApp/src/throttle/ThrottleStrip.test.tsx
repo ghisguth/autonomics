@@ -282,7 +282,7 @@ describe("ThrottleStrip", () => {
 		expect(await screen.findByText("Tag not saved: No database is configured.")).toBeInTheDocument();
 	});
 
-	it("gives the strip's day row one Tab stop, moves the selection with the arrow keys, and rings the selected day", async () => {
+	it("gives the strip's day row one Tab stop, moves the selection with the arrow keys, and marks the selected day", async () => {
 		mockStrip();
 		const user = userEvent.setup();
 		renderWithProviders(<ThrottleStrip />, "/?range=30d");
@@ -297,21 +297,87 @@ describe("ThrottleStrip", () => {
 		await user.keyboard("{ArrowRight}");
 		expect(secondDay).toHaveAttribute("aria-pressed", "true");
 		expect(document.activeElement).toBe(secondDay);
-		expect(secondDay).toHaveClass("ring-2", "ring-inset", "ring-brand");
+		// The marker row draws the bar under the selected day's slot; no cell wears a ring.
+		const bar = screen.getByTestId("selection-bar");
+		expect(Array.from(bar.parentElement!.parentElement!.children).indexOf(bar.parentElement!)).toBe(1);
 		expect(firstDay).not.toHaveClass("ring-brand");
-		// The ring renders in the other rows' cells for the selected day too.
-		expect(screen.getByTitle("Thu, Oct 15, HRV: Clear")).not.toHaveClass("ring-brand");
-		expect(screen.getByTitle("Fri, Oct 16, HRV: Fired")).toHaveClass("ring-brand");
+		expect(screen.getByTitle("Fri, Oct 16, HRV: Fired")).not.toHaveClass("ring-brand");
 
 		await user.keyboard("{Home}");
 		expect(firstDay).toHaveAttribute("aria-pressed", "true");
 		await user.keyboard("{End}");
 		expect(secondDay).toHaveAttribute("aria-pressed", "true");
 
-		// Clicking the selected day still toggles the selection off.
+		// Clicking the selected day still toggles the selection off and takes its bar with it.
 		await user.click(secondDay);
 		expect(secondDay).toHaveAttribute("aria-pressed", "false");
-		expect(secondDay).not.toHaveClass("ring-brand");
+		expect(screen.queryByTestId("selection-bar")).not.toBeInTheDocument();
+	});
+
+	it("keeps the clicked cell as the row's Tab stop when a click deselects it", async () => {
+		mockStrip();
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		const secondDay = await screen.findByRole("button", { name: "Fri, Oct 16: Red; HRV fired" });
+		await user.click(secondDay);
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+		await user.click(secondDay);
+		expect(secondDay).toHaveAttribute("aria-pressed", "false");
+		expect(secondDay).toHaveAttribute("tabindex", "0");
+	});
+
+	it("moves the selection back with ArrowLeft and keeps selection and focus at both ends", async () => {
+		mockStrip();
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		const firstDay = await screen.findByRole("button", { name: "Thu, Oct 15: Green" });
+		const secondDay = screen.getByRole("button", { name: "Fri, Oct 16: Red; HRV fired" });
+		const barIndex = () => {
+			const bar = screen.getByTestId("selection-bar");
+			return Array.from(bar.parentElement!.parentElement!.children).indexOf(bar.parentElement!);
+		};
+
+		firstDay.focus();
+		await user.keyboard("{ArrowRight}");
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+		expect(barIndex()).toBe(1);
+
+		await user.keyboard("{ArrowLeft}");
+		expect(firstDay).toHaveAttribute("aria-pressed", "true");
+		expect(document.activeElement).toBe(firstDay);
+		expect(barIndex()).toBe(0);
+
+		// ArrowLeft on the first day clamps: the selection and the focus stay.
+		await user.keyboard("{ArrowLeft}");
+		expect(firstDay).toHaveAttribute("aria-pressed", "true");
+		expect(document.activeElement).toBe(firstDay);
+
+		await user.keyboard("{ArrowRight}");
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+		// ArrowRight on the last day clamps the same way.
+		await user.keyboard("{ArrowRight}");
+		expect(secondDay).toHaveAttribute("aria-pressed", "true");
+		expect(document.activeElement).toBe(secondDay);
+		expect(barIndex()).toBe(1);
+	});
+
+	it("steps the selection with 44 px Previous day and Next day buttons that disable at the range's ends", async () => {
+		mockStrip();
+		const user = userEvent.setup();
+		renderWithProviders(<ThrottleStrip />, "/?range=30d");
+
+		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
+		expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
+		for (const name of ["Previous day", "Next day"]) {
+			expect(screen.getByRole("button", { name })).toHaveClass("h-11", "w-11");
+		}
+
+		await user.click(screen.getByRole("button", { name: "Next day" }));
+		expect(screen.getByText("Viewing Fri, Oct 16")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Previous day" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Next day" })).toBeDisabled();
 	});
 
 	it("keeps the chips disabled on another day while a tag save runs", async () => {

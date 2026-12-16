@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { describeError, saveDayTags } from "../api/client";
 import { dayTagResources, dayTagsQuery, settingsQuery, throttleHistoryQuery } from "../api/queries";
@@ -10,6 +11,10 @@ import { DayTagToggles } from "./DayTagToggles";
 import { toggleTag } from "./dayTags";
 import { ThrottleCardView } from "./ThrottleCardView";
 import { ThrottleStripView } from "./ThrottleStripView";
+
+/** The preview's day stepper: 44 px at every breakpoint, the range stepper's button style, disabled at the range's ends. */
+const stepButton =
+	"text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40";
 
 /** The throttle history over the date range in the URL; a tapped day previews its card above the strip. */
 export function ThrottleStrip() {
@@ -39,6 +44,7 @@ export function ThrottleStrip() {
 
 	// A selection whose date leaves the loaded range stops matching, so the preview disappears with no effect.
 	const selected = history.data.find((day) => day.date === selectedDate) ?? null;
+	const selectedIndex = history.data.findIndex((day) => day.date === selectedDate);
 	const tagsOf = (date: string): readonly DayTag[] => dayTags.data?.find((day) => day.date === date)?.tags ?? [];
 	const tagError = dayTags.isError ? `Tags unavailable: ${describeError(dayTags.error)}` : save.isError && save.variables?.date === selectedDate ? `Tag not saved: ${describeError(save.error)}` : null;
 
@@ -47,7 +53,13 @@ export function ThrottleStrip() {
 			{selected !== null && (
 				<>
 					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+						<button type="button" aria-label="Previous day" className={stepButton} disabled={selectedIndex <= 0} onClick={() => setSelectedDate(history.data[selectedIndex - 1].date)}>
+							<ChevronLeft className="h-4 w-4" aria-hidden />
+						</button>
 						<p className="text-secondary text-sm">Viewing {formatLocalDay(selected.date)}</p>
+						<button type="button" aria-label="Next day" className={stepButton} disabled={selectedIndex >= history.data.length - 1} onClick={() => setSelectedDate(history.data[selectedIndex + 1].date)}>
+							<ChevronRight className="h-4 w-4" aria-hidden />
+						</button>
 						<button type="button" onClick={() => setSelectedDate(null)} className={`${actionLink} min-h-11 px-1`}>
 							Back to today
 						</button>
