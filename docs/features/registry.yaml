@@ -6822,7 +6822,7 @@ tasks:
   title: 'Database handler: only transient database errors answer 503, and each is logged; API.md notes Development'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DatabaseExceptionHandler.cs:36,55-80
     answers 503 ''database unavailable'' for every DbException, including schema or programming errors (42P01, 42703,
@@ -6832,12 +6832,15 @@ tasks:
     text. API.md:71-72: Development shows the developer page.'
   fixes: M6.24
   batch: B013
+  startedAt: 2026-12-16T11:50-08:00
+  brief: docs/features/briefs/M6.81.md
+  group: M6.81,M6.82
 - id: M6.82
   milestone: M6
   title: 'SPA: an error boundary with Reload for lazy route chunks; the plain ''Jan'' month tick is tested'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. No ErrorBoundary
     anywhere in src/: a rejected chunk import (stale tab after a redeploy, flaky network) blanks the whole app. Add one
@@ -6845,6 +6848,9 @@ tasks:
     otherDayValues runs for every series but is read only when connect.'
   fixes: M6.22
   batch: B013
+  startedAt: 2026-12-16T11:50-08:00
+  brief: docs/features/briefs/M6.82.md
+  group: M6.81,M6.82
 - id: M6.83
   milestone: M6
   title: 'Throttle strip cells: a visible selected state and one tab stop with arrow keys'
