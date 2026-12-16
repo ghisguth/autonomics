@@ -7546,3 +7546,18 @@ tasks:
     descriptive). H10 and H2b are partly circular: Garmin''s stress score is computed from HRV and the sleep score includes
     stress during sleep. Add or switch to sleep duration as the sleep variable; if they still hold the recovery chain
     is real. Decide in the brief: replace or add beside, and the family-size effect on the multiple-testing correction.'
+- id: M4.62
+  milestone: M4
+  title: 'Strength: a double-progression advisor per exercise (rep range setting; add load, hold or too light from the
+    last session''s sets)'
+  tier: T2
+  kind: feature
+  status: backlog
+  depends_on: []
+  notes: 'Source: the user''s training plan, 2026-12-16 (ideas the architect proposed; the user chose this one). The plan''s
+    rule: add load when the top of the rep range is hit on every working set at <=1 RIR; hold when reps land mid-range;
+    jump more than one increment when the top is hit easily. Data exists: FitStrengthSet (FitStrengthSet.cs:9) has exercise,
+    reps and weight per set; the watch records no RIR, so the advisor triggers on reps and says the RIR check is the user''s.
+    A per-exercise rep range (and optional increment) is a setting keyed by the exercise name the Strength page already
+    shows. Warm-up sets (well under the working weight) are not working sets: the brief defines the rule. The Strength
+    page shows the advice per exercise with the sets it read.'
