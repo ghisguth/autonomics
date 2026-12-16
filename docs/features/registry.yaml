@@ -6822,7 +6822,7 @@ tasks:
   title: 'Database handler: only transient database errors answer 503, and each is logged; API.md notes Development'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. DatabaseExceptionHandler.cs:36,55-80
     answers 503 ''database unavailable'' for every DbException, including schema or programming errors (42P01, 42703,
@@ -6835,12 +6835,16 @@ tasks:
   startedAt: 2026-12-16T11:50-08:00
   brief: docs/features/briefs/M6.81.md
   group: M6.81,M6.82
+  doneAt: 2026-12-16T12:47-08:00
+  report: docs/features/reports/M6.81.md
+  commits: [686974f4, 1f8f6320, c7803fab, 5c7b133d, a57f1705, ac6b81c3, 293ce17c]
+  falsifierGoSha: 4cd0a065
 - id: M6.82
   milestone: M6
   title: 'SPA: an error boundary with Reload for lazy route chunks; the plain ''Jan'' month tick is tested'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. No ErrorBoundary
     anywhere in src/: a rejected chunk import (stale tab after a redeploy, flaky network) blanks the whole app. Add one
@@ -6851,6 +6855,10 @@ tasks:
   startedAt: 2026-12-16T11:50-08:00
   brief: docs/features/briefs/M6.82.md
   group: M6.81,M6.82
+  doneAt: 2026-12-16T12:47-08:00
+  report: docs/features/reports/M6.82.md
+  commits: [686974f4, 1f8f6320, c7803fab, 5c7b133d, a57f1705, ac6b81c3, 293ce17c]
+  falsifierGoSha: 4cd0a065
 - id: M6.83
   milestone: M6
   title: 'Throttle strip cells: a visible selected state and one tab stop with arrow keys'
