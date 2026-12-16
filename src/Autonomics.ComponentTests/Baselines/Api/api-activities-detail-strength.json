@@ -28,10 +28,29 @@
     "z3Min": 0,
     "z4Min": 0,
     "z5Min": 0,
-    "sets": null,
-    "reps": null,
-    "tonnageKg": null,
-    "exercises": []
+    "sets": 10,
+    "reps": 156,
+    "tonnageKg": 13992,
+    "exercises": [
+      {
+        "exercise": "Leg Press",
+        "sets": 3,
+        "reps": 36,
+        "maxWeightKg": 267
+      },
+      {
+        "exercise": "Weighted Leg Curl",
+        "sets": 3,
+        "reps": 60,
+        "maxWeightKg": 36.5
+      },
+      {
+        "exercise": "Weighted Leg Extensions",
+        "sets": 3,
+        "reps": 60,
+        "maxWeightKg": 36.5
+      }
+    ]
   },
   "workoutRule": null,
   "zoneProfile": {

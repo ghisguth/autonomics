@@ -431,6 +431,29 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ActivityDetailShouldMatchTheListEntryOfTheStrengthSampleAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, StrengthId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var list = await client.GetAsync(new Uri("/autonomics/api/activities?from=2026-12-01&to=2026-12-07", UriKind.Relative), TestContext.Current.CancellationToken);
+		using var detail = await client.GetAsync(new Uri($"/autonomics/api/activities/{StrengthId}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		list.StatusCode.ShouldBe(HttpStatusCode.OK);
+		detail.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var entry = (await ReadAsync(list))["activities"]!.AsArray().Single(a => a!["activityId"]!.GetValue<long>() == StrengthId)!;
+		(await ReadAsync(detail))["activity"]!.ToJsonString().ShouldBe(entry.ToJsonString());
+	}
+
+	[Fact]
 	public async Task ActivityDetailShouldServeTheRunWithoutSetsAndRuleAsync()
 	{
 		// Arrange
