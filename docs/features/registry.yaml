@@ -6712,7 +6712,7 @@ tasks:
   title: db-sync never deletes the HR zone profile archive from an empty table; help, usage and summary say what it removes
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Code review 2026-12-15 (docs/features/batches/B011-B013-code-review.md), verified by the architect. SyncCommand.cs:109-144
     RemoveStaleFilesAsync deletes every yyyy-MM-dd.json the DB does not return: against an empty or wrong database the
@@ -6723,6 +6723,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T08:51-08:00
   brief: docs/features/briefs/M6.76.md
+  doneAt: 2026-12-16T09:19-08:00
+  report: docs/features/reports/M6.76.md
+  commits: [d935e586, cd47be5b, 681f39f8]
+  falsifierGoSha: 0607af1d
 - id: M6.77
   milestone: M6
   title: 'Settings errors and helpers: no ''.:'' in reprocess-integrity messages; one invalidateActivityQueries; tests
