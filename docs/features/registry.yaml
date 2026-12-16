@@ -7358,7 +7358,8 @@ tasks:
     timer creation (the signalling TimeProvider M6.109 adds, hence the dependency), the sync_runs rows and the 409 body.
     The PrepareAsync/MarkChainAsync window part of the row stands. [2026-12-16 retitle] was ''Backfill tests: AdvanceUntilDoneAsync
     counts pauses absolutely and ends on completion, not on a 5 s real-time timeout; the stage seams are internal'': DECISIONS
-    64: the test-seam ban beats the row''s ''make them internal'''
+    64: the test-seam ban beats the row''s ''make them internal'' [2026-12-16 note] user word 2026-12-16: M6.94, M6.106,
+    M6.107 are T2; registry T1 was retiered on that word'
   fixes: M6.68
   batch: B013
 - id: M6.108
