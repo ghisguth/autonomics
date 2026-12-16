@@ -21,6 +21,7 @@ describe("DayTagToggles", () => {
 			expect(screen.getByRole("button", { name: tag })).toHaveAttribute("aria-pressed", "false");
 		}
 		expect(screen.getByRole("button", { name: "Travel" })).toHaveClass("hover:bg-surface-muted");
+		expect(screen.getByRole("button", { name: "Illness" })).not.toHaveClass("hover:bg-surface-muted");
 
 		for (const button of chips(group)) {
 			expect(button).toHaveClass("min-h-11");
