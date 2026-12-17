@@ -7294,7 +7294,7 @@ tasks:
     separators never start a wrapped line'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: SettingsPage.tsx:42 hard-codes [''body'',''goal''] instead of queryKeys; when the
     rate is null the ''trend'' label disappears with it (''· —'') because it sits inside formatRate; the '' · '' separator
@@ -7303,6 +7303,8 @@ tasks:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.56
   batch: B013
+  startedAt: 2026-12-16T17:06-08:00
+  brief: docs/features/briefs/M6.100.md
 - id: M6.101
   milestone: M6
   title: 'Hypotheses mapping: replace MapFit''s 12-element tuple with plain mappers and named precision constants; pin
