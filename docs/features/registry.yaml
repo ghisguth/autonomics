@@ -7778,7 +7778,7 @@ tasks:
   title: settings/integrity.ts still invalidates the ["body", "goal"] prefix instead of queryKeys.bodyGoal
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Found not fixed during M6.100 (outside its Touch): src/Autonomics/ClientApp/src/settings/integrity.ts:26 invalidates
     queryKey ["body", "goal"] — the same hard-coded key M6.100 fixed in SettingsPage.tsx:43. Fix: use queryKeys.bodyGoal;
@@ -7786,3 +7786,5 @@ tasks:
     is filed with add --fixes <ID> and fixed before the batch closes.'
   fixes: M6.100
   batch: B013
+  startedAt: 2026-12-16T21:36-08:00
+  brief: docs/features/briefs/M6.113.md
