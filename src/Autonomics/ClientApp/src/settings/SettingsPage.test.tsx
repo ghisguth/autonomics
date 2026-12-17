@@ -189,6 +189,20 @@ describe("SettingsPage", () => {
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
 		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 170, cadenceLockPaceSPerKm: 390, rules: [rule] });
+		expect(await screen.findByText("Activities reprocessed with the new rules")).toBeInTheDocument();
+	});
+
+	it("refuses an empty or fractional cadence-lock threshold and sends nothing", async () => {
+		const { user } = await open();
+		await user.clear(screen.getByLabelText("Cadence-lock heart rate (bpm)"));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Required")).toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
+
+		await user.type(screen.getByLabelText("Cadence-lock heart rate (bpm)"), "162.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Enter a whole number")).toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
 	});
 
 	it("invalidates cached body-goal queries for today and another date after a save that changed the targets", async () => {

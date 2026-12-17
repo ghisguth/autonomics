@@ -847,7 +847,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var before = await ScalarAsync(main, ProjectedAtSql);
 		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
-		settings["runClassification"] = JsonNode.Parse("""{"cadenceLockHrBpm":150,"cadenceLockPaceSPerKm":390,"rules":[]}""");
+
+		// Only the threshold changes: the stored rules stay, so the reprocess can only have come from the threshold.
+		((JsonObject)settings["runClassification"]!)["cadenceLockHrBpm"] = 150;
 		_time.Advance(TimeSpan.FromHours(2));
 
 		// Act

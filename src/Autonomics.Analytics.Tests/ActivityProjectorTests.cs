@@ -370,6 +370,20 @@ public sealed class ActivityProjectorTests
 	}
 
 	[Fact]
+	public void ProjectShouldHideTheFitDecouplingOfAMetaOnlyTreadmillRun()
+	{
+		// Arrange: the type key alone marks the treadmill; the FIT session is a plain run carrying decoupling.
+		var input = Input("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}""", Fit());
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.DecouplingPercent.ShouldBeNull();
+	}
+
+	[Fact]
 	public void ProjectShouldKeepATreadmillRunTreadmillEvenWhenAUserRuleMatches()
 	{
 		// Arrange
