@@ -17,7 +17,8 @@ namespace Autonomics.Projections;
 
 /// <summary>
 /// Rebuilds <c>activities</c> and <c>strength_sets</c> from <c>garmin_activity_raw</c> and the stored FIT zips with
-/// <see cref="ActivityProjector"/> and <see cref="FitScalarExtractor"/>.
+/// <see cref="ActivityProjector"/>, applying the manual workout-type overrides of <c>activity_workout_overrides</c>;
+/// a reprocess never deletes that table, so an override survives it.
 /// </summary>
 public sealed class ActivityProjection : IProjection
 {
@@ -180,6 +181,13 @@ public sealed class ActivityProjection : IProjection
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 
+		// The overrides are read after the raw rows are materialized (Npgsql has no MARS); the table itself is never deleted here.
+		var rawIds = raw.Select(r => r.ActivityId).ToArray();
+		var overrides = await context.ActivityWorkoutOverrides.AsNoTracking()
+			.Where(e => rawIds.Contains(e.ActivityId))
+			.ToDictionaryAsync(e => e.ActivityId, e => WireValues.ParseWorkoutType(e.WorkoutType), cancellationToken)
+			.ConfigureAwait(false);
+
 		BlobDbContext? blobs = null;
 		try
 		{
@@ -196,7 +204,7 @@ public sealed class ActivityProjection : IProjection
 					fitVersion = FitActivityScalars.Version;
 				}
 
-				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit, runClassification.Rules)));
+				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit, runClassification.Rules, overrides.TryGetValue(activity.ActivityId, out var workoutTypeOverride) ? workoutTypeOverride : null)));
 			}
 
 			return rows;

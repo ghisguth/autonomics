@@ -47,6 +47,7 @@ public sealed class EndpointInventoryComponentTests
 		new("GET", "api/strength", NeedsDatabase: true, Controller: true),
 		new("GET", "api/activities", NeedsDatabase: true, Controller: true),
 		new("GET", "api/activities/{activityId:long}", NeedsDatabase: true, Controller: true),
+		new("PUT", "api/activities/{activityId:long}/workout-type", NeedsDatabase: true, Controller: true),
 		new("GET", "api/wellness", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body", NeedsDatabase: true, Controller: true),
 		new("GET", "api/body/goal", NeedsDatabase: true, Controller: true),
@@ -413,6 +414,9 @@ public sealed class EndpointInventoryComponentTests
 				break;
 			case "api/day-tags/{date}":
 				request.Content = Json("""{"tags":["illness"]}""");
+				break;
+			case "api/activities/{activityId:long}/workout-type":
+				request.Content = Json("""{"workoutType":"threshold"}""");
 				break;
 			case "api/fitindex/uploads":
 				request.Content = new StringContent(
