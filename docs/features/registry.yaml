@@ -7046,7 +7046,7 @@ tasks:
     and CONTRIBUTING.md, and a CI workflow that builds and tests on push and pull request and publishes nothing'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-15 (open-source prep, PUBLIC-EXPORT.md ''Before the export'' 3). Today deploy/site.env is
     tracked with this site''s registry, kube context, production hosts and TLS source (M5.4 kept it tracked on purpose);
@@ -7063,6 +7063,8 @@ tasks:
     build, unit, component, Python and SPA tests; publishes nothing). Read those rows'' notes. T2 because the four items
     span config, tools, docs and CI. The brief gives each item its own Done-when lines.'
   batch: B014
+  startedAt: 2026-12-17T15:03-08:00
+  brief: docs/features/briefs/M5.30.md
 - id: M5.31
   milestone: M5
   title: 'Open source: the workflow tools and make targets work with no registry and no briefs, reports, runs or batches
