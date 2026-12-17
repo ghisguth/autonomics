@@ -186,6 +186,28 @@ describe("ThrottleStripView", () => {
 		expect(onSelectDay).toHaveBeenCalledWith("2026-10-15");
 	});
 
+	// passes-at-base: moveSelection already clamps both ends at Base; the test pins the clamp with a real onSelectDay call so a dropped clamp fails an assertion instead of a throw jsdom swallows
+	it("keeps the arrow-key selection clamped at both ends of the strip", async () => {
+		const select = vi.fn();
+		const user = userEvent.setup();
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={select} />);
+
+		const first = screen.getByRole("button", { name: "Thu, Oct 15: Green" });
+		first.focus();
+		await user.keyboard("{ArrowLeft}");
+		expect(select).toHaveBeenCalledTimes(1);
+		expect(select).toHaveBeenCalledWith("2026-10-15");
+		expect(first).toHaveFocus();
+
+		select.mockClear();
+		const last = screen.getByRole("button", { name: "Mon, Oct 19: Green; short sleep fired" });
+		last.focus();
+		await user.keyboard("{ArrowRight}");
+		expect(select).toHaveBeenCalledTimes(1);
+		expect(select).toHaveBeenCalledWith("2026-10-19");
+		expect(last).toHaveFocus();
+	});
+
 	it("labels the Condition cell track as a toolbar for arrow-key navigation", () => {
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 
