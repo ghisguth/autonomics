@@ -7770,6 +7770,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T10:46-08:00
   brief: docs/features/briefs/M4.63.md
+  rejections: {tests: 1}
 - id: M4.64
   milestone: M4
   title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
