@@ -199,7 +199,7 @@ batches:
   milestone: M2
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
-  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68]
+  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -7944,3 +7944,17 @@ tasks:
   report: docs/features/reports/M4.68.md
   commits: [6f8ff0b9, fe31f670, d769980b, d4b2538a, 0a99960b]
   falsifierGoSha: 0a99960b
+- id: M4.69
+  milestone: M4
+  title: 'Runs: a planned-Z2 flag names the measured value and its limit ("Z4 12.5 min, limit 5"), never "no Z4"'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect review of B014 code, 2026-12-17. RunComparisons.Z2Flag (cd27653, src/Autonomics.Analytics/Runs/RunComparisons.cs)
+    writes ''planned Z2, no Z4'' when the Z4 limit is 0 and the run HAD Z4 time, which reads as the opposite of what happened
+    (the wording came from the architect''s amendment). Decision: each part states the measured value and the limit: ''avg
+    HR 138 bpm (limit 130)'', ''Z4 12.5 min (limit 5)'', the same form when the limit is 0. Update the Markdown export
+    and SPA tests that pin the text.'
+  fixes: M4.56
+  batch: B014
