@@ -7654,14 +7654,17 @@ tasks:
     not intervals''.'
 - id: M4.59
   milestone: M4
-  title: 'Strength page: sessions per week against a planned number (setting, default 3), so a gap shows'
+  title: 'Strength sessions per week against a planned number, and weekly template adherence: one quality run (threshold
+    or intervals), one long run and 2-3 strength sessions per week'
   tier: T2
   kind: feature
   status: ready
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
-    (done vs planned, per week and over the range) on the Strength page and in the weekly rollup.'
+    (done vs planned, per week and over the range) on the Strength page and in the weekly rollup. [2026-12-17 retitle]
+    was ''Strength page: sessions per week against a planned number (setting, default 3), so a gap shows'': B014 packing,
+    user''s word 2026-12-17: "Let''s poack them." M4.65 folded in'
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
