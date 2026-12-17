@@ -7060,14 +7060,15 @@ tasks:
     target)'
   tier: T1
   kind: infra
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Architect 2026-12-15 (open-source prep). The POC parity check compares this app with the private Python proof
     of concept; its fixture tools/tests/fixtures/poc-report.md is a real report of the owner''s data. Remove tools/poc_parity.py,
     tools/poc_parity.yaml, tools/tests/test_poc_parity.py, tools/tests/fixtures/poc-report.md, tools/tests/golden/poc-parity.txt
     and the Makefile target(s) that call it, and every doc line that names them (grep -rn poc_parity). Decide in the brief
     whether data-import/data-export (tools/data_archive.py, POC_DIR) stay: they import any archive in the POC''s layout,
-    so keep them unless they only make sense with the POC checkout; say why.'
+    so keep them unless they only make sense with the POC checkout; say why. [2026-12-17 cancelled] Merged into M5.30
+    (B014 packing, user''s word 2026-12-17: "Let''s poack them.")'
 - id: M5.33
   milestone: M5
   title: 'Open source: SECURITY.md and CONTRIBUTING.md'
