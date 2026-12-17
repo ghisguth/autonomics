@@ -80,6 +80,7 @@ shows the failure instead.
 | :-- | :-- | :-- | :-- |
 | POST | `/api/fitindex/uploads` | exists | multipart CSV (scale or tape, detected by header); stores verbatim, re-projects `body_measurements` |
 | POST | `/api/reprocess` | daily, body and activities exist | rebuild projections; body `{ from?, to?, scope? }`; returns counts |
+| PUT | `/api/activities/{activityId}/workout-type` | exists | sets or clears one run's manual workout type; reprocesses that activity's own day and answers with the refreshed detail |
 
 ### Reprocess contract (daily, body and activities exist)
 - `POST /api/reprocess` takes the JSON body `ReprocessRequest` `{ from?, to?, scope? }`; an empty body or `{}` means
@@ -128,6 +129,7 @@ shows the failure instead.
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
 | GET | `/api/activities/{activityId}` | exists: one activity with its zones, matched rule and strength sets (`ActivityDetailDto`) |
+| PUT | `/api/activities/{activityId}/workout-type` | exists: sets or clears the run's manual workout type (`WorkoutTypeOverrideRequest` in, `ActivityDetailDto` out) |
 | GET | `/api/wellness?from=&to=&metrics=` | exists: daily series and the VO2 max trend (`WellnessResponse`) |
 | GET | `/api/body?from=&to=` | exists: scale and tape readings (`BodyMeasurementDto[]`) |
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
@@ -414,6 +416,24 @@ shows the failure instead.
   `injury`, `race`, `fast`), never text order; a `PUT` answer is the stored set, duplicates collapsed.
 - `400` with field errors for a missing, bad or reversed range, a day outside 1900–2200, a missing or `null`
   `tags`, or an unknown tag; `503` without a database.
+
+### Workout-type overrides contract (exists)
+- The manual workout type is user input in its own table (`activity_workout_overrides`, DATA-MODEL.md §5): the
+  activity projection applies it and no projection and `POST /api/reprocess` ever deletes it, so an override
+  survives a reprocess and a rule edit. SPA route, no token; the Origin rule applies to the write.
+- `PUT /api/activities/{activityId}/workout-type` takes `WorkoutTypeOverrideRequest` `{ "workoutType": ... }`: the
+  property is required, so `{}` is `400`, while an explicit `{"workoutType": null}` clears the override. The value is
+  one of the nine `WorkoutType` wire names; anything else is `400`. On success the server saves or clears the
+  override, reprocesses the activity's own local day (`From = To` the stored date, no request token) and answers
+  `200` with the refreshed `ActivityDetailDto`: the overridden type, `workoutRule` `Manual override` and
+  `workoutTypeOverridden` `true`.
+- Only a run may be overridden; any other kind is `400` with a `workoutType` field error and nothing is written. An
+  unknown id is `404`; without a database, `503`. When the reprocess after the stored write cannot use a stored
+  upload or FIT file the answer is `500` (`type` `urn:autonomics:problem:reprocess-integrity`, title "Override
+  saved; the reprocess failed."), and the stored write is kept, exactly as a settings write's is.
+- The projection (ANALYTICS.md §4) applies the override to a run above the rules and the treadmill check; a non-run
+  ignores it. Overriding a treadmill run to an outdoor type restores its decoupling, an override to `treadmill`
+  keeps it hidden. Runs comparisons and the Z2 compliance grading read the overridden type unchanged.
 
 ### Hypotheses contract (exists)
 - `GET /api/hypotheses` takes no parameters and runs the M4.3 hypothesis engine (ANALYTICS.md §12) over the whole

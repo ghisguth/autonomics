@@ -220,6 +220,21 @@ adding a tag later needs a migration. Not round-tripped by `db-sync`/`db-seed` y
 local cluster loses the tags, while production has the nightly `pg_dump`
 ([../infra/BACKUP-RESTORE.md](../infra/BACKUP-RESTORE.md)).
 
+### `activity_workout_overrides` — exists
+Manual workout-type overrides entered by the user (M4.46, F-401): user input with no raw source, applied inside the
+activity projection, so a reprocess and a rule edit never remove an override — the projection reads this table and
+`POST /api/reprocess` never deletes it. One row per activity; `PUT /api/activities/{activityId}/workout-type` sets it
+and an explicit `{"workoutType": null}` clears it.
+| Column | Type | Notes |
+| :-- | :-- | :-- |
+| `activity_id` | `bigint` | PK; no FK to `activities`, whose rows a reprocess deletes and recreates |
+| `workout_type` | `text` | the override's wire name; an inline CHECK keeps the nine values of the `WorkoutType` enum |
+| `updated_at` | `timestamptz` | when the override was last saved |
+
+A run near a day edge is reprojected by the override's own one-day reprocess: it selects the raw row by
+`start_time_local`, the activity's local date, so the run always comes back with its override (`workout_rule`
+`Manual override`, ANALYTICS.md §4). Not round-tripped by `db-sync`/`db-seed` yet (Later item 4), like `day_tags`.
+
 ### `garmin_auth_state` — exists
 One row (`id = 1`) holds the Garmin session of the one user; the DI-OAuth2 flow is the only one.
 
@@ -299,5 +314,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261210000300_fitindex_upload_span.sql` adds `fitindex_uploads.first_reading_local` and `last_reading_local` (M1.33);
 `20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43);
 `20261214000000_day_tags.sql` adds `day_tags` (M4.1);
-`20261214000100_sync_runs_failed_steps.sql` adds `sync_runs.failed_steps` (M2.26).
+`20261214000100_sync_runs_failed_steps.sql` adds `sync_runs.failed_steps` (M2.26);
+`20261217000100_activity_workout_overrides.sql` adds `activity_workout_overrides` (M4.46).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

@@ -152,6 +152,11 @@ effort-matched peak; the rest on steady state.
   with `SubSport.Treadmill` is `treadmill` before any user rule, with a null rule — a treadmill is a place, not a
   workout, and no rule may pull it into an outdoor type. Its decoupling stays computed by the extraction (an M4.46
   override of a mislabelled run restores it) but the projection nulls it, and its pace never enters a verdict (§5).
+- **Manual override first** (`ActivityProjector`, M4.46): a run's user override (`activity_workout_overrides`,
+  DATA-MODEL.md §5) wins over both the rules and the treadmill check; `workout_rule` is then `Manual override`
+  (`RunClassifier.ManualOverrideRule`). Overriding a treadmill run to an outdoor type restores its decoupling, an
+  override to `treadmill` keeps it hidden. A non-run ignores any override and stays without a type, and an override
+  survives every reprocess and rule edit.
 - **Matching**: a rule matches when every predicate it sets holds; the first match wins. A run no rule matches is
   `other` with a null rule. `typeKeys` empty means any run. Distance, duration and elevation ranges are inclusive;
   elevation per km is `elevation_gain_m / (distance_m / 1000)`; a null input (and a null or 0 distance for elevation)
