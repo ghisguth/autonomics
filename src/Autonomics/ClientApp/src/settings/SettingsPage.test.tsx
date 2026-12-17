@@ -1,7 +1,8 @@
+import { QueryObserver } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activityResources, createQueryClient, queryKeys } from "../api/queries";
+import { activityResources, bodyGoalQuery, createQueryClient, queryKeys } from "../api/queries";
 import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
 import { bodyGoal } from "../body/testFixtures";
 import { todayIn } from "../dateRange/range";
@@ -178,10 +179,12 @@ describe("SettingsPage", () => {
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 	});
 
-	it("invalidates the body-goal query after a save that changed the targets", async () => {
+	it("invalidates cached body-goal queries for today and another date after a save that changed the targets", async () => {
 		const { client, user } = await open();
 		const today = todayIn(new Date(), TEST_TIME_ZONE);
+		const otherDate = today === "2026-01-15" ? "2026-01-14" : "2026-01-15";
 		client.setQueryData(queryKeys.bodyGoal(today), bodyGoal);
+		client.setQueryData(queryKeys.bodyGoal(otherDate), bodyGoal);
 
 		await user.clear(screen.getByLabelText("Lean mass floor (kg)"));
 		await user.type(screen.getByLabelText("Lean mass floor (kg)"), "56.5");
@@ -189,9 +192,32 @@ describe("SettingsPage", () => {
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
 		expect(client.getQueryState(queryKeys.bodyGoal(today))?.isInvalidated).toBe(true);
+		expect(client.getQueryState(queryKeys.bodyGoal(otherDate))?.isInvalidated).toBe(true);
 	});
 
-	it("invalidates the body goal through queryKeys.bodyGoal with the range end", async () => {
+	it("refetches an observed body-goal query cached under another date after saving settings", async () => {
+		const { client, user } = await open();
+		const today = todayIn(new Date(), TEST_TIME_ZONE);
+		const otherDate = today === "2026-01-15" ? "2026-01-14" : "2026-01-15";
+		client.setQueryData(queryKeys.bodyGoal(otherDate), bodyGoal);
+		const observer = new QueryObserver(client, bodyGoalQuery(otherDate));
+		const unsubscribe = observer.subscribe(() => {});
+		try {
+			const bodyGoalGets = () => vi.mocked(fetch).mock.calls.filter((call) => !call[1]?.method && String(call[0]).includes("/api/body/goal"));
+			expect(bodyGoalGets()).toHaveLength(0);
+
+			await user.clear(screen.getByLabelText("Lean mass floor (kg)"));
+			await user.type(screen.getByLabelText("Lean mass floor (kg)"), "56.5");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+			await waitFor(() => expect(bodyGoalGets().map((call) => String(call[0]))).toEqual([`/autonomics/api/body/goal?date=${otherDate}`]));
+		} finally {
+			unsubscribe();
+		}
+	});
+
+	it("invalidates body goals through queryKeys.bodyGoals()", async () => {
 		const { client, user } = await open();
 		const invalidate = vi.spyOn(client, "invalidateQueries");
 
@@ -200,7 +226,7 @@ describe("SettingsPage", () => {
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
-		expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.bodyGoal(todayIn(new Date(), TEST_TIME_ZONE)) });
+		expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.bodyGoals() });
 	});
 
 	it("shows a loaded baselineGapDays of 0 and saves the edited value", async () => {
