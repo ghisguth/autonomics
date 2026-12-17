@@ -88,7 +88,7 @@ describe("ThrottleStrip", () => {
 			return new Response(JSON.stringify([greenDay, redDay].filter((day) => day.date >= from && day.date <= to)));
 		});
 		const user = userEvent.setup();
-		renderWithNavigate(<ThrottleStrip />, "/?from=2026-10-01&to=2026-10-16");
+		renderWithNavigate(<ThrottleStrip />, "/?from=2026-10-01&to=2026-10-16", "/?from=2026-10-16&to=2026-12-09");
 
 		await user.click(await screen.findByRole("button", { name: "Thu, Oct 15: Green" }));
 		expect(await screen.findByText("Viewing Thu, Oct 15")).toBeInTheDocument();
@@ -99,18 +99,6 @@ describe("ThrottleStrip", () => {
 		expect(await screen.findByText("1 day: 0 Green, 1 Red, 0 Unknown")).toBeInTheDocument();
 		expect(screen.queryByText("Viewing Thu, Oct 15")).not.toBeInTheDocument();
 		expect(screen.queryByRole("heading", { name: "Condition Green" })).not.toBeInTheDocument();
-	});
-
-	// passes-at-base: coverage of the existing range change; the click test pins it.
-	it("widens the range when the navigate button is clicked", async () => {
-		mockStrip();
-		const user = userEvent.setup();
-		renderWithNavigate(<ThrottleStrip />, "/?range=7d");
-
-		await screen.findByRole("button", { name: "Thu, Oct 15: Green" });
-		await user.click(screen.getByRole("button", { name: "Widen to October" }));
-
-		await waitFor(() => expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain("/autonomics/api/throttle/history?from=2026-10-01&to=2026-10-16"));
 	});
 
 	it("says why the history is unavailable", async () => {

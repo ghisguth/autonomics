@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DayTagsDto, ThrottleCondition, ThrottleDayDto, ThrottleVerdict } from "../api/types";
 import { dayTagList } from "../format/labels";
+import { plural } from "../format/number";
 import { formatLocalDay, formatShortDay } from "../format/time";
 
 const conditionLabel: Record<ThrottleCondition, string> = { green: "Green", red: "Red", unknown: "Unknown" };
@@ -143,7 +144,7 @@ export function ThrottleStripView({
 				<p className="text-muted mt-3 text-sm">No wellness data in this range</p>
 			) : (
 				<>
-					<p className="text-secondary mt-1 text-sm tabular-nums">{`${days.length} ${days.length === 1 ? "day" : "days"}: ${count("green")} Green, ${count("red")} Red, ${count("unknown")} Unknown`}</p>
+					<p className="text-secondary mt-1 text-sm tabular-nums">{`${plural(days.length, "day", "days")}: ${count("green")} Green, ${count("red")} Red, ${count("unknown")} Unknown`}</p>
 					{children}
 					<div className="mt-3 overflow-x-auto">
 						<div data-testid="strip-grid" className="flex flex-col gap-1">

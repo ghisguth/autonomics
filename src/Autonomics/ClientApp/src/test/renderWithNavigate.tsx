@@ -2,19 +2,14 @@ import type { ReactElement } from "react";
 import { useNavigate } from "react-router";
 import { renderWithProviders } from "./renderWithProviders";
 
-/** The shared providers plus two navigate buttons, so one mounted instance can change its URL range. */
-export function renderWithNavigate(ui: ReactElement, url = "/") {
+/** The shared providers plus a navigate button, so one mounted instance can change its URL range to `shiftUrl`. */
+export function renderWithNavigate(ui: ReactElement, url: string, shiftUrl: string) {
 	function Controls() {
 		const navigate = useNavigate();
 		return (
-			<>
-				<button type="button" onClick={() => navigate("/?from=2026-10-01&to=2026-10-16")}>
-					Widen to October
-				</button>
-				<button type="button" onClick={() => navigate("/?from=2026-10-16&to=2026-12-09")}>
-					Shift past the selection
-				</button>
-			</>
+			<button type="button" onClick={() => navigate(shiftUrl)}>
+				Shift past the selection
+			</button>
 		);
 	}
 
