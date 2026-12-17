@@ -371,48 +371,64 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 		// A second backfill answers 409 with the job's newest run for the whole job, the pause included.
 		await MarkChainAsync(finished).ConfigureAwait(false);
-		while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
+		SyncWindow? planned = null;
+		try
 		{
-			// The next chunk — a partial chunk's stored retry [resume day, its window_to] first, else the walk-on — is planned before the pause
-			// and held across it; the plan writes nothing, and a refused plan ends the chain. A retry row records no resume of its own, so a
-			// retry chunk that fails again is given up and the walk-on plans the next chunk as today.
-			var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
-			if (plan.Refused is not null)
+			while (backfillFrom is { } from && CanChain(finished) && !stopping.IsCancellationRequested)
 			{
-				break;
+				// The next chunk — a partial chunk's stored retry [resume day, its window_to] first, else the walk-on — is planned before the pause
+				// and held across it; the plan writes nothing, and a refused plan ends the chain. A retry row records no resume of its own, so a
+				// retry chunk that fails again is given up and the walk-on plans the next chunk as today.
+				planned = null;
+				var plan = await PlanChunkAsync(_calendar.Today(_time), from, stopping).ConfigureAwait(false);
+				if (plan.Refused is not null)
+				{
+					break;
+				}
+
+				var next = plan.Chunk;
+				planned = next;
+
+				// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
+				_gate.Release();
+				gateHeld = false;
+				if (!await PauseAsync(stopping).ConfigureAwait(false))
+				{
+					// The application stopped during the pause: the job ends at the pause, before it takes the gate back.
+					break;
+				}
+
+				await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+				gateHeld = true;
+
+				// The chunk was planned before the pause and is held across it; the cool-down and session checks still follow the pause, so a stop or an expired session recorded during the pause skips it with no request sent.
+				var prelude = await PrepareAsync(SyncTrigger.Backfill, from, next, stopping).ConfigureAwait(false);
+				if (prelude.Refused is not null)
+				{
+					break;
+				}
+
+				if (prelude.Skipped is { } skipped)
+				{
+					finished = skipped;
+					break;
+				}
+
+				await MarkChainAsync(prelude.Running!).ConfigureAwait(false);
+				SignalChunkStarted();
+				finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping, plan.Retry).ConfigureAwait(false);
+				await MarkChainAsync(finished).ConfigureAwait(false);
 			}
-
-			var next = plan.Chunk;
-
-			// The gate is released across the pause so a scheduled or manual sync runs during it; the pause is the one time the job holds no row.
-			_gate.Release();
-			gateHeld = false;
-			if (!await PauseAsync(stopping).ConfigureAwait(false))
-			{
-				// The application stopped during the pause: the job ends at the pause, before it takes the gate back.
-				break;
-			}
-
-			await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-			gateHeld = true;
-
-			// The chunk was planned before the pause and is held across it; the cool-down and session checks still follow the pause, so a stop or an expired session recorded during the pause skips it with no request sent.
-			var prelude = await PrepareAsync(SyncTrigger.Backfill, from, next, stopping).ConfigureAwait(false);
-			if (prelude.Refused is not null)
-			{
-				break;
-			}
-
-			if (prelude.Skipped is { } skipped)
-			{
-				finished = skipped;
-				break;
-			}
-
-			await MarkChainAsync(prelude.Running!).ConfigureAwait(false);
-			SignalChunkStarted();
-			finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping, plan.Retry).ConfigureAwait(false);
-			await MarkChainAsync(finished).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+		{
+			// The application stopped between two chunks: planning or preparing ended with the stop, the job's last row and the gate stand as they are, and the job ends as stopped, never as an unobserved fault.
+		}
+		catch (Exception ex)
+		{
+			// Any other fault of the chain is logged with its chunk before it faults the job task, so the fault is never unobserved and unlogged.
+			_logger.LogError(ex, "Backfill job faulted from {From} at chunk {Chunk}.", backfillFrom is { } faultFrom ? SyncDayFormat.Format(faultFrom) : "none", planned is { } chunk ? $"{SyncDayFormat.Format(chunk.From)} to {SyncDayFormat.Format(chunk.To)}" : "none");
+			throw;
 		}
 
 		return (finished, gateHeld);

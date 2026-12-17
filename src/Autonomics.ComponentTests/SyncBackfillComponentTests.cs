@@ -10,6 +10,8 @@ using Autonomics.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
+using Npgsql;
+
 using Shouldly;
 
 using Xunit;
@@ -495,6 +497,50 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		(await harness.CountAsync("SELECT count(*) FROM sync_runs")).ShouldBe(1);
 		(await harness.ReadAllAsync("SELECT status, error FROM sync_runs ORDER BY id")).ShouldBe([["succeeded", DBNull.Value]]);
 		harness.Garmin.Session.Requests.Count.ShouldBe(requestsAfterChunk1);
+	}
+
+	[Fact]
+	public async Task AStopWhileAManualSyncHoldsTheGateAtThePauseEndShouldEndTheJobStoppedAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var service = harness.Services.GetRequiredService<SyncService>();
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await WaitForStageAsync(service, 0, 1);
+
+		// Act: a manual sync takes the gate and holds at its first request; the pause ends under it, the job queues on the gate, and the application stops while the job waits.
+		harness.Garmin.Session.BeforeRequest = (_, token) => Task.Delay(Timeout.Infinite, token);
+		var manual = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		manual.ShouldBeOfType<SyncStarted>();
+		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		finished.Status.ShouldBe(SyncRunStatus.Succeeded);
+		finished.Id.ShouldBe(started.Run.Id);
+		started.Completion.IsFaulted.ShouldBeFalse();
+		harness.Logs.Lines.ShouldNotContain(line => line.StartsWith("Error", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task AStoreFaultWhilePreparingTheNextChunkShouldBeLoggedAsync()
+	{
+		// Arrange
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var service = harness.Services.GetRequiredService<SyncService>();
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await WaitForStageAsync(service, 0, 1);
+
+		// Act: the run store goes away while the job pauses; the next chunk's preparing writes to it and throws.
+		await harness.ExecuteAsync("DROP TABLE sync_runs");
+		harness.Time.Advance(TimeSpan.FromMinutes(11));
+		await started.Completion.ShouldThrowAsync<PostgresException>();
+
+		// Assert
+		harness.Logs.Lines.ShouldContain(line => line.StartsWith("Error", StringComparison.Ordinal) && line.Contains("2026-10-20", StringComparison.Ordinal) && line.Contains("2026-11-05", StringComparison.Ordinal));
 	}
 
 	[Fact]
