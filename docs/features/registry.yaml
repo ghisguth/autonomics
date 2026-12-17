@@ -7266,7 +7266,7 @@ tasks:
     .ts'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: the <tr id=''h4-lag-scan''> (HypothesesView.tsx:38) shifts the even: parity, so
     H4, the scan row and H5 render unstriped and the stripes flip after it: stripe by test index, not DOM position. lagScanTests
@@ -7276,6 +7276,8 @@ tasks:
     ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.57
   batch: B013
+  startedAt: 2026-12-16T16:33-08:00
+  brief: docs/features/briefs/M6.99.md
 - id: M6.100
   milestone: M6
   title: 'Goal card: the settings save invalidates through queryKeys; the trend label stays when the rate is unknown;
