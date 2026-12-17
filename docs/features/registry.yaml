@@ -7750,7 +7750,7 @@ tasks:
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Routes are
     identified by name and elevation gain band, never by GPS (no GPS in git or the app''s stored projections). Builds
