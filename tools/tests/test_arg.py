@@ -16,7 +16,8 @@ from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, normalise_registry_dif
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
-    "caps": {"lanes": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3, "openFixes": 3, "bundleItems": 3},
+    "caps": {"lanes": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3, "openFixes": 3,
+             "bundleItems": 3},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
@@ -257,7 +258,8 @@ GOLDEN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
 LONG_NOTES = ("Decided with the user on 2026-12-08: show the brief of every task before its row; keep the exit "
               "conditions in the registry, never in the console. " * 3).strip()
 GOLDEN = {
-    "caps": {"lanes": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10, "bundleItems": 6},
+    "caps": {"lanes": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10,
+             "bundleItems": 6},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded and served", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],

@@ -966,7 +966,8 @@ def cmd_show(repo, args):
     missing = item_problems(repo, task)
     for item in task.get("items") or []:
         covered = not any(item_tag(item["n"]) in p for p in missing)
-        sys.stdout.write("%s %s in the brief's Done when\n" % (item_tag(item["n"]), "covered" if covered else "MISSING"))
+        state = "covered" if covered else "MISSING"
+        sys.stdout.write("%s %s in the brief's Done when\n" % (item_tag(item["n"]), state))
     return 0
 
 
@@ -2552,7 +2553,8 @@ def build_parser():
     fold = sub.add_parser("fold", help="one more item on a ready fix, docs, infra or process row")
     fold.add_argument("id")
     fold.add_argument("--title", required=True)
-    fold.add_argument("--fixes", metavar="ID|none", required=True, help="the task whose defect this item fixes, or none")
+    fold.add_argument("--fixes", metavar="ID|none", required=True,
+                      help="the task whose defect this item fixes, or none")
     fold.add_argument("--tier", choices=check.TIERS, help="raise the row's tier to this one (never lower)")
     fold.add_argument("--notes", help="the evidence: a sha or file:line")
     fold.add_argument("--user-word", metavar="QUOTE", help="the user's words for an item fixing a fix of the batch")
@@ -2614,7 +2616,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "fold": cmd_fold, "retitle": cmd_retitle,
+            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "fold": cmd_fold,
+            "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
             "relane": cmd_relane}
