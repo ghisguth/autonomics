@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,9 +42,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private readonly SemaphoreSlim _start = new(1, 1);
 	private readonly SemaphoreSlim _gate = new(1, 1);
 
-	// The job's stage signals: every chunk start and every pause entry is counted, and a waiter of WaitForBackfillAsync completes when both counts it asks for have passed.
-	private readonly Lock _signals = new();
-	private readonly List<TaskCompletionSource> _signalWaiters = [];
 	private SyncRunDto? _running;
 
 	// The live backfill job flag, set before Task.Run and cleared only in the job's finally: while it lives, running or paused, a second backfill answers 409 with the newest run, and a job that ends at once is never left behind as live.
@@ -53,10 +49,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 	// The backfill job's newest run — never a scheduled sync's — which a second backfill's 409 carries while the job lives: the running chunk during a chunk, the newest finished run in a pause.
 	private SyncRunDto? _backfillNewest;
-
-	// The stage counts the job's signals rise, which WaitForBackfillAsync waits for.
-	private int _chunksStarted;
-	private int _pausesEntered;
 
 	public SyncService(
 		IGarminConnectClient client,
@@ -99,36 +91,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 	{
 		_start.Dispose();
 		_gate.Dispose();
-	}
-
-	/// <summary>Waits until the job has started at least <paramref name="chunkStarts"/> chunks and entered its pause at least <paramref name="pauses"/> times, so a caller never races the job between two of its stages.</summary>
-	internal async Task WaitForBackfillAsync(int chunkStarts, int pauses, CancellationToken cancellationToken)
-	{
-		while (true)
-		{
-			cancellationToken.ThrowIfCancellationRequested();
-			TaskCompletionSource waiter;
-			lock (_signals)
-			{
-				if (_chunksStarted >= chunkStarts && _pausesEntered >= pauses)
-				{
-					return;
-				}
-
-				waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
-				_signalWaiters.Add(waiter);
-			}
-
-			using (cancellationToken.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), waiter))
-			{
-				await waiter.Task.ConfigureAwait(false);
-			}
-
-			lock (_signals)
-			{
-				_signalWaiters.Remove(waiter);
-			}
-		}
 	}
 
 	private static SyncRunFinish Finish(SyncRunState state, Outcome outcome, SyncWindow window, SyncSuccess? lastSuccess, bool backfill, bool retry)
@@ -372,7 +334,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 	private async Task<(SyncRunDto Finished, bool GateHeld)> RunBackfillJobAsync(SyncRunDto running, DateOnly? backfillFrom, SyncWindow window, SyncSuccess? lastSuccess, bool retry, CancellationToken stopping)
 	{
 		var gateHeld = true;
-		SignalChunkStarted();
 		var finished = await RunAsync(running, SyncTrigger.Backfill, window, lastSuccess, stopping, retry).ConfigureAwait(false);
 
 		// A second backfill answers 409 with the job's newest run for the whole job, the pause included.
@@ -420,7 +381,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 					break;
 				}
 
-				SignalChunkStarted();
 				finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping, plan.Retry).ConfigureAwait(false);
 				await MarkChainAsync(finished).ConfigureAwait(false);
 			}
@@ -437,27 +397,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 
 		return (finished, gateHeld);
-	}
-
-	// The job publishes its stage so a caller can wait for it: the counts rise under the signal lock and every waiter wakes to re-check its counts.
-	private void SignalChunkStarted() => SignalBackfill(1, 0);
-
-	private void SignalPauseEntered() => SignalBackfill(0, 1);
-
-	private void SignalBackfill(int chunks, int pauses)
-	{
-		TaskCompletionSource[] waiters;
-		lock (_signals)
-		{
-			_chunksStarted += chunks;
-			_pausesEntered += pauses;
-			waiters = [.. _signalWaiters];
-		}
-
-		foreach (var waiter in waiters)
-		{
-			waiter.TrySetResult();
-		}
 	}
 
 	// The chain's claim of its newest run, called by PrepareAsync right after the prelude inserts the chunk's row; the write takes _start, the lock StartCoreAsync reads the newest under for its already-running answers. StartCoreAsync never blocks on the gate while holding _start, so this cannot deadlock.
@@ -483,9 +422,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 		{
 			if (pause > TimeSpan.Zero)
 			{
-				// The timer is registered before the signal: a clock advance right after the signal fires a timer that already exists, so the signal never precedes the pause it proves.
+				// The pause's timer is created through the TimeProvider before the job waits on it, so a test that waits for the timer's creation never advances a clock the job has not registered its pause on.
 				var waiting = Task.Delay(pause, _time, stopping);
-				SignalPauseEntered();
 				await waiting.ConfigureAwait(false);
 			}
 		}
