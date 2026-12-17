@@ -272,6 +272,43 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldKeepTheDeltaRowAlignedWhenTheZ2FlagColumnAppears()
+	{
+		// Arrange: a flagged group whose deltas exist; the delta row needs its dash under "Z2 flag".
+		var group = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.LongZ2,
+			Basis = RunComparisonBasis.SteadyState,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions =
+			[
+				new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "strap", HrSourceFlagged = false, Z2ComplianceFlag = "planned Z2, no Z4" },
+				new RunComparisonSessionDto { ActivityId = 2, Date = To, HrSource = "strap", HrSourceFlagged = false },
+			],
+			Deltas = new RunComparisonDeltaDto
+			{
+				WindowSize = 3,
+				FirstFrom = From,
+				FirstTo = From,
+				LastFrom = To,
+				LastTo = To,
+			},
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 2, Groups = [group] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		var section = text[text.IndexOf("## Run Workout Comparison", StringComparison.Ordinal)..];
+		var lines = section.Split('\n');
+		var header = lines.First(l => l.StartsWith("| Date", StringComparison.Ordinal)).Split('|')[1..^1];
+		var deltaRow = lines.First(l => l.StartsWith("| Δ median", StringComparison.Ordinal)).Split('|')[1..^1];
+		deltaRow.Length.ShouldBe(header.Length);
+		deltaRow[header.ToList().IndexOf(" Z2 flag ")].Trim().ShouldBe("—");
+	}
+
+	[Fact]
 	public void RenderShouldPrintTheDeltaRowSignedWithPaceAndSplitsInSeconds()
 	{
 		// Arrange

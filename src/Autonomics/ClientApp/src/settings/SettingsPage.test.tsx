@@ -9,6 +9,7 @@ import { todayIn } from "../dateRange/range";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { TEST_TIME_ZONE } from "../test/timeZone";
 import { greenDay, throttleSettings } from "../throttle/testFixtures";
+import { toRequest, toValues } from "./form";
 import { SettingsPage } from "./SettingsPage";
 
 const rule: RunClassificationRule = {
@@ -211,6 +212,23 @@ describe("SettingsPage", () => {
 		expect(screen.queryByText("Activities reprocessed with the new rules")).not.toBeInTheDocument();
 		expect(reprocessBodies()).toHaveLength(0);
 		expect(client.getQueryState(["runs", "comparisons", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+	});
+
+	it("refuses an empty or fractional planned-Z2 ceiling and sends nothing", async () => {
+		const { user } = await open();
+		await user.clear(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)"));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Required")).toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
+
+		await user.type(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)"), "12.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Enter a whole number")).toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
+
+		// A number input never holds "1e999", but toRequest must still refuse the non-finite value it would receive.
+		const request = toRequest(loaded, { ...toValues(loaded), "runClassification.z2MaxZ4Min": "1e999" });
+		expect("errors" in request && request.errors["runClassification.z2MaxZ4Min"]).toBe("Enter a number");
 	});
 
 	it("refuses an empty or fractional cadence-lock threshold and sends nothing", async () => {
