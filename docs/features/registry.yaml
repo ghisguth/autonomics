@@ -7676,7 +7676,9 @@ tasks:
     a normal approximation (erfc, :17); use Student t with n-2 degrees of freedom so small-n tests (H9, n=42) are more
     conservative. This departs from the POC on purpose: the goldens move, POC-PORTING.md and ANALYTICS.md say so. [2026-12-17
     retitle] was ''Hypotheses statistics beyond POC parity: effective n capped at n, Student t p-values for small n'':
-    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.61 folded in'
+    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.61 folded in [2026-12-17 note] Packed 2026-12-17: this
+    row also carries M4.61 (H4 single predictor; H10 and H2b with sleep duration). The brief gives each item its own Done-when
+    lines.'
 - id: M4.61
   milestone: M4
   title: 'Hypotheses: H4 as one pre-specified predictor instead of a 10-lag scan; H10 and H2b rerun with sleep duration'
