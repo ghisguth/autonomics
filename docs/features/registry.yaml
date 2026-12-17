@@ -7315,7 +7315,7 @@ tasks:
     the null excludedTags binding error'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16 (verified at HypothesesController.cs:61-75): MapFit returns a 12-element positional
     tuple deconstructed by name twice; six elements are double?, so a reordered deconstruction compiles silently; the
@@ -7329,6 +7329,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T17:17-08:00
   brief: docs/features/briefs/M6.101.md
+  doneAt: 2026-12-16T17:38-08:00
+  report: docs/features/reports/M6.101.md
+  commits: [8b2b1592]
+  falsifierGoSha: 8b2b1592
 - id: M6.102
   milestone: M6
   title: 'Enums on input: numbers are refused everywhere (a tag is one of its names), and the tag-list message is built
