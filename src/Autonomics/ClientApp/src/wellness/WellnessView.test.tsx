@@ -338,14 +338,14 @@ describe("WellnessView", () => {
 			.map((cell) => cell.textContent);
 	}
 
-	it("takes the 7-day max HR peak over calendar days, null with fewer than 4 readings in the window", () => {
+	it("takes the 7-day max HR peak over calendar days, skipping a null day and nulling under 4 readings in the window", () => {
 		const days = [
-			["2026-11-01", 150],
-			["2026-11-02", 160],
-			["2026-11-03", 170],
-			["2026-11-04", 165],
-			["2026-11-20", 155],
-		].map(([date, maxHrBpm]) => ({ ...emptyDay(String(date)), maxHrBpm: Number(maxHrBpm) }));
+			{ ...emptyDay("2026-11-01"), maxHrBpm: 150 },
+			{ ...emptyDay("2026-11-02"), maxHrBpm: 160 },
+			{ ...emptyDay("2026-11-03"), maxHrBpm: 170 },
+			emptyDay("2026-11-04"),
+			{ ...emptyDay("2026-11-20"), maxHrBpm: 155 },
+		];
 		renderWith("vitals", days);
 
 		expect(
@@ -354,7 +354,7 @@ describe("WellnessView", () => {
 				.map((c) => c.textContent),
 		).toEqual(["Date", "Max HR (bpm)", "7-day peak (bpm)"]);
 		expect(cellsOf("Maximum heart rate", 3)).toEqual(["Tue, Nov 3", "170", "\u2014"]);
-		expect(cellsOf("Maximum heart rate", 4)).toEqual(["Wed, Nov 4", "165", "170"]);
+		expect(cellsOf("Maximum heart rate", 4)).toEqual(["Wed, Nov 4", "\u2014", "\u2014"]);
 		expect(cellsOf("Maximum heart rate", 5)).toEqual(["Fri, Nov 20", "155", "\u2014"]);
 	});
 
