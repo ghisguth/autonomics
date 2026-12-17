@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HYPOTHESIS_SERIES, HYPOTHESIS_VERDICTS } from "../api/types";
-import { lagScanTests, lagText, seriesLabels, statementFor, verdictLabels, weekRange } from "./labels";
+import { lagText, seriesLabels, statementFor, verdictLabels, weekRange } from "./labels";
 
 describe("hypotheses labels", () => {
 	it("names every series in a plain phrase", () => {
@@ -24,11 +24,6 @@ describe("hypotheses labels", () => {
 		expect(weekRange("2025-11-24", "2026-11-16")).toBe("Nov 24, 2025 – Nov 16, 2026");
 		expect(weekRange("2026-08-31", "2026-11-16")).toBe("Aug 31 – Nov 16");
 		expect(weekRange(null, null)).toBe("—");
-	});
-
-	it("marks H4 as the lag-scan test through the label flag, not the key", () => {
-		expect(lagScanTests.H4).toBe(true);
-		expect(lagScanTests.H1).toBeUndefined();
 	});
 
 	it("reads the lag as same week, weeks later, or the H4 best of the scan", () => {

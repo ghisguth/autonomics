@@ -55,6 +55,18 @@ describe("HypothesesView", () => {
 		expect(striped()).toBe(true);
 	});
 
+	it("stripes the zebra by the test index, not the DOM row, so opening the H4 scan never flips the stripes", () => {
+		renderView({ h4Open: true });
+
+		// Read the main table's direct rows only: the scan row and the nested scan table are not test rows.
+		const rows = Array.from(mainTable().querySelector("tbody")!.rows);
+		hypotheses.tests.forEach((test, index) => {
+			const row = rows.find((candidate) => candidate.querySelector("td")?.textContent?.startsWith(`${test.key} `));
+			expect(row, `a row for ${test.key}`).toBeDefined();
+			expect(row!.classList.contains("bg-surface-muted"), test.key).toBe(index % 2 === 1);
+		});
+	});
+
 	it("marks the row whose sign is opposite of expected, and only that one", () => {
 		renderView();
 

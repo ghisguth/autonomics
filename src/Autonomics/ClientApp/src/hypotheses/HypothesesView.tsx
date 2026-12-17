@@ -5,7 +5,7 @@ import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { formatPValue, formatSigned } from "../format/number";
-import { lagScanTests, lagText, statementFor, verdictLabels, weekRange } from "./labels";
+import { LAG_SCAN_KEY, lagText, statementFor, verdictLabels, weekRange } from "./labels";
 
 const notEnough = "Not enough data for this test";
 const signedR = (value: number) => formatSigned(value, 3);
@@ -32,10 +32,10 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 							</tr>
 						</thead>
 						<tbody>
-							{data.tests.map((test) => (
+							{data.tests.map((test, index) => (
 								<Fragment key={test.key}>
-									<TestRow test={test} zebra={data.tests.length > ZEBRA_ABOVE_ROWS} h4Open={h4Open} onToggleH4={onToggleH4} />
-									{h4Open && lagScanTests[test.key] === true && (
+									<TestRow test={test} index={index} zebra={data.tests.length > ZEBRA_ABOVE_ROWS} h4Open={h4Open} onToggleH4={onToggleH4} />
+									{h4Open && test.key === LAG_SCAN_KEY && (
 										<tr id="h4-lag-scan" className="border-hairline border-t">
 											<td colSpan={headings.length} className="px-3 py-2">
 												<LagScanTable rows={data.aerobicHighLagScan} />
@@ -52,7 +52,7 @@ export function HypothesesView({ data, h4Open, onToggleH4 }: { data: HypothesesR
 				{data.tests.map((test) => (
 					<Fragment key={test.key}>
 						<TestCard test={test} h4Open={h4Open} onToggleH4={onToggleH4} />
-						{h4Open && lagScanTests[test.key] === true && (
+						{h4Open && test.key === LAG_SCAN_KEY && (
 							<li id="h4-lag-scan-cards" className="border-hairline bg-surface rounded-lg border p-4">
 								<LagScanTable rows={data.aerobicHighLagScan} />
 							</li>
@@ -68,14 +68,14 @@ function Cell({ children }: { children: ReactNode }) {
 	return <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{children}</td>;
 }
 
-function TestRow({ test, zebra, h4Open, onToggleH4 }: { test: HypothesisDto; zebra: boolean; h4Open: boolean; onToggleH4: () => void }) {
+function TestRow({ test, index, zebra, h4Open, onToggleH4 }: { test: HypothesisDto; index: number; zebra: boolean; h4Open: boolean; onToggleH4: () => void }) {
 	const verdict = verdictLabels[test.verdict];
 	return (
-		<tr className={`border-hairline border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
+		<tr className={`border-hairline border-t ${zebra && index % 2 === 1 ? "bg-surface-muted" : ""}`}>
 			<td className="px-3 py-2 text-left whitespace-nowrap">
 				{test.key} <span className="text-muted block text-xs">{statementFor(test.predictor, test.outcome)}</span>
 				{test.signAsExpected === false && <span className="text-caution block text-xs">Opposite of expected</span>}
-				{lagScanTests[test.key] === true && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan" />}
+				{test.key === LAG_SCAN_KEY && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan" />}
 			</td>
 			<td className="px-3 py-2 text-right whitespace-nowrap">{lagText(test.key, test.lagWeeks)}</td>
 			<Cell>{test.n}</Cell>
@@ -105,7 +105,7 @@ function TestCard({ test, h4Open, onToggleH4 }: { test: HypothesisDto; h4Open: b
 					<p className="font-medium">{test.key}</p>
 					<p className="text-muted text-xs">{statementFor(test.predictor, test.outcome)}</p>
 					{test.signAsExpected === false && <p className="text-caution text-xs">Opposite of expected</p>}
-					{lagScanTests[test.key] === true && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan-cards" />}
+					{test.key === LAG_SCAN_KEY && <LagToggle h4Open={h4Open} onToggleH4={onToggleH4} controls="h4-lag-scan-cards" />}
 				</div>
 				<StatusChip tone={verdict.tone}>{verdict.label}</StatusChip>
 			</div>

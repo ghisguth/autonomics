@@ -31,12 +31,12 @@ export function weekRange(firstWeek: string | null, lastWeek: string | null): st
 	return firstWeek === null || lastWeek === null ? "—" : formatDayRange(firstWeek, lastWeek);
 }
 
-/** The tests whose verdict reads a lag scan: H4's lag column shows the best lag of its 1-10 scan, and its row and card carry the scan toggle. */
-export const lagScanTests: Record<string, true> = { H4: true };
+/** The one test whose verdict reads a lag scan: H4's lag column shows the best lag of its 1-10 scan, and its row and card carry the scan toggle. */
+export const LAG_SCAN_KEY = "H4";
 
 /** The lag column: `same week` at 0, `<n> wk later` otherwise; a lag-scan test reads the best lag of its 1-10 scan. */
 export function lagText(key: string, lagWeeks: number): string {
-	if (lagScanTests[key] === true) {
+	if (key === LAG_SCAN_KEY) {
 		return `best ${lagWeeks} of 1-10 wks`;
 	}
 
