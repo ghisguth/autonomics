@@ -6154,10 +6154,11 @@ tasks:
     stands'
   tier: T1
   kind: fix
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'M6.48 report Found-not-fixed and its falsifier round 1 E4: the increment moved before the loop survives the
-    81-test class because no fixture answers a 401.'
+    81-test class because no fixture answers a 401. [2026-12-17 cancelled] Superseded by M6.64 (a1dfe7b): its ARequestResentAfterTheForcedRefreshShouldCountEachSendAsync
+    pins the M6.48 E4 mutation (red at base: should be 3 but was 2). Architect, external review agreed, 2026-12-17.'
   fixes: none
   batch: B014
 - id: M3.44
