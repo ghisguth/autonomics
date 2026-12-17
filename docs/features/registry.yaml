@@ -7908,7 +7908,7 @@ tasks:
     that never shows today''s unfinished day'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User 2026-12-17, screenshot of Wellness / Vitals: "Maximum heart rate - kind of hard to read. Can it made better
     and useful? If you keep points, add trend line or whatever." Today: one point series (src/Autonomics/ClientApp/src/wellness/wellnessFamilies.ts:238),
@@ -7923,3 +7923,7 @@ tasks:
   startedAt: 2026-12-17T10:00-08:00
   brief: docs/features/briefs/M4.68.md
   rejections: {tests: 1}
+  doneAt: 2026-12-17T10:46-08:00
+  report: docs/features/reports/M4.68.md
+  commits: [6f8ff0b9, fe31f670, d769980b, d4b2538a, 0a99960b]
+  falsifierGoSha: 0a99960b
