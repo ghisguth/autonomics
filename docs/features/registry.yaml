@@ -7020,8 +7020,8 @@ tasks:
   batch: B013
 - id: M5.30
   milestone: M5
-  title: 'Open source: deploy/site.env holds the neutral example values; this site''s values move to a gitignored deploy/site.local.env
-    that the Makefile includes when present'
+  title: 'Open source: neutral deploy/site.env with a gitignored site.local.env, the POC parity tooling removed, SECURITY.md
+    and CONTRIBUTING.md, and a CI workflow that builds and tests on push and pull request and publishes nothing'
   tier: T1
   kind: infra
   status: ready
@@ -7033,7 +7033,10 @@ tasks:
     it so local values override, .gitignore lists deploy/site.local.env, and every reader of the site values (Makefile,
     deploy/scripts/*, skaffold profiles, tools/tests/test_manifests.py and any golden) works the same with the override
     in place. DEPLOY.md, LOCAL-DEV.md and SECRETS.md say how to create the override. The owner''s own override is written
-    by the owner, never committed. Red first: a test that fails while site.env carries a non-example value.'
+    by the owner, never committed. Red first: a test that fails while site.env carries a non-example value. [2026-12-17
+    retitle] was ''Open source: deploy/site.env holds the neutral example values; this site''s values move to a gitignored
+    deploy/site.local.env that the Makefile includes when present'': B014 packing, user''s word 2026-12-17: "Let''s poack
+    them." M5.32, M5.33 and M5.34 folded in'
 - id: M5.31
   milestone: M5
   title: 'Open source: the workflow tools and make targets work with no registry and no briefs, reports, runs or batches
