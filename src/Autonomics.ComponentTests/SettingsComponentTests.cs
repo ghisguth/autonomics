@@ -834,6 +834,32 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		(await ScalarAsync(main, ProjectedAtSql)).ShouldBe(before);
 	}
 
+	// passes-at-base: Z2 limits are read-time only; this locks that a Z2-only save never reprojects activities
+	[Fact]
+	public async Task PutSettingsShouldNotReprojectWhenOnlyTheZ2LimitsChangeAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = await ScalarAsync(main, ProjectedAtSql);
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		((JsonObject)settings["runClassification"]!)["z2MaxAvgHrBpm"] = 120;
+		((JsonObject)settings["runClassification"]!)["z2MaxZ4Min"] = 3.5;
+		_time.Advance(TimeSpan.FromHours(2));
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, settings);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, ProjectedAtSql)).ShouldBe(before);
+	}
+
 	[Fact]
 	public async Task PutSettingsShouldReprojectActivitiesWhenTheCadenceLockThresholdsChangeAsync()
 	{

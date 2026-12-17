@@ -18,7 +18,7 @@ interface Plan {
 const planByWeekday: Readonly<Record<number, Plan>> = {
 	2: { type: "threshold", rule: "Threshold", distanceKm: 8.4, paceSPerKm: 296, avgHrBpm: 158, z4Min: 14, basis: "peak" },
 	4: { type: "intervals", rule: "Intervals", distanceKm: 7.1, paceSPerKm: 318, avgHrBpm: 151, z4Min: 9, basis: "peak" },
-	6: { type: "longZ2", rule: "Long easy", distanceKm: 17.5, paceSPerKm: 348, avgHrBpm: 139, z4Min: 0.4, basis: "steadyState" },
+	6: { type: "longZ2", rule: "Long easy", distanceKm: 17.5, paceSPerKm: 348, avgHrBpm: 126, z4Min: 0.4, basis: "steadyState" },
 };
 
 /** The one trail run of the range, so a group of a single session shows its "not enough data" state. */
@@ -28,6 +28,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 	const random = seededRandom(20261120);
 	const noise = (scale: number) => (random() - 0.5) * scale;
 	const built: { type: WorkoutType; basis: Plan["basis"]; session: RunComparisonSessionDto }[] = [];
+	let longRuns = 0;
 	rangeDays.forEach((date, i) => {
 		const plan = planByWeekday[weekdayOf(date)] as Plan | undefined;
 		const trail = i === TRAIL_INDEX;
@@ -36,10 +37,16 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 		}
 
 		const base = plan ?? { type: "trail" as const, rule: "Trail", distanceKm: 12.2, paceSPerKm: 402, avgHrBpm: 156, z4Min: 6, basis: "peak" as const };
+		if (base.type === "longZ2") {
+			longRuns += 1;
+		}
+
+		// Two long runs the day went wrong on: over the 130 bpm ceiling, so the group shows flagged runs and their exclusion.
+		const hot = base.type === "longZ2" && (longRuns === 3 || longRuns === 9);
 		const fitness = i / 89;
 		const pace = base.paceSPerKm - 8 * fitness + noise(5);
 		const distanceKm = round(base.distanceKm * (1 + noise(0.12)), 2);
-		const avgHr = round(base.avgHrBpm + 2 * fitness + noise(3), 0);
+		const avgHr = round(base.avgHrBpm + 2 * fitness + noise(3) + (hot ? 12 : 0), 0);
 		const power = round(255 - (pace - 296) * 0.5 + noise(6), 0);
 		built.push({
 			type: base.type,
@@ -64,6 +71,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 				wPerBpm: round(power / avgHr, 2),
 				decouplingPercent: round(3 - 4 * fitness + noise(2)),
 				cadenceLockExcludedMin: null,
+				z2ComplianceFlag: hot ? "planned Z2, avg HR over 130" : null,
 				trainingLoad: round(60 + distanceKm * 4 + noise(10)),
 			},
 		});
@@ -84,12 +92,14 @@ function delta(first: readonly RunComparisonSessionDto[], last: readonly RunComp
 }
 
 function deltasOf(sessions: readonly RunComparisonSessionDto[]): RunComparisonDeltaDto | null {
-	if (sessions.length < 2 * WINDOW) {
+	// Flagged planned-Z2 runs keep their row but never enter the deltas (the server excludes them the same way).
+	const eligible = sessions.filter((s) => s.z2ComplianceFlag === null);
+	if (eligible.length < 2 * WINDOW) {
 		return null;
 	}
 
-	const first = sessions.slice(0, WINDOW);
-	const last = sessions.slice(-WINDOW);
+	const first = eligible.slice(0, WINDOW);
+	const last = eligible.slice(-WINDOW);
 	return {
 		windowSize: WINDOW,
 		firstFrom: first[0].date,

@@ -22,6 +22,8 @@ export const settings: SettingsDto = {
 	runClassification: {
 		cadenceLockHrBpm: 162,
 		cadenceLockPaceSPerKm: 390,
+		z2MaxAvgHrBpm: 130,
+		z2MaxZ4Min: 5,
 		rules: [
 			{
 				name: "Long easy",

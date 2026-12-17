@@ -27,6 +27,7 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 120.0
         },
         {
@@ -49,6 +50,7 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 123.0
         },
         {
@@ -71,6 +73,7 @@
           "wPerBpm": 2.45,
           "decouplingPercent": 12.83,
           "cadenceLockExcludedMin": 0,
+          "z2ComplianceFlag": null,
           "trainingLoad": 201.7
         },
         {
@@ -93,6 +96,7 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 126.0
         },
         {
@@ -115,6 +119,7 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 129.0
         },
         {
@@ -137,6 +142,7 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 132.0
         },
         {
@@ -159,28 +165,29 @@
           "wPerBpm": null,
           "decouplingPercent": null,
           "cadenceLockExcludedMin": null,
+          "z2ComplianceFlag": null,
           "trainingLoad": 135.0
         }
       ],
       "deltas": {
-        "windowSize": 2,
+        "windowSize": 3,
         "firstFrom": "2026-11-17",
-        "firstTo": "2026-11-20",
-        "lastFrom": "2026-12-01",
+        "firstTo": "2026-11-22",
+        "lastFrom": "2026-11-27",
         "lastTo": "2026-12-03",
-        "avgPaceSPerKm": -21.9,
+        "avgPaceSPerKm": -16.4,
         "fastest1kS": null,
         "fastest5kS": null,
-        "avgHrBpm": -4.0,
-        "maxHrBpm": -4.0,
+        "avgHrBpm": -3,
+        "maxHrBpm": -3,
         "z4Min": null,
         "avgRespiration": -4.0,
         "avgPowerW": null,
         "wPerBpm": null,
-        "trainingLoad": 12.0
+        "trainingLoad": 9.0
       },
       "verdict": "improving",
-      "verdictSummary": "pace -21.9 s/km, avg HR -4.0 bpm, respiration -4.0 brpm (first 2 vs last 2 of 7)"
+      "verdictSummary": "pace -16.4 s/km, avg HR -3.0 bpm, respiration -4.0 brpm (first 3 vs last 3 of 7)"
     }
   ]
 }
