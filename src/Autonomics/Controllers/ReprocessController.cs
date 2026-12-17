@@ -69,7 +69,7 @@ public sealed class ReprocessController : ControllerBase
 	{
 		var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
 
-		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		// Binding refuses a number and an unknown name, so this guards a scope constructed in code outside the enum.
 		if (request.Scope is { } scope && !Enum.IsDefined(scope))
 		{
 			errors["scope"] = ["Must be daily, body or activities."];

@@ -53,7 +53,7 @@ internal static class SettingsValidator
 		var errors = new Errors();
 		floors = [];
 
-		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		// Binding refuses a number and an unknown name, so this guards a method constructed in code outside the enum.
 		if (!Enum.IsDefined(request.Method))
 		{
 			errors.Add("method", "Must be percentMax, hrr or garmin.");
@@ -190,10 +190,10 @@ internal static class SettingsValidator
 	// required.") before the validator runs, so the list is never null here.
 	private static void CheckExcludedTags(IReadOnlyList<DayTag> tags, Errors errors)
 	{
-		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		// Binding refuses a number and an unknown name, so this guards a tag constructed in code outside the enum.
 		if (tags.Any(tag => !Enum.IsDefined(tag)))
 		{
-			errors.Add("throttle.baselineExcludedTags", "Must list only illness, travel, alcohol, injury, race or fast.");
+			errors.Add("throttle.baselineExcludedTags", DayTagNames.MustListOnlyMessage);
 		}
 		else if (tags.Distinct().Count() != tags.Count)
 		{

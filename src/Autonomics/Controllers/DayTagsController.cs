@@ -80,10 +80,10 @@ public sealed class DayTagsController : ControllerBase
 			return ValidationProblem(new ValidationProblemDetails(errors));
 		}
 
-		// JsonStringEnumConverter also accepts a bare number, so a value outside the enum still has to be refused.
+		// Binding refuses a number and an unknown name, so this guards a tag constructed in code outside the enum.
 		if (request.Tags.Any(tag => !Enum.IsDefined(tag)))
 		{
-			errors["tags"] = ["Must list only illness, travel, alcohol, injury, race or fast."];
+			errors["tags"] = [DayTagNames.MustListOnlyMessage];
 		}
 
 		if (errors.Count > 0)
