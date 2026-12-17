@@ -7918,3 +7918,4 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T10:00-08:00
   brief: docs/features/briefs/M4.68.md
+  rejections: {tests: 1}
