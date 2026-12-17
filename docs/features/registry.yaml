@@ -7775,10 +7775,10 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M4.58]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
-    set guidance (2 sets, 3-4 RIR).'
+    set guidance (2 sets, 3-4 RIR). [2026-12-17 depends] added M4.58; removed -'
   batch: B014
 - id: M4.65
   milestone: M4
