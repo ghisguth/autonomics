@@ -296,6 +296,7 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		activities.Property(e => e.Z3S).HasColumnName("z3_s");
 		activities.Property(e => e.Z4S).HasColumnName("z4_s");
 		activities.Property(e => e.Z5S).HasColumnName("z5_s");
+		activities.Property(e => e.CadenceLockExcludedS).HasColumnName("cadence_lock_excluded_s");
 		activities.Property(e => e.WorkoutType).HasColumnName("workout_type");
 		activities.Property(e => e.WorkoutRule).HasColumnName("workout_rule");
 		activities.Property(e => e.FitSha256).HasColumnName("fit_sha256");

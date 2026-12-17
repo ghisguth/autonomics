@@ -89,6 +89,9 @@ public sealed class ActivityEntity
 	/// <summary>Gets or sets <c>z5_s</c>.</summary>
 	public int? Z5S { get; set; }
 
+	/// <summary>Gets or sets <c>cadence_lock_excluded_s</c>: seconds held out of the zones and the decoupling as cadence lock; null without a FIT file or for a treadmill run.</summary>
+	public int? CadenceLockExcludedS { get; set; }
+
 	/// <summary>Gets or sets the workout type of a run (wire name, e.g. <c>longZ2</c>); null for an activity that is not a run.</summary>
 	public string? WorkoutType { get; set; }
 
