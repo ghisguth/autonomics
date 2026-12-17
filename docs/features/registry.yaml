@@ -7557,7 +7557,7 @@ tasks:
   title: 'GARMIN.md: the ragged wraps beside the M6.70 edits'
   tier: T0
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: GARMIN.md:285 (''It is not cooled''), :287 (''on: it ends partial'') and :326 (''...the
     other way round), session'') still wrap mid-sentence next to the edited text; re-wrap the paragraphs (tools/check.py
@@ -7565,6 +7565,8 @@ tasks:
     is perfect, next we will work on open source'''
   fixes: M6.70
   batch: B013
+  startedAt: 2026-12-16T21:13-08:00
+  brief: docs/features/briefs/M6.111.md
 - id: M4.55
   milestone: M4
   title: 'Runs: treadmill runs get their own category and stay out of the outdoor like-for-like comparisons'
