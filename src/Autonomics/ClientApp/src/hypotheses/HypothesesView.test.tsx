@@ -163,13 +163,15 @@ describe("HypothesesView", () => {
 		expect(within(h4Card!).getByRole("button", { name: "Hide the H4 lag scan" })).toHaveAttribute("aria-controls", "h4-lag-scan-cards");
 	});
 
-	it("styles the toggle like the M6.51 link affordance with a 44 px target and no brand text", () => {
+	it("styles the toggle as an action link with a 44 px target and no brand text", () => {
 		renderView();
 
 		const toggle = within(rowOf("H4")).getByRole("button", { name: "Show the H4 lag scan" });
-		for (const cls of ["underline", "decoration-hairline-strong", "underline-offset-2", "hover:decoration-current", "h-11", "sm:h-8", "focus-visible:outline-2", "focus-visible:outline-brand"]) {
+		for (const cls of ["text-muted", "hover:text-primary", "hover:underline", "underline-offset-4", "min-h-11", "text-xs", "focus-visible:outline-2", "focus-visible:outline-brand"]) {
 			expect(toggle, cls).toHaveClass(cls);
 		}
-		expect(toggle).not.toHaveClass("text-brand");
+		for (const cls of ["text-brand", "decoration-hairline-strong", "h-11", "sm:h-8"]) {
+			expect(toggle, cls).not.toHaveClass(cls);
+		}
 	});
 });

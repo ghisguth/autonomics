@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { HypothesisDto, HypothesisLagDto, HypothesesResponse } from "../api/types";
-import { dateButton } from "../components/linkStyles";
+import { actionLink } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
 import { Value } from "../components/Value";
 import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
@@ -138,7 +138,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
 
 function LagToggle({ h4Open, onToggleH4, controls }: { h4Open: boolean; onToggleH4: () => void; controls: string }) {
 	return (
-		<button type="button" className={`${dateButton} text-xs`} aria-expanded={h4Open} aria-controls={controls} onClick={onToggleH4}>
+		<button type="button" className={`${actionLink} min-h-11 text-xs`} aria-expanded={h4Open} aria-controls={controls} onClick={onToggleH4}>
 			{h4Open ? "Hide the H4 lag scan" : "Show the H4 lag scan"}
 		</button>
 	);
