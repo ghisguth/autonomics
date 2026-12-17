@@ -16,12 +16,15 @@ namespace Autonomics.Controllers;
 public sealed class RunsController : ControllerBase
 {
 	private readonly IRunComparisonStore? _store;
+	private readonly ISettingsStore? _settings;
 
 	/// <summary>Initializes a new instance of the <see cref="RunsController"/> class.</summary>
 	/// <param name="store">The run store, or <see langword="null"/> when no database is configured.</param>
-	public RunsController(IRunComparisonStore? store = null)
+	/// <param name="settings">The settings store that holds the planned-Z2 ceilings, or <see langword="null"/> when no database is configured.</param>
+	public RunsController(IRunComparisonStore? store = null, ISettingsStore? settings = null)
 	{
 		_store = store;
+		_settings = settings;
 	}
 
 	/// <summary>Groups the runs of an inclusive range by workout type and compares each group first to latest.</summary>
@@ -47,6 +50,9 @@ public sealed class RunsController : ControllerBase
 		}
 
 		var runs = await _store.GetRunsAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		return Ok(RunComparisons.Calculate(range.From, range.To, runs));
+
+		// Z2 compliance is graded on read, so the ceilings need no reprocess; without a settings store the defaults judge.
+		var classification = _settings is null ? null : (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification;
+		return Ok(RunComparisons.Calculate(range.From, range.To, runs, classification));
 	}
 }

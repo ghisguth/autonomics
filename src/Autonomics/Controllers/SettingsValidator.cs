@@ -27,6 +27,9 @@ internal static class SettingsValidator
 	private const int MaxCadenceLockHrBpm = 250;
 	private const int MinCadenceLockPaceSPerKm = 180;
 	private const int MaxCadenceLockPaceSPerKm = 900;
+	private const int MinZ2MaxAvgHrBpm = 80;
+	private const int MaxZ2MaxAvgHrBpm = 220;
+	private const double MaxZ2MaxZ4Min = 120;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -53,6 +56,17 @@ internal static class SettingsValidator
 		if (settings.RunClassification.CadenceLockPaceSPerKm is < MinCadenceLockPaceSPerKm or > MaxCadenceLockPaceSPerKm)
 		{
 			errors.Add("runClassification.cadenceLockPaceSPerKm", $"Must be between {MinCadenceLockPaceSPerKm} and {MaxCadenceLockPaceSPerKm}.");
+		}
+
+		if (settings.RunClassification.Z2MaxAvgHrBpm is < MinZ2MaxAvgHrBpm or > MaxZ2MaxAvgHrBpm)
+		{
+			errors.Add("runClassification.z2MaxAvgHrBpm", $"Must be between {MinZ2MaxAvgHrBpm} and {MaxZ2MaxAvgHrBpm}.");
+		}
+
+		// Written so that NaN fails too.
+		if (settings.RunClassification.Z2MaxZ4Min is not (>= 0 and <= MaxZ2MaxZ4Min))
+		{
+			errors.Add("runClassification.z2MaxZ4Min", $"Must be between 0 and {MaxZ2MaxZ4Min}.");
 		}
 
 		return errors.ToDictionary();

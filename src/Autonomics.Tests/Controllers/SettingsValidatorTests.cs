@@ -86,6 +86,43 @@ public sealed class SettingsValidatorTests
 		errors.ShouldBeEmpty();
 	}
 
+	[Theory]
+	[InlineData(79, "runClassification.z2MaxAvgHrBpm", "Must be between 80 and 220.")]
+	[InlineData(221, "runClassification.z2MaxAvgHrBpm", "Must be between 80 and 220.")]
+	[InlineData(-0.5, "runClassification.z2MaxZ4Min", "Must be between 0 and 120.")]
+	[InlineData(120.5, "runClassification.z2MaxZ4Min", "Must be between 0 and 120.")]
+	[InlineData(double.NaN, "runClassification.z2MaxZ4Min", "Must be between 0 and 120.")]
+	public void ValidateShouldRejectZ2LimitsOutsideTheirRange(double value, string field, string message)
+	{
+		// Arrange
+		var runClassification = field == "runClassification.z2MaxAvgHrBpm"
+			? new RunClassificationSettings { Z2MaxAvgHrBpm = (int)value }
+			: new RunClassificationSettings { Z2MaxZ4Min = value };
+
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, runClassification));
+
+		// Assert
+		errors.Keys.ShouldBe([field]);
+		errors[field].ShouldBe([message]);
+	}
+
+	[Theory]
+	[InlineData(80, 0.0)]
+	[InlineData(130, 5.0)]
+	[InlineData(220, 120.0)]
+	public void ValidateShouldAcceptZ2LimitsInRange(int hrBpm, double z4Min)
+	{
+		// Arrange
+		var runClassification = new RunClassificationSettings { Z2MaxAvgHrBpm = hrBpm, Z2MaxZ4Min = z4Min };
+
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, runClassification));
+
+		// Assert
+		errors.ShouldBeEmpty();
+	}
+
 	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null) => new()
 	{
 		Targets = new TargetSettings { WeightMinKg = min, WeightMaxKg = max, LeanMassFloorKg = floor },

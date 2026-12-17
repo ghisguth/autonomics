@@ -22,6 +22,7 @@ public sealed class ExportService
 	private readonly TimeProvider _time;
 	private readonly LocalCalendar _calendar;
 	private readonly IGarminRawStore _raw;
+	private readonly ISettingsStore _settings;
 
 	/// <summary>Initializes a new instance of the <see cref="ExportService"/> class.</summary>
 	/// <param name="rollups">The rollup store.</param>
@@ -33,7 +34,8 @@ public sealed class ExportService
 	/// <param name="time">The clock.</param>
 	/// <param name="calendar">The calendar that says which day is today.</param>
 	/// <param name="raw">The Garmin raw store that holds the newest daily day.</param>
-	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, IActivityStore activityStore, ThrottleService throttle, TimeProvider time, LocalCalendar calendar, IGarminRawStore raw)
+	/// <param name="settings">The settings store that holds the planned-Z2 ceilings.</param>
+	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, IActivityStore activityStore, ThrottleService throttle, TimeProvider time, LocalCalendar calendar, IGarminRawStore raw, ISettingsStore settings)
 	{
 		_rollups = rollups;
 		_wellness = wellness;
@@ -44,6 +46,7 @@ public sealed class ExportService
 		_time = time;
 		_calendar = calendar;
 		_raw = raw;
+		_settings = settings;
 	}
 
 	/// <summary>Reads and computes every part of the export of an inclusive range.</summary>
@@ -74,7 +77,7 @@ public sealed class ExportService
 			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs),
 			days,
 			body,
-			RunComparisons.Calculate(from, to, runs),
+			RunComparisons.Calculate(from, to, runs, (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification),
 			StrengthProgression.Calculate(from, to, sessions),
 			ActivityList.Calculate(from, to, everyActivity));
 	}

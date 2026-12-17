@@ -197,15 +197,22 @@ The rule the sessions matched is named once in the group header, or under each d
 - **Treadmill** (`treadmill`, basis `heartRate`, M4.63): kept out of the outdoor like-for-like comparisons in its own
   group — foot-pod pace never enters a verdict, so the group is never judged (`insufficientData`, no summary) and its
   pace deltas (`avgPaceSPerKm`, `fastest1kS`, `fastest5kS`) are null while the HR, Z4, respiration, power and load
-  deltas still compare. The UI shows the HR, Z4 and load deltas and hides the pace figures; fewer than two treadmill
-  runs still give no deltas.
+  deltas still compare. The UI shows the HR, Z4 and load deltas and hides the pace figures; fewer than six treadmill
+  runs give no deltas.
 - **HR source flag** (M4.63): a session of an `intervals`, `threshold` or `vo2max` type recorded without a chest
   strap (`hrSource != "strap"`) carries `hrSourceFlagged: true`, a visible warning on the Runs page and `(no strap)`
   in the Markdown export; a hard session's optical HR is not peak evidence.
-- **Windows**: with fewer than 6 sessions the deltas compare the first and the last session; from 6 on, the median of
-  the first third and of the last third (`k = N / 3` sessions, rounded down). A delta is `median(last) - median(first)`
-  over the non-null values of each window, `null` when a window has none, rounded on output only. A type with one
-  session is listed with no deltas and the verdict `insufficientData`.
+- **Planned-Z2 grading** (M4.56): a `longZ2` session whose `avgHrBpm` exceeds `z2MaxAvgHrBpm` (80..220, default 130)
+  or whose cadence-lock-cleaned `z4_s / 60` exceeds `z2MaxZ4Min` (0..120, default 5; 0 allows no Z4 at all) keeps its
+  `longZ2` type but carries `z2ComplianceFlag` ("planned Z2, avg HR over 130", "planned Z2, Z4 over 5 min", or both) —
+  a visible warning on the Runs page and a `Z2 flag` column in the Markdown export — and leaves the group: only
+  compliant sessions enter the `longZ2` deltas and verdict. A null `avgHrBpm` or `z4_s` never counts as a violation,
+  and the limits are graded on read, so changing them never reprocesses activities.
+- **Windows**: fewer than 6 eligible sessions give no deltas and the verdict `insufficientData` (two single sessions
+  are not a comparison); from 6 on, the median of the first and of the last window of `max(3, N / 3)` sessions
+  (3 for 6–11 sessions, `N / 3` from 12). A delta is `median(last) - median(first)` over the non-null values of each
+  window, `null` when a window has none, rounded on output only. A group is always listed with all its sessions, even
+  when it has no deltas.
 - **Verdict** from the unrounded deltas `d` (a null delta compares false). Peak: `insufficientData` when `fastest1kS`
   is null; `improving` when `fastest1kS <= -2` and `maxHrBpm` did not rise by more than 2, or `|fastest1kS| < 2` and
   `maxHrBpm <= -3`; `regressing` when `fastest1kS >= 2` and `maxHrBpm` did not fall by more than 2, or
@@ -214,10 +221,10 @@ The rule the sessions matched is named once in the group header, or under each d
   `easierAtSlowerPace` when pace `> 2`, `avgHrBpm < 2` and (`avgHrBpm <= -1` or `avgRespiration <= -1`); `regressing`
   when pace `> 2` and `avgHrBpm >= 2`, or `|pace| <= 2` and `avgHrBpm >= 3`; else `mixed`.
 - **POC defects not carried**: (1) a run without FIT zone seconds has `z4Min: null`, not 0 (the POC's
-  `get("Z4", 0) or 0`); (2) first/last single sessions on 6 or more sessions (thirds medians now); (3) a hard type with
-  null peak data stays `peak` with `insufficientData`, it is never judged on session averages; (4) a type with a
-  single run is listed (the POC hid types with fewer than 2); (5) "HR at equal pace" is `improving` (the POC called it
-  `mixed`).
+  `get("Z4", 0) or 0`); (2) first/last single-session comparisons below 6 sessions (no verdict there at all now);
+  (3) a hard type with null peak data stays `peak` with `insufficientData`, it is never judged on session averages;
+  (4) a type with a single run is listed (the POC hid types with fewer than 2); (5) "HR at equal pace" is `improving`
+  (the POC called it `mixed`).
 
 ## 6. Strength progression
 `GET /api/strength` (API.md §6) groups the strength sessions of a range (`ActivityKinds.Of` is strength) by routine,

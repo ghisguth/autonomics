@@ -301,8 +301,9 @@ public static class MarkdownReport
 			Line(output, $"### {Name(group.WorkoutType)} ({group.Sessions.Count.ToString(Invariant)} sessions)");
 			Line(output);
 
-			// The excluded-minutes column appears only when a session actually lost seconds to cadence lock.
+			// The excluded-minutes column appears only when a session actually lost seconds to cadence lock, and the Z2 flag only when a planned long Z2 run broke its ceiling.
 			var lockColumn = group.Sessions.Any(s => s.CadenceLockExcludedMin is > 0);
+			var flagColumn = group.Sessions.Any(s => s.Z2ComplianceFlag is not null);
 			var rows = group.Sessions.Select(s =>
 			{
 				var cells = new List<string>
@@ -324,6 +325,11 @@ public static class MarkdownReport
 				if (lockColumn)
 				{
 					cells.Add(Number(s.CadenceLockExcludedMin));
+				}
+
+				if (flagColumn)
+				{
+					cells.Add(Text(s.Z2ComplianceFlag));
 				}
 
 				cells.Add(s.HrSourceFlagged ? $"{Text(s.HrSource)} (no strap)" : Text(s.HrSource));
@@ -352,11 +358,27 @@ public static class MarkdownReport
 					cells.Add(Dash);
 				}
 
+				if (flagColumn)
+				{
+					cells.Add(Dash);
+				}
+
 				cells.Add(Dash);
 				rows.Add([.. cells]);
 			}
 
-			string[] header = lockColumn ? ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "Cad lock min", "HR source"] : ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "HR source"];
+			var header = new List<string> { "Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load" };
+			if (lockColumn)
+			{
+				header.Add("Cad lock min");
+			}
+
+			if (flagColumn)
+			{
+				header.Add("Z2 flag");
+			}
+
+			header.Add("HR source");
 			Table(output, header, rows);
 			var summary = group.VerdictSummary is null ? string.Empty : $" — {Text(group.VerdictSummary)}";
 			Line(output, $"**Verdict:** {Name(group.Verdict)}{summary}");

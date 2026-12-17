@@ -220,8 +220,10 @@ shows the failure instead.
   no zone, or takes an older profile's floors, which is the correct state.
 - Saving reprocesses the activities inside the same request: `PUT /api/settings` reprocesses every activity when the
   run rules or the cadence-lock thresholds (`runClassification.cadenceLockHrBpm` 100..250, default 162;
-  `runClassification.cadenceLockPaceSPerKm` 180..900, default 390) differ from the stored ones (a throttle-only or
-  targets-only save does not), and `POST`,
+  `runClassification.cadenceLockPaceSPerKm` 180..900, default 390) differ from the stored ones (a throttle-only,
+  targets-only or planned-Z2-only save does not: `runClassification.z2MaxAvgHrBpm` 80..220, default 130, and
+  `runClassification.z2MaxZ4Min` 0..120, default 5, are graded on read by `GET /api/runs/comparisons` and the export),
+  and `POST`,
   `PUT /api/settings/hr-zones` and `DELETE /api/settings/hr-zones/{validFrom}` reprocess the dates the written or
   deleted profile covers — `from = validFrom` of that profile to `to` = the `validFrom` of the next newer profile
   minus one day (after the write), or open when there is none. When the reprocess cannot use a stored upload or FIT
@@ -261,11 +263,13 @@ shows the failure instead.
 - A group has `workoutType`, `basis` (`peak` for the hard types, `steadyState` for the rest, `heartRate` for the
   treadmill group, which is never judged and nulls its pace deltas), `sessions` (oldest first,
   by start time then activity id), `deltas`, `verdict` (`insufficientData`, `improving`, `regressing`,
-  `easierAtSlowerPace`, `mixed`) and `verdictSummary`. With one session `deltas` and `verdictSummary` are `null` and the
-  verdict is `insufficientData`.
+  `easierAtSlowerPace`, `mixed`) and `verdictSummary`. Below 6 eligible sessions (a flagged `longZ2` session is not
+  eligible) `deltas` is `null` and the verdict is `insufficientData` with no `verdictSummary`; from 6 on the windows
+  hold `max(3, N / 3)` sessions.
 - A session has `activityId`, `date`, `typeKey`, `workoutRule`, `hrSource` (`strap`, `optical`, `unknown`),
   `hrSourceFlagged` (true when an `intervals`, `threshold` or `vo2max` session has no strap heart rate),
   `cadenceLockExcludedMin` (1 decimal, minutes held out of the zones and the decoupling as cadence lock),
+  `z2ComplianceFlag` (the planned-Z2 violation of a `longZ2` session, `null` when compliant or not `longZ2`),
   `distanceKm` (2 decimals), `durationS` (moving time when positive, else elapsed, whole seconds), `avgPaceSPerKm`
   (1 decimal: `1000 / avg_speed_mps` when positive, else elapsed duration times 1000 over distance, null when
   either is not positive), `fastest1kS`, `fastest5kS`, `avgRespiration`, `trainingLoad` (1 decimal), `avgHrBpm`,

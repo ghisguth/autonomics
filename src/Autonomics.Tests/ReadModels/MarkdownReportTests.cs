@@ -208,6 +208,38 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldShowAPlannedZ2FlagColumnOnlyWhenAPlannedZ2RunWasFlagged()
+	{
+		// Arrange
+		var flagged = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.LongZ2,
+			Basis = RunComparisonBasis.SteadyState,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions =
+			[
+				new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "strap", HrSourceFlagged = false, Z2ComplianceFlag = "planned Z2, avg HR over 130" },
+				new RunComparisonSessionDto { ActivityId = 2, Date = To, HrSource = "strap", HrSourceFlagged = false },
+			],
+		};
+		var plain = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.Threshold,
+			Basis = RunComparisonBasis.Peak,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions = [new RunComparisonSessionDto { ActivityId = 3, Date = From, HrSource = "strap", HrSourceFlagged = false }],
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 3, Groups = [flagged, plain] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("Z2 flag");
+		text.ShouldContain("| planned Z2, avg HR over 130 |");
+	}
+
+	[Fact]
 	public void RenderShouldShowAnExcludedCadenceLockColumnOnlyWhenAMinuteWasExcluded()
 	{
 		// Arrange
