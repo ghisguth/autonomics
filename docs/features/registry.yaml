@@ -7664,7 +7664,8 @@ tasks:
     (done vs planned, per week and over the range) on the Strength page and in the weekly rollup.'
 - id: M4.60
   milestone: M4
-  title: 'Hypotheses statistics beyond POC parity: effective n capped at n, Student t p-values for small n'
+  title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
+    of a 10-lag scan; H10 and H2b rerun with sleep duration'
   tier: T2
   kind: feature
   status: ready
@@ -7673,7 +7674,9 @@ tasks:
     return a Quenouille effective n that exceeds n when the two lag-1 autocorrelations have opposite signs (documented
     at :222 as POC behaviour): H6a shows 171 on 148. Cap it at n (display only; p-values do not use it). p-values use
     a normal approximation (erfc, :17); use Student t with n-2 degrees of freedom so small-n tests (H9, n=42) are more
-    conservative. This departs from the POC on purpose: the goldens move, POC-PORTING.md and ANALYTICS.md say so.'
+    conservative. This departs from the POC on purpose: the goldens move, POC-PORTING.md and ANALYTICS.md say so. [2026-12-17
+    retitle] was ''Hypotheses statistics beyond POC parity: effective n capped at n, Student t p-values for small n'':
+    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.61 folded in'
 - id: M4.61
   milestone: M4
   title: 'Hypotheses: H4 as one pre-specified predictor instead of a 10-lag scan; H10 and H2b rerun with sleep duration'
