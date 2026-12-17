@@ -1030,3 +1030,57 @@ describe("TimeSeriesChart markers", () => {
 		expect(screen.queryByRole("list", { name: "Distance markers" })).not.toBeInTheDocument();
 	});
 });
+
+describe("TimeSeriesChart muted points and opt-in headline", () => {
+	beforeEach(() => {
+		vi.stubGlobal("ResizeObserver", undefined);
+	});
+
+	const bpm: ChartSeries[] = [{ key: "hr", label: "Max HR", color: 5, kind: "point" }];
+	const days: ChartPoint[] = [
+		{ date: "2026-08-10", values: { hr: 46 } },
+		{ date: "2026-08-11", values: { hr: 44 } },
+		{ date: "2026-08-12", values: { hr: 43 } },
+	];
+	const header = (container: HTMLElement) => container.querySelector("figcaption")?.textContent;
+
+	it("draws a muted point series's dots at 0.4 opacity, with a full-colour legend swatch", () => {
+		const muted: ChartSeries[] = [
+			{ ...bpm[0], muted: true },
+			{ key: "peak", label: "7-day peak", color: 5, kind: "line" },
+		];
+		const { container } = render(<TimeSeriesChart title="Maximum heart rate" unit="bpm" series={muted} data={days} />);
+
+		const dots = [...container.querySelectorAll(".recharts-line-dots circle")];
+		expect(dots).toHaveLength(3);
+		expect(dots.every((dot) => dot.getAttribute("fill-opacity") === "0.4")).toBe(true);
+		expect([...container.querySelectorAll(".recharts-legend-item-text")].map((item) => item.textContent)).toEqual(expect.arrayContaining(["Max HR", "7-day peak"]));
+		expect(container.querySelectorAll(".recharts-legend-item-text")).toHaveLength(2);
+		expect(container.querySelector(".recharts-legend-item .recharts-symbols")?.getAttribute("fill-opacity")).not.toBe("0.4");
+	});
+
+	it("leaves points from headlineBefore out of the headline while drawing them and listing them in the table", () => {
+		const { container } = render(<TimeSeriesChart title="Maximum heart rate" unit="bpm" series={bpm} data={days} headlineBefore="2026-08-12" />);
+
+		expect(header(container)).toBe("Maximum heart rate44 bpm · avg 45.0");
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
+		const table = within(screen.getByRole("table", { name: "Maximum heart rate" }));
+		expect(table.getAllByRole("row")).toHaveLength(4);
+		expect(table.getByText("43")).toBeInTheDocument();
+	});
+
+	it("has no headline value when headlineBefore leaves no complete day", () => {
+		const { container } = render(<TimeSeriesChart title="Maximum heart rate" unit="bpm" series={bpm} data={days.slice(0, 1)} headlineBefore="2026-08-10" />);
+
+		expect(header(container)).toBe("Maximum heart rate");
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
+	});
+
+	it("formats the average with headlineAvgDecimals instead of the one-decimal floor", () => {
+		const whole = render(<TimeSeriesChart title="Maximum heart rate" unit="bpm" series={bpm} data={days} headlineAvgDecimals={0} />);
+		const floored = render(<TimeSeriesChart title="Maximum heart rate" unit="bpm" series={bpm} data={days} />);
+
+		expect(header(whole.container)).toBe("Maximum heart rate43 bpm · avg 44");
+		expect(header(floored.container)).toBe("Maximum heart rate43 bpm · avg 44.3");
+	});
+});

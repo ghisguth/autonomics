@@ -35,6 +35,10 @@ interface TimeSeriesChartProps {
 	height?: number;
 	/** Marked days (a tagged day), clipped to the first and last date of `data`: a dashed muted line behind the series, a key under the plot and a screen-reader list. */
 	markers?: ChartMarkers;
+	/** Points on or after this day (`YYYY-MM-DD`, the user's local today) are drawn but left out of the headline; opt-in, so an unfinished morning reading never hides a completed one. */
+	headlineBefore?: string;
+	/** Decimals of the headline average; the default is the unit's, at least one. */
+	headlineAvgDecimals?: number;
 }
 
 /** The dot colour and key swatch of a status tone; neutral is the muted text colour, as is a point without status. */
@@ -184,7 +188,19 @@ function seriesDot({ key, index, cx, cy }: DotProps, rows: readonly Row[], s: Ch
 
 	const status = (row.status as Readonly<Record<string, ChartStatus>> | undefined)?.[s.key];
 	const color = byStatus ? toneColor[status?.tone ?? "neutral"] : `var(--chart-${s.color})`;
-	return <circle key={key ?? undefined} className="recharts-line-dot" cx={cx} cy={cy} r={dotRadius} fill={partial ? "var(--surface)" : color} stroke={partial ? color : "none"} strokeWidth={2} />;
+	return (
+		<circle
+			key={key ?? undefined}
+			className="recharts-line-dot"
+			cx={cx}
+			cy={cy}
+			r={dotRadius}
+			fill={partial ? "var(--surface)" : color}
+			fillOpacity={s.muted === true ? partialOpacity : undefined}
+			stroke={partial ? color : "none"}
+			strokeWidth={2}
+		/>
+	);
 }
 
 /** Whether the series has a value on fewer than half of the calendar days between its first and last reading: only then are its `dots` drawn, a daily series would be a string of beads. */
@@ -199,15 +215,18 @@ function isSparse(rows: readonly Row[], s: ChartSeries): boolean {
 
 /**
  * The header text: the latest value with its unit and the average of the first non-dashed series (its label first when there are two or more series), both over
- * the points that are not partial; `null` without such a value. Values of 10,000 or more are grouped.
+ * the points that are not partial and before `headlineBefore` (when given); `null` without such a value. The average uses `headlineAvgDecimals` when given,
+ * else the unit's decimals with a floor of one. Values of 10,000 or more are grouped.
  */
-function headerText(data: readonly ChartPoint[], series: readonly ChartSeries[], unit: string): string | null {
+function headerText(data: readonly ChartPoint[], series: readonly ChartSeries[], unit: string, headlineBefore?: string, headlineAvgDecimals?: number): string | null {
 	const lead = series.find((s) => s.dashed !== true);
 	if (lead === undefined) {
 		return null;
 	}
 
-	const readings = data.filter((point) => point.partial === undefined && typeof point.values[lead.key] === "number").map((point) => ({ date: point.date, value: point.values[lead.key] as number }));
+	const readings = data
+		.filter((point) => point.partial === undefined && (headlineBefore === undefined || point.date < headlineBefore) && typeof point.values[lead.key] === "number")
+		.map((point) => ({ date: point.date, value: point.values[lead.key] as number }));
 	if (readings.length === 0) {
 		return null;
 	}
@@ -216,7 +235,7 @@ function headerText(data: readonly ChartPoint[], series: readonly ChartSeries[],
 	const latest = readings.reduce((a, b) => (b.date >= a.date ? b : a));
 	const mean = readings.reduce((sum, reading) => sum + reading.value, 0) / readings.length;
 	const name = series.length >= 2 ? `${lead.label} ` : "";
-	return `${name}${formatHeaderValue(latest.value, decimals)} ${unit} · avg ${formatHeaderValue(mean, Math.max(decimals, 1))}`;
+	return `${name}${formatHeaderValue(latest.value, decimals)} ${unit} · avg ${formatHeaderValue(mean, headlineAvgDecimals ?? Math.max(decimals, 1))}`;
 }
 
 const referenceLabel = { fill: "var(--text-muted)", fontSize: 11 } as const;
@@ -265,7 +284,7 @@ function rangeText(point: ChartPoint, range: ChartRange, unit: string): string {
 }
 
 /** A time-series chart of local days: lines and bars in `--chart-*` colours, the unit in the header, the exact value in the tooltip. */
-export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], note, stepDays = 1, height = HEIGHT, markers }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges = [], references = [], note, stepDays = 1, height = HEIGHT, markers, headlineBefore, headlineAvgDecimals }: TimeSeriesChartProps) {
 	if (series.some((s) => reservedKeys.includes(s.key))) {
 		throw new Error(`A series key may not be one of ${reservedKeys.join(", ")}`);
 	}
@@ -286,7 +305,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 	const keyed = statusKey(data, series);
 	const byStatus = new Set(series.filter((s) => hasStatus(data, s)).map((s) => s.key));
 	const names = series.map((s) => s.label).join(", ");
-	const headline = empty ? null : headerText(data, series, unit);
+	const headline = empty ? null : headerText(data, series, unit, headlineBefore, headlineAvgDecimals);
 	const dotted = new Set(series.filter((s) => s.dots === true && isSparse(rows, s)).map((s) => s.key));
 	const legendEntries = series.filter((s) => !byStatus.has(s.key)).length + ranges.length;
 
