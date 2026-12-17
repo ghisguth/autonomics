@@ -7659,7 +7659,7 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M4.56]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
     (done vs planned, per week and over the range) on the Strength page and in the weekly rollup. [2026-12-17 retitle]
@@ -7667,7 +7667,8 @@ tasks:
     user''s word 2026-12-17: "Let''s poack them." M4.65 folded in [2026-12-17 note] Packed 2026-12-17: this row also carries
     M4.65 (weekly template adherence; its notes hold the template: quality run, long run, 2-3 strength as settings; Z2
     base runs and rest days not scored; a long run over the M4.56 Z4 limit counts but is not compliant). Depends on M4.56
-    for that compliance rule. The brief gives each item its own Done-when lines.'
+    for that compliance rule. The brief gives each item its own Done-when lines. [2026-12-17 depends] added M4.56; removed
+    -'
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
