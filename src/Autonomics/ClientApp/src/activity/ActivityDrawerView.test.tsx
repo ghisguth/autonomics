@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { ActivityDetailDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ActivityDrawerView } from "./ActivityDrawerView";
@@ -47,6 +48,7 @@ const runDetail: ActivityDetailDto = {
 		exercises: [],
 	},
 	workoutRule: "Long easy",
+	workoutTypeOverridden: false,
 	zoneProfile: { id: 2, validFrom: "2026-06-01", method: "hrr", maxHrBpm: 186, restingHrBpm: 48, z1Floor: 110, z2Floor: 128, z3Floor: 146, z4Floor: 160, z5Floor: 174, note: null },
 	zones: [
 		{ zone: 1, floorBpm: 110, ceilingBpm: 127, minutes: 12.1, percent: 22.5 },
@@ -166,9 +168,42 @@ describe("ActivityDrawerView", () => {
 		expect(stat("Anaerobic TE")).toBe("0.3");
 		expect(stat("Load")).toBe("130.5");
 		expect(stat("HR source")).toBe("Strap");
-		expect(stat("Workout type")).toBe("Long run Z2");
+		expect((screen.getByRole("combobox", { name: "Workout type" }) as HTMLSelectElement).value).toBe("longZ2");
 		expect(stat("Rule")).toBe("Long easy");
 		expect(screen.queryByText("Sets")).not.toBeInTheDocument();
+	});
+
+	it("edits a run's workout type from the select and resets an override", async () => {
+		const user = userEvent.setup();
+		const changed = vi.fn();
+		const { unmount } = renderWithProviders(<ActivityDrawerView detail={runDetail} onWorkoutTypeChange={changed} saving={false} />);
+
+		await user.selectOptions(screen.getByRole("combobox", { name: "Workout type" }), "threshold");
+		expect(changed).toHaveBeenCalledWith("threshold");
+		expect(changed).toHaveBeenCalledTimes(1);
+
+		unmount();
+		const reset = vi.fn();
+		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} onWorkoutTypeChange={reset} saving={false} />);
+		await user.click(screen.getByRole("button", { name: "Reset to automatic" }));
+		expect(reset).toHaveBeenCalledWith(null);
+	});
+
+	it("disables the run's workout type control while saving", () => {
+		const changed = vi.fn();
+		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} onWorkoutTypeChange={changed} saving />);
+
+		expect(screen.getByRole("combobox", { name: "Workout type" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Reset to automatic" })).toBeDisabled();
+		expect(changed).not.toHaveBeenCalled();
+	});
+
+	// passes-at-base: a non-run stays read-only, whatever the detail carries.
+	it("keeps a non-run's workout type read-only", () => {
+		renderWithProviders(<ActivityDrawerView detail={strengthDetail} onWorkoutTypeChange={vi.fn()} saving={false} />);
+
+		expect(screen.queryByRole("combobox", { name: "Workout type" })).not.toBeInTheDocument();
+		expect(screen.queryByText("Workout type", { selector: "dt" })).not.toBeInTheDocument();
 	});
 
 	it("shows the zone table against the profile in force and its raw validFrom", () => {

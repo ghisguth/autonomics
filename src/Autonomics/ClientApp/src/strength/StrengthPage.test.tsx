@@ -48,6 +48,7 @@ const activityDetail: ActivityDetailDto = {
 		exercises: [],
 	},
 	workoutRule: null,
+	workoutTypeOverridden: false,
 	zoneProfile: null,
 	zones: [],
 	strengthExercises: null,

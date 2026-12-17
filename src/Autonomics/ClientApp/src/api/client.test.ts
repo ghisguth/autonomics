@@ -23,6 +23,7 @@ import {
 	fetchWeekly,
 	fetchDayTags,
 	saveDayTags,
+	saveWorkoutTypeOverride,
 	getJson,
 	postJson,
 	putJson,
@@ -169,6 +170,18 @@ describe("api client", () => {
 		expect(fetchMock.mock.calls[1][0]).toBe("/autonomics/api/day-tags/2026-11-20");
 		expect(fetchMock.mock.calls[1][1]?.method).toBe("PUT");
 		expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({ tags: ["illness", "fast"] });
+	});
+
+	it("saves and clears a run's workout-type override", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+
+		await saveWorkoutTypeOverride(7, "threshold");
+		await saveWorkoutTypeOverride(7, null);
+
+		expect(fetchMock.mock.calls.map((call) => String(call[0]))).toEqual(["/autonomics/api/activities/7/workout-type", "/autonomics/api/activities/7/workout-type"]);
+		expect(fetchMock.mock.calls[0][1]?.method).toBe("PUT");
+		expect(fetchMock.mock.calls[0][1]?.body).toBe('{"workoutType":"threshold"}');
+		expect(fetchMock.mock.calls[1][1]?.body).toBe('{"workoutType":null}');
 	});
 
 	it("fetches the summary and the weekly rollups for a range", async () => {

@@ -22,6 +22,7 @@ import type {
 	ThrottleDayDto,
 	WeeklyResponse,
 	WellnessResponse,
+	WorkoutType,
 } from "./types";
 
 /** Builds an API URL under the app's base path (`/autonomics/`); never hard-code `/api`. */
@@ -250,6 +251,11 @@ export function fetchStrength(from: string, to: string, signal?: AbortSignal): P
 /** Fetches `GET /api/activities/{activityId}`: the stored stats, the matched rule, the zones against the profile in force and, for strength, the working sets. */
 export function fetchActivityDetail(activityId: number, signal?: AbortSignal): Promise<ActivityDetailDto> {
 	return getJson<ActivityDetailDto>(`activities/${activityId}`, undefined, signal);
+}
+
+/** `PUT /api/activities/{activityId}/workout-type`: sets the run's manual workout type, or clears it with `null`; the server reprocesses the activity's day and answers with the refreshed detail. */
+export function saveWorkoutTypeOverride(activityId: number, workoutType: WorkoutType | null, signal?: AbortSignal): Promise<ActivityDetailDto> {
+	return putJson<ActivityDetailDto>(`activities/${activityId}/workout-type`, { workoutType }, signal);
 }
 
 /** Fetches `GET /api/wellness?from=&to=&metrics=`: one row per stored day with only the requested keys filled, plus the VO2 trend when `vo2Max` is requested. */

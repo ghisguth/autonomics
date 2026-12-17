@@ -12,6 +12,7 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import { ActivityDrawer, withActivity, withoutActivity } from "./ActivityDrawer";
 
 const detailUrl = "/autonomics/api/activities/7";
+const workoutTypeUrl = "/autonomics/api/activities/7/workout-type";
 
 /** An invented run detail for activity 7, dated 2026-10-01; never local data. */
 const activityDetail: ActivityDetailDto = {
@@ -21,7 +22,7 @@ const activityDetail: ActivityDetailDto = {
 		startTimeLocal: "2026-10-01T06:30:00",
 		kind: "run",
 		typeKey: "running",
-		workoutType: null,
+		workoutType: "longZ2",
 		distanceM: 8040,
 		durationS: 2415,
 		movingS: null,
@@ -50,6 +51,7 @@ const activityDetail: ActivityDetailDto = {
 		exercises: [],
 	},
 	workoutRule: null,
+	workoutTypeOverridden: false,
 	zoneProfile: null,
 	zones: [],
 	strengthExercises: null,
@@ -109,6 +111,70 @@ describe("ActivityDrawer", () => {
 		expect(screen.getByText("Loading the activity…")).toBeInTheDocument();
 		expect(await screen.findByRole("dialog", { name: "Run · Thu, Oct 1" })).toBeInTheDocument();
 		expect(vi.mocked(fetch).mock.calls.map((call) => String(call[0]))).toContain(detailUrl);
+	});
+
+	it("saves a workout-type override from the run's select", async () => {
+		const user = userEvent.setup();
+		const updated: ActivityDetailDto = { ...activityDetail, activity: { ...activityDetail.activity, workoutType: "threshold" }, workoutRule: "Manual override", workoutTypeOverridden: true };
+		let current: ActivityDetailDto = activityDetail;
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === workoutTypeUrl) {
+				current = updated;
+				return new Response(JSON.stringify(updated));
+			}
+
+			return url === detailUrl ? new Response(JSON.stringify(current)) : new Response("", { status: 404 });
+		});
+		renderWithProviders(<ActivityDrawer />, "/runs?activity=7");
+
+		await user.selectOptions(await screen.findByRole("combobox", { name: "Workout type" }), "threshold");
+
+		expect(await screen.findByText("Manual override")).toBeInTheDocument();
+		const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT");
+		expect(String(put?.[0])).toBe(workoutTypeUrl);
+		expect(put?.[1]?.body).toBe('{"workoutType":"threshold"}');
+	});
+
+	it("resets an override to automatic", async () => {
+		const user = userEvent.setup();
+		const overridden: ActivityDetailDto = { ...activityDetail, workoutTypeOverridden: true };
+		let current: ActivityDetailDto = overridden;
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === workoutTypeUrl) {
+				current = activityDetail;
+				return new Response(JSON.stringify(activityDetail));
+			}
+
+			return url === detailUrl ? new Response(JSON.stringify(current)) : new Response("", { status: 404 });
+		});
+		renderWithProviders(<ActivityDrawer />, "/runs?activity=7");
+
+		await user.click(await screen.findByRole("button", { name: "Reset to automatic" }));
+
+		const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT");
+		expect(String(put?.[0])).toBe(workoutTypeUrl);
+		expect(put?.[1]?.body).toBe('{"workoutType":null}');
+		expect(await screen.findByRole("combobox", { name: "Workout type" })).toBeInTheDocument();
+		expect(await screen.findByText("No rule matched")).toBeInTheDocument();
+	});
+
+	it("shows an inline error when the override save fails", async () => {
+		const user = userEvent.setup();
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === workoutTypeUrl) {
+				return new Response(JSON.stringify({ title: "Override saved; the reprocess failed." }), { status: 500, headers: { "Content-Type": "application/problem+json" } });
+			}
+
+			return url === detailUrl ? new Response(JSON.stringify(activityDetail)) : new Response("", { status: 404 });
+		});
+		renderWithProviders(<ActivityDrawer />, "/runs?activity=7");
+
+		await user.selectOptions(await screen.findByRole("combobox", { name: "Workout type" }), "threshold");
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Override saved; the reprocess failed.");
 	});
 
 	it("closes by replacing the history entry, so one back does not reopen it", async () => {

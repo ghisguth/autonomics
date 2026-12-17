@@ -1,9 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { describeError } from "../api/client";
-import { activityDetailQuery } from "../api/queries";
-import type { ActivityKind } from "../api/types";
+import { describeError, saveWorkoutTypeOverride } from "../api/client";
+import { activityDetailQuery, invalidateActivityQueries, queryKeys } from "../api/queries";
+import type { ActivityKind, WorkoutType } from "../api/types";
 import { Sheet, SheetTitle } from "../components/Sheet";
 import { formatLocalDay } from "../format/time";
 import { ActivityDrawerView } from "./ActivityDrawerView";
@@ -37,6 +37,15 @@ export function ActivityDrawer() {
 	const id = params.get(ACTIVITY_PARAM);
 	const activityId = id !== null && /^\d+$/.test(id) ? Number(id) : null;
 	const detail = useQuery(activityDetailQuery(activityId));
+	const queryClient = useQueryClient();
+	// The mutation only fires from the open drawer's view, so the id is set here exactly as activityDetailQuery reads it.
+	const saveOverride = useMutation({
+		mutationFn: (workoutType: WorkoutType | null) => saveWorkoutTypeOverride(activityId!, workoutType),
+		onSuccess: (updated) => {
+			queryClient.setQueryData(queryKeys.activity(activityId!), updated);
+			void invalidateActivityQueries(queryClient);
+		},
+	});
 	const title = detail.data === undefined ? "Activity" : `${kindLabels[detail.data.activity.kind]} · ${formatLocalDay(detail.data.activity.date)}`;
 
 	return (
@@ -61,7 +70,14 @@ export function ActivityDrawer() {
 						{describeError(detail.error)}
 					</p>
 				) : (
-					<ActivityDrawerView detail={detail.data} />
+					<>
+						{saveOverride.isError && (
+							<p role="alert" className="text-bad text-sm">
+								{describeError(saveOverride.error)}
+							</p>
+						)}
+						<ActivityDrawerView detail={detail.data} onWorkoutTypeChange={(workoutType) => saveOverride.mutate(workoutType)} saving={saveOverride.isPending} />
+					</>
 				)}
 			</Sheet>
 		</Dialog.Root>
