@@ -7593,7 +7593,7 @@ tasks:
   title: 'Runs: treadmill runs get their own category and stay out of the outdoor like-for-like comparisons'
   tier: T2
   kind: feature
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). A treadmill threshold run showed
     a 3:56 fastest km and a 21:49 5 km at average HR 133 with 35% decoupling: a foot-pod pace artifact that skews the
@@ -7602,7 +7602,8 @@ tasks:
     workout type or a per-run indoor flag from the activity type key (and the FIT sub_sport), its own group on the Runs
     page, never mixed into an outdoor group''s deltas, pace and decoupling. Reprocess needed. [2026-12-16 note] User''s
     coach 2026-12-16: on the treadmill run by heart rate and ignore its pace. So a treadmill run''s pace is never a verdict
-    input; HR-based figures (time in zones, average HR) still count.'
+    input; HR-based figures (time in zones, average HR) still count. [2026-12-17 cancelled] Merged into M4.63 (B014 packing,
+    user''s word 2026-12-17: "Let''s poack them.")'
 - id: M4.56
   milestone: M4
   title: 'Runs: grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'
