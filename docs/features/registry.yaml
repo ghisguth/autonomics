@@ -195,6 +195,12 @@ batches:
   review: docs/features/batches/B013.review.md
   verdict: CONTINUE
   proposal: [M2.33, M6.50, M3.44, M5.30, M5.31, M5.32, M5.33, M5.34]
+- id: B014
+  milestone: M2
+  status: open
+  base: bc64b59ba573303470c8d8d5c81edf8d654210df
+  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30]
+  openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -5874,6 +5880,7 @@ tasks:
     override per activity (its own table, applied inside the activity projection, F-401), for runs the automatic classification
     still gets wrong. It applies on top of M4.63''s treadmill category and M4.56''s HR grading, so it runs after them.
     [2026-12-17 depends] added M4.56; removed -'
+  batch: B014
 - id: M6.47
   milestone: M6
   title: 'SPA links: muted text with a chevron for card links, neutral underlined inline links; no brand-blue link text'
@@ -6152,6 +6159,7 @@ tasks:
   notes: 'M6.48 report Found-not-fixed and its falsifier round 1 E4: the increment moved before the loop survives the
     81-test class because no fixture answers a 401.'
   fixes: none
+  batch: B014
 - id: M3.44
   milestone: M3
   title: 'Brief Scope Touch lists and red recipes keep missing toolchain-forced files: SA1402, react-refresh, test mock
@@ -7050,6 +7058,7 @@ tasks:
     its yaml, tests, fixture, golden and Makefile target), M5.33 (SECURITY.md, CONTRIBUTING.md) and M5.34 (CI workflow:
     build, unit, component, Python and SPA tests; publishes nothing). Read those rows'' notes. T2 because the four items
     span config, tools, docs and CI. The brief gives each item its own Done-when lines.'
+  batch: B014
 - id: M5.31
   milestone: M5
   title: 'Open source: the workflow tools and make targets work with no registry and no briefs, reports, runs or batches
@@ -7642,6 +7651,7 @@ tasks:
     B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.57 folded in [2026-12-17 note] Packed 2026-12-17: this
     row also carries M4.57 (below six sessions the verdict compares one session with one; use a sturdier rule, e.g. the
     median of the last 3 against the first 3). The brief gives each item its own Done-when lines.'
+  batch: B014
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
@@ -7670,6 +7680,7 @@ tasks:
     intervals: do them only when the HRV 7-day average is back to about 54 or higher, otherwise threshold. The brief decides
     whether that gate (a setting, default off or 54) belongs in the same directive: ''intervals cleared'' vs ''threshold,
     not intervals''.'
+  batch: B014
 - id: M4.59
   milestone: M4
   title: 'Strength sessions per week against a planned number, and weekly template adherence: one quality run (threshold
@@ -7687,6 +7698,7 @@ tasks:
     base runs and rest days not scored; a long run over the M4.56 Z4 limit counts but is not compliant). Depends on M4.56
     for that compliance rule. The brief gives each item its own Done-when lines. [2026-12-17 depends] added M4.56; removed
     -'
+  batch: B014
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
@@ -7704,6 +7716,7 @@ tasks:
     B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.61 folded in [2026-12-17 note] Packed 2026-12-17: this
     row also carries M4.61 (H4 single predictor; H10 and H2b with sleep duration). The brief gives each item its own Done-when
     lines.'
+  batch: B014
 - id: M4.61
   milestone: M4
   title: 'Hypotheses: H4 as one pre-specified predictor instead of a 10-lag scan; H10 and H2b rerun with sleep duration'
@@ -7733,6 +7746,7 @@ tasks:
     A per-exercise rep range (and optional increment) is a setting keyed by the exercise name the Strength page already
     shows. Warm-up sets (well under the working weight) are not working sets: the brief defines the rule. The Strength
     page shows the advice per exercise with the sets it read.'
+  batch: B014
 - id: M4.63
   milestone: M4
   title: 'Runs: heart-rate source checks (intervals and threshold on the wrist sensor flagged; cadence-lock samples leave
@@ -7752,6 +7766,7 @@ tasks:
     word 2026-12-17: "Let''s poack them." M4.55 folded in [2026-12-17 note] Packed 2026-12-17: this row also carries M4.55
     (treadmill category; its notes: treadmill pace is never a verdict input, its HR figures still count). The brief gives
     each of the two items its own Done-when lines.'
+  batch: B014
 - id: M4.64
   milestone: M4
   title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
@@ -7763,6 +7778,7 @@ tasks:
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
     set guidance (2 sets, 3-4 RIR).'
+  batch: B014
 - id: M4.65
   milestone: M4
   title: 'Weekly template adherence: a planned week (long run, strength sessions, one intensity run, Z2 base runs, rest
@@ -7795,6 +7811,7 @@ tasks:
     (src/Autonomics.Analytics/Projections/DailyWellnessProjector.cs:131); the goal is not. The raw payloads are stored
     verbatim, so a dbmate column plus the projection and POST /api/reprocess fill the history. Each day is judged against
     that day''s goal, never today''s. T2: migration, projection, DTO/wire contract, SPA tile.'
+  batch: B014
 - id: M4.67
   milestone: M4
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
@@ -7805,6 +7822,7 @@ tasks:
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Routes are
     identified by name and elevation gain band, never by GPS (no GPS in git or the app''s stored projections). Builds
     on the like-for-like groups in RunComparisons.cs.'
+  batch: B014
 - id: M6.112
   milestone: M6
   title: 'Gate rerun record: M6.92 check-task visual-baselines RED at 0cb8c28b, re-run GREEN with no code change'
@@ -7827,6 +7845,7 @@ tasks:
     on the first day throw; jsdom swallows the handler throw and all 63 throttle tests pass. Make the clamp observable
     (e.g. no throw / assert selection) so a dropped clamp goes red.'
   fixes: none
+  batch: B014
 - id: M6.113
   milestone: M6
   title: settings/integrity.ts still invalidates the ["body", "goal"] prefix instead of queryKeys.bodyGoal
