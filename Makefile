@@ -23,7 +23,7 @@ prod-guard  = $(if $(PROD_LOCAL),,$(error deploy/site.local.env is missing: prod
 # Data targets: TARGET=local (default, Rancher Desktop Postgres on localhost:5440) or TARGET=prod (through the
 # port-forward on localhost:5441, see `make prod-pf-check`).
 TARGET   ?= local
-# The POC checkout (the Python proof of concept); no default. data-import, data-export and parity derive from it.
+# The POC checkout (the Python proof of concept); no default. data-import and data-export derive from it.
 POC_DIR  ?=
 PG_PORT  := $(if $(filter prod,$(TARGET)),5441,5440)
 PG_MAIN  ?= Host=localhost;Port=$(PG_PORT);Database=autonomics;Username=postgres
@@ -44,7 +44,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: visual visual-accept visual-report
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
 .PHONY: land set-cap batch-move
-.PHONY: data-import data-export parity samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
+.PHONY: data-import data-export samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: postgres-secret-upload postgres-secret-upload-prod postgres-secret-update postgres-secret-update-prod
@@ -233,10 +233,6 @@ data-import: ## Copy the POC archive's source files into data/, printing counts 
 data-export: ## Copy data/ back into the POC folder (refuses changed files and a dirty git tree there)
 ##  TO=<archive dir> or POC_DIR=<POC checkout>  FORCE=1 (overwrite files changed there since import)  DRY_RUN=1
 	@$(PYTHON) tools/data_archive.py export $(if $(TO),--to '$(TO)',$(if $(POC_DIR),--to '$(POC_DIR)/data')) $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
-
-parity: ## Compare the POC report with the local API, every difference with its cause (exit 1 if unexplained)
-##  BASE_URL=https://localhost/autonomics  REPORT=<POC report .md> or POC_DIR=<POC checkout>
-	@$(PYTHON) tools/poc_parity.py $(if $(BASE_URL),--base-url '$(BASE_URL)') $(if $(REPORT),--report '$(REPORT)',$(if $(POC_DIR),--report '$(POC_DIR)/data/progress_report_2026-11-18.md'))
 
 samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, ids replaced; the check refuses the rest)
 ##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=<POC checkout>/data DATE=2026-12-06

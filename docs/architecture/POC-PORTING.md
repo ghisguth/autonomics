@@ -54,31 +54,3 @@ when a brief ports behaviour; cite `script.py:line`.
 2026-11-18, ~453 MB), `metrics/{user_profile,devices,personal_records,gear}.json`,
 `activities/<id>.zip` + `<id>_meta.json` (~1,490 activities, ~114 MB) and derived `<id>.csv` (not imported);
 `data/fitindex/*.csv` (scale and tape). Import and export rules: [../infra/DATA.md](../infra/DATA.md).
-
-## 5. Parity check
-`make parity` (`tools/poc_parity.py`) is the M1 exit's "parity check passes": it reads the POC report for the same
-period (`REPORT=`, or `POC_DIR=` for `$POC_DIR/data/progress_report_2026-11-18.md`; no default; personal data, never
-copied into the repository), asks the local API for the report's own `**Period:**` (`BASE_URL=`, default
-`https://localhost/autonomics`, loopback hosts only, GET only) and prints every value that differs.
-- **Compared**: Executive Summary against `GET /api/summary`, Weekly Summary against `GET /api/weekly` (by week start),
-  Run Workout Comparison against `GET /api/runs/comparisons` (by date across all groups; group, deltas and verdict
-  as values of their own) and Strength Progression against `GET /api/strength` (by routine, session position and
-  exercise). The seven daily tables compare by date against `GET /api/wellness` (VO2 and Training Status, Training
-  Load, HRV and Recovery, Sleep, Cardiovascular, Energy) and `GET /api/body` (Smart Scale, Tape). A report date the API
-  lacks reads as all null (a dash row matches); a date only the API has is one `presence` line. A day with several
-  body readings compares the **last** one (greatest `measuredLocal`, then `seq`, ANALYTICS.md §2), and the scale table's
-  Fitness Age comes from `/api/wellness`. Two kinds parse the POC's own rounding: `recovery` (the POC prints Garmin's
-  minutes as hours, so the report value / 60 rounded to 0.1 is compared) and `acwr` (the POC rounds to 0.1 and prints
-  two decimals). A column with no API field prints as `not compared: <section> / <column> (<reason>)`, and every
-  other report section (the per-activity details) as `not compared: <section> (<reason>)`. A report with weights and
-  an API with no scale reading in the period is exit 2 (`make db-seed`, then `POST /api/reprocess`).
-- **Outcomes**: `match` (the API value rounded half away from zero to the report's precision, or truncated for a pace
-  and a `0h 24m` duration, equals it) is not printed. `rounding`: the values are within half a report unit plus half
-  an API unit. `explained`: a rule in `tools/poc_parity.yaml` covers it, and the line ends with `<kind>: <why>`.
-  `unexplained`: the check fails (exit 1). Exit 2 is a usage or preflight error (non-loopback host, API down, no
-  report, no days with data, no HR zone profile).
-- **Add an explanation** only for a cause you verified: an entry `{section, metric, key?, kind, why}` with `kind` one of
-  `poc-bug`, `deliberate`, `rounding` and a `why` that cites the source (`ANALYTICS.md §6`, `export_progress.py:258`).
-  No `key` covers every key of the metric, which is for rules that changed by design (run group, Z4 minutes, deltas,
-  verdicts); a `delta` metric also covers `delta.<field>`. A rule that covers no difference is an
-  `unused explanation` and fails the check, so stale rules are removed with the cause.
