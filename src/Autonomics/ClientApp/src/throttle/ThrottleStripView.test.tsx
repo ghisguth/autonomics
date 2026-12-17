@@ -194,7 +194,8 @@ describe("ThrottleStripView", () => {
 	});
 
 	it("marks the selected day with a bar in its slot under the Tags row and draws no ring anywhere", () => {
-		const { unmount } = render(<ThrottleStripView days={days} selectedDate="2026-10-16" onSelectDay={onSelectDay} />);
+		// One tagged day, so the ring scan also covers the tagged Tags-row span the old ringOf painted.
+		const { unmount } = render(<ThrottleStripView days={days} selectedDate="2026-10-16" onSelectDay={onSelectDay} tags={[{ date: "2026-10-16", tags: ["illness"] }]} />);
 
 		const grid = screen.getByTestId("strip-grid");
 		const bar = screen.getByTestId("selection-bar");
