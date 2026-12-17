@@ -339,13 +339,7 @@ describe("WellnessView", () => {
 	}
 
 	it("takes the 7-day max HR peak over calendar days, skipping a null day and nulling under 4 readings in the window", () => {
-		const days = [
-			{ ...emptyDay("2026-11-01"), maxHrBpm: 150 },
-			{ ...emptyDay("2026-11-02"), maxHrBpm: 160 },
-			{ ...emptyDay("2026-11-03"), maxHrBpm: 170 },
-			emptyDay("2026-11-04"),
-			{ ...emptyDay("2026-11-20"), maxHrBpm: 155 },
-		];
+		const days = [{ ...emptyDay("2026-11-01"), maxHrBpm: 150 }, { ...emptyDay("2026-11-02"), maxHrBpm: 160 }, { ...emptyDay("2026-11-03"), maxHrBpm: 170 }, emptyDay("2026-11-04"), { ...emptyDay("2026-11-20"), maxHrBpm: 155 }];
 		renderWith("vitals", days);
 
 		expect(
