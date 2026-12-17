@@ -272,30 +272,29 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   full run is about 156 requests (about 3 minutes), a short one about 51. There are no quiet hours in code: the
   CronJob schedule leaves 23:00-05:00 empty, and a manual trigger is the user's call.
 - **Stop and status**: a `429`, a Cloudflare block, an `Outage` or an unrecoverable `401` (the session reports it
-  stopped) ends the run at once with no further request: `failed`, `error = "<Failure> at <step>"`. An `Outage` is
-  an HTML error page on a `5xx` without a `cf-mitigated` header (Garmin is down, not blocking: a `4xx` page or any
+  stopped) ends the run at once with no further request: `failed`, `error = "<Failure> at <step>"`. An `Outage` is an
+  HTML error page on a `5xx` without a `cf-mitigated` header (Garmin is down, not blocking: a `4xx` page or any
   `cf-mitigated` answer stays `Blocked`, a JSON `5xx` stays `ServerError`); it is not the outage stop below, which
-  counts repeated calls and has no cool-down. A Connect `401` gets one forced
-  refresh per run (`IGarminSession.RefreshRejectedAsync`, the social profile call included); a second `401` stops the
-  run with the status unchanged. An **outage stop**: after `Sync:MaxConsecutiveOutages` (default 5, at least 1; a lower
-  value stops the app at start) calls in a row that fail with `ServerError` or `Transport`, the run ends at once with no
-  further request: `failed`, `error = "<ServerError|Transport> at <step of the last failure>"`. The count runs across
-  the activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), any other answer to a
-  daily, profile or sleep-probe call (fetched, no data, empty) and any other failed call (`Rejected`, `Unexpected`,
+  counts repeated calls and has no cool-down. A Connect `401` gets one forced refresh per run
+  (`IGarminSession.RefreshRejectedAsync`, the social profile call included); a second `401` stops the run with the
+  status unchanged. An **outage stop**: after `Sync:MaxConsecutiveOutages` (default 5, at least 1; a lower value stops
+  the app at start) calls in a row that fail with `ServerError` or `Transport`, the run ends at once with no further
+  request: `failed`, `error = "<ServerError|Transport> at <step of the last failure>"`. The count runs across the
+  activity, daily and profile phases, a logical call counts once (`stats_and_body` is one), any other answer to a daily,
+  profile or sleep-probe call (fetched, no data, empty) and any other failed call (`Rejected`, `Unexpected`,
   `Unparseable`, `PrivacyProtected`) resets it — a failed sleep-probe call excepted, which counts toward the stop only
-  and never resets it; a fetched activity page or FIT download leaves it as it is.
-  It is not cooled
-  down: the next tick tries again and spends at most that many calls. Any other failed call is counted and the run goes
-  on: it ends `partial`
-  (`error = "<n> failures; first: <Failure> at <step>"`), and `succeeded` only with none. `failed` also covers a session
-  that cannot open (`Unavailable`, `Failed`), an exception (the type name only, never its message, which can quote a
-  payload) and the application stopping (`Cancelled`); `skipped` is a session that is not connected, with its status in
-  `auth_status`. `Retry-After` is not honoured: the next tick is the retry, re-planned from the database (a failed run
-  never counts as a success, so it gets the same window and the activities resume at the oldest unstored one). The
-  step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>`, `profile <kind>`,
-  `open` or `refresh`. Each failure is also stored as one element of `sync_runs.failed_steps` (endpoint, day, kind,
-  HTTP status; the first 200 of a run), which the sync details sheet lists grouped by endpoint, kind and status with
-  the days as ranges. The sync never trusts the `Outcome` field of a Connect `StepResult`; the failure decides.
+  and never resets it; a fetched activity page or FIT download leaves it as it is. It is not cooled down: the next tick
+  tries again and spends at most that many calls. Any other failed call is counted and the run goes on: it ends
+  `partial` (`error = "<n> failures; first: <Failure> at <step>"`), and `succeeded` only with none. `failed` also covers
+  a session that cannot open (`Unavailable`, `Failed`), an exception (the type name only, never its message, which can
+  quote a payload) and the application stopping (`Cancelled`); `skipped` is a session that is not connected, with its
+  status in `auth_status`. `Retry-After` is not honoured: the next tick is the retry, re-planned from the database (a
+  failed run never counts as a success, so it gets the same window and the activities resume at the oldest unstored
+  one). The step text is `<key> <yyyy-MM-dd>`, `activities page <start>`, `download <id>`, `activity <id>`,
+  `profile <kind>`, `open` or `refresh`. Each failure is also stored as one element of `sync_runs.failed_steps`
+  (endpoint, day, kind, HTTP status; the first 200 of a run), which the sync details sheet lists grouped by endpoint,
+  kind and status with the days as ranges. The sync never trusts the `Outcome` field of a Connect `StepResult`; the
+  failure decides.
 - **Cool-down**: a trigger within 30 minutes after a run that stopped on a rate limit, a block or an `Outage` records
   `skipped` (`error = "CoolingDown"`) and sends nothing, so a manual hammer cannot get the IP blocked (section 2). A
   token refresh that Garmin answers with a `429`, a block or an outage counts the same: a session that cannot open with
@@ -308,38 +307,36 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
 - **Backfill** (`POST /api/sync/garmin/backfill` with `{"from":"yyyy-MM-dd"}`, or `make garmin-backfill FROM=…`):
   a job of chunk runs, each one a run with `trigger = backfill`, that fetches history older than any window. A chunk's
   window is at most 30 days (`BackfillWindow.ChunkDays`), newest day first, the first chunk ending the day before the
-  **frontier** and no chunk reaching before `from`.
-  The frontier is the oldest `garmin_daily_raw.date` or the oldest `window_from` of a backfill run of the configured
-  source that ended `succeeded` or `partial`, whichever is older (with neither, today-59); when the newest finished
-  backfill run ended `failed`, its window is planned again, since a stop can leave its last day half fetched. `from`
-  may be at most 5 years before today; an older `from` ("A backfill reaches back at most 5 years, to <day>.") or a
-  frontier at or before `from` ("Nothing older to fetch: the history already reaches <day>.") answers `400` and
-  records nothing. One request is the job: after a chunk ends `succeeded`/`partial` with something stored, the
-  service plans the next chunk with the same `from` — a refused plan ends the job — and waits `Sync:BackfillPause`
-  (default 10 minutes, zero or less waits not) before preparing and running it, until `from` is reached, a run ends
-  `failed`/`skipped`, a run stored nothing, or the app stops; the job is in memory — a restart ends it and the same
-  command resumes from the stored frontier. The pause runs nothing: no backfill row exists during it, and the
-  cool-down and auth checks and the next run's row all follow the pause, so a stop or an expired session recorded
-  during the pause skips the next chunk (`skipped`, `CoolingDown` or the auth status) with no request sent.
-  A backfill request during the job, the pause included, answers `409` with the job's newest run, never a
-  scheduled sync's. A job field guards the job while the gate guards the runs: the gate is released across the
-  pause, so a scheduled tick or a manual sync runs normally during it, and a scheduled tick during a backfill run
-  answers `already-running`. The job shares the sync's cool-down (a backfill stopped by a rate limit, a block or an
-  `Outage` pauses every trigger, and the other way round), session
-  check, `Sync:RequestDelay` and outage stop. Activities: pages from 0 until the first activity that starts before
-  the window or a short page; only unknown activities inside the window are stored, oldest first (newer and known ones
-  are the sync's); a failed download is recorded and the next activity follows, a failed page stops the run
-  (`failed`). Then the daily payloads of the window as in a sync; no profiles. A backfill run never moves the sync's
-  cursor (the last success skips it); a partial backfill run records `resume_from` — the oldest day of its window
-  whose projected-endpoint call failed with a 5xx or a transport error — and the job fetches the window
-  [resume day, the chunk's `window_to`] once more before walking on, a day that fails again being given up (each
-  chunk is retried at most once). The retry is durable: the partial chunk's row is the retry — the next backfill
-  command fetches the stored resume range first, across a skip, a stop and a restart — and a retry row records no
-  `resume_from`, its absence the once-only marker. Cost: 21 requests a day (20 daily keys and the weight
+  **frontier** and no chunk reaching before `from`. The frontier is the oldest `garmin_daily_raw.date` or the oldest
+  `window_from` of a backfill run of the configured source that ended `succeeded` or `partial`, whichever is older (with
+  neither, today-59); when the newest finished backfill run ended `failed`, its window is planned again, since a stop
+  can leave its last day half fetched. `from` may be at most 5 years before today; an older `from` ("A backfill reaches
+  back at most 5 years, to <day>.") or a frontier at or before `from` ("Nothing older to fetch: the history already
+  reaches <day>.") answers `400` and records nothing. One request is the job: after a chunk ends `succeeded`/`partial`
+  with something stored, the service plans the next chunk with the same `from` — a refused plan ends the job — and waits
+  `Sync:BackfillPause` (default 10 minutes, zero or less waits not) before preparing and running it, until `from` is
+  reached, a run ends `failed`/`skipped`, a run stored nothing, or the app stops; the job is in memory — a restart ends
+  it and the same command resumes from the stored frontier. The pause runs nothing: no backfill row exists during it,
+  and the cool-down and auth checks and the next run's row all follow the pause, so a stop or an expired session
+  recorded during the pause skips the next chunk (`skipped`, `CoolingDown` or the auth status) with no request sent. A
+  backfill request during the job, the pause included, answers `409` with the job's newest run, never a scheduled
+  sync's. A job field guards the job while the gate guards the runs: the gate is released across the pause, so a
+  scheduled tick or a manual sync runs normally during it, and a scheduled tick during a backfill run answers
+  `already-running`. The job shares the sync's cool-down (a backfill stopped by a rate limit, a block or an `Outage`
+  pauses every trigger, and the other way round), session check, `Sync:RequestDelay` and outage stop. Activities: pages
+  from 0 until the first activity that starts before the window or a short page; only unknown activities inside the
+  window are stored, oldest first (newer and known ones are the sync's); a failed download is recorded and the next
+  activity follows, a failed page stops the run (`failed`). Then the daily payloads of the window as in a sync; no
+  profiles. A backfill run never moves the sync's cursor (the last success skips it); a partial backfill run records
+  `resume_from` — the oldest day of its window whose projected-endpoint call failed with a 5xx or a transport error —
+  and the job fetches the window [resume day, the chunk's `window_to`] once more before walking on, a day that fails
+  again being given up (each chunk is retried at most once). The retry is durable: the partial chunk's row is the retry
+  — the next backfill command fetches the stored resume range first, across a skip, a stop and a restart — and a retry
+  row records no `resume_from`, its absence the once-only marker. Cost: 21 requests a day (20 daily keys and the weight
   `dateRange` of `stats_and_body`), one per new activity, one opening call and one per page: about 665 for a 30-day
-  chunk with one activity a day, about 11 minutes — the retry of a chunk adds up to a whole chunk more.
-  Every chunk lists activity pages from 0 until it reaches its window (about N/100 pages at a depth of N days, ~600
-  extra over a 5-year backfill).
+  chunk with one activity a day, about 11 minutes — the retry of a chunk adds up to a whole chunk more. Every chunk
+  lists activity pages from 0 until it reaches its window (about N/100 pages at a depth of N days, ~600 extra over a
+  5-year backfill).
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
   written, activities over the old and new start dates of the activities added or updated) after every run that stored
   anything, a failed or cancelled one included; the counts go to `sync_runs`. A projection error fails the run
