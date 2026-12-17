@@ -7074,14 +7074,14 @@ tasks:
   title: 'Open source: SECURITY.md and CONTRIBUTING.md'
   tier: T0
   kind: docs
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Architect 2026-12-15 (open-source prep). SECURITY.md: the app has no login and is LAN-only by design (README
     Scope and limits); report a vulnerability privately through the repository''s private vulnerability reporting (GitHub
     Security tab), not an issue; supported version: main only. CONTRIBUTING.md: a single-user project maintained by one
     person; issues welcome, pull requests by agreement in an issue first; how to run make bootstrap / make check; the
     agent workflow in AGENTS.md; never commit personal data (the rule in AGENTS.md). Plain text, no badges. README links
-    both.'
+    both. [2026-12-17 cancelled] Merged into M5.30 (B014 packing, user''s word 2026-12-17: "Let''s poack them.")'
 - id: M5.34
   milestone: M5
   title: 'Open source: a CI workflow that builds and runs the unit, component, Python and SPA tests on push and pull request,
