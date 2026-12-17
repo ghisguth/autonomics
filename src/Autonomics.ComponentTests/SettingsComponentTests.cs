@@ -835,6 +835,30 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task PutSettingsShouldReprojectActivitiesWhenTheCadenceLockThresholdsChangeAsync()
+	{
+		// Arrange
+		var main = await postgres.CreateDatabaseAsync();
+		var blobs = await postgres.CreateBlobDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(main, _time, blobs);
+		using var client = CreateClient(factory);
+		await SeedActivityAsync(main, factory, RunId);
+		using var projected = await PostActivitiesReprocessAsync(client);
+		projected.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = await ScalarAsync(main, ProjectedAtSql);
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"cadenceLockHrBpm":150,"cadenceLockPaceSPerKm":390,"rules":[]}""");
+		_time.Advance(TimeSpan.FromHours(2));
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, settings);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await ScalarAsync(main, ProjectedAtSql)).ShouldNotBe(before);
+	}
+
+	[Fact]
 	public async Task PostHrZonesShouldReprojectActivitiesFromTheWrittenDateAsync()
 	{
 		// Arrange
