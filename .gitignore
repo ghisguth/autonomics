@@ -46,3 +46,6 @@ docs/features/batches/*.log
 .env
 .env.*
 !.env.example
+
+# This deployment's site values, overriding the neutral deploy/site.env (docs/infra/DEPLOY.md): never committed
+deploy/site.local.env

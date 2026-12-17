@@ -13,6 +13,8 @@ or generate the value; the app reads them key-per-file from `/etc/secrets` (a pr
 
 - `*-upload` targets skip an existing Secret; `*-update` targets replace it (`api-token-secret-update` also needs the
   CronJobs to pick up the new value — they read it at each run).
+- The production Secrets are named and created from the site settings: the neutral `deploy/site.env` and the
+  gitignored `deploy/site.local.env` every production target requires ([DEPLOY.md](DEPLOY.md), "Site settings").
 - **The Garmin password is never stored**: not in a Secret, not in the database, not in logs. It is typed into the
   re-auth modal when tokens expire and used once to obtain new tokens.
 - **Garmin tokens** are stored in `garmin_auth_state`, encrypted with ASP.NET Core Data Protection. The key ring is the

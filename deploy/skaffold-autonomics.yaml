@@ -50,3 +50,11 @@ profiles:
           buildArgs:
             - "--load-restrictor"
             - LoadRestrictionsNone
+  - name: prod-local
+    # The same kustomize swap as the prod profile, repointed at kustomize/prod-local: the site ConfigMap there merges
+    # deploy/site.env with the gitignored deploy/site.local.env, so the rendered manifests carry this deployment's
+    # real values. deploy.sh passes it after prod for production, which refuses to run without the override file.
+    patches:
+      - op: replace
+        path: /manifests/kustomize/paths
+        value: ["kustomize/prod-local"]

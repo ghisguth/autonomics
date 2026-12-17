@@ -88,8 +88,9 @@ The app answers on `http://localhost:8080/autonomics/`. To try it without a Garm
 Details, required values and backups: [docs/infra/DOCKER.md](docs/infra/DOCKER.md).
 
 To run on k3s instead, see [docs/infra/LOCAL-DEV.md](docs/infra/LOCAL-DEV.md) and
-[docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site-specific values (registry, kube contexts, hosts, production
-TLS source) live in `deploy/site.env`, copied from `deploy/site.example.env`.
+[docs/infra/DEPLOY.md](docs/infra/DEPLOY.md). The site settings (registry, kube contexts, hosts, production TLS
+source) are neutral RFC 2606 defaults in `deploy/site.env`; a deployment's own values live in the gitignored
+`deploy/site.local.env` ([DEPLOY.md](docs/infra/DEPLOY.md), "Site settings").
 
 ## How it is built
 Postgres holds the data and dbmate owns the schema; EF Core maps the existing tables and never migrates. Raw

@@ -8,10 +8,17 @@ SLN    := Autonomics.slnx
 LOCK      := bash tools/resource-lock.sh
 # The registry, the production hosts and both kube contexts are this site's settings (docs/infra/DEPLOY.md).
 include deploy/site.env
+# This deployment's real values override the neutral defaults above when the gitignored file exists.
+-include deploy/site.local.env
 CTX_LOCAL := $(AUTONOMICS_LOCAL_CONTEXT)
 CTX_PROD  := $(AUTONOMICS_PROD_CONTEXT)
 $(if $(CTX_LOCAL),,$(error AUTONOMICS_LOCAL_CONTEXT is empty or missing in deploy/site.env))
 $(if $(CTX_PROD),,$(error AUTONOMICS_PROD_CONTEXT is empty or missing in deploy/site.env))
+
+# Fail closed (docs/infra/DEPLOY.md, "Site settings"): deploy/site.env holds neutral example values, so every target
+# that reaches the production kube context refuses to run until the gitignored deploy/site.local.env exists.
+PROD_LOCAL := $(wildcard deploy/site.local.env)
+prod-guard  = $(if $(PROD_LOCAL),,$(error deploy/site.local.env is missing: production never runs with the example values of deploy/site.env. Run cp deploy/site.env deploy/site.local.env and set the six values (docs/infra/DEPLOY.md "Site settings") then run again))
 
 # Data targets: TARGET=local (default, Rancher Desktop Postgres on localhost:5440) or TARGET=prod (through the
 # port-forward on localhost:5441, see `make prod-pf-check`).
@@ -257,6 +264,7 @@ mock-clean: ## Local only: delete the rows the local mock sync wrote (source 'mo
 	@$(if $(DRY_RUN),:,curl -sfk -X POST $(or $(BASE_URL),https://localhost/autonomics)/api/reprocess -H 'Content-Type: application/json' -d '{}' >/dev/null && echo "Reprocessed the projections.")
 
 prod-pf-check: ## Check that the production Postgres port-forward is open on localhost:5441
+	@$(prod-guard)
 	@$(PF_CHECK)
 
 ##@ 🐳 Docker compose (docs/infra/DOCKER.md; an alternative to k3s, production stays k3s)
@@ -298,6 +306,7 @@ infra-check: ## Check the local cluster prerequisites: Traefik with its CRDs, ob
 	@echo "✅ $(CTX_LOCAL) shared infrastructure present."
 
 infra-check-prod: ## Check the production prerequisites (Traefik CRDs, registry, observability)
+	@$(prod-guard)
 	@kubectl --context=$(CTX_PROD) get --raw /readyz >/dev/null 2>&1 || { echo "❌ $(CTX_PROD) is not reachable."; exit 1; }
 	@kubectl --context=$(CTX_PROD) get crd ingressroutes.traefik.io >/dev/null 2>&1 || { echo "❌ Traefik CRDs missing on $(CTX_PROD) (ingressroutes.traefik.io): production needs Traefik with its CRDs and a websecure entry point."; exit 1; }
 	@kubectl --context=$(CTX_PROD) get namespace registry >/dev/null 2>&1 || { echo "❌ registry namespace missing on $(CTX_PROD): this check expects the in-cluster image registry $(AUTONOMICS_REGISTRY) in namespace registry (docs/infra/DEPLOY.md)."; exit 1; }
@@ -312,6 +321,7 @@ deploy-dev-cert: ## Export the .NET dev certificate into the local autonomics na
 	echo "✅ TLS secret 'tls' deployed to autonomics on $(CTX_LOCAL)."
 
 prod-tls-copy: ## Copy the production TLS secret named in deploy/site.env into autonomics as tls
+	@$(prod-guard)
 	$(if $(AUTONOMICS_PROD_TLS_NAMESPACE),,$(error AUTONOMICS_PROD_TLS_NAMESPACE is empty or missing in deploy/site.env))
 	$(if $(AUTONOMICS_PROD_TLS_SECRET),,$(error AUTONOMICS_PROD_TLS_SECRET is empty or missing in deploy/site.env))
 	@kubectl --context=$(CTX_PROD) create namespace autonomics --dry-run=client -o yaml | kubectl --context=$(CTX_PROD) apply -f - >/dev/null
@@ -325,6 +335,7 @@ initialize-storage: ## Deploy the local Postgres (namespace autonomics-storage; 
 	@$(LOCK) local-cluster run $@ skaffold run --profile storage --kube-context=$(CTX_LOCAL)
 
 initialize-storage-prod: ## Deploy the production volume, Postgres and the nightly backup CronJob
+	@$(prod-guard)
 	@bash deploy/scripts/db-secret.sh check $(CTX_PROD)
 	@$(LOCK) prod run $@ bash -c 'skaffold run --profile prod,storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
 
@@ -338,6 +349,7 @@ migrate: ## Run the dbmate migration Jobs on Rancher Desktop
 	@bash deploy/scripts/migrate.sh $(CTX_LOCAL)
 
 migrate-prod: ## Run the dbmate migration Jobs in production
+	@$(prod-guard)
 	@bash deploy/scripts/migrate.sh $(CTX_PROD)
 
 deploy: ## Build, test, migrate, deploy and verify (e2e) on Rancher Desktop
@@ -345,6 +357,7 @@ deploy: ## Build, test, migrate, deploy and verify (e2e) on Rancher Desktop
 
 deploy-prod: ## The same pipeline in production; refuses unless make check-batch passed at HEAD
 ##  WHY='reason'  (deploy without the marker; the reason is printed)
+	@$(prod-guard)
 	@$(PYTHON) tools/check.py deploy-gate $(if $(WHY),--why '$(WHY)')
 	@bash deploy/scripts/deploy.sh $(CTX_PROD) prod
 
@@ -352,6 +365,7 @@ e2e: ## Run the in-cluster end-to-end tests against the local deployment
 	@bash deploy/scripts/e2e.sh $(CTX_LOCAL)
 
 e2e-prod: ## Run the in-cluster end-to-end tests against production
+	@$(prod-guard)
 	@bash deploy/scripts/e2e.sh $(CTX_PROD) prod
 
 sync-run: ## Trigger the day sync CronJob once on Rancher Desktop and show its log
@@ -361,6 +375,7 @@ sync-run: ## Trigger the day sync CronJob once on Rancher Desktop and show its l
 	@kubectl --context=$(CTX_LOCAL) -n autonomics logs job/sync-run-manual
 
 sync-run-prod: ## Trigger the day sync CronJob once in production and show its log
+	@$(prod-guard)
 	@kubectl --context=$(CTX_PROD) -n autonomics delete job sync-run-manual --ignore-not-found >/dev/null
 	@kubectl --context=$(CTX_PROD) -n autonomics create job sync-run-manual --from=cronjob/garmin-sync-day
 	@kubectl --context=$(CTX_PROD) -n autonomics wait --for=condition=complete --timeout=120s job/sync-run-manual
@@ -372,6 +387,7 @@ garmin-backfill: ## Walk 30-day chunks of older Garmin history down to FROM: FRO
 	@curl -sSk --fail-with-body --write-out '\n' -X POST "$(or $(BASE_URL),https://localhost/autonomics)/api/sync/garmin/backfill" -H 'Content-Type: application/json' -d '{"from":"$(FROM)"}'
 
 db-backup: ## Run the production backup CronJob now and print its log
+	@$(prod-guard)
 	@$(LOCK) prod run $@ bash -c '\
 		bash deploy/scripts/backup-guard.sh $(CTX_PROD) && \
 		kubectl --context=$(CTX_PROD) -n autonomics-storage delete job postgres-backup-manual --ignore-not-found && \
@@ -384,10 +400,12 @@ TARGET_DB ?= autonomics-restore-check
 db-restore: ## List production dumps, or restore DUMP (in production) or FROM (a local copy) into TARGET_DB (scratch by default)
 ##  DUMP=autonomics-20261209-030000.dump  or  FROM=<dir>/<STAMP>/<file>.dump (needs its SHA256SUMS)
 ##  TARGET_DB=autonomics-restore-check  ALLOW_LIVE_RESTORE=1 (live databases)
+	@$(prod-guard)
 	@DUMP='$(DUMP)' FROM='$(FROM)' TARGET_DB='$(TARGET_DB)' ALLOW_LIVE_RESTORE='$(or $(ALLOW_LIVE_RESTORE),0)' RESTORE_OVERRIDES='$(RESTORE_OVERRIDES)' bash deploy/scripts/db-restore.sh $(CTX_PROD)
 
 backup-pull: ## Copy the newest production dump pair to this Mac, verified (manual only)
 ##  BACKUP_PULL_DIR=$HOME/Backups/autonomics  BACKUP_PULL_KEEP=7
+	@$(prod-guard)
 	@bash deploy/scripts/backup-pull.sh $(CTX_PROD)
 
 ##@ 🔐 Secrets (docs/infra/SECRETS.md; nothing secret or personal is ever committed)
@@ -395,36 +413,42 @@ postgres-secret-upload: ## Create the local postgres-credentials secret with a g
 	@bash deploy/scripts/db-secret.sh upload generate $(CTX_LOCAL)
 
 postgres-secret-upload-prod: ## Store the production Postgres password in postgres-credentials (prompts; the server must accept it; skips if it exists)
+	@$(prod-guard)
 	@bash deploy/scripts/db-secret.sh upload prompt $(CTX_PROD)
 
 postgres-secret-update: ## Replace the local Postgres password in postgres-credentials (prompts; ALTER ROLE first, see SECRETS.md) and restart the app
 	@bash deploy/scripts/db-secret.sh update $(CTX_LOCAL)
 
 postgres-secret-update-prod: ## Replace the production Postgres password in postgres-credentials (prompts; ALTER ROLE first, see SECRETS.md) and restart the app
+	@$(prod-guard)
 	@bash deploy/scripts/db-secret.sh update $(CTX_PROD)
 
 api-token-secret-upload: ## Create the local API token secret with a random value (skips if it exists)
 	@$(call upload_token,$(CTX_LOCAL),skip)
 
 api-token-secret-upload-prod: ## Create the production API token secret with a random value (skips if it exists)
+	@$(prod-guard)
 	@$(call upload_token,$(CTX_PROD),skip)
 
 api-token-secret-update: ## Replace the local API token with a new random value
 	@$(call upload_token,$(CTX_LOCAL),replace)
 
 api-token-secret-update-prod: ## Replace the production API token with a new random value
+	@$(prod-guard)
 	@$(call upload_token,$(CTX_PROD),replace)
 
 garmin-secret-upload: ## Store the Garmin account e-mail in the local garmin-identity secret (prompts; skips if it exists)
 	@$(call upload_garmin,$(CTX_LOCAL),skip)
 
 garmin-secret-upload-prod: ## Store the Garmin account e-mail in the production garmin-identity secret (prompts)
+	@$(prod-guard)
 	@$(call upload_garmin,$(CTX_PROD),skip)
 
 garmin-secret-update: ## Replace the Garmin account e-mail locally (prompts)
 	@$(call upload_garmin,$(CTX_LOCAL),replace)
 
 garmin-secret-update-prod: ## Replace the Garmin account e-mail in production (prompts)
+	@$(prod-guard)
 	@$(call upload_garmin,$(CTX_PROD),replace)
 
 # The Garmin login probe: a bind source must lie under $HOME on Rancher Desktop (a /tmp source mounts as an empty directory).

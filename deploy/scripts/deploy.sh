@@ -20,12 +20,19 @@ fi
 [[ ${1:-} == "${LOCAL_CONTEXT}" && -z ${AUT_LOCK_local_cluster:-} ]] && exec bash "$(dirname "$0")/../../tools/resource-lock.sh" local-cluster run "${0##*/}" bash "$0" "$@"
 
 KUBE_CONTEXT="${1:?usage: deploy.sh <kube-context> [prod]}"
+# Fail closed (docs/infra/DEPLOY.md, "Site settings"): production never runs with the example values of site.env.
+if [[ ${1:-} == "${PROD_CONTEXT}" && ! -f "$(dirname "$0")/../site.local.env" ]]; then
+	echo "refusing: production needs deploy/site.local.env (this site's real values); deploy/site.env holds the neutral example values. Create it: cp deploy/site.env deploy/site.local.env and set the six values (docs/infra/DEPLOY.md), then run again." >&2
+	exit 2
+fi
 PROFILE_PREFIX=""
 # The local e2e gate (AUTONOMICS_E2E_LOCAL) is set by the `local` profile, only for the configured local context.
+# Production builds with the prod-local overlay: its site ConfigMap merges site.env with the gitignored
+# site.local.env (the guard above proved the file exists), so the manifests carry this deployment's real values.
 VERIFY_PROFILE="verify"
 if [ "${KUBE_CONTEXT}" = "${PROD_CONTEXT}" ]; then
-	PROFILE_PREFIX="prod,"
-	VERIFY_PROFILE="prod,verify"
+	PROFILE_PREFIX="prod,prod-local,"
+	VERIFY_PROFILE="prod,prod-local,verify"
 elif [ "${KUBE_CONTEXT}" = "${LOCAL_CONTEXT}" ]; then
 	VERIFY_PROFILE="verify,local"
 fi

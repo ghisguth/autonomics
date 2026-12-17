@@ -1104,8 +1104,16 @@ class BackupPullScriptTests(unittest.TestCase):
 
 
 KUSTOMIZATION = os.path.join(ROOT, "deploy", "kustomize", "prod", "kustomization.yaml")
+PROD_LOCAL_KUSTOMIZATION = os.path.join(ROOT, "deploy", "kustomize", "prod-local", "kustomization.yaml")
 SITE_ENV = os.path.join(ROOT, "deploy", "site.env")
 SITE_EXAMPLE = os.path.join(ROOT, "deploy", "site.example.env")
+SITE_FILES = ("site.env", "site.local.env")
+
+# The six neutral RFC 2606 defaults deploy/site.env carries (the old deploy/site.example.env values).
+NEUTRAL_SITE = {"AUTONOMICS_REGISTRY": "registry.example", "AUTONOMICS_PROD_CONTEXT": "production",
+                "AUTONOMICS_LOCAL_CONTEXT": "rancher-desktop",
+                "AUTONOMICS_PROD_HOST_RULE": "(Host(`autonomics.example`))",
+                "AUTONOMICS_PROD_TLS_NAMESPACE": "default", "AUTONOMICS_PROD_TLS_SECRET": "tls"}
 
 
 def read_site(path):
@@ -1120,56 +1128,75 @@ def read_site(path):
 
 
 class SiteSettingsTests(unittest.TestCase):
-    """deploy/site.env is the one place that names the registry, the production hosts, the kube contexts and the
-    production TLS source."""
+    """deploy/site.env holds the neutral RFC 2606 defaults; this deployment's real values live in the gitignored
+    deploy/site.local.env (docs/infra/DEPLOY.md, "Site settings")."""
 
     KEYS = {"AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_LOCAL_CONTEXT", "AUTONOMICS_PROD_HOST_RULE",
             "AUTONOMICS_PROD_TLS_NAMESPACE", "AUTONOMICS_PROD_TLS_SECRET"}
 
-    def test_site_and_example_have_the_same_keys_and_the_example_is_neutral(self):
-        site, example = read_site(SITE_ENV), read_site(SITE_EXAMPLE)
+    def test_site_env_holds_the_six_neutral_values(self):
+        site = read_site(SITE_ENV)
         self.assertEqual(self.KEYS, set(site))
-        self.assertEqual(self.KEYS, set(example))
-        for values in (site, example):
-            for key, value in values.items():
-                self.assertTrue(value, key)
-                self.assertNotRegex(value, r"[\"'$ ]" if key != "AUTONOMICS_PROD_HOST_RULE" else r"[\"'$]", key)
-        for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_HOST_RULE"):
-            self.assertRegex(example[key], r"\.example\b", key)
-        self.assertEqual("production", example["AUTONOMICS_PROD_CONTEXT"])
-        self.assertEqual("rancher-desktop", example["AUTONOMICS_LOCAL_CONTEXT"])
-        self.assertNotEqual(site["AUTONOMICS_REGISTRY"], example["AUTONOMICS_REGISTRY"])
-        self.assertNotEqual(site["AUTONOMICS_PROD_TLS_NAMESPACE"], example["AUTONOMICS_PROD_TLS_NAMESPACE"])
-        for key in ("AUTONOMICS_REGISTRY", "AUTONOMICS_PROD_CONTEXT", "AUTONOMICS_PROD_HOST_RULE"):
-            self.assertNotEqual(site[key], example[key], key)
+        self.assertEqual(NEUTRAL_SITE, site)
+        for key, value in site.items():
+            self.assertNotRegex(value, r"[\"'$ ]" if key != "AUTONOMICS_PROD_HOST_RULE" else r"[\"'$]", key)
+
+    def test_the_example_file_is_retired_and_the_override_is_ignored(self):
+        self.assertFalse(os.path.exists(SITE_EXAMPLE),
+                         "deploy/site.example.env is retired: deploy/site.env is the one tracked site file")
+        with open(os.path.join(ROOT, ".gitignore"), encoding="utf-8") as handle:
+            self.assertIn("deploy/site.local.env", handle.read())
+
+    def test_site_env_header_names_the_copy_command(self):
+        with open(SITE_ENV, encoding="utf-8") as handle:
+            self.assertIn("cp deploy/site.env deploy/site.local.env", handle.read())
 
 
 def tracked_deploy_files():
-    """Every file under deploy/ plus skaffold.yaml and the Makefile, except the two site files."""
+    """Every file under deploy/ plus skaffold.yaml and the Makefile, except the site files: site.local.env is the
+    developer's untracked override and must never fail a scan of the tracked tree."""
     found = [os.path.join(ROOT, "skaffold.yaml"), os.path.join(ROOT, "Makefile")]
     for folder, _, names in os.walk(os.path.join(ROOT, "deploy")):
-        found.extend(os.path.join(folder, n) for n in names if n not in ("site.env", "site.example.env"))
+        found.extend(os.path.join(folder, n) for n in names if n not in SITE_FILES)
     return sorted(found)
 
 
 class SiteNamesTests(unittest.TestCase):
-    """Nothing but the site files names this site: the registry, the production context and hosts, the local context."""
+    """The tracked tree holds no site file: the neutral defaults live in site.env, the real values in the gitignored
+    site.local.env."""
 
-    def test_no_deploy_file_names_a_site_value(self):
-        site = read_site(SITE_ENV)
-        hosts = re.findall(r"Host\(`([^`]+)`\)", site["AUTONOMICS_PROD_HOST_RULE"])
-        self.assertTrue(hosts)
-        banned = [site["AUTONOMICS_REGISTRY"], site["AUTONOMICS_PROD_CONTEXT"],
-                  site["AUTONOMICS_PROD_TLS_NAMESPACE"], *hosts]
-        local = site["AUTONOMICS_LOCAL_CONTEXT"]
-        for path in tracked_deploy_files():
-            with open(path, encoding="utf-8") as handle:
-                text = handle.read()
-            name = os.path.relpath(path, ROOT)
-            for value in banned:
-                self.assertNotIn(value, text, f"{name} names the site value {value}")
-            if os.path.basename(path) != "deployment-local.yaml":
-                self.assertNotIn(local, text, f"{name} names the local context")
+    def test_no_deploy_file_is_a_site_file(self):  # passes-at-base: site.env was already excluded from the walk
+        names = [os.path.basename(path) for path in tracked_deploy_files()]
+        self.assertEqual([], [name for name in names if name in SITE_FILES])
+
+    def test_prod_local_kustomization_merges_both_site_files(self):
+        """prod-local is built from the same base as prod with both env files: kustomize rejects one key from two envs
+        files, so the overlay merges the override into the site ConfigMap key by key (a key the override lacks fails
+        the build) and the two real replacements then read the merged ConfigMap."""
+        self.assertTrue(os.path.exists(PROD_LOCAL_KUSTOMIZATION),
+                        "deploy/kustomize/prod-local/kustomization.yaml is missing")
+        with open(PROD_LOCAL_KUSTOMIZATION, encoding="utf-8") as handle:
+            overlay = yaml.safe_load(handle)
+        with open(KUSTOMIZATION, encoding="utf-8") as handle:
+            prod = yaml.safe_load(handle)
+        self.assertEqual(prod["resources"], overlay["resources"], "the same base as prod")
+        self.assertEqual(prod["sortOptions"], overlay["sortOptions"])
+        self.assertEqual({"site": ["../../site.env"], "site-local": ["../../site.local.env"]},
+                         {g["name"]: g["envs"] for g in overlay["configMapGenerator"]})
+        for generator in overlay["configMapGenerator"]:
+            self.assertTrue(generator["options"]["disableNameSuffixHash"])
+            self.assertEqual("true", generator["options"]["annotations"]["config.kubernetes.io/local-config"])
+        sources = [r["source"]["name"] for r in overlay["replacements"]]
+        self.assertEqual(["site-local"] * 6 + ["site"] * 2, sources, "the merge runs before the real replacements")
+        self.assertEqual({key: f"data.{key}" for key in NEUTRAL_SITE},
+                         {r["source"]["fieldPath"].split(".", 1)[1]: r["targets"][0]["fieldPaths"][0]
+                          for r in overlay["replacements"][:6]})
+        self.assertEqual(prod["replacements"], overlay["replacements"][6:])
+        with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+        profile = next(p for p in config["profiles"] if p["name"] == "prod-local")
+        patch = next(p for p in profile["patches"] if p["path"] == "/manifests/kustomize/paths")
+        self.assertEqual(["kustomize/prod-local"], patch["value"])
 
     def test_prod_kustomization_mirrors_the_local_list_and_reads_the_site(self):
         with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
@@ -1203,6 +1230,49 @@ class SiteNamesTests(unittest.TestCase):
                 self.assertIn(placeholder, handle.read(), name)
 
 
+class SiteScriptTests(unittest.TestCase):
+    """deploy/scripts/site.sh reads deploy/site.env and then deploy/site.local.env when it exists: the override wins
+    key by key and a key it lacks still reads from site.env."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        scripts = os.path.join(self.tmp.name, "deploy", "scripts")
+        os.makedirs(scripts)
+        shutil.copy(os.path.join(ROOT, "deploy", "scripts", "site.sh"), scripts)
+        self._write("deploy/site.env", "AUTONOMICS_REGISTRY=registry.example\n"
+                                       "AUTONOMICS_PROD_CONTEXT=production\n"
+                                       "AUTONOMICS_LOCAL_CONTEXT=rancher-desktop\n")
+
+    def _write(self, relative, text):
+        with open(os.path.join(self.tmp.name, relative), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def _value(self, key):
+        return subprocess.run(["bash", "-c", f". deploy/scripts/site.sh && site_value {key}"],
+                              cwd=self.tmp.name, capture_output=True, text=True, check=False)
+
+    def test_a_key_reads_from_site_env_without_the_override(self):  # passes-at-base: the single-file read stays
+        result = self._value("AUTONOMICS_PROD_CONTEXT")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("production\n", result.stdout)
+
+    def test_the_local_file_overrides_key_by_key(self):
+        self._write("deploy/site.local.env", "AUTONOMICS_PROD_CONTEXT=override.test\n")
+        result = self._value("AUTONOMICS_PROD_CONTEXT")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("override.test\n", result.stdout)
+        # A key the override lacks still reads from site.env.
+        result = self._value("AUTONOMICS_LOCAL_CONTEXT")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("rancher-desktop\n", result.stdout)
+
+    def test_a_key_missing_everywhere_still_fails(self):  # passes-at-base: the missing-key refusal stays
+        result = self._value("AUTONOMICS_MISSING")
+        self.assertEqual(2, result.returncode)
+        self.assertIn("AUTONOMICS_MISSING", result.stderr)
+
+
 class SiteProfileTests(unittest.TestCase):
     """The profiles are chosen by the scripts and the Makefile, never by the kube context."""
 
@@ -1220,9 +1290,17 @@ class SiteProfileTests(unittest.TestCase):
 
 
 class SiteMakefileTests(unittest.TestCase):
-    """The Makefile takes both kube contexts from deploy/site.env and runs nothing under `make -n`."""
+    """The Makefile takes both kube contexts from deploy/site.env (overridden by the gitignored deploy/site.local.env)
+    and runs nothing under `make -n`."""
 
     TARGETS = ("deploy", "deploy-prod", "migrate-prod", "initialize-storage-prod", "db-backup")
+
+    # Every target that reaches the production kube context, the *-prod names included (Amendment 1, 2026-12-17).
+    PRODUCTION_TARGETS = ("infra-check-prod", "prod-tls-copy", "initialize-storage-prod", "migrate-prod",
+                          "deploy-prod", "e2e-prod", "sync-run-prod", "db-backup", "db-restore", "backup-pull",
+                          "prod-pf-check", "postgres-secret-upload-prod", "postgres-secret-update-prod",
+                          "api-token-secret-upload-prod", "api-token-secret-update-prod",
+                          "garmin-secret-upload-prod", "garmin-secret-update-prod")
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1237,11 +1315,54 @@ class SiteMakefileTests(unittest.TestCase):
             if tls:
                 handle.write(f"AUTONOMICS_PROD_TLS_NAMESPACE={tls[0]}\nAUTONOMICS_PROD_TLS_SECRET={tls[1]}\n")
 
+    def _site_local(self):
+        with open(os.path.join(self.tmp.name, "deploy", "site.local.env"), "w", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT=test-prod\n"
+                         "AUTONOMICS_LOCAL_CONTEXT=test-local\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n"
+                         "AUTONOMICS_PROD_TLS_NAMESPACE=tls-source-test\nAUTONOMICS_PROD_TLS_SECRET=cert-test\n")
+
     def _make(self, *targets):
         return subprocess.run(["make", "-n", *targets], cwd=self.tmp.name, capture_output=True, text=True, check=False)
 
+    def test_makefile_includes_the_local_file_after_the_site_file(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("-include deploy/site.local.env\n", text)
+        self.assertLess(text.index("include deploy/site.env\n"), text.index("-include deploy/site.local.env\n"))
+
+    def test_the_local_file_overrides_the_makefile_variables(self):
+        self._site()
+        with open(os.path.join(self.tmp.name, "deploy", "site.local.env"), "w", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_PROD_CONTEXT=override-prod\n")
+        result = self._make("deploy-prod")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("deploy/scripts/deploy.sh override-prod prod\n", result.stdout)
+
+    def test_production_targets_refuse_without_the_local_file(self):
+        self._site()
+        for target in self.PRODUCTION_TARGETS:
+            with self.subTest(target=target):
+                result = self._make(target)
+                self.assertEqual(2, result.returncode, result.stdout)
+                self.assertIn("deploy/site.local.env", result.stderr)
+                self.assertEqual("", result.stdout)
+
+    def test_production_targets_run_with_the_local_file(self):
+        self._site()
+        self._site_local()
+        for target in self.PRODUCTION_TARGETS:
+            with self.subTest(target=target):
+                self.assertEqual(0, self._make(target).returncode)
+
+    def test_local_targets_do_not_need_the_local_file(self):  # passes-at-base: local targets never refused
+        self._site()
+        for target in ("deploy", "migrate", "e2e", "infra-check", "db-seed"):
+            with self.subTest(target=target):
+                self.assertEqual(0, self._make(target).returncode)
+
     def test_make_dry_run_takes_contexts_from_the_site(self):
         self._site()
+        self._site_local()
         result = self._make(*self.TARGETS)
         self.assertEqual(0, result.returncode, result.stderr)
         out = result.stdout
@@ -1264,6 +1385,7 @@ class SiteMakefileTests(unittest.TestCase):
 
     def test_prod_tls_copy_takes_its_source_from_the_site(self):
         self._site(tls=("tls-source-test", "cert-test"))
+        self._site_local()
         result = self._make("prod-tls-copy")
         self.assertEqual(0, result.returncode, result.stderr)
         out = result.stdout
@@ -1274,12 +1396,14 @@ class SiteMakefileTests(unittest.TestCase):
 
     def test_prod_tls_copy_stops_without_its_site_keys(self):
         self._site()
+        with open(os.path.join(self.tmp.name, "deploy", "site.local.env"), "w", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT=test-prod\n"
+                         "AUTONOMICS_LOCAL_CONTEXT=test-local\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
         result = self._make("prod-tls-copy")
         self.assertEqual(2, result.returncode, result.stdout)
         self.assertIn("AUTONOMICS_PROD_TLS_NAMESPACE", result.stderr)
         self.assertEqual("", result.stdout)
-        self._site()
-        with open(os.path.join(self.tmp.name, "deploy", "site.env"), "a", encoding="utf-8") as handle:
+        with open(os.path.join(self.tmp.name, "deploy", "site.local.env"), "a", encoding="utf-8") as handle:
             handle.write("AUTONOMICS_PROD_TLS_NAMESPACE=tls-source-test\n")
         result = self._make("prod-tls-copy")
         self.assertEqual(2, result.returncode, result.stdout)
@@ -1298,6 +1422,9 @@ class InfraCheckTests(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "deploy", "site.env"), "w", encoding="utf-8") as handle:
             handle.write("AUTONOMICS_REGISTRY=registry.test\nAUTONOMICS_PROD_CONTEXT=test-prod\n"
                          "AUTONOMICS_LOCAL_CONTEXT=test-local\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        # The production guard needs the gitignored override to exist (docs/infra/DEPLOY.md, "Site settings").
+        shutil.copy(os.path.join(self.tmp.name, "deploy", "site.env"),
+                    os.path.join(self.tmp.name, "deploy", "site.local.env"))
         # A fake kubectl stands in for the cluster: only the real binary is never reached. FAIL_ON makes one call
         # fail; an empty FAIL_ON must match nothing (an empty pattern would).
         self.bin = os.path.join(self.tmp.name, "bin")
@@ -1369,6 +1496,9 @@ class ProdModeFromContextTests(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
             handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
                          f"AUTONOMICS_LOCAL_CONTEXT={self.LOCAL}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        # The production guard: deploy.sh refuses the production context without the gitignored override file.
+        shutil.copy(os.path.join(self.tmp.name, "tree", "deploy", "site.env"),
+                    os.path.join(self.tmp.name, "tree", "deploy", "site.local.env"))
         self.scripts = scripts
         # Every external command only logs; skaffold fails on the first call that names the verify profile, so a run
         # builds the app image and stops at the end-to-end image.
@@ -1433,11 +1563,25 @@ class ProdModeFromContextTests(unittest.TestCase):
         return [m.group(1) for call in calls for m in [re.search(r" -p (\S*verify\S*)", call)] if m]
 
     def test_only_the_configured_local_context_sets_the_local_e2e_gate(self):
+        # Only deploy.sh renders the production kustomization, so only it selects the prod-local overlay.
+        prod_verify = {"deploy.sh": ["prod,prod-local,verify"], "e2e.sh": ["prod,verify"]}
         for script in ("deploy.sh", "e2e.sh"):
             with self.subTest(script=script):
                 self.assertEqual(["verify,local"], self._verify_profiles(script, self.LOCAL))
-                self.assertEqual(["prod,verify"], self._verify_profiles(script, self.PROD))
+                self.assertEqual(prod_verify[script], self._verify_profiles(script, self.PROD))
                 self.assertEqual(["verify"], self._verify_profiles(script, "other-context"))
+
+    def test_production_refuses_without_the_local_override(self):
+        os.remove(os.path.join(self.tmp.name, "tree", "deploy", "site.local.env"))
+        result, calls = self._run("deploy.sh", self.PROD)
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertIn("deploy/site.local.env", result.stderr)
+        self.assertEqual([], calls)
+
+    def test_production_selects_the_prod_local_profile_with_the_override(self):
+        result, calls = self._run("deploy.sh", self.PROD)
+        self.assertEqual(7, result.returncode, result.stderr)
+        self.assertTrue(any("-p prod,prod-local,autonomics" in call for call in calls), calls)
 
     def test_the_guard_follows_the_configured_prod_context(self):
         # The literal names of the real site must mean nothing here: only the fake site file decides.
@@ -1519,6 +1663,7 @@ class ProdModeFromContextTests(unittest.TestCase):
                                     next(i for i, call in enumerate(calls) if first in call), calls)
 
     def test_an_empty_registry_stops_every_script_before_any_call(self):
+        os.remove(os.path.join(self.tmp.name, "tree", "deploy", "site.local.env"))
         site = os.path.join(self.tmp.name, "tree", "deploy", "site.env")
         with open(site, encoding="utf-8") as handle:
             text = handle.read().replace(f"AUTONOMICS_REGISTRY={self.REGISTRY}", "AUTONOMICS_REGISTRY=")
@@ -1561,6 +1706,18 @@ def secret_env(container, name):
 class DatabaseSecretTests(unittest.TestCase):
     """No tracked file holds a database password: every consumer reads postgres-credentials."""
 
+    def _plan(self, *args):
+        """`make -n` in a throwaway tree: the real Makefile and site files plus the gitignored override the
+        production targets refuse to run without (docs/infra/DEPLOY.md, "Site settings")."""
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "deploy"))
+            shutil.copy(os.path.join(ROOT, "Makefile"), tmp)
+            shutil.copy(SITE_ENV, os.path.join(tmp, "deploy", "site.env"))
+            shutil.copy(SITE_ENV, os.path.join(tmp, "deploy", "site.local.env"))
+            result = subprocess.run(["make", "-n", *args], cwd=tmp, capture_output=True, text=True, check=False)
+            self.assertEqual(0, result.returncode, result.stderr)
+            return result.stdout
+
     def _document(self, relative, kind):
         with open(os.path.join(MANIFESTS, relative), encoding="utf-8") as handle:
             return next(doc for doc in yaml.safe_load_all(handle) if doc and doc.get("kind") == kind)
@@ -1573,15 +1730,13 @@ class DatabaseSecretTests(unittest.TestCase):
         for target, context, flag in (("initialize-storage", site["AUTONOMICS_LOCAL_CONTEXT"], " --no-server"),
                                       ("initialize-storage-prod", site["AUTONOMICS_PROD_CONTEXT"], "")):
             with self.subTest(target):
-                plan = subprocess.run(["make", "-n", target], cwd=ROOT, capture_output=True, text=True,
-                                      check=False).stdout
+                plan = self._plan(target)
                 check = f"db-secret.sh check {context}{flag}\n"
                 self.assertIn(check, plan + "\n")
                 self.assertLess(plan.index("db-secret.sh check"), plan.index("skaffold run"))
         for target, upload in (("initialize-rancher", "upload generate"), ("initialize-prod", "upload prompt")):
             with self.subTest(target):
-                plan = subprocess.run(["make", "-n", target], cwd=ROOT, capture_output=True, text=True,
-                                      check=False).stdout
+                plan = self._plan(target)
                 self.assertLess(plan.index(f"db-secret.sh {upload}"), plan.index("db-secret.sh check"))
 
     def test_the_literal_scan_can_fail(self):  # passes-at-base: self-test of the scan helper in this file

@@ -6,6 +6,8 @@ the host: migrations run as Jobs in the cluster. The local cluster needs Traefik
 Rancher Desktop ships it; `make infra-check` (part of `make initialize-rancher`) checks it. An `observability`
 namespace is optional: without it the app's OTLP export to `aspire-dashboard.observability:18889` fails quietly.
 No cluster? `docs/infra/DOCKER.md` runs the app on plain docker compose (`make compose-up`).
+The site settings — the neutral `deploy/site.env` and the gitignored `deploy/site.local.env` every production
+target requires — are explained in [DEPLOY.md](DEPLOY.md), "Site settings".
 
 ```bash
 make bootstrap     # .venv (ruff, PyYAML), npm ci in src/Autonomics/ClientApp, dotnet restore

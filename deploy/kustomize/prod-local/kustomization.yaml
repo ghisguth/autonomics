@@ -1,0 +1,123 @@
+# The production manifests with this deployment's real site values: the same eight files, in the same order, and the
+# same two replacements as kustomize/prod (docs/infra/DEPLOY.md, "Site settings"), but the site ConfigMap merges
+# deploy/site.env with the gitignored deploy/site.local.env. kustomize rejects the same key from two envs files, so
+# the merge is explicit: six replacements copy the override's keys over the neutral ones (a key the override lacks
+# fails the build), and only then do the two real replacements fill the IngressRoute `match` and the app's `CLUSTER`
+# from the merged ConfigMap. deploy/skaffold-autonomics.yaml's prod-local profile selects this directory, and
+# deploy/scripts/deploy.sh passes it after prod for production, which refuses to run without the override file.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+sortOptions:
+  order: fifo
+resources:
+  - ../../manifests/autonomics/namespace.yaml
+  - ../../manifests/autonomics/config-map.yaml
+  - ../../manifests/autonomics/deployment-prod.yaml
+  - ../../manifests/autonomics/service.yaml
+  - ../../manifests/autonomics/ingressroute-prod.yaml
+  - ../../manifests/autonomics/garmin-sync-morning-cronjob.yaml
+  - ../../manifests/autonomics/garmin-sync-day-cronjob.yaml
+  - ../../manifests/autonomics/limit-range.yaml
+# The two site files as ConfigMaps that are only a source for the replacements: local-config keeps them out of the
+# output, exactly as kustomize/prod does.
+configMapGenerator:
+  - name: site
+    envs:
+      - ../../site.env
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        config.kubernetes.io/local-config: "true"
+  - name: site-local
+    envs:
+      - ../../site.local.env
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        config.kubernetes.io/local-config: "true"
+# The merge first: the override's six keys land in the `site` ConfigMap, key by key.
+replacements:
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_REGISTRY
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_REGISTRY
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_PROD_CONTEXT
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_PROD_CONTEXT
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_LOCAL_CONTEXT
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_LOCAL_CONTEXT
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_PROD_HOST_RULE
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_PROD_HOST_RULE
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_PROD_TLS_NAMESPACE
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_PROD_TLS_NAMESPACE
+  - source:
+      kind: ConfigMap
+      name: site-local
+      fieldPath: data.AUTONOMICS_PROD_TLS_SECRET
+    targets:
+      - select:
+          kind: ConfigMap
+          name: site
+        fieldPaths:
+          - data.AUTONOMICS_PROD_TLS_SECRET
+# Then the two real replacements, identical to kustomize/prod's, reading the merged ConfigMap.
+  - source:
+      kind: ConfigMap
+      name: site
+      fieldPath: data.AUTONOMICS_PROD_HOST_RULE
+    targets:
+      - select:
+          kind: IngressRoute
+          name: autonomics-ingressroute-prod
+        fieldPaths:
+          - spec.routes.0.match
+        options:
+          delimiter: " && "
+          index: 0
+  - source:
+      kind: ConfigMap
+      name: site
+      fieldPath: data.AUTONOMICS_PROD_CONTEXT
+    targets:
+      - select:
+          kind: Deployment
+          name: autonomics
+        fieldPaths:
+          - spec.template.spec.containers.[name=autonomics].env.[name=CLUSTER].value

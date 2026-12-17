@@ -120,9 +120,9 @@ public sealed partial class SyncScheduleTests
 		}
 	}
 
-	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof
+	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof. Extended by M5.30 for the prod-local profile, which only repoints the kustomize paths at kustomize/prod-local.
 	[Fact]
-	public void SkaffoldProdProfileShouldHoldOnlyTheKustomizeSwapPatches()
+	public void SkaffoldProdProfilesShouldHoldOnlyTheKustomizeSwapPatches()
 	{
 		// Arrange
 		var text = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy/skaffold-autonomics.yaml"));
@@ -136,12 +136,12 @@ public sealed partial class SyncScheduleTests
 		var values = Regex.Matches(profiles, @"^\s*value:(.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim()).ToList();
 
 		// Assert
-		var because = "deploy/skaffold-autonomics.yaml prod profile may only swap rawYaml for kustomize/prod; " + Together;
-		ops.ShouldBe(["replace", "add"], because);
-		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize"], because);
+		var because = "deploy/skaffold-autonomics.yaml prod profiles may only swap rawYaml for kustomize/prod and repoint its paths for kustomize/prod-local; " + Together;
+		ops.ShouldBe(["replace", "add", "replace"], because);
+		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize", "/manifests/kustomize/paths"], because);
 		kustomizeDirs.ShouldBe(["kustomize/prod"], because);
-		values.ShouldBe(["[]", string.Empty], because);
-		Regex.Count(profiles, @"^\s*- name:\s*\S+\s*$", RegexOptions.Multiline).ShouldBe(1, because);
+		values.ShouldBe(["[]", string.Empty, "[\"kustomize/prod-local\"]"], because);
+		Regex.Count(profiles, @"^\s*- name:\s*\S+\s*$", RegexOptions.Multiline).ShouldBe(2, because);
 	}
 
 	[Theory]

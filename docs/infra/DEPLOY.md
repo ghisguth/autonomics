@@ -6,8 +6,19 @@ declarative under `deploy/` (see the `k8s-declarative` skill) and runs through m
 (`local-cluster` or `prod`).
 
 ## Site settings
-`deploy/site.env` is the one committed file that names this deployment. It holds six `KEY=VALUE` lines (no quotes, no
-`$`, no spaces around `=`; never `source` it, the host rule has backticks):
+`deploy/site.env` is the one committed site file: six `KEY=VALUE` lines (no quotes, no
+`$`, no spaces around `=`; never `source` it, the host rule has backticks) with neutral RFC 2606 defaults. This
+deployment's own values — the registry, the production kube context and hosts, the TLS source — live in
+`deploy/site.local.env`, which is gitignored and never committed:
+
+```bash
+cp deploy/site.env deploy/site.local.env    # then set the six values for your site
+```
+
+Fail closed: production never runs with the example values. Every target that reaches the production kube context
+(the `*-prod` targets, `make db-backup`, `make db-restore`, `make backup-pull`, `make prod-pf-check` and
+`deploy/scripts/deploy.sh` for the production context) refuses while `deploy/site.local.env` is missing, naming the
+file. The override must set all six keys.
 
 | Key | Meaning |
 | :-- | :-- |
@@ -18,10 +29,15 @@ declarative under `deploy/` (see the `k8s-declarative` skill) and runs through m
 | `AUTONOMICS_PROD_TLS_NAMESPACE` | the namespace holding the production TLS secret for the hosts |
 | `AUTONOMICS_PROD_TLS_SECRET` | its name; `make prod-tls-copy` copies it into `autonomics` as `tls` |
 
-Readers: the Makefile (`include`), `deploy/scripts/site.sh` (`site_value KEY`, which fails on a missing or empty key
-before any call) and `deploy/kustomize/prod/kustomization.yaml` (a ConfigMap generator and two replacements fill the
-IngressRoute `match` and the app's `CLUSTER` variable; the prod profile of `skaffold-autonomics.yaml` builds its
-manifests from there). The two base files carry the visible placeholders `site.invalid` and `set-from-deploy-site-env`.
+Readers: the Makefile (`include deploy/site.env` then `-include deploy/site.local.env`, the override winning),
+`deploy/scripts/site.sh` (`site_value KEY`: reads `site.env` then `site.local.env`, and fails on a missing or empty
+key before any call) and kustomize: `kustomize/prod` builds from `site.env` alone (a fresh clone and CI never have
+the override), while `kustomize/prod-local` merges both files and the `prod-local` profile of
+`skaffold-autonomics.yaml` selects it — `deploy.sh` passes `-p prod,prod-local,...` for production. A ConfigMap
+generator feeds the two replacements that fill the IngressRoute `match` and the app's `CLUSTER` variable; the two
+base manifests carry the visible placeholders `site.invalid` and `set-from-deploy-site-env`. kustomize rejects the
+same key from two env files, so `prod-local` merges the override key by key with replacements: a key the override
+lacks fails the build.
 
 To use a value in a command you run by hand, read it from the repo root with `site_value`, never with `source`:
 
@@ -31,8 +47,7 @@ AUTONOMICS_PROD_CONTEXT=$(bash -c '. deploy/scripts/site.sh && site_value AUTONO
 
 The relative path `deploy/scripts/site.sh` only resolves from the repo root.
 
-To deploy somewhere else, run `cp deploy/site.example.env deploy/site.env` and set the six values. The example holds
-neutral RFC 2606 names. Profiles are never chosen by kube context: the scripts and the Makefile pass `-p prod,<name>`
+Profiles are never chosen by kube context: the scripts and the Makefile pass `-p prod,<name>`
 for production and `-p verify,local` for the local end-to-end gate.
 
 **Render proof.** A change to any of this must render the same manifests as before. Render every config in both modes
