@@ -7606,7 +7606,8 @@ tasks:
     user''s word 2026-12-17: "Let''s poack them.")'
 - id: M4.56
   milestone: M4
-  title: 'Runs: grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'
+  title: 'Runs: grade a planned-Z2 run by its heart rate (flag ''planned Z2, Z4 over 5 min'') and a sturdier comparison
+    verdict when fewer than six sessions exist'
   tier: T2
   kind: feature
   status: ready
@@ -7618,7 +7619,9 @@ tasks:
     deltas. [2026-12-16 depends] added M4.63; removed - [2026-12-16 note] Runs after M4.63: cadence-lock samples inflate
     Z4 time on climbs, so the Z2 compliance flag must read zone seconds with them removed. [2026-12-16 note] User''s coach
     2026-12-16 defines a Z2 long run as average HR at or below 130, no Z4, Z3 only on short climbs. Use these as the defaults
-    of the settings (average-HR ceiling 130, Z4 limit), beside the 5-minute Z4 flag.'
+    of the settings (average-HR ceiling 130, Z4 limit), beside the 5-minute Z4 flag. [2026-12-17 retitle] was ''Runs:
+    grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'':
+    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.57 folded in'
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
