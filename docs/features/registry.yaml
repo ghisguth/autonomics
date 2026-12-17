@@ -7655,6 +7655,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T12:03-08:00
   brief: docs/features/briefs/M4.56.md
+  rejections: {tests: 1}
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
