@@ -5883,6 +5883,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T13:19-08:00
   brief: docs/features/briefs/M4.46.md
+  rejections: {tests: 1}
 - id: M6.47
   milestone: M6
   title: 'SPA links: muted text with a chevron for card links, neutral underlined inline links; no brand-blue link text'
