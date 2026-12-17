@@ -162,10 +162,11 @@ next: ## The next step, with the exact command and <- YOU ARE HERE
 	@$(PYTHON) tools/arg.py next $(ARGS)
 
 status: ## Milestones, the open batch and every task
-	@$(PYTHON) tools/arg.py status $(ARGS)
+##  OPEN=1  (status and status-short: leave out done and cancelled rows)
+	@$(PYTHON) tools/arg.py status $(if $(OPEN),--open) $(ARGS)
 
 status-short: ## Milestones, the open batch and the open milestone's tasks
-	@$(PYTHON) tools/arg.py status-short $(ARGS)
+	@$(PYTHON) tools/arg.py status-short $(if $(OPEN),--open) $(ARGS)
 
 todo: ## The orchestrator's TODO panel from the open batch: one OMP todo init call (ARGS=--plain: Claude Code lines)
 	@$(PYTHON) tools/arg.py todo $(ARGS)

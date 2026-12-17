@@ -2,7 +2,8 @@
 
 Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule broken, 2 usage error, 3 NEW ROUND)
   next                        the next step: a runbook with [x] per stage done, <- YOU ARE HERE and the exact command
-  status | status-short       milestones, the open batch and the tasks (short: the current milestone only)
+  status | status-short [--open]   milestones, the open batch and the tasks (short: the current milestone only;
+                              --open: done and cancelled rows are left out, summaries still count them)
   order                       open tasks in dependency order, the open batch's run order (batch.tasks) first, each
                               row's batch position (b1, b2, ...; - outside), fix groups start-task takes as one
   todo [--plain]              the orchestrator's TODO panel rebuilt from the open batch: one OMP `todo` init call as
@@ -12,6 +13,10 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   check                       lint the registry (make check runs it); prints one 'problem: ...' line per problem
   batch-facts B               the facts section of a batch review (tasks, falsifier rounds, NO-GOs, commits, days)
   add --milestone M --title T --tier T0|T1|T2 --kind K [--depends IDS] [--notes N] [--batch B] [--backlog]
+                              (a fix row joining the open batch: at most caps.openFixes not started; fold the rest)
+  fold ID --title T --fixes ID|none [--tier T] [--notes N] [--user-word Q]   one more item on a ready fix, docs,
+                              infra or process row (at most caps.bundleItems in all); its brief needs a `## Done when`
+                              line tagged [item <n>] before start-task and end-task accept it
   promote ID                  backlog -> ready
   retier ID TIER              raise a task's tier (never lower)
   reject ID --class work|tests   record a falsifier NO-GO; at the cap, stop
@@ -75,7 +80,7 @@ GROUP_KINDS = ("fix", "docs", "infra", "process")
 MILESTONE_STATUSES = ("done", "open", "planned")  # in this order along the list: one milestone runs at a time
 MET = ("done", "cancelled")  # a dependency in these states no longer holds anything back (LetUsCook's rule)
 VERDICTS = ("CONTINUE", "MILESTONE-DONE", "ASK")
-CAPS = ("lanes", "batchTasks", "groupMax", "workNoGo", "testsNoGo")
+CAPS = ("lanes", "batchTasks", "groupMax", "workNoGo", "testsNoGo", "openFixes", "bundleItems")
 BACKLOG_MILESTONE = "M4"
 NO_TASK = "none"  # add --fixes none: a defect in older code that no task owns
 BRIEFS = "docs/features/briefs"
@@ -91,7 +96,7 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
           "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "milestone-add",
-          "save-brief", "depends", "land", "cap", "relane")
+          "save-brief", "depends", "land", "cap", "relane", "fold")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -319,6 +324,12 @@ def lint_links(reg):
                 for t in reg["tasks"] for d in t.get("depends_on") or [] if d not in rows]
     problems += ["task %s fixes %s, which does not exist" % (t["id"], t["fixes"])
                  for t in reg["tasks"] if t.get("fixes") not in (None, NO_TASK) and t["fixes"] not in rows]
+    for task in reg["tasks"]:
+        items = task.get("items") or []
+        if [item.get("n") for item in items] != list(range(2, len(items) + 2)):
+            problems.append("task %s: items are numbered 2, 3, ... in order" % task["id"])
+        problems += ["task %s item %s fixes %s, which does not exist" % (task["id"], item.get("n"), item.get("fixes"))
+                     for item in items if item.get("fixes") not in (None, NO_TASK) and item["fixes"] not in rows]
     cycle = dependency_cycle(reg)
     if cycle:
         problems.append("dependency cycle: %s" % " -> ".join(cycle))
@@ -573,20 +584,26 @@ def scorecard_lines(repo, batch, tasks):
             scorecard_label("wall clock (h)") + clock_lines[0], *clock_lines[1:]]
 
 
-def batch_block(repo, reg, batch, short):
-    """[~] B001 with its tasks (all of them, in run order) and the scorecard."""
+def shown(tasks, open_only):
+    """The rows status prints: all of them, or (--open) all but done and cancelled ones. A row is left out whole, its
+    wrapped title lines with it; summaries and the scorecard still count every row."""
+    return [t for t in tasks if not open_only or t.get("status") not in MET]
+
+
+def batch_block(repo, reg, batch, short, open_only=False):
+    """[~] B001 with its tasks (all of them, in run order; --open: not done or cancelled) and the scorecard."""
     rows = {t["id"]: t for t in reg["tasks"]}
     tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
     lines = ["%s %s  milestone %s, opened %s" % (paint(Clr.BYEL, "[~]"), paint(Clr.BLD, batch["id"]),
                                                   batch.get("milestone"), batch.get("openedAt"))]
     if short:
         lines += ["      " + (status_summary(tasks) or paint(Clr.DIM, "no tasks")), ""]
-    for task in tasks:
+    for task in shown(tasks, open_only):
         lines += row_lines(repo, reg, task)
     return lines + ["", *scorecard_lines(repo, batch, tasks), ""]
 
 
-def milestone_blocks(repo, reg, short):
+def milestone_blocks(repo, reg, short, open_only=False):
     """A mark line per milestone (M4 is the POOL) with its rows; short: a summary, and rows for the open one only."""
     lines = []
     for m in reg["milestones"]:
@@ -597,11 +614,11 @@ def milestone_blocks(repo, reg, short):
         if short:
             lines += ["      " + (status_summary(tasks) or paint(Clr.DIM, "no tasks")), ""]
         if not short or m.get("status") == "open":
-            lines += [line for t in tasks for line in row_lines(repo, reg, t)]
+            lines += [line for t in shown(tasks, open_only) for line in row_lines(repo, reg, t)]
     return lines
 
 
-def pool_block(repo, reg, short):
+def pool_block(repo, reg, short, open_only=False):
     """M4 last: candidates no batch owns, rows cut to one line each (short: only the counts)."""
     milestone = milestone_of(reg, BACKLOG_MILESTONE)
     tasks = [t for t in reg["tasks"] if t.get("milestone") == BACKLOG_MILESTONE]
@@ -613,7 +630,7 @@ def pool_block(repo, reg, short):
     if short:
         return lines + ["      " + (status_summary(tasks) or paint(Clr.DIM, "empty"))]
     room = max(40, terminal_width() - ROW_INDENT)
-    for task in tasks:
+    for task in shown(tasks, open_only):
         title = " ".join(str(task.get("title")).split())
         cut = "%s…" % title[:room - 1] if len(title) > room else title
         lines.append("      %s %s %s" % (status_cell(task.get("status")), id_cell(repo, task), highlight(cut)))
@@ -631,8 +648,8 @@ def cmd_status(repo, args):
     reg = load(repo)
     batch = open_batch(reg)
     out = ["%s   %s" % (paint(Clr.BBLU, "Autonomics"), highlight(batch_line(reg))), ""]
-    out += batch_block(repo, reg, batch, args.short) if batch else []
-    out += milestone_blocks(repo, reg, args.short) + pool_block(repo, reg, args.short)
+    out += batch_block(repo, reg, batch, args.short, args.open) if batch else []
+    out += milestone_blocks(repo, reg, args.short, args.open) + pool_block(repo, reg, args.short, args.open)
     out += ["", paint(Clr.DIM, "order: make order")]
     sys.stdout.write("\n".join(out) + "\n")
     return 0
@@ -946,6 +963,10 @@ def cmd_show(repo, args):
     sys.stdout.write(yaml.safe_dump(task, sort_keys=False, allow_unicode=True, width=116))
     for label, path in (("brief", brief_path(args.id)), ("report", report_path(args.id))):
         sys.stdout.write("%s file: %s (%s)\n" % (label, path, "exists" if exists(repo, path) else "missing"))
+    missing = item_problems(repo, task)
+    for item in task.get("items") or []:
+        covered = not any(item_tag(item["n"]) in p for p in missing)
+        sys.stdout.write("%s %s in the brief's Done when\n" % (item_tag(item["n"]), "covered" if covered else "MISSING"))
     return 0
 
 
@@ -1318,6 +1339,7 @@ def cmd_add(repo, args):
         batch = open_batch(reg)
         if batch is None or (args.batch and batch["id"] != args.batch):
             raise RefusedError("batch %s is not the open batch" % args.batch)
+        refuse_open_fixes(reg, batch, [row])
         row["status"], row["batch"] = "ready", batch["id"]
         batch["tasks"] = list(batch.get("tasks") or []) + [task_id]
         paths.append(append_added(repo, batch, [row]))
@@ -1331,6 +1353,86 @@ def cmd_add(repo, args):
 def is_fix(task):
     """True for a row that is itself a fix: kind fix, or one that fixes a task."""
     return task.get("kind") == "fix" or task.get("fixes") not in (None, NO_TASK)
+
+
+def refuse_open_fixes(reg, batch, joining):
+    """Refuse fix rows joining the open batch past caps.openFixes fix rows not yet started (DECISIONS.md #66): one
+    row per review item made B013 92 rows; a further item is folded into a ready row of its area instead."""
+    order = batch.get("tasks") or []
+    waiting = [t["id"] for t in reg["tasks"] if t["id"] in order and is_fix(t) and t.get("status") == "ready"]
+    adding = [t["id"] for t in joining if is_fix(t) and t["id"] not in waiting]
+    if adding and len(waiting) + len(adding) > cap(reg, "openFixes"):
+        raise RefusedError("%s already holds %d fix rows not started (caps.openFixes %d): %s. Fold the item into "
+                           "the row of its area: tools/arg.py fold <ID> --title '<item>' --fixes <ID|none>"
+                           % (batch["id"], len(waiting), cap(reg, "openFixes"), ", ".join(waiting)))
+
+
+def item_tag(n):
+    """The tag a brief's `## Done when` line carries for folded item n."""
+    return "[item %d]" % n
+
+
+def done_when(text):
+    """The `## Done when` section of a brief ('' when it has none)."""
+    found = re.search(r"^## Done when[^\n]*\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    return found.group(1) if found else ""
+
+
+def item_problems(repo, task):
+    """`<ID>: ...` for each folded item the brief's `## Done when` has no line tagged [item n] for (DECISIONS.md #66):
+    a brief written before the fold must be amended before start-task and end-task accept it."""
+    section = done_when(check.read_text(os.path.join(repo, brief_path(task["id"]))))
+    return ["%s: the brief's ## Done when has no line tagged %s (folded %s: %s); add it, then tools/arg.py "
+            "save-brief %s" % (task["id"], item_tag(item["n"]), str(item.get("at"))[:10], item.get("title"),
+                               task["id"])
+            for item in task.get("items") or [] if item_tag(item["n"]) not in section]
+
+
+def cmd_fold(repo, args):
+    """arg.py fold ID: one more item on a ready fix, docs, infra or process row (DECISIONS.md #66)."""
+    title = " ".join(args.title.split())
+    if not title:
+        raise RefusedError("the title is empty")
+    reg = load(repo)
+    task = task_of(reg, args.id)
+    problems = []
+    if task.get("status") != "ready":
+        problems.append("%s is %s: only a ready row takes an item (a started one cannot: file a row)" %
+                        (task["id"], task.get("status")))
+    if task.get("kind") not in GROUP_KINDS:
+        problems.append("%s is a %s task: items fold into %s rows" % (task["id"], task.get("kind"),
+                                                                      "/".join(GROUP_KINDS)))
+    items = list(task.get("items") or [])
+    if len(items) + 1 >= cap(reg, "bundleItems"):
+        problems.append("%s holds %d items (caps.bundleItems %d): file a row for another area" %
+                        (task["id"], len(items) + 1, cap(reg, "bundleItems")))
+    if args.tier and check.TIERS.index(args.tier) < check.TIERS.index(task.get("tier") or "T0"):
+        problems.append("%s is %s; a tier is only ever raised" % (task["id"], task.get("tier")))
+    if args.fixes != NO_TASK:
+        target = task_of(reg, args.fixes)
+        batch = open_batch(reg)
+        if is_fix(target) and batch and target.get("batch") == batch["id"] and not args.user_word:
+            problems.append("%s is itself a fix: an item fixing it joins %s only with --user-word '<the user's "
+                            "words>'" % (target["id"], batch["id"]))
+    if problems:
+        raise RefusedError("cannot fold into %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    n = len(items) + 2
+    item = {"n": n, "title": title, "fixes": args.fixes, "at": now()}
+    if args.notes:
+        item["notes"] = args.notes
+    if args.user_word:
+        item["userWord"] = args.user_word
+    task["items"] = items + [item]
+    if args.tier:
+        task["tier"] = args.tier
+    append_note(task, "item %d" % n, "%s (fixes %s)" % (title, args.fixes))
+    save(repo, reg)
+    commit_paths(repo, [check.REGISTRY], "task(%s): item %d folded" % (task["id"], n))
+    sys.stdout.write("%s item %d\n" % (task["id"], n))
+    if exists(repo, brief_path(task["id"])):
+        sys.stdout.write("the brief of %s does not cover item %d yet: add a `## Done when` line tagged %s, then "
+                         "tools/arg.py save-brief %s\n" % (task["id"], n, item_tag(n), task["id"]))
+    return 0
 
 
 def fixes_join(reg, row, args):
@@ -1872,6 +1974,7 @@ def start_problems(repo, reg, tasks):
         else:
             problems += finding_lines(lint_workflow_files(repo, [brief_path(tid)]))
             problems += brief_scope_problems(repo, tid)
+            problems += item_problems(repo, task)
         problems += ["%s depends on %s, which is not done" % (tid, d) for d in unmet(reg, task)]
     if in_progress_units(reg) and len(in_progress_units(reg)) >= cap(reg, "lanes"):
         problems.append("in progress already: %s (cap %d)" % (", ".join(sorted(in_progress_units(reg))),
@@ -2003,6 +2106,7 @@ def cmd_end(repo, args):
     lane = os.path.isdir(lane_dir(repo, unit)) or branch_exists(repo, LANE_BRANCH % unit)
     if lane and landing_unit(repo) != unit:
         problems.append("%s has a lane that has not landed: make land ID=%s first" % (args.id, args.id))
+    problems += [p for t in tasks for p in item_problems(repo, t)]
     if problems:
         raise RefusedError("cannot end %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
     refuse_findings("the report check failed", check.check_report(repo, ids))
@@ -2263,6 +2367,7 @@ def cmd_batch_add(repo, args):
         problems.append("%d open tasks is over the batch cap %d" % (total, cap(reg, "batchTasks")))
     if problems:
         raise RefusedError("cannot add to %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
+    refuse_open_fixes(reg, batch, tasks)
     rank = {t["id"]: n for n, t in enumerate(dependency_order(reg))}
     added = sorted(tasks, key=lambda t: (rank.get(t["id"], len(rank)), id_key(t["id"])))
     for task in added:
@@ -2412,8 +2517,10 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("next", "order", "check"):
         sub.add_parser(name)
-    sub.add_parser("status").set_defaults(short=False)
-    sub.add_parser("status-short").set_defaults(short=True)
+    for name, short in (("status", False), ("status-short", True)):
+        view = sub.add_parser(name)
+        view.set_defaults(short=short)
+        view.add_argument("--open", action="store_true", help="leave out done and cancelled rows")
     todo = sub.add_parser("todo", help="the TODO panel rebuilt from the open batch")
     todo.add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
@@ -2442,6 +2549,13 @@ def build_parser():
     add.add_argument("--user-word", metavar="QUOTE",
                      help="the user's words that put a fix of a fix into the open batch (noted on the row)")
     add.add_argument("--backlog", action="store_true", help="status backlog instead of ready")
+    fold = sub.add_parser("fold", help="one more item on a ready fix, docs, infra or process row")
+    fold.add_argument("id")
+    fold.add_argument("--title", required=True)
+    fold.add_argument("--fixes", metavar="ID|none", required=True, help="the task whose defect this item fixes, or none")
+    fold.add_argument("--tier", choices=check.TIERS, help="raise the row's tier to this one (never lower)")
+    fold.add_argument("--notes", help="the evidence: a sha or file:line")
+    fold.add_argument("--user-word", metavar="QUOTE", help="the user's words for an item fixing a fix of the batch")
     retier = sub.add_parser("retier")
     retier.add_argument("id")
     retier.add_argument("tier", choices=check.TIERS)
@@ -2500,7 +2614,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "retitle": cmd_retitle,
+            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "fold": cmd_fold, "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
             "relane": cmd_relane}

@@ -16,7 +16,7 @@ from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, normalise_registry_dif
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
-    "caps": {"lanes": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3},
+    "caps": {"lanes": 1, "batchTasks": 4, "groupMax": 2, "workNoGo": 2, "testsNoGo": 3, "openFixes": 3, "bundleItems": 3},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
@@ -257,7 +257,7 @@ GOLDEN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
 LONG_NOTES = ("Decided with the user on 2026-12-08: show the brief of every task before its row; keep the exit "
               "conditions in the registry, never in the console. " * 3).strip()
 GOLDEN = {
-    "caps": {"lanes": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4},
+    "caps": {"lanes": 1, "batchTasks": 8, "groupMax": 2, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10, "bundleItems": 6},
     "milestones": [{"id": "M0", "name": "Foundation", "exit": "seeded and served", "status": "open"},
                    {"id": "M1", "name": "Analytics", "exit": "dashboard", "status": "planned"},
                    {"id": "M4", "name": "Backlog", "exit": "-", "status": "planned"}],
@@ -1260,6 +1260,119 @@ class FixesTest(ArgCase):
         code, out, _ = self.run_arg("check")
         self.assertEqual(code, 1)
         self.assertIn("task M0.5 fixes M0.9, which does not exist", out)
+
+
+class BundleTest(ArgCase):
+    """B013: one row per review item made 92 rows. Fix rows not started are capped per batch, further items fold into
+    a ready row, and a folded item needs its own Done-when line before start-task and end-task (DECISIONS.md #66).
+    The fixture's caps: openFixes 3, bundleItems 3."""
+
+    def add_fix(self, fixes, title="defect"):
+        """The id add --kind fix --fixes <fixes> printed."""
+        return self.ok("add", "--milestone", "M0", "--title", title, "--tier", "T1", "--kind", "fix",
+                       "--fixes", fixes).split()[-1]
+
+    def fold(self, task_id, title, *more):
+        """(exit code, stdout, stderr) of fold."""
+        return self.run_arg("fold", task_id, "--title", title, "--fixes", "none", *more)
+
+    def test_fold_records_numbered_items_and_raises_the_tier(self):
+        code, out, _ = self.fold("M0.5", "second  item", "--tier", "T2", "--notes", "a.cs:3")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.endswith("M0.5 item 2\n"), out)  # no brief yet: no reminder
+        row = self.row("M0.5")
+        self.assertEqual([(i["n"], i["title"], i["fixes"], i["notes"]) for i in row["items"]],
+                         [(2, "second item", "none", "a.cs:3")])
+        self.assertEqual(row["tier"], "T2")
+        self.assertIn("item 2] second item (fixes none)", row["notes"])
+        self.assertEqual(self.subject(), "task(M0.5): item 2 folded")
+        self.assertIn("registry: ok", self.ok("check"))
+
+    def test_fold_refusals(self):
+        self.assertIn("a feature task", self.fold("M0.2", "x")[2])
+        self.assertIn("only ever raised", self.fold("M0.5", "x", "--tier", "T0")[2])
+        self.assertEqual(self.fold("M0.5", "two")[0], 0)
+        self.assertEqual(self.fold("M0.5", "three")[0], 0)
+        self.assertIn("holds 3 items (caps.bundleItems 3)", self.fold("M0.5", "four")[2])
+        self.open_batch("M0.4")
+        self.ok("start", "M0.4")
+        self.assertIn("M0.4 is in-progress: only a ready row", self.fold("M0.4", "late")[2])
+
+    def test_an_item_fixing_a_fix_of_the_batch_needs_the_users_word(self):
+        self.ok("batch-start", "--ids", "M0.4,M0.5")
+        code, _, err = self.run_arg("fold", "M0.4", "--title", "x", "--fixes", "M0.5")
+        self.assertEqual(code, 1)
+        self.assertIn("M0.5 is itself a fix", err)
+        self.ok("fold", "M0.4", "--title", "x", "--fixes", "M0.5", "--user-word", "yes, here")
+        self.assertEqual(self.row("M0.4")["items"][0]["userWord"], "yes, here")
+
+    def test_the_open_batch_holds_at_most_open_fixes_rows_not_started(self):
+        self.open_batch("M0.2,M0.4,M0.5")
+        self.add_fix("M0.2")  # M0.6: the third fix row not started
+        err = self.refused("add", "--milestone", "M0", "--title", "y", "--tier", "T1", "--kind", "fix",
+                           "--fixes", "M0.2")
+        self.assertIn("B001 already holds 3 fix rows not started (caps.openFixes 3): M0.4, M0.5, M0.6", err)
+        self.assertIn("tools/arg.py fold", err)
+        outside = self.add_fix("none")  # outside the batch: no cap
+        self.ok("cancel", "M0.2", "--why", "x")  # room under batchTasks 4, so only openFixes refuses
+        self.assertIn("caps.openFixes", self.refused("batch-add", outside))
+        self.ok("start", "M0.4")  # a started row no longer counts
+        self.ok("batch-add", outside)
+        self.ok("add", "--milestone", "M0", "--title", "doc", "--tier", "T0", "--kind", "docs", "--batch", "B001")
+
+    def test_a_brief_written_before_the_fold_stops_start_until_it_covers_the_item(self):
+        self.open_batch("M0.4")  # the brief is committed first, as in a lane slot or by the architect
+        code, out, _ = self.fold("M0.4", "the late item")
+        self.assertIn("does not cover item 2 yet", out)
+        err = self.refused("start", "M0.4")
+        self.assertIn("M0.4: the brief's ## Done when has no line tagged [item 2]", err)
+        self.assertIn("the late item", err)
+        self.assertIn("[item 2] MISSING", self.ok("show", "M0.4"))
+        self.save_brief("M0.4", "# M0.4\nbrief\n\n## Goal\n- [item 2] is named here only\n")
+        self.assertIn("[item 2]", self.refused("start", "M0.4"))  # outside Done when it does not count
+        self.save_brief("M0.4", "# M0.4\n\n## Done when\n- [item 2] the late item: `make test` green\n")
+        self.assertIn("[item 2] covered", self.ok("show", "M0.4"))
+        self.ok("start", "M0.4")
+
+    def test_end_refuses_a_brief_that_dropped_an_item_after_start(self):
+        self.fold("M0.4", "item")
+        self.open_batch("M0.4")
+        self.save_brief("M0.4", "# M0.4\n\n## Done when\n- [item 2] item\n")
+        self.ok("start", "M0.4")
+        self.write("docs/features/briefs/M0.4.md", "# M0.4\n\n## Done when\n- the row's own item\n")
+        self.assertIn("no line tagged [item 2]", self.refused("end", "M0.4"))
+
+    def test_check_names_misnumbered_items_and_unknown_owners(self):
+        reg = self.reg()
+        reg["tasks"][4]["items"] = [{"n": 3, "title": "x", "fixes": "M0.9"}]
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        code, out, _ = self.run_arg("check")
+        self.assertEqual(code, 1)
+        self.assertIn("task M0.5: items are numbered 2, 3, ... in order", out)
+        self.assertIn("task M0.5 item 3 fixes M0.9, which does not exist", out)
+        del reg["caps"]["openFixes"]
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        self.assertIn("caps.openFixes is missing", self.run_arg("check")[1])
+
+
+class StatusOpenTest(ArgCase):
+    """status --open leaves out done and cancelled rows whole: `grep -v done` left their wrapped lines behind."""
+
+    def test_open_drops_settled_rows_with_their_wrapped_lines(self):
+        reg = self.reg()
+        reg["tasks"][0]["title"] = "bootstrap " + "orphanword " * 12
+        reg["tasks"][2]["status"] = "cancelled"
+        self.write(check.REGISTRY, HEADER + yaml.safe_dump(reg, sort_keys=False))
+        full = self.ok("--no-color", "status")
+        self.assertIn("orphanword", full)
+        self.assertGreater(len([line for line in full.splitlines() if "orphanword" in line]), 1)  # it wraps
+        for command in ("status", "status-short"):
+            out = self.ok("--no-color", command, "--open")
+            self.assertNotIn("orphanword", out, command)
+            self.assertNotIn("M0.1", out, command)
+            self.assertNotIn("M0.3", out, command)
+            self.assertIn("M0.2", out, command)
+        self.assertIn("done x1", self.ok("--no-color", "status-short", "--open"))  # summaries still count them
 
 
 class NextBatchEndTest(ArgCase):
