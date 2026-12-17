@@ -22,6 +22,7 @@ public static class ActivityDetail
 		{
 			Activity = ActivityList.Activity(activity),
 			WorkoutRule = facts.WorkoutRule,
+			WorkoutTypeOverridden = facts.WorkoutTypeOverridden,
 			ZoneProfile = facts.ZoneProfile,
 			Zones = Zones(activity, facts.ZoneProfile),
 			StrengthExercises = kind == ActivityKind.Strength ? Exercises(facts.FitSets) : null,

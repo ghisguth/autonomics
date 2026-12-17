@@ -14,6 +14,9 @@ namespace Autonomics.Analytics.Projections;
 /// </summary>
 public static class RunClassifier
 {
+	/// <summary>The rule name a manual workout-type override projects as (<c>activities.workout_rule</c>), never a user rule's name.</summary>
+	public const string ManualOverrideRule = "Manual override";
+
 	private const decimal MetersPerKilometer = 1000m;
 	private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
 

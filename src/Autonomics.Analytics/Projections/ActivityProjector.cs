@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
+using Autonomics.Models;
+
 namespace Autonomics.Analytics.Projections;
 
 /// <summary>
@@ -13,7 +15,7 @@ namespace Autonomics.Analytics.Projections;
 public static class ActivityProjector
 {
 	/// <summary>The projector version stored in <c>activities.projector_version</c> and <c>strength_sets.projector_version</c>.</summary>
-	public const int Version = 3;
+	public const int Version = 4;
 
 	private const decimal GramsPerKilogram = 1000m;
 	private const string UnknownExercise = "UNKNOWN";
@@ -35,10 +37,11 @@ public static class ActivityProjector
 		var duration = Number(meta, "duration");
 		var elevationGain = Number(meta, "elevationGain");
 		var isTreadmill = typeKey == "treadmill_running" || fit?.IsTreadmill == true;
+		var isRun = IsRun(meta, typeKey);
 		var classification = RunClassifier.Classify(
 			new RunFacts
 			{
-				IsRun = IsRun(meta, typeKey),
+				IsRun = isRun,
 				TypeKey = typeKey,
 				IsTreadmill = isTreadmill,
 				Name = name,
@@ -49,6 +52,20 @@ public static class ActivityProjector
 				StructuredWorkout = JsonPath.Find(meta, "workoutId") is { ValueKind: not JsonValueKind.Null },
 			},
 			input.Rules);
+
+		// A manual override (activity_workout_overrides) wins over the rules and the treadmill check on a run; a non-run ignores it.
+		var workoutType = classification.Type;
+		var workoutRule = classification.Rule;
+
+		// The extraction keeps the treadmill's decoupling (an override of a mislabelled run restores it); the projection hides it on a treadmill.
+		var decoupling = isTreadmill ? null : fit?.DecouplingPercent;
+		if (isRun && input.WorkoutTypeOverride is { } overrideType)
+		{
+			workoutType = overrideType;
+			workoutRule = RunClassifier.ManualOverrideRule;
+			decoupling = overrideType == WorkoutType.Treadmill ? null : fit?.DecouplingPercent;
+		}
+
 		return new ActivityRow
 		{
 			ActivityId = input.ActivityId,
@@ -71,8 +88,7 @@ public static class ActivityProjector
 			AvgPowerW = JsonPath.Integer(JsonPath.Find(meta, "avgPower")) ?? fit?.AvgPowerW,
 			WPerBpm = avgPowerMeta is > 0 && avgHrMeta is > 0 ? decimal.Round(avgPowerMeta.Value / avgHrMeta.Value, 2, MidpointRounding.AwayFromZero) : fit?.WPerBpm,
 
-			// The extraction keeps the treadmill's decoupling (an M4.46 override of a mislabelled run restores it); the projection hides it.
-			DecouplingPercent = isTreadmill ? null : fit?.DecouplingPercent,
+			DecouplingPercent = decoupling,
 			Fastest1kS = fit?.Fastest1kS ?? Split(meta, "fastestSplit_1000"),
 			Fastest5kS = fit?.Fastest5kS ?? Split(meta, "fastestSplit_5000"),
 			HrSource = fit?.HrSource ?? "unknown",
@@ -82,8 +98,8 @@ public static class ActivityProjector
 			Z3S = fit?.Z3S,
 			Z4S = fit?.Z4S,
 			Z5S = fit?.Z5S,
-			WorkoutType = classification.Type is { } type ? RunClassifier.WireName(type) : null,
-			WorkoutRule = classification.Rule,
+			WorkoutType = workoutType is { } type ? RunClassifier.WireName(type) : null,
+			WorkoutRule = workoutRule,
 			FitSha256 = input.FitSha256,
 			FitVersion = input.FitVersion,
 			ProjectorVersion = Version,

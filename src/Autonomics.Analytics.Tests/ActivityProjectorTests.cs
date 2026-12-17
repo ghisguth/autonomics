@@ -453,10 +453,68 @@ public sealed class ActivityProjectorTests
 	}
 
 	[Fact]
-	public void VersionShouldBeThreeForTheTreadmillIsolation()
+	public void VersionShouldBeFourForTheManualOverrides()
 	{
 		// Arrange / Act / Assert
-		ActivityProjector.Version.ShouldBe(3);
+		ActivityProjector.Version.ShouldBe(4);
+	}
+
+	[Fact]
+	public void ProjectShouldLetAManualOverrideWinOverTheRules()
+	{
+		// Arrange
+		var rules = new[] { new RunClassificationRule { Name = "Everything", WorkoutType = WorkoutType.Sprint } };
+
+		// Act
+		var row = ActivityProjector.Project(Input(FullMeta, rules: rules, workoutTypeOverride: WorkoutType.Threshold));
+
+		// Assert
+		row.WorkoutType.ShouldBe("threshold");
+		row.WorkoutRule.ShouldBe(RunClassifier.ManualOverrideRule);
+	}
+
+	[Fact]
+	public void ProjectShouldLetAManualOverridePullAMetaTreadmillRunOutdoorAndRestoreItsDecoupling()
+	{
+		// Arrange
+		var input = Input("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}""", Fit(), workoutTypeOverride: WorkoutType.LongZ2);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("longZ2");
+		row.WorkoutRule.ShouldBe(RunClassifier.ManualOverrideRule);
+		row.DecouplingPercent.ShouldBe(4.5m);
+	}
+
+	[Fact]
+	public void ProjectShouldKeepHidingTheDecouplingWhenTheOverrideIsTheTreadmill()
+	{
+		// Arrange
+		var input = Input(FullMeta, Fit(), workoutTypeOverride: WorkoutType.Treadmill);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.WorkoutRule.ShouldBe(RunClassifier.ManualOverrideRule);
+		row.DecouplingPercent.ShouldBeNull();
+	}
+
+	[Fact]
+	public void ProjectShouldIgnoreAManualOverrideOnANonRun()
+	{
+		// Arrange
+		var input = Input("""{"activityType":{"typeKey":"strength_training"}}""", workoutTypeOverride: WorkoutType.Threshold);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBeNull();
+		row.WorkoutRule.ShouldBeNull();
 	}
 
 	private static FitValues Fit() => new()
@@ -474,6 +532,6 @@ public sealed class ActivityProjectorTests
 		Fastest5kS = 1490.2m,
 	};
 
-	private static ActivityInput Input(string meta, FitValues? fit = null, IReadOnlyList<RunClassificationRule>? rules = null) =>
-		new(42, Start, meta, fit is null ? null : "abc", fit is null ? null : 1, fit, rules ?? []);
+	private static ActivityInput Input(string meta, FitValues? fit = null, IReadOnlyList<RunClassificationRule>? rules = null, WorkoutType? workoutTypeOverride = null) =>
+		new(42, Start, meta, fit is null ? null : "abc", fit is null ? null : 1, fit, rules ?? [], workoutTypeOverride);
 }

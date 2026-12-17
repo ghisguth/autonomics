@@ -224,6 +224,21 @@ public sealed class ActivityDetailTests
 		detail.StrengthExercises.ShouldBeNull();
 	}
 
+	[Fact]
+	public void TheDetailShouldCarryTheManualOverrideFlag()
+	{
+		// Arrange
+		var facts = StrengthFacts();
+
+		// Act
+		var overridden = ActivityDetail.Calculate(new ActivityDetailFacts { Facts = facts, WorkoutTypeOverridden = true });
+		var plain = ActivityDetail.Calculate(new ActivityDetailFacts { Facts = facts });
+
+		// Assert
+		overridden.WorkoutTypeOverridden.ShouldBeTrue();
+		plain.WorkoutTypeOverridden.ShouldBeFalse();
+	}
+
 	private static ActivityFacts StrengthFacts(int? z1 = null, int? z2 = null, int? z3 = null, int? z4 = null, int? z5 = null) => new()
 	{
 		ActivityId = 1,

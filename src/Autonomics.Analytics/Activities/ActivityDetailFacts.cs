@@ -13,6 +13,9 @@ public sealed class ActivityDetailFacts
 	/// <summary>Gets the name of the rule that gave the workout type, or <see langword="null"/> when none matched.</summary>
 	public string? WorkoutRule { get; init; }
 
+	/// <summary>Gets whether the workout type comes from a manual override rather than the automatic classification.</summary>
+	public bool WorkoutTypeOverridden { get; init; }
+
 	/// <summary>Gets the zone profile the zone seconds were computed against, or <see langword="null"/> without one.</summary>
 	public HrZoneProfileDto? ZoneProfile { get; init; }
 
