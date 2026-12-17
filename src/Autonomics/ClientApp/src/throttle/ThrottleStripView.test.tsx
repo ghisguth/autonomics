@@ -208,6 +208,22 @@ describe("ThrottleStripView", () => {
 		expect(last).toHaveFocus();
 	});
 
+	it("gives the pointer cursor to the clickable condition cells and no other cell", () => {
+		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		const rows = Array.from(screen.getByTestId("strip-grid").children).slice(0, 6);
+		// The Condition row's day cells are buttons: they read as clickable on hover.
+		for (const cell of Array.from(rows[0].children[1].children)) {
+			expect(cell).toHaveClass("cursor-pointer");
+		}
+		// The four signal rows and the Tags row are spans, not clickable, and must not read as such.
+		for (const row of rows.slice(1)) {
+			for (const cell of Array.from(row.children[1].children)) {
+				expect(cell).not.toHaveClass("cursor-pointer");
+			}
+		}
+	});
+
 	it("labels the Condition cell track as a toolbar for arrow-key navigation", () => {
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 

@@ -165,7 +165,7 @@ export function ThrottleStripView({
 											onClick={() => onSelectDay(day.date === selectedDate ? null : day.date)}
 											onKeyDown={(event) => onCellKeyDown(event, index)}
 											onFocus={() => setLastFocused(index)}
-											className={`appearance-none ${cellClass(day, conditionFill[day.condition])} ${cellFocus}`}
+											className={`appearance-none ${cellClass(day, conditionFill[day.condition])} ${cellFocus} cursor-pointer`}
 										/>
 									))}
 								</div>
