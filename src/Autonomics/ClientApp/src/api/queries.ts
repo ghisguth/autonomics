@@ -40,6 +40,7 @@ export const queryKeys = {
 	body: (from: string, to: string) => ["body", from, to] as const,
 	bodyLast: (kind: FitIndexKind) => ["body", "last", kind] as const,
 	bodyGoal: (date: string) => ["body", "goal", date] as const,
+	bodyGoals: () => ["body", "goal"] as const,
 	hypotheses: () => ["hypotheses"] as const,
 };
 

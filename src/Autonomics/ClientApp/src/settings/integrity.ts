@@ -23,6 +23,6 @@ export async function refreshStoredWrite(queryClient: QueryClient): Promise<void
 		queryClient.invalidateQueries({ queryKey: queryKeys.settings() }),
 		queryClient.invalidateQueries({ queryKey: queryKeys.hrZones() }),
 		queryClient.invalidateQueries({ queryKey: queryKeys.throttle() }),
-		queryClient.invalidateQueries({ queryKey: ["body", "goal"] }),
+		queryClient.invalidateQueries({ queryKey: queryKeys.bodyGoals() }),
 	]);
 }
