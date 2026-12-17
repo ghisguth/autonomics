@@ -32,6 +32,7 @@
     "ActivityDetailDto": {
       "activity": "ActivityDto",
       "workoutRule": "string | null",
+      "workoutTypeOverridden": "boolean",
       "zoneProfile": "HrZoneProfileDto | null",
       "zones": "ActivityZoneDto[]",
       "strengthExercises": "ActivityStrengthExerciseDto[] | null"
@@ -675,6 +676,9 @@
       "metrics": "string[]",
       "days": "DailyWellnessDto[]",
       "vo2Trend": "Vo2TrendDto | null"
+    },
+    "WorkoutTypeOverrideRequest": {
+      "workoutType": "WorkoutType | null"
     }
   }
 }

@@ -553,9 +553,15 @@ export interface ActivitiesResponse {
 export interface ActivityDetailDto {
 	activity: ActivityDto;
 	workoutRule: string | null;
+	workoutTypeOverridden: boolean;
 	zoneProfile: HrZoneProfileDto | null;
 	zones: ActivityZoneDto[];
 	strengthExercises: ActivityStrengthExerciseDto[] | null;
+}
+
+/** The body of `PUT /api/activities/{activityId}/workout-type`: the run's new manual workout type, or `null` to clear the override. */
+export interface WorkoutTypeOverrideRequest {
+	workoutType: WorkoutType | null;
 }
 
 export interface ActivityZoneDto {

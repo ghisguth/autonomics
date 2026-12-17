@@ -106,6 +106,7 @@ import {
 	type WeeklyRollupDto,
 	type WeeklyTrainingDto,
 	type WeeklyWellnessDto,
+	type WorkoutTypeOverrideRequest,
 } from "./types";
 import wireContract from "./wireContract.json";
 
@@ -810,9 +811,14 @@ const activitiesResponse: Descriptor<ActivitiesResponse> = {
 const activityDetailDto: Descriptor<ActivityDetailDto> = {
 	activity: "ActivityDto",
 	workoutRule: "string | null",
+	workoutTypeOverridden: "boolean",
 	zoneProfile: "HrZoneProfileDto | null",
 	zones: "ActivityZoneDto[]",
 	strengthExercises: "ActivityStrengthExerciseDto[] | null",
+};
+
+const workoutTypeOverrideRequest: Descriptor<WorkoutTypeOverrideRequest> = {
+	workoutType: "WorkoutType | null",
 };
 
 const activityZoneDto: Descriptor<ActivityZoneDto> = {
@@ -1100,6 +1106,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	HypothesesResponse: hypothesesResponse,
 	HypothesisDto: hypothesisDto,
 	HypothesisLagDto: hypothesisLagDto,
+	WorkoutTypeOverrideRequest: workoutTypeOverrideRequest,
 };
 
 describe("wire contract", () => {
