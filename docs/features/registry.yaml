@@ -7407,7 +7407,7 @@ tasks:
     stop helper as FailCall'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16 (verified at SyncRunner.cs:382-400 against :144-160): the probe branch bypasses
     Fail, so a failed probe is not logged, counted or stored, and the owner can never learn what real Garmin answers for
@@ -7425,6 +7425,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T18:08-08:00
   brief: docs/features/briefs/M6.105.md
+  doneAt: 2026-12-16T18:54-08:00
+  report: docs/features/reports/M6.105.md
+  commits: ['24037942', f7ecf8c0, e7f73420]
+  falsifierGoSha: e7f73420
 - id: M6.106
   milestone: M6
   title: 'Backfill retry is durable: a partial chunk''s resume range is fetched first by the next backfill even after
