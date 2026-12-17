@@ -117,6 +117,8 @@ exists.
 | How is it built? | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
 | How do I deploy and operate it? | [docs/infra/](docs/infra/) |
 | How do agents work on it? | [AGENTS.md](AGENTS.md) |
+| How do I contribute? | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| How do I report a security issue? | [SECURITY.md](SECURITY.md) |
 
 ## Licence
 MIT, see [LICENSE](LICENSE). The Garmin FIT SDK is a separate component under Garmin's own terms and is not covered by
