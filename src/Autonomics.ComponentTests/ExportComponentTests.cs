@@ -63,6 +63,36 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ExportShouldGradePlannedZ2WithTheStoredCeilingsAsync()
+	{
+		// Arrange: eight long runs at 150 bpm; the default 130 ceiling flags all of them, a stored 200 lets them compare.
+		await using var factory = await CreateFactoryAsync();
+		using var client = CreateClient(factory);
+		var runs = Enumerable.Range(0, 8).Select(i => LongZ2Run(Monday.AddDays(i), 17500m, 4.7m, 150)).ToArray();
+		await RollupSeed.AddActivitiesAsync(factory, runs);
+		var range = "?from=2026-12-07&to=2026-12-14";
+
+		// Act
+		var defaultText = await GetTextAsync(client, range);
+
+		// Assert: every run is flagged and nothing compares.
+		defaultText.ShouldContain("planned Z2, avg HR over 130");
+		defaultText.ShouldNotContain("Δ median (window");
+
+		// Act: raise the stored heart-rate ceiling above the runs' average.
+		var settings = (await GetJsonAsync(client, "/autonomics/api/settings"))!;
+		((JsonObject)settings["runClassification"]!)["z2MaxAvgHrBpm"] = 200;
+		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri("/autonomics/api/settings", UriKind.Relative), body, TestContext.Current.CancellationToken);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var storedText = await GetTextAsync(client, range);
+
+		// Assert
+		storedText.ShouldNotContain("planned Z2");
+		storedText.ShouldContain("Δ median (window 3)");
+	}
+
+	[Fact]
 	public async Task GetMarkdownShouldAnswerAnAttachmentOfUtf8WithoutBomAndLineFeedsOnlyAsync()
 	{
 		// Arrange
