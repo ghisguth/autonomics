@@ -7022,7 +7022,7 @@ tasks:
   milestone: M5
   title: 'Open source: neutral deploy/site.env with a gitignored site.local.env, the POC parity tooling removed, SECURITY.md
     and CONTRIBUTING.md, and a CI workflow that builds and tests on push and pull request and publishes nothing'
-  tier: T1
+  tier: T2
   kind: infra
   status: ready
   depends_on: []
