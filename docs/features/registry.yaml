@@ -7712,7 +7712,9 @@ tasks:
     is excluded from zone seconds and decoupling, and the run says how many minutes were excluded. Both thresholds are
     settings. Reprocess needed; goldens change. [2026-12-17 retitle] was ''Runs: heart-rate source checks: intervals and
     threshold on the wrist sensor are flagged; cadence-lock samples leave zone time and decoupling'': B014 packing, user''s
-    word 2026-12-17: "Let''s poack them." M4.55 folded in'
+    word 2026-12-17: "Let''s poack them." M4.55 folded in [2026-12-17 note] Packed 2026-12-17: this row also carries M4.55
+    (treadmill category; its notes: treadmill pace is never a verdict input, its HR figures still count). The brief gives
+    each of the two items its own Done-when lines.'
 - id: M4.64
   milestone: M4
   title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
