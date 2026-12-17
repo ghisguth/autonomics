@@ -87,4 +87,32 @@ public sealed class WireValuesTests
 		stored.ShouldBe(text);
 		parsed.ShouldBe(tag);
 	}
+
+	[Theory]
+	[InlineData(WorkoutType.Threshold, "threshold")]
+	[InlineData(WorkoutType.Intervals, "intervals")]
+	[InlineData(WorkoutType.Vo2Max, "vo2max")]
+	[InlineData(WorkoutType.Sprint, "sprint")]
+	[InlineData(WorkoutType.LongZ2, "longZ2")]
+	[InlineData(WorkoutType.BaseRecovery, "baseRecovery")]
+	[InlineData(WorkoutType.Trail, "trail")]
+	[InlineData(WorkoutType.Treadmill, "treadmill")]
+	[InlineData(WorkoutType.Other, "other")]
+	public void WorkoutTypeShouldMapToTheTextTheMigrationAllows(WorkoutType type, string text)
+	{
+		// Arrange / Act
+		var stored = WireValues.ToText(type);
+		var parsed = WireValues.ParseWorkoutType(text);
+
+		// Assert
+		stored.ShouldBe(text);
+		parsed.ShouldBe(type);
+	}
+
+	[Fact]
+	public void UnknownWorkoutTypeTextShouldThrow()
+	{
+		// Arrange / Act / Assert
+		Should.Throw<InvalidOperationException>(() => WireValues.ParseWorkoutType("long_z2"));
+	}
 }

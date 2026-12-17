@@ -45,6 +45,9 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 	/// <summary>Gets the user-entered day tags.</summary>
 	public DbSet<DayTagEntity> DayTags => Set<DayTagEntity>();
 
+	/// <summary>Gets the user-entered manual workout-type overrides.</summary>
+	public DbSet<ActivityWorkoutOverrideEntity> ActivityWorkoutOverrides => Set<ActivityWorkoutOverrideEntity>();
+
 	/// <summary>Gets the projected daily wellness rows.</summary>
 	public DbSet<DailyWellnessEntity> DailyWellness => Set<DailyWellnessEntity>();
 
@@ -165,6 +168,13 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		dayTags.HasKey(e => new { e.Date, e.Tag });
 		dayTags.Property(e => e.Date).HasColumnName("date");
 		dayTags.Property(e => e.Tag).HasColumnName("tag");
+
+		var workoutOverrides = modelBuilder.Entity<ActivityWorkoutOverrideEntity>();
+		workoutOverrides.ToTable("activity_workout_overrides");
+		workoutOverrides.HasKey(e => e.ActivityId);
+		workoutOverrides.Property(e => e.ActivityId).HasColumnName("activity_id").ValueGeneratedNever();
+		workoutOverrides.Property(e => e.WorkoutType).HasColumnName("workout_type");
+		workoutOverrides.Property(e => e.UpdatedAt).HasColumnName("updated_at");
 
 		var wellness = modelBuilder.Entity<DailyWellnessEntity>();
 		wellness.ToTable("daily_wellness");

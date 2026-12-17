@@ -7,8 +7,8 @@ using Autonomics.Models;
 namespace Autonomics.Storage;
 
 /// <summary>
-/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c>, <c>hr_zone_profiles.method</c>, <c>body_measurements.kind</c> and <c>day_tags.tag</c> for each enum value. The database keeps
-/// snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
+/// The text stored in <c>sync_runs.trigger</c>, <c>sync_runs.status</c>, <c>hr_zone_profiles.method</c>, <c>body_measurements.kind</c>, <c>day_tags.tag</c> and <c>activity_workout_overrides.workout_type</c>
+/// for each enum value. The database keeps snake_case text (DATA-MODEL.md §5), so the mapping is explicit rather than derived from enum names.
 /// </summary>
 public static class WireValues
 {
@@ -53,6 +53,19 @@ public static class WireValues
 		[DayTag.Fast] = "fast",
 	};
 
+	private static readonly Dictionary<WorkoutType, string> WorkoutTypes = new()
+	{
+		[WorkoutType.Threshold] = "threshold",
+		[WorkoutType.Intervals] = "intervals",
+		[WorkoutType.Vo2Max] = "vo2max",
+		[WorkoutType.Sprint] = "sprint",
+		[WorkoutType.LongZ2] = "longZ2",
+		[WorkoutType.BaseRecovery] = "baseRecovery",
+		[WorkoutType.Trail] = "trail",
+		[WorkoutType.Treadmill] = "treadmill",
+		[WorkoutType.Other] = "other",
+	};
+
 	/// <summary>Returns the stored text of a trigger.</summary>
 	/// <param name="trigger">The trigger.</param>
 	/// <returns>The column value.</returns>
@@ -78,6 +91,11 @@ public static class WireValues
 	/// <returns>The column value.</returns>
 	public static string ToText(DayTag tag) => DayTags[tag];
 
+	/// <summary>Returns the stored text of a workout type.</summary>
+	/// <param name="workoutType">The type.</param>
+	/// <returns>The column value.</returns>
+	public static string ToText(WorkoutType workoutType) => WorkoutTypes[workoutType];
+
 	/// <summary>Parses a stored trigger.</summary>
 	/// <param name="text">The column value.</param>
 	/// <returns>The trigger.</returns>
@@ -102,6 +120,11 @@ public static class WireValues
 	/// <param name="text">The column value.</param>
 	/// <returns>The tag.</returns>
 	public static DayTag ParseDayTag(string text) => Parse(DayTags, text, "day_tags.tag");
+
+	/// <summary>Parses a stored workout type.</summary>
+	/// <param name="text">The column value.</param>
+	/// <returns>The type.</returns>
+	public static WorkoutType ParseWorkoutType(string text) => Parse(WorkoutTypes, text, "activity_workout_overrides.workout_type");
 
 	private static TEnum Parse<TEnum>(Dictionary<TEnum, string> map, string text, string column)
 		where TEnum : struct, Enum

@@ -127,6 +127,7 @@ public class AutonomicsWebApplicationFactory : WebApplicationFactory<Program>
 				services.RemoveAll<IStrengthStore>();
 				services.RemoveAll<IActivityStore>();
 				services.RemoveAll<IDayTagStore>();
+				services.RemoveAll<IActivityWorkoutOverrideStore>();
 				services.RemoveAll<IGarminAuthStore>();
 				services.RemoveAll<IGarminSession>();
 				services.RemoveAll<IGarminConnectClient>();

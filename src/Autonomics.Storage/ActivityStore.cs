@@ -63,7 +63,8 @@ public sealed class ActivityStore : IActivityStore
 			profile = entity is null ? null : SettingsStore.ToProfileDto(entity);
 		}
 
-		return new StoredActivity(facts, row.WorkoutRule, profile, row.FitSha256);
+		var overridden = await context.ActivityWorkoutOverrides.AsNoTracking().AnyAsync(e => e.ActivityId == activityId, cancellationToken).ConfigureAwait(false);
+		return new StoredActivity(facts, row.WorkoutRule, overridden, profile, row.FitSha256);
 	}
 
 	/// <inheritdoc />
