@@ -7702,7 +7702,7 @@ tasks:
     leave zone time and decoupling'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (ideas the architect proposed; the user chose this one). The plan
     measured a 57% anomaly rate for the wrist sensor in high-intensity blocks against 4% for the strap, and requires the
