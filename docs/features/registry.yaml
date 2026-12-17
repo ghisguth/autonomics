@@ -7904,7 +7904,7 @@ tasks:
     that never shows today''s unfinished day'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'User 2026-12-17, screenshot of Wellness / Vitals: "Maximum heart rate - kind of hard to read. Can it made better
     and useful? If you keep points, add trend line or whatever." Today: one point series (src/Autonomics/ClientApp/src/wellness/wellnessFamilies.ts:238),
@@ -7916,3 +7916,5 @@ tasks:
     point is still drawn. Whether (3) becomes a shared chart option or stays on this chart is the brief''s call, with
     the visual-baseline cost stated. Table column unchanged.'
   batch: B014
+  startedAt: 2026-12-17T10:00-08:00
+  brief: docs/features/briefs/M4.68.md
