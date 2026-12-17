@@ -7621,7 +7621,9 @@ tasks:
     2026-12-16 defines a Z2 long run as average HR at or below 130, no Z4, Z3 only on short climbs. Use these as the defaults
     of the settings (average-HR ceiling 130, Z4 limit), beside the 5-minute Z4 flag. [2026-12-17 retitle] was ''Runs:
     grade a planned-Z2 run by its heart rate; flag ''planned Z2, Z4 over 5 min'' in the run tables and comparisons'':
-    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.57 folded in'
+    B014 packing, user''s word 2026-12-17: "Let''s poack them." M4.57 folded in [2026-12-17 note] Packed 2026-12-17: this
+    row also carries M4.57 (below six sessions the verdict compares one session with one; use a sturdier rule, e.g. the
+    median of the last 3 against the first 3). The brief gives each item its own Done-when lines.'
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
