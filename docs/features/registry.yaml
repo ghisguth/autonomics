@@ -7629,13 +7629,13 @@ tasks:
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
   tier: T2
   kind: feature
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). RunComparisons.cs:16,67 use a third
     of the runs from 6 sessions and one session per window below that, so ''first 1 vs last 1'' compares two single sessions.
     Options for the brief: the median of the first 3 against the last 3 (insufficient data below 6), or a least-squares
     slope with a confidence interval over all sessions. Applies to the Runs page and the export (MarkdownReport); goldens
-    change.'
+    change. [2026-12-17 cancelled] Merged into M4.56 (B014 packing, user''s word 2026-12-17: "Let''s poack them.")'
 - id: M4.58
   milestone: M4
   title: 'Readiness Throttle: an ''HRV falling'' directive (hold intervals) that never turns the day Red, backtested like
