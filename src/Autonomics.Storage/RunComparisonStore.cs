@@ -53,6 +53,7 @@ public sealed class RunComparisonStore : IRunComparisonStore
 				WPerBpm = e.WPerBpm,
 				DecouplingPercent = e.DecouplingPercent,
 				TrainingLoad = e.TrainingLoad,
+				CadenceLockExcludedS = e.CadenceLockExcludedS,
 			})
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);

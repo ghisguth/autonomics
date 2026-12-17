@@ -91,6 +91,7 @@ public sealed class ActivityProjection : IProjection
 		Z3S = row.Z3S,
 		Z4S = row.Z4S,
 		Z5S = row.Z5S,
+		CadenceLockExcludedS = row.CadenceLockExcludedS,
 		WorkoutType = row.WorkoutType,
 		WorkoutRule = row.WorkoutRule,
 		FitSha256 = row.FitSha256,
@@ -130,6 +131,8 @@ public sealed class ActivityProjection : IProjection
 	private static FitValues ToValues(FitActivityScalars scalars) => new()
 	{
 		HrSource = ToText(scalars.HrSource),
+		IsTreadmill = scalars.IsTreadmill,
+		CadenceLockExcludedS = scalars.CadenceLockExcludedS,
 		ZoneProfileId = scalars.ZoneProfileId,
 		Z1S = scalars.Z1S,
 		Z2S = scalars.Z2S,
