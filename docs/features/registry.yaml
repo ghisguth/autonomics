@@ -7349,7 +7349,7 @@ tasks:
     once from the enum'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: {"tags":[0]} is still accepted and stored as illness while API.md says a tag is
     one of six names; the leniency comes from JsonStringEnumConverter''s default allowIntegerValues for every enum. Fix:
@@ -7362,6 +7362,8 @@ tasks:
     T2 brief via arg-brief writer'
   fixes: M6.72
   batch: B013
+  startedAt: 2026-12-16T19:50-08:00
+  brief: docs/features/briefs/M6.102.md
 - id: M6.103
   milestone: M6
   title: 'Docs: the strength detail needs the blob database only with a stored FIT file; the trough example says the trough
