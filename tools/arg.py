@@ -1557,23 +1557,26 @@ def unit_scope(repo, ids):
 
 
 def scope_clash(mine, theirs):
-    """(hard, soft) overlaps of two scopes: overlapping tokens (soft when both are docs/architecture/*.md), and
-    every implicitly shared file either names (hard)."""
+    """(hard, soft) overlaps of two scopes, a prediction for starting a lane: overlapping tokens, soft when both are
+    docs/architecture/*.md or visual baselines, or either is a wire-contract mirror (the DTO .cs files carry that
+    overlap). An implicitly shared file clashes only when both name it; make land treats it as in every scope
+    (DECISIONS.md #67)."""
     hard, soft = [], []
     for first in mine:
         for second in theirs:
             if check.patterns_overlap(first, second):
                 name = first if first == second else "%s ~ %s" % (first, second)
-                (soft if check.is_soft(first) and check.is_soft(second) else hard).append(name)
-    shared = ["%s (implicitly shared)" % t for t in mine + theirs if check.is_shared(t)]
-    return hard + list(dict.fromkeys(shared)), soft
+                allowed = (check.is_soft(first) and check.is_soft(second)) or check.is_wire_mirror(first) \
+                    or check.is_wire_mirror(second)
+                (soft if allowed else hard).append(name)
+    return hard, soft
 
 
 def lane_problems(repo, reg, ids, force=None):
     """(problems, info notes, forced) of starting a unit in a lane beside the units in progress (caps.lanes > 1).
-    force (the user's reason) lifts the Scope clashes with units in progress, path overlaps and implicitly shared files
-    alike (DECISIONS.md #30); forced is [(other unit, its clash)]. A missing Scope, a manifest and a left-over branch
-    stay refused: make land needs the Scope to call a NEW ROUND; a manifest changes main's .venv and node_modules."""
+    force (the user's reason) lifts the Scope clashes with units in progress (DECISIONS.md #30); forced is
+    [(other unit, its clash)]. A missing Scope, a manifest and a left-over branch stay refused: make land needs the
+    Scope to call a NEW ROUND; a manifest changes main's .venv and node_modules."""
     unit, scope = ",".join(ids), unit_scope(repo, ids)
     problems = [] if scope else ["%s: the brief's ## Scope names no file on its Touch: line (a lane needs one)" % unit]
     problems += ["%s: Scope names %s; .venv and node_modules are symlinked into lanes, so a manifest change runs "
@@ -1587,8 +1590,8 @@ def lane_problems(repo, reg, ids, force=None):
             problems.append("%s overlaps %s, in progress: %s (only on the user's word: tools/arg.py start %s --force "
                             "'<why, whose word>')" % (unit, other, ", ".join(hard), unit))
         elif soft:
-            notes.append("%s and %s both touch %s (docs/architecture and visual baselines: allowed)" %
-                         (unit, other, ", ".join(soft)))
+            notes.append("%s and %s both touch %s (docs/architecture, wire-contract mirrors and visual "
+                         "baselines: allowed)" % (unit, other, ", ".join(soft)))
     branch = LANE_BRANCH % ids[0]
     if branch_exists(repo, branch) and not os.path.isdir(lane_dir(repo, ids[0])):
         problems.append("%s is left from a run that did not land; keep it or delete it (your call): git branch -D %s"

@@ -634,3 +634,41 @@ allows writing the verdict file through a heredoc redirection).
     and end coverage checks, the item lint, the bundle cap, the status filter, the suite skip or its task/batch
     wiring removed. Now impossible: an open batch gaining an 11th fix row not yet started (38 review items become at
     most 10 units), and a folded item starting or finishing without its own Done-when line.
+
+## B014 on one lane (2026-12-17, arg-process)
+67. **Lanes clash on real code, not on the wire-contract mirrors or a shared file one unit names** (2026-12-17,
+    during B014). The user asked: "Why batch regressed to single lane?" B014 had 9 open rows at `caps.lanes` 2, and
+    `scope_clash` refused all 36 pairs. The tooling had not changed since 2026-12-10. The batch had. B013's fix rows
+    touched disjoint files. B014's rows are features packed per decision 66, and every feature row changes the API.
+    Two rules then refused every pair:
+    - 8 of the 9 briefs name `api/types.ts`, `wireContract.json` and `wireContract.test.ts` (36, 28 and 28 pair
+      hits). These files mirror the C# DTOs in `Autonomics.Models`, and `wireContract.json` is sorted by type name.
+      Two rows that change the same DTO already clash on its `.cs` file, so the mirrors only refused rows that touch
+      different DTOs.
+    - An implicitly shared file clashed when either unit named it, so M5.30 (`Makefile`) was refused beside all 8
+      feature rows.
+
+    Cool-down exception: the rule was actively blocking work, with one lane idle. Decision 30 set the precedent for
+    this same rule.
+
+    What changed: `scope_clash` drops the "either names" list, so a shared file clashes only when both units name it.
+    An overlap on a wire mirror (`check.is_wire_mirror`) is an INFO note at start. `make land` is unchanged:
+    `scope_clash_paths` still counts the shared files and the mirrors as in every Scope, so main's change to one is a
+    `NEW ROUND`, a rebase conflict exits 1, and `make check-task` gates the combined code. A wrong prediction costs a
+    falsifier round, never an unreviewed merge.
+
+    Effect on B014: 8 of 36 pairs may now share the lanes, M4.46 with M5.30 among them. The other 28 overlap on real
+    code (`SettingsValidator.cs`, `SettingsDto.cs`, `AutonomicsDbContext.cs`).
+    Left as it is: briefs naming the whole `ClientApp/visual/` directory, which overlaps every visual fixture.
+    Narrowing those briefs is a brief-precision question for `arg-review`.
+
+    Rule retired: decision 30's "scope_clash refuses a pair when either unit names an implicitly shared file". `--force`
+    stays, for real overlaps.
+
+    Red proof: `test_a_shared_file_clashes_only_when_both_name_it_and_wire_mirrors_are_a_note` and
+    `test_one_dto_named_by_both_still_clashes_beside_the_mirrors` go red on the old `scope_clash`.
+    `test_two_lanes_on_the_wire_mirrors_start_and_the_second_land_is_a_new_round` goes red when the mirrors are made
+    soft at land.
+
+    Now impossible: a lane idle beside a unit only because one of them names the Makefile, or because both mirror
+    different DTOs into the wire contract.

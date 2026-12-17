@@ -1878,10 +1878,6 @@ class LaneStartTest(LanesCase):
         self.ok("start", "M0.2")
         self.brief("M0.5", "src/a/x.cs:12-20")
         self.assertIn("M0.5 overlaps M0.2", self.refused("start", "M0.5"))
-        self.brief("M0.5", "src/b/", "Makefile")
-        self.assertIn("Makefile (implicitly shared)", self.refused("start", "M0.5"))
-        self.brief("M0.5", "src/b/", "wireContract.json")
-        self.assertIn("implicitly shared", self.refused("start", "M0.5"))
         self.write("docs/architecture/API.md", "# API\n")
         self.commit("docs: api")
         self.brief("M0.5", "src/b/", "API.md §2")
@@ -1889,15 +1885,42 @@ class LaneStartTest(LanesCase):
         self.assertIn("info: M0.5 and M0.2 both touch docs/architecture/API.md", out)
         self.assertEqual(self.row("M0.5")["status"], "in-progress")
 
+    def test_a_shared_file_clashes_only_when_both_name_it_and_wire_mirrors_are_a_note(self):
+        # DECISIONS.md #67: B014's M5.30 (Makefile) was refused beside every feature row, and every feature row beside
+        # every other because each names types.ts and wireContract.json; the DTO .cs files carry the real overlap.
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/", "api/types.ts", "wireContract.json",
+                   "src/Autonomics/ClientApp/src/api/wireContract.test.ts")
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/b/", "Makefile")
+        self.ok("start", "M0.5")
+        self.ok("cap", "lanes", "3")
+        self.brief("M0.4", "src/c/", "Makefile")
+        self.assertIn("M0.4 overlaps M0.5, in progress: Makefile", self.refused("start", "M0.4"))
+        self.brief("M0.4", "src/c/", "src/Autonomics/ClientApp/src/api/types.ts", "wireContract.json")
+        out = self.ok("start", "M0.4")
+        self.assertIn("info: M0.4 and M0.2 both touch", out)
+        self.assertIn("both touch wireContract.json (docs/architecture, wire-contract mirrors", out)
+        self.assertEqual(self.row("M0.4")["status"], "in-progress")
+
+    def test_one_dto_named_by_both_still_clashes_beside_the_mirrors(self):
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/Autonomics.Models/OneDto.cs", "src/Autonomics/ClientApp/src/api/types.ts")
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/Autonomics.Models/OneDto.cs", "src/Autonomics/ClientApp/src/api/types.ts")
+        refusal = self.refused("start", "M0.5")
+        self.assertIn("M0.5 overlaps M0.2, in progress: src/Autonomics.Models/OneDto.cs", refusal)
+        self.assertNotIn("types.ts", refusal)
+
     def test_force_starts_beside_a_shared_file_or_a_path_overlap_and_records_the_reason(self):
         self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
-        self.brief("M0.2", "src/a/", "wireContract.json")
+        self.brief("M0.2", "src/a/", "Makefile")
         self.ok("start", "M0.2")
         self.brief("M0.5", "src/b/", "Makefile")
         self.assertIn("--force", self.refused("start", "M0.5"))
-        reason = "the restore scripts cannot meet the wire contract; user's word"
+        reason = "the restore scripts cannot wait for the other Makefile recipe; user's word"
         out = self.ok("start", "M0.5", "--force", reason)
-        self.assertIn("forced: M0.5 starts beside M0.2 despite Makefile (implicitly shared)", out)
+        self.assertIn("forced: M0.5 starts beside M0.2 despite Makefile", out)
         self.assertIn(reason, out)
         self.assertIn("LANE=%s\n" % self.lane("M0.5"), out)
         row = self.row("M0.5")
@@ -1907,7 +1930,7 @@ class LaneStartTest(LanesCase):
         self.assertEqual(self.subject(), "task(M0.5): started")
         self.assertIn("forced start beside M0.2", self.lanes_log("M0.5"))
         self.assertNotIn("forced", self.row("M0.2").get("notes") or "")
-        self.brief("M0.4", "src/a/x.cs")
+        self.brief("M0.4", "src/a/x.cs", "Makefile")
         self.assertIn("needs a reason", self.refused("start", "M0.4", "--force", "  "))
         self.ok("cap", "lanes", "3")
         out = self.ok("start", "M0.4", "--force", "a path overlap, on the user's word")
@@ -2016,6 +2039,25 @@ class LandTest(LanesCase):
         code, out, _ = self.land("M0.2")
         self.assertEqual(code, 3)
         self.assertIn("Makefile", out)
+
+    def test_two_lanes_on_the_wire_mirrors_start_and_the_second_land_is_a_new_round(self):
+        # DECISIONS.md #67: the mirrors are a note at start, but still shared at land.
+        types = "src/Autonomics/ClientApp/src/api/types.ts"
+        visual = mock.patch.object(check, "check_visual", return_value=[])
+        visual.start()
+        self.addCleanup(visual.stop)
+        middle = "".join("export type M%d = {};\n" % n for n in range(8))
+        self.write(types, "export type A = {};\n" + middle + "export type Z = {};\n")
+        self.commit("spa: types", types)
+        self.started(scopes=(("src/a/", types), ("src/b/", types)))
+        self.stamped("M0.2", types, "export type A = { a: number };\n" + middle + "export type Z = {};\n")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        check.remove_arg(self.repo, "landing")
+        self.stamped("M0.5", types, "export type A = {};\n" + middle + "export type Z = { z: number };\n")
+        code, out, err = self.land("M0.5")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("NEW ROUND: ", out)
+        self.assertIn(types, out)
 
     def test_a_zero_commit_lane_lands_unless_main_clashes_with_its_scope(self):
         self.started()

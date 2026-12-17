@@ -118,6 +118,7 @@ FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]+$")
 SHARED_FILES = (PACKAGES, SOLUTION, "Makefile", "AGENTS.md", CLIENT + "/src/api/wireContract.json",
                 CLIENT + "/src/api/types.ts")  # in every lane's scope: no two lanes change them at once
 SHARED_TAILS = ("wireContract.json", "api/types.ts")  # how a brief may name the last two of them
+WIRE_MIRRORS = ("api/types.ts", "wireContract.json", "api/wireContract.test.ts")  # mirror the C# DTOs (DECISIONS #67)
 MANIFESTS = ("package.json", "package-lock.json", "pyproject.toml")  # .venv and node_modules are symlinked into lanes
 SOFT_SCOPE = "docs/architecture/*.md"  # any lanes may touch these: an overlap is only an INFO note
 MAKE_IN_SPAN = re.compile(r"\bmake ([a-z][a-z0-9-]*)")
@@ -866,6 +867,13 @@ def is_shared(token):
     """True when a Scope token or a path names an implicitly shared file (in every lane's scope)."""
     return (any(scope_covers(token, shared) for shared in SHARED_FILES)
             or any(token == tail or token.endswith("/" + tail) for tail in SHARED_TAILS))
+
+
+def is_wire_mirror(token):
+    """True for a Scope token naming a wire-contract mirror of the C# DTOs (types.ts, wireContract.json and its test).
+    Only the lane start prediction reads it: two units changing one DTO clash on its .cs file. make land still counts
+    the mirrors as shared (scope_clash_paths), so main's change to one is a NEW ROUND (DECISIONS.md #67)."""
+    return any(token == tail or token.endswith("/" + tail) for tail in WIRE_MIRRORS)
 
 
 def is_soft(token):
