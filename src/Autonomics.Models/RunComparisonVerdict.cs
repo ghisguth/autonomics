@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The first-to-latest verdict of a like-for-like comparison (docs/architecture/ANALYTICS.md §5).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum RunComparisonVerdict
 {
 	/// <summary>Fewer than two sessions, or the judging metric is missing.</summary>

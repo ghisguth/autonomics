@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The coarse kind of an activity as the rollups count it and the activities list names it.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum ActivityKind
 {
 	/// <summary>Anything that is not one of the others (walks, hikes, cycling, no type at all).</summary>

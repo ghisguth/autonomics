@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The state of the Garmin connection as the SPA shows it (docs/architecture/GARMIN.md §2).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum GarminConnectionStatus
 {
 	/// <summary>No Garmin e-mail is configured.</summary>

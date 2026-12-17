@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The Readiness Throttle's daily directive (docs/architecture/ANALYTICS.md §8).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum ThrottleCondition
 {
 	/// <summary>Not enough data to decide.</summary>

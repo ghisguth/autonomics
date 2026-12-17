@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The metric a weekly review row is about (docs/architecture/ANALYTICS.md §7).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum WeeklyReviewMetric
 {
 	/// <summary>The week's training load over all activities.</summary>

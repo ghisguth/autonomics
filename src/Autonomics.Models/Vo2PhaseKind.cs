@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The direction of a VO2 max trend phase (docs/architecture/ANALYTICS.md §9).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum Vo2PhaseKind
 {
 	/// <summary>The 28-day mean rose by at least 0.5 over a run of rising days.</summary>

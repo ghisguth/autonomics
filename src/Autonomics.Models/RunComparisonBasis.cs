@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>What a like-for-like comparison of one workout type is judged on (docs/architecture/ANALYTICS.md §5).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum RunComparisonBasis
 {
 	/// <summary>The peak portion: fastest 1 km and max heart rate, for the hard workout types.</summary>

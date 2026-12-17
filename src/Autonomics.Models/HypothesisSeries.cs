@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The weekly series a hypothesis predicts from or onto; a <c>Change</c> member is the first difference.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum HypothesisSeries
 {
 	/// <summary>The week-over-week change of the VO2 max.</summary>

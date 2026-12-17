@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The POC verdict of one hypothesis test.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum HypothesisVerdict
 {
 	/// <summary>The Benjamini-Hochberg adjusted p is under 0.05.</summary>

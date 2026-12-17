@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>Why a hypothesis test did not fit; <see cref="None"/> is a fitted test.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum HypothesisFitFailure
 {
 	/// <summary>The test fitted.</summary>

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>A context tag a user enters for a local day; stored in <c>day_tags</c>, user input with no raw source (docs/architecture/DATA-MODEL.md §5).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum DayTag
 {
 	/// <summary>The user was ill.</summary>

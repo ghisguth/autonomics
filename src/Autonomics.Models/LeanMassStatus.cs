@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>What the fat-free mass says about the cut (docs/architecture/ANALYTICS.md §11).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum LeanMassStatus
 {
 	/// <summary>No fat-free trend to judge.</summary>

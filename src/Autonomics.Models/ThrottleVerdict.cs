@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>What one Readiness Throttle signal says for a day (docs/architecture/ANALYTICS.md §8).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum ThrottleVerdict
 {
 	/// <summary>The signal's rule fired.</summary>

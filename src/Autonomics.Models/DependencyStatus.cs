@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>Reachability of a dependency (a database) as the status endpoint reports it.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum DependencyStatus
 {
 	/// <summary>The dependency is not configured in this environment.</summary>

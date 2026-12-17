@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>Where the smoothed weight stands against the target band (docs/architecture/ANALYTICS.md §11).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum WeightBandPosition
 {
 	/// <summary>No band or no trend to place.</summary>

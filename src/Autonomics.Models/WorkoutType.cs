@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The kind of run a classification rule assigns (docs/architecture/ANALYTICS.md §4).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum WorkoutType
 {
 	/// <summary>A threshold session.</summary>

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>How the floors of an HR zone profile were made (<c>hr_zone_profiles.method</c>); consumers use only the floors.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum HrZoneMethod
 {
 	/// <summary>Floors at 50, 60, 70, 80 and 90 percent of the maximum heart rate.</summary>

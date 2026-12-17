@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>Which projections <c>POST /api/reprocess</c> rebuilds; each scope also fills its response field.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum ReprocessScope
 {
 	/// <summary>The <c>daily_wellness</c> projection.</summary>

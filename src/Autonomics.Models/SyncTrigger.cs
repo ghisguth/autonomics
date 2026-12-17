@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>What started a sync run (<c>sync_runs.trigger</c>).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum SyncTrigger
 {
 	/// <summary>A scheduled CronJob tick.</summary>

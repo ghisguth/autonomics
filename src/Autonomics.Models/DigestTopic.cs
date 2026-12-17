@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The signal a weekly digest observation is about (docs/architecture/ANALYTICS.md §7).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum DigestTopic
 {
 	/// <summary>The week's mean last-night HRV against the baseline mean.</summary>

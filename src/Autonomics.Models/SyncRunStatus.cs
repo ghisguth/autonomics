@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Autonomics.Models;
 
 /// <summary>The outcome of a sync run (<c>sync_runs.status</c>).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(StrictJsonStringEnumConverter))]
 public enum SyncRunStatus
 {
 	/// <summary>The run has started and not finished.</summary>
