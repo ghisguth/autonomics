@@ -7843,9 +7843,16 @@ tasks:
   depends_on: []
   notes: 'Falsifier M6.94 round 1 E6 (outside): removing Math.max(0, to) at ThrottleStripView.tsx:125 makes ArrowLeft
     on the first day throw; jsdom swallows the handler throw and all 63 throttle tests pass. Make the clamp observable
-    (e.g. no throw / assert selection) so a dropped clamp goes red.'
+    (e.g. no throw / assert selection) so a dropped clamp goes red. [2026-12-17 item 2] Throttle strip: a clickable day
+    cell shows the pointer cursor (fixes M4.42)'
   fixes: none
   batch: B014
+  items:
+  - {n: 2, title: 'Throttle strip: a clickable day cell shows the pointer cursor', fixes: M4.42, at: '2026-12-17T09:03-08:00',
+    notes: 'User 2026-12-17: "If day is clickable, cursor should change to pointer, On Dashboard strip." The Condition
+      row''s day cells are buttons (src/Autonomics/ClientApp/src/throttle/ThrottleStripView.tsx:168, class ''appearance-none
+      ...'') with no cursor class, and Tailwind 4''s preflight gives a button cursor: default. Add cursor-pointer to the
+      clickable cells only (the signal and Tags rows are spans, not clickable); pin it in ThrottleStripView.test.tsx.'}
 - id: M6.113
   milestone: M6
   title: settings/integrity.ts still invalidates the ["body", "goal"] prefix instead of queryKeys.bodyGoal
