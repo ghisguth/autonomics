@@ -206,9 +206,11 @@ describe("ThrottleStripView", () => {
 		}
 		unmount();
 
-		// No selection draws no marker row, so the unselected dashboard shots stay byte-identical.
+		// No selection draws no marker row at all, so the unselected dashboard shots stay byte-identical.
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 		expect(screen.queryByTestId("selection-bar")).not.toBeInTheDocument();
+		// Condition row, four signal rows, Tags row, month axis: nothing between the Tags row and the axis.
+		expect(Array.from(screen.getByTestId("strip-grid").children)).toHaveLength(7);
 	});
 
 	it("leaves the drawn grid to assistive technology now that its condition cells are focusable buttons", () => {
