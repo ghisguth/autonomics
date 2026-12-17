@@ -7717,7 +7717,7 @@ tasks:
     the Summary and in the Throttle directive'
   tier: T2
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
