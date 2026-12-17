@@ -987,6 +987,16 @@ describe("TimeSeriesChart markers", () => {
 		expect(title.textContent).toBe("Tue, Aug 11: Illness, Fast");
 	});
 
+	it("lists the hovered tagged day's tags in the chart tooltip", async () => {
+		const { container } = render(<TimeSeriesChart title="Training" unit="km" series={mixed} data={days} markers={markers} />);
+
+		const box = { x: 0, y: 0, left: 0, top: 0, right: 640, bottom: 240, width: 640, height: 240, toJSON: () => ({}) };
+		const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(box);
+		fireEvent.mouseMove(container.querySelector(".recharts-wrapper") as Element, { clientX: 330, clientY: 100 });
+		await waitFor(() => expect(screen.queryByText("Tags: Illness, Fast")).not.toBeNull());
+		rect.mockRestore();
+	});
+
 	it("centres the marker key like the legend", () => {
 		render(<TimeSeriesChart title="Training" unit="km" series={mixed} data={days} markers={markers} />);
 

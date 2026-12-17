@@ -388,7 +388,7 @@ export function TimeSeriesChart({ title, unit, series, data, bands = [], ranges 
 										/>
 									),
 								)}
-								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} />} />
+								<Tooltip content={(props) => <ChartTooltip {...props} unit={unit} markers={marked} />} />
 								{legendEntries >= 2 && (
 									<Legend
 										wrapperStyle={{ color: "var(--text-secondary)", fontSize: 12 }}

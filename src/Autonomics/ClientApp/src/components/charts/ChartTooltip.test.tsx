@@ -72,4 +72,27 @@ describe("ChartTooltip", () => {
 
 		expect(screen.getByText(`Value: ${text}`)).toBeInTheDocument();
 	});
+
+	it("lists the day's tags as a Tags line when the row's day has a marker, matched by date and not by index", () => {
+		render(
+			<ChartTooltip
+				active
+				payload={payload}
+				unit="km"
+				markers={[
+					{ date: "2026-09-01", label: "Race" },
+					{ date: "2026-08-10", label: "Illness, Fast" },
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("Tags: Illness, Fast")).toBeInTheDocument();
+	});
+
+	// passes-at-base: an untagged day shows no Tags line, and a marker on another day stays out of this day's card
+	it("shows no Tags line on a day without a marker", () => {
+		render(<ChartTooltip active payload={payload} unit="km" markers={[{ date: "2026-08-11", label: "Race" }]} />);
+
+		expect(screen.queryByText(/^Tags:/)).not.toBeInTheDocument();
+	});
 });
