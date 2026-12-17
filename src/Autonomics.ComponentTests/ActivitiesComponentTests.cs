@@ -85,7 +85,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		run.HrSource.ShouldBe(ExpectedHrSource(RunId));
 		run.ZoneProfileId.ShouldNotBeNull();
 		run.Zones.ShouldAllBe(z => z != null);
-		run.ProjectorVersion.ShouldBe(3);
+		run.ProjectorVersion.ShouldBe(4);
 		run.WorkoutType.ShouldBe("other");
 		run.WorkoutRule.ShouldBeNull();
 		run.ProjectedAt.ShouldBe(_time.GetUtcNow());
@@ -128,7 +128,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 			sets[n].VolumeKg.ShouldBe(Kilograms(entry, "volume"));
 		}
 
-		sets.ShouldAllBe(s => s.ProjectorVersion == 3 && s.ProjectedAt == _time.GetUtcNow());
+		sets.ShouldAllBe(s => s.ProjectorVersion == 4 && s.ProjectedAt == _time.GetUtcNow());
 	}
 
 	[Fact]
@@ -547,6 +547,204 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		problem["title"]!.GetValue<string>().ShouldBe("The stored FIT file of activity 90000000011 cannot be read.");
 	}
 
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldBeSavedReprocessedAndServedAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"threshold"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(response);
+		detail["activity"]!["workoutType"]!.GetValue<string>().ShouldBe("threshold");
+		detail["workoutRule"]!.GetValue<string>().ShouldBe("Manual override");
+		detail["workoutTypeOverridden"]!.GetValue<bool>().ShouldBeTrue();
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.WorkoutType.ShouldBe("threshold");
+		row.WorkoutRule.ShouldBe("Manual override");
+		(await CountOverridesAsync(connection)).ShouldBe(1L);
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideResetShouldClearTheOverrideAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		using var saved = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"threshold"}""");
+		saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var reset = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":null}""");
+
+		// Assert
+		reset.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(reset);
+		detail["activity"]!["workoutType"]!.GetValue<string>().ShouldBe("other");
+		(detail["workoutRule"] is null).ShouldBeTrue();
+		detail["workoutTypeOverridden"]!.GetValue<bool>().ShouldBeFalse();
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.WorkoutType.ShouldBe("other");
+		row.WorkoutRule.ShouldBeNull();
+		(await CountOverridesAsync(connection)).ShouldBe(0L);
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldSurviveReprocessAndRuleEditsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		using var saved = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"threshold"}""");
+		saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act: a full reprocess, then a rule edit that reprocesses every activity.
+		using var second = await PostAsync(client, """{"scope":"activities"}""");
+		var afterReprocess = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		var settings = await ReadAsync(await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken));
+		settings["runClassification"] = JsonNode.Parse("""{"rules":[{"name":"Everything","workoutType":"sprint"}]}""");
+		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri(SettingsPath, UriKind.Relative), body, TestContext.Current.CancellationToken);
+
+		// Assert
+		second.StatusCode.ShouldBe(HttpStatusCode.OK);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		afterReprocess.WorkoutType.ShouldBe("threshold");
+		afterReprocess.WorkoutRule.ShouldBe("Manual override");
+		var afterRuleEdit = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		afterRuleEdit.WorkoutType.ShouldBe("threshold");
+		afterRuleEdit.WorkoutRule.ShouldBe("Manual override");
+		(await CountOverridesAsync(connection)).ShouldBe(1L);
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldReprocessTheRunsOwnLocalDayAsync()
+	{
+		// Arrange: a run that starts late on its local day, near the edge of the one-day range the override reprocesses.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId, 101, new DateTime(2026, 12, 4, 23, 40, 0, DateTimeKind.Unspecified));
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var before = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		_time.Advance(TimeSpan.FromHours(1));
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, 101, """{"workoutType":"threshold"}""");
+
+		// Assert: the one-day reprocess picked the run by its local date, so the row was rebuilt with the override.
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.WorkoutType.ShouldBe("threshold");
+		row.WorkoutRule.ShouldBe("Manual override");
+		row.ProjectedAt.ShouldBe(_time.GetUtcNow());
+		row.ProjectedAt.ShouldNotBe(before.ProjectedAt);
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldAnswerNotFoundForAnUnknownIdAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, 123, """{"workoutType":"threshold"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldAnswerBadRequestForANonRunAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, StrengthId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, StrengthId, """{"workoutType":"threshold"}""");
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		var problem = await ReadAsync(response);
+		problem["errors"]!.AsObject().ContainsKey("workoutType").ShouldBeTrue();
+		(await CountOverridesAsync(connection)).ShouldBe(0L);
+	}
+
+	[Theory]
+	[InlineData("""{}""")]
+	[InlineData("""{"workoutType":"long_z2"}""")]
+	public async Task WorkoutTypeOverrideShouldAnswerBadRequestForAMissingOrUnknownTypeAsync(string body)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, RunId, body);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+		(await CountOverridesAsync(connection)).ShouldBe(0L);
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverridesShouldRefuseAWorkoutTypeThatIsNotAWireNameAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("INSERT INTO activity_workout_overrides (activity_id, workout_type, updated_at) VALUES (@id, 'long_z2', now())", source);
+		command.Parameters.AddWithValue("id", RunId);
+
+		// Act
+		var failure = await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+		// Assert
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		failure.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
+	}
+
 	private static async Task BreakStrengthBlobAsync(AutonomicsWebApplicationFactory factory)
 	{
 		var token = TestContext.Current.CancellationToken;
@@ -618,6 +816,20 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	{
 		using var content = new StringContent(body, Encoding.UTF8, "application/json");
 		return await client.PostAsync(new Uri(ReprocessPath, UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<HttpResponseMessage> PutWorkoutTypeAsync(HttpClient client, long activityId, string body)
+	{
+		using var content = new StringContent(body, Encoding.UTF8, "application/json");
+		return await client.PutAsync(new Uri($"/autonomics/api/activities/{activityId}/workout-type", UriKind.Relative), content, TestContext.Current.CancellationToken);
+	}
+
+	private static async Task<long> CountOverridesAsync(string connection)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand("SELECT count(*) FROM activity_workout_overrides", source);
+		return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
 	}
 
 	private static async Task<JsonObject> ReadAsync(HttpResponseMessage response) =>

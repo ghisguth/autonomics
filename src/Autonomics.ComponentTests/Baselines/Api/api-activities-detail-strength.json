@@ -53,6 +53,7 @@
     ]
   },
   "workoutRule": null,
+  "workoutTypeOverridden": false,
   "zoneProfile": {
     "id": 1,
     "validFrom": "2026-01-01",
