@@ -7698,8 +7698,8 @@ tasks:
     page shows the advice per exercise with the sets it read.'
 - id: M4.63
   milestone: M4
-  title: 'Runs: heart-rate source checks: intervals and threshold on the wrist sensor are flagged; cadence-lock samples
-    leave zone time and decoupling'
+  title: 'Runs: heart-rate source checks (intervals and threshold on the wrist sensor flagged; cadence-lock samples leave
+    zone time and decoupling) and a treadmill category kept out of the outdoor like-for-like comparisons'
   tier: T2
   kind: feature
   status: ready
@@ -7710,7 +7710,9 @@ tasks:
     interval, threshold or VO2 run whose source is not the strap gets a visible flag on the Runs page and in the export.
     (2) Cadence lock: a sample with HR above the Z4 top while pace is slower than a set pace (plan: 162 bpm and 6:30 /km)
     is excluded from zone seconds and decoupling, and the run says how many minutes were excluded. Both thresholds are
-    settings. Reprocess needed; goldens change.'
+    settings. Reprocess needed; goldens change. [2026-12-17 retitle] was ''Runs: heart-rate source checks: intervals and
+    threshold on the wrist sensor are flagged; cadence-lock samples leave zone time and decoupling'': B014 packing, user''s
+    word 2026-12-17: "Let''s poack them." M4.55 folded in'
 - id: M4.64
   milestone: M4
   title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
