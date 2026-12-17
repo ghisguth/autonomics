@@ -38,7 +38,7 @@ export type LeanMassStatus = (typeof LEAN_MASS_STATUSES)[number];
 export const REPROCESS_SCOPES = ["daily", "body", "activities"] as const;
 export type ReprocessScope = (typeof REPROCESS_SCOPES)[number];
 
-export const RUN_COMPARISON_BASES = ["peak", "steadyState"] as const;
+export const RUN_COMPARISON_BASES = ["peak", "steadyState", "heartRate"] as const;
 export type RunComparisonBasis = (typeof RUN_COMPARISON_BASES)[number];
 
 export const RUN_COMPARISON_VERDICTS = ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"] as const;
@@ -65,7 +65,7 @@ export type WeeklyReviewMetric = (typeof WEEKLY_REVIEW_METRICS)[number];
 export const WEIGHT_BAND_POSITIONS = ["unknown", "below", "inBand", "above"] as const;
 export type WeightBandPosition = (typeof WEIGHT_BAND_POSITIONS)[number];
 
-export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"] as const;
+export const WORKOUT_TYPES = ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "treadmill", "other"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
 export interface StatusResponse {
@@ -195,6 +195,8 @@ export interface RunClassificationRule {
 }
 
 export interface RunClassificationSettings {
+	cadenceLockHrBpm: number;
+	cadenceLockPaceSPerKm: number;
 	rules: RunClassificationRule[];
 }
 
@@ -396,6 +398,7 @@ export interface RunComparisonSessionDto {
 	typeKey: string | null;
 	workoutRule: string | null;
 	hrSource: string;
+	hrSourceFlagged: boolean;
 	distanceKm: number | null;
 	durationS: number | null;
 	avgPaceSPerKm: number | null;
@@ -408,6 +411,7 @@ export interface RunComparisonSessionDto {
 	avgPowerW: number | null;
 	wPerBpm: number | null;
 	decouplingPercent: number | null;
+	cadenceLockExcludedMin: number | null;
 	trainingLoad: number | null;
 }
 

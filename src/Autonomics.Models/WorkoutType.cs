@@ -34,6 +34,10 @@ public enum WorkoutType
 	[JsonStringEnumMemberName("trail")]
 	Trail,
 
+	/// <summary>A treadmill run: kept out of the outdoor like-for-like comparisons, foot-pod pace never enters a verdict.</summary>
+	[JsonStringEnumMemberName("treadmill")]
+	Treadmill,
+
 	/// <summary>Anything else.</summary>
 	[JsonStringEnumMemberName("other")]
 	Other,

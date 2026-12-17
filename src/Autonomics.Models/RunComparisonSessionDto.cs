@@ -20,6 +20,9 @@ public sealed class RunComparisonSessionDto
 	/// <summary>Gets where the heart rate came from: <c>strap</c>, <c>optical</c> or <c>unknown</c>.</summary>
 	public required string HrSource { get; init; }
 
+	/// <summary>Gets whether the heart rate source warns on a hard session: an intervals, threshold or VO2 max run recorded without a chest strap.</summary>
+	public required bool HrSourceFlagged { get; init; }
+
 	/// <summary>Gets the distance in kilometres (2 decimals).</summary>
 	public decimal? DistanceKm { get; init; }
 
@@ -55,6 +58,9 @@ public sealed class RunComparisonSessionDto
 
 	/// <summary>Gets the aerobic decoupling in percent (2 decimals).</summary>
 	public decimal? DecouplingPercent { get; init; }
+
+	/// <summary>Gets the minutes held out of the zones and the decoupling as cadence lock (1 decimal); null when nothing was excluded.</summary>
+	public decimal? CadenceLockExcludedMin { get; init; }
 
 	/// <summary>Gets the training load (1 decimal).</summary>
 	public decimal? TrainingLoad { get; init; }

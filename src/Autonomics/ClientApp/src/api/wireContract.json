@@ -12,7 +12,7 @@
     "HypothesisVerdict": ["holds", "suggestive", "weak", "noEffect", "insufficientData"],
     "LeanMassStatus": ["unknown", "ok", "nearFloor", "losingLean", "belowFloor"],
     "ReprocessScope": ["daily", "body", "activities"],
-    "RunComparisonBasis": ["peak", "steadyState"],
+    "RunComparisonBasis": ["peak", "steadyState", "heartRate"],
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
     "SyncRunStatus": ["running", "succeeded", "partial", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp", "backfill"],
@@ -21,7 +21,7 @@
     "Vo2PhaseKind": ["improvement", "decline", "plateau"],
     "WeeklyReviewMetric": ["totalLoad", "runDistanceKm", "strengthSessions", "hrvLastNightMs", "sleepS", "weightKg"],
     "WeightBandPosition": ["unknown", "below", "inBand", "above"],
-    "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]
+    "WorkoutType": ["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "treadmill", "other"]
   },
   "types": {
     "ActivitiesResponse": {
@@ -338,6 +338,8 @@
       "namePattern": "string | null"
     },
     "RunClassificationSettings": {
+      "cadenceLockHrBpm": "number",
+      "cadenceLockPaceSPerKm": "number",
       "rules": "RunClassificationRule[]"
     },
     "RunComparisonDeltaDto": {
@@ -363,6 +365,7 @@
       "typeKey": "string | null",
       "workoutRule": "string | null",
       "hrSource": "string",
+      "hrSourceFlagged": "boolean",
       "distanceKm": "number | null",
       "durationS": "number | null",
       "avgPaceSPerKm": "number | null",
@@ -375,6 +378,7 @@
       "avgPowerW": "number | null",
       "wPerBpm": "number | null",
       "decouplingPercent": "number | null",
+      "cadenceLockExcludedMin": "number | null",
       "trainingLoad": "number | null"
     },
     "RunComparisonsResponse": {

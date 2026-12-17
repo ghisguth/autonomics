@@ -5,7 +5,7 @@ import { throttleSettings } from "../throttle/testFixtures";
 import { toValues } from "./form";
 import { EXCLUDED_TAGS_HELP, SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView";
 
-const values = toValues({ throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
+const values = toValues({ throttle: throttleSettings, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
 
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
 	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };

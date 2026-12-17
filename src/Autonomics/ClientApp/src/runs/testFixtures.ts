@@ -8,6 +8,7 @@ export function session(overrides: Partial<RunComparisonSessionDto> = {}): RunCo
 		typeKey: "running",
 		workoutRule: null,
 		hrSource: "strap",
+		hrSourceFlagged: false,
 		distanceKm: 8.04,
 		durationS: 2415.4,
 		avgPaceSPerKm: 300.4,
@@ -20,6 +21,7 @@ export function session(overrides: Partial<RunComparisonSessionDto> = {}): RunCo
 		avgPowerW: 262,
 		wPerBpm: 1.72,
 		decouplingPercent: 3.4,
+		cadenceLockExcludedMin: null,
 		trainingLoad: 94.5,
 		...overrides,
 	};

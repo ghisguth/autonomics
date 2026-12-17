@@ -67,4 +67,7 @@ public sealed class RunFacts
 
 	/// <summary>Gets the training load.</summary>
 	public decimal? TrainingLoad { get; init; }
+
+	/// <summary>Gets the seconds held out of the zones and the decoupling as cadence lock; null when nothing was excluded or without a FIT file.</summary>
+	public int? CadenceLockExcludedS { get; init; }
 }

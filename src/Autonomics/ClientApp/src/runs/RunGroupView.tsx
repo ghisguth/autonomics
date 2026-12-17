@@ -15,6 +15,7 @@ const noRule = "No rule matched";
 const basisLines: Record<RunComparisonBasis, string> = {
 	peak: "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).",
 	steadyState: "Judged on steady-state pace, HR and respiration.",
+	heartRate: "Compared on heart rate only: treadmill pace comes from the foot pod and never enters a verdict.",
 };
 
 type DeltaKey = Exclude<keyof RunComparisonDeltaDto, "windowSize" | "firstFrom" | "firstTo" | "lastFrom" | "lastTo">;

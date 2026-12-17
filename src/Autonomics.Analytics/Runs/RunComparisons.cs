@@ -55,6 +55,9 @@ public static class RunComparisons
 
 	private static bool IsHard(WorkoutType type) => type is WorkoutType.Threshold or WorkoutType.Intervals or WorkoutType.Vo2Max or WorkoutType.Sprint;
 
+	// The stored wire name, before parsing: the flag is about the session's heart rate source, not its comparison group.
+	private static bool IsHardWorkout(string? workoutType) => workoutType is "intervals" or "threshold" or "vo2max";
+
 	private static RunWorkoutGroupDto Group(WorkoutType type, List<RunFacts> runs)
 	{
 		var basis = IsHard(type) ? RunComparisonBasis.Peak : RunComparisonBasis.SteadyState;
@@ -87,6 +90,7 @@ public static class RunComparisons
 		TypeKey = r.TypeKey,
 		WorkoutRule = r.WorkoutRule,
 		HrSource = r.HrSource,
+		HrSourceFlagged = IsHardWorkout(r.WorkoutType) && r.HrSource != "strap",
 		DistanceKm = Rounded(r.DistanceM / 1000m, 2),
 		DurationS = Rounded(r.MovingS is > 0m ? r.MovingS : r.DurationS, 0),
 		AvgPaceSPerKm = Rounded(Pace(r), 1),

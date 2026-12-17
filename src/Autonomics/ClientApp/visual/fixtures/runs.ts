@@ -50,6 +50,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 				typeKey: base.type === "trail" ? "trail_running" : "running",
 				workoutRule: base.rule,
 				hrSource: "strap",
+				hrSourceFlagged: false,
 				distanceKm,
 				durationS: round(distanceKm * pace, 0),
 				avgPaceSPerKm: round(pace),
@@ -62,6 +63,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 				avgPowerW: power,
 				wPerBpm: round(power / avgHr, 2),
 				decouplingPercent: round(3 - 4 * fitness + noise(2)),
+				cadenceLockExcludedMin: null,
 				trainingLoad: round(60 + distanceKm * 4 + noise(10)),
 			},
 		});

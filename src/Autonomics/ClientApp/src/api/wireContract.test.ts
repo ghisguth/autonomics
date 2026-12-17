@@ -457,7 +457,7 @@ const runClassificationRule: Descriptor<RunClassificationRule> = {
 	namePattern: "string | null",
 };
 
-const runClassificationSettings: Descriptor<RunClassificationSettings> = { rules: "RunClassificationRule[]" };
+const runClassificationSettings: Descriptor<RunClassificationSettings> = { cadenceLockHrBpm: "number", cadenceLockPaceSPerKm: "number", rules: "RunClassificationRule[]" };
 
 const targetSettings: Descriptor<TargetSettings> = {
 	weightMinKg: "number | null",
@@ -657,6 +657,7 @@ const runComparisonSessionDto: Descriptor<RunComparisonSessionDto> = {
 	typeKey: "string | null",
 	workoutRule: "string | null",
 	hrSource: "string",
+	hrSourceFlagged: "boolean",
 	distanceKm: "number | null",
 	durationS: "number | null",
 	avgPaceSPerKm: "number | null",
@@ -669,6 +670,7 @@ const runComparisonSessionDto: Descriptor<RunComparisonSessionDto> = {
 	avgPowerW: "number | null",
 	wPerBpm: "number | null",
 	decouplingPercent: "number | null",
+	cadenceLockExcludedMin: "number | null",
 	trainingLoad: "number | null",
 };
 

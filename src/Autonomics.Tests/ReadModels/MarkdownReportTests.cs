@@ -170,7 +170,7 @@ public sealed class MarkdownReportTests
 			WorkoutType = WorkoutType.Threshold,
 			Basis = RunComparisonBasis.Peak,
 			Verdict = RunComparisonVerdict.InsufficientData,
-			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "wrist", AvgPaceSPerKm = (decimal)seconds }],
+			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "wrist", HrSourceFlagged = false, AvgPaceSPerKm = (decimal)seconds }],
 		};
 		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 1, Groups = [group] };
 
@@ -191,7 +191,7 @@ public sealed class MarkdownReportTests
 			WorkoutType = WorkoutType.Threshold,
 			Basis = RunComparisonBasis.Peak,
 			Verdict = RunComparisonVerdict.InsufficientData,
-			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "wrist", AvgPaceSPerKm = 330m }],
+			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "wrist", HrSourceFlagged = false, AvgPaceSPerKm = 330m }],
 			Deltas = new RunComparisonDeltaDto
 			{
 				WindowSize = 1,

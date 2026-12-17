@@ -9,6 +9,7 @@ export const workoutLabels: Record<WorkoutType, string> = {
 	longZ2: "Long run Z2",
 	baseRecovery: "Base / recovery",
 	trail: "Trail",
+	treadmill: "Treadmill",
 	other: "Other",
 };
 

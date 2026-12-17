@@ -5,7 +5,12 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import { ThrottleCard } from "./ThrottleCard";
 import { greenDay, throttleSettings } from "./testFixtures";
 
-const settings = { throttle: throttleSettings, runClassification: { rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null } satisfies SettingsDto;
+const settings = {
+	throttle: throttleSettings,
+	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [] },
+	targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null },
+	updatedAt: null,
+} satisfies SettingsDto;
 
 describe("ThrottleCard", () => {
 	beforeEach(() => {

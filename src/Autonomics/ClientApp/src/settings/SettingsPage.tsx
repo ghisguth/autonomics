@@ -119,7 +119,7 @@ export function SettingsPage() {
 		}
 
 		setErrors({});
-		save.mutate({ settings: { ...request.settings, runClassification: { rules: parsedRules.rules } }, rulesChanged: !rulesPristine(rules, loaded.runClassification.rules) });
+		save.mutate({ settings: { ...request.settings, runClassification: { ...loaded.runClassification, rules: parsedRules.rules } }, rulesChanged: !rulesPristine(rules, loaded.runClassification.rules) });
 	};
 
 	return (

@@ -29,7 +29,7 @@ const rule: RunClassificationRule = {
 
 const loaded: SettingsDto = {
 	throttle: throttleSettings,
-	runClassification: { rules: [rule] },
+	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule] },
 	targets: { weightMinKg: 70.5, weightMaxKg: 78, leanMassFloorKg: null },
 	updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -37,7 +37,7 @@ const loaded: SettingsDto = {
 const profile: HrZoneProfileDto = { id: 1, validFrom: "2026-01-01", method: "percentMax", maxHrBpm: 190, restingHrBpm: 50, z1Floor: 95, z2Floor: 114, z3Floor: 133, z4Floor: 152, z5Floor: 171, note: null };
 
 const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: "trail", typeKeys: [] };
-const twoRules: SettingsDto = { ...loaded, runClassification: { rules: [rule, second] } };
+const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule, second] } };
 
 function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
 	return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : body));

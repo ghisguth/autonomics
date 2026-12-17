@@ -316,7 +316,6 @@ public sealed class ActivityProjectorTests
 
 	[Theory]
 	[InlineData("""{"activityType":{"typeKey":"trail_running","parentTypeId":1}}""")]
-	[InlineData("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}""")]
 	[InlineData("""{"activityType":{"typeKey":"running","parentTypeId":17}}""")]
 	[InlineData("""{"activityType":{"typeKey":"virtual_run","parentTypeId":1}}""")]
 	public void ProjectShouldTreatEveryRunTypeAsARun(string meta)
@@ -326,6 +325,32 @@ public sealed class ActivityProjectorTests
 
 		// Assert
 		row.WorkoutType.ShouldBe("other");
+	}
+
+	[Fact]
+	public void ProjectShouldGiveATreadmillRunningRunItsOwnTypeWithoutARule()
+	{
+		// Arrange / Act
+		var row = ActivityProjector.Project(Input("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}"""));
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.WorkoutRule.ShouldBeNull();
+	}
+
+	[Fact]
+	public void ProjectShouldKeepATreadmillRunTreadmillEvenWhenAUserRuleMatches()
+	{
+		// Arrange
+		var rules = new RunClassificationSettings().Rules;
+		var input = Input("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1},"activityName":"Threshold"}""", rules: rules);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.WorkoutRule.ShouldBeNull();
 	}
 
 	[Theory]

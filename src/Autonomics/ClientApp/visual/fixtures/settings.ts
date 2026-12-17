@@ -20,6 +20,8 @@ export const settings: SettingsDto = {
 		shortSleepNights: 2,
 	},
 	runClassification: {
+		cadenceLockHrBpm: 162,
+		cadenceLockPaceSPerKm: 390,
 		rules: [
 			{
 				name: "Long easy",

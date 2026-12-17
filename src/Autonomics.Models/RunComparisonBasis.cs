@@ -13,4 +13,8 @@ public enum RunComparisonBasis
 	/// <summary>The steady state: average pace, heart rate and respiration, for the easy and long workout types.</summary>
 	[JsonStringEnumMemberName("steadyState")]
 	SteadyState,
+
+	/// <summary>Heart rate only: the treadmill group, where pace comes from the foot pod and never judges.</summary>
+	[JsonStringEnumMemberName("heartRate")]
+	HeartRate,
 }

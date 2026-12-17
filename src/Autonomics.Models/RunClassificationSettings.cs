@@ -5,6 +5,12 @@ namespace Autonomics.Models;
 /// <summary>The run-classification settings (stored in <c>app_settings.run_classification</c>).</summary>
 public sealed class RunClassificationSettings
 {
+	/// <summary>Gets the heart rate above which an outdoor running sample counts as cadence lock (valid 100 to 250).</summary>
+	public int CadenceLockHrBpm { get; init; } = 162;
+
+	/// <summary>Gets the pace in seconds per kilometre slower than which an outdoor running sample counts as cadence lock (valid 180 to 900; 390 is 6:30/km).</summary>
+	public int CadenceLockPaceSPerKm { get; init; } = 390;
+
 	/// <summary>
 	/// Gets the ordered rules; the first match wins. Without a saved value the default list applies (docs/architecture/ANALYTICS.md §4):
 	/// structured-workout names first, then a long distance, then trail. Name patterns are word-bounded so place names and words such as

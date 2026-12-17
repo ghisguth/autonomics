@@ -48,6 +48,20 @@ public sealed class RunClassifierTests
 	}
 
 	[Fact]
+	public void ClassifyShouldGiveATreadmillRunItsTypeBeforeAnyRule()
+	{
+		// Arrange: a name rule that would match a hard session, and a type-key rule for the treadmill.
+		var facts = Facts() with { TypeKey = "treadmill_running", Name = "Threshold" };
+		var rules = new[] { Rule("Threshold", WorkoutType.Threshold, namePattern: @"(?i)\bthreshold\b") };
+
+		// Act
+		var result = RunClassifier.Classify(facts, rules);
+
+		// Assert
+		result.ShouldBe(new RunClassification(WorkoutType.Treadmill, null));
+	}
+
+	[Fact]
 	public void ClassifyShouldUseTheFirstMatchingRule()
 	{
 		// Arrange
@@ -367,7 +381,7 @@ public sealed class RunClassifierTests
 		var names = Enum.GetValues<WorkoutType>().Select(RunClassifier.WireName).ToArray();
 
 		// Assert
-		names.ShouldBe(["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "other"]);
+		names.ShouldBe(["threshold", "intervals", "vo2max", "sprint", "longZ2", "baseRecovery", "trail", "treadmill", "other"]);
 	}
 
 	[Fact]

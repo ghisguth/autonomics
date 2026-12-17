@@ -462,8 +462,81 @@ public sealed class RunComparisonsTests
 		group.VerdictSummary.ShouldBe("pace -50.0 s/km, avg HR +2.0 bpm (first 2 vs last 2 of 8)");
 	}
 
-	private static RunComparisonsResponse Calculate(params RunFacts[] runs) => RunComparisons.Calculate(Start, End, runs);
+	[Fact]
+	public void CalculateShouldIsolateTreadmillsOnTheHeartRateBasisWithoutAPaceVerdict()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "treadmill", day: 1, avgSpeedMps: 3m, avgHrBpm: 150, fastest1kS: 250m), Run(2, "treadmill", day: 2, avgSpeedMps: 4m, avgHrBpm: 145, fastest1kS: 240m) };
 
+		// Act
+		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.WorkoutType.ShouldBe(WorkoutType.Treadmill);
+		group.Basis.ShouldBe(RunComparisonBasis.HeartRate);
+		group.Verdict.ShouldBe(RunComparisonVerdict.InsufficientData);
+		group.VerdictSummary.ShouldBeNull();
+		group.Deltas.ShouldNotBeNull();
+		(group.Deltas.AvgPaceSPerKm, group.Deltas.Fastest1kS, group.Deltas.Fastest5kS).ShouldBe((null, null, null));
+		group.Deltas.AvgHrBpm.ShouldBe(-5m);
+	}
+
+	[Fact]
+	public void CalculateShouldKeepASingleTreadmillRunWithoutDeltas()
+	{
+		// Arrange / Act
+		var group = Calculate(Run(1, "treadmill")).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.Basis.ShouldBe(RunComparisonBasis.HeartRate);
+		group.Deltas.ShouldBeNull();
+		group.Verdict.ShouldBe(RunComparisonVerdict.InsufficientData);
+		group.VerdictSummary.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldCountTreadmillRunsAmongTheTotalRuns()
+	{
+		// Arrange / Act
+		var response = Calculate(Run(1, "treadmill"), Run(2, "longZ2"));
+
+		// Assert
+		response.TotalRuns.ShouldBe(2);
+	}
+
+	[Theory]
+	[InlineData("intervals", "optical", true)]
+	[InlineData("threshold", "unknown", true)]
+	[InlineData("vo2max", "optical", true)]
+	[InlineData("intervals", "strap", false)]
+	[InlineData("longZ2", "optical", false)]
+	[InlineData("sprint", "optical", false)]
+	public void CalculateShouldFlagOnlyNonStrapHardRuns(string workoutType, string hrSource, bool flagged)
+	{
+		// Arrange
+		var run = Run(1, workoutType, hrSource: hrSource);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.HrSourceFlagged.ShouldBe(flagged);
+	}
+
+	[Fact]
+	public void CalculateShouldExposeCadenceLockExcludedMinutesToOneDecimal()
+	{
+		// Arrange
+		var run = Run(1, "longZ2", cadenceLockExcludedS: 95);
+
+		// Act
+		var session = Calculate(run).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.CadenceLockExcludedMin.ShouldBe(1.6m);
+	}
+
+	private static RunComparisonsResponse Calculate(params RunFacts[] runs) => RunComparisons.Calculate(Start, End, runs);
 	private static RunFacts Run(
 		long id,
 		string? workoutType,
@@ -481,7 +554,9 @@ public sealed class RunComparisonsTests
 		int? avgPowerW = null,
 		decimal? wPerBpm = null,
 		decimal? decouplingPercent = null,
-		decimal? trainingLoad = null) => new()
+		decimal? trainingLoad = null,
+		string hrSource = "strap",
+		int? cadenceLockExcludedS = null) => new()
 		{
 			ActivityId = id,
 			StartTimeLocal = Start.AddDays(day - 1).ToDateTime(new TimeOnly(7, 30)),
@@ -489,7 +564,7 @@ public sealed class RunComparisonsTests
 			TypeKey = "running",
 			WorkoutType = workoutType,
 			WorkoutRule = workoutType is null ? null : "Long run",
-			HrSource = "strap",
+			HrSource = hrSource,
 			DistanceM = distanceM,
 			DurationS = durationS,
 			MovingS = movingS,
@@ -504,5 +579,6 @@ public sealed class RunComparisonsTests
 			WPerBpm = wPerBpm,
 			DecouplingPercent = decouplingPercent,
 			TrainingLoad = trainingLoad,
+			CadenceLockExcludedS = cadenceLockExcludedS,
 		};
 }

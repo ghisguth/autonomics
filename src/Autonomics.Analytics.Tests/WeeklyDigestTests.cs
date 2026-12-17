@@ -654,6 +654,7 @@ public sealed class WeeklyDigestTests
 		Date = date,
 		TypeKey = "running",
 		HrSource = "strap",
+		HrSourceFlagged = false,
 		AvgPaceSPerKm = paceSPerKm,
 		AvgHrBpm = hrBpm,
 		DistanceKm = distanceKm,
