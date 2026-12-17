@@ -7362,7 +7362,7 @@ tasks:
     is held at 53'
   tier: T0
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16: API.md:321 says the blob database is required for a strength session''s detail,
     but the controller skips the zip when FitSha256 is null (ActivitiesController.cs:81): ''...for a strength session
@@ -7374,12 +7374,15 @@ tasks:
   startedAt: 2026-12-16T17:38-08:00
   brief: docs/features/briefs/M6.103.md
   group: M6.103,M6.104
+  doneAt: 2026-12-16T18:15-08:00
+  report: docs/features/reports/M6.103.md
+  commits: [1c95b399, bbec0838]
 - id: M6.104
   milestone: M6
   title: 'Garmin login: an exchange whose only blocks were outage pages is an Outage whatever the last attempt answered'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16 (verified at DiTokenClient.cs:78-89): the outage step is reported only when the
     last attempt was a JSON 400/401/403 (''refusal && outageStep''); three HTML 503s followed by a transport failure,
@@ -7394,6 +7397,10 @@ tasks:
   startedAt: 2026-12-16T17:38-08:00
   brief: docs/features/briefs/M6.104.md
   group: M6.103,M6.104
+  doneAt: 2026-12-16T18:15-08:00
+  report: docs/features/reports/M6.104.md
+  commits: [1c95b399, bbec0838]
+  falsifierGoSha: bbec0838
 - id: M6.105
   milestone: M6
   title: 'Sleep probe: a failed probe is logged and counted, and a stop on the probe records its failure through the same
