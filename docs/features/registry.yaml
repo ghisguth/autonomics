@@ -7182,6 +7182,7 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T15:34-08:00
   brief: docs/features/briefs/M6.94.md
+  rejections: {tests: 1}
 - id: M6.95
   milestone: M6
   title: 'Throttle strip text and tests: use the existing plural(), a generic renderWithNavigate, and remove the test-only
