@@ -333,9 +333,11 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   cursor (the last success skips it); a partial backfill run records `resume_from` — the oldest day of its window
   whose projected-endpoint call failed with a 5xx or a transport error — and the job fetches the window
   [resume day, the chunk's `window_to`] once more before walking on, a day that fails again being given up (each
-  chunk is retried at most once, and a restart between a chunk and its retry loses the retry, like the rest of the
-  job state). Cost: 21 requests a day (20 daily keys and the weight `dateRange` of `stats_and_body`), one per new
-  activity, one opening call and one per page: about 665 for a 30-day chunk with one activity a day, about 11 minutes.
+  chunk is retried at most once). The retry is durable: the partial chunk's row is the retry — the next backfill
+  command fetches the stored resume range first, across a skip, a stop and a restart — and a retry row records no
+  `resume_from`, its absence the once-only marker. Cost: 21 requests a day (20 daily keys and the weight
+  `dateRange` of `stats_and_body`), one per new activity, one opening call and one per page: about 665 for a 30-day
+  chunk with one activity a day, about 11 minutes — the retry of a chunk adds up to a whole chunk more.
   Every chunk lists activity pages from 0 until it reaches its window (about N/100 pages at a depth of N days, ~600
   extra over a 5-year backfill).
 - **Afterwards**: the touched days and activities are re-projected through `ReprocessService` (daily over the days
