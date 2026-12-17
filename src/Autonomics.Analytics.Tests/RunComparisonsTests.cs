@@ -91,12 +91,12 @@ public sealed class RunComparisonsTests
 	}
 
 	[Theory]
-	[InlineData(2, 1)]
-	[InlineData(5, 1)]
-	[InlineData(6, 2)]
-	[InlineData(8, 2)]
-	[InlineData(9, 3)]
-	public void CalculateShouldCompareTheMedianOfTheFirstAndLastThirdsFromSixSessions(int count, int window)
+	[InlineData(6, 3)]
+	[InlineData(8, 3)]
+	[InlineData(11, 3)]
+	[InlineData(12, 4)]
+	[InlineData(15, 5)]
+	public void CalculateShouldCompareTheMedianOfAtLeastThreeSessionsFromSixUp(int count, int window)
 	{
 		// Arrange: the average heart rate of session i is 100 + 10 * i.
 		var runs = Enumerable.Range(0, count).Select(i => Run(100 + i, "baseRecovery", day: i + 1, avgHrBpm: 100 + (10 * i))).ToArray();
@@ -115,24 +115,183 @@ public sealed class RunComparisonsTests
 		deltas.LastTo.ShouldBe(Start.AddDays(count - 1));
 	}
 
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	[InlineData(5)]
+	public void CalculateShouldAnswerInsufficientDataWithoutDeltasBelowSixSessions(int count)
+	{
+		// Arrange
+		var runs = Enumerable.Range(0, count).Select(i => Run(100 + i, "baseRecovery", day: i + 1, avgHrBpm: 100 + (10 * i))).ToArray();
+
+		// Act
+		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.Sessions.Count.ShouldBe(count);
+		group.Deltas.ShouldBeNull();
+		group.Verdict.ShouldBe(RunComparisonVerdict.InsufficientData);
+		group.VerdictSummary.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldFlagAPlannedZ2RunAboveTheHeartRateCeiling()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "longZ2", avgHrBpm: 131), Run(2, "longZ2", avgHrBpm: 130) };
+
+		// Act
+		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, avg HR over 130", null]);
+	}
+
+	[Fact]
+	public void CalculateShouldFlagAPlannedZ2RunOverTheZ4Limit()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "longZ2", z4S: 301), Run(2, "longZ2", z4S: 300) };
+
+		// Act
+		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 5 min", null]);
+	}
+
+	[Fact]
+	public void CalculateShouldOrderTheHeartRateAndZ4PartsOfTheFlag()
+	{
+		// Arrange / Act
+		var session = Calculate(Run(1, "longZ2", avgHrBpm: 140, z4S: 330)).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.Z2ComplianceFlag.ShouldBe("planned Z2, avg HR over 130, Z4 over 5 min");
+	}
+
+	[Fact]
+	public void CalculateShouldFormatAFractionalZ4LimitInvariantly()
+	{
+		// Arrange
+		var settings = new RunClassificationSettings { Z2MaxZ4Min = 5.5 };
+		var runs = new[] { Run(1, "longZ2", z4S: 331), Run(2, "longZ2", z4S: 330) };
+
+		// Act
+		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 5.5 min", null]);
+	}
+
+	[Fact]
+	public void CalculateShouldReadAZeroZ4LimitAsNoZ4()
+	{
+		// Arrange
+		var settings = new RunClassificationSettings { Z2MaxZ4Min = 0 };
+		var runs = new[] { Run(1, "longZ2", z4S: 60), Run(2, "longZ2", z4S: 0) };
+
+		// Act
+		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, no Z4", null]);
+	}
+
+	[Fact]
+	public void CalculateShouldApplyTheStoredCeilingsInsteadOfTheDefaults()
+	{
+		// Arrange
+		var settings = new RunClassificationSettings { Z2MaxAvgHrBpm = 150, Z2MaxZ4Min = 10 };
+		var runs = new[] { Run(1, "longZ2", avgHrBpm: 140, z4S: 660), Run(2, "longZ2", avgHrBpm: 151, z4S: 60) };
+
+		// Act
+		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 10 min", "planned Z2, avg HR over 150"]);
+	}
+
+	[Fact]
+	public void CalculateShouldNeverFlagAMissingHeartRateOrZ4AsViolated()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "longZ2"), Run(2, "longZ2", z4S: 3600), Run(3, "longZ2", avgHrBpm: 200) };
+
+		// Act
+		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe([null, "planned Z2, Z4 over 5 min", "planned Z2, avg HR over 130"]);
+	}
+
+	[Fact]
+	public void CalculateShouldNotFlagOtherWorkoutTypes()
+	{
+		// Arrange / Act
+		var session = Calculate(Run(1, "threshold", avgHrBpm: 200, z4S: 3600)).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
+
+		// Assert
+		session.Z2ComplianceFlag.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldExcludeFlaggedRunsFromTheLongZ2DeltasAndVerdict()
+	{
+		// Arrange: eight compliant easy runs (pace 4 -> 5 m/s) plus one over-the-ceiling run between them.
+		RunFacts[] compliant = [.. Enumerable.Range(0, 8).Select(i => Run(1 + i, "longZ2", day: i + 1, avgSpeedMps: i < 4 ? 4m : 5m, avgHrBpm: 120))];
+		var hot = Run(99, "longZ2", day: 5, avgSpeedMps: 9m, avgHrBpm: 180);
+		var mixed = compliant.Take(4).Concat([hot]).Concat(compliant.Skip(4)).ToArray();
+
+		// Act
+		var group = Calculate(mixed).Groups.ShouldHaveSingleItem();
+		var withoutHot = Calculate(compliant).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.WorkoutType.ShouldBe(WorkoutType.LongZ2);
+		group.Sessions.Count.ShouldBe(9);
+		group.Sessions.ShouldContain(s => s.Z2ComplianceFlag == "planned Z2, avg HR over 130");
+		group.Deltas!.AvgPaceSPerKm.ShouldBe(withoutHot.Deltas!.AvgPaceSPerKm);
+		group.Deltas.WindowSize.ShouldBe(3);
+		group.Verdict.ShouldBe(RunComparisonVerdict.Improving);
+		group.VerdictSummary.ShouldBe(withoutHot.VerdictSummary);
+	}
+
+	[Fact]
+	public void CalculateShouldAnswerInsufficientDataWhenFewerThanSixLongZ2RunsAreCompliant()
+	{
+		// Arrange: eight long runs, three of them over the ceiling: five compliant is not a comparison.
+		var runs = Enumerable.Range(0, 8).Select(i => Run(1 + i, "longZ2", day: i + 1, avgSpeedMps: 4m, avgHrBpm: i < 3 ? 180 : 120)).ToArray();
+
+		// Act
+		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.Sessions.Count.ShouldBe(8);
+		group.Sessions.Count(s => s.Z2ComplianceFlag is not null).ShouldBe(3);
+		group.Deltas.ShouldBeNull();
+		group.Verdict.ShouldBe(RunComparisonVerdict.InsufficientData);
+		group.VerdictSummary.ShouldBeNull();
+	}
+
 	[Fact]
 	public void CalculateShouldTakeTheSliceMedianOfTheNonNullValuesWhenSessionZeroHasNone()
 	{
-		// Arrange: six sessions, windows of two; session 0 has no heart rate, so the first median is session 1's alone.
+		// Arrange: six sessions, windows of three; session 0 has no heart rate, so the first median is sessions 1 and 2's.
 		var runs = Enumerable.Range(0, 6).Select(i => Run(100 + i, "baseRecovery", day: i + 1, avgHrBpm: i == 0 ? null : 100 + (10 * i))).ToArray();
 
 		// Act
 		var deltas = Calculate(runs).Groups.ShouldHaveSingleItem().Deltas.ShouldNotBeNull();
 
 		// Assert
-		deltas.AvgHrBpm.ShouldBe(35m);
+		deltas.AvgHrBpm.ShouldBe(25m);
 	}
 
 	[Fact]
 	public void CalculateShouldLeaveADeltaNullWhenAWindowHasNoValueAndNeverReadItAsZero()
 	{
-		// Arrange
-		var runs = new[] { Run(1, "baseRecovery", day: 1, avgHrBpm: 140), Run(2, "baseRecovery", day: 2) };
+		// Arrange: six sessions; the first window has no heart rate at all.
+		var runs = Enumerable.Range(0, 6).Select(i => Run(100 + i, "baseRecovery", day: i + 1, avgHrBpm: i < 3 ? null : 140)).ToArray();
 
 		// Act
 		var deltas = Calculate(runs).Groups.ShouldHaveSingleItem().Deltas.ShouldNotBeNull();
@@ -279,8 +438,10 @@ public sealed class RunComparisonsTests
 	[InlineData(200, 198, 170, 173, RunComparisonVerdict.Mixed)]
 	public void CalculateShouldJudgeAHardTypeOnTheFastestKilometreAtTheMaxHeartRate(int first1k, int last1k, int firstMaxHr, int lastMaxHr, RunComparisonVerdict expected)
 	{
-		// Arrange
-		var runs = new[] { Run(1, "intervals", day: 1, fastest1kS: first1k, maxHrBpm: firstMaxHr), Run(2, "intervals", day: 2, fastest1kS: last1k, maxHrBpm: lastMaxHr) };
+		// Arrange: two profiles of three sessions, so each window's median is its profile's value exactly.
+		var runs = Profiles(
+			i => Run(1 + i, "intervals", day: 1 + i, fastest1kS: first1k, maxHrBpm: firstMaxHr),
+			i => Run(4 + i, "intervals", day: 4 + i, fastest1kS: last1k, maxHrBpm: lastMaxHr));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
@@ -293,8 +454,12 @@ public sealed class RunComparisonsTests
 	public void CalculateShouldTreatAMissingMaxHeartRateAsNoEvidenceAgainstAHardVerdict()
 	{
 		// Arrange
-		var faster = new[] { Run(1, "sprint", day: 1, fastest1kS: 200), Run(2, "sprint", day: 2, fastest1kS: 190) };
-		var same = new[] { Run(1, "sprint", day: 1, fastest1kS: 200), Run(2, "sprint", day: 2, fastest1kS: 200) };
+		var faster = Profiles(
+			i => Run(1 + i, "sprint", day: 1 + i, fastest1kS: 200),
+			i => Run(4 + i, "sprint", day: 4 + i, fastest1kS: 190));
+		var same = Profiles(
+			i => Run(1 + i, "sprint", day: 1 + i, fastest1kS: 200),
+			i => Run(4 + i, "sprint", day: 4 + i, fastest1kS: 200));
 
 		// Act / Assert
 		Calculate(faster).Groups.Single().Verdict.ShouldBe(RunComparisonVerdict.Improving);
@@ -305,7 +470,9 @@ public sealed class RunComparisonsTests
 	public void CalculateShouldKeepAHardTypeOnInsufficientDataWithoutPeakSplitsEvenWhenTheAveragesMoved()
 	{
 		// Arrange: no fastest-km split, but pace and heart rate improved a lot.
-		var runs = new[] { Run(1, "threshold", day: 1, avgSpeedMps: 3m, avgHrBpm: 160), Run(2, "threshold", day: 2, avgSpeedMps: 4m, avgHrBpm: 150) };
+		var runs = Profiles(
+			i => Run(1 + i, "threshold", day: 1 + i, avgSpeedMps: 3m, avgHrBpm: 160),
+			i => Run(4 + i, "threshold", day: 4 + i, avgSpeedMps: 4m, avgHrBpm: 150));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
@@ -334,11 +501,9 @@ public sealed class RunComparisonsTests
 	public void CalculateShouldJudgeASteadyStateTypeOnPaceAndHeartRateWithRespiration(int firstSpeed, int lastSpeed, int firstHr, int lastHr, int? firstRespiration, int? lastRespiration, RunComparisonVerdict expected)
 	{
 		// Arrange
-		var runs = new[]
-		{
-			Run(1, "baseRecovery", day: 1, avgSpeedMps: firstSpeed, avgHrBpm: firstHr, avgRespiration: firstRespiration),
-			Run(2, "baseRecovery", day: 2, avgSpeedMps: lastSpeed, avgHrBpm: lastHr, avgRespiration: lastRespiration),
-		};
+		var runs = Profiles(
+			i => Run(1 + i, "baseRecovery", day: 1 + i, avgSpeedMps: firstSpeed, avgHrBpm: firstHr, avgRespiration: firstRespiration),
+			i => Run(4 + i, "baseRecovery", day: 4 + i, avgSpeedMps: lastSpeed, avgHrBpm: lastHr, avgRespiration: lastRespiration));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
@@ -395,7 +560,9 @@ public sealed class RunComparisonsTests
 	public void CalculateShouldNotCallASlowerRunEasierWithoutAHeartRate()
 	{
 		// Arrange
-		var runs = new[] { Run(1, "baseRecovery", day: 1, avgSpeedMps: 5, avgRespiration: 30), Run(2, "baseRecovery", day: 2, avgSpeedMps: 4, avgRespiration: 28) };
+		var runs = Profiles(
+			i => Run(1 + i, "baseRecovery", day: 1 + i, avgSpeedMps: 5, avgRespiration: 30),
+			i => Run(4 + i, "baseRecovery", day: 4 + i, avgSpeedMps: 4, avgRespiration: 28));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
@@ -426,47 +593,54 @@ public sealed class RunComparisonsTests
 	[Fact]
 	public void CalculateShouldAnswerInsufficientDataForASteadyStateTypeWithoutAPace()
 	{
-		// Arrange
-		var runs = new[] { Run(1, "trail", day: 1, avgHrBpm: 150), Run(2, "trail", day: 2, avgHrBpm: 140) };
+		// Arrange: six sessions, none with a pace or speed.
+		var runs = Profiles(
+			i => Run(1 + i, "trail", day: 1 + i, avgHrBpm: 150),
+			i => Run(4 + i, "trail", day: 4 + i, avgHrBpm: 140));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
 
-		// Assert
+		// Assert: six sessions still get deltas, but without a pace there is nothing to judge.
 		(group.Verdict, group.VerdictSummary).ShouldBe((RunComparisonVerdict.InsufficientData, null));
+		group.Deltas.ShouldNotBeNull();
 	}
 
 	[Fact]
 	public void CalculateShouldSummariseAPeakVerdictFromTheRoundedDeltasInBasisOrder()
 	{
 		// Arrange
-		var runs = new[] { Run(1, "vo2max", day: 1, fastest1kS: 210.04m, maxHrBpm: 180), Run(2, "vo2max", day: 2, fastest1kS: 205m, maxHrBpm: 178) };
+		var runs = Profiles(
+			i => Run(1 + i, "vo2max", day: 1 + i, fastest1kS: 210.04m, maxHrBpm: 180),
+			i => Run(4 + i, "vo2max", day: 4 + i, fastest1kS: 205m, maxHrBpm: 178));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
 
 		// Assert
-		group.VerdictSummary.ShouldBe("fastest 1 km -5.0 s, max HR -2.0 bpm (first 1 vs last 1 of 2)");
+		group.VerdictSummary.ShouldBe("fastest 1 km -5.0 s, max HR -2.0 bpm (first 3 vs last 3 of 6)");
 	}
 
 	[Fact]
 	public void CalculateShouldSummariseASteadyStateVerdictSkippingNullDeltas()
 	{
-		// Arrange: respiration is missing in the last window, so it is left out; 8 sessions give windows of 2.
-		var runs = Enumerable.Range(0, 8).Select(i => Run(100 + i, "longZ2", day: i + 1, avgSpeedMps: i < 4 ? 4m : 5m, avgHrBpm: i < 4 ? 150 : 152, avgRespiration: i < 4 ? 30m : null)).ToArray();
+		// Arrange: respiration is missing in the last window, so it is left out; 8 sessions give windows of 3.
+		var runs = Enumerable.Range(0, 8).Select(i => Run(100 + i, "baseRecovery", day: i + 1, avgSpeedMps: i < 3 ? 4m : 5m, avgHrBpm: i < 3 ? 150 : 152, avgRespiration: i < 3 ? 30m : null)).ToArray();
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
 
 		// Assert
-		group.VerdictSummary.ShouldBe("pace -50.0 s/km, avg HR +2.0 bpm (first 2 vs last 2 of 8)");
+		group.VerdictSummary.ShouldBe("pace -50.0 s/km, avg HR +2.0 bpm (first 3 vs last 3 of 8)");
 	}
 
 	[Fact]
 	public void CalculateShouldIsolateTreadmillsOnTheHeartRateBasisWithoutAPaceVerdict()
 	{
 		// Arrange
-		var runs = new[] { Run(1, "treadmill", day: 1, avgSpeedMps: 3m, avgHrBpm: 150, fastest1kS: 250m), Run(2, "treadmill", day: 2, avgSpeedMps: 4m, avgHrBpm: 145, fastest1kS: 240m) };
+		var runs = Profiles(
+			i => Run(1 + i, "treadmill", day: 1 + i, avgSpeedMps: 3m, avgHrBpm: 150, fastest1kS: 250m),
+			i => Run(4 + i, "treadmill", day: 4 + i, avgSpeedMps: 4m, avgHrBpm: 145, fastest1kS: 240m));
 
 		// Act
 		var group = Calculate(runs).Groups.ShouldHaveSingleItem();
@@ -537,6 +711,13 @@ public sealed class RunComparisonsTests
 	}
 
 	private static RunComparisonsResponse Calculate(params RunFacts[] runs) => RunComparisons.Calculate(Start, End, runs);
+
+	private static RunComparisonsResponse Calculate(RunClassificationSettings settings, params RunFacts[] runs) => RunComparisons.Calculate(Start, End, runs, settings);
+
+	/// <summary>Six sessions in two profiles of three (days 1–3 and 4–6), so each window of three has its profile's value as its median exactly.</summary>
+	private static RunFacts[] Profiles(Func<int, RunFacts> first, Func<int, RunFacts> last) =>
+		[.. Enumerable.Range(0, 3).Select(first), .. Enumerable.Range(0, 3).Select(last)];
+
 	private static RunFacts Run(
 		long id,
 		string? workoutType,

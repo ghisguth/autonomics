@@ -12,8 +12,8 @@ namespace Autonomics.Analytics.Runs;
 /// <summary>The like-for-like run tables of a range: runs grouped by workout type, first-to-latest deltas and an effort-matched verdict (docs/architecture/ANALYTICS.md §5).</summary>
 public static class RunComparisons
 {
-	/// <summary>From this many sessions a window is a third of them; below it a window is one session.</summary>
-	private const int ThirdsFrom = 6;
+	/// <summary>Below this many eligible sessions there is no comparison: two single sessions are not a like-for-like verdict.</summary>
+	private const int MinimumSessions = 6;
 
 	/// <summary>The change in seconds, bpm or breaths that counts as a real move.</summary>
 	private const decimal Step = 2m;
@@ -22,10 +22,12 @@ public static class RunComparisons
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day.</param>
 	/// <param name="runs">The runs.</param>
+	/// <param name="settings">The run-classification settings that grade planned-Z2 compliance; the defaults when null.</param>
 	/// <returns>The groups of the workout types that have at least one run, in <see cref="WorkoutType"/> order.</returns>
-	public static RunComparisonsResponse Calculate(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs)
+	public static RunComparisonsResponse Calculate(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs, RunClassificationSettings? settings = null)
 	{
 		ArgumentNullException.ThrowIfNull(runs);
+		var classification = settings ?? new RunClassificationSettings();
 		var typed = runs
 			.Where(r => r.WorkoutType is not null && r.Date >= from && r.Date <= to)
 			.Select(r => (Type: ParseType(r.WorkoutType!), Run: r))
@@ -33,7 +35,7 @@ public static class RunComparisons
 		var groups = Enum.GetValues<WorkoutType>()
 			.Select(type => (Type: type, Runs: typed.Where(t => t.Type == type).Select(t => t.Run).OrderBy(r => r.StartTimeLocal).ThenBy(r => r.ActivityId).ToList()))
 			.Where(g => g.Runs.Count > 0)
-			.Select(g => Group(g.Type, g.Runs))
+			.Select(g => Group(g.Type, g.Runs, classification))
 			.ToList();
 		return new RunComparisonsResponse { From = from, To = to, TotalRuns = typed.Count, Groups = groups };
 	}
@@ -58,19 +60,24 @@ public static class RunComparisons
 	// The stored wire name, before parsing: the flag is about the session's heart rate source, not its comparison group.
 	private static bool IsHardWorkout(string? workoutType) => workoutType is "intervals" or "threshold" or "vo2max";
 
-	private static RunWorkoutGroupDto Group(WorkoutType type, List<RunFacts> runs)
+	private static RunWorkoutGroupDto Group(WorkoutType type, List<RunFacts> runs, RunClassificationSettings classification)
 	{
 		// The treadmill's pace comes from the foot pod: the group is compared on heart rate alone and never gets a verdict.
 		var basis = type == WorkoutType.Treadmill ? RunComparisonBasis.HeartRate : IsHard(type) ? RunComparisonBasis.Peak : RunComparisonBasis.SteadyState;
-		var sessions = runs.Select(Session).ToList();
-		if (runs.Count < 2)
+		var sessions = runs.Select(r => Session(r, type, classification)).ToList();
+
+		// A planned-Z2 run over the coach's ceiling keeps its type but leaves the comparison: only compliant sessions are judged.
+		var eligible = type == WorkoutType.LongZ2 && sessions.Any(s => s.Z2ComplianceFlag is not null)
+			? [.. runs.Where((_, i) => sessions[i].Z2ComplianceFlag is null)]
+			: runs;
+		if (eligible.Count < MinimumSessions)
 		{
 			return new RunWorkoutGroupDto { WorkoutType = type, Basis = basis, Sessions = sessions, Verdict = RunComparisonVerdict.InsufficientData };
 		}
 
-		var window = runs.Count >= ThirdsFrom ? runs.Count / 3 : 1;
-		var first = runs.Take(window).ToList();
-		var last = runs.Skip(runs.Count - window).ToList();
+		var window = Math.Max(3, eligible.Count / 3);
+		var first = eligible.Take(window).ToList();
+		var last = eligible.Skip(eligible.Count - window).ToList();
 		var exact = Exact.Of(first, last);
 		var verdict = Judge(basis, exact);
 		return new RunWorkoutGroupDto
@@ -80,11 +87,11 @@ public static class RunComparisons
 			Sessions = sessions,
 			Deltas = exact.Round(window, first, last, basis == RunComparisonBasis.HeartRate),
 			Verdict = verdict,
-			VerdictSummary = verdict == RunComparisonVerdict.InsufficientData ? null : Summarise(basis, exact, window, runs.Count),
+			VerdictSummary = verdict == RunComparisonVerdict.InsufficientData ? null : Summarise(basis, exact, window, eligible.Count),
 		};
 	}
 
-	private static RunComparisonSessionDto Session(RunFacts r) => new()
+	private static RunComparisonSessionDto Session(RunFacts r, WorkoutType type, RunClassificationSettings classification) => new()
 	{
 		ActivityId = r.ActivityId,
 		Date = r.Date,
@@ -93,6 +100,7 @@ public static class RunComparisons
 		HrSource = r.HrSource,
 		HrSourceFlagged = IsHardWorkout(r.WorkoutType) && r.HrSource != "strap",
 		CadenceLockExcludedMin = Rounded(r.CadenceLockExcludedS is { } seconds ? seconds / 60m : null, 1),
+		Z2ComplianceFlag = type == WorkoutType.LongZ2 ? Z2Flag(r, classification) : null,
 		DistanceKm = Rounded(r.DistanceM / 1000m, 2),
 		DurationS = Rounded(r.MovingS is > 0m ? r.MovingS : r.DurationS, 0),
 		AvgPaceSPerKm = Rounded(Pace(r), 1),
@@ -107,6 +115,26 @@ public static class RunComparisons
 		DecouplingPercent = Rounded(r.DecouplingPercent, 2),
 		TrainingLoad = Rounded(r.TrainingLoad, 1),
 	};
+
+	/// <summary>The planned-Z2 compliance flag of one long Z2 run, from the active thresholds; null when the run is compliant. A missing heart rate or Z4 never counts as a violation.</summary>
+	private static string? Z2Flag(RunFacts r, RunClassificationSettings settings)
+	{
+		var parts = new List<string>(2);
+		if (r.AvgHrBpm is { } hr && hr > settings.Z2MaxAvgHrBpm)
+		{
+			parts.Add(string.Create(CultureInfo.InvariantCulture, $"avg HR over {settings.Z2MaxAvgHrBpm}"));
+		}
+
+		if (r.Z4S is { } z4 && z4 / 60m > (decimal)settings.Z2MaxZ4Min)
+		{
+			// A limit of 0 means no Z4 at all on a planned easy run, which reads differently from "Z4 over 0 min".
+			parts.Add(settings.Z2MaxZ4Min == 0
+				? "no Z4"
+				: string.Create(CultureInfo.InvariantCulture, $"Z4 over {settings.Z2MaxZ4Min.ToString("0.##", CultureInfo.InvariantCulture)} min"));
+		}
+
+		return parts.Count == 0 ? null : "planned Z2, " + string.Join(", ", parts);
+	}
 
 	private static decimal? Pace(RunFacts r) => r.AvgSpeedMps is > 0m ? 1000m / r.AvgSpeedMps : r.DurationS is > 0m && r.DistanceM is > 0m ? r.DurationS * 1000m / r.DistanceM : null;
 
