@@ -175,10 +175,10 @@ describe("RunGroupView verdict", () => {
 		expect(metric("Fastest 1 km")).toHaveTextContent("-6.9 s");
 	});
 
-	it("says there is nothing to compare for one session", () => {
+	it("says there is nothing to compare below six sessions", () => {
 		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session()], deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
 
-		expect(screen.getByText("One session: nothing to compare yet")).toBeInTheDocument();
+		expect(screen.getByText("Fewer than 6 sessions: nothing to compare yet")).toBeInTheDocument();
 		expect(screen.queryByText(/first \d+ vs last/)).not.toBeInTheDocument();
 		expect(rows()).toHaveLength(1);
 	});
@@ -186,8 +186,8 @@ describe("RunGroupView verdict", () => {
 	it.each([
 		["peak" as const, "No peak data in a comparison window"],
 		["steadyState" as const, "No pace data in a comparison window"],
-	])("explains a missing summary on a %s group with several sessions", (basis, text) => {
-		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis, deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
+	])("explains a missing summary on a %s group with six or more sessions", (basis, text) => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis, sessions: sessions(6), deltas: null, verdict: "insufficientData", verdictSummary: null })} />);
 
 		expect(screen.getByText(text)).toBeInTheDocument();
 	});
@@ -361,6 +361,40 @@ describe("RunGroupView session table", () => {
 		const [plain, locked] = rows();
 		expect(within(locked).getByText("2.5 min cadence lock")).toBeInTheDocument();
 		expect(within(plain).queryByText(/cadence lock/)).not.toBeInTheDocument();
+	});
+
+	it("shows a planned-Z2 compliance flag prominently under the session date", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, avg HR over 130" }), session({ activityId: 2 })], deltas: null })} />);
+
+		const [plain, flagged] = rows();
+		expect(within(plain).queryByText(/planned Z2/)).not.toBeInTheDocument();
+		const flag = within(flagged).getByText("planned Z2, avg HR over 130");
+		expect(flag).toHaveClass("text-caution", "font-semibold");
+		expect(flag.closest("td")).toBe(cellsOf(flagged)[0]);
+	});
+
+	it("notes the excluded runs when a group has flagged ones", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, Z4 over 5 min" }), session({ activityId: 2 })], deltas: null })} />);
+
+		expect(screen.getByText((content, element) => element?.tagName === "P" && content === "1 planned-Z2 run over the Z2 ceilings is flagged below and left out of the deltas and verdict.")).toBeInTheDocument();
+	});
+
+	it("explains a long-run group short of six compliant sessions", () => {
+		render(
+			<RunGroupView
+				onOpenActivity={vi.fn()}
+				group={group({
+					workoutType: "longZ2",
+					basis: "steadyState",
+					sessions: sessions(8).map((s, i) => (i < 3 ? session({ ...s, z2ComplianceFlag: "planned Z2, avg HR over 130" }) : s)),
+					deltas: null,
+					verdict: "insufficientData",
+					verdictSummary: null,
+				})}
+			/>,
+		);
+
+		expect(screen.getByText("Only 5 of 8 sessions are compliant planned Z2; fewer than 6 to compare yet")).toBeInTheDocument();
 	});
 
 	it("hides the pace columns and the pace deltas of a heart-rate group", () => {

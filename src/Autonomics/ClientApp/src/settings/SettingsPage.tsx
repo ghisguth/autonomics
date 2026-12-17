@@ -42,6 +42,9 @@ export function SettingsPage() {
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
 			await queryClient.invalidateQueries({ queryKey: queryKeys.bodyGoals() });
+
+			// The planned-Z2 ceilings are graded on read: no reprocess ran, but the Runs page's flags and deltas just changed.
+			await queryClient.invalidateQueries({ queryKey: ["runs"] });
 			if (changed) {
 				await invalidateActivityQueries(queryClient);
 			}

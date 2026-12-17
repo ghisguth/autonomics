@@ -152,6 +152,7 @@ function headerClass(column: Column, basis: RunComparisonBasis): string {
 function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis; showRule: boolean; onOpenActivity: (activityId: number) => void }) {
 	const marker = session.hrSourceFlagged ? "No strap on a hard run" : session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
 	const excluded = session.cadenceLockExcludedMin;
+	const z2Flag = session.z2ComplianceFlag;
 	return (
 		<tr className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 			<td className="sticky left-0 bg-inherit px-3 py-2 text-left whitespace-nowrap">
@@ -167,6 +168,12 @@ function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { sessi
 					<span className={`text-caution block text-xs ${session.hrSourceFlagged ? "font-semibold" : ""}`}>
 						{session.hrSourceFlagged && <AlertTriangle aria-hidden="true" className="mr-0.5 inline h-3 w-3" />}
 						{marker}
+					</span>
+				)}
+				{z2Flag !== null && (
+					<span className="text-caution block text-xs font-semibold">
+						<AlertTriangle aria-hidden="true" className="mr-0.5 inline h-3 w-3" />
+						{z2Flag}
 					</span>
 				)}
 				{excluded !== null && excluded > 0 && <span className="text-muted block text-xs">{`${formatDecimal(excluded, 1)} min cadence lock`}</span>}
@@ -221,8 +228,13 @@ function noSummary(group: RunWorkoutGroupDto): string {
 		return "Treadmill runs compare on heart rate only; foot-pod pace never enters a verdict";
 	}
 
-	if (group.sessions.length === 1) {
-		return "One session: nothing to compare yet";
+	if (group.sessions.length < 6) {
+		return "Fewer than 6 sessions: nothing to compare yet";
+	}
+
+	const flagged = group.sessions.filter((s) => s.z2ComplianceFlag !== null).length;
+	if (group.workoutType === "longZ2" && flagged > 0) {
+		return `Only ${group.sessions.length - flagged} of ${group.sessions.length} sessions are compliant planned Z2; fewer than 6 to compare yet`;
 	}
 
 	return group.basis === "peak" ? "No peak data in a comparison window" : "No pace data in a comparison window";
@@ -297,6 +309,7 @@ export function RunGroupView({ group, onOpenActivity }: { group: RunWorkoutGroup
 	const label = workoutLabels[group.workoutType];
 	const { label: verdictLabel, tone, Icon } = verdicts[group.verdict];
 	const shared = sharedRule(group.sessions);
+	const flagged = group.sessions.filter((s) => s.z2ComplianceFlag !== null).length;
 	return (
 		<section id={sectionId(group.workoutType)} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
@@ -315,6 +328,11 @@ export function RunGroupView({ group, onOpenActivity }: { group: RunWorkoutGroup
 				{group.verdictSummary === null && <span className="text-secondary">{noSummary(group)}</span>}
 			</div>
 			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
+			{flagged > 0 && (
+				<p className="text-caution text-xs">
+					{plural(flagged, "planned-Z2 run", "planned-Z2 runs")} over the Z2 ceilings {flagged === 1 ? "is" : "are"} flagged below and left out of the deltas and verdict.
+				</p>
+			)}
 			<SessionTable label={label} basis={group.basis} sessions={group.sessions} showRule={shared === undefined} onOpenActivity={onOpenActivity} />
 			{lacksZones(group.sessions) && (
 				<p className="text-muted text-xs">

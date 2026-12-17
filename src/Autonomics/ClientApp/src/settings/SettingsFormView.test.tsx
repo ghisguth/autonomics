@@ -5,7 +5,12 @@ import { throttleSettings } from "../throttle/testFixtures";
 import { toValues } from "./form";
 import { EXCLUDED_TAGS_HELP, SettingsFormView, type SettingsFormViewProps } from "./SettingsFormView";
 
-const values = toValues({ throttle: throttleSettings, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [] }, targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null }, updatedAt: null });
+const values = toValues({
+	throttle: throttleSettings,
+	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [] },
+	targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null },
+	updatedAt: null,
+});
 
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
 	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
@@ -58,6 +63,17 @@ describe("SettingsFormView", () => {
 		for (const name of ["Readiness Throttle", "Personal targets", "Run classification"]) {
 			expect(within(screen.getByRole("group", { name })).getByRole("heading", { level: 2, name })).toBeInTheDocument();
 		}
+	});
+
+	it("shows the two planned-Z2 ceiling fields with their help lines", () => {
+		render(<SettingsFormView {...props()} />);
+
+		const group = screen.getByRole("group", { name: "Planned Z2" });
+		expect(within(group).getByLabelText("Planned Z2 heart rate ceiling (bpm)")).toHaveValue(130);
+		expect(within(group).getByLabelText("Planned Z2 Z4 limit (min)")).toHaveValue(5);
+		expect(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)")).toHaveAttribute("step", "1");
+		expect(screen.getByLabelText("Planned Z2 Z4 limit (min)")).toHaveAttribute("step", "any");
+		expect(screen.getByLabelText("Planned Z2 Z4 limit (min)")).toHaveAccessibleDescription("Long Z2 runs with more Z4 time than this are flagged and leave the long-run comparison; 0 to 120, and 0 allows none");
 	});
 
 	it("describes the HRV status field by its help line and its error, both linked", () => {

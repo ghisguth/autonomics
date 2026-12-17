@@ -1,7 +1,7 @@
 import type { ApiError } from "../api/client";
 import { DAY_TAGS } from "../api/types";
 import type { RunClassificationSettings, SettingsDto, TargetSettings, ThrottleSettings } from "../api/types";
-import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, z2ComplianceFields, z2Path } from "./fields";
 import { matchRulePath } from "./rules";
 
 /** Field id to the text in its input. */
@@ -10,7 +10,13 @@ export type FormValues = Record<string, string>;
 export type FieldErrors = Record<string, string>;
 
 const throttleFields = throttleGroups.flatMap((group) => group.fields);
-const fieldIds = [...throttleFields.map((field) => throttlePath(field.key)), ...targetFields.map((field) => targetPath(field.key)), ...cadenceLockFields.map((field) => cadenceLockPath(field.key)), EXCLUDED_TAGS_ID];
+const fieldIds = [
+	...throttleFields.map((field) => throttlePath(field.key)),
+	...targetFields.map((field) => targetPath(field.key)),
+	...cadenceLockFields.map((field) => cadenceLockPath(field.key)),
+	...z2ComplianceFields.map((field) => z2Path(field.key)),
+	EXCLUDED_TAGS_ID,
+];
 
 /** The text each input starts with; a null target is an empty input, and the excluded day tags are one comma-separated value in enum order. */
 export function toValues(settings: SettingsDto): FormValues {
@@ -30,6 +36,10 @@ export function toValues(settings: SettingsDto): FormValues {
 		values[cadenceLockPath(field.key)] = String(settings.runClassification[field.key]);
 	}
 
+	for (const field of z2ComplianceFields) {
+		values[z2Path(field.key)] = String(settings.runClassification[field.key]);
+	}
+
 	return values;
 }
 
@@ -39,9 +49,9 @@ export function isPristine(values: FormValues, settings: SettingsDto): boolean {
 }
 
 /**
- * The PUT body: the loaded settings with `throttle`, `targets` and the cadence-lock thresholds replaced, so the rules
- * survive. A throttle field must be a number (a whole one where the model is an integer); an empty target is `null`.
- * Otherwise the field errors.
+ * The PUT body: the loaded settings with `throttle`, `targets`, the cadence-lock thresholds and the planned-Z2
+ * ceilings replaced, so the rules survive. A throttle field must be a number (a whole one where the model is an
+ * integer); an empty target is `null`. Otherwise the field errors.
  */
 export function toRequest(loaded: SettingsDto, values: FormValues): { settings: SettingsDto } | { errors: FieldErrors } {
 	const errors: FieldErrors = {};
@@ -85,6 +95,21 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 		if (text === "") {
 			errors[id] = "Required";
 		} else if (!Number.isInteger(number)) {
+			errors[id] = "Enter a whole number";
+		} else {
+			runClassification[field.key] = number;
+		}
+	}
+
+	for (const field of z2ComplianceFields) {
+		const id = z2Path(field.key);
+		const text = values[id].trim();
+		const number = Number(text);
+		if (text === "") {
+			errors[id] = "Required";
+		} else if (!Number.isFinite(number)) {
+			errors[id] = "Enter a number";
+		} else if (field.kind === "int" && !Number.isInteger(number)) {
 			errors[id] = "Enter a whole number";
 		} else {
 			runClassification[field.key] = number;

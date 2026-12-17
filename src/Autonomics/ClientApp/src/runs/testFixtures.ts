@@ -22,6 +22,7 @@ export function session(overrides: Partial<RunComparisonSessionDto> = {}): RunCo
 		wPerBpm: 1.72,
 		decouplingPercent: 3.4,
 		cadenceLockExcludedMin: null,
+		z2ComplianceFlag: null,
 		trainingLoad: 94.5,
 		...overrides,
 	};

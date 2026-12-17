@@ -197,6 +197,8 @@ export interface RunClassificationRule {
 export interface RunClassificationSettings {
 	cadenceLockHrBpm: number;
 	cadenceLockPaceSPerKm: number;
+	z2MaxAvgHrBpm: number;
+	z2MaxZ4Min: number;
 	rules: RunClassificationRule[];
 }
 
@@ -412,6 +414,7 @@ export interface RunComparisonSessionDto {
 	wPerBpm: number | null;
 	decouplingPercent: number | null;
 	cadenceLockExcludedMin: number | null;
+	z2ComplianceFlag: string | null;
 	trainingLoad: number | null;
 }
 

@@ -29,7 +29,7 @@ const rule: RunClassificationRule = {
 
 const loaded: SettingsDto = {
 	throttle: throttleSettings,
-	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule] },
+	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule] },
 	targets: { weightMinKg: 70.5, weightMaxKg: 78, leanMassFloorKg: null },
 	updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -37,7 +37,7 @@ const loaded: SettingsDto = {
 const profile: HrZoneProfileDto = { id: 1, validFrom: "2026-01-01", method: "percentMax", maxHrBpm: 190, restingHrBpm: 50, z1Floor: 95, z2Floor: 114, z3Floor: 133, z4Floor: 152, z5Floor: 171, note: null };
 
 const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: "trail", typeKeys: [] };
-const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule, second] } };
+const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule, second] } };
 
 function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
 	return new Response(JSON.stringify(String(input).endsWith("/hr-zones") ? [profile] : body));
@@ -172,7 +172,7 @@ describe("SettingsPage", () => {
 			throttle: { ...throttleSettings, baselineDays: 90, hrvSdMultiplier: 1.5 },
 			targets: { weightMinKg: null, weightMaxKg: 78, leanMassFloorKg: 55.5 },
 		});
-		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule] });
+		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule] });
 		expect(client.getQueryState(["throttle"])?.isInvalidated).toBe(true);
 		expect(client.getQueryState(["throttle", "history", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 		expect(client.getQueryData<SettingsDto>(["settings"])?.throttle.baselineDays).toBe(90);
@@ -188,8 +188,29 @@ describe("SettingsPage", () => {
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
-		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 170, cadenceLockPaceSPerKm: 390, rules: [rule] });
+		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 170, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule] });
 		expect(await screen.findByText("Activities reprocessed with the new rules")).toBeInTheDocument();
+	});
+
+	it("shows the planned-Z2 ceilings, saves changed ones without a reprocess, and invalidates the Runs queries", async () => {
+		const { client, user } = await open();
+		client.setQueryData(["runs", "comparisons", "2026-11-10", "2026-12-09"], {});
+		expect(screen.getByRole("group", { name: "Planned Z2" })).toBeInTheDocument();
+		expect(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)")).toHaveValue(130);
+		expect(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)")).toHaveAttribute("step", "1");
+		expect(screen.getByLabelText("Planned Z2 Z4 limit (min)")).toHaveValue(5);
+		expect(screen.getByLabelText("Planned Z2 Z4 limit (min)")).toHaveAttribute("step", "any");
+		await user.clear(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)"));
+		await user.type(screen.getByLabelText("Planned Z2 heart rate ceiling (bpm)"), "125");
+		await user.clear(screen.getByLabelText("Planned Z2 Z4 limit (min)"));
+		await user.type(screen.getByLabelText("Planned Z2 Z4 limit (min)"), "3.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 125, z2MaxZ4Min: 3.5, rules: [rule] });
+		expect(screen.queryByText("Activities reprocessed with the new rules")).not.toBeInTheDocument();
+		expect(reprocessBodies()).toHaveLength(0);
+		expect(client.getQueryState(["runs", "comparisons", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 	});
 
 	it("refuses an empty or fractional cadence-lock threshold and sends nothing", async () => {

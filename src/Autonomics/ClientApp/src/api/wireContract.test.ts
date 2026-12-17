@@ -457,7 +457,7 @@ const runClassificationRule: Descriptor<RunClassificationRule> = {
 	namePattern: "string | null",
 };
 
-const runClassificationSettings: Descriptor<RunClassificationSettings> = { cadenceLockHrBpm: "number", cadenceLockPaceSPerKm: "number", rules: "RunClassificationRule[]" };
+const runClassificationSettings: Descriptor<RunClassificationSettings> = { cadenceLockHrBpm: "number", cadenceLockPaceSPerKm: "number", z2MaxAvgHrBpm: "number", z2MaxZ4Min: "number", rules: "RunClassificationRule[]" };
 
 const targetSettings: Descriptor<TargetSettings> = {
 	weightMinKg: "number | null",
@@ -671,6 +671,7 @@ const runComparisonSessionDto: Descriptor<RunComparisonSessionDto> = {
 	wPerBpm: "number | null",
 	decouplingPercent: "number | null",
 	cadenceLockExcludedMin: "number | null",
+	z2ComplianceFlag: "string | null",
 	trainingLoad: "number | null",
 };
 

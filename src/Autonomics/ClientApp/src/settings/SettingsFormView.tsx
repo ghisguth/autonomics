@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { DAY_TAGS } from "../api/types";
 import { dayTagLabel } from "../format/labels";
 import { toggleTag } from "../throttle/dayTags";
-import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, z2ComplianceFields, z2Path, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
 import { RunRulesEditorView } from "./RunRulesEditorView";
@@ -129,6 +129,14 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 					{cadenceLockFields.map((field) => {
 						const id = cadenceLockPath(field.key);
 						return <NumberField key={id} id={id} label={field.label} kind="int" value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
+					})}
+				</div>
+			</SettingsCard>
+			<SettingsCard as="fieldset" title="Planned Z2">
+				<div className="grid items-start gap-4 sm:grid-cols-2">
+					{z2ComplianceFields.map((field) => {
+						const id = z2Path(field.key);
+						return <NumberField key={id} id={id} label={field.label} kind={field.kind} value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
 					})}
 				</div>
 			</SettingsCard>

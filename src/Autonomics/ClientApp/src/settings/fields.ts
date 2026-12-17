@@ -85,9 +85,23 @@ export const cadenceLockFields: readonly CadenceLockField[] = [
 	{ key: "cadenceLockPaceSPerKm", label: "Cadence-lock pace (s/km)", help: "Outdoor samples slower than this pace count as cadence lock; 180 to 900, and 390 is 6:30/km" },
 ];
 
+export interface Z2ComplianceField {
+	readonly key: keyof Pick<RunClassificationSettings, "z2MaxAvgHrBpm" | "z2MaxZ4Min">;
+	readonly label: string;
+	readonly kind: FieldKind;
+	readonly help: string;
+}
+
+/** The planned-Z2 ceilings: a long Z2 run over either is flagged and leaves the long-run comparison (ANALYTICS.md §5). */
+export const z2ComplianceFields: readonly Z2ComplianceField[] = [
+	{ key: "z2MaxAvgHrBpm", label: "Planned Z2 heart rate ceiling (bpm)", kind: "int", help: "Long Z2 runs averaging above this heart rate are flagged and leave the long-run comparison; 80 to 220" },
+	{ key: "z2MaxZ4Min", label: "Planned Z2 Z4 limit (min)", kind: "decimal", help: "Long Z2 runs with more Z4 time than this are flagged and leave the long-run comparison; 0 to 120, and 0 allows none" },
+];
+
 /** The form's field id, which is also the server's error key: `throttle.baselineDays`, `targets.weightMinKg`. */
 export const throttlePath = (key: keyof ThrottleSettings) => `throttle.${key}`;
 export const targetPath = (key: keyof TargetSettings) => `targets.${key}`;
 export const cadenceLockPath = (key: CadenceLockField["key"]) => `runClassification.${key}`;
+export const z2Path = (key: Z2ComplianceField["key"]) => `runClassification.${key}`;
 
 export const EXCLUDED_TAGS_ID = throttlePath("baselineExcludedTags");
