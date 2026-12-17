@@ -19,7 +19,7 @@ public sealed class FitZipBuilderTests
 		var dropped = FitReader.Read(FitZipBuilder.ZipOfFit(drop)).ShouldNotBeNull();
 		dropped.Sessions.Select(session => session.AvgPower).ShouldBe([250, null], "the dropped power must decode as absent, never as the template's invalid 65535");
 
-		var followUpScalars = FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit(followUp), FitZipBuilder.RoundProfile).ShouldNotBeNull();
+		var followUpScalars = FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit(followUp), FitZipBuilder.RoundProfile, 162, 390).ShouldNotBeNull();
 		followUpScalars.AvgPowerW.ShouldBeNull("a later file must not inherit a poisoned session template");
 	}
 }

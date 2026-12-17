@@ -4,10 +4,16 @@ namespace Autonomics.Garmin.Fit;
 public sealed record FitActivityScalars
 {
 	/// <summary>The extraction rule version; raised on any rule change so projections can be recomputed.</summary>
-	public const int Version = 3;
+	public const int Version = 4;
 
 	/// <summary>Gets where the heart rate came from.</summary>
 	public required HrSource HrSource { get; init; }
+
+	/// <summary>Gets whether the session is a treadmill run; foot-pod pace never counts as cadence lock there.</summary>
+	public bool IsTreadmill { get; init; }
+
+	/// <summary>Gets the seconds held out of the zone seconds and the decoupling as cadence lock; null for a treadmill run.</summary>
+	public int? CadenceLockExcludedS { get; init; }
 
 	/// <summary>Gets the id of the zone profile the zone seconds were computed against.</summary>
 	public long? ZoneProfileId { get; init; }

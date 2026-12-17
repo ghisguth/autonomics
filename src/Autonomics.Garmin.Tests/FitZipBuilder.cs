@@ -27,7 +27,7 @@ internal static class FitZipBuilder
 		Z5Floor = 171,
 	};
 
-	public static byte[] Fit(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null, IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null)
+	public static byte[] Fit(IEnumerable<FitSample> samples, IReadOnlyList<byte>? deviceTypes = null, IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null, IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null, SubSport? sessionSubSport = null)
 	{
 		using var stream = new MemoryStream();
 		var encode = new Encode(ProtocolVersion.V20);
@@ -103,6 +103,11 @@ internal static class FitZipBuilder
 				session.SetAvgPower(avgPower);
 			}
 
+			if (sessionSubSport is { } subSport)
+			{
+				session.SetSubSport(subSport);
+			}
+
 			sessionFieldNums = WriteMessage(encode, session, sessionFieldNums);
 		}
 
@@ -132,8 +137,9 @@ internal static class FitZipBuilder
 		IEnumerable<FitSample> samples,
 		IReadOnlyList<byte>? deviceTypes = null,
 		IReadOnlyList<(byte? Hr, ushort? Power)>? sessions = null,
-		IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null) =>
-		ZipOfFit(Fit(samples, deviceTypes, sessions, events));
+		IReadOnlyList<(uint Seconds, Event Event, EventType Type)>? events = null,
+		SubSport? sessionSubSport = null) =>
+		ZipOfFit(Fit(samples, deviceTypes, sessions, events, sessionSubSport));
 
 	public static byte[] GpxZip() => Zip(("1.gpx", Encoding.UTF8.GetBytes("<gpx/>")));
 

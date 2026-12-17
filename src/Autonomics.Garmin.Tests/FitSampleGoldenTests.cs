@@ -32,7 +32,7 @@ public sealed class FitSampleGoldenTests
 		var profile = ProfileOf(floors);
 
 		// Act
-		var scalars = FitScalarExtractor.Extract(zip, profile).ShouldNotBeNull();
+		var scalars = FitScalarExtractor.Extract(zip, profile, 162, 390).ShouldNotBeNull();
 
 		// Assert
 		scalars.ZoneProfileId.ShouldBe(profile.Id);
@@ -51,7 +51,7 @@ public sealed class FitSampleGoldenTests
 		var meta = ReadMeta(RunId);
 
 		// Act
-		var scalars = FitScalarExtractor.Extract(ReadZip(RunId), FitZipBuilder.RoundProfile).ShouldNotBeNull();
+		var scalars = FitScalarExtractor.Extract(ReadZip(RunId), FitZipBuilder.RoundProfile, 162, 390).ShouldNotBeNull();
 
 		// Assert
 		Math.Abs((double)scalars.Fastest1kS.ShouldNotBeNull() - meta.GetProperty("fastestSplit_1000").GetDouble()).ShouldBeLessThanOrEqualTo(0.05);
@@ -68,7 +68,7 @@ public sealed class FitSampleGoldenTests
 		var meta = ReadMeta(StrengthId);
 
 		// Act
-		var scalars = FitScalarExtractor.Extract(ReadZip(StrengthId), FitZipBuilder.RoundProfile).ShouldNotBeNull();
+		var scalars = FitScalarExtractor.Extract(ReadZip(StrengthId), FitZipBuilder.RoundProfile, 162, 390).ShouldNotBeNull();
 
 		// Assert
 		scalars.AvgHrBpm.ShouldBe((int)Math.Round(meta.GetProperty("averageHR").GetDouble()));
@@ -84,7 +84,7 @@ public sealed class FitSampleGoldenTests
 		// Act
 		foreach (var id in new[] { RunId, StrengthId })
 		{
-			var s = FitScalarExtractor.Extract(ReadZip(id), FitZipBuilder.RoundProfile).ShouldNotBeNull();
+			var s = FitScalarExtractor.Extract(ReadZip(id), FitZipBuilder.RoundProfile, 162, 390).ShouldNotBeNull();
 			text.AppendLine(CultureInfo.InvariantCulture, $"{id} hr_source={s.HrSource} profile={s.ZoneProfileId} z={s.Z1S},{s.Z2S},{s.Z3S},{s.Z4S},{s.Z5S} decoupling={s.DecouplingPercent} fastest1k={s.Fastest1kS} fastest5k={s.Fastest5kS} avg_hr={s.AvgHrBpm} avg_power={s.AvgPowerW} w_per_bpm={s.WPerBpm}");
 		}
 

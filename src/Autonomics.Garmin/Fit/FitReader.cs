@@ -122,7 +122,7 @@ internal static class FitReader
 		}
 
 		var hasStrap = listener.FitMessages.DeviceInfoMesgs.Any(d => d.GetDeviceType() == StrapDeviceType);
-		var sessions = listener.FitMessages.SessionMesgs.Select(s => new FitSession(s.GetAvgHeartRate(), s.GetAvgPower())).ToList();
+		var sessions = listener.FitMessages.SessionMesgs.Select(s => new FitSession(s.GetAvgHeartRate(), s.GetAvgPower(), s.GetSubSport() == SubSport.Treadmill)).ToList();
 		var sets = listener.FitMessages.SetMesgs
 			.Select(m => new FitRawSet(m.GetSetType(), m.GetCategory(0), m.GetCategorySubtype(0), m.GetRepetitions(), m.GetWeight(), m.GetDuration()))
 			.ToList();

@@ -102,7 +102,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		foreach (var row in rows)
 		{
 			row.ZoneProfileId.ShouldBe(profileId);
-			var expected = FitScalarExtractor.Extract(ReadZip(row.ActivityId), SeededProfile(profileId)).ShouldNotBeNull();
+			var expected = FitScalarExtractor.Extract(ReadZip(row.ActivityId), SeededProfile(profileId), 162, 390).ShouldNotBeNull();
 			row.ZoneProfileId.ShouldBe(expected.ZoneProfileId);
 			row.Zones.ShouldBe([expected.Z1S, expected.Z2S, expected.Z3S, expected.Z4S, expected.Z5S]);
 			row.DecouplingPercent.ShouldBe(expected.DecouplingPercent);
@@ -146,7 +146,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
-		var expected = FitScalarExtractor.Extract(ReadZip(RunId), null).ShouldNotBeNull();
+		var expected = FitScalarExtractor.Extract(ReadZip(RunId), null, 162, 390).ShouldNotBeNull();
 		expected.Fastest1kS.ShouldNotBeNull();
 		expected.Fastest5kS.ShouldNotBeNull();
 		row.Fastest1kS.ShouldBe(expected.Fastest1kS);
@@ -565,7 +565,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	private static JsonElement ReadMeta(long id) => JsonElement.Parse(ReadMetaText(id));
 
 	// What the FIT says, read with the extractor under test's own source of truth (M1.5), never assumed.
-	private static string ExpectedHrSource(long id) => FitScalarExtractor.Extract(ReadZip(id), null)!.HrSource.ToString().ToUpperInvariant() switch
+	private static string ExpectedHrSource(long id) => FitScalarExtractor.Extract(ReadZip(id), null, 162, 390)!.HrSource.ToString().ToUpperInvariant() switch
 	{
 		"STRAP" => "strap",
 		"OPTICAL" => "optical",

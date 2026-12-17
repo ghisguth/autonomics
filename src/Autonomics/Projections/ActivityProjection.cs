@@ -43,8 +43,8 @@ public sealed class ActivityProjection : IProjection
 
 		// The settings come through their own connections, so no two commands overlap on the shared one (Npgsql has no MARS).
 		var profiles = await _settings.GetHrZoneProfilesAsync(cancellationToken).ConfigureAwait(false);
-		var rules = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification.Rules;
-		var rows = await ProjectAsync(context, profiles, rules, fromDate, toDate, cancellationToken).ConfigureAwait(false);
+		var runClassification = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification;
+		var rows = await ProjectAsync(context, profiles, runClassification, fromDate, toDate, cancellationToken).ConfigureAwait(false);
 
 		// The raw stream is finished (Npgsql has no MARS), so the range can be replaced; an activity whose start moved across the edge is replaced too, by its id.
 		var ids = rows.Select(r => r.ActivityId).ToArray();
@@ -144,7 +144,7 @@ public sealed class ActivityProjection : IProjection
 		WPerBpm = scalars.WPerBpm,
 	};
 
-	private static async Task<FitActivityScalars?> ExtractAsync(BlobDbContext? blobs, long activityId, string sha256, HrZoneProfileDto? profile, CancellationToken cancellationToken)
+	private static async Task<FitActivityScalars?> ExtractAsync(BlobDbContext? blobs, long activityId, string sha256, HrZoneProfileDto? profile, RunClassificationSettings runClassification, CancellationToken cancellationToken)
 	{
 		var blob = (blobs is null ? null : await blobs.ActivityFitBlobs.AsNoTracking().FirstOrDefaultAsync(b => b.ActivityId == activityId, cancellationToken).ConfigureAwait(false))
 			?? throw new ProjectionIntegrityException($"Activity {activityId} has no stored FIT file.");
@@ -156,7 +156,7 @@ public sealed class ActivityProjection : IProjection
 
 		try
 		{
-			return FitScalarExtractor.Extract(blob.ZipBytes, profile);
+			return FitScalarExtractor.Extract(blob.ZipBytes, profile, runClassification.CadenceLockHrBpm, runClassification.CadenceLockPaceSPerKm);
 		}
 		catch (FitDecodeException ex)
 		{
@@ -166,7 +166,7 @@ public sealed class ActivityProjection : IProjection
 
 	// The raw rows are read first (Npgsql has no MARS); the blobs come from the other database, one zip at a time. A stored file that is missing,
 	// does not match its hash or cannot be decoded fails the whole run: skipping it would silently drop its zones.
-	private async Task<List<ActivityRow>> ProjectAsync(AutonomicsDbContext context, IReadOnlyList<HrZoneProfileDto> profiles, IReadOnlyList<RunClassificationRule> rules, DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
+	private async Task<List<ActivityRow>> ProjectAsync(AutonomicsDbContext context, IReadOnlyList<HrZoneProfileDto> profiles, RunClassificationSettings runClassification, DateOnly? fromDate, DateOnly? toDate, CancellationToken cancellationToken)
 	{
 		var from = fromDate?.ToDateTime(TimeOnly.MinValue);
 		var until = toDate?.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -188,12 +188,12 @@ public sealed class ActivityProjection : IProjection
 				if (activity.FitSha256 is not null)
 				{
 					blobs ??= _blobContextFactory is null ? null : await _blobContextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-					var scalars = await ExtractAsync(blobs, activity.ActivityId, activity.FitSha256, HrZones.InForce(profiles, DateOnly.FromDateTime(activity.StartTimeLocal)), cancellationToken).ConfigureAwait(false);
+					var scalars = await ExtractAsync(blobs, activity.ActivityId, activity.FitSha256, HrZones.InForce(profiles, DateOnly.FromDateTime(activity.StartTimeLocal)), runClassification, cancellationToken).ConfigureAwait(false);
 					fit = scalars is null ? null : ToValues(scalars);
 					fitVersion = FitActivityScalars.Version;
 				}
 
-				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit, rules)));
+				rows.Add(ActivityProjector.Project(new ActivityInput(activity.ActivityId, activity.StartTimeLocal, activity.Meta, activity.FitSha256, fitVersion, fit, runClassification.Rules)));
 			}
 
 			return rows;

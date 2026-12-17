@@ -416,7 +416,7 @@ public sealed class FitScalarExtractorTests
 	[Fact]
 	public void ExtractShouldReturnNullForAZipWithoutFit()
 	{
-		FitScalarExtractor.Extract(FitZipBuilder.GpxZip(), Profile).ShouldBeNull();
+		FitScalarExtractor.Extract(FitZipBuilder.GpxZip(), Profile, 162, 390).ShouldBeNull();
 	}
 
 	[Fact]
@@ -425,13 +425,13 @@ public sealed class FitScalarExtractorTests
 		var fit = FitZipBuilder.Fit(FitZipBuilder.Steady(3, 1, 120));
 		var zip = FitZipBuilder.Zip(("a.fit", fit), ("B.FIT", fit));
 
-		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(zip, Profile));
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(zip, Profile, 162, 390));
 	}
 
 	[Fact]
 	public void ExtractShouldRejectBytesThatAreNotAZip()
 	{
-		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract([1, 2, 3, 4], Profile));
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract([1, 2, 3, 4], Profile, 162, 390));
 	}
 
 	[Fact]
@@ -450,7 +450,7 @@ public sealed class FitScalarExtractorTests
 		fit.Add((byte)(crc & 0xFF));
 		fit.Add((byte)(crc >> 8));
 
-		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit([.. fit]), Profile));
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit([.. fit]), Profile, 162, 390));
 	}
 
 	[Fact]
@@ -459,11 +459,142 @@ public sealed class FitScalarExtractorTests
 		var fit = FitZipBuilder.Fit(FitZipBuilder.Steady(5, 1, 120));
 		fit[^1] ^= 0xFF;
 
-		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit(fit), Profile));
+		Should.Throw<FitDecodeException>(() => FitScalarExtractor.Extract(FitZipBuilder.ZipOfFit(fit), Profile, 162, 390));
+	}
+
+	[Fact]
+	public void CadenceLockShouldTreatALockRecordLikeAMissingHeartRateAndCountItsHold()
+	{
+		// Arrange: a Z2 sample, 60 s of cadence lock (high HR at a slow pace), then the Z2 sample again.
+		FitSample[] samples = [new(0, 120, 0, 3), new(60, 180, 180, 1.5f), new(120, 120, 360, 3)];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		// Assert
+		Zones(scalars).ShouldBe([0, 60, 0, 0, 0]);
+		scalars.CadenceLockExcludedS.ShouldBe(60);
+	}
+
+	[Fact]
+	public void CadenceLockShouldEndTheExcludedHoldAtATimerStop()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 180, 0, 1.5f), new(40, 180, 60, 1.5f), new(100, 120, 180, 3), new(140, 120, 300, 3)];
+		(uint, Dynastream.Fit.Event, Dynastream.Fit.EventType)[] timer =
+		[
+			(0, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+			(40, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Stop),
+			(100, Dynastream.Fit.Event.Timer, Dynastream.Fit.EventType.Start),
+		];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples, events: timer));
+
+		// Assert
+		scalars.CadenceLockExcludedS.ShouldBe(40);
+		Zones(scalars).ShouldBe([0, 40, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void CadenceLockShouldNeverCountAStoppedRunner()
+	{
+		// Arrange: GPS drift at a light keeps a high heart rate at no speed; below 1 m/s is never cadence lock.
+		FitSample[] samples = [new(0, 200, 0, 0), new(60, 200, 0, 0), new(120, 200, 0, 0)];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		// Assert
+		Zones(scalars).ShouldBe([0, 0, 0, 0, 120]);
+		scalars.CadenceLockExcludedS.ShouldBe(0);
+	}
+
+	[Fact]
+	public void CadenceLockShouldNeverCountASampleBelowOneMetrePerSecond()
+	{
+		// Arrange
+		FitSample[] samples = [new(0, 200, 0, 0.9f), new(60, 200, 0, 0.9f), new(120, 120, 108, 3)];
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		// Assert
+		scalars.CadenceLockExcludedS.ShouldBe(0);
+		Zones(scalars).ShouldBe([0, 0, 0, 0, 120]);
+	}
+
+	[Fact]
+	public void CadenceLockShouldUseTheConfiguredThresholds()
+	{
+		// Arrange: HR 163 at 2 m/s (500 s/km) locks at the defaults but not under a 170 bpm floor and a 600 s/km pace.
+		FitSample[] samples = [new(0, 163, 0, 2), new(60, 163, 120, 2), new(120, 120, 240, 3)];
+
+		// Act
+		var locked = FitScalarExtractor.Extract(FitZipBuilder.ZipOfSamples(samples), Profile, 162, 390).ShouldNotBeNull();
+		var relaxedHr = FitScalarExtractor.Extract(FitZipBuilder.ZipOfSamples(samples), Profile, 170, 390).ShouldNotBeNull();
+		var relaxedPace = FitScalarExtractor.Extract(FitZipBuilder.ZipOfSamples(samples), Profile, 162, 600).ShouldNotBeNull();
+
+		// Assert
+		locked.CadenceLockExcludedS.ShouldBe(120);
+		relaxedHr.CadenceLockExcludedS.ShouldBe(0);
+		relaxedPace.CadenceLockExcludedS.ShouldBe(0);
+	}
+
+	[Fact]
+	public void CadenceLockShouldExcludeLockRecordsFromDecoupling()
+	{
+		// Arrange: 90 power-backed records and 110 locked ones: the locked records drop below the decoupling minimum.
+		var samples = Enumerable.Range(0, 200).Select(i => i < 90 ? new FitSample((uint)i, 120, null, null, 200) : new FitSample((uint)i, 180, null, 1.5f, 200)).ToList();
+
+		// Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(samples));
+
+		// Assert
+		scalars.DecouplingPercent.ShouldBeNull();
+		scalars.CadenceLockExcludedS.ShouldBe(109);
+	}
+
+	[Fact]
+	public void IsTreadmillShouldComeFromTheSessionSubSport()
+	{
+		// Arrange
+		var zip = FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 250)], sessionSubSport: Dynastream.Fit.SubSport.Treadmill);
+
+		// Act
+		var scalars = Extract(zip);
+
+		// Assert
+		scalars.IsTreadmill.ShouldBeTrue();
+	}
+
+	[Fact]
+	public void IsTreadmillShouldBeFalseWithoutTheSubSport()
+	{
+		// Arrange / Act
+		var scalars = Extract(FitZipBuilder.ZipOfSamples(FitZipBuilder.Steady(3, 1, 120), sessions: [(125, 250)]));
+
+		// Assert
+		scalars.IsTreadmill.ShouldBeFalse();
+	}
+
+	[Fact]
+	public void CadenceLockShouldNotFilterATreadmillRun()
+	{
+		// Arrange: the same samples as the lock test, on a treadmill session: no pace is ever cadence lock there.
+		FitSample[] samples = [new(0, 120, 0, 3), new(60, 180, 180, 1.5f), new(120, 120, 360, 3)];
+		var zip = FitZipBuilder.ZipOfSamples(samples, sessions: [(125, null)], sessionSubSport: Dynastream.Fit.SubSport.Treadmill);
+
+		// Act
+		var scalars = Extract(zip);
+
+		// Assert
+		Zones(scalars).ShouldBe([0, 60, 0, 0, 60]);
+		scalars.CadenceLockExcludedS.ShouldBeNull();
 	}
 
 	private static FitActivityScalars Extract(byte[] zip, bool withProfile = true) =>
-		FitScalarExtractor.Extract(zip, withProfile ? Profile : null).ShouldNotBeNull();
+		FitScalarExtractor.Extract(zip, withProfile ? Profile : null, 162, 390).ShouldNotBeNull();
 
 	private static int?[] Zones(FitActivityScalars s) => [s.Z1S, s.Z2S, s.Z3S, s.Z4S, s.Z5S];
 
@@ -471,7 +602,7 @@ public sealed class FitScalarExtractorTests
 	{
 		while (!token.IsCancellationRequested)
 		{
-			FitScalarExtractor.Extract(zip, Profile);
+			FitScalarExtractor.Extract(zip, Profile, 162, 390);
 		}
 	}
 
