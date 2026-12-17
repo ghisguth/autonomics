@@ -27,15 +27,24 @@ namespace Autonomics.ComponentTests;
 /// <summary>The app over a real Postgres database with the Garmin client and session replaced by scripted fakes, a fake clock at 2026-12-09 02:00 Los Angeles time, and every log line captured.</summary>
 internal sealed class SyncHarness : IAsyncDisposable
 {
+	/// <summary>The fake clock's epoch: 2026-12-09 02:00 Los Angeles.</summary>
+	private static readonly DateTimeOffset Epoch = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+
 	private readonly AutonomicsWebApplicationFactory _inner;
 	private readonly WebApplicationFactory<Program> _factory;
 	private readonly NpgsqlDataSource _data;
+	private readonly string _connection;
+	private readonly string _blobConnection;
+	private readonly Settings _settings;
 
-	private SyncHarness(AutonomicsWebApplicationFactory inner, WebApplicationFactory<Program> factory, NpgsqlDataSource data, FakeTimeProvider time, FakeGarminConnectClient garmin, FakeGarminSession session, ListLoggerProvider logs)
+	private SyncHarness(AutonomicsWebApplicationFactory inner, WebApplicationFactory<Program> factory, NpgsqlDataSource data, FakeTimeProvider time, FakeGarminConnectClient garmin, FakeGarminSession session, ListLoggerProvider logs, string connection, string blobConnection, Settings settings)
 	{
 		_inner = inner;
 		_factory = factory;
 		_data = data;
+		_connection = connection;
+		_blobConnection = blobConnection;
+		_settings = settings;
 		Time = time;
 		Garmin = garmin;
 		Session = session;
@@ -60,38 +69,14 @@ internal sealed class SyncHarness : IAsyncDisposable
 		ArgumentNullException.ThrowIfNull(postgres);
 		var connection = await postgres.CreateDatabaseAsync();
 		var blobConnection = await postgres.CreateBlobDatabaseAsync();
-		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
+		var time = new FakeTimeProvider(Epoch);
 		var garmin = new FakeGarminConnectClient();
 		var session = new FakeGarminSession();
 		var logs = new ListLoggerProvider();
 		var inner = new AutonomicsWebApplicationFactory(connection, time, blobConnection);
-		var factory = inner.WithWebHostBuilder(builder =>
-		{
-			builder.UseSetting("Sync:RequestDelay", requestDelay);
-			builder.UseSetting("Sync:BackfillPause", backfillPause);
-			if (timeZone is not null)
-			{
-				builder.UseSetting("Calendar:TimeZone", timeZone);
-			}
-
-			if (mock)
-			{
-				builder.UseEnvironment("Development");
-				builder.UseSetting("Sync:Source", "mock");
-			}
-
-			builder.UseSetting("Logging:LogLevel:Autonomics.Sync", "Information");
-			builder.ConfigureTestServices(services =>
-			{
-				services.RemoveAll<IGarminConnectClient>();
-				services.AddSingleton<IGarminConnectClient>(garmin);
-				services.RemoveAll<IGarminSession>();
-				services.AddSingleton<IGarminSession>(session);
-				services.AddSingleton<ILoggerProvider>(logs);
-				configure?.Invoke(services);
-			});
-		});
-		var harness = new SyncHarness(inner, factory, NpgsqlDataSource.Create(connection), time, garmin, session, logs);
+		var settings = new Settings(requestDelay, backfillPause, timeZone, mock, configure);
+		var factory = BuildFactory(inner, settings, garmin, session, logs);
+		var harness = new SyncHarness(inner, factory, NpgsqlDataSource.Create(connection), time, garmin, session, logs, connection, blobConnection, settings);
 		if (seedArchiveDay)
 		{
 			await harness.ExecuteAsync("INSERT INTO garmin_daily_raw VALUES ('2026-12-06', 'steps', '[{\"steps\": 66}]', '2026-12-07T00:00:00Z', 'archive'), ('2026-12-06', 'stats_and_body', '{\"totalSteps\": 66}', '2026-12-07T00:00:00Z', 'archive')");
@@ -117,6 +102,10 @@ internal sealed class SyncHarness : IAsyncDisposable
 
 		return new GarminActivityMeta(id, node.ToJsonString());
 	}
+
+	/// <summary>Restarts the app over the same two databases: a second process with a fresh clock and fresh fakes and no re-seed — a restart keeps only what the store holds.</summary>
+	/// <returns>The new harness over the same databases.</returns>
+	public Task<SyncHarness> RestartAsync() => Task.FromResult(Restart());
 
 	/// <summary>Creates an in-process client of the app under test, for a route that needs the real sync behind it.</summary>
 	public HttpClient CreateClient() => _factory.CreateClient();
@@ -162,33 +151,25 @@ internal sealed class SyncHarness : IAsyncDisposable
 
 	public async Task<JsonNode> CountsOfAsync(long runId) => JsonNode.Parse((string)(await ReadAsync(string.Create(CultureInfo.InvariantCulture, $"SELECT counts::text FROM sync_runs WHERE id = {runId}")))[0])!;
 
-	/// <summary>Stores a sample activity as the seeder would: the raw row, and its zip in the blob database.</summary>
+	/// <summary>Stores a sample activity as the seeder would: the raw row, and its zip in the blob database — or, <paramref name="fileless"/>, the raw row with a null hash and no blob, the state a file-less activity leaves (docs/architecture/GARMIN.md section 4).</summary>
 	/// <param name="id">The sample activity id (90000000010 or 90000000011).</param>
-	public async Task SeedKnownActivityAsync(long id)
+	/// <param name="fileless">Stores the raw row without a hash or blob, as a file-less activity leaves it.</param>
+	public async Task SeedKnownActivityAsync(long id, bool fileless = false)
 	{
 		var token = TestContext.Current.CancellationToken;
-		var zip = await File.ReadAllBytesAsync(GarminSamples.Path($"{id}.zip"), token);
-		var sha = await Services.GetRequiredService<IActivityFitBlobStore>().AddAsync(id, zip, token);
+		string? sha = null;
+		if (!fileless)
+		{
+			var zip = await File.ReadAllBytesAsync(GarminSamples.Path($"{id}.zip"), token);
+			sha = await Services.GetRequiredService<IActivityFitBlobStore>().AddAsync(id, zip, token);
+		}
+
 		var meta = await File.ReadAllTextAsync(GarminSamples.Path($"{id}_meta.json"), token);
 		var start = DateTime.Parse(JsonNode.Parse(meta)!["startTimeLocal"]!.GetValue<string>(), CultureInfo.InvariantCulture);
 		await using var command = _data.CreateCommand("INSERT INTO garmin_activity_raw (activity_id, meta, fit_sha256, start_time_local, fetched_at, source) VALUES (@id, @meta::jsonb, @sha, @start, '2026-12-08T00:00:00Z', 'archive')");
 		command.Parameters.AddWithValue("id", id);
 		command.Parameters.AddWithValue("meta", meta);
-		command.Parameters.AddWithValue("sha", sha);
-		command.Parameters.AddWithValue("start", start);
-		await command.ExecuteNonQueryAsync(token);
-	}
-
-	/// <summary>Stores a sample activity as a fileless row: the raw row with a null hash and no blob, the state a file-less activity leaves (docs/architecture/GARMIN.md section 4).</summary>
-	/// <param name="id">The sample activity id (90000000010 or 90000000011).</param>
-	public async Task SeedFilelessKnownActivityAsync(long id)
-	{
-		var token = TestContext.Current.CancellationToken;
-		var meta = await File.ReadAllTextAsync(GarminSamples.Path($"{id}_meta.json"), token);
-		var start = DateTime.Parse(JsonNode.Parse(meta)!["startTimeLocal"]!.GetValue<string>(), CultureInfo.InvariantCulture);
-		await using var command = _data.CreateCommand("INSERT INTO garmin_activity_raw (activity_id, meta, fit_sha256, start_time_local, fetched_at, source) VALUES (@id, @meta::jsonb, NULL, @start, '2026-12-08T00:00:00Z', 'archive')");
-		command.Parameters.AddWithValue("id", id);
-		command.Parameters.AddWithValue("meta", meta);
+		command.Parameters.AddWithValue("sha", (object?)sha ?? DBNull.Value);
 		command.Parameters.AddWithValue("start", start);
 		await command.ExecuteNonQueryAsync(token);
 	}
@@ -199,4 +180,47 @@ internal sealed class SyncHarness : IAsyncDisposable
 		await _inner.DisposeAsync();
 		await _data.DisposeAsync();
 	}
+
+	// The one builder configuration every app of a harness runs with, so a restart and its process cannot drift.
+	private static WebApplicationFactory<Program> BuildFactory(AutonomicsWebApplicationFactory inner, Settings settings, FakeGarminConnectClient garmin, FakeGarminSession session, ListLoggerProvider logs) =>
+		inner.WithWebHostBuilder(builder =>
+		{
+			builder.UseSetting("Sync:RequestDelay", settings.RequestDelay);
+			builder.UseSetting("Sync:BackfillPause", settings.BackfillPause);
+			if (settings.TimeZone is { } timeZone)
+			{
+				builder.UseSetting("Calendar:TimeZone", timeZone);
+			}
+
+			if (settings.Mock)
+			{
+				builder.UseEnvironment("Development");
+				builder.UseSetting("Sync:Source", "mock");
+			}
+
+			builder.UseSetting("Logging:LogLevel:Autonomics.Sync", "Information");
+			builder.ConfigureTestServices(services =>
+			{
+				services.RemoveAll<IGarminConnectClient>();
+				services.AddSingleton<IGarminConnectClient>(garmin);
+				services.RemoveAll<IGarminSession>();
+				services.AddSingleton<IGarminSession>(session);
+				services.AddSingleton<ILoggerProvider>(logs);
+				settings.Configure?.Invoke(services);
+			});
+		});
+
+	private SyncHarness Restart()
+	{
+		var time = new FakeTimeProvider(Epoch);
+		var garmin = new FakeGarminConnectClient();
+		var session = new FakeGarminSession();
+		var logs = new ListLoggerProvider();
+		var inner = new AutonomicsWebApplicationFactory(_connection, time, _blobConnection);
+		var factory = BuildFactory(inner, _settings, garmin, session, logs);
+		return new SyncHarness(inner, factory, NpgsqlDataSource.Create(_connection), time, garmin, session, logs, _connection, _blobConnection, _settings);
+	}
+
+	// The builder settings every app of a harness is built with; CreateAsync and RestartAsync share them so a restart cannot drift.
+	private sealed record Settings(string RequestDelay, string BackfillPause, string? TimeZone, bool Mock, Action<IServiceCollection>? Configure);
 }

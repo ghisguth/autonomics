@@ -337,7 +337,7 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 	{
 		// Arrange
 		await using var harness = await SyncHarness.CreateAsync(postgres);
-		await harness.SeedFilelessKnownActivityAsync(StrengthId);
+		await harness.SeedKnownActivityAsync(StrengthId, fileless: true);
 		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(90000000020, "2026-12-07 08:00:00"));
 		harness.Garmin.Session.Activities.Add(new GarminActivityMeta(StrengthId, GarminSamples.Text($"{StrengthId}_meta.json")));
 		harness.Garmin.Session.Activities.Add(SyncHarness.Meta(90000000021, "2026-11-20 08:00:00"));
@@ -543,9 +543,105 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 		var windows = await harness.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
 		windows.Count.ShouldBe(3);
 		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
-		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", DBNull.Value]);
 		windows[2].ShouldBe([new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5), "succeeded", DBNull.Value]);
 		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task SkippedRetryChunkIsFetchedFirstByTheNextBackfillAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-01 in the chunk; the job's retry chunk is skipped CoolingDown, and the next backfill command fetches the stored resume range first.
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var service = harness.Services.GetRequiredService<SyncService>();
+		static GarminFetch<string>? Hrv5xx(string key, DateOnly day) =>
+			key == "hrv" && day == new DateOnly(2026, 12, 1) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+		harness.Garmin.Session.Daily = Hrv5xx;
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 11, 1), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await WaitForStageAsync(service, 0, 1);
+
+		// A scheduled run during the pause hits the scripted 429 and cools every trigger: the job's retry chunk is skipped when it leaves the pause.
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, null) : null;
+		var scheduled = await RunDuringPauseAsync(harness, SyncTrigger.Schedule);
+		scheduled.Status.ShouldBe(SyncRunStatus.Failed);
+		await AdvanceUntilDoneAsync(harness, started.Completion);
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		finished.Status.ShouldBe(SyncRunStatus.Skipped);
+
+		// The cool-down has passed: the next backfill command fetches the stored resume range first, then walks on.
+		harness.Time.Advance(TimeSpan.FromMinutes(31));
+		harness.Garmin.Session.Daily = Hrv5xx;
+		harness.Garmin.Session.Stopped = null;
+		var rerun = await RunPausingBackfillAsync(harness, new DateOnly(2026, 11, 1));
+
+		// Assert
+		rerun.Status.ShouldBe(SyncRunStatus.Succeeded);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(5);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9), "failed", DBNull.Value]);
+		windows[2].ShouldBe([DBNull.Value, DBNull.Value, "skipped", DBNull.Value]);
+		windows[3].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", DBNull.Value]);
+		windows[4].ShouldBe([new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5), "succeeded", DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(2);
+	}
+
+	[Fact]
+	public async Task RestartedBackfillShouldFetchTheStoredResumeRangeFirstAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-01; the application stops during the job's first pause, before the retry chunk runs.
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		var service = harness.Services.GetRequiredService<SyncService>();
+		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 1) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 11, 6), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await WaitForStageAsync(service, 0, 1);
+
+		// The application stops in the pause: the job ends with the chunk's partial row, the retry still to run.
+		harness.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		finished.Status.ShouldBe(SyncRunStatus.Partial);
+
+		// Act: a second app over the same databases — a fresh clock and fakes, no re-seed — runs the same command.
+		await using var restarted = await harness.RestartAsync();
+		restarted.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 1) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : null;
+		var rerun = await RunBackfillAsync(restarted, new DateOnly(2026, 11, 6));
+
+		// Assert
+		rerun.Status.ShouldBe(SyncRunStatus.Partial);
+		var windows = await restarted.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(2);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", DBNull.Value]);
+		restarted.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task WalkedAfterARetryChunkShouldAlsoBeRetriedAsync()
+	{
+		// Arrange: hrv answers 5xx on 2026-12-01 (the first chunk) and on 2026-11-03 (the chunk walked after that retry); each chunk gets one retry.
+		await using var harness = await SyncHarness.CreateAsync(postgres, backfillPause: "00:10:00");
+		harness.Garmin.Session.Daily = (key, day) =>
+			key == "hrv" && (day == new DateOnly(2026, 12, 1) || day == new DateOnly(2026, 11, 3))
+				? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null)
+				: null;
+
+		// Act
+		var run = await RunPausingBackfillAsync(harness, new DateOnly(2026, 11, 1));
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		var windows = await harness.ReadAllAsync("SELECT window_from, window_to, status, resume_from FROM sync_runs ORDER BY id");
+		windows.Count.ShouldBe(4);
+		windows[0].ShouldBe([new DateOnly(2026, 11, 6), new DateOnly(2026, 12, 5), "partial", new DateOnly(2026, 12, 1)]);
+		windows[1].ShouldBe([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), "partial", DBNull.Value]);
+		windows[2].ShouldBe([new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5), "partial", new DateOnly(2026, 11, 3)]);
+		windows[3].ShouldBe([new DateOnly(2026, 11, 3), new DateOnly(2026, 11, 5), "partial", DBNull.Value]);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-12-01").ShouldBe(2);
+		harness.Garmin.Session.Requests.Count(r => r == "daily hrv 2026-11-03").ShouldBe(2);
 	}
 
 	// Waits for the job's stage signals with a cap: a stage that never arrives fails the test instead of hanging it.
@@ -606,6 +702,15 @@ public sealed class SyncBackfillComponentTests(PostgresFixture postgres)
 	{
 		var start = await harness.Sync.StartBackfillAsync(from, TestContext.Current.CancellationToken);
 		var started = start.ShouldBeOfType<SyncStarted>();
+		return await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+	}
+
+	// Runs a backfill whose job pauses between its chunks, stepping the fake clock through every pause.
+	private static async Task<SyncRunDto> RunPausingBackfillAsync(SyncHarness harness, DateOnly from)
+	{
+		var start = await harness.Sync.StartBackfillAsync(from, TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await AdvanceUntilDoneAsync(harness, started.Completion);
 		return await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 	}
 }
