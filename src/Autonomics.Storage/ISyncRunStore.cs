@@ -55,8 +55,8 @@ public interface ISyncRunStore
 	/// <returns>The finish time, or <see langword="null"/> when no run stopped that way.</returns>
 	Task<DateTimeOffset?> GetLastStopAsync(CancellationToken cancellationToken);
 
-	/// <summary>Reads where the backfill of the configured source stands: the oldest day finished backfill runs walked, and the window end of a failed newest one.</summary>
+	/// <summary>Reads where the backfill of the configured source stands: the oldest day finished backfill runs walked, the window end of a failed newest one, and a partial run's resume range while no later backfill run covers it.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The progress; both members <see langword="null"/> before the first backfill.</returns>
+	/// <returns>The progress; its members <see langword="null"/> before the first backfill and while nothing is pending.</returns>
 	Task<BackfillProgress> GetBackfillProgressAsync(CancellationToken cancellationToken);
 }

@@ -191,7 +191,28 @@ public sealed class SyncRunStore : ISyncRunStore
 			.Select(e => new { e.Status, e.WindowTo })
 			.FirstOrDefaultAsync(cancellationToken)
 			.ConfigureAwait(false);
-		return new BackfillProgress(walked, newest is { } row && row.Status == failed ? row.WindowTo : null);
+
+		// The durable retry: the newest partial backfill row's resume range, when no later same-source backfill run's window already covers it.
+		var pendingRow = await rows
+			.Where(e => e.Status == partial && e.ResumeFrom != null)
+			.OrderByDescending(e => e.Id)
+			.Select(e => new { e.Id, e.ResumeFrom, e.WindowTo })
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		BackfillPendingRetry? pendingRetry = null;
+		if (pendingRow is { ResumeFrom: { } resumeFrom, WindowTo: { } windowTo })
+		{
+			var covered = await rows
+				.Where(e => e.Id > pendingRow.Id && e.WindowFrom <= resumeFrom && e.WindowTo >= windowTo)
+				.AnyAsync(cancellationToken)
+				.ConfigureAwait(false);
+			if (!covered)
+			{
+				pendingRetry = new BackfillPendingRetry(resumeFrom, windowTo);
+			}
+		}
+
+		return new BackfillProgress(walked, newest is { } row && row.Status == failed ? row.WindowTo : null, pendingRetry);
 	}
 
 	private static List<SyncFailedEndpointDto> ParseFailedEndpoints(string counts)
