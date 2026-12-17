@@ -130,34 +130,45 @@ internal sealed class SyncRunner
 		}
 	}
 
-	private void Fail(string kind, string endpoint, DateOnly? day, StepResult? detail = null, Exception? error = null)
+	private SyncFailure Fail(string kind, string endpoint, DateOnly? day, StepResult? detail = null, Exception? error = null)
 	{
 		var failure = new SyncFailure(kind, endpoint, day, detail, error?.GetType().Name);
 		_state.Failures.Add(failure);
 		SyncLog.StepFailed(_logger, failure.Step, kind, detail?.Status ?? 0, detail?.Body.ToString() ?? "none", detail?.Result ?? "-", detail?.ElapsedMs ?? 0, failure.ErrorType ?? "-");
+		return failure;
 	}
 
 	private void FailCall(GarminFetchFailure failure, string endpoint, DateOnly? day, StepResult? detail)
 	{
-		Fail(failure.ToString(), endpoint, day, detail);
+		var own = Fail(failure.ToString(), endpoint, day, detail);
 		_outages = IsOutage(failure) ? _outages + 1 : 0;
-		if (_session.Stopped is { } stopped)
+		StopFor(own, recorded: true);
+	}
+
+	// The stop decision shared by a failed call and a failed probe: a stop ends the run at the stopping failure, and a failure not yet recorded
+	// (a probe's, whose failure lands in failed_steps only when it stops the run) is recorded before the stop it causes.
+	private void StopFor(SyncFailure own, bool recorded)
+	{
+		if (_session.Stopped is { } stopped && RefreshStop.KindOf(stopped.Refresh) is { } kind)
 		{
-			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization; like every other failure it lands in failed_steps.
-			if (RefreshStop.KindOf(stopped.Refresh) is { } kind)
+			// A refresh the 401 forced and Garmin rate-limited or blocked is that rate limit or block, not a lost authorization; like every other failure it lands in failed_steps, after the stopping call's own failure.
+			if (!recorded)
 			{
-				var refresh = new SyncFailure(kind, RefreshStop.Step, null, detail, null);
-				_state.Failures.Add(refresh);
-				_state.Stop = refresh;
+				_state.Failures.Add(own);
 			}
-			else
-			{
-				_state.Stop = _state.Failures[^1];
-			}
+
+			var refresh = new SyncFailure(kind, RefreshStop.Step, null, own.Detail, null);
+			_state.Failures.Add(refresh);
+			_state.Stop = refresh;
 		}
-		else if (_outages >= _maxOutages)
+		else if (_session.Stopped is not null || _outages >= _maxOutages)
 		{
-			_state.Stop = _state.Failures[^1];
+			if (!recorded)
+			{
+				_state.Failures.Add(own);
+			}
+
+			_state.Stop = own;
 		}
 	}
 
@@ -361,8 +372,8 @@ internal sealed class SyncRunner
 	private async Task RunDailyAsync(CancellationToken cancellationToken)
 	{
 		// The probe asks tomorrow's sleep before the window loop: when the watch already woke on that day (an eastward trip), the run fetches it first
-		// so the day is stored and projected without waiting for a home-zone day to pass. The probe answer itself is never stored; a failed probe
-		// counts toward the outage stop only.
+		// so the day is stored and projected without waiting for a home-zone day to pass. The probe answer itself is never stored; a failed probe is
+		// logged and counted under daily.sleep and counts toward the outage stop only.
 		if (_window.Probe is { } probe)
 		{
 			await PaceAsync(cancellationToken).ConfigureAwait(false);
@@ -380,23 +391,16 @@ internal sealed class SyncRunner
 					Responded();
 					break;
 				case GarminFetchFailed<string> failed:
-					// A failed probe counts toward the outage rule only: it is not a run failure, never lands in failed_steps and never resets the count.
+					// A failed probe is logged and counted under daily.sleep, never resets the outage count and lands in failed_steps only when it stops the run.
+					_state.Daily("sleep").Failed++;
+					var probeFailure = new SyncFailure(failed.Failure.ToString(), "sleep", probe, failed.Step, null);
+					SyncLog.ProbeFailed(_logger, probeFailure.Step, probeFailure.Kind, failed.Step?.Status ?? 0);
 					if (IsOutage(failed.Failure))
 					{
 						_outages++;
 					}
 
-					if (_session.Stopped is { } stopped)
-					{
-						_state.Stop = RefreshStop.KindOf(stopped.Refresh) is { } kind
-							? new SyncFailure(kind, RefreshStop.Step, null, failed.Step, null)
-							: new SyncFailure(failed.Failure.ToString(), "sleep", probe, failed.Step, null);
-					}
-					else if (_outages >= _maxOutages)
-					{
-						_state.Stop = new SyncFailure(failed.Failure.ToString(), "sleep", probe, failed.Step, null);
-					}
-
+					StopFor(probeFailure, recorded: false);
 					break;
 				default:
 					throw new InvalidOperationException("Unknown probe result.");

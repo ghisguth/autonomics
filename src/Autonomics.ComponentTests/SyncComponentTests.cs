@@ -674,6 +674,46 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		run.Error.ShouldBeNull();
 		run.FailedSteps.Count.ShouldBe(0);
 		(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0].ShouldBe("[]");
+		(await harness.CountsOfAsync(run.Id))["daily"]!["sleep"]!["failed"]!.GetValue<int>().ShouldBe(1);
+		harness.Logs.Lines.ShouldContain(line => line.StartsWith("Warning Autonomics.Sync", StringComparison.Ordinal) && line.Contains("probe", StringComparison.Ordinal) && line.Contains("sleep 2026-12-10", StringComparison.Ordinal) && line.Contains("ServerError", StringComparison.Ordinal) && line.Contains("HTTP 0", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task ProbeRateLimitedStopShouldBeListedInTheFailedStepsAsync()
+	{
+		// Arrange: the sleep probe answers 429, which stops the session like any other call.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		var step = new StepResult("api-get", StepOutcome.RateLimited, 429, BodyKind.Json, null, null, null, 5, null);
+		harness.Garmin.Session.Daily = (_, day) => day == new DateOnly(2026, 12, 10) ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, step) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("RateLimited at sleep 2026-12-10");
+		var steps = JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0])!;
+		JsonNode.DeepEquals(steps, JsonNode.Parse("""[{"endpoint":"sleep","day":"2026-12-10","kind":"RateLimited","status":429}]""")).ShouldBeTrue();
+		run.FailedSteps.Count.ShouldBe(1);
+	}
+
+	[Fact]
+	public async Task ProbeRefreshStopShouldBeListedInTheFailedStepsAsync()
+	{
+		// Arrange: the sleep probe 401s; the forced refresh Garmin answers with a rate limit, which stops the run.
+		await using var harness = await SyncHarness.CreateAsync(postgres);
+		harness.Garmin.Session.RefreshOnUnauthorized = new GarminAccessUnavailable("RateLimited");
+		harness.Garmin.Session.Daily = (_, day) => day == new DateOnly(2026, 12, 10) ? new GarminFetchFailed<string>(GarminFetchFailure.Unauthorized, null) : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Failed);
+		run.Error.ShouldBe("RateLimited at refresh");
+		var steps = JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0])!;
+		JsonNode.DeepEquals(steps, JsonNode.Parse("""[{"endpoint":"sleep","day":"2026-12-10","kind":"Unauthorized","status":null},{"endpoint":"refresh","day":null,"kind":"RateLimited","status":null}]""")).ShouldBeTrue();
+		run.FailedSteps.Count.ShouldBe(2);
 	}
 
 	[Fact]

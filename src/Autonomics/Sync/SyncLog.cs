@@ -13,6 +13,9 @@ internal static partial class SyncLog
 	[LoggerMessage(Level = LogLevel.Warning, Message = "Sync step {Step} failed: {Failure} (HTTP {Status}, {Body} body, result {Result}, {ElapsedMs} ms, error {ErrorType})")]
 	public static partial void StepFailed(ILogger logger, string step, string failure, int status, string body, string result, long elapsedMs, string errorType);
 
+	[LoggerMessage(Level = LogLevel.Warning, Message = "Sync probe {Step} failed: {Failure} (HTTP {Status})")]
+	public static partial void ProbeFailed(ILogger logger, string step, string failure, int status);
+
 	[LoggerMessage(Level = LogLevel.Warning, Message = "Sync projection {Scope} failed ({ErrorType}); the raw rows stay and POST /api/reprocess repairs the derived ones")]
 	public static partial void ProjectionFailed(ILogger logger, string scope, string errorType);
 
