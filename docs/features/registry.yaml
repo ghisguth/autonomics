@@ -199,7 +199,7 @@ batches:
   milestone: M2
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
-  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30]
+  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -7895,3 +7895,21 @@ tasks:
   report: docs/features/reports/M6.114.md
   commits: [da0bad27]
   falsifierGoSha: da0bad27
+- id: M4.68
+  milestone: M4
+  title: 'Wellness Vitals: Maximum heart rate reads as a trend: faint daily points, a 7-day peak line, and a headline
+    that never shows today''s unfinished day'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'User 2026-12-17, screenshot of Wellness / Vitals: "Maximum heart rate - kind of hard to read. Can it made better
+    and useful? If you keep points, add trend line or whatever." Today: one point series (src/Autonomics/ClientApp/src/wellness/wellnessFamilies.ts:238),
+    scattered 65-170 bpm because a day''s max depends on whether it held a workout; headline ''65 bpm · avg 118.6'' shows
+    today''s unfinished day (its max so far) and a one-decimal bpm average. Architect''s decisions: (1) keep the daily
+    points, muted; (2) add a 7-day trailing PEAK line (the max of the last 7 days, how hard the week went), beside the
+    existing trailingMean helper (wellnessFamilies.ts:142-144); a mean of daily maxima mixes rest days and is not used;
+    (3) the headline names the latest complete day (before the user''s local today) and the average is whole bpm; today''s
+    point is still drawn. Whether (3) becomes a shared chart option or stays on this chart is the brief''s call, with
+    the visual-baseline cost stated. Table column unchanged.'
+  batch: B014
