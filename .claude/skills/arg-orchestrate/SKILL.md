@@ -79,7 +79,8 @@ subagent a complete input, check what it hands back, and report the truth. The r
    task's contract — spawn `arg-brief` to append a dated `## Amendment` section at the end and commit with
    `tools/arg.py save-brief <ID>`. A T2 task with no brief gets one `arg-brief` subagent (the task id); it returns the
    brief path, and you commit it at once with `.venv/bin/python tools/arg.py save-brief <ID>` (a workflow-file commit,
-   safe while a gate runs). Briefs for later tasks may be written ahead (read-only work), each saved the same way. If
+   safe while a gate runs). A brief writer takes a lane slot (section 2): it is spawned only for the next unit to start,
+   when its brief is missing or must be amended, never ahead for later tasks while the lanes are full. If
    the brief has **Decisions for the user**, run
    `.venv/bin/python tools/arg.py block <ID> --why '<the questions>'`, skip to the next task, and list the questions
    in the final report.
@@ -112,10 +113,10 @@ dirties main and the hooks block git there), no Antigravity `Workspace="branch"`
   The orchestrator runs on the main agent, which has no `agent.md` of its own, so this note lives here.
 - OMP: the `task` tool takes `{ context, tasks: [{ agent, name, task }] }`, with the agent inside each `tasks[]`
   entry, never top-level: `agent: "arg-implement"`, `"arg-brief"` for briefs and `"arg-review"` for the review.
-  OMP allows up to 3 concurrent subagents per agent (`.omp/config.yml`), but use
-  one. A second or third is allowed only for independent **read-only** work (a brief for the next task while nothing
-  is being written). Never two agents that write files or commit at the same time, and never let a subagent spawn its
-  own subagents (the falsifier under the implementer is the one exception).
+  OMP allows up to 3 concurrent subagents per agent (`.omp/config.yml`), but use one. With `caps.lanes` above 1 the
+  slots are the lanes (section 2), and a brief writer takes one of them. Never two agents that write files or commit
+  at the same time, and never let a subagent spawn its own
+  subagents (the falsifier under the implementer is the one exception).
 
 Every subagent prompt is complete on its own: `<repo>`, the task id, the tier, the brief path, the batch id, and
 "commit locally, never push, never amend" (in lane mode also `LANE=` and `R=`). Never tell a subagent to skip
@@ -126,7 +127,9 @@ Section 1's briefs, tiers, groups, check-what-came-back and failure rules hold; 
 Each unit implements in its own lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` (branch `lane/<ID>`, made by
 `make start-task`); main alone writes the registry and runs `make land`, `make check-task` and `make end-task`, one
 unit at a time. `make next` shows a row per lane and the next ready task whose Scope does not clash.
-1. **Fill the lanes**: for each free lane, the next ready unit in batch order (briefed as in section 1 step 1): run
+1. **Fill the lanes**: lanes in flight plus brief writers never exceed `caps.lanes`, so each model-server stream is a
+   lane. For each free lane, the next ready unit in batch order; if its brief is missing or must be amended (section 1
+   step 1), that free lane first runs the `arg-brief` writer, you save the brief, and then the unit starts there. Run
    `make start-task ID=<ID>` on main and keep its `LANE=` and `R=` lines. Refused (exit 1) because its Scope overlaps
    a unit in progress (a hard Scope clash, an implicitly shared file or a manifest): do not fail or block it; try the
    next ready unit for that lane, and try the refused one again when a lane frees. Never force on your own judgment:
