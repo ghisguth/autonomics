@@ -7036,7 +7036,10 @@ tasks:
     by the owner, never committed. Red first: a test that fails while site.env carries a non-example value. [2026-12-17
     retitle] was ''Open source: deploy/site.env holds the neutral example values; this site''s values move to a gitignored
     deploy/site.local.env that the Makefile includes when present'': B014 packing, user''s word 2026-12-17: "Let''s poack
-    them." M5.32, M5.33 and M5.34 folded in'
+    them." M5.32, M5.33 and M5.34 folded in [2026-12-17 note] Packed 2026-12-17: this row also carries M5.32 (remove tools/poc_parity.py,
+    its yaml, tests, fixture, golden and Makefile target), M5.33 (SECURITY.md, CONTRIBUTING.md) and M5.34 (CI workflow:
+    build, unit, component, Python and SPA tests; publishes nothing). Read those rows'' notes. T2 because the four items
+    span config, tools, docs and CI. The brief gives each item its own Done-when lines.'
 - id: M5.31
   milestone: M5
   title: 'Open source: the workflow tools and make targets work with no registry and no briefs, reports, runs or batches
