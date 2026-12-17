@@ -164,8 +164,8 @@ internal sealed class SyncService : ISyncService, IDisposable
 	// it (one retry, then the day is given up). Only a partial run can have one: a succeeded run had no failed call.
 	private static DateOnly? ResumeFrom(SyncRunState state, SyncWindow window, SyncSuccess? lastSuccess)
 	{
-		var leftOut = SyncWindowBounds.LeftOut(window.To);
-		DateOnly? lastLeftOut = lastSuccess is null ? null : SyncWindowBounds.LeftOut(lastSuccess.WindowTo);
+		var leftOut = SyncWindow.LeftOut(window.To);
+		DateOnly? lastLeftOut = lastSuccess is null ? null : SyncWindow.LeftOut(lastSuccess.WindowTo);
 		for (var day = window.From; day <= window.To; day = day.AddDays(1))
 		{
 			var retried = lastSuccess is { ResumeFrom: { } resumedFrom } && day >= resumedFrom && lastLeftOut is { } lastOut && day <= lastOut;

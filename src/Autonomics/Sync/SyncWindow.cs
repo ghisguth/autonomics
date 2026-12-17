@@ -40,9 +40,14 @@ public readonly record struct SyncWindow(DateOnly From, DateOnly To, bool Full, 
 		}
 
 		var cursor = resume ?? lastSuccess?.WindowTo ?? newestRawDay ?? to.AddDays(1 - MaxDays);
-		var latestStart = to.AddDays(1 - MinDays);
+		var latestStart = LeftOut(to);
 		var earliestStart = to.AddDays(1 - MaxDays);
 		var from = cursor < latestStart ? cursor : latestStart;
 		return new SyncWindow(from < earliestStart ? earliestStart : from, to, Full: true, probe);
 	}
+
+	/// <summary>The newest day a window's seven-day minimum (<see cref="MinDays"/>) leaves out: a retry day at or before it is held for one retry.</summary>
+	/// <param name="windowTo">The window's last day.</param>
+	/// <returns>The day <c>windowTo</c> minus <c>MinDays - 1</c>.</returns>
+	internal static DateOnly LeftOut(DateOnly windowTo) => windowTo.AddDays(1 - MinDays);
 }
