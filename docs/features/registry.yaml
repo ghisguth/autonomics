@@ -7245,7 +7245,7 @@ tasks:
   title: 'Wellness markers: a day''s tags show in the chart tooltip, so sighted and touch users can read them'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16: the tag names live only in an SVG <title> on a 1 px dashed line (TimeSeriesChart.tsx:339-351);
     the native tooltip fires only with the pointer exactly on a dash and never on touch. The chart already has a per-day
@@ -7256,6 +7256,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T15:50-08:00
   brief: docs/features/briefs/M6.98.md
+  doneAt: 2026-12-16T16:33-08:00
+  report: docs/features/reports/M6.98.md
+  commits: [8ab7dc58]
+  falsifierGoSha: 8ab7dc58
 - id: M6.99
   milestone: M6
   title: 'Hypotheses table: the inserted lag-scan row keeps the zebra stripes in step; the text-brand guard also scans
