@@ -85,12 +85,12 @@ public sealed class WireContractTests
 
 	private static List<Type> GetWireEnums() =>
 		[.. typeof(StatusResponse).Assembly.GetExportedTypes()
-			.Where(t => t.IsEnum && t.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType == typeof(JsonStringEnumConverter))
+			.Where(t => t.IsEnum && typeof(JsonStringEnumConverter).IsAssignableFrom(t.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType))
 			.OrderBy(t => t.Name, StringComparer.Ordinal)];
 
 	private static List<Type> GetWireTypes() =>
 		[.. typeof(StatusResponse).Assembly.GetExportedTypes()
-			.Where(t => t.IsClass)
+			.Where(t => t.IsClass && !t.IsAbstract && !typeof(JsonConverter).IsAssignableFrom(t))
 			.OrderBy(t => t.Name, StringComparer.Ordinal)];
 
 	private static JsonObject BuildContract()

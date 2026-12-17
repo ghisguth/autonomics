@@ -224,6 +224,7 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 	[InlineData("""{"from":"2026-03-04","to":"2026-03-01"}""")]
 	[InlineData("""{"scope":"weekly"}""")]
 	[InlineData("""{"scope":7}""")]
+	[InlineData("""{"scope":0}""")]
 	[InlineData("""{"from":"1899-12-31"}""")]
 	[InlineData("""{"to":"9999-12-31"}""")]
 	[InlineData("""{"from":"2200-12-31","to":"2201-01-01"}""")]

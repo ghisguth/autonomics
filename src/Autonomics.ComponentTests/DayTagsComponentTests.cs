@@ -98,7 +98,8 @@ public sealed class DayTagsComponentTests(PostgresFixture postgres)
 	[InlineData("2026-13-01", """{"tags":["illness"]}""", "date", "Must be a date (yyyy-MM-dd).")]
 	[InlineData("1899-12-31", """{"tags":["illness"]}""", "date", "Must be a year between 1900 and 2200.")]
 	[InlineData("2026-11-20", """{"tags":["flu"]}""", null, null)]
-	[InlineData("2026-11-20", """{"tags":[9]}""", "tags", "Must list only illness, travel, alcohol, injury, race or fast.")]
+	[InlineData("2026-11-20", """{"tags":[9]}""", null, null)]
+	[InlineData("2026-11-20", """{"tags":[0]}""", null, null)]
 	[InlineData("2026-11-20", "{}", "tags", "Is required.")]
 	[InlineData("2026-11-20", """{"tags":null}""", "tags", "Is required.")]
 	public async Task PutDayTagsShouldRejectABadRequestAsync(string date, string body, string? field, string? message)

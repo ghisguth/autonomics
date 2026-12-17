@@ -234,6 +234,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("durationRange")]
 	[InlineData("elevationRange")]
 	[InlineData("workoutTypeNumber")]
+	[InlineData("workoutTypeInRange")]
 	[InlineData("nullRule")]
 	[InlineData("throttle:baselineDays=6,minimumBaselineDays=6,hrvAverageDays=6")]
 	[InlineData("throttle:baselineDays=366")]
@@ -334,10 +335,10 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		json["throttle"]!["baselineExcludedTags"]!.AsArray().Select(tag => tag!.GetValue<string>()).ShouldBe(["travel", "illness"]);
 	}
 
-	// passes-at-base: keeps the binding rejection
 	[Theory]
 	[InlineData("[\"illness\",\"illness\"]", "Must not list a tag twice.")]
-	[InlineData("[9]", "Must list only illness, travel, alcohol, injury, race or fast.")]
+	[InlineData("[9]", null)]
+	[InlineData("[0]", null)]
 	[InlineData("[\"flu\"]", null)]
 	[InlineData("null", "The BaselineExcludedTags field is required.")]
 	public async Task PutSettingsShouldRejectABadBaselineExcludedTagsListAsync(string tagsJson, string? message)
@@ -439,6 +440,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("unknownMethod")]
 	[InlineData("numericMethod")]
 	[InlineData("numericMethodWithFloors")]
+	[InlineData("numericMethodInRange")]
 	[InlineData("missingMaxHr")]
 	public async Task PostHrZonesShouldRejectInvalidProfilesAsync(string defect)
 	{
@@ -640,6 +642,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("garminWithoutFloors")]
 	[InlineData("floorsNotAscending")]
 	[InlineData("unknownMethod")]
+	[InlineData("numericMethodInRange")]
 	public async Task PutHrZonesShouldRejectInvalidProfilesAsync(string defect)
 	{
 		// Arrange
@@ -1009,6 +1012,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 			case "workoutTypeNumber":
 				rule["workoutType"] = 99;
 				break;
+			case "workoutTypeInRange":
+				rule["workoutType"] = 0;
+				break;
 			case "nullRule":
 				rules.Add(null);
 				break;
@@ -1077,6 +1083,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 			case "numericMethodWithFloors":
 				body["method"] = 7;
 				SetFloors(body, 100, 120, 140, 160, 180);
+				break;
+			case "numericMethodInRange":
+				body["method"] = 0;
 				break;
 			case "missingMaxHr":
 				body.Remove("maxHrBpm");
