@@ -7772,7 +7772,7 @@ tasks:
   milestone: M4
   title: 'Daily steps against Garmin''s own dailyStepGoal: the goal stored beside the day''s steps and a 7-day compliance
     tile; no settings goal'
-  tier: T1
+  tier: T2
   kind: feature
   status: ready
   depends_on: []
