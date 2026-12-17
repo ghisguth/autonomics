@@ -11,6 +11,12 @@ public sealed class RunClassificationSettings
 	/// <summary>Gets the pace in seconds per kilometre slower than which an outdoor running sample counts as cadence lock (valid 180 to 900; 390 is 6:30/km).</summary>
 	public int CadenceLockPaceSPerKm { get; init; } = 390;
 
+	/// <summary>Gets the average heart rate above which a planned long Z2 run is flagged as not compliant (valid 80 to 220).</summary>
+	public int Z2MaxAvgHrBpm { get; init; } = 130;
+
+	/// <summary>Gets the Z4 minutes above which a planned long Z2 run is flagged as not compliant; 0 allows none (valid 0 to 120).</summary>
+	public double Z2MaxZ4Min { get; init; } = 5;
+
 	/// <summary>
 	/// Gets the ordered rules; the first match wins. Without a saved value the default list applies (docs/architecture/ANALYTICS.md §4):
 	/// structured-workout names first, then a long distance, then trail. Name patterns are word-bounded so place names and words such as
