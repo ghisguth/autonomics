@@ -264,7 +264,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, DateOnly? backfillFrom, SyncWindow? chunk, CancellationToken cancellationToken)
+	private async Task<Prelude> PrepareAsync(SyncTrigger trigger, DateOnly? backfillFrom, SyncWindow? chunk, CancellationToken cancellationToken, Func<SyncRunDto, Task>? claim = null)
 	{
 		// A row still "running" while this process holds the gate belongs to a process that is gone.
 		await _runs.AbandonRunningAsync(cancellationToken).ConfigureAwait(false);
@@ -307,6 +307,12 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 
 		var running = await _runs.StartRunAsync(trigger, window.From, window.To, GarminAuthStatus.Connected.ToString(), cancellationToken).ConfigureAwait(false);
+		if (claim is not null)
+		{
+			// The chain claims the row where the prelude inserts it, so a 409 issued while the chunk is being prepared names the running chunk, as API.md promises.
+			await claim(running).ConfigureAwait(false);
+		}
+
 		return new Prelude(null, running, window, lastSuccess, Retry: retry);
 	}
 
@@ -402,7 +408,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 				gateHeld = true;
 
 				// The chunk was planned before the pause and is held across it; the cool-down and session checks still follow the pause, so a stop or an expired session recorded during the pause skips it with no request sent.
-				var prelude = await PrepareAsync(SyncTrigger.Backfill, from, next, stopping).ConfigureAwait(false);
+				var prelude = await PrepareAsync(SyncTrigger.Backfill, from, next, stopping, MarkChainAsync).ConfigureAwait(false);
 				if (prelude.Refused is not null)
 				{
 					break;
@@ -414,7 +420,6 @@ internal sealed class SyncService : ISyncService, IDisposable
 					break;
 				}
 
-				await MarkChainAsync(prelude.Running!).ConfigureAwait(false);
 				SignalChunkStarted();
 				finished = await RunAsync(prelude.Running!, SyncTrigger.Backfill, prelude.Window, prelude.LastSuccess, stopping, plan.Retry).ConfigureAwait(false);
 				await MarkChainAsync(finished).ConfigureAwait(false);
@@ -455,7 +460,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 	}
 
-	// The chain's _running and _backfillNewest writes take _start, the lock StartCoreAsync reads them under for its already-running answers; the prelude never blocks on the gate while holding _start, so this cannot deadlock. Every write names the run newest, so a 409 during a chunk carries the running chunk, as API.md promises.
+	// The chain's claim of its newest run, called by PrepareAsync right after the prelude inserts the chunk's row; the write takes _start, the lock StartCoreAsync reads the newest under for its already-running answers. StartCoreAsync never blocks on the gate while holding _start, so this cannot deadlock.
 	private async Task MarkChainAsync(SyncRunDto run)
 	{
 		await _start.WaitAsync().ConfigureAwait(false);
