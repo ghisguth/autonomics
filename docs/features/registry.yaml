@@ -7500,7 +7500,7 @@ tasks:
   title: 'Backfill job: a stop during planning or preparing ends the job cleanly, and any other job fault is logged'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: an OperationCanceledException from PlanChunkAsync(stopping) (SyncService.cs:375)
     or from PrepareAsync after the gate wait (:393/:397) faults the job task; the fault is unobserved and unlogged (row
@@ -7511,12 +7511,15 @@ tasks:
     open source'''
   fixes: M6.67
   batch: B013
+  startedAt: 2026-12-16T19:56-08:00
+  brief: docs/features/briefs/M6.108.md
+  group: M6.108,M6.109,M6.110
 - id: M6.109
   milestone: M6
   title: 'Pacing test: signal on the fake clock''s timer creation instead of stepping 1 ms with real-time delays'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: the release loop steps the fake clock 1 ms at a time with Task.Delay(1) (about
     1.3 s per run); ''steps > 999'' holds by construction for a 1000 ms delay; it can still time out if the timer registers
@@ -7525,12 +7528,15 @@ tasks:
     on the user''s word: User 2026-12-15: ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.66
   batch: B013
+  startedAt: 2026-12-16T19:56-08:00
+  brief: docs/features/briefs/M6.109.md
+  group: M6.108,M6.109,M6.110
 - id: M6.110
   milestone: M6
   title: 'SyncWindowBounds: the doc names the newest day left out, and SyncWindow.Plan uses the same helper'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: SyncWindowBounds.cs:8 says ''the oldest day a window''s seven-day minimum leaves
     out'' while windowTo - 6 is the newest day left out (day <= LeftOut is the held range); SyncWindow.Plan:43 computes
@@ -7539,6 +7545,9 @@ tasks:
     ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.65
   batch: B013
+  startedAt: 2026-12-16T19:56-08:00
+  brief: docs/features/briefs/M6.110.md
+  group: M6.108,M6.109,M6.110
 - id: M6.111
   milestone: M6
   title: 'GARMIN.md: the ragged wraps beside the M6.70 edits'
