@@ -7431,7 +7431,7 @@ tasks:
     a skip, stop or restart'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: M6.69''s retry lives only in the job''s memory. Chunk 1 ends partial with resume_from
     12-01; a scheduled sync in the pause gets a 429; the retry chunk is skipped (CoolingDown) and the job ends; re-running
@@ -7448,6 +7448,8 @@ tasks:
     ALL code is perfect, next we will work on open source'''
   fixes: M6.69
   batch: B013
+  startedAt: 2026-12-16T18:15-08:00
+  brief: docs/features/briefs/M6.106.md
 - id: M6.107
   milestone: M6
   title: 'Backfill tests: AdvanceUntilDoneAsync counts pauses absolutely and ends on completion, not on a 5 s real-time
