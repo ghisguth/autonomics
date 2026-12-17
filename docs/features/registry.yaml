@@ -7164,7 +7164,7 @@ tasks:
     cell group is a labelled toolbar with the app''s focus style'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review 2026-12-16 (verified on visual/baselines/interactions.spec.ts/strip-day-tags-mobile-light.png):
     cells are 3-4 px wide on a phone, so ''ring-2 ring-inset ring-brand'' (ThrottleStripView.tsx:12, :139) paints the
@@ -7183,6 +7183,10 @@ tasks:
   startedAt: 2026-12-16T15:34-08:00
   brief: docs/features/briefs/M6.94.md
   rejections: {tests: 1}
+  doneAt: 2026-12-16T16:42-08:00
+  report: docs/features/reports/M6.94.md
+  commits: [9dbd88c9, 789024cf, 01ad474e, fca74392, 6ef36808]
+  falsifierGoSha: 6ef36808
 - id: M6.95
   milestone: M6
   title: 'Throttle strip text and tests: use the existing plural(), a generic renderWithNavigate, and remove the test-only
