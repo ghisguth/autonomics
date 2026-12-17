@@ -7741,7 +7741,7 @@ tasks:
   title: 'Daily steps: a steps target setting and a 7-day compliance tile'
   tier: T1
   kind: feature
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Steps are
     already in the daily table; the target is a setting.'
