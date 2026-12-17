@@ -7638,7 +7638,7 @@ tasks:
     verdict when fewer than six sessions exist'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.63]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three runs classified as long Z2
     had 46, 21 and 32 minutes in Z4. Classification is by name only (RunClassificationSettings.cs:15-19 NamePattern),
@@ -7656,6 +7656,10 @@ tasks:
   startedAt: 2026-12-17T12:03-08:00
   brief: docs/features/briefs/M4.56.md
   rejections: {tests: 1}
+  doneAt: 2026-12-17T13:19-08:00
+  report: docs/features/reports/M4.56.md
+  commits: [725b2f8b, cd27653a, d900f0c6, 350fd86a, 2cc8d244, 08f07f57, 73e2bf64]
+  falsifierGoSha: 73e2bf64
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
