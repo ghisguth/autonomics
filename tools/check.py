@@ -2396,8 +2396,14 @@ def suite_findings(name, returncode, output):
     return found
 
 
-def check_python_suite(repo, python):
-    """The Python tool tests (tools/tests)."""
+PY_SUITE_BLIND = ("src/", "docs/")  # tools/tests reads tools/, deploy/, the harness folders, root files; never these
+
+
+def check_python_suite(repo, python, base=None, always=True):
+    """The Python tool tests (tools/tests); at the task level (always False) skipped when every path changed since
+    base is under src/ or docs/, which the suite never reads (DECISIONS.md #66); the batch gate always runs it."""
+    if not always and not [p for p in changed_paths(repo, base) if not p.startswith(PY_SUITE_BLIND)]:
+        return [info("tests-py", "skipped: nothing outside src/ and docs/ changed since BASE")]
     proc = run_cmd([python, "-m", "unittest", "discover", "-s", "tools/tests"], repo,
                    env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NO_COLOR="1"))
     return suite_findings("tests-py", proc.returncode, proc.stdout + proc.stderr)
@@ -2804,8 +2810,8 @@ def check_tests_changed(ctx, level):
 
 
 def run_task(report, repo, base, visual_always=False):
-    """The task level; returns the Ctx, or None when quick is red. make visual runs when the SPA changed (always in
-    the batch)."""
+    """The task level; returns the Ctx, or None when quick is red. make visual runs when the SPA changed and tests-py
+    when something outside src/ and docs/ did (both always in the batch)."""
     ctx = run_quick(report, repo, base)
     if report.failures():
         return None
@@ -2816,7 +2822,8 @@ def run_task(report, repo, base, visual_always=False):
                doing="dotnet format Autonomics.slnx --verify-no-changes")
     report.run(["tests-cs"], check_command, "tests-cs", ["make", "test"], repo,
                r"(total|Total tests|Passed!|succeeded):?", doing="make test (C# unit and component tests)")
-    report.run(["tests-py"], check_python_suite, repo, ctx.python, doing="python -m unittest discover -s tools/tests")
+    report.run(["tests-py"], check_python_suite, repo, ctx.python, base, visual_always,
+               doing="python -m unittest discover -s tools/tests (only when a path outside src/ and docs/ changed)")
     report.run(["tests-client"], check_command, "tests-client", ["npm", "test"], os.path.join(repo, CLIENT),
                r"^\s*(Tests|Test Files)\s", doing="vitest run")
     report.run(["visual"], check_visual, repo, base, visual_always,

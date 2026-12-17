@@ -763,6 +763,60 @@ class VisualTest(RepoCase):
         self.assertEqual(len(calls), 1)
 
 
+class PythonSuiteTest(RepoCase):
+    """tests-py at the task level runs only when a path outside src/ and docs/ changed (DECISIONS.md #66)."""
+
+    def run_suite(self, always=False):
+        """check_python_suite with run_cmd stubbed; returns (findings, the commands run)."""
+        calls = []
+        real = check.run_cmd
+
+        def fake(cmd, cwd, env=None, timeout=None):
+            if cmd[0] == "git":
+                return real(cmd, cwd, env, timeout)
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "Ran 1 test\n\nOK\n", "")
+
+        with mock.patch.object(check, "run_cmd", fake):
+            return check.check_python_suite(self.repo, "py", self.base, always), calls
+
+    def test_skips_when_only_src_and_docs_changed(self):
+        self.write("src/A.cs", "class A {}\n")
+        self.write("docs/a.md", "a\n")
+        self.commit("api: a")
+        found, calls = self.run_suite()
+        self.assertEqual(calls, [])
+        self.assertIn("skipped: nothing outside src/ and docs/", found[0][4])
+
+    def test_runs_on_a_tools_or_root_change(self):
+        for path in ("tools/x.py", "Makefile", ".claude/skills/a/SKILL.md", "deploy/a.yaml"):
+            with self.subTest(path=path):
+                self.write(path, "x\n")
+                found, calls = self.run_suite()
+                self.assertEqual(len(calls), 1, path)
+                self.assertEqual(names(found), [])
+                os.remove(os.path.join(self.repo, path))
+
+    def test_the_batch_always_runs_it(self):
+        self.write("src/A.cs", "class A {}\n")
+        self.commit("api: a")
+        self.assertEqual(len(self.run_suite(always=True)[1]), 1)
+
+    def test_task_level_passes_always_false_and_batch_true(self):
+        seen = []
+        quiet = {name: mock.Mock(return_value=[]) for name in (
+            "check_command", "check_tests_fail_at_base", "check_tests_changed", "check_deploy", "check_smoke",
+            "check_visual")}
+        for level in ("run_task", "run_batch"):
+            with mock.patch.multiple(check, run_quick=mock.Mock(return_value=mock.Mock(python="py")),
+                                     profile=mock.Mock(return_value="bootstrap"), tree_snapshot=mock.Mock(),
+                                     snapshot_findings=mock.Mock(return_value=[]),
+                                     check_python_suite=lambda repo, python, base, always: seen.append(always) or [],
+                                     **quiet):
+                getattr(check, level)(check.Report(out=io.StringIO()), "/repo", "base")
+        self.assertEqual(seen, [False, True])
+
+
 class VisualWiringTest(unittest.TestCase):
     """check-task runs the visual check when the SPA changed, check-batch always; make check lists visual-baselines."""
 
