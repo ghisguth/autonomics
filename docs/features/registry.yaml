@@ -7237,7 +7237,7 @@ tasks:
     run rows keep distance, duration and pace together'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: dateButton (components/linkStyles.ts:8) adds px-2, so right-aligned matrix headers
     sit 8 px left of their numbers and session dates 8 px off the Date header (strength-desktop-light.png); the hypotheses
@@ -7250,6 +7250,8 @@ tasks:
     ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.52
   batch: B013
+  startedAt: 2026-12-16T18:54-08:00
+  brief: docs/features/briefs/M6.97.md
 - id: M6.98
   milestone: M6
   title: 'Wellness markers: a day''s tags show in the chart tooltip, so sighted and touch users can read them'
