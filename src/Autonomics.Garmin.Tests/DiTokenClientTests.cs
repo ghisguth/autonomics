@@ -200,6 +200,78 @@ public sealed class DiTokenClientTests
 	}
 
 	[Fact]
+	public async Task ExchangeShouldReportTheOutageStepWhenATransportFailureFollowsTheOutagesAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 3; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
+		}
+
+		stub.EnqueueTransportFailure(TokenUrl);
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(503);
+		reply.Step.Body.ShouldBe(BodyKind.Html);
+		reply.Tried.ShouldBe(4);
+	}
+
+	[Fact]
+	public async Task ExchangeShouldReportTheOutageStepWhenAJson404FollowsTheOutagesAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 3; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
+		}
+
+		stub.Enqueue(TokenUrl, 404, "{}", "application/json");
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(503);
+		reply.Step.Body.ShouldBe(BodyKind.Html);
+		reply.Tried.ShouldBe(4);
+	}
+
+	[Fact]
+	public async Task ExchangeShouldReportTheOutageStepWhenAJson500FollowsTheOutagesAsync()
+	{
+		// Arrange
+		using var stub = new StubHandler();
+		for (var i = 0; i < 3; i++)
+		{
+			stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
+		}
+
+		stub.Enqueue(TokenUrl, 500, "{}", "application/json");
+
+		using var client = new HttpClient(stub);
+
+		// Act
+		var reply = await new DiTokenClient(client, TestEndpoints.Default, new FakeTimeProvider()).ExchangeAsync("ST", TestContext.Current.CancellationToken);
+
+		// Assert
+		reply.Step.Outcome.ShouldBe(StepOutcome.Blocked);
+		reply.Step.Status.ShouldBe(503);
+		reply.Step.Body.ShouldBe(BodyKind.Html);
+		reply.Tried.ShouldBe(4);
+	}
+
+	[Fact]
 	public async Task ExchangeShouldStayBlockedWhenACloudflareBlockSharesTheRunAnHtml503Async()
 	{
 		// Arrange

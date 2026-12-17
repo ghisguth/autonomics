@@ -96,6 +96,7 @@ public sealed class GarminAuthClientTests
 	[InlineData("exchange-html-503", GarminAuthFailure.Outage)]
 	[InlineData("exchange-cf-then-html-503", GarminAuthFailure.Blocked)]
 	[InlineData("exchange-outage-then-json-400", GarminAuthFailure.Outage)]
+	[InlineData("exchange-outage-then-transport", GarminAuthFailure.Outage)]
 	[InlineData("transport", GarminAuthFailure.Unexpected)]
 	[InlineData("invalid-client", GarminAuthFailure.Rejected)]
 	[InlineData("no-refresh-token", GarminAuthFailure.Unexpected)]
@@ -149,6 +150,15 @@ public sealed class GarminAuthClientTests
 					rig.Stub.Enqueue(TokenUrl, 400, """{"error":"invalid_client"}""");
 				}
 
+				break;
+			case "exchange-outage-then-transport":
+				rig.Stub.Enqueue(LoginUrl, 200, LoginOk);
+				for (var i = 0; i < 3; i++)
+				{
+					rig.Stub.Enqueue(TokenUrl, 503, TestHtml.ServiceUnavailableHtml, "text/html");
+				}
+
+				rig.Stub.EnqueueTransportFailure(TokenUrl);
 				break;
 			case "transport":
 				rig.Stub.EnqueueTransportFailure(LoginUrl);

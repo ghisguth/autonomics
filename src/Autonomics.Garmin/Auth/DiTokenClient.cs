@@ -77,16 +77,11 @@ public sealed class DiTokenClient
 
 		var outcome = blocked ? StepOutcome.Blocked : anyHttp ? StepOutcome.Rejected : StepOutcome.Unexpected;
 		var failed = Fail(last!, step, outcome, tried);
-		var refusal = last!.Status is 400 or 401 or 403 && last.Kind == BodyKind.Json;
 		last!.Dispose();
 
 		// A block on any attempt wins: when a non-outage block answered, its step is reported so the outage rule never reads past it.
-		// A JSON refusal that lands after an outage step reports the outage step, so the exchange reads as an Outage, not a block; Blocked stays only when no outage preceded the refusal.
-		return blockStep is { } block
-			? failed with { Step = block }
-			: refusal && outageStep is { } outage
-				? failed with { Step = outage }
-				: failed;
+		// When every block was an outage page, the outage step is reported whatever the last attempt answered, so the exchange reads as an Outage, never as a block.
+		return blocked ? failed with { Step = blockStep ?? outageStep! } : failed;
 	}
 
 	public async Task<DiReply> RefreshAsync(GarminTokenSet tokens, CancellationToken cancellationToken)
