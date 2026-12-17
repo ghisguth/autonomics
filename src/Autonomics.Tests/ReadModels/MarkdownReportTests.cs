@@ -183,6 +183,63 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldMarkAFlaggedHardRunInTheHrSourceColumn()
+	{
+		// Arrange
+		var group = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.Intervals,
+			Basis = RunComparisonBasis.Peak,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions =
+			[
+				new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "optical", HrSourceFlagged = true },
+				new RunComparisonSessionDto { ActivityId = 2, Date = To, HrSource = "strap", HrSourceFlagged = false },
+			],
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 2, Groups = [group] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("optical (no strap)");
+		text.ShouldNotContain("strap (no strap)");
+	}
+
+	[Fact]
+	public void RenderShouldShowAnExcludedCadenceLockColumnOnlyWhenAMinuteWasExcluded()
+	{
+		// Arrange
+		var withLock = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.LongZ2,
+			Basis = RunComparisonBasis.SteadyState,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions =
+			[
+				new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "strap", HrSourceFlagged = false, CadenceLockExcludedMin = 2.5m },
+				new RunComparisonSessionDto { ActivityId = 2, Date = To, HrSource = "strap", HrSourceFlagged = false },
+			],
+		};
+		var withoutLock = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.Threshold,
+			Basis = RunComparisonBasis.Peak,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions = [new RunComparisonSessionDto { ActivityId = 3, Date = From, HrSource = "strap", HrSourceFlagged = false }],
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 3, Groups = [withLock, withoutLock] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("Cad lock min");
+		text.ShouldContain("| 2.5 |");
+	}
+
+	[Fact]
 	public void RenderShouldPrintTheDeltaRowSignedWithPaceAndSplitsInSeconds()
 	{
 		// Arrange

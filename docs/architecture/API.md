@@ -219,7 +219,9 @@ shows the failure instead.
   `scope` `activities` and that range stays the manual way to rebuild them. A date before the next profile then has
   no zone, or takes an older profile's floors, which is the correct state.
 - Saving reprocesses the activities inside the same request: `PUT /api/settings` reprocesses every activity when the
-  run rules differ from the stored ones (a throttle-only or targets-only save does not), and `POST`,
+  run rules or the cadence-lock thresholds (`runClassification.cadenceLockHrBpm` 100..250, default 162;
+  `runClassification.cadenceLockPaceSPerKm` 180..900, default 390) differ from the stored ones (a throttle-only or
+  targets-only save does not), and `POST`,
   `PUT /api/settings/hr-zones` and `DELETE /api/settings/hr-zones/{validFrom}` reprocess the dates the written or
   deleted profile covers — `from = validFrom` of that profile to `to` = the `validFrom` of the next newer profile
   minus one day (after the write), or open when there is none. When the reprocess cannot use a stored upload or FIT
@@ -255,12 +257,15 @@ shows the failure instead.
   bad, reversed or over-3660-day range, `503` without a database) and groups the runs of the range, the activities with
   a stored `workout_type`, by that type. It returns `from`, `to`, `totalRuns` and `groups`: one entry per workout type
   that has at least one run, in the order `threshold`, `intervals`, `vo2max`, `sprint`, `longZ2`, `baseRecovery`,
-  `trail`, `other`. A range without runs is `200` with `groups: []`.
-- A group has `workoutType`, `basis` (`peak` for the hard types, `steadyState` for the rest), `sessions` (oldest first,
+  `trail`, `treadmill`, `other`. A range without runs is `200` with `groups: []`.
+- A group has `workoutType`, `basis` (`peak` for the hard types, `steadyState` for the rest, `heartRate` for the
+  treadmill group, which is never judged and nulls its pace deltas), `sessions` (oldest first,
   by start time then activity id), `deltas`, `verdict` (`insufficientData`, `improving`, `regressing`,
   `easierAtSlowerPace`, `mixed`) and `verdictSummary`. With one session `deltas` and `verdictSummary` are `null` and the
   verdict is `insufficientData`.
 - A session has `activityId`, `date`, `typeKey`, `workoutRule`, `hrSource` (`strap`, `optical`, `unknown`),
+  `hrSourceFlagged` (true when an `intervals`, `threshold` or `vo2max` session has no strap heart rate),
+  `cadenceLockExcludedMin` (1 decimal, minutes held out of the zones and the decoupling as cadence lock),
   `distanceKm` (2 decimals), `durationS` (moving time when positive, else elapsed, whole seconds), `avgPaceSPerKm`
   (1 decimal: `1000 / avg_speed_mps` when positive, else elapsed duration times 1000 over distance, null when
   either is not positive), `fastest1kS`, `fastest5kS`, `avgRespiration`, `trainingLoad` (1 decimal), `avgHrBpm`,

@@ -17,6 +17,8 @@
     "shortSleepNights": 2
   },
   "runClassification": {
+    "cadenceLockHrBpm": 162,
+    "cadenceLockPaceSPerKm": 390,
     "rules": [
       {
         "name": "Sprint",

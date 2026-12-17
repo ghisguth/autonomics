@@ -300,27 +300,39 @@ public static class MarkdownReport
 		{
 			Line(output, $"### {Name(group.WorkoutType)} ({group.Sessions.Count.ToString(Invariant)} sessions)");
 			Line(output);
-			var rows = group.Sessions.Select(s => new[]
+
+			// The excluded-minutes column appears only when a session actually lost seconds to cadence lock.
+			var lockColumn = group.Sessions.Any(s => s.CadenceLockExcludedMin is > 0);
+			var rows = group.Sessions.Select(s =>
 			{
-				Day(s.Date),
-				Number(s.DistanceKm),
-				Clock(s.AvgPaceSPerKm),
-				Clock(s.Fastest1kS),
-				Clock(s.Fastest5kS),
-				Number(s.AvgHrBpm),
-				Number(s.MaxHrBpm),
-				Number(s.Z4Min),
-				Number(s.AvgRespiration),
-				Number(s.AvgPowerW),
-				Number(s.WPerBpm),
-				Number(s.DecouplingPercent),
-				Number(s.TrainingLoad),
-				Text(s.HrSource),
+				var cells = new List<string>
+				{
+					Day(s.Date),
+					Number(s.DistanceKm),
+					Clock(s.AvgPaceSPerKm),
+					Clock(s.Fastest1kS),
+					Clock(s.Fastest5kS),
+					Number(s.AvgHrBpm),
+					Number(s.MaxHrBpm),
+					Number(s.Z4Min),
+					Number(s.AvgRespiration),
+					Number(s.AvgPowerW),
+					Number(s.WPerBpm),
+					Number(s.DecouplingPercent),
+					Number(s.TrainingLoad),
+				};
+				if (lockColumn)
+				{
+					cells.Add(Number(s.CadenceLockExcludedMin));
+				}
+
+				cells.Add(s.HrSourceFlagged ? $"{Text(s.HrSource)} (no strap)" : Text(s.HrSource));
+				return cells.ToArray();
 			}).ToList();
 			if (group.Deltas is { } deltas)
 			{
-				rows.Add(
-				[
+				var cells = new List<string>
+				{
 					$"Δ median (window {deltas.WindowSize.ToString(Invariant)})",
 					Dash,
 					Signed(deltas.AvgPaceSPerKm, unit: " s/km"),
@@ -334,11 +346,18 @@ public static class MarkdownReport
 					Signed(deltas.WPerBpm, 2),
 					Dash,
 					Signed(deltas.TrainingLoad),
-					Dash,
-				]);
+				};
+				if (lockColumn)
+				{
+					cells.Add(Dash);
+				}
+
+				cells.Add(Dash);
+				rows.Add([.. cells]);
 			}
 
-			Table(output, ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "HR source"], rows);
+			string[] header = lockColumn ? ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "Cad lock min", "HR source"] : ["Date", "Dist km", "Avg Pace", "Fast 1km", "Fast 5km", "Avg HR", "Max HR", "Z4 min", "Resp", "Avg Pwr", "W/bpm", "Decoupling %", "Load", "HR source"];
+			Table(output, header, rows);
 			var summary = group.VerdictSummary is null ? string.Empty : $" — {Text(group.VerdictSummary)}";
 			Line(output, $"**Verdict:** {Name(group.Verdict)}{summary}");
 			Line(output);

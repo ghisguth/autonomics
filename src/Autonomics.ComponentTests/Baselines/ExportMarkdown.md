@@ -142,8 +142,8 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 | Date | Dist km | Avg Pace | Fast 1km | Fast 5km | Avg HR | Max HR | Z4 min | Resp | Avg Pwr | W/bpm | Decoupling % | Load | HR source |
 | :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :-- |
-| 2026-12-07 | 8.4 | 3:33 | 3:30 | 18:20 | 152 | 171 | 30.1 | 14.5 | 240 | 1.6 | 3.2 | 120.5 | unknown |
-| 2026-12-12 | 8.2 | 3:33 | 3:25 | 18:10 | 150 | 169 | 25 | 14.0 | 238 | 1.65 | 2.9 | 118.0 | unknown |
+| 2026-12-07 | 8.4 | 3:33 | 3:30 | 18:20 | 152 | 171 | 30.1 | 14.5 | 240 | 1.6 | 3.2 | 120.5 | unknown (no strap) |
+| 2026-12-12 | 8.2 | 3:33 | 3:25 | 18:10 | 150 | 169 | 25 | 14.0 | 238 | 1.65 | 2.9 | 118.0 | unknown (no strap) |
 | Δ median (window 1) | — | 0.0 s/km | -5.0 s | -10.0 s | -2.0 | -2.0 | -5.1 | -0.5 | -2.0 | +0.05 | — | -2.5 | — |
 
 **Verdict:** improving — fastest 1 km -5.0 s, max HR -2.0 bpm (first 1 vs last 1 of 2)

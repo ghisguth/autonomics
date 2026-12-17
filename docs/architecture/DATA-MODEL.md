@@ -133,9 +133,10 @@ sources do not support it.
 | `hr_source` | `text` | `strap`, `optical` or `unknown` (no FIT file counts as `unknown`) |
 | `zone_profile_id` | `bigint` null | `hr_zone_profiles.id` the zone seconds were computed against; null exactly when `z1_s` is null |
 | `z1_s` … `z5_s` | `integer` null | seconds in each zone, from the FIT |
-| `workout_type`, `workout_rule` | `text` null | run classification (ANALYTICS.md §4): the type as its wire name (`longZ2`) and the name of the rule that gave it; both null for a non-run (so a run is exactly `workout_type IS NOT NULL`), `workout_rule` null for a run no rule matched (`other`); `workout_type` is checked against the 8 wire names |
+| `cadence_lock_excluded_s` | `integer` null | seconds held out of the zone seconds and the decoupling as cadence lock (ANALYTICS.md §4, M4.63); null without a FIT file or for a treadmill run |
+| `workout_type`, `workout_rule` | `text` null | run classification (ANALYTICS.md §4): the type as its wire name (`longZ2`) and the name of the rule that gave it; both null for a non-run (so a run is exactly `workout_type IS NOT NULL`), `workout_rule` null for a run no rule matched (`other`); `workout_type` is checked against the 9 wire names |
 | `fit_sha256`, `fit_version` | `text`, `integer` null | the zip the FIT values came from and the extractor rule version; null without a stored file |
-| `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (2); the only column two runs may differ in |
+| `projector_version`, `projected_at` | `integer`, `timestamptz` | `ActivityProjector.Version` (3); the only column two runs may differ in |
 
 `outlier` (strength) is not stored: it is a statistic over the sessions of a requested range, computed at read time by
 `GET /api/strength` (ANALYTICS.md §6), so the per-activity projector stays pure and a scoped reprocess deterministic.
@@ -290,6 +291,7 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261208000100_raw_landing.sql` adds the four raw tables (M0.3); `20261209000200_body_measurements.sql` adds
 `body_measurements` (M1.4); `20261209000300_activities.sql` adds `activities` and `strength_sets` (M1.6);
 `20261209000400_activity_workout_type.sql` adds `activities.workout_type` and `workout_rule` (M1.7);
+`20261217000000_activity_cadence_lock.sql` adds `activities.cadence_lock_excluded_s` (M4.63);
 `20261209000500_data_protection_keys.sql` adds `data_protection_keys` (M2.4);
 `20261209000600_garmin_auth_state.sql` adds `garmin_auth_state` (M2.5);
 `20261210000000_sync_runs_detail.sql` adds the `partial` status and `sync_runs.failures` and `counts` (M2.7);

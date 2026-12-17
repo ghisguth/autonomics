@@ -73,8 +73,10 @@ public sealed class SettingsController : ControllerBase
 		var previous = await _store.GetAsync(cancellationToken).ConfigureAwait(false);
 		var stored = await _store.ReplaceAsync(settings, cancellationToken).ConfigureAwait(false);
 
-		// Only the rules change what activities are projected; throttle and targets do not, so an unchanged-rules save does not reprocess.
-		if (RulesDiffer(previous.RunClassification.Rules, stored.RunClassification.Rules)
+		// Only the run classification changes what activities are projected: the rules and the cadence-lock thresholds; throttle and targets do not.
+		if ((RulesDiffer(previous.RunClassification.Rules, stored.RunClassification.Rules)
+				|| previous.RunClassification.CadenceLockHrBpm != stored.RunClassification.CadenceLockHrBpm
+				|| previous.RunClassification.CadenceLockPaceSPerKm != stored.RunClassification.CadenceLockPaceSPerKm)
 			&& await ReprocessActivitiesAsync(null, null, "Settings saved; the reprocess failed.") is { } failed)
 		{
 			return failed;

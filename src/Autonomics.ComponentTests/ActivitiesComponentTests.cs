@@ -81,11 +81,11 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 		run.Fastest1kS.ShouldNotBeNull();
 		Math.Abs(run.Fastest1kS.Value - (decimal)runMeta.GetProperty("fastestSplit_1000").GetDouble()).ShouldBeLessThanOrEqualTo(0.05m);
 		run.FitSha256.ShouldBe(Sha(ReadZip(RunId)));
-		run.FitVersion.ShouldBe(3);
+		run.FitVersion.ShouldBe(4);
 		run.HrSource.ShouldBe(ExpectedHrSource(RunId));
 		run.ZoneProfileId.ShouldNotBeNull();
 		run.Zones.ShouldAllBe(z => z != null);
-		run.ProjectorVersion.ShouldBe(2);
+		run.ProjectorVersion.ShouldBe(3);
 		run.WorkoutType.ShouldBe("other");
 		run.WorkoutRule.ShouldBeNull();
 		run.ProjectedAt.ShouldBe(_time.GetUtcNow());
@@ -128,7 +128,7 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 			sets[n].VolumeKg.ShouldBe(Kilograms(entry, "volume"));
 		}
 
-		sets.ShouldAllBe(s => s.ProjectorVersion == 2 && s.ProjectedAt == _time.GetUtcNow());
+		sets.ShouldAllBe(s => s.ProjectorVersion == 3 && s.ProjectedAt == _time.GetUtcNow());
 	}
 
 	[Fact]

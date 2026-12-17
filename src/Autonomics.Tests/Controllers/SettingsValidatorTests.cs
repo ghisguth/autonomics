@@ -50,8 +50,45 @@ public sealed class SettingsValidatorTests
 		errors.ShouldBeEmpty();
 	}
 
-	private static SettingsDto Settings(double? min, double? max, double? floor) => new()
+	[Theory]
+	[InlineData(99, "runClassification.cadenceLockHrBpm", "Must be between 100 and 250.")]
+	[InlineData(251, "runClassification.cadenceLockHrBpm", "Must be between 100 and 250.")]
+	[InlineData(179, "runClassification.cadenceLockPaceSPerKm", "Must be between 180 and 900.")]
+	[InlineData(901, "runClassification.cadenceLockPaceSPerKm", "Must be between 180 and 900.")]
+	public void ValidateShouldRejectCadenceLockThresholdsOutsideTheirRange(int value, string field, string message)
+	{
+		// Arrange
+		var runClassification = field == "runClassification.cadenceLockHrBpm"
+			? new RunClassificationSettings { CadenceLockHrBpm = value }
+			: new RunClassificationSettings { CadenceLockPaceSPerKm = value };
+
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, runClassification));
+
+		// Assert
+		errors.Keys.ShouldBe([field]);
+		errors[field].ShouldBe([message]);
+	}
+
+	[Theory]
+	[InlineData(100, 180)]
+	[InlineData(162, 390)]
+	[InlineData(250, 900)]
+	public void ValidateShouldAcceptCadenceLockThresholdsInRange(int hrBpm, int paceSPerKm)
+	{
+		// Arrange
+		var runClassification = new RunClassificationSettings { CadenceLockHrBpm = hrBpm, CadenceLockPaceSPerKm = paceSPerKm };
+
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, runClassification));
+
+		// Assert
+		errors.ShouldBeEmpty();
+	}
+
+	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null) => new()
 	{
 		Targets = new TargetSettings { WeightMinKg = min, WeightMaxKg = max, LeanMassFloorKg = floor },
+		RunClassification = runClassification ?? new RunClassificationSettings(),
 	};
 }

@@ -23,6 +23,10 @@ internal static class SettingsValidator
 	private const double MaxShortSleepHours = 10;
 	private const int MaxShortSleepNights = 7;
 	private const double MaxTargetKg = 1000;
+	private const int MinCadenceLockHrBpm = 100;
+	private const int MaxCadenceLockHrBpm = 250;
+	private const int MinCadenceLockPaceSPerKm = 180;
+	private const int MaxCadenceLockPaceSPerKm = 900;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -39,6 +43,16 @@ internal static class SettingsValidator
 		for (var i = 0; i < rules.Count; i++)
 		{
 			ValidateRule(rules[i], $"runClassification.rules[{i}]", seen, errors);
+		}
+
+		if (settings.RunClassification.CadenceLockHrBpm is < MinCadenceLockHrBpm or > MaxCadenceLockHrBpm)
+		{
+			errors.Add("runClassification.cadenceLockHrBpm", $"Must be between {MinCadenceLockHrBpm} and {MaxCadenceLockHrBpm}.");
+		}
+
+		if (settings.RunClassification.CadenceLockPaceSPerKm is < MinCadenceLockPaceSPerKm or > MaxCadenceLockPaceSPerKm)
+		{
+			errors.Add("runClassification.cadenceLockPaceSPerKm", $"Must be between {MinCadenceLockPaceSPerKm} and {MaxCadenceLockPaceSPerKm}.");
 		}
 
 		return errors.ToDictionary();

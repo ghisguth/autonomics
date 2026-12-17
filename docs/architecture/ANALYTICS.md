@@ -143,11 +143,15 @@ trends use all of them.
 The POC classified by activity name (`export_progress.py:181-235`: "threshold", "interval", "long" ...), which dumped
 21–25 km trail long runs into "Other Runs". Autonomics evaluates an ordered rule list from
 `app_settings.run_classification` while it projects `activities`, and stores the type (`workout_type`, wire names
-`threshold`, `intervals`, `vo2max`, `sprint`, `longZ2`, `baseRecovery`, `trail`, `other`) and the name of the rule that
-gave it (`workout_rule`). Hard types (threshold, intervals, vo2max, sprint) are compared on the effort-matched peak;
-the rest on steady state.
+`threshold`, `intervals`, `vo2max`, `sprint`, `longZ2`, `baseRecovery`, `trail`, `treadmill`, `other`) and the name of
+the rule that gave it (`workout_rule`). Hard types (threshold, intervals, vo2max, sprint) are compared on the
+effort-matched peak; the rest on steady state.
 - **Which activities**: a run is `activityType.typeKey == "running"` or an `activityType.parentTypeId` of 1
   (`trail_running`, `treadmill_running`). Anything else gets null `workout_type` and `workout_rule`.
+- **Treadmill first** (`ActivityProjector`, `RunClassifier`, M4.63): `typeKey == "treadmill_running"` or a FIT session
+  with `SubSport.Treadmill` is `treadmill` before any user rule, with a null rule — a treadmill is a place, not a
+  workout, and no rule may pull it into an outdoor type. Its decoupling stays computed by the extraction (an M4.46
+  override of a mislabelled run restores it) but the projection nulls it, and its pace never enters a verdict (§5).
 - **Matching**: a rule matches when every predicate it sets holds; the first match wins. A run no rule matches is
   `other` with a null rule. `typeKeys` empty means any run. Distance, duration and elevation ranges are inclusive;
   elevation per km is `elevation_gain_m / (distance_m / 1000)`; a null input (and a null or 0 distance for elevation)
@@ -162,11 +166,19 @@ the rest on steady state.
   Name patterns are word-bounded (`\bthreshold\b`, `intervals?`) so place names and words like "baseline" do not match.
   Long run (named) needs the words "long run" (`\blong[ -]?run\b`: "Long Run", "long-run"), so an auto-name such as
   "Long Beach Running" is not a long run by name.
-- **Rule changes**: the classification is part of the projection (`ActivityProjector.Version` 2). A saved rule change
-  reprojects the activities during the save (`SettingsController.PutAsync` runs the activities reprocess when the
-  stored rules changed), like an HR zone profile write, which reprojects the dates the written profile covers;
-  `POST /api/reprocess` stays the manual path. When the reprocess after a stored write fails, the write stays stored
-  and the save answers `500` (reprocess-integrity); the client refreshes and points to Apply to activities.
+- **Cadence lock** (M4.63): on an outdoor run, a FIT record with `HeartRate > cadenceLockHrBpm` and a speed of at
+  least 1 m/s whose pace `1000 / speed` is slower than `cadenceLockPaceSPerKm` is the watch multiplying a stumble or
+  a stopped minute into a fake effort. Such a record is treated like a missing heart rate (a break in the hold) for
+  the zone seconds and the decoupling, and its held seconds (same hold and timer-stop rules) are stored in
+  `activities.cadence_lock_excluded_s` (`FitActivityScalars.Version` 4). A sample below 1 m/s is never cadence lock
+  (GPS drift at a light), a treadmill run is never filtered, and non-runs are untouched. The two thresholds are
+  settings (`cadenceLockHrBpm` 100..250, default 162; `cadenceLockPaceSPerKm` 180..900, default 390 = 6:30/km).
+- **Rule changes**: the classification is part of the projection (`ActivityProjector.Version` 3). A saved change of
+  the rules or of the cadence-lock thresholds reprojects the activities during the save
+  (`SettingsController.PutAsync` runs the activities reprocess when they changed), like an HR zone profile write,
+  which reprojects the dates the written profile covers; `POST /api/reprocess` stays the manual path. When the
+  reprocess after a stored write fails, the write stays stored and the save answers `500` (reprocess-integrity);
+  the client refreshes and points to Apply to activities.
 
 ## 5. Like-for-like run comparisons
 Per workout type (`workout_type` of a run, M1.7), a table over the range (date, distance, average pace, fastest 1 km,
@@ -182,6 +194,14 @@ The rule the sessions matched is named once in the group header, or under each d
   `export_progress.py:1040-1110`. Session-average pace and HR are reported in the deltas as context only.
 - **Easy/long types** (`longZ2`, `baseRecovery`, `trail`, `other`, basis `steadyState`): steady-state pace at equal HR,
   HR at equal pace, and slower pace at a clearly lower HR or respiration.
+- **Treadmill** (`treadmill`, basis `heartRate`, M4.63): kept out of the outdoor like-for-like comparisons in its own
+  group — foot-pod pace never enters a verdict, so the group is never judged (`insufficientData`, no summary) and its
+  pace deltas (`avgPaceSPerKm`, `fastest1kS`, `fastest5kS`) are null while the HR, Z4, respiration, power and load
+  deltas still compare. The UI shows the HR, Z4 and load deltas and hides the pace figures; fewer than two treadmill
+  runs still give no deltas.
+- **HR source flag** (M4.63): a session of an `intervals`, `threshold` or `vo2max` type recorded without a chest
+  strap (`hrSource != "strap"`) carries `hrSourceFlagged: true`, a visible warning on the Runs page and `(no strap)`
+  in the Markdown export; a hard session's optical HR is not peak evidence.
 - **Windows**: with fewer than 6 sessions the deltas compare the first and the last session; from 6 on, the median of
   the first third and of the last third (`k = N / 3` sessions, rounded down). A delta is `median(last) - median(first)`
   over the non-null values of each window, `null` when a window has none, rounded on output only. A type with one
