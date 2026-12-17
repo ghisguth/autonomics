@@ -243,10 +243,12 @@ The display name `{u}` and the profile id `{n}` come from `/userprofile-service/
   Garmin for tomorrow's sleep. The answer is never stored and never counted. When the watch already woke on that day —
   `dailySleepDTO.sleepEndTimestampLocal` (Garmin's wall clock as epoch ms as if UTC) falls on the probe day and
   `sleepEndTimestampGMT` is not after `TimeProvider` now — the run fetches that day's 20 endpoints first, so it is
-  stored and projected without waiting for a home-zone day to pass. A failed probe counts toward the outage stop only:
-  it is not a run failure, lands in no `failed_steps` and never resets the outage count; a `429`, a block or an
-  `Outage` on it stops the session like any call. The cost: +1 request per run at home (about 156 a full run, about 51
-  a short one), 21 on the run that switches, 0 while ahead.
+  stored and projected without waiting for a home-zone day to pass. A failed probe is logged (one `Warning` naming the
+  step, the failure kind and the HTTP status) and counted under `daily.sleep.failed`; it never resets the outage count
+  and lands in `failed_steps` only when it stops the run — a `429`, a block or an `Outage` on it stops the session like
+  any call, and a probe `401` whose forced refresh Garmin rate-limited, blocked or answered with an outage ends the run
+  at that refresh failure, with the probe's own failure stored before it. The cost: +1 request per run at home (about
+  156 a full run, about 51 a short one), 21 on the run that switches, 0 while ahead.
 - **Empty payloads**: a daily answer that parses to a top-level `{}` or `[]` is counted `empty` and not stored; an
   existing row stays (an empty answer is not evidence the data vanished, and the POC never stored one). A profile is a
   snapshot, so `{}` and `[]` (no gear) are stored. No data (an empty body, a 404 for a file) stores nothing.
