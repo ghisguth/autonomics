@@ -7819,10 +7819,10 @@ tasks:
   tier: T2
   kind: feature
   status: ready
-  depends_on: []
+  depends_on: [M4.56]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Routes are
     identified by name and elevation gain band, never by GPS (no GPS in git or the app''s stored projections). Builds
-    on the like-for-like groups in RunComparisons.cs.'
+    on the like-for-like groups in RunComparisons.cs. [2026-12-17 depends] added M4.56; removed -'
   batch: B014
 - id: M6.112
   milestone: M6
