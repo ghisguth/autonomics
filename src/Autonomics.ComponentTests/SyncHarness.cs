@@ -37,7 +37,7 @@ internal sealed class SyncHarness : IAsyncDisposable
 	private readonly string _blobConnection;
 	private readonly Settings _settings;
 
-	private SyncHarness(AutonomicsWebApplicationFactory inner, WebApplicationFactory<Program> factory, NpgsqlDataSource data, FakeTimeProvider time, FakeGarminConnectClient garmin, FakeGarminSession session, ListLoggerProvider logs, string connection, string blobConnection, Settings settings)
+	private SyncHarness(AutonomicsWebApplicationFactory inner, WebApplicationFactory<Program> factory, NpgsqlDataSource data, FakeTimeProvider time, SignallingTimeProvider clock, FakeGarminConnectClient garmin, FakeGarminSession session, ListLoggerProvider logs, string connection, string blobConnection, Settings settings)
 	{
 		_inner = inner;
 		_factory = factory;
@@ -46,12 +46,17 @@ internal sealed class SyncHarness : IAsyncDisposable
 		_blobConnection = blobConnection;
 		_settings = settings;
 		Time = time;
+		Clock = clock;
 		Garmin = garmin;
 		Session = session;
 		Logs = logs;
 	}
 
+	/// <summary>Gets the fake clock: the tests advance and set it, and the app reads it through <see cref="Clock"/>.</summary>
 	public FakeTimeProvider Time { get; }
+
+	/// <summary>Gets the clock the app runs on, <see cref="Time"/> wrapped, so every timer the app creates is signalled and a test waits for it with <see cref="SignallingTimeProvider.TimerCreatedAsync"/>.</summary>
+	public SignallingTimeProvider Clock { get; }
 
 	public FakeGarminConnectClient Garmin { get; }
 
@@ -70,13 +75,14 @@ internal sealed class SyncHarness : IAsyncDisposable
 		var connection = await postgres.CreateDatabaseAsync();
 		var blobConnection = await postgres.CreateBlobDatabaseAsync();
 		var time = new FakeTimeProvider(Epoch);
+		var clock = new SignallingTimeProvider(time);
 		var garmin = new FakeGarminConnectClient();
 		var session = new FakeGarminSession();
 		var logs = new ListLoggerProvider();
-		var inner = new AutonomicsWebApplicationFactory(connection, time, blobConnection);
+		var inner = new AutonomicsWebApplicationFactory(connection, clock, blobConnection);
 		var settings = new Settings(requestDelay, backfillPause, timeZone, mock, configure);
 		var factory = BuildFactory(inner, settings, garmin, session, logs);
-		var harness = new SyncHarness(inner, factory, NpgsqlDataSource.Create(connection), time, garmin, session, logs, connection, blobConnection, settings);
+		var harness = new SyncHarness(inner, factory, NpgsqlDataSource.Create(connection), time, clock, garmin, session, logs, connection, blobConnection, settings);
 		if (seedArchiveDay)
 		{
 			await harness.ExecuteAsync("INSERT INTO garmin_daily_raw VALUES ('2026-12-06', 'steps', '[{\"steps\": 66}]', '2026-12-07T00:00:00Z', 'archive'), ('2026-12-06', 'stats_and_body', '{\"totalSteps\": 66}', '2026-12-07T00:00:00Z', 'archive')");
@@ -213,12 +219,13 @@ internal sealed class SyncHarness : IAsyncDisposable
 	private SyncHarness Restart()
 	{
 		var time = new FakeTimeProvider(Epoch);
+		var clock = new SignallingTimeProvider(time);
 		var garmin = new FakeGarminConnectClient();
 		var session = new FakeGarminSession();
 		var logs = new ListLoggerProvider();
-		var inner = new AutonomicsWebApplicationFactory(_connection, time, _blobConnection);
+		var inner = new AutonomicsWebApplicationFactory(_connection, clock, _blobConnection);
 		var factory = BuildFactory(inner, _settings, garmin, session, logs);
-		return new SyncHarness(inner, factory, NpgsqlDataSource.Create(_connection), time, garmin, session, logs, _connection, _blobConnection, _settings);
+		return new SyncHarness(inner, factory, NpgsqlDataSource.Create(_connection), time, clock, garmin, session, logs, _connection, _blobConnection, _settings);
 	}
 
 	// The builder settings every app of a harness is built with; CreateAsync and RestartAsync share them so a restart cannot drift.
