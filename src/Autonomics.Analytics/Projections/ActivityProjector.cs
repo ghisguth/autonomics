@@ -13,7 +13,7 @@ namespace Autonomics.Analytics.Projections;
 public static class ActivityProjector
 {
 	/// <summary>The projector version stored in <c>activities.projector_version</c> and <c>strength_sets.projector_version</c>.</summary>
-	public const int Version = 2;
+	public const int Version = 3;
 
 	private const decimal GramsPerKilogram = 1000m;
 	private const string UnknownExercise = "UNKNOWN";
@@ -34,11 +34,13 @@ public static class ActivityProjector
 		var distance = Number(meta, "distance");
 		var duration = Number(meta, "duration");
 		var elevationGain = Number(meta, "elevationGain");
+		var isTreadmill = typeKey == "treadmill_running" || fit?.IsTreadmill == true;
 		var classification = RunClassifier.Classify(
 			new RunFacts
 			{
 				IsRun = IsRun(meta, typeKey),
 				TypeKey = typeKey,
+				IsTreadmill = isTreadmill,
 				Name = name,
 				DistanceM = distance,
 				DurationS = duration,
@@ -57,6 +59,7 @@ public static class ActivityProjector
 			DistanceM = distance,
 			DurationS = duration,
 			MovingS = Number(meta, "movingDuration"),
+			CadenceLockExcludedS = fit?.CadenceLockExcludedS,
 			ElevationGainM = elevationGain,
 			AvgSpeedMps = Number(meta, "averageSpeed"),
 			TrainingLoad = Number(meta, "activityTrainingLoad"),
@@ -67,7 +70,9 @@ public static class ActivityProjector
 			MaxHrBpm = JsonPath.Integer(JsonPath.Find(meta, "maxHR")),
 			AvgPowerW = JsonPath.Integer(JsonPath.Find(meta, "avgPower")) ?? fit?.AvgPowerW,
 			WPerBpm = avgPowerMeta is > 0 && avgHrMeta is > 0 ? decimal.Round(avgPowerMeta.Value / avgHrMeta.Value, 2, MidpointRounding.AwayFromZero) : fit?.WPerBpm,
-			DecouplingPercent = fit?.DecouplingPercent,
+
+			// The extraction keeps the treadmill's decoupling (an M4.46 override of a mislabelled run restores it); the projection hides it.
+			DecouplingPercent = isTreadmill ? null : fit?.DecouplingPercent,
 			Fastest1kS = fit?.Fastest1kS ?? Split(meta, "fastestSplit_1000"),
 			Fastest5kS = fit?.Fastest5kS ?? Split(meta, "fastestSplit_5000"),
 			HrSource = fit?.HrSource ?? "unknown",

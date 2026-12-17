@@ -11,6 +11,9 @@ public sealed record RunFacts
 	/// <summary>Gets the Garmin activity type key.</summary>
 	public string? TypeKey { get; init; }
 
+	/// <summary>Gets whether the FIT session is a treadmill; foot-pod pace never counts as cadence lock and the run leaves the outdoor comparisons.</summary>
+	public bool IsTreadmill { get; init; }
+
 	/// <summary>Gets the activity name.</summary>
 	public string? Name { get; init; }
 

@@ -30,6 +30,12 @@ public static class RunClassifier
 			return new RunClassification(null, null);
 		}
 
+		// The treadmill is a place, not a workout: no user rule may pull it into an outdoor type.
+		if (facts.IsTreadmill || facts.TypeKey == "treadmill_running")
+		{
+			return new RunClassification(WorkoutType.Treadmill, null);
+		}
+
 		foreach (var rule in rules)
 		{
 			if (Matches(rule, facts))

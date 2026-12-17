@@ -39,15 +39,15 @@ public static class RunComparisons
 	}
 
 	/// <summary>Judges the first-to-latest change of a group from its unrounded deltas; a null delta compares false.</summary>
-	/// <param name="basis">What the group is judged on.</param>
+	/// <param name="basis">What the group is judged on; <see cref="RunComparisonBasis.HeartRate"/> never judges.</param>
 	/// <param name="avgPaceSPerKm">The change of the average pace in seconds per kilometre.</param>
 	/// <param name="fastest1kS">The change of the fastest kilometre in seconds.</param>
 	/// <param name="avgHrBpm">The change of the average heart rate.</param>
 	/// <param name="maxHrBpm">The change of the maximum heart rate.</param>
 	/// <param name="avgRespiration">The change of the average respiration rate.</param>
-	/// <returns>The verdict of at least two sessions; <see cref="RunComparisonVerdict.InsufficientData"/> when the judging delta is missing.</returns>
+	/// <returns>The verdict of at least two sessions; <see cref="RunComparisonVerdict.InsufficientData"/> when the judging delta is missing or the basis is heart rate.</returns>
 	public static RunComparisonVerdict Judge(RunComparisonBasis basis, decimal? avgPaceSPerKm, decimal? fastest1kS, decimal? avgHrBpm, decimal? maxHrBpm, decimal? avgRespiration) =>
-		basis == RunComparisonBasis.Peak ? JudgePeak(fastest1kS, maxHrBpm) : JudgeSteadyState(avgPaceSPerKm, avgHrBpm, avgRespiration);
+		basis == RunComparisonBasis.Peak ? JudgePeak(fastest1kS, maxHrBpm) : basis == RunComparisonBasis.HeartRate ? RunComparisonVerdict.InsufficientData : JudgeSteadyState(avgPaceSPerKm, avgHrBpm, avgRespiration);
 
 	private static WorkoutType ParseType(string text) =>
 		Enum.GetValues<WorkoutType>().Cast<WorkoutType?>().FirstOrDefault(t => string.Equals(RunClassifier.WireName(t!.Value), text, StringComparison.Ordinal))
@@ -60,7 +60,8 @@ public static class RunComparisons
 
 	private static RunWorkoutGroupDto Group(WorkoutType type, List<RunFacts> runs)
 	{
-		var basis = IsHard(type) ? RunComparisonBasis.Peak : RunComparisonBasis.SteadyState;
+		// The treadmill's pace comes from the foot pod: the group is compared on heart rate alone and never gets a verdict.
+		var basis = type == WorkoutType.Treadmill ? RunComparisonBasis.HeartRate : IsHard(type) ? RunComparisonBasis.Peak : RunComparisonBasis.SteadyState;
 		var sessions = runs.Select(Session).ToList();
 		if (runs.Count < 2)
 		{
@@ -77,7 +78,7 @@ public static class RunComparisons
 			WorkoutType = type,
 			Basis = basis,
 			Sessions = sessions,
-			Deltas = exact.Round(window, first, last),
+			Deltas = exact.Round(window, first, last, basis == RunComparisonBasis.HeartRate),
 			Verdict = verdict,
 			VerdictSummary = verdict == RunComparisonVerdict.InsufficientData ? null : Summarise(basis, exact, window, runs.Count),
 		};
@@ -91,6 +92,7 @@ public static class RunComparisons
 		WorkoutRule = r.WorkoutRule,
 		HrSource = r.HrSource,
 		HrSourceFlagged = IsHardWorkout(r.WorkoutType) && r.HrSource != "strap",
+		CadenceLockExcludedMin = Rounded(r.CadenceLockExcludedS is { } seconds ? seconds / 60m : null, 1),
 		DistanceKm = Rounded(r.DistanceM / 1000m, 2),
 		DurationS = Rounded(r.MovingS is > 0m ? r.MovingS : r.DurationS, 0),
 		AvgPaceSPerKm = Rounded(Pace(r), 1),
@@ -195,16 +197,16 @@ public static class RunComparisons
 			Delta(first, last, r => r.WPerBpm),
 			Delta(first, last, r => r.TrainingLoad));
 
-		public RunComparisonDeltaDto Round(int window, List<RunFacts> first, List<RunFacts> last) => new()
+		public RunComparisonDeltaDto Round(int window, List<RunFacts> first, List<RunFacts> last, bool hidePace = false) => new()
 		{
 			WindowSize = window,
 			FirstFrom = first[0].Date,
 			FirstTo = first[^1].Date,
 			LastFrom = last[0].Date,
 			LastTo = last[^1].Date,
-			AvgPaceSPerKm = Rounded(AvgPaceSPerKm, 1),
-			Fastest1kS = Rounded(Fastest1kS, 1),
-			Fastest5kS = Rounded(Fastest5kS, 1),
+			AvgPaceSPerKm = hidePace ? null : Rounded(AvgPaceSPerKm, 1),
+			Fastest1kS = hidePace ? null : Rounded(Fastest1kS, 1),
+			Fastest5kS = hidePace ? null : Rounded(Fastest5kS, 1),
 			AvgHrBpm = Rounded(AvgHrBpm, 1),
 			MaxHrBpm = Rounded(MaxHrBpm, 1),
 			Z4Min = Rounded(Z4Min, 1),

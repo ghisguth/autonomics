@@ -6,6 +6,12 @@ public sealed record FitValues
 	/// <summary>Gets where the heart rate came from, as stored: <c>strap</c>, <c>optical</c> or <c>unknown</c>.</summary>
 	public required string HrSource { get; init; }
 
+	/// <summary>Gets whether the session is a treadmill run; the projection hides its decoupling and never filters its pace.</summary>
+	public bool IsTreadmill { get; init; }
+
+	/// <summary>Gets the seconds held out of the zones and the decoupling as cadence lock; null for a treadmill run or without exclusions.</summary>
+	public int? CadenceLockExcludedS { get; init; }
+
 	/// <summary>Gets the id of the zone profile the zone seconds were computed against.</summary>
 	public long? ZoneProfileId { get; init; }
 

@@ -90,6 +90,9 @@ public sealed record ActivityRow
 	/// <summary>Gets the seconds in zone 5.</summary>
 	public int? Z5S { get; init; }
 
+	/// <summary>Gets the seconds held out of the zones and the decoupling as cadence lock; null without a FIT file or for a treadmill run.</summary>
+	public int? CadenceLockExcludedS { get; init; }
+
 	/// <summary>Gets the workout type (wire name, e.g. <c>longZ2</c>), or <see langword="null"/> when the activity is not a run.</summary>
 	public string? WorkoutType { get; init; }
 

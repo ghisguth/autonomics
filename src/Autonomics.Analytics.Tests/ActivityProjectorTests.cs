@@ -339,6 +339,37 @@ public sealed class ActivityProjectorTests
 	}
 
 	[Fact]
+	public void ProjectShouldHideDecouplingAndTreadmillTypeForAFitTreadmillSubSport()
+	{
+		// Arrange: the meta says plain running; the FIT session is a treadmill and carries decoupling and excluded seconds.
+		var fit = Fit() with { IsTreadmill = true, CadenceLockExcludedS = 120 };
+		var input = Input(FullMeta, fit, rules: new RunClassificationSettings().Rules);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.WorkoutRule.ShouldBeNull();
+		row.DecouplingPercent.ShouldBeNull();
+		row.CadenceLockExcludedS.ShouldBe(120);
+	}
+
+	[Fact]
+	public void ProjectShouldCarryTheFitCadenceLockSecondsOnAnOutdoorRun()
+	{
+		// Arrange
+		var input = Input(FullMeta, Fit() with { CadenceLockExcludedS = 45 });
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.CadenceLockExcludedS.ShouldBe(45);
+		row.DecouplingPercent.ShouldBe(4.5m);
+	}
+
+	[Fact]
 	public void ProjectShouldKeepATreadmillRunTreadmillEvenWhenAUserRuleMatches()
 	{
 		// Arrange
@@ -408,15 +439,16 @@ public sealed class ActivityProjectorTests
 	}
 
 	[Fact]
-	public void VersionShouldBeTwoForTheClassification()
+	public void VersionShouldBeThreeForTheTreadmillIsolation()
 	{
 		// Arrange / Act / Assert
-		ActivityProjector.Version.ShouldBe(2);
+		ActivityProjector.Version.ShouldBe(3);
 	}
 
 	private static FitValues Fit() => new()
 	{
 		HrSource = "strap",
+		IsTreadmill = false,
 		ZoneProfileId = 7,
 		Z1S = 1,
 		Z2S = 2,

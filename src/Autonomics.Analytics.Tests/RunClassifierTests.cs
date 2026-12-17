@@ -62,6 +62,19 @@ public sealed class RunClassifierTests
 	}
 
 	[Fact]
+	public void ClassifyShouldTreatAFitTreadmillSubSportAsATreadmillRun()
+	{
+		// Arrange: the meta says plain running; only the FIT session knows it was a treadmill.
+		var facts = Facts() with { IsTreadmill = true };
+
+		// Act
+		var result = RunClassifier.Classify(facts, [Rule("Any", WorkoutType.Sprint)]);
+
+		// Assert
+		result.ShouldBe(new RunClassification(WorkoutType.Treadmill, null));
+	}
+
+	[Fact]
 	public void ClassifyShouldUseTheFirstMatchingRule()
 	{
 		// Arrange
