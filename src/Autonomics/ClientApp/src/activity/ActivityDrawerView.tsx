@@ -30,14 +30,16 @@ function workoutTypeLabel(workoutType: string): string {
 	return known === undefined ? workoutType : workoutLabels[known];
 }
 
-/** The stored stats of the activity: its kind's rows, then the rows every kind shares (Duration first), then the workout type and the rule. */
+/** The stored stats of the activity: its kind's rows (a run reads Distance, Duration, Avg pace, Elevation and a swim its Distance), then the rows every kind shares (Duration first for the kinds without a run block), then the workout type and the rule. */
 function StatList({ detail }: { detail: ActivityDetailDto }) {
 	const { activity } = detail;
+	const durationRow = <Row label="Duration" value={<Value value={activity.durationS} format={formatClock} missing={notRecorded} />} />;
 	return (
 		<dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+			{(activity.kind === "run" || activity.kind === "swim") && <Row label="Distance" value={<Value value={activity.distanceM === null ? null : activity.distanceM / 1000} format={(v) => formatKm(v, 2)} missing={notRecorded} />} />}
 			{activity.kind === "run" && (
 				<>
-					<Row label="Distance" value={<Value value={activity.distanceM === null ? null : activity.distanceM / 1000} format={(v) => formatKm(v, 2)} missing={notRecorded} />} />
+					{durationRow}
 					<Row label="Avg pace" value={<Value value={activity.avgPaceSPerKm} format={formatPace} missing={notRecorded} />} />
 					<Row label="Elevation" value={<Value value={activity.elevationGainM} format={(v) => `${formatWhole(v)} m`} missing={notRecorded} />} />
 				</>
@@ -49,7 +51,7 @@ function StatList({ detail }: { detail: ActivityDetailDto }) {
 					<Row label="Tonnage" value={<Value value={activity.tonnageKg} format={(v) => `${formatGrouped(v)} kg`} missing={notRecorded} />} />
 				</>
 			)}
-			<Row label="Duration" value={<Value value={activity.durationS} format={formatClock} missing={notRecorded} />} />
+			{activity.kind !== "run" && durationRow}
 			<Row label="Avg HR" value={<Value value={activity.avgHrBpm} format={(v) => `${formatWhole(v)} bpm`} missing={notRecorded} />} />
 			<Row label="Max HR" value={<Value value={activity.maxHrBpm} format={(v) => `${formatWhole(v)} bpm`} missing={notRecorded} />} />
 			<Row label="Aerobic TE" value={<Value value={activity.aerobicTe} format={formatDecimal} missing={notRecorded} />} />

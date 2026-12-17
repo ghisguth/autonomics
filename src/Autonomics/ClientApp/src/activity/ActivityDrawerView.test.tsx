@@ -270,16 +270,27 @@ describe("ActivityDrawerView", () => {
 		expect(screen.queryByRole("table", { name: "Zone minutes" })).not.toBeInTheDocument();
 	});
 
-	it("shows the shared rows only for a swim session", () => {
+	it("shows the swim's stored distance before the shared rows", () => {
 		renderWithProviders(<ActivityDrawerView detail={swimDetail} />);
 
+		expect(stat("Distance")).toBe("1.52 km");
 		expect(stat("Duration")).toBe("45:00");
 		expect(stat("Avg HR")).toBe("128 bpm");
-		for (const label of ["Distance", "Avg pace", "Elevation", "Sets", "Reps", "Tonnage"]) {
+		for (const label of ["Avg pace", "Elevation", "Sets", "Reps", "Tonnage"]) {
 			expect(screen.queryByText(label, { selector: "dt" })).not.toBeInTheDocument();
 		}
 		// The hint hides for strength only: a swim with empty zones still points to Settings.
 		expect(screen.getByText(/Zone minutes need an HR zone profile/)).toBeInTheDocument();
+	});
+
+	it("orders a run's rows Distance, Duration, Avg pace, Elevation", () => {
+		renderWithProviders(<ActivityDrawerView detail={runDetail} />);
+
+		const labels = screen
+			.getAllByRole("term")
+			.slice(0, 4)
+			.map((term) => term.textContent);
+		expect(labels).toEqual(["Distance", "Duration", "Avg pace", "Elevation"]);
 	});
 
 	it("shows an unknown workout type as it is stored", () => {
