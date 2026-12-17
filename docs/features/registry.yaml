@@ -5873,7 +5873,7 @@ tasks:
   title: Manual workout-type overrides applied in the activity projection (the F-401 remainder)
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.56]
   notes: 'Split from M4.1 by its brief 2026-12-14: an override table read inside the activity projection, a different
     design from day tags. [2026-12-17 note] User 2026-12-17: "M4.46 - ok, lets implement it in batch too." A manual workout-type
@@ -5881,6 +5881,8 @@ tasks:
     still gets wrong. It applies on top of M4.63''s treadmill category and M4.56''s HR grading, so it runs after them.
     [2026-12-17 depends] added M4.56; removed -'
   batch: B014
+  startedAt: 2026-12-17T13:19-08:00
+  brief: docs/features/briefs/M4.46.md
 - id: M6.47
   milestone: M6
   title: 'SPA links: muted text with a chevron for card links, neutral underlined inline links; no brand-blue link text'
