@@ -334,11 +334,12 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		json["throttle"]!["baselineExcludedTags"]!.AsArray().Select(tag => tag!.GetValue<string>()).ShouldBe(["travel", "illness"]);
 	}
 
+	// passes-at-base: keeps the binding rejection
 	[Theory]
 	[InlineData("[\"illness\",\"illness\"]", "Must not list a tag twice.")]
 	[InlineData("[9]", "Must list only illness, travel, alcohol, injury, race or fast.")]
 	[InlineData("[\"flu\"]", null)]
-	[InlineData("null", null)]
+	[InlineData("null", "The BaselineExcludedTags field is required.")]
 	public async Task PutSettingsShouldRejectABadBaselineExcludedTagsListAsync(string tagsJson, string? message)
 	{
 		// Arrange
