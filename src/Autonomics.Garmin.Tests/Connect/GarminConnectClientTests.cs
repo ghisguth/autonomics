@@ -545,12 +545,14 @@ public sealed class GarminConnectClientTests
 		fixture.Session.RequestsSent.ShouldBe(stub.Requests.Count);
 	}
 
+	// passes-at-base: keeps the 1000 ms pacing
 	[Fact]
 	public async Task StatsAndBodyShouldWaitTheRequestDelayBeforeTheDateRangeAsync()
 	{
 		// Arrange
 		var ct = TestContext.Current.CancellationToken;
 		var time = new FakeTimeProvider();
+		var clock = new SignallingTimeProvider(time);
 		using var stub = new StubHandler();
 		stub
 			.Enqueue(SocialProfileUrl, 200, SocialProfileBody)
@@ -558,38 +560,25 @@ public sealed class GarminConnectClientTests
 			.Enqueue(SummaryUrl, 200, """{"a":1}""")
 			.Enqueue(DateRangeUrl, 200, """{"totalAverage":{"bmi":22.5}}""");
 		using var client = new GarminConnectClient(
-			TestEndpoints.BaseUrls, stub, GrantingSession(), time, TimeSpan.FromSeconds(1));
+			TestEndpoints.BaseUrls, stub, GrantingSession(), clock, TimeSpan.FromSeconds(1));
 		var session = Opened(await client.OpenAsync(ct).WaitAsync(TimeSpan.FromSeconds(10), ct));
 
 		// Act
 		var stress = await session.GetDailyAsync("stress", Day, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
 		var pending = session.GetDailyAsync("stats_and_body", Day, ct);
 
-		// Poll for the summary request — a fixed real-time sleep is flaky on a loaded machine; the fake-time delay holds the dateRange meanwhile.
-		var waited = 0;
-		while (stub.Requests.Count < 3 && waited < 200)
-		{
-			await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
-			waited++;
-		}
-
+		// The pacing timer is created after the summary request: its signal proves the session reached the delay, with no real-time poll.
+		var requested = await clock.FirstTimerDue.WaitAsync(TimeSpan.FromSeconds(10), ct);
 		stub.Requests.Count.ShouldBe(3);
 		pending.IsCompleted.ShouldBeFalse();
 
-		// Advance the fake clock in 1 ms steps, yielding real time so the session thread reaches and observes the delay; the release step is the first past the full delay.
-		var steps = 0;
-		while (steps < 1500 && !pending.IsCompleted)
-		{
-			await Task.Delay(TimeSpan.FromMilliseconds(1), ct);
-			time.Advance(TimeSpan.FromMilliseconds(1));
-			steps++;
-		}
-
+		// Advance the fake clock once: the full delay fires and the dateRange request follows.
+		time.Advance(TimeSpan.FromSeconds(1));
 		var result = await pending.WaitAsync(TimeSpan.FromSeconds(10), ct);
 
 		// Assert
 		stress.ShouldBeOfType<GarminFetched<string>>();
-		steps.ShouldBeGreaterThan(999);
+		requested.ShouldBe(TimeSpan.FromSeconds(1));
 		stub.Requests.Count.ShouldBe(4);
 		stub.Requests[3].Endpoint.ShouldBe(DateRangeUrl);
 		var merged = result.ShouldBeOfType<GarminFetched<string>>().Value;
