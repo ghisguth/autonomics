@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { SettingsDto } from "../api/types";
 import { ApiError, describeError, REPROCESS_INTEGRITY_PROBLEM, saveSettings } from "../api/client";
 import { invalidateActivityQueries, queryKeys, settingsQuery } from "../api/queries";
+import { useDateRange } from "../dateRange/useDateRange";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
@@ -22,6 +23,7 @@ interface SaveRequest {
 /** `/settings`: loads the settings, keeps the draft, and saves throttle and targets with one PUT. */
 export function SettingsPage() {
 	const queryClient = useQueryClient();
+	const { to } = useDateRange();
 	const settings = useQuery(settingsQuery());
 	const [draft, setDraft] = useState<FormValues | null>(null);
 	const [rulesDraft, setRulesDraft] = useState<RuleDraft[] | null>(null);
@@ -40,7 +42,7 @@ export function SettingsPage() {
 			setSaved(true);
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
-			await queryClient.invalidateQueries({ queryKey: ["body", "goal"] });
+			await queryClient.invalidateQueries({ queryKey: queryKeys.bodyGoal(to) });
 			if (changed) {
 				await invalidateActivityQueries(queryClient);
 			}

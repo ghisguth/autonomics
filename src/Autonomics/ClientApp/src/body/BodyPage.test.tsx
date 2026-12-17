@@ -50,7 +50,7 @@ describe("BodyPage", () => {
 		page(`/body?${range}`);
 
 		expect(await screen.findByRole("group", { name: "Goal" })).toBeInTheDocument();
-		expect(screen.getByText("· 6.9 kg above the band")).toBeInTheDocument();
+		expect(screen.getByText("6.9 kg above the band ·")).toBeInTheDocument();
 		expect(bodyUrls()).toContain("/autonomics/api/body/goal?date=2026-11-12");
 	});
 

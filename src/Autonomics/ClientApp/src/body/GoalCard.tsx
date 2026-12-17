@@ -33,7 +33,7 @@ function floorClause(floorMarginKg: number | null): string | null {
 	return floorMarginKg === null ? null : `${formatKg(Math.abs(floorMarginKg))} ${floorMarginKg >= 0 ? "above" : "below"} the floor`;
 }
 
-const formatRate = (value: number) => `trend ${formatSignedKg(value)}/week`;
+const formatRate = (value: number) => `${formatSignedKg(value)}/week`;
 
 /** The Goal card: the smoothed weight against the saved band with its rate and ETA, the fat-free mass against the floor, and the lean-status chip; a failed read says so once. */
 export function GoalCard({ goal, error }: { goal?: BodyGoalDto; error?: Error | null }) {
@@ -59,13 +59,14 @@ export function GoalCard({ goal, error }: { goal?: BodyGoalDto; error?: Error | 
 				<span className="text-secondary">Weight</span>
 				<span className="font-medium tabular-nums">
 					<Value value={goal.weightTrendKg} format={formatKg} />
+					{" ·"}
 				</span>
-				{band !== null && <span> · {band}</span>}
+				{band !== null && <span>{band} ·</span>}
 				<span className="tabular-nums">
-					{" · "}
-					<Value value={goal.weightRateKgPerWeek} format={formatRate} />
+					trend <Value value={goal.weightRateKgPerWeek} format={formatRate} />
+					{goal.bandEta !== null && " ·"}
 				</span>
-				{goal.bandEta !== null && <span> · reaching the band by {formatDayYear(goal.bandEta)}</span>}
+				{goal.bandEta !== null && <span>reaching the band by {formatDayYear(goal.bandEta)}</span>}
 			</div>
 			<div className="mt-1 flex flex-wrap items-baseline gap-x-2">
 				<span className="text-secondary">Fat-free</span>

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activityResources, createQueryClient, queryKeys } from "../api/queries";
 import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
 import { bodyGoal } from "../body/testFixtures";
+import { todayIn } from "../dateRange/range";
 import { renderWithProviders } from "../test/renderWithProviders";
+import { TEST_TIME_ZONE } from "../test/timeZone";
 import { greenDay, throttleSettings } from "../throttle/testFixtures";
 import { SettingsPage } from "./SettingsPage";
 
@@ -178,14 +180,27 @@ describe("SettingsPage", () => {
 
 	it("invalidates the body-goal query after a save that changed the targets", async () => {
 		const { client, user } = await open();
-		client.setQueryData(["body", "goal", "2026-11-12"], bodyGoal);
+		const today = todayIn(new Date(), TEST_TIME_ZONE);
+		client.setQueryData(queryKeys.bodyGoal(today), bodyGoal);
 
 		await user.clear(screen.getByLabelText("Lean mass floor (kg)"));
 		await user.type(screen.getByLabelText("Lean mass floor (kg)"), "56.5");
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
-		expect(client.getQueryState(["body", "goal", "2026-11-12"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(queryKeys.bodyGoal(today))?.isInvalidated).toBe(true);
+	});
+
+	it("invalidates the body goal through queryKeys.bodyGoal with the range end", async () => {
+		const { client, user } = await open();
+		const invalidate = vi.spyOn(client, "invalidateQueries");
+
+		await user.clear(screen.getByLabelText("Lean mass floor (kg)"));
+		await user.type(screen.getByLabelText("Lean mass floor (kg)"), "56.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.bodyGoal(todayIn(new Date(), TEST_TIME_ZONE)) });
 	});
 
 	it("shows a loaded baselineGapDays of 0 and saves the edited value", async () => {

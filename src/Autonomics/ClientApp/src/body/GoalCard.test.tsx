@@ -19,16 +19,33 @@ describe("GoalCard", () => {
 	it("carries the band clause, the rate and the ETA on the weight line, separated by ' · ' and the rate labelled as a trend", () => {
 		render(<GoalCard goal={bodyGoal} />);
 
-		expect(screen.getByText("81.9 kg")).toBeInTheDocument();
-		expect(screen.getByText("· 6.9 kg above the band")).toBeInTheDocument();
-		expect(screen.getByText("· trend -0.5 kg/week")).toBeInTheDocument();
-		expect(screen.getByText("· reaching the band by Mar 7, 2027")).toBeInTheDocument();
+		expect(screen.getByText("81.9 kg ·")).toBeInTheDocument();
+		expect(screen.getByText("6.9 kg above the band ·")).toBeInTheDocument();
+		expect(screen.getByText("trend -0.5 kg/week ·")).toBeInTheDocument();
+		expect(screen.getByText("reaching the band by Mar 7, 2027")).toBeInTheDocument();
+	});
+
+	it("keeps the trend label when the rate is null", () => {
+		render(<GoalCard goal={{ ...bodyGoal, weightRateKgPerWeek: null, bandEta: null }} />);
+
+		expect(screen.getByText("trend")).toBeInTheDocument();
+		expect(screen.getByText("—")).toHaveAttribute("title", "No data in this range");
+	});
+
+	it("keeps the separator off the head of a wrapped line: no clause on the weight line starts with '·'", () => {
+		render(<GoalCard goal={bodyGoal} />);
+
+		const line = screen.getByText("Weight").parentElement;
+		expect(line).not.toBeNull();
+		for (const child of line?.children ?? []) {
+			expect((child.textContent ?? "").trimStart().startsWith("·")).toBe(false);
+		}
 	});
 
 	it("says inside the band in it and draws no band clause when the position is unknown", () => {
 		const { rerender } = render(<GoalCard goal={{ ...bodyGoal, bandPosition: "inBand", bandDistanceKg: 0, bandEta: null }} />);
 
-		expect(screen.getByText("· inside the band")).toBeInTheDocument();
+		expect(screen.getByText("inside the band ·")).toBeInTheDocument();
 		expect(screen.queryByText(/above the band|below the band/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/reaching the band/)).not.toBeInTheDocument();
 
