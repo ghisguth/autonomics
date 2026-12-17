@@ -7193,7 +7193,7 @@ tasks:
     Widen button'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review 2026-12-16: ThrottleStripView.tsx:148 hand-writes days.length === 1 ? ''day'' : ''days'' while
     plural() exists in format/number.ts:38 and four views use it; use it. src/test/renderWithNavigate.tsx hard-codes two
@@ -7203,6 +7203,8 @@ tasks:
     ''Can you ensure ALL code is perfect, next we will work on open source'''
   fixes: M6.86
   batch: B013
+  startedAt: 2026-12-16T16:42-08:00
+  brief: docs/features/briefs/M6.95.md
 - id: M6.96
   milestone: M6
   title: 'Strength matrix: column headers are announced as ''Details for <label>''; the visible label is the name, the
