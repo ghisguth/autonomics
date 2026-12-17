@@ -19,6 +19,7 @@ describe("RunGroupView heading and basis", () => {
 		["longZ2", "Long run Z2"],
 		["baseRecovery", "Base / recovery"],
 		["trail", "Trail"],
+		["treadmill", "Treadmill"],
 		["other", "Other"],
 	])("labels %s as %s with its session count", (workoutType, label) => {
 		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType })} />);
@@ -344,6 +345,35 @@ describe("RunGroupView session table", () => {
 		expect(within(strap).queryByText(/HR/)).not.toBeInTheDocument();
 		expect(within(optical).getByText("optical HR")).toHaveClass("text-caution");
 		expect(within(unknown).getByText("HR source unknown")).toHaveClass("text-caution");
+	});
+
+	it("warns prominently when a hard session has no strap heart rate", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, hrSource: "optical", hrSourceFlagged: true }), session({ activityId: 2, hrSource: "optical" })], deltas: null })} />);
+
+		const [unflagged, flagged] = rows();
+		expect(within(flagged).getByText("No strap on a hard run")).toHaveClass("font-semibold");
+		expect(within(unflagged).queryByText("No strap on a hard run")).not.toBeInTheDocument();
+	});
+
+	it("shows the cadence-lock minutes of a session that lost some", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, cadenceLockExcludedMin: 2.5 }), session({ activityId: 2 })], deltas: null })} />);
+
+		const [plain, locked] = rows();
+		expect(within(locked).getByText("2.5 min cadence lock")).toBeInTheDocument();
+		expect(within(plain).queryByText(/cadence lock/)).not.toBeInTheDocument();
+	});
+
+	it("hides the pace columns and the pace deltas of a heart-rate group", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType: "treadmill", basis: "heartRate" })} />);
+
+		expect(screen.getByRole("table", { name: "Treadmill sessions" })).toBeInTheDocument();
+		expect(screen.queryByRole("columnheader", { name: "Avg pace" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("columnheader", { name: "Fast 1 km" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("columnheader", { name: "Fast 5 km" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Fastest 1 km" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Fastest 5 km" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Avg pace" })).not.toBeInTheDocument();
+		expect(screen.getByRole("group", { name: "Avg HR" })).toBeInTheDocument();
 	});
 
 	it("renders two sessions on one date as two rows without a duplicate-key warning", () => {

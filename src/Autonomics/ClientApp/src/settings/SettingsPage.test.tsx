@@ -172,11 +172,23 @@ describe("SettingsPage", () => {
 			throttle: { ...throttleSettings, baselineDays: 90, hrvSdMultiplier: 1.5 },
 			targets: { weightMinKg: null, weightMaxKg: 78, leanMassFloorKg: 55.5 },
 		});
-		expect((putBody() as SettingsDto).runClassification).toEqual({ rules: [rule] });
+		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, rules: [rule] });
 		expect(client.getQueryState(["throttle"])?.isInvalidated).toBe(true);
 		expect(client.getQueryState(["throttle", "history", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 		expect(client.getQueryData<SettingsDto>(["settings"])?.throttle.baselineDays).toBe(90);
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+	});
+
+	it("shows the cadence-lock thresholds and saves changed ones with the rules intact", async () => {
+		const { user } = await open();
+		expect(screen.getByLabelText("Cadence-lock heart rate (bpm)")).toHaveValue(162);
+		expect(screen.getByLabelText("Cadence-lock pace (s/km)")).toHaveValue(390);
+		await user.clear(screen.getByLabelText("Cadence-lock heart rate (bpm)"));
+		await user.type(screen.getByLabelText("Cadence-lock heart rate (bpm)"), "170");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 170, cadenceLockPaceSPerKm: 390, rules: [rule] });
 	});
 
 	it("invalidates cached body-goal queries for today and another date after a save that changed the targets", async () => {

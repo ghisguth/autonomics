@@ -1,4 +1,4 @@
-import type { TargetSettings, ThrottleSettings } from "../api/types";
+import type { RunClassificationSettings, TargetSettings, ThrottleSettings } from "../api/types";
 
 /** `int`: a whole number the C# model stores as an integer (step 1); `decimal`: any number (step any). */
 export type FieldKind = "int" | "decimal";
@@ -73,8 +73,21 @@ export const targetFields: readonly TargetField[] = [
 	{ key: "leanMassFloorKg", label: "Lean mass floor (kg)" },
 ];
 
+export interface CadenceLockField {
+	readonly key: keyof Pick<RunClassificationSettings, "cadenceLockHrBpm" | "cadenceLockPaceSPerKm">;
+	readonly label: string;
+	readonly help: string;
+}
+
+/** The cadence-lock thresholds: outdoor running samples above the heart rate and slower than the pace are held out of the HR zones and the decoupling (ANALYTICS.md §4). */
+export const cadenceLockFields: readonly CadenceLockField[] = [
+	{ key: "cadenceLockHrBpm", label: "Cadence-lock heart rate (bpm)", help: "Outdoor samples above this heart rate at a slow pace are held out of the HR zones and the decoupling; 100 to 250" },
+	{ key: "cadenceLockPaceSPerKm", label: "Cadence-lock pace (s/km)", help: "Outdoor samples slower than this pace count as cadence lock; 180 to 900, and 390 is 6:30/km" },
+];
+
 /** The form's field id, which is also the server's error key: `throttle.baselineDays`, `targets.weightMinKg`. */
 export const throttlePath = (key: keyof ThrottleSettings) => `throttle.${key}`;
 export const targetPath = (key: keyof TargetSettings) => `targets.${key}`;
+export const cadenceLockPath = (key: CadenceLockField["key"]) => `runClassification.${key}`;
 
 export const EXCLUDED_TAGS_ID = throttlePath("baselineExcludedTags");

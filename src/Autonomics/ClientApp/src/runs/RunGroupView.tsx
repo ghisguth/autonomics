@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunComparisonBasis, RunComparisonDeltaDto, RunComparisonSessionDto, RunWorkoutGroupDto } from "../api/types";
@@ -31,13 +31,15 @@ interface DeltaMetric {
 	basis: RunComparisonBasis | null;
 	/** Decides the verdict of its basis (the rest is context); see ANALYTICS.md, runs verdict rules. */
 	judged: boolean;
+	/** A pace figure the heart-rate basis (the treadmill) hides: foot-pod pace never enters a comparison. */
+	paceOnly?: boolean;
 }
 
 const deltaMetrics: readonly DeltaMetric[] = [
-	{ key: "fastest1kS", label: "Fastest 1 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: true },
-	{ key: "fastest5kS", label: "Fastest 5 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: false },
+	{ key: "fastest1kS", label: "Fastest 1 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: true, paceOnly: true },
+	{ key: "fastest5kS", label: "Fastest 5 km", unit: " s", digits: 1, better: "lower", basis: "peak", judged: false, paceOnly: true },
 	{ key: "maxHrBpm", label: "Max HR", unit: " bpm", digits: 1, better: "lower", basis: "peak", judged: true },
-	{ key: "avgPaceSPerKm", label: "Avg pace", unit: " s/km", digits: 1, better: "lower", basis: "steadyState", judged: true },
+	{ key: "avgPaceSPerKm", label: "Avg pace", unit: " s/km", digits: 1, better: "lower", basis: "steadyState", judged: true, paceOnly: true },
 	{ key: "avgHrBpm", label: "Avg HR", unit: " bpm", digits: 1, better: "lower", basis: "steadyState", judged: true },
 	{ key: "avgRespiration", label: "Respiration", unit: " brpm", digits: 1, better: "lower", basis: "steadyState", judged: true },
 	{ key: "avgPowerW", label: "Avg power", unit: " W", digits: 1, better: "higher", basis: "steadyState", judged: false },
@@ -74,8 +76,9 @@ function DeltaItem({ metric, deltas, basis, strong }: { metric: DeltaMetric; del
 }
 
 function Changes({ deltas, basis, sessionCount }: { deltas: RunComparisonDeltaDto; basis: RunComparisonBasis; sessionCount: number }) {
-	const judged = deltaMetrics.filter((metric) => isJudged(metric, basis));
-	const rest = deltaMetrics.filter((metric) => !isJudged(metric, basis));
+	const shown = deltaMetrics.filter((metric) => shownByBasis(metric.paceOnly === true, basis));
+	const judged = shown.filter((metric) => isJudged(metric, basis));
+	const rest = shown.filter((metric) => !isJudged(metric, basis));
 	return (
 		<div className="flex flex-col gap-1">
 			<div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
@@ -106,7 +109,14 @@ interface Column {
 	peakContext?: boolean;
 	/** Decides the verdict of its basis (the rest is context). */
 	judged?: boolean;
+	/** A pace figure the heart-rate basis (the treadmill) hides: foot-pod pace never enters a comparison. */
+	paceOnly?: boolean;
 	cell: (session: RunComparisonSessionDto) => React.ReactNode;
+}
+
+/** Whether a pace-only figure belongs to a basis: the treadmill's heart-rate group hides every pace. */
+function shownByBasis(paceOnly: boolean, basis: RunComparisonBasis): boolean {
+	return !paceOnly || basis !== "heartRate";
 }
 
 const num = (value: number | null, format: (v: number) => string) => <Value value={value} format={format} missing={notRecorded} />;
@@ -114,9 +124,9 @@ const num = (value: number | null, format: (v: number) => string) => <Value valu
 const columns: readonly Column[] = [
 	{ heading: "Distance", basis: null, cell: (s) => num(s.distanceKm, (v) => formatKm(v, 2)) },
 	{ heading: "Duration", basis: null, cell: (s) => num(s.durationS, formatClock) },
-	{ heading: "Avg pace", basis: "steadyState", judged: true, peakContext: true, cell: (s) => num(s.avgPaceSPerKm, formatPace) },
-	{ heading: "Fast 1 km", basis: "peak", judged: true, cell: (s) => num(s.fastest1kS, formatClock) },
-	{ heading: "Fast 5 km", basis: "peak", cell: (s) => num(s.fastest5kS, formatClock) },
+	{ heading: "Avg pace", basis: "steadyState", judged: true, peakContext: true, paceOnly: true, cell: (s) => num(s.avgPaceSPerKm, formatPace) },
+	{ heading: "Fast 1 km", basis: "peak", judged: true, paceOnly: true, cell: (s) => num(s.fastest1kS, formatClock) },
+	{ heading: "Fast 5 km", basis: "peak", paceOnly: true, cell: (s) => num(s.fastest5kS, formatClock) },
 	{ heading: "Avg HR", basis: "steadyState", judged: true, peakContext: true, cell: (s) => num(s.avgHrBpm, formatDecimal) },
 	{ heading: "Max HR", basis: "peak", judged: true, cell: (s) => num(s.maxHrBpm, formatDecimal) },
 	{ heading: "Z4 min", basis: null, cell: (s) => num(s.z4Min, formatDecimal) },
@@ -140,7 +150,8 @@ function headerClass(column: Column, basis: RunComparisonBasis): string {
 }
 
 function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { session: RunComparisonSessionDto; zebra: boolean; basis: RunComparisonBasis; showRule: boolean; onOpenActivity: (activityId: number) => void }) {
-	const marker = session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
+	const marker = session.hrSourceFlagged ? "No strap on a hard run" : session.hrSource === "strap" ? null : session.hrSource === "optical" ? "optical HR" : "HR source unknown";
+	const excluded = session.cadenceLockExcludedMin;
 	return (
 		<tr className={`border-hairline bg-surface border-t ${zebra ? "even:bg-surface-muted" : ""}`}>
 			<td className="sticky left-0 bg-inherit px-3 py-2 text-left whitespace-nowrap">
@@ -152,13 +163,21 @@ function SessionRow({ session, zebra, basis, showRule, onOpenActivity }: { sessi
 						{session.workoutRule ?? noRule}
 					</span>
 				)}
-				{marker !== null && <span className="text-caution block text-xs">{marker}</span>}
+				{marker !== null && (
+					<span className={`text-caution block text-xs ${session.hrSourceFlagged ? "font-semibold" : ""}`}>
+						{session.hrSourceFlagged && <AlertTriangle aria-hidden="true" className="mr-0.5 inline h-3 w-3" />}
+						{marker}
+					</span>
+				)}
+				{excluded !== null && excluded > 0 && <span className="text-muted block text-xs">{`${formatDecimal(excluded, 1)} min cadence lock`}</span>}
 			</td>
-			{columns.map((column) => (
-				<td key={column.heading} className={`px-3 py-2 text-right whitespace-nowrap tabular-nums ${isJudgedColumn(column, basis) ? "text-primary font-medium" : ""}`}>
-					{column.cell(session)}
-				</td>
-			))}
+			{columns
+				.filter((column) => shownByBasis(column.paceOnly === true, basis))
+				.map((column) => (
+					<td key={column.heading} className={`px-3 py-2 text-right whitespace-nowrap tabular-nums ${isJudgedColumn(column, basis) ? "text-primary font-medium" : ""}`}>
+						{column.cell(session)}
+					</td>
+				))}
 		</tr>
 	);
 }
@@ -173,16 +192,18 @@ function SessionTable({ label, basis, sessions, showRule, onOpenActivity }: { la
 						<th scope="col" className="bg-surface text-secondary sticky left-0 px-3 py-2 text-left font-medium whitespace-nowrap">
 							Date
 						</th>
-						{columns.map((column) => (
-							<th
-								key={column.heading}
-								scope="col"
-								title={basis === "peak" && column.peakContext ? "Context only: the session average is padded by easy running" : undefined}
-								className={`bg-surface px-3 py-2 text-right whitespace-nowrap ${isJudgedColumn(column, basis) ? "" : "font-medium"} ${headerClass(column, basis)}`}
-							>
-								{column.heading}
-							</th>
-						))}
+						{columns
+							.filter((column) => shownByBasis(column.paceOnly === true, basis))
+							.map((column) => (
+								<th
+									key={column.heading}
+									scope="col"
+									title={basis === "peak" && column.peakContext ? "Context only: the session average is padded by easy running" : undefined}
+									className={`bg-surface px-3 py-2 text-right whitespace-nowrap ${isJudgedColumn(column, basis) ? "" : "font-medium"} ${headerClass(column, basis)}`}
+								>
+									{column.heading}
+								</th>
+							))}
 					</tr>
 				</thead>
 				<tbody>
@@ -196,6 +217,10 @@ function SessionTable({ label, basis, sessions, showRule, onOpenActivity }: { la
 }
 
 function noSummary(group: RunWorkoutGroupDto): string {
+	if (group.basis === "heartRate") {
+		return "Treadmill runs compare on heart rate only; foot-pod pace never enters a verdict";
+	}
+
 	if (group.sessions.length === 1) {
 		return "One session: nothing to compare yet";
 	}

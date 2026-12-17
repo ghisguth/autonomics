@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { SettingsDto } from "../api/types";
 import { ApiError, describeError, REPROCESS_INTEGRITY_PROBLEM, saveSettings } from "../api/client";
 import { invalidateActivityQueries, queryKeys, settingsQuery } from "../api/queries";
+import { cadenceLockFields, cadenceLockPath } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
@@ -118,8 +119,9 @@ export function SettingsPage() {
 			return;
 		}
 
+		const thresholdsChanged = cadenceLockFields.some((field) => values[cadenceLockPath(field.key)] !== String(loaded.runClassification[field.key]));
 		setErrors({});
-		save.mutate({ settings: { ...request.settings, runClassification: { ...loaded.runClassification, rules: parsedRules.rules } }, rulesChanged: !rulesPristine(rules, loaded.runClassification.rules) });
+		save.mutate({ settings: { ...request.settings, runClassification: { ...request.settings.runClassification, rules: parsedRules.rules } }, rulesChanged: thresholdsChanged || !rulesPristine(rules, loaded.runClassification.rules) });
 	};
 
 	return (

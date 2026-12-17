@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { DAY_TAGS } from "../api/types";
 import { dayTagLabel } from "../format/labels";
 import { toggleTag } from "../throttle/dayTags";
-import { EXCLUDED_TAGS_ID, targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
 import { RunRulesEditorView } from "./RunRulesEditorView";
@@ -121,6 +121,14 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 					{targetFields.map((field) => {
 						const id = targetPath(field.key);
 						return <NumberField key={id} id={id} label={field.label} kind="decimal" value={values[id]} error={errors[id]} onChange={onChange} />;
+					})}
+				</div>
+			</SettingsCard>
+			<SettingsCard as="fieldset" title="Cadence lock">
+				<div className="grid items-start gap-4 sm:grid-cols-2">
+					{cadenceLockFields.map((field) => {
+						const id = cadenceLockPath(field.key);
+						return <NumberField key={id} id={id} label={field.label} kind="int" value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
 					})}
 				</div>
 			</SettingsCard>
