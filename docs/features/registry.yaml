@@ -7476,7 +7476,7 @@ tasks:
     timeout; the test-only stage seams leave SyncService'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M6.109]
   notes: 'Architect review 2026-12-16: SyncBackfillComponentTests.cs:567-586 starts a local pauses counter at 0 while
     the service count is cumulative, so in the 409-in-pause and 409-in-chunk-2 tests the first iterations advance the
@@ -7501,6 +7501,10 @@ tasks:
   batch: B013
   startedAt: 2026-12-16T21:34-08:00
   brief: docs/features/briefs/M6.107.md
+  doneAt: 2026-12-16T22:40-08:00
+  report: docs/features/reports/M6.107.md
+  commits: [617b9ab8, da030e8e, ec66313e, ca11c198, 782899a2]
+  falsifierGoSha: 782899a2
 - id: M6.108
   milestone: M6
   title: 'Backfill job: a stop during planning or preparing ends the job cleanly, and any other job fault is logged'
