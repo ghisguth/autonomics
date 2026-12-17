@@ -7754,7 +7754,7 @@ tasks:
     zone time and decoupling) and a treadmill category kept out of the outdoor like-for-like comparisons'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (ideas the architect proposed; the user chose this one). The plan
     measured a 57% anomaly rate for the wrist sensor in high-intensity blocks against 4% for the strap, and requires the
@@ -7768,6 +7768,8 @@ tasks:
     (treadmill category; its notes: treadmill pace is never a verdict input, its HR figures still count). The brief gives
     each of the two items its own Done-when lines.'
   batch: B014
+  startedAt: 2026-12-17T10:46-08:00
+  brief: docs/features/briefs/M4.63.md
 - id: M4.64
   milestone: M4
   title: 'Training block calendar: blocks, the 8-week wave (build, deload, push, test) and the re-test date, shown on
