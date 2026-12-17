@@ -7638,7 +7638,7 @@ tasks:
     verdict when fewer than six sessions exist'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.63]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three runs classified as long Z2
     had 46, 21 and 32 minutes in Z4. Classification is by name only (RunClassificationSettings.cs:15-19 NamePattern),
@@ -7653,6 +7653,8 @@ tasks:
     row also carries M4.57 (below six sessions the verdict compares one session with one; use a sturdier rule, e.g. the
     median of the last 3 against the first 3). The brief gives each item its own Done-when lines.'
   batch: B014
+  startedAt: 2026-12-17T12:03-08:00
+  brief: docs/features/briefs/M4.56.md
 - id: M4.57
   milestone: M4
   title: 'Run comparisons: below six sessions the verdict compares one session with one; use a sturdier rule'
