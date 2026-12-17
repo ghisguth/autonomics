@@ -14,6 +14,8 @@ export interface WellnessSeries extends ChartSeries {
 	readonly divisor?: number;
 	/** The mean of `source` over the trailing calendar days (7 for a week) ending on each day, `null` with fewer than 4 readings in that window. */
 	readonly trailingMean?: number;
+	/** The peak of `source` over the trailing calendar days (7 for a week) ending on each day, `null` with fewer than 4 readings in that window. */
+	readonly trailingMax?: number;
 	/** The series is left out of the chart when every value of the range is 0 or missing. */
 	readonly hideWhenZero?: boolean;
 	/** Colours each point by a text column of its day (`hrvStatus`); the tone and the label are read from that text. */
@@ -42,6 +44,10 @@ export interface WellnessChartSpec {
 	readonly references?: (context: WellnessContext) => readonly ChartReference[];
 	/** A muted note after the header value, from the days (`Basal median 1,712 kcal`), or `null`. */
 	readonly note?: (days: readonly DailyWellnessDto[]) => string | null;
+	/** The headline ends at the last complete day: `WellnessView` passes the user's today as the chart's `headlineBefore`. */
+	readonly completeDaysOnly?: boolean;
+	/** Decimals of the headline average; 0 for a whole-number metric like bpm. */
+	readonly headlineAvgDecimals?: number;
 	/** The chart takes both columns of the grid. */
 	readonly wide?: boolean;
 }
@@ -105,6 +111,10 @@ function point(source: WellnessKey, label: string, color: ChartSeries["color"]):
 	return { key: source, source, label, color, kind: "point" };
 }
 
+function mutedPoint(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
+	return { ...point(source, label, color), muted: true };
+}
+
 function statusPoint(source: WellnessKey, label: string, color: ChartSeries["color"], status: WellnessSeries["status"]): WellnessSeries {
 	return { key: source, source, label, color, kind: "point", status };
 }
@@ -141,6 +151,11 @@ function basalNote(days: readonly DailyWellnessDto[]): string | null {
 /** The calendar-day mean of `source` over the 7 days ending on each day (`trailingMean: 7`), on a key of its own. */
 function trailingLine(key: string, source: WellnessKey, label: string, color: ChartSeries["color"], days: number): WellnessSeries {
 	return { key, source, label, color, kind: "line", trailingMean: days };
+}
+
+/** The calendar-day peak of `source` over the 7 days ending on each day (`trailingMax: 7`), on a key of its own. */
+function trailingPeakLine(key: string, source: WellnessKey, label: string, color: ChartSeries["color"], days: number): WellnessSeries {
+	return { key, source, label, color, kind: "line", trailingMax: days };
 }
 
 function bar(source: WellnessKey, label: string, color: ChartSeries["color"]): WellnessSeries {
@@ -235,7 +250,7 @@ export const wellnessFamilies: readonly WellnessFamily[] = [
 		label: "Vitals",
 		charts: [
 			{ title: "Blood pressure", unit: "mmHg", series: [line("bpSystolic", "Systolic", 1), line("bpDiastolic", "Diastolic", 2)] },
-			{ title: "Maximum heart rate", unit: "bpm", series: [point("maxHrBpm", "Max HR", 5)] },
+			{ title: "Maximum heart rate", unit: "bpm", series: [mutedPoint("maxHrBpm", "Max HR", 5), trailingPeakLine("maxHrPeak7", "maxHrBpm", "7-day peak", 5, 7)], completeDaysOnly: true, headlineAvgDecimals: 0 },
 			{ title: "Blood oxygen", unit: "%", series: [line("spo2AvgPercent", "Average", 1), line("spo2LowestPercent", "Lowest", 5), line("spo2SleepAvgPercent", "Sleep average", 4)] },
 			{ title: "Respiration", unit: "brpm", series: [line("respirationWakingAvg", "Waking", 3), line("respirationSleepAvg", "Sleep", 2)] },
 			{ title: "Stress", unit: "score", series: [line("stressAvg", "Stress", 6)] },

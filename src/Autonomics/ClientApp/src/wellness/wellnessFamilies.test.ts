@@ -83,10 +83,16 @@ describe("wellnessFamilies", () => {
 		]);
 	});
 
-	it("draws Max HR as plain points so the axis fits 110-190 bpm", () => {
+	it("draws Max HR as muted points under a 7-day peak line, with a complete-day whole-bpm headline", () => {
 		const chart = familyFor("vitals").charts.find((c) => c.title === "Maximum heart rate");
 
-		expect(chart?.series.map((s) => [s.key, s.kind, s.status])).toEqual([["maxHrBpm", "point", undefined]]);
+		expect(chart?.series.map((s) => [s.key, s.source, s.kind, s.color, s.muted ?? false, s.trailingMax])).toEqual([
+			["maxHrBpm", "maxHrBpm", "point", 5, true, undefined],
+			["maxHrPeak7", "maxHrBpm", "line", 5, false, 7],
+		]);
+		expect(chart?.completeDaysOnly).toBe(true);
+		expect(chart?.headlineAvgDecimals).toBe(0);
+		expect(metricsOf(familyFor("vitals")).filter((key) => key.startsWith("maxHr"))).toEqual(["maxHrBpm"]);
 	});
 
 	it("moves the Drained body battery series off the green next to the teal Charged", () => {

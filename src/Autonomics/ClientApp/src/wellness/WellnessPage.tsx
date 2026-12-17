@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { dayTagsQuery, settingsQuery, wellnessQuery } from "../api/queries";
 import { useDateRange } from "../dateRange/useDateRange";
+import { useToday } from "../dateRange/useToday";
 import { WellnessView } from "./WellnessView";
 import { familyFor, metricsOf } from "./wellnessFamilies";
 
@@ -14,6 +15,7 @@ function shortSleepHoursOf(settings: unknown): number | null {
 /** The wellness chart families and daily table for the date range and `family` in the URL. */
 export function WellnessPage() {
 	const { from, to } = useDateRange();
+	const today = useToday();
 	const [params, setParams] = useSearchParams();
 	const family = familyFor(params.get("family"));
 	const wellness = useQuery(wellnessQuery(from, to, family.id, metricsOf(family)));
@@ -37,6 +39,7 @@ export function WellnessPage() {
 				error={wellness.error}
 				shortSleepHours={shortSleepHoursOf(settings.data)}
 				dayTags={dayTags.data ?? []}
+				today={today}
 			/>
 		</section>
 	);

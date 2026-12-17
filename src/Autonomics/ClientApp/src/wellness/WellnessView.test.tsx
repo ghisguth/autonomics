@@ -12,9 +12,9 @@ function renderView(family: string, withTrend = true) {
 	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={wellnessResponse([], withTrend)} />);
 }
 
-function renderWith(family: string, days: DailyWellnessDto[], extra: { shortSleepHours?: number | null; dayTags?: readonly DayTagsDto[] } = {}) {
+function renderWith(family: string, days: DailyWellnessDto[], extra: { shortSleepHours?: number | null; dayTags?: readonly DayTagsDto[]; today?: string } = {}) {
 	const base = wellnessResponse([]);
-	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={{ ...base, days }} shortSleepHours={extra.shortSleepHours} dayTags={extra.dayTags} />);
+	return render(<WellnessView family={family} onFamilyChange={() => undefined} data={{ ...base, days }} shortSleepHours={extra.shortSleepHours} dayTags={extra.dayTags} today={extra.today} />);
 }
 
 /** Whether the grid cell of a chart spans both columns. */
@@ -328,6 +328,83 @@ describe("WellnessView", () => {
 		expect(cells(3)).toEqual([formatLocalDay(addDays(start, 2)), "1002", "\u2014"]);
 		expect(cells(397)).toEqual([formatLocalDay(addDays(start, 396)), "1396", "1393"]);
 		expect(cells(401)).toEqual([formatLocalDay(addDays(start, 400)), "1400", "1397"]);
+	});
+
+	/** The cells of one body row of a chart's sr-only table. */
+	function cellsOf(title: string, row: number): string[] {
+		const rows = within(screen.getByRole("table", { name: title })).getAllByRole("row");
+		return within(rows[row])
+			.getAllByRole("cell")
+			.map((cell) => cell.textContent);
+	}
+
+	it("takes the 7-day max HR peak over calendar days, null with fewer than 4 readings in the window", () => {
+		const days = [
+			["2026-11-01", 150],
+			["2026-11-02", 160],
+			["2026-11-03", 170],
+			["2026-11-04", 165],
+			["2026-11-20", 155],
+		].map(([date, maxHrBpm]) => ({ ...emptyDay(String(date)), maxHrBpm: Number(maxHrBpm) }));
+		renderWith("vitals", days);
+
+		expect(
+			within(screen.getByRole("table", { name: "Maximum heart rate" }))
+				.getAllByRole("columnheader")
+				.map((c) => c.textContent),
+		).toEqual(["Date", "Max HR (bpm)", "7-day peak (bpm)"]);
+		expect(cellsOf("Maximum heart rate", 3)).toEqual(["Tue, Nov 3", "170", "\u2014"]);
+		expect(cellsOf("Maximum heart rate", 4)).toEqual(["Wed, Nov 4", "165", "170"]);
+		expect(cellsOf("Maximum heart rate", 5)).toEqual(["Fri, Nov 20", "155", "\u2014"]);
+	});
+
+	it("ends the 7-day peak window after 7 calendar days: a reading on day 8 leaves the window", () => {
+		const days = [
+			["2026-11-01", 300],
+			["2026-11-02", 110],
+			["2026-11-03", 120],
+			["2026-11-07", 130],
+			["2026-11-08", 200],
+		].map(([date, maxHrBpm]) => ({ ...emptyDay(String(date)), maxHrBpm: Number(maxHrBpm) }));
+		renderWith("vitals", days);
+
+		expect(cellsOf("Maximum heart rate", 4)).toEqual(["Sat, Nov 7", "130", "300"]);
+		expect(cellsOf("Maximum heart rate", 5)).toEqual(["Sun, Nov 8", "200", "200"]);
+	});
+
+	it("counts a strictly rising week as seven readings, not as the one deque entry it leaves", () => {
+		const days = Array.from({ length: 7 }, (_, index) => ({ ...emptyDay(addDays("2026-11-01", index)), maxHrBpm: 100 + index }));
+		renderWith("vitals", days);
+
+		expect(cellsOf("Maximum heart rate", 3)).toEqual(["Tue, Nov 3", "102", "\u2014"]);
+		expect(cellsOf("Maximum heart rate", 7)).toEqual(["Sat, Nov 7", "106", "106"]);
+	});
+
+	it("draws the 7-day max HR peak over a multi-year range", () => {
+		const start = "2024-01-01";
+		const days = Array.from({ length: 800 }, (_, index) => ({ ...emptyDay(addDays(start, index)), maxHrBpm: 120 + index }));
+		renderWith("vitals", days);
+
+		expect(cellsOf("Maximum heart rate", 3)).toEqual([formatLocalDay(addDays(start, 2)), "122", "\u2014"]);
+		expect(cellsOf("Maximum heart rate", 401)).toEqual([formatLocalDay(addDays(start, 400)), "520", "520"]);
+	});
+
+	it("ends the Max HR headline at the last complete day with today, keeping the day on the plot and in the table", () => {
+		const days = [150, 160, 170].map((maxHrBpm, index) => ({ ...emptyDay(`2026-11-1${index}`), maxHrBpm }));
+		const { container } = renderWith("vitals", days, { today: "2026-11-12" });
+
+		const figure = screen.getByRole("heading", { level: 3, name: "Maximum heart rate" }).closest("figure") as HTMLElement;
+		expect(within(figure).getByText("Max HR 160 bpm · avg 155")).toBeInTheDocument();
+		expect(within(screen.getByRole("table", { name: "Maximum heart rate" })).getAllByRole("row")).toHaveLength(4);
+		expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(3);
+	});
+
+	it("leaves the headline over every day on a chart without completeDaysOnly even with today", () => {
+		const days = [1000, 2000, 3000].map((steps, index) => ({ ...emptyDay(`2026-11-1${index}`), steps }));
+		renderWith("activity", days, { today: "2026-11-12" });
+
+		const figure = screen.getByRole("heading", { level: 3, name: "Steps" }).closest("figure") as HTMLElement;
+		expect(within(figure).getByText("Steps 3000 steps · avg 2000.0")).toBeInTheDocument();
 	});
 
 	it("takes the mean of the two middle basal values on an even count", () => {

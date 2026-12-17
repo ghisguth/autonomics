@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/renderWithProviders";
-import { wellnessResponse } from "./testFixtures";
+import { emptyDay, wellnessResponse } from "./testFixtures";
 import { WellnessPage } from "./WellnessPage";
 
 const range = "from=2026-11-10&to=2026-11-12";
@@ -32,7 +32,10 @@ describe("WellnessPage", () => {
 		vi.stubGlobal("ResizeObserver", undefined);
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/day-tags") ? [] : wellnessResponse([]))));
 	});
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
 
 	it("requests only the keys of the VO2 family by default", async () => {
 		page(`/wellness?${range}`);
@@ -127,6 +130,23 @@ describe("WellnessPage", () => {
 		expect(await screen.findByRole("heading", { level: 3, name: "Sleep duration" })).toBeInTheDocument();
 		expect(requested().some((url) => url.pathname.endsWith("/settings"))).toBe(true);
 		expect(screen.queryByText(/^Short sleep:/)).not.toBeInTheDocument();
+	});
+
+	it("forwards today so the Vitals Max HR headline ends at the last complete day", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-13T07:00:00Z") }); // 2026-11-12 23:00 in Los Angeles
+		const days = [150, 160, 170].map((maxHrBpm, index) => ({ ...emptyDay(`2026-11-1${index}`), maxHrBpm }));
+		vi.mocked(fetch).mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes("/api/day-tags") ? [] : { ...wellnessResponse([]), days })));
+		page(`/wellness?from=2026-11-10&to=2026-11-12&family=vitals`);
+
+		const heading = await screen.findByRole("heading", { level: 3, name: "Maximum heart rate" });
+		const figure = heading.closest("figure") as HTMLElement;
+		expect(within(figure).getByText("Max HR 160 bpm · avg 155")).toBeInTheDocument();
+		expect(
+			requested()
+				.filter((url) => url.pathname.endsWith("/wellness"))
+				.at(-1)
+				?.searchParams.get("metrics"),
+		).not.toContain("maxHrPeak7");
 	});
 
 	it("reads the day tags of the range and draws them on the charts", async () => {
