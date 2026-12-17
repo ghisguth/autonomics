@@ -7670,3 +7670,15 @@ tasks:
   notes: 'B013 M6.92 run: the first make check-task on main failed visual-baselines because the draft report did not list
     the two changed settings PNGs; the implementer fixed the report (workflow file, no code change) and the re-run gate
     is GREEN. Row exists so the report''s Gate reruns line has a registry id; no work intended.'
+- id: M2.33
+  milestone: M2
+  title: 'ThrottleStripView moveSelection lower clamp is untestable: a dropped clamp throws inside the keydown handler
+    that jsdom swallows, so the clamp test stays green'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Falsifier M6.94 round 1 E6 (outside): removing Math.max(0, to) at ThrottleStripView.tsx:125 makes ArrowLeft
+    on the first day throw; jsdom swallows the handler throw and all 63 throttle tests pass. Make the clamp observable
+    (e.g. no throw / assert selection) so a dropped clamp goes red.'
+  fixes: none
