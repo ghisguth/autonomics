@@ -384,6 +384,22 @@ public sealed class ActivityProjectorTests
 	}
 
 	[Fact]
+	public void ProjectShouldHideTheDecouplingWhenARuleClassifiesARunAsATreadmill()
+	{
+		// Arrange: an outdoor run a user rule types as a treadmill; the hiding keys on the final type, not on the source.
+		var rules = new[] { new RunClassificationRule { Name = "Gym", WorkoutType = WorkoutType.Treadmill } };
+		var input = Input(FullMeta, Fit(), rules);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("treadmill");
+		row.WorkoutRule.ShouldBe("Gym");
+		row.DecouplingPercent.ShouldBeNull();
+	}
+
+	[Fact]
 	public void ProjectShouldKeepATreadmillRunTreadmillEvenWhenAUserRuleMatches()
 	{
 		// Arrange
@@ -478,6 +494,22 @@ public sealed class ActivityProjectorTests
 	{
 		// Arrange
 		var input = Input("""{"activityType":{"typeKey":"treadmill_running","parentTypeId":1}}""", Fit(), workoutTypeOverride: WorkoutType.LongZ2);
+
+		// Act
+		var row = ActivityProjector.Project(input);
+
+		// Assert
+		row.WorkoutType.ShouldBe("longZ2");
+		row.WorkoutRule.ShouldBe(RunClassifier.ManualOverrideRule);
+		row.DecouplingPercent.ShouldBe(4.5m);
+	}
+
+	[Fact]
+	public void ProjectShouldLetAManualOverridePullAFitTreadmillRunOutdoorAndRestoreItsDecoupling()
+	{
+		// Arrange: the FIT session alone marks the treadmill (the meta says plain running); an override to an outdoor type still restores the decoupling.
+		var fit = Fit() with { IsTreadmill = true };
+		var input = Input(FullMeta, fit, rules: new RunClassificationSettings().Rules, workoutTypeOverride: WorkoutType.LongZ2);
 
 		// Act
 		var row = ActivityProjector.Project(input);

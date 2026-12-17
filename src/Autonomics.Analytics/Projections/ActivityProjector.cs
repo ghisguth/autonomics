@@ -56,15 +56,14 @@ public static class ActivityProjector
 		// A manual override (activity_workout_overrides) wins over the rules and the treadmill check on a run; a non-run ignores it.
 		var workoutType = classification.Type;
 		var workoutRule = classification.Rule;
-
-		// The extraction keeps the treadmill's decoupling (an override of a mislabelled run restores it); the projection hides it on a treadmill.
-		var decoupling = isTreadmill ? null : fit?.DecouplingPercent;
 		if (isRun && input.WorkoutTypeOverride is { } overrideType)
 		{
 			workoutType = overrideType;
 			workoutRule = RunClassifier.ManualOverrideRule;
-			decoupling = overrideType == WorkoutType.Treadmill ? null : fit?.DecouplingPercent;
 		}
+
+		// The extraction keeps the treadmill's decoupling (an override of a mislabelled run restores it); the projection hides it on the final type, so the override decides.
+		var decoupling = workoutType == WorkoutType.Treadmill ? null : fit?.DecouplingPercent;
 
 		return new ActivityRow
 		{
