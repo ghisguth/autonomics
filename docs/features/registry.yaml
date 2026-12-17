@@ -7801,7 +7801,7 @@ tasks:
   title: Settings save invalidates every cached body goal (queryKeys.bodyGoals()), not only the current range's date
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect review of B013 code, 2026-12-17. M6.100 (2530185) narrowed the settings save''s invalidation from
     the prefix ["body","goal"] to queryKeys.bodyGoal(to) (src/Autonomics/ClientApp/src/settings/SettingsPage.tsx:45).
@@ -7813,3 +7813,5 @@ tasks:
     note] joined B013 on the user''s word: Yes, file fixup and let''s finish it in this batch before batch end.'
   fixes: M6.100
   batch: B013
+  startedAt: 2026-12-17T08:27-08:00
+  brief: docs/features/briefs/M6.114.md
