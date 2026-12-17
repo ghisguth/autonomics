@@ -4,7 +4,7 @@ namespace Autonomics.Testing;
 /// <param name="inner">The clock the timers run on; the test advances it.</param>
 public sealed class SignallingTimeProvider(TimeProvider inner) : TimeProvider
 {
-	private readonly Lock _signals = new();
+	private readonly Lock _gate = new();
 	private readonly List<TaskCompletionSource<TimeSpan>> _timers = [];
 	private int _created;
 
@@ -19,7 +19,7 @@ public sealed class SignallingTimeProvider(TimeProvider inner) : TimeProvider
 	public Task<TimeSpan> TimerCreatedAsync(int index)
 	{
 		Task<TimeSpan> created;
-		lock (_signals)
+		lock (_gate)
 		{
 			created = SignalAt(index).Task;
 		}
@@ -34,7 +34,7 @@ public sealed class SignallingTimeProvider(TimeProvider inner) : TimeProvider
 	public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
 	{
 		var timer = inner.CreateTimer(callback, state, dueTime, period);
-		lock (_signals)
+		lock (_gate)
 		{
 			SignalAt(_created).TrySetResult(dueTime);
 			_created++;
