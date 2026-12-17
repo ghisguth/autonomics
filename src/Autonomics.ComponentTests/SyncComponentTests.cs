@@ -695,6 +695,7 @@ public sealed class SyncComponentTests(PostgresFixture postgres)
 		var steps = JsonNode.Parse((string)(await harness.ReadAsync($"SELECT failed_steps::text FROM sync_runs WHERE id = {run.Id}"))[0])!;
 		JsonNode.DeepEquals(steps, JsonNode.Parse("""[{"endpoint":"sleep","day":"2026-12-10","kind":"RateLimited","status":429}]""")).ShouldBeTrue();
 		run.FailedSteps.Count.ShouldBe(1);
+		harness.Logs.Lines.ShouldContain(line => line.StartsWith("Warning Autonomics.Sync", StringComparison.Ordinal) && line.Contains("probe", StringComparison.Ordinal) && line.Contains("sleep 2026-12-10", StringComparison.Ordinal) && line.Contains("RateLimited", StringComparison.Ordinal) && line.Contains("HTTP 429", StringComparison.Ordinal));
 	}
 
 	[Fact]
