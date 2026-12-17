@@ -24,7 +24,10 @@ later commit quietly undid, a falsifier observation that was really a defect, th
 (`docs/architecture/`, `API.md`, `DATA-MODEL.md`) that no longer match the code.
 
 ## 3. Findings become tasks
-Each finding that needs work becomes one row, never prose for someone to remember:
+Each finding that needs work goes into a row, never prose for someone to remember. Findings in one area (a view, a
+subsystem, a doc) share one row: file the first, fold the others in with
+`tools/arg.py fold <ID> --title '<finding>' --fixes <ID|none> [--tier T2]` (up to `caps.bundleItems` per row; a row
+per finding pays a unit's fixed cost each, DECISIONS 66):
 ```bash
 .venv/bin/python tools/arg.py add --milestone <M> --title '<what, where>' --tier <T0|T1|T2> --kind <fix|docs|process> \
   --fixes <ID|none> --notes '<evidence: sha or file:line>'

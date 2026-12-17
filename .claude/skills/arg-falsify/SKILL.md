@@ -86,7 +86,8 @@ verdict; list it under `### Outside the change` with the command that shows it, 
 `EXPERIMENTS_FROM` (DECISIONS 61).
 
 ## 4. TASK pass (T1 and T2): is the task really done?
-- Take the brief's Done-when list item by item. Re-run each command yourself (cheap ones only; never deploys) and
+- Take the brief's Done-when list item by item (a folded row: every `[item <n>]` line too; one NO-GO item makes the
+  TASK verdict NO-GO). Re-run each command yourself (cheap ones only; never deploys) and
   compare with the claim. An item with no command, or whose output does not show what it promises, is not done.
 - Write the strongest other reading of the brief and test it: if a reasonable reader would expect more than was built
   (all 20 endpoints, not one; both the scale and the tape CSV), the TASK verdict is NO-GO.

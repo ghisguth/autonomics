@@ -101,7 +101,8 @@ The B002 pilot rule is retired (decision 29).
 ## 4. Commands
 | Command | Does |
 | :-- | :-- |
-| `make status-short` / `make status` | milestones and tasks, current batch |
+| `make status-short` / `make status` | milestones and tasks, current batch (`OPEN=1`: without done and cancelled rows) |
+| `tools/arg.py fold ID --title … --fixes ID\|none` | one more item on a ready fix row (`caps.bundleItems`); the brief tags it `[item <n>]` |
 | `make todo` | the TODO panel as one OMP `todo` init call from the open batch (`ARGS=--plain`: Claude Code) |
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
 | `make order` | open tasks in dependency order, `batch.tasks` first (as `make next`), batch position, fix groups |
@@ -112,7 +113,7 @@ The B002 pilot rule is retired (decision 29).
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
 | `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
 | `.venv/bin/python tools/arg.py relane ID --why …` | a fresh lane at main's HEAD for a refused unit; the old branch stays as `lane-old/<ID>-<n>` |
-| `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`); commits the registry |
+| `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`, `CAP=openFixes`, `CAP=bundleItems`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates; `make check` runs the new Python and new C# tests at BASE too; a RED gate run keeps its report, and an unchanged rerun that goes GREEN needs a `## Gate reruns` line naming a registry id (or `env:` when every failed check is an infrastructure step: `deploy` or `smoke`) |
 | `.venv/bin/python tools/check.py verdict --task <ID>` | read-only: the newest falsifier round's verdict lines pass and the file lints as `make end-task` will; `stamp` refuses a file that fails it |
 | `.venv/bin/python tools/check.py wrap <files>` | splits in place the Markdown lines the width rule flags, then lints the files; headings, tables and fences stay |

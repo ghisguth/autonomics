@@ -609,3 +609,28 @@ allows writing the verdict file through a heredoc redirection).
     `TodoTest` in `tools/tests/test_arg.py` fails with settled rows left in the ready phase. Not mechanical: when to
     send is still prose (OMP gives an extension no way to set the list). Now impossible: a panel item no registry
     row finishes, a hand-shaped todo call, and a recovery that needs the orchestrator to remember what changed.
+
+66. **Review items ride in a few rows; the Python suite runs only on its inputs** (2026-12-17, B013 retrospective).
+    B013 ran 92 rows as 71 units: 70 rows were fixes, 36 of them fixes of fixes, most under 30 production lines. A
+    unit costs about 40 minutes whatever it changes (falsifier ~14, check-task ~5, bookkeeping ~4, orchestrator
+    ~3.5, a T2 brief ~19) against ~14 of the implementer's own work: a 1-30 line task took a median 27-28 minutes
+    start to done, an 81+ line one 50. The rows came from two reviews filed one row per item (38, then ~25), because
+    the orchestrator's "Fix items" rule said "give each a row first" and a fix of a batch task joins outside
+    `batchTasks`, so nothing bounded it. Fix groups (4 consecutive T0/T1 rows) could not absorb T2 or scattered
+    items. The user: "may be have 10 tasks, which includes all issues as if you do tiny tasks". Now
+    `tools/arg.py fold <ID>` puts one more item on a ready fix, docs, infra or process row (`items:` on the row, at
+    most `caps.bundleItems` 6, the tier only raised, the fix-of-fix rule as for `add`); `add`, `add --batch` and
+    `batch-add` refuse a fix row past `caps.openFixes` (10) fix rows not started in the open batch and say to fold.
+    A brief written before a fold (a lane slot, the architect writing ahead) is not trusted: `make start-task` and
+    `make end-task` refuse a brief whose `## Done when` has no line tagged `[item <n>]` for each item, and `show`
+    lists each as covered or MISSING; the falsifier's TASK pass takes those lines like any other. tests-py was 52%
+    of check-task time (3.0 of 5.9 h, ~156 s a run) though no B013 task touched tools/: check-task now skips it with
+    an INFO when every path changed since BASE is under `src/` or `docs/`, which the suite never reads (it reads
+    tools/, deploy/, root files and the harness folders); check-batch always runs it. Separately, on the user's word,
+    `make status OPEN=1` / `status-short OPEN=1` (`--open`) leave out done and cancelled rows whole, which
+    `grep -v done` could not (wrapped titles left orphan lines). Fix groups stay for rows already filed. Rule
+    retired: arg-orchestrate's "give each a row first". Red proofs: `BundleTest` and `StatusOpenTest` in
+    `tools/tests/test_arg.py` and `PythonSuiteTest` in `tools/tests/test_check.py` go red with the cap, the start
+    and end coverage checks, the item lint, the bundle cap, the status filter, the suite skip or its task/batch
+    wiring removed. Now impossible: an open batch gaining an 11th fix row not yet started (38 review items become at
+    most 10 units), and a folded item starting or finishing without its own Done-when line.

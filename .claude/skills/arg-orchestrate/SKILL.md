@@ -29,12 +29,18 @@ subagent a complete input, check what it hands back, and report the truth. The r
 - Milestones run one at a time (`done`, one `open`, then `planned`); a batch belongs to the open milestone and may
   pull tasks from any later one. A dependency that is `done` or `cancelled` no longer holds a task back; a brief whose
   task depended on a cancelled one says whether the task still needs what the cancelled task would have provided.
-- **Fix items** given by the user ("you implemented X; fix issues 1..N"): give each a row first,
-  `.venv/bin/python tools/arg.py add --milestone <M> --kind fix --tier <T0|T1|T2> --title '<issue>' --batch <B>`
+- **Fix items** given by the user ("you implemented X; fix issues 1..N"): sort them by area (one view, one
+  subsystem, one doc) and give each area one row of up to `caps.bundleItems` items, never a row per item (B013: 38
+  review items became 38 units of ~40 min fixed cost each; DECISIONS 66). The first item makes the row,
+  `.venv/bin/python tools/arg.py add --milestone <M> --kind fix --tier <T0|T1|T2> --title '<area: items>' --batch <B>`
   with `--fixes <X>` (X the task with the defect, or `none`; when X is itself a fix also
-  `--user-word '<their words>'`), and
-  write its brief yourself to `docs/features/briefs/<ID>.md`: the issue text, the commit that introduced the code at
-  fault (`git log -S`, `git blame`), the tier, and the Done-when commands. That file is the brief.
+  `--user-word '<their words>'`); each further item is folded in,
+  `tools/arg.py fold <ID> --title '<issue>' --fixes <X> [--tier T2] [--user-word …]` (the row's tier is its highest
+  item's). `add` refuses a fix row past `caps.openFixes` not started in the batch: fold instead. Write the brief
+  yourself to `docs/features/briefs/<ID>.md`: per item the issue text, the commit that introduced the code at fault
+  (`git log -S`, `git blame`), and its Done-when line, tagged `[item <n>]` for each folded item. That file is the
+  brief; `make start-task` and `make end-task` refuse it while an item has no tagged Done-when line, so an item
+  folded after you wrote the brief (or the architect did) means amending it and `tools/arg.py save-brief <ID>`.
 - Tiers come from the registry rows (set when the task was written; spec items are always T2):
   - **T0, prose docs and comments only**: no code, nothing under `.agents/`, `.claude/` or `.omp/`, no config.
   - **T1, small fix or small, mechanical harness edit**: at most two files outside tests and docs, no contract,

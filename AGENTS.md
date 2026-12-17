@@ -124,7 +124,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   refuses a file it fails.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `fail`,
   `cancel`, `relane`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
-  `batch-move`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`. The
+  `batch-move`, `fold`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`.
+  The
   user's word on scope is the approval: carry it out with these commands. A dependency that is done or cancelled no
   longer holds a task back.
 - **Stamps** live in `$(git rev-parse --git-path arg)`: `base`, `falsifier-go`, `check-task.pass`, `batch-base`,
@@ -132,6 +133,9 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   never make the tree dirty for a gate.
 - **Fix groups**: up to 4 consecutive T0/T1 fix tasks of one batch run as one implementer run
   (`make start-task ID=M1.7,M1.8`), one commit each, one falsifier round and one `make check-task`.
+- **Bundles**: review items are filed one row per area, never per item: `tools/arg.py fold <ID>` adds an item to a
+  ready row (up to `caps.bundleItems`); an open batch holds at most `caps.openFixes` fix rows not started. The brief
+  tags each folded item's Done-when line `[item <n>]`; start-task and end-task refuse it otherwise.
 
 Check levels (`tools/check.py`; style and content checks look at lines added since BASE):
 - `make check` (about a minute): Python lint (ruff, strict ruff on added lines), Markdown width 120, commit subjects,
@@ -139,11 +143,13 @@ Check levels (`tools/check.py`; style and content checks look at lines added sin
   `dotnet build` (warnings are errors), whitespace format of changed C#, solution and package rules, SPA type check,
   eslint, prettier, new Python and C# tests failing at BASE.
 - `make check-task` (minutes, before a task is done): `check`, full `dotnet format` verify, C# unit and component tests,
-  Python and vitest suites, `make visual` when the SPA or its baselines changed, a clean tree after the tests.
-  Writes `check-task.pass`. `make check` also holds `visual-baselines`: a changed
-  baseline PNG is listed under `## Visual baselines` in the report (`make end-task` enforces it).
-- `make check-batch` (before a deploy, about 10 minutes): `check-task` from the batch base (`make visual` always), a
-  deploy to Rancher Desktop with the end-to-end suite, and smoke requests through Traefik. Writes
+  vitest, the Python suite when a path outside `src/` and `docs/` changed, `make visual` when the SPA or its
+  baselines changed, a clean tree after the tests. Writes `check-task.pass`. `make check` also holds
+  `visual-baselines`: a changed baseline PNG is listed under `## Visual baselines` in the report (`make end-task`
+  enforces it).
+- `make check-batch` (before a deploy, about 10 minutes): `check-task` from the batch base (`make visual` and the
+  Python suite always), a deploy to Rancher Desktop with the end-to-end suite, and smoke requests through Traefik.
+  Writes
   `check-batch.pass`; `make deploy-prod` refuses without it (`WHY='…'` overrides, only on the user's word).
 
 There are no warnings: a finding fails or is an INFO note, and an old problem on a line you touch is yours.

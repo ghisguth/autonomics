@@ -60,6 +60,8 @@ Tier: <T0 | T1 | T2>
 
 ## Done when
 - [ ] <command> prints <expected>              (every spec "Done when" item, literally)
+- [ ] [item <n>] <command> prints <expected>   (one line per folded item, `make show ID=…` lists them; start-task
+      and end-task refuse a brief missing one)
 - [ ] a test that fails on Base and passes after (named, with its project): the implementer's red first
 - [ ] Falsifier experiment (its scratch worktree only): <what to undo or mutate, which test must go red>; never
       called a "red proof", which reads as the implementer's step
