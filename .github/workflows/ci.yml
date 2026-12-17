@@ -1,0 +1,32 @@
+name: CI
+
+# Builds and tests the tree on every push and pull request. It ships nothing: no image build or push, no publish
+# folder, no release, no artifact upload — the FIT SDK licence forbids redistribution (THIRD-PARTY-NOTICES.md), so
+# whoever runs the app restores the package under Garmin's own terms.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: make bootstrap
+      - run: make build
+      # Component tests spin up postgres:17 themselves via Testcontainers; ubuntu-latest has Docker preinstalled.
+      - run: make test
+      - run: make test-py
+      - run: make test-client
