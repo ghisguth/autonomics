@@ -4,6 +4,7 @@ import { CheckCircle2, CircleAlert, Clock, FlaskConical, Loader, SkipForward, Tr
 import { useEffect, useRef, useState } from "react";
 import { STATUS_REFETCH_MS, statusQuery, syncRunsQuery, syncResources } from "../api/queries";
 import type { SyncRunDto, SyncRunStatus } from "../api/types";
+import { overlayClass } from "../components/Sheet";
 import { useTimeZone } from "../dateRange/timeZone";
 import { formatAge, formatDurationCompact, formatInstant, formatLocalDay, formatShortAge } from "../format/time";
 import { describeFailedSteps, describeSyncError } from "./syncError";
@@ -172,7 +173,7 @@ export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSy
 				<PillContent icon={look.icon} text={`${look.text} · ${formatAge(instant, now)}${attempt}`} short={formatShortAge(instant, now)} />
 			</Dialog.Trigger>
 			<Dialog.Portal>
-				<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
+				<Dialog.Overlay className={overlayClass} />
 				<Dialog.Content
 					aria-describedby={undefined}
 					className="bg-surface border-hairline text-primary fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg border-t p-4 shadow-lg sm:inset-x-auto sm:right-4 sm:left-auto sm:w-96 sm:rounded-lg sm:border"

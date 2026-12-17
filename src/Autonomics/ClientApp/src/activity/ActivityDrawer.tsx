@@ -1,11 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { describeError } from "../api/client";
 import { activityDetailQuery } from "../api/queries";
 import type { ActivityKind } from "../api/types";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetTitle } from "../components/Sheet";
 import { formatLocalDay } from "../format/time";
 import { ActivityDrawerView } from "./ActivityDrawerView";
 
@@ -54,15 +53,7 @@ export function ActivityDrawer() {
 			}}
 		>
 			<Sheet className="sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-t-0 sm:border-l">
-				<div className="flex items-center justify-between gap-2">
-					<Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
-					<Dialog.Close
-						aria-label="Close dialog"
-						className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2"
-					>
-						<X className="h-4 w-4" aria-hidden />
-					</Dialog.Close>
-				</div>
+				<SheetTitle title={title} />
 				{detail.isPending ? (
 					<p className="text-muted text-sm">Loading the activity…</p>
 				) : detail.isError ? (

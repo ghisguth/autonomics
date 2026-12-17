@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { loginGarmin, verifyGarminMfa } from "../api/client";
 import { queryKeys } from "../api/queries";
 import type { GarminLoginResponse } from "../api/types";
+import { overlayClass } from "../components/Sheet";
 import { GarminLoginPanel } from "./GarminLoginPanel";
 import { loginFailureMessage, MFA_EXPIRED_MESSAGE, secondsUntil, type LoginStep } from "./garminLogin";
 
@@ -112,7 +113,7 @@ export function GarminLoginOverlay({ open, onOpenChange }: GarminLoginOverlayPro
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
-				<Dialog.Overlay className="bg-scrim fixed inset-0 z-50" />
+				<Dialog.Overlay className={overlayClass} />
 				<Dialog.Content className="bg-surface border-hairline text-primary fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border p-4 shadow-lg">
 					<div className="flex items-start justify-between gap-2">
 						<Dialog.Title className="text-lg font-semibold">Log in to Garmin</Dialog.Title>

@@ -1,8 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetTitle } from "../components/Sheet";
 import { formatDayRange } from "../format/time";
 import { RANGE_PRESETS, daysAfterFromChange, daysAfterToChange, withCustomRange, withPreset, type DateRange, type RangePreset } from "./range";
 import { RangeStepButton } from "./RangeStepper";
@@ -93,15 +93,7 @@ export function RangeSheet() {
 					{rangeLabel(range)}
 				</Dialog.Trigger>
 				<Sheet>
-					<div className="flex items-center justify-between gap-2">
-						<Dialog.Title className="text-lg font-semibold">Date range</Dialog.Title>
-						<Dialog.Close
-							aria-label="Close dialog"
-							className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 items-center justify-center rounded-md outline-none focus-visible:outline-2"
-						>
-							<X className="h-4 w-4" aria-hidden />
-						</Dialog.Close>
-					</div>
+					<SheetTitle title="Date range" />
 					<RangePanelView
 						range={range}
 						today={today}
