@@ -367,9 +367,9 @@ loss is handled instead by the non-voting `shortSleep` gate on Green days.
 **November note (why the baseline leaves out the last 28 days)**: the old rule ended every window, the baseline
 included, on the judged day, so a long trough became part of its own baseline: in the October trough the HRV average
 rule fired on 3 days in 11-01..09 and on 0 days in 11-10..18, while the baseline-independent `hrv_status` rule fired
-on 9 days in both spans (M1.11). In the worked example — 60 normal nights, then a 21-night trough — the old rule
-turns Green on trough day 21, 12 ms below the earlier normal; leaving out each signal's own average window only
-moves that to day 26, because the older trough days still pull the baseline down; leaving out the last 28 days
+on 9 days in both spans (M1.11). In the worked example — 60 normal nights, then a 21-night trough held at 53 —
+the old rule turns Green on trough day 21, 12 ms below the earlier normal; leaving out each signal's own average window
+only moves that to day 26, because the older trough days still pull the baseline down; leaving out the last 28 days
 (`baselineGapDays`, default 28) keeps the trough Red through day 46, Green from day 47. Chosen rule:
 `baselineGapDays`, default 28, range 0 to 365, 0 restoring the old rule; the status rule needs no baseline and stays
 the backstop.
