@@ -724,6 +724,59 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task WorkoutTypeOverrideShouldKeepTheStoredWriteWhenTheReprocessAfterItFailsAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		await BreakAsync(connection, factory, "corrupt-zip");
+
+		// Act
+		using var response = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"threshold"}""");
+
+		// Assert: the one-day reprocess fails on the corrupt zip, so the stored write stays and the answer is the integrity 500.
+		response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+		var problem = await ReadAsync(response);
+		problem["type"]!.GetValue<string>().ShouldBe("urn:autonomics:problem:reprocess-integrity");
+		problem["title"]!.GetValue<string>().ShouldBe("Override saved; the reprocess failed.");
+		(await CountOverridesAsync(connection)).ShouldBe(1L);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.WorkoutType.ShouldBe("other");
+		row.WorkoutRule.ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task WorkoutTypeOverrideShouldReplaceAnEarlierOverrideAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		using var first = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"threshold"}""");
+		first.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var second = await PutWorkoutTypeAsync(client, RunId, """{"workoutType":"intervals"}""");
+
+		// Assert: one row per activity, replaced in place.
+		second.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var detail = await ReadAsync(second);
+		detail["activity"]!["workoutType"]!.GetValue<string>().ShouldBe("intervals");
+		detail["workoutRule"]!.GetValue<string>().ShouldBe("Manual override");
+		detail["workoutTypeOverridden"]!.GetValue<bool>().ShouldBeTrue();
+		(await CountOverridesAsync(connection)).ShouldBe(1L);
+	}
+
+	[Fact]
 	public async Task WorkoutTypeOverridesShouldRefuseAWorkoutTypeThatIsNotAWireNameAsync()
 	{
 		// Arrange

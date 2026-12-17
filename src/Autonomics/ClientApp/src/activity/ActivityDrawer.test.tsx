@@ -131,6 +131,7 @@ describe("ActivityDrawer", () => {
 		await user.selectOptions(await screen.findByRole("combobox", { name: "Workout type" }), "threshold");
 
 		expect(await screen.findByText("Manual override")).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT");
 		expect(String(put?.[0])).toBe(workoutTypeUrl);
 		expect(put?.[1]?.body).toBe('{"workoutType":"threshold"}');

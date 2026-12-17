@@ -189,6 +189,20 @@ describe("ActivityDrawerView", () => {
 		expect(reset).toHaveBeenCalledWith(null);
 	});
 
+	it("shows the reset button only for an overridden run the drawer can reset", () => {
+		const changed = vi.fn();
+		const { unmount } = renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} onWorkoutTypeChange={changed} saving={false} />);
+		expect(screen.getByRole("button", { name: "Reset to automatic" })).toBeInTheDocument();
+		unmount();
+
+		renderWithProviders(<ActivityDrawerView detail={runDetail} onWorkoutTypeChange={changed} saving={false} />);
+		expect(screen.queryByRole("button", { name: "Reset to automatic" })).not.toBeInTheDocument();
+		unmount();
+
+		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} saving={false} />);
+		expect(screen.queryByRole("button", { name: "Reset to automatic" })).not.toBeInTheDocument();
+	});
+
 	it("disables the run's workout type control while saving", () => {
 		const changed = vi.fn();
 		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} onWorkoutTypeChange={changed} saving />);
