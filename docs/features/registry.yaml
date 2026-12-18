@@ -206,6 +206,12 @@ batches:
   review: docs/features/batches/B014.review.md
   verdict: CONTINUE
   proposal: [M2.11, M2.32, M3.44, M5.31, M5.35, M4.73]
+- id: B015
+  milestone: M2
+  status: open
+  base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35]
+  openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -5329,6 +5335,7 @@ tasks:
     the treadmill group. Projector versions are now 4 (activities, daily wellness, FIT scalars), not 3 as the brief says.
     What is left is the report from this evidence (the before-state DB checks cannot be recovered); never rerun the reprocess
     for it.'
+  batch: B015
 - id: M6.30
   milestone: M6
   title: ANALYTICS.md:104 still says ActivityProjector Version = 1; the code is Version = 2 since e4fb24f (M1.7)
@@ -6207,6 +6214,7 @@ tasks:
       M4.67 route inputs) and the API-golden re-accept after new contract fields (M4.67 gate RED at 4f7c072d)', fixes: none,
     at: '2026-12-18T06:46-08:00', notes: 'B014 evidence for arg-process: the 24 NO-GOs cluster on unpinned client-side
       validation and golden re-accepts; Scope lists again missed compiler-forced files (M4.46, M4.59, M4.66, M4.67 RunClassifier).'}
+  batch: B015
 - id: M6.51
   milestone: M6
   title: 'Activity drawer: Back after close works, entry buttons meet 44 px with a visible affordance and names that match
@@ -7115,6 +7123,7 @@ tasks:
     must then behave as on an empty registry: no traceback, ''make status'' prints that the registry is empty, ''make
     check'' passes on a clean tree, and ''tools/arg.py add'' creates the registry file on first use. Prove it with tests
     that run the tools on a temporary repo with none of those paths. No change in behaviour when the registry exists.'
+  batch: B015
 - id: M5.32
   milestone: M5
   title: 'Open source: remove the POC parity tooling (tools/poc_parity.py, its yaml, tests, fixture, golden and Makefile
@@ -7170,6 +7179,7 @@ tasks:
   notes: 'Architect 2026-12-15. The user''s word: keep the history in the public repository, do not squash it to one commit;
     the author identity stays. Plan: docs/infra/PUBLIC-EXPORT.md (c69ae46). Brief: docs/features/briefs/M5.35.md (detailed,
     written by the architect).'
+  batch: B015
 - id: M6.91
   milestone: M6
   title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
@@ -8201,6 +8211,7 @@ tasks:
       at 3ceb88e2 (kept log check-task.red-3ceb88e2-20261218T154432480685Z.log): the M6.117 report listed six PNGs, four
       changed in 12ffd9b below the land BASE — false RED; worked around by listing only the shots changed since BASE.
       Same current-task resolution path as the parent item.'}
+  batch: B015
 - id: M4.72
   milestone: M4
   title: 'Seeder: archive and restore activity_workout_overrides (user input with no raw source) beside app_settings and
@@ -8241,3 +8252,4 @@ tasks:
     table pattern once it lands. Not in B014: a documented deferral, not a B014 defect. [2026-12-18 depends] added M4.72;
     removed -'
   fixes: none
+  batch: B015
