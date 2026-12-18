@@ -8004,3 +8004,14 @@ tasks:
     relocated verbatim by M4.67. Add zone-1 and zone-last cases to RunClassifierTests so the bounds are pinned.'
   fixes: M4.67
   batch: B014
+- id: M4.71
+  milestone: M4
+  title: 'env: ClientApp node_modules/.bin was empty; npm ci repaired it (workstation-local)'
+  tier: T0
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'M4.59 check-task went RED (spa-types, spa-lint, spa-format, all "tsc: command not found"-class) at 811d4c9c
+    and GREEN on the rerun with no repo change: the local ClientApp node_modules had an empty .bin (broken/partial install
+    on this workstation, not repo code). Repaired with npm ci; kept as the registry id the Gate reruns line cites. No
+    repo file involved.'
