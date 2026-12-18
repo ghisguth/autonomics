@@ -20,6 +20,9 @@ public sealed class HypothesisWeek
 	/// <summary>Gets the sleep score: the mean of the days that have one.</summary>
 	public double? SleepScore { get; init; }
 
+	/// <summary>Gets the sleep duration in hours: the mean of the daily seconds divided by 3600.</summary>
+	public double? SleepDurationHours { get; init; }
+
 	/// <summary>Gets the average stress: the mean of the days that have one.</summary>
 	public double? StressAvg { get; init; }
 

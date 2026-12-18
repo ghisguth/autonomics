@@ -69,9 +69,9 @@ public sealed class HypothesesComponentTests(PostgresFixture postgres)
 		}
 	}
 
-	// 140 invented days over 2026-01-05..2026-05-24: every weekly mean varies and the first differences of the
-	// resting-HR and HRV weeks vary too, so H2b, H6a, H6b and H10 fit while everything without a series stays
-	// InsufficientData.
+	// 140 invented days over 2026-01-05..2026-05-24: every weekly mean varies (sleep duration too, since M4.60
+	// moves H2b and H10 onto it) and the first differences of the resting-HR and HRV weeks vary too, so H2b, H6a,
+	// H6b and H10 fit while everything without a series stays InsufficientData.
 	private static DailyWellnessEntity[] SeededDays()
 	{
 		var days = new DailyWellnessEntity[140];
@@ -88,6 +88,7 @@ public sealed class HypothesesComponentTests(PostgresFixture postgres)
 			entity.RestingHrBpm = 50 + (2 * quadratic) + day;
 			entity.HrvLastNightMs = 40 + (hrvCycle * 3) + day;
 			entity.SleepScore = 60 + (sleepCycle * 2) + day;
+			entity.SleepS = 25200 + (sleepCycle * 900) + (day * 60);
 			entity.StressAvg = 20 + stressCycle + day;
 			entity.Acwr = 0.8m + (acwrCycle * 0.1m) + (day * 0.01m);
 			days[i] = entity;

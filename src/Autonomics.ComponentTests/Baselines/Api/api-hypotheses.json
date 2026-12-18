@@ -46,7 +46,7 @@
     },
     {
       "key": "H2b",
-      "predictor": "sleepScore",
+      "predictor": "sleepDurationHours",
       "outcome": "hrvLastNight",
       "lagWeeks": 0,
       "n": 11,
@@ -86,7 +86,7 @@
     },
     {
       "key": "H4",
-      "predictor": "loadAerobicHigh",
+      "predictor": "loadAerobicHigh3WeekMean",
       "outcome": "vo2MaxChange",
       "lagWeeks": 1,
       "n": 0,
@@ -247,7 +247,7 @@
     {
       "key": "H10",
       "predictor": "stressAvg",
-      "outcome": "sleepScore",
+      "outcome": "sleepDurationHours",
       "lagWeeks": 0,
       "n": 1,
       "effectiveN": 1,

@@ -50,6 +50,7 @@ public static class HypothesisWeeks
 				RestingHrBpm = Mean(weekDays, d => d.RestingHrBpm),
 				HrvLastNightMs = Mean(weekDays, d => d.HrvLastNightMs),
 				SleepScore = Mean(weekDays, d => d.SleepScore),
+				SleepDurationHours = Mean(weekDays, d => d.SleepS) is { } seconds ? seconds / 3600.0 : null,
 				StressAvg = Mean(weekDays, d => d.StressAvg),
 				LoadAerobicLow = Mean(weekDays, d => d.LoadAerobicLow),
 				LoadAerobicHigh = Mean(weekDays, d => d.LoadAerobicHigh),

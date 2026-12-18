@@ -74,7 +74,7 @@ public sealed class HypothesesControllerTests
 		var definition = new HypothesisDefinition("H4", HypothesisSeries.LoadAerobicHigh, HypothesisSeries.Vo2MaxChange, 1, 1);
 		var fit = new HypothesisFit(3, 0, 0, null, null, null, null, null, null, null, null, HypothesisFitFailure.InsufficientData);
 		var result = new HypothesisResult(definition, fit, null, HypothesisVerdict.InsufficientData, null);
-		var report = new HypothesisReport(2, new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 12), 0, [result], []);
+		var report = new HypothesisReport(2, new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 12), 0, [result]);
 
 		// Act
 		var response = HypothesesController.Map(report);
@@ -103,7 +103,7 @@ public sealed class HypothesesControllerTests
 	}
 
 	private static HypothesisReport Report(IReadOnlyList<HypothesisResult> tests) =>
-		new(20, new DateOnly(2026, 1, 5), new DateOnly(2026, 5, 18), tests.Count, tests, []);
+		new(20, new DateOnly(2026, 1, 5), new DateOnly(2026, 5, 18), tests.Count, tests);
 
 	private static HypothesisResult Result(HypothesisFit fit) =>
 		new(

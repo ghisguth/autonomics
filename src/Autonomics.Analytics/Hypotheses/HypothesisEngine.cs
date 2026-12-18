@@ -16,17 +16,16 @@ public static class HypothesisEngine
 	/// <summary>The least kept pairs a test is fitted on.</summary>
 	public const int MinimumN = 15;
 
-	/// <summary>The largest lag the H4 scan tries.</summary>
-	public const int MaxScanLag = 10;
+	// M4.60 (Decision D2): H2b and H10 test sleep duration, not the circular sleep score; the BH family stays 14.
 
 	/// <summary>Gets the 14 POC tests in POC order.</summary>
 	public static IReadOnlyList<HypothesisDefinition> Definitions { get; } =
 	[
 		new("H1", HypothesisSeries.LeanRatioChange, HypothesisSeries.Vo2MaxChange, 0, 1),
 		new("H2", HypothesisSeries.SleepScore, HypothesisSeries.Vo2MaxChange, 1, 1),
-		new("H2b", HypothesisSeries.SleepScore, HypothesisSeries.HrvLastNight, 0, 1),
+		new("H2b", HypothesisSeries.SleepDurationHours, HypothesisSeries.HrvLastNight, 0, 1),
 		new("H3", HypothesisSeries.HrvLastNight, HypothesisSeries.Vo2MaxChange, 1, 1),
-		new("H4", HypothesisSeries.LoadAerobicHigh, HypothesisSeries.Vo2MaxChange, null, 1),
+		new("H4", HypothesisSeries.LoadAerobicHigh3WeekMean, HypothesisSeries.Vo2MaxChange, 1, 1),
 		new("H5", HypothesisSeries.LoadAnaerobic, HypothesisSeries.Vo2MaxChange, 1, 1),
 		new("H6a", HypothesisSeries.Acwr, HypothesisSeries.RestingHrChange, 1, 1),
 		new("H6b", HypothesisSeries.Acwr, HypothesisSeries.HrvChange, 1, -1),
@@ -34,13 +33,13 @@ public static class HypothesisEngine
 		new("H8", HypothesisSeries.TotalLoad, HypothesisSeries.Vo2MaxChange, 1, -1),
 		new("H9a", HypothesisSeries.WeightLossWeek, HypothesisSeries.SleepScore, 1, -1),
 		new("H9b", HypothesisSeries.WeightLossWeek, HypothesisSeries.HrvLastNight, 1, -1),
-		new("H10", HypothesisSeries.StressAvg, HypothesisSeries.SleepScore, 0, -1),
+		new("H10", HypothesisSeries.StressAvg, HypothesisSeries.SleepDurationHours, 0, -1),
 		new("H10b", HypothesisSeries.Steps, HypothesisSeries.HrvLastNight, 0, -1),
 	];
 
 	/// <summary>Runs the 14 tests over dense consecutive weeks and applies Benjamini-Hochberg to the fitted ones.</summary>
 	/// <param name="weeks">The dense Monday-Sunday weeks, oldest first.</param>
-	/// <returns>The report with the tests, their fits and the H4 lag scan.</returns>
+	/// <returns>The report with the tests and their fits.</returns>
 	/// <exception cref="ArgumentException">When the weeks are not consecutive Mondays.</exception>
 	public static HypothesisReport Run(IReadOnlyList<HypothesisWeek> weeks)
 	{
@@ -57,20 +56,10 @@ public static class HypothesisEngine
 
 		var series = BuildSeries(weeks);
 		var fits = new HypothesisFit[Definitions.Count];
-		var scan = new List<HypothesisLagScanRow>();
 		for (var d = 0; d < Definitions.Count; d++)
 		{
 			var definition = Definitions[d];
-			if (definition.LagWeeks is null)
-			{
-				var (scanFit, scanRows) = ScanLags(definition, series, weeks);
-				scan.AddRange(scanRows);
-				fits[d] = scanFit;
-			}
-			else
-			{
-				fits[d] = Fit(definition, series, weeks, definition.LagWeeks.Value);
-			}
+			fits[d] = Fit(definition, series, weeks, definition.LagWeeks);
 		}
 
 		var pRaw = new List<double>();
@@ -99,7 +88,7 @@ public static class HypothesisEngine
 			next++;
 		}
 
-		return new HypothesisReport(weeks.Count, weeks.Count == 0 ? null : weeks[0].WeekStart, weeks.Count == 0 ? null : weeks[weeks.Count - 1].WeekStart, pRaw.Count, results, scan);
+		return new HypothesisReport(weeks.Count, weeks.Count == 0 ? null : weeks[0].WeekStart, weeks.Count == 0 ? null : weeks[weeks.Count - 1].WeekStart, pRaw.Count, results);
 	}
 
 	/// <summary>Maps a raw and a Benjamini-Hochberg p value to the POC verdict thresholds.</summary>
@@ -120,6 +109,7 @@ public static class HypothesisEngine
 		var restingHr = weeks.Select(w => w.RestingHrBpm).ToArray();
 		var hrv = weeks.Select(w => w.HrvLastNightMs).ToArray();
 		var sleep = weeks.Select(w => w.SleepScore).ToArray();
+		var sleepDuration = weeks.Select(w => w.SleepDurationHours).ToArray();
 		var stress = weeks.Select(w => w.StressAvg).ToArray();
 		var loadLow = weeks.Select(w => w.LoadAerobicLow).ToArray();
 		var loadHigh = weeks.Select(w => w.LoadAerobicHigh).ToArray();
@@ -150,8 +140,10 @@ public static class HypothesisEngine
 		series[(int)HypothesisSeries.Vo2MaxChange] = Diff(vo2);
 		series[(int)HypothesisSeries.LeanRatioChange] = Diff(leanRatio);
 		series[(int)HypothesisSeries.SleepScore] = sleep;
+		series[(int)HypothesisSeries.SleepDurationHours] = sleepDuration;
 		series[(int)HypothesisSeries.HrvLastNight] = hrv;
 		series[(int)HypothesisSeries.LoadAerobicHigh] = loadHigh;
+		series[(int)HypothesisSeries.LoadAerobicHigh3WeekMean] = TrailingMean(loadHigh, 3);
 		series[(int)HypothesisSeries.LoadAnaerobic] = loadAnaerobic;
 		series[(int)HypothesisSeries.Acwr] = acwr;
 		series[(int)HypothesisSeries.RestingHrChange] = Diff(restingHr);
@@ -188,40 +180,29 @@ public static class HypothesisEngine
 		return diff;
 	}
 
-	// The H4 scan: every lag from 1 to MaxScanLag is fitted, and the fitted lag with the smallest raw p is best
-	// (the first on a tie); without a fitted lag the lag-1 fit stands in and no row is best.
-	private static (HypothesisFit Fit, List<HypothesisLagScanRow> Rows) ScanLags(HypothesisDefinition definition, double?[][] series, IReadOnlyList<HypothesisWeek> weeks)
+	// The trailing mean of the last `window` values: null unless all of them have one (the H4 predictor, M4.60).
+	private static double?[] TrailingMean(double?[] values, int window)
 	{
-		var lagFits = new HypothesisFit[MaxScanLag];
-		for (var k = 0; k < MaxScanLag; k++)
+		var mean = new double?[values.Length];
+		for (var i = window - 1; i < values.Length; i++)
 		{
-			lagFits[k] = Fit(definition, series, weeks, k + 1);
-		}
-
-		var best = -1;
-		var bestP = double.PositiveInfinity;
-		for (var k = 0; k < MaxScanLag; k++)
-		{
-			if (lagFits[k].Failure != HypothesisFitFailure.None)
+			var sum = 0.0;
+			var hasAll = true;
+			for (var k = i - window + 1; k <= i; k++)
 			{
-				continue;
+				if (values[k] is null)
+				{
+					hasAll = false;
+					break;
+				}
+
+				sum += values[k]!.Value;
 			}
 
-			var p = lagFits[k].PRaw!.Value;
-			if (best < 0 || p < bestP)
-			{
-				best = k;
-				bestP = p;
-			}
+			mean[i] = hasAll ? sum / window : null;
 		}
 
-		var rows = new List<HypothesisLagScanRow>(MaxScanLag);
-		for (var k = 0; k < MaxScanLag; k++)
-		{
-			rows.Add(new HypothesisLagScanRow(lagFits[k], k == best));
-		}
-
-		return (best >= 0 ? lagFits[best] : lagFits[0], rows);
+		return mean;
 	}
 
 	// The POC's run_simple: shift the predictor by the lag, keep the rows with both values, and fit when at

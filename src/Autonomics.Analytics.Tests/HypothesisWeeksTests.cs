@@ -57,6 +57,7 @@ public sealed class HypothesisWeeksTests
 		weeks[1].RestingHrBpm.ShouldBeNull();
 		weeks[1].HrvLastNightMs.ShouldBeNull();
 		weeks[1].SleepScore.ShouldBeNull();
+		weeks[1].SleepDurationHours.ShouldBeNull();
 		weeks[1].StressAvg.ShouldBeNull();
 		weeks[1].LoadAerobicLow.ShouldBeNull();
 		weeks[1].LoadAerobicHigh.ShouldBeNull();
@@ -87,6 +88,24 @@ public sealed class HypothesisWeeksTests
 		week.HrvLastNightMs.ShouldBe(45.0);
 		week.StressAvg.ShouldBe(10.0);
 		week.Acwr.ShouldBe(1.2);
+	}
+
+	[Fact]
+	public void BuildShouldAverageSleepDurationIntoHours()
+	{
+		// Arrange: 25200 s (7 h) and 28800 s (8 h) average to 7.5 h; a day without sleep_s is skipped.
+		var wellness = new[]
+		{
+			new WellnessDay { Date = new DateOnly(2026, 1, 5), SleepS = 25200 },
+			new WellnessDay { Date = new DateOnly(2026, 1, 6), SleepS = 28800 },
+			new WellnessDay { Date = new DateOnly(2026, 1, 7) },
+		};
+
+		// Act
+		var week = HypothesisWeeks.Build(wellness, []).Single();
+
+		// Assert
+		week.SleepDurationHours.ShouldBe(7.5);
 	}
 
 	[Fact]
