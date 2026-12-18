@@ -8043,7 +8043,7 @@ tasks:
     plan test runs in a throwaway tree'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Item 1: deploy.sh passed prod,prod-local,verify to skaffold-verify.yaml, which has no prod-local profile; make
     deploy-prod failed before building the e2e image (fixed on main in 051e5f6, outside the batch, so the owner could
@@ -8061,3 +8061,7 @@ tasks:
   startedAt: 2026-12-17T23:23-08:00
   brief: docs/features/briefs/M5.36.md
   rejections: {tests: 1}
+  doneAt: 2026-12-18T01:27-08:00
+  report: docs/features/reports/M5.36.md
+  commits: [279aaae0, cc3da9d8, 990811b6]
+  falsifierGoSha: 990811b6
