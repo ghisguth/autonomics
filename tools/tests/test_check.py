@@ -918,6 +918,117 @@ class VisualBaselinesTest(CtxCase):
         found = check.baseline_findings(self.repo, base, [""])
         self.assertEqual([f[2] for f in found], [self.PNG])
 
+    DRAWER = check.CLIENT + "/visual/baselines/pages.spec.ts/drawer-mobile-light.png"
+    GROUP_REGISTRY = """caps: {lanes: 2}
+milestones: [{id: M1, name: one, exit: x, status: open}]
+batches: []
+tasks:
+- {id: M1.1, milestone: M1, title: a, tier: T1, kind: fix, status: in-progress, group: 'M1.1,M1.2'}
+- {id: M1.2, milestone: M1, title: b, tier: T1, kind: fix, status: in-progress, group: 'M1.1,M1.2'}
+"""
+
+    def add_detached(self, name):
+        """Path of a detached linked worktree whose directory basename is name."""
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        path = os.path.join(os.path.realpath(holder.name), name)
+        sh(self.repo, "worktree", "add", "-q", "--detach", path, self.head())
+        return path
+
+    def relanded_group(self, section):
+        """Set up a re-landed fix group: runs PNG in commit 1 (land_base), drawer PNG in commit 2 (HEAD)."""
+        self.write("docs/features/registry.yaml", self.GROUP_REGISTRY)
+        self.commit("task(M1.1,M1.2): started")
+        self.write(self.PNG, "runs-v1")
+        land_base = self.commit("tests: update runs baseline")
+        self.write(self.DRAWER, "drawer-v1")
+        self.commit("tests: update drawer baseline")
+        self.write("docs/features/reports/M1.1.md", "# M1.1 — GO\n\n## Proof\nx\n")
+        self.write("docs/features/reports/M1.2.md", "# M1.2 — GO\n\n## Proof\nx\n" + section)
+        check.write_arg(self.repo, "landing", "M1.1,M1.2")
+        return land_base
+
+    def test_detached_scratch_worktree_scopes_to_own_unit(self):
+        self.write("docs/features/reports/M1.1.md",
+                   "# M1.1 — GO\n\n## Visual baselines\n- `runs-mobile-light.png`: nav\n")
+        tree = self.add_detached("falsify-M1.2")
+        self.assertEqual(check.started_task_ids(tree), ["M1.2"])
+        self.assertEqual(check.check_visual_baselines(check.Ctx(tree, self.base, ruff=RUFF, python=PYTHON)), [])
+
+    # passes-at-base: guards that a scratch worktree still checks its own report (base checked all tasks)
+    def test_detached_scratch_worktree_checks_own_report(self):
+        self.write("docs/features/reports/M1.2.md",
+                   "# M1.2 — GO\n\n## Visual baselines\n- `runs-mobile-light.png`: nav\n")
+        tree = self.add_detached("falsify-M1.2")
+        found = check.check_visual_baselines(check.Ctx(tree, self.base, ruff=RUFF, python=PYTHON))
+        self.assertEqual(names(found), ["visual-baselines"])
+        self.assertIn("did not change since BASE", found[0][4])
+
+    def test_unrelated_detached_worktree_resolves_no_task(self):
+        self.write("docs/features/reports/M1.1.md",
+                   "# M1.1 — GO\n\n## Visual baselines\n- `runs-mobile-light.png`: nav\n")
+        tree = self.add_detached("other-detached")
+        self.assertEqual(check.started_task_ids(tree), [])
+        self.assertEqual(check.check_visual_baselines(check.Ctx(tree, self.base, ruff=RUFF, python=PYTHON)), [])
+
+    def test_lane_expands_fix_group_ids(self):
+        self.write("docs/features/registry.yaml", self.GROUP_REGISTRY)
+        self.commit("task(M1.1,M1.2): started")
+        lane = self.add_worktree("lane/M1.1")
+        self.assertEqual(check.started_task_ids(lane), ["M1.1", "M1.2"])
+
+    def test_relanded_fix_group_allows_pngs_changed_since_start(self):
+        land_base = self.relanded_group(
+            "\n## Visual baselines\n- `runs-mobile-light.png`: land 1\n- `drawer-mobile-light.png`: land 2\n")
+        found = check.check_visual_baselines(check.Ctx(self.repo, land_base, ruff=RUFF, python=PYTHON))
+        self.assertEqual(found, [])
+
+    def test_relanded_fix_group_still_rejects_never_changed_png(self):
+        land_base = self.relanded_group(
+            "\n## Visual baselines\n- `runs-mobile-light.png`: land 1\n- `drawer-mobile-light.png`: land 2\n"
+            "- `never-changed.png`: stale\n")
+        found = check.check_visual_baselines(check.Ctx(self.repo, land_base, ruff=RUFF, python=PYTHON))
+        self.assertEqual(names(found), ["visual-baselines"])
+        self.assertIn("never-changed.png", found[0][4])
+        self.assertIn("did not change since BASE", found[0][4])
+
+    # passes-at-base: guards that only PNGs changed since BASE are required (fails if changed widens to listed_base)
+    def test_relanded_fix_group_still_requires_pngs_changed_since_base(self):
+        land_base = self.relanded_group("\n## Proof\nno baselines listed\n")
+        found = check.check_visual_baselines(check.Ctx(self.repo, land_base, ruff=RUFF, python=PYTHON))
+        self.assertEqual([(f[0], f[2]) for f in found if f[1] == "FAIL"], [("visual-baselines", self.DRAWER)])
+
+    def test_check_report_allows_pngs_changed_since_group_start(self):
+        land_base = self.relanded_group(
+            "\n## Visual baselines\n- `runs-mobile-light.png`: land 1\n- `drawer-mobile-light.png`: land 2\n")
+        head = self.head()
+        quote = "I checked both baseline changes across the two lands; both matched."
+        self.write("docs/features/runs/M1.1/falsifier.md",
+                   "## Round 1 — %s\n**CODE:** n/a (T1)\n**TASK (M1.1):** GO\n**TASK (M1.2):** GO\n"
+                   "**Experiment:** %s\n\n"
+                   "### Experiments\n"
+                   "| # | What I changed or ran | Target | Result |\n"
+                   "| :-- | :-- | :-- | :-- |\n"
+                   "| E1 | checked both baselines | fix: visual baselines | caught: matches |\n"
+                   "| E2 | checked main single-lane fallback | bug class: other start paths | caught: matches |\n\n"
+                   "### Baselines\n"
+                   "| shot | what the defect looks like here | judgement |\n"
+                   "| :-- | :-- | :-- |\n"
+                   "| `pages.spec.ts/drawer-mobile-light.png` | spacing | right: fixed |\n"
+                   % (head[:8], quote))
+        for tid, section in (
+            ("M1.1", ""),
+            ("M1.2", "\n## Visual baselines\n- `runs-mobile-light.png`: land 1\n- `drawer-mobile-light.png`: land 2\n"),
+        ):
+            self.write("docs/features/reports/%s.md" % tid,
+                       '# %s — GO\nCommit(s): %s tests: update drawer baseline (HEAD %s)\n'
+                       '> **Experiment:** *"%s"*\n%s' % (tid, head[:8], head[:8], quote, section))
+        check.write_arg(self.repo, "base", land_base)
+        check.write_arg(self.repo, "falsifier-go", head)
+        check.write_arg(self.repo, "check-task.pass", head)
+        found = check.check_report(self.repo, ["M1.1", "M1.2"])
+        self.assertEqual(names(found), [], found)
+
 
 class FalsifierTest(RepoCase):
     def setUp(self):

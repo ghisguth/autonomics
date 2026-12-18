@@ -77,6 +77,7 @@ HARNESS_DIRS = (".claude/", ".agents/", ".omp/")
 AREAS = ("api", "spa", "models", "garmin", "analytics", "storage", "console", "seeder", "mock", "db", "deploy", "tools",
          "tests", "workflow", "build", "docs", "data", "chore")
 TASK_ID = r"M\d+\.\d+"
+SCRATCH_WORKTREE = re.compile(r"^(?:falsify|undo)-(" + TASK_ID + r")(?:,|-|$)")  # matches tools/arg.py:1776
 SUBJECT = re.compile(r"^(?:(?:%s): \S|task\((?:%s(?:,%s)*|M\d+)\): \S|batch\(B\d{3}\): \S)"
                      % ("|".join(AREAS), TASK_ID, TASK_ID))
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -2277,16 +2278,38 @@ def listed_baselines(report_text):
     return [m.group(0) for m in (PNG_NAME.search(line) for line in lines) if m]
 
 
-def baseline_findings(repo, base, reports):
+def _baseline_pngs(repo, base):
+    """Baseline PNG paths that changed since base."""
+    return [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")]
+
+
+def baseline_findings(repo, base, reports, listed_base=None):
     """Findings for the changed baseline PNGs against the PNGs the given reports list under '## Visual baselines'."""
-    changed = [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")]
+    changed = _baseline_pngs(repo, base)
+    allowed = changed if not listed_base or listed_base == base else sorted(
+        set(changed) | set(_baseline_pngs(repo, listed_base)))
     listed = sorted({name for text in reports for name in listed_baselines(text)})
     found = [fail("visual-baselines", p, 0, "changed since BASE but the report's '## Visual baselines' section does "
                                            "not list it with a reason")
              for p in changed if not any(p == name or p.endswith("/" + name) for name in listed)]
     return found + [fail("visual-baselines", "", 0, "the report lists %s under '## Visual baselines', but it did not "
                                                     "change since BASE" % name)
-                    for name in listed if not any(p == name or p.endswith("/" + name) for p in changed)]
+                    for name in listed if not any(p == name or p.endswith("/" + name) for p in allowed)]
+
+
+def unit_start_commit(repo, ids, base=None):
+    """Commit sha for an exact 'task(<unit>): started' subject (ancestor of base when given), or None."""
+    if not ids:
+        return None
+    subject = "task(%s): started" % ",".join(ids)
+    out = git(repo, "log", "--format=%H%x00%s", "--fixed-strings", "--grep=" + subject, check=False).stdout
+    for line in out.splitlines():
+        sha, _, text = line.partition("\x00")
+        if text != subject:
+            continue
+        if base is None or git(repo, "merge-base", "--is-ancestor", sha, base, check=False).returncode == 0:
+            return sha
+    return None
 
 
 def png_chunks(data):
@@ -2365,15 +2388,27 @@ def check_images(ctx):
     return image_findings(ctx.repo, paths, redact_rules(ctx.repo))
 
 
+def _group_ids(repo, task_id):
+    """The unit's task ids: the registry row's group when present, else [task_id]."""
+    registry = load_registry(repo) or {}
+    for row in registry.get("tasks") or []:
+        if row.get("id") == task_id:
+            return split_ids(row["group"]) if row.get("group") else [task_id]
+    return [task_id]
+
+
 def started_task_ids(repo):
-    """The task this tree works on: the lane branch's id, else the unit main is landing, else every in-progress task
-    of the registry."""
+    """The task this tree works on: the lane branch's unit, else the unit main is landing, else the scratch
+    worktree's unit (none in another detached tree), else every in-progress task of the registry."""
     branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip()
     if re.fullmatch(r"lane/" + TASK_ID, branch):
-        return [branch[len("lane/"):]]
+        return _group_ids(repo, branch[len("lane/"):])
     landing = read_arg(repo, "landing")
     if landing:
         return split_ids(landing)
+    if branch == "HEAD":
+        match = SCRATCH_WORKTREE.match(os.path.basename(os.path.realpath(repo)))
+        return _group_ids(repo, match.group(1)) if match else []
     registry = load_registry(repo) or {}
     return [t.get("id") for t in registry.get("tasks") or [] if t.get("status") == "in-progress"]
 
@@ -2382,11 +2417,12 @@ def check_visual_baselines(ctx):
     """Changed baselines are listed with a reason in the task report; INFO while no report exists yet (make end-task
     runs the same rule through check_report)."""
     root = workflow_root(ctx.repo)
-    reports = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in started_task_ids(ctx.repo)]
+    ids = started_task_ids(ctx.repo)
+    reports = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
     reports = [text for text in reports if text.strip()]
     if reports:
-        return baseline_findings(ctx.repo, ctx.base, reports)
-    if any(p.startswith(BASELINES) and p.endswith(".png") for p in changed_paths(ctx.repo, ctx.base)):
+        return baseline_findings(ctx.repo, ctx.base, reports, unit_start_commit(ctx.repo, ids, ctx.base))
+    if _baseline_pngs(ctx.repo, ctx.base):
         return [info("visual-baselines", "baselines changed and the task has no report yet: it must list them under "
                                          "'## Visual baselines' (make end-task checks)")]
     return []
@@ -3456,7 +3492,9 @@ def check_report(repo, ids):
             found += [fail("report", path, 0, p) for p in target_size_findings(body)]
     bodies = [read_text(os.path.join(root, "docs/features/reports/%s.md" % i)) for i in ids]
     base = resolve_base(repo)[0]
-    return found + baseline_findings(repo, base, bodies) + unnamed_image_findings(repo, base, falsifier_text)
+    listed_base = unit_start_commit(repo, ids, base)
+    return (found + baseline_findings(repo, base, bodies, listed_base)
+            + unnamed_image_findings(repo, base, falsifier_text))
 
 
 def check_deploy_gate(repo, why):
