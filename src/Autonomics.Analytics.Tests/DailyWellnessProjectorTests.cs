@@ -58,6 +58,7 @@ public sealed class DailyWellnessProjectorTests
 		row.FitnessTrend.ShouldBe(3);
 		row.TrainingDeviceId.ShouldBe(1001L);
 		row.Steps.ShouldBe(9100);
+		row.StepGoal.ShouldBe(10000);
 		row.VigorousMinutes.ShouldBe(12);
 		row.ActiveKcal.ShouldBe(640.5m);
 		row.BmrKcal.ShouldBe(1700m);
@@ -288,6 +289,40 @@ public sealed class DailyWellnessProjectorTests
 		row.TrainingDeviceId.ShouldBeNull();
 	}
 
+	[Fact]
+	public void ProjectShouldReadTheStepGoalFromTheCommittedSample()
+	{
+		// Arrange
+		var stats = JsonNode.Parse(File.ReadAllText(RepoSamplePath("stats_and_body")))!;
+		var day = Raw(("stats_and_body", stats.ToJsonString()));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.Steps.ShouldBe(stats["totalSteps"]!.GetValue<int>());
+		row.StepGoal.ShouldBe(stats["dailyStepGoal"]!.GetValue<int>());
+		row.StepGoal.ShouldBe(16440);
+	}
+
+	[Theory]
+	[InlineData("""{}""")]
+	[InlineData("""{"dailyStepGoal":"16440"}""")]
+	[InlineData("""{"dailyStepGoal":null}""")]
+	[InlineData("""{"dailyStepGoal":true}""")]
+	[InlineData("""{"dailyStepGoal":{"value":16440}}""")]
+	public void ProjectShouldGiveANullStepGoalWhenTheGoalIsAbsentOrNotANumber(string payload)
+	{
+		// Arrange
+		var day = Raw(("stats_and_body", payload));
+
+		// Act
+		var row = DailyWellnessProjector.Project(day);
+
+		// Assert
+		row.StepGoal.ShouldBeNull();
+	}
+
 	[Theory]
 	[InlineData("""{"totalSteps":"8000","maxHeartRate":true}""")]
 	[InlineData("""{"totalSteps":null,"maxHeartRate":[]}""")]
@@ -495,8 +530,8 @@ public sealed class DailyWellnessProjectorTests
 
 		// Assert
 		row.SourceEndpoints.ShouldBeEmpty();
-		row.ProjectorVersion.ShouldBe(3);
-		DailyWellnessProjector.Version.ShouldBe(3);
+		row.ProjectorVersion.ShouldBe(4);
+		DailyWellnessProjector.Version.ShouldBe(4);
 		DailyWellnessProjector.Endpoints.Count.ShouldBe(14);
 	}
 
@@ -512,6 +547,18 @@ public sealed class DailyWellnessProjectorTests
 	}
 
 	private static string SamplePath(string endpoint) => Path.Combine(AppContext.BaseDirectory, "Samples", "metrics", endpoint, "2026-12-06.json");
+
+	// The committed Garmin sample the goal rule is written against; read from the repo, not copied into the output.
+	private static string RepoSamplePath(string endpoint)
+	{
+		var dir = new DirectoryInfo(AppContext.BaseDirectory);
+		while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Autonomics.slnx")))
+		{
+			dir = dir.Parent;
+		}
+
+		return dir is null ? throw new InvalidOperationException("Could not locate repository root containing Autonomics.slnx.") : Path.Combine(dir.FullName, "resources", "samples", "garmin", "metrics", endpoint, "2026-12-06.json");
+	}
 
 	private static void Expect(decimal? actual, JsonNode? expected)
 	{
@@ -586,7 +633,7 @@ public sealed class DailyWellnessProjectorTests
 	{
 		["blood_pressure"] = """{"measurementSummaries":[{"systolic":121,"diastolic":79}]}""",
 		["rhr_day"] = """{"allMetrics":{"metricsMap":{"WELLNESS_RESTING_HEART_RATE":[{"value":51.0}]}}}""",
-		["stats_and_body"] = """{"maxHeartRate":171,"totalSteps":9100,"vigorousIntensityMinutes":12,"activeKilocalories":640.5,"bmrKilocalories":1700.0}""",
+		["stats_and_body"] = """{"maxHeartRate":171,"totalSteps":9100,"dailyStepGoal":10000,"vigorousIntensityMinutes":12,"activeKilocalories":640.5,"bmrKilocalories":1700.0}""",
 		["spo2"] = """{"averageSpO2":95.5,"lowestSpO2":88,"avgSleepSpO2":94.25}""",
 		["respiration"] = """{"avgWakingRespirationValue":15.5,"avgSleepRespirationValue":13.25}""",
 		["training_readiness"] = """[{"timestamp":"2026-03-01T14:00:00.0","score":66,"recoveryTime":1234},{"timestamp":"2026-03-01T06:00:00.0","score":10,"recoveryTime":99}]""",

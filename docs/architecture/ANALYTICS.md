@@ -34,6 +34,7 @@ list", and the POC tries both shapes where Garmin returns either.
 | `hrv_baseline_low_upper_ms`, `hrv_baseline_balanced_low_ms`, `hrv_baseline_balanced_upper_ms` | `hrv` | `hrvSummary.baseline.lowUpper`, `.balancedLow`, `.balancedUpper` | integer ms, rounded like the other integers; the gauge `markerValue` is not projected |
 | `acwr`, `training_status`, `fitness_trend` | `training_status` | `mostRecentTrainingStatus.latestTrainingStatusData.<device>.acuteTrainingLoadDTO.dailyAcuteChronicWorkloadRatio`, `.trainingStatus`, `.fitnessTrend` | status codes 0–9, trend 1–3 (labels in `export_progress.py:24-43`) |
 | `steps`, `vigorous_minutes`, `active_kcal`, `bmr_kcal` | `stats_and_body` | `totalSteps`, `vigorousIntensityMinutes`, `activeKilocalories`, `bmrKilocalories` | |
+| `step_goal` | `stats_and_body` | `dailyStepGoal` | Garmin's step goal for the day (projector Version 4); `null` when the payload carries none or none that is a number |
 | `hydration_ml`, `sweat_loss_ml` | `hydration` | `valueInML`, `sweatLossInML` | |
 
 - **Device rule**: the POC takes the *first* device id in the maps (`export_metrics.py:203,210`); with two devices the

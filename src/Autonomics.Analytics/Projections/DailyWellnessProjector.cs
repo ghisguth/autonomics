@@ -13,7 +13,7 @@ namespace Autonomics.Analytics.Projections;
 public static class DailyWellnessProjector
 {
 	/// <summary>The projector version stored in <c>daily_wellness.projector_version</c>.</summary>
-	public const int Version = 3;
+	public const int Version = 4;
 
 	private const decimal MinutesPerHour = 60m;
 	private const decimal MaxNumeric41 = 1000m;
@@ -129,6 +129,7 @@ public static class DailyWellnessProjector
 			FitnessTrend = JsonPath.Integer(device.Status("fitnessTrend")),
 			TrainingDeviceId = device.Id,
 			Steps = JsonPath.Integer(JsonPath.Find(stats, "totalSteps")),
+			StepGoal = JsonPath.Integer(JsonPath.Find(stats, "dailyStepGoal")),
 			VigorousMinutes = JsonPath.Integer(JsonPath.Find(stats, "vigorousIntensityMinutes")),
 			ActiveKcal = JsonPath.Number(JsonPath.Find(stats, "activeKilocalories")),
 			BmrKcal = JsonPath.Number(JsonPath.Find(stats, "bmrKilocalories")),
