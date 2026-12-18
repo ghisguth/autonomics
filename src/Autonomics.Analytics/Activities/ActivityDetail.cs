@@ -29,6 +29,13 @@ public static class ActivityDetail
 		};
 	}
 
+	// The matrix rule (StrengthProgression.IsExercise): rest sets never reach here, the warm-up cardio and the noise entries do. Shared with the double-progression advisor (StrengthProgression).
+	internal static bool IsWorking(FitSetFacts s) =>
+		s.Category is { } category
+		&& !string.Equals(category, "Cardio", StringComparison.OrdinalIgnoreCase)
+		&& !string.Equals(category, "Unknown", StringComparison.OrdinalIgnoreCase)
+		&& !string.Equals(s.Exercise, "Unknown", StringComparison.Ordinal);
+
 	// The stored zones and the profile the session was projected with (decision C); the seconds exist only as a group.
 	private static IReadOnlyList<ActivityZoneDto> Zones(ActivityFacts a, HrZoneProfileDto? profile)
 	{
@@ -65,13 +72,6 @@ public static class ActivityDetail
 			.. sets.Where(IsWorking).GroupBy(s => s.Exercise, StringComparer.Ordinal).Select(g => Exercise(g.Key, [.. g])),
 		];
 	}
-
-	// The matrix rule (StrengthProgression.IsExercise): rest sets never reach here, the warm-up cardio and the noise entries do.
-	private static bool IsWorking(FitSetFacts s) =>
-		s.Category is { } category
-		&& !string.Equals(category, "Cardio", StringComparison.OrdinalIgnoreCase)
-		&& !string.Equals(category, "Unknown", StringComparison.OrdinalIgnoreCase)
-		&& !string.Equals(s.Exercise, "Unknown", StringComparison.Ordinal);
 
 	private static ActivityStrengthExerciseDto Exercise(string exercise, List<FitSetFacts> sets)
 	{

@@ -1,3 +1,4 @@
+using Autonomics.Analytics.Activities;
 using Autonomics.Analytics.Strength;
 using Autonomics.Models;
 
@@ -629,6 +630,182 @@ public sealed class StrengthProgressionTests
 		// Assert
 		(response.PlannedSessionsPerWeek, response.PlannedSessions, response.CompliancePercent).ShouldBe((0, 0m, null));
 	}
+
+	[Fact]
+	public void CalculateShouldExcludeWarmupSetsAndSuggestOneIncrementOnAddLoad()
+	{
+		// Arrange: 60 kg is under 80% of the 100 kg top, so it is a warm-up; the two 100 kg sets are working.
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 300m)) };
+		var fit = Fit((1, [Set("Squat", 10, 60m), Set("Squat", 12, 100m), Set("Squat", 12, 100m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+		advice.MinReps.ShouldBe(8);
+		advice.MaxReps.ShouldBe(12);
+		advice.IncrementKg.ShouldBe(2.5m);
+		advice.SuggestedWeightKg.ShouldBe(102.5m);
+		advice.SessionActivityId.ShouldBe(1);
+		advice.SessionDate.ShouldBe(Start);
+		advice.WorkingSets.Select(s => (s.Reps, s.WeightKg)).ShouldBe([(12, 100m), (12, 100m)]);
+		advice.WarmupSetsIgnored.ShouldBe(1);
+	}
+
+	[Fact]
+	public void CalculateShouldSayHoldWhenTheRepsLandMidRange()
+	{
+		// Arrange
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 220m)) };
+		var fit = Fit((1, [Set("Squat", 10, 100m), Set("Squat", 12, 100m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.Hold);
+		advice.SuggestedWeightKg.ShouldBeNull();
+		advice.WorkingSets.Count.ShouldBe(2);
+	}
+
+	[Fact]
+	public void CalculateShouldSayTooLightWhenEveryWorkingSetIsTwoRepsOverTheTopAndSuggestTwoIncrements()
+	{
+		// Arrange: 13 is one rep over the top but below 14, so the verdict stays addLoad; every set at 14+ is too light.
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 290m)) };
+		var oneOver = Fit((1, [Set("Squat", 13, 100m), Set("Squat", 14, 100m)]));
+		var tooLight = Fit((1, [Set("Squat", 14, 100m), Set("Squat", 15, 100m)]));
+
+		// Act
+		var addLoad = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), oneOver)).Advice;
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), tooLight)).Advice;
+
+		// Assert
+		addLoad.ShouldNotBeNull();
+		addLoad.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.TooLight);
+		advice.SuggestedWeightKg.ShouldBe(105m);
+	}
+
+	[Fact]
+	public void CalculateShouldCountEveryBodyweightSetAsWorkingAndSuggestNoWeight()
+	{
+		// Arrange: no positive weight in the session, so nothing is a warm-up and no increment can be suggested.
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Pull Up", null, null)) };
+		var fit = Fit((1, [Set("Pull Up", 12, null), Set("Pull Up", 12, null)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Pull Up", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+		advice.SuggestedWeightKg.ShouldBeNull();
+		advice.WorkingSets.Select(s => (s.Reps, s.WeightKg)).ShouldBe([(12, null), (12, null)]);
+		advice.WarmupSetsIgnored.ShouldBe(0);
+	}
+
+	// passes-at-base: advice stays null for an unconfigured exercise, without FIT sets or without settings
+	[Fact]
+	public void CalculateShouldLeaveAdviceNullWhenTheExerciseIsUnconfiguredOrHasNoFitSets()
+	{
+		// Arrange
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 120m)) };
+		var fit = Fit((1, [Set("Squat", 12, 100m)]));
+
+		// Act
+		var unconfigured = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Bench Press", 8, 12), fit)).Advice;
+		var noFit = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12), null)).Advice;
+		var noSettings = Single(StrengthProgression.Calculate(Start, End, sessions, null, null, fit)).Advice;
+
+		// Assert
+		unconfigured.ShouldBeNull();
+		noFit.ShouldBeNull();
+		noSettings.ShouldBeNull();
+	}
+
+	// passes-at-base: a configured exercise whose sets carry no reps still gets no advice
+	[Fact]
+	public void CalculateShouldLeaveAdviceNullWhenNoSetOfTheExerciseHasReps()
+	{
+		// Arrange
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 0m)) };
+		var fit = Fit((1, [Set("Squat", null, 100m), Set("Squat", 0, 100m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12), fit)).Advice;
+
+		// Assert
+		advice.ShouldBeNull();
+	}
+
+	[Fact]
+	public void CalculateShouldReadTheLatestSessionThatCarriesTheExercise()
+	{
+		// Arrange: day 1 has the exercise at 8 reps (hold), day 2 at 12 (addLoad); the later session wins.
+		var sessions = new[]
+		{
+			Session(1, 1, "Full Body A", Entry("Squat", 100m, 80m)),
+			Session(2, 2, "Full Body A", Entry("Squat", 100m, 120m)),
+		};
+		var fit = Fit((1, [Set("Squat", 8, 100m)]), (2, [Set("Squat", 12, 100m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.SessionActivityId.ShouldBe(2);
+		advice.SessionDate.ShouldBe(Start.AddDays(1));
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+	}
+
+	[Fact]
+	public void CalculateShouldIgnoreTheCardioAndNoiseSetsOfTheSession()
+	{
+		// Arrange: the cardio set carries no reps and the noise entry is not an exercise; neither may skew the verdict.
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Squat", 100m, 120m)) };
+		var fit = Fit((1, [Set("Cardio", null, null, "Cardio"), Set("Unknown", 12, 100m, "Unknown"), Set("Squat", 12, 100m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("Squat", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+		advice.WorkingSets.Count.ShouldBe(1);
+		advice.WarmupSetsIgnored.ShouldBe(0);
+	}
+
+	[Fact]
+	public void CalculateShouldMatchTheConfiguredNameCaseInsensitively()
+	{
+		// Arrange
+		var sessions = new[] { Session(1, 1, "Full Body A", Entry("Leg Press", 267m, 360m)) };
+		var fit = Fit((1, [Set("Leg Press", 12, 267m)]));
+
+		// Act
+		var advice = Single(StrengthProgression.Calculate(Start, End, sessions, null, Settings("leg press", 8, 12, 2.5m), fit)).Advice;
+
+		// Assert
+		advice.ShouldNotBeNull();
+		advice.Verdict.ShouldBe(StrengthAdviceVerdict.AddLoad);
+	}
+
+	private static FitSetFacts Set(string exercise, int? reps, decimal? weightKg, string? category = "SQUAT") => new(category, exercise, reps, weightKg, null);
+
+	private static StrengthSettings Settings(string exercise, int minReps, int maxReps, decimal? incrementKg = null) =>
+		new()
+		{
+			Exercises = [new StrengthExerciseSetting { Exercise = exercise, MinReps = minReps, MaxReps = maxReps, IncrementKg = incrementKg }],
+		};
+
+	private static Dictionary<long, IReadOnlyList<FitSetFacts>> Fit(params (long ActivityId, FitSetFacts[] Sets)[] entries) =>
+		entries.ToDictionary(e => e.ActivityId, e => (IReadOnlyList<FitSetFacts>)e.Sets);
 
 	private static StrengthResponse Calculate(params StrengthSessionFacts[] sessions) => StrengthProgression.Calculate(Start, End, sessions);
 

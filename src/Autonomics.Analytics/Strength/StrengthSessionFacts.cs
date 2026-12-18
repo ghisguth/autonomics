@@ -18,6 +18,9 @@ public sealed class StrengthSessionFacts
 	/// <summary>Gets the Garmin type key.</summary>
 	public string? TypeKey { get; init; }
 
+	/// <summary>Gets the sha256 of the stored FIT zip, or <see langword="null"/> when the activity has no FIT file; the advisor reads the sets out of it.</summary>
+	public string? FitSha256 { get; init; }
+
 	/// <summary>Gets the stored workout type (wire name); set exactly for runs.</summary>
 	public string? WorkoutType { get; init; }
 
