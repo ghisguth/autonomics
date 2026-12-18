@@ -245,6 +245,61 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 		json["routines"]![0]!["exercises"]!.AsArray().Single()!["advice"].ShouldBeNull();
 	}
 
+	[Fact]
+	public async Task GetStrengthShouldDegradeToNullAdviceWhenTheFitZipBytesAreNotAZipAsync()
+	{
+		// passes-at-base: no advice existed; guards the 200-degrade contract the feature must keep when the sha matches.
+		// Arrange: the stored bytes are garbage under their own (correct) sha, so the lookup succeeds and the decode fails.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var activity = Session(Monday, "Full Body A", 3000m, 2500m);
+		await SeedFitSessionAsync(factory, activity);
+		await RollupSeed.AddStrengthSetsAsync(factory, RollupSeed.StrengthSet(activity, 0, "Leg Press", 267m, 961.2m, sets: 3, reps: 36));
+		await PutStrengthAsync(client, """{"exercise":"Leg Press","minReps":8,"maxReps":12,"incrementKg":2.5}""");
+		var token = TestContext.Current.CancellationToken;
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		var blob = await blobs.ActivityFitBlobs.SingleAsync(b => b.ActivityId == activity.ActivityId, token);
+		blob.ZipBytes = "definitely not a zip"u8.ToArray();
+		await blobs.SaveChangesAsync(token);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: a zip that fails to decode is no advice, never a 500.
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["routines"]![0]!["exercises"]!.AsArray().Single()!["advice"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task GetStrengthShouldReadAdviceFromTheLatestFitSessionCarryingTheExerciseAsync()
+	{
+		// Arrange: two sessions in range, both carrying the configured exercise; the advice must come from the later one.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var first = Session(Monday, "Full Body A", 3000m, 2500m);
+		var second = Session(new DateOnly(2026, 12, 9), "Full Body A", 3000m, 2500m);
+		await SeedFitSessionAsync(factory, first);
+		await SeedFitSessionAsync(factory, second);
+		await RollupSeed.AddStrengthSetsAsync(
+			factory,
+			RollupSeed.StrengthSet(first, 0, "Leg Press", 267m, 961.2m, sets: 3, reps: 36),
+			RollupSeed.StrengthSet(second, 0, "Leg Press", 267m, 961.2m, sets: 3, reps: 36));
+		await PutStrengthAsync(client, """{"exercise":"Leg Press","minReps":8,"maxReps":12,"incrementKg":2.5}""");
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var advice = json["routines"]![0]!["exercises"]!.AsArray().Single()!["advice"];
+		advice!["sessionActivityId"]!.GetValue<long>().ShouldBe(second.ActivityId);
+		advice["sessionDate"]!.GetValue<string>().ShouldBe("2026-12-09");
+	}
+
 	private static async Task SeedFitSessionAsync(AutonomicsWebApplicationFactory factory, ActivityEntity activity)
 	{
 		var token = TestContext.Current.CancellationToken;
