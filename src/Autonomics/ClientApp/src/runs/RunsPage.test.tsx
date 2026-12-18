@@ -131,10 +131,17 @@ describe("RunsPage", () => {
 
 		expect(await screen.findByText("6 runs in 3 comparisons")).toBeInTheDocument();
 		const strip = screen.getByRole("navigation", { name: "Run groups" });
-		expect(within(strip).getByRole("button", { name: /Long run Z2 · River bend 1 run/ })).toBeInTheDocument();
+		const routedPill = within(strip).getByRole("button", { name: /Long run Z2 · River bend 1 run/ });
+		expect(routedPill).toBeInTheDocument();
 		expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toContain("Long run Z2 — River bend 1 session · no rule matched");
 		expect(document.getElementById("runs-longZ2")).not.toBeNull();
 		expect(document.getElementById("runs-longZ2-river-bend-2")).not.toBeNull();
+
+		const user = userEvent.setup();
+		await user.click(routedPill);
+		const scroll = vi.mocked(Element.prototype.scrollIntoView);
+		expect(scroll).toHaveBeenLastCalledWith({ block: "start" });
+		expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById("runs-longZ2-river-bend-2"));
 	});
 
 	it("keeps two routes whose slugs collide in separate sections", async () => {
