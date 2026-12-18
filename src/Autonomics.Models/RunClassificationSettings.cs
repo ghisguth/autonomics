@@ -33,4 +33,11 @@ public sealed class RunClassificationSettings
 		new() { Name = "Long run (>= 18 km)", WorkoutType = WorkoutType.LongZ2, MinDistanceM = 18000 },
 		new() { Name = "Trail run", WorkoutType = WorkoutType.Trail, TypeKeys = ["trail_running"] },
 	];
+
+	/// <summary>
+	/// Gets the ordered long-run route rules; the first rule whose name pattern and elevation band match wins
+	/// (docs/architecture/ANALYTICS.md §5). Matched on read when the runs are compared, so a change never reprocesses
+	/// activities; only the display name is ever exposed, never the raw activity name. Empty by default.
+	/// </summary>
+	public IReadOnlyList<RunRouteRule> Routes { get; init; } = [];
 }

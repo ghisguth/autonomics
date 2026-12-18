@@ -41,6 +41,7 @@ export const settings: SettingsDto = {
 				namePattern: null,
 			},
 		],
+		routes: [],
 	},
 	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58 },
 	updatedAt: "2026-10-01T09:00:00Z",

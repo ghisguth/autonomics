@@ -54,6 +54,7 @@ export function deltas(overrides: Partial<RunComparisonDeltaDto> = {}): RunCompa
 export function group(overrides: Partial<RunWorkoutGroupDto> = {}): RunWorkoutGroupDto {
 	return {
 		workoutType: "threshold",
+		route: null,
 		basis: "peak",
 		sessions: [session({ activityId: 1001, date: "2026-09-05" }), session({ activityId: 1002, date: "2026-09-12" }), session({ activityId: 1003, date: "2026-10-17" }), session({ activityId: 1004, date: "2026-10-24" })],
 		deltas: deltas(),

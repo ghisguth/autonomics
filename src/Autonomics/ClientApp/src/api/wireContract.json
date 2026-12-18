@@ -343,7 +343,8 @@
       "cadenceLockPaceSPerKm": "number",
       "z2MaxAvgHrBpm": "number",
       "z2MaxZ4Min": "number",
-      "rules": "RunClassificationRule[]"
+      "rules": "RunClassificationRule[]",
+      "routes": "RunRouteRule[]"
     },
     "RunComparisonDeltaDto": {
       "windowSize": "number",
@@ -391,8 +392,15 @@
       "totalRuns": "number",
       "groups": "RunWorkoutGroupDto[]"
     },
+    "RunRouteRule": {
+      "name": "string",
+      "namePattern": "string | null",
+      "minElevationGainM": "number | null",
+      "maxElevationGainM": "number | null"
+    },
     "RunWorkoutGroupDto": {
       "workoutType": "WorkoutType",
+      "route": "string | null",
       "basis": "RunComparisonBasis",
       "sessions": "RunComparisonSessionDto[]",
       "deltas": "RunComparisonDeltaDto | null",

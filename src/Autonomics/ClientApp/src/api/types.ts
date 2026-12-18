@@ -194,12 +194,20 @@ export interface RunClassificationRule {
 	namePattern: string | null;
 }
 
+export interface RunRouteRule {
+	name: string;
+	namePattern: string | null;
+	minElevationGainM: number | null;
+	maxElevationGainM: number | null;
+}
+
 export interface RunClassificationSettings {
 	cadenceLockHrBpm: number;
 	cadenceLockPaceSPerKm: number;
 	z2MaxAvgHrBpm: number;
 	z2MaxZ4Min: number;
 	rules: RunClassificationRule[];
+	routes: RunRouteRule[];
 }
 
 export interface TargetSettings {
@@ -438,6 +446,7 @@ export interface RunComparisonDeltaDto {
 
 export interface RunWorkoutGroupDto {
 	workoutType: WorkoutType;
+	route: string | null;
 	basis: RunComparisonBasis;
 	sessions: RunComparisonSessionDto[];
 	deltas: RunComparisonDeltaDto | null;

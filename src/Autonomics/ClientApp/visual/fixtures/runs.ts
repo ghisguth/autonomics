@@ -128,7 +128,7 @@ const verdicts: Readonly<Partial<Record<WorkoutType, Pick<RunWorkoutGroupDto, "v
 function group(type: WorkoutType): RunWorkoutGroupDto {
 	const entries = runSessions.filter((entry) => entry.type === type);
 	const sessions = entries.map((entry) => entry.session);
-	return { workoutType: type, basis: entries[0].basis, sessions, deltas: deltasOf(sessions), ...(verdicts[type] ?? { verdict: "insufficientData", verdictSummary: null }) };
+	return { workoutType: type, route: null, basis: entries[0].basis, sessions, deltas: deltasOf(sessions), ...(verdicts[type] ?? { verdict: "insufficientData", verdictSummary: null }) };
 }
 
 /** `GET /api/runs/comparisons`: one group per workout type with at least one run. */

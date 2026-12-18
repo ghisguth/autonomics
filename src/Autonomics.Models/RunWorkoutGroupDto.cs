@@ -8,6 +8,9 @@ public sealed class RunWorkoutGroupDto
 	/// <summary>Gets the workout type.</summary>
 	public required WorkoutType WorkoutType { get; init; }
 
+	/// <summary>Gets the display name of the long-run route the group compares; <see langword="null"/> when no route rule matched or the type has no routes.</summary>
+	public string? Route { get; init; }
+
 	/// <summary>Gets what the verdict is judged on: the peak for hard types, the steady state for the rest.</summary>
 	public required RunComparisonBasis Basis { get; init; }
 
