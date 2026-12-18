@@ -8105,3 +8105,15 @@ tasks:
     called it one key short, at HEAD it is two.'
   fixes: M4.64
   batch: B014
+- id: M6.116
+  milestone: M6
+  title: 'Runs: the Z4 flag rounds a measured 5.04 min to "Z4 5 min (limit 5)" — flagged but reads compliant'
+  tier: T1
+  kind: fix
+  status: blocked
+  depends_on: []
+  notes: 'B014 review: M4.69 falsifier round 1 observation; e7e03d0 prints Rounded(z4/60m, 1), so a run over the Z4 limit
+    can read as meeting it. Brief-prescribed format; show enough decimals (or round up) that a flagged run never reads
+    compliant. [2026-12-18 blocked] a defect in M4.69, itself a fix: fix it in B014 too? Only on the user''s word: tools/arg.py
+    unblock M6.116 and batch-add M6.116, or cancel it'
+  fixes: M4.69
