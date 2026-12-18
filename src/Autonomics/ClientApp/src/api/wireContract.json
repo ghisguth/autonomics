@@ -30,6 +30,7 @@
     "ReprocessScope": ["daily", "body", "activities"],
     "RunComparisonBasis": ["peak", "steadyState", "heartRate"],
     "RunComparisonVerdict": ["insufficientData", "improving", "regressing", "easierAtSlowerPace", "mixed"],
+    "StrengthAdviceVerdict": ["addLoad", "hold", "tooLight"],
     "SyncRunStatus": ["running", "succeeded", "partial", "failed", "skipped", "stub"],
     "SyncTrigger": ["schedule", "manual", "catchUp", "backfill"],
     "ThrottleCondition": ["unknown", "green", "red"],
@@ -411,6 +412,7 @@
       "throttle": "ThrottleSettings",
       "runClassification": "RunClassificationSettings",
       "targets": "TargetSettings",
+      "strength": "StrengthSettings",
       "updatedAt": "string | null"
     },
     "StatusResponse": {
@@ -424,6 +426,21 @@
       "timeZone": "string",
       "today": "string",
       "nextScheduledSyncAt": "string"
+    },
+    "StrengthAdviceDto": {
+      "verdict": "StrengthAdviceVerdict",
+      "minReps": "number",
+      "maxReps": "number",
+      "incrementKg": "number | null",
+      "suggestedWeightKg": "number | null",
+      "sessionActivityId": "number",
+      "sessionDate": "string",
+      "workingSets": "StrengthAdviceSetDto[]",
+      "warmupSetsIgnored": "number"
+    },
+    "StrengthAdviceSetDto": {
+      "reps": "number",
+      "weightKg": "number | null"
     },
     "StrengthCellDto": {
       "activityId": "number",
@@ -439,7 +456,14 @@
       "cells": "StrengthCellDto[]",
       "firstThirdKg": "number | null",
       "lastThirdKg": "number | null",
-      "deltaKg": "number | null"
+      "deltaKg": "number | null",
+      "advice": "StrengthAdviceDto | null"
+    },
+    "StrengthExerciseSetting": {
+      "exercise": "string",
+      "minReps": "number",
+      "maxReps": "number",
+      "incrementKg": "number | null"
     },
     "StrengthResponse": {
       "from": "string",
@@ -472,6 +496,9 @@
       "maxHrBpm": "number | null",
       "anaerobicTe": "number | null",
       "trainingLoad": "number | null"
+    },
+    "StrengthSettings": {
+      "exercises": "StrengthExerciseSetting[]"
     },
     "SummaryResponse": {
       "from": "string",
