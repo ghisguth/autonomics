@@ -657,6 +657,31 @@ public sealed class RollupsTests
 		weeks[2].Adherence.ShouldBeNull();
 	}
 
+	[Fact]
+	public void AdherenceShouldSwitchTheStrengthSlotOffWhenTheMinimumIsZero()
+	{
+		// Arrange: a 0 minimum never counts as met — the slot is off, not free.
+		var targets = new TargetSettings { PlannedStrengthSessionsMin = 0 };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], [], [], [], null, targets, new DateOnly(2026, 12, 17));
+
+		// Assert
+		var adherence = result.Weeks.ShouldHaveSingleItem().Adherence.ShouldNotBeNull();
+		(adherence.StrengthSessions, adherence.PlannedStrengthMin, adherence.SlotsMet, adherence.SlotsTotal).ShouldBe((0, 0, 0, 2));
+	}
+
+	[Fact]
+	public void AdherenceShouldLeaveAWeekEndingOnTodayUnscored()
+	{
+		// Arrange: today is Sunday 2026-12-13; the week of Dec 7–13 ends on it, not before it.
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], [], [], [], null, null, new DateOnly(2026, 12, 13));
+
+		// Assert
+		result.Weeks.ShouldHaveSingleItem().Adherence.ShouldBeNull();
+	}
+
 	private static ActivityFacts Strength(DateOnly date) => new() { Date = date, TypeKey = "strength_training" };
 
 	private static RunFacts TypedRun(long id, DateOnly date, string workoutType) =>

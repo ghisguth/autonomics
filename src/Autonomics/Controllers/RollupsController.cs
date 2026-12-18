@@ -91,8 +91,10 @@ public sealed class RollupsController : ControllerBase
 		var activities = await _store.GetActivitiesAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
 		var body = await _store.GetBodyAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
 		var runs = await _runs.GetRunsAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		var targets = _settings is null ? null : (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).Targets;
-		return Ok(WeeklyRollups.Calculate(range.From, range.To, wellness, activities, body, runs, null, targets, _calendar.Today(_time)));
+		var stored = _settings is null ? null : await _settings.GetAsync(cancellationToken).ConfigureAwait(false);
+
+		// The digest and the template judge long runs by the user's own Z2 limits (Amendment 1).
+		return Ok(WeeklyRollups.Calculate(range.From, range.To, wellness, activities, body, runs, stored?.RunClassification, stored?.Targets, _calendar.Today(_time)));
 	}
 
 	private ObjectResult NoDatabase() => Problem(title: "No database is configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
