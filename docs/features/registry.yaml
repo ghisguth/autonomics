@@ -7708,7 +7708,7 @@ tasks:
     or intervals), one long run and 2-3 strength sessions per week'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.56]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
@@ -7723,6 +7723,10 @@ tasks:
   startedAt: 2026-12-17T20:19-08:00
   brief: docs/features/briefs/M4.59.md
   rejections: {work: 1, tests: 2}
+  doneAt: 2026-12-17T21:48-08:00
+  report: docs/features/reports/M4.59.md
+  commits: [c67ab1f2, f53465f1, 9019ebd7, fb41ceb0, 996bf9f0, 0d4e5632, 942d4362, 811d4c9c]
+  falsifierGoSha: 811d4c9c
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
