@@ -38,6 +38,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
                               fast-forward main and hold the landing until end-task
   relane ID[,ID] --why TEXT   a refused, unlanded in-progress unit gets a fresh lane at main's HEAD; the old branch
                               is kept as lane-old/<ID>-<n> to cherry-pick from (never deleted)
+  aside SHA... [--own] --why T  a commit on main that is not the in-progress unit's (--own: its work outside its
+                              Scope); end-task refuses an unmarked commit outside the Scope (DECISIONS 73)
   scratch ID[,ID] [--at SHA]  make scratch: the falsifier's worktree falsify-<ID> made or moved to SHA (default the
                               lane's HEAD, else main's), main's .venv and node_modules linked in; prints W=
   cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
@@ -2129,9 +2131,37 @@ def refuse_findings(what, findings):
 
 
 def task_commits(repo, base):
-    """Short shas of the work commits since a task's BASE (registry commits left out)."""
-    return [sha[:8] for sha, subject in check.commits_since(repo, base)
+    """Short shas of the work commits since a task's BASE (registry commits and commits set aside left out)."""
+    return [sha[:8] for sha, subject in check.counted_commits(repo, base)
             if not subject.startswith(("task(", "batch(", "workflow: caps."))]
+
+
+def unscoped_problems(repo, ids, base):
+    """end-task's refusal of each commit since BASE that touches nothing in the unit's Scope and is not marked: it would
+    be recorded as the unit's work and judged by its falsifier (B014: 9bfccd2 recorded as M5.30's, DECISIONS 73)."""
+    return ["%s %s touches nothing in %s's Scope: tools/arg.py aside %s --why '...' (not this unit's) or tools/arg.py "
+            "aside --own %s --why '...' (this unit's, outside its Scope)" % (sha[:8], subject[:60], ",".join(ids),
+                                                                            sha[:8], sha[:8])
+            for sha, subject in check.unscoped_commits(repo, ids, base)]
+
+
+def cmd_aside(repo, args):
+    """arg.py aside SHA... [--own] --why TEXT: mark commits as not the in-progress unit's (or, --own, as its work
+    outside its Scope); end-task's commit list, the unscoped refusal and falsifier coverage read the marks."""
+    why = " ".join(args.why.split())
+    if not why:
+        raise RefusedError("--why is blank")
+    kind, lines = "own" if args.own else "aside", []
+    for name in args.shas:
+        proc = check.git(repo, "rev-parse", "--verify", "--quiet", name + "^{commit}", check=False)
+        if proc.returncode != 0:
+            raise RefusedError("%s is not a commit" % name)
+        lines.append("%s\t%s\t%s" % (proc.stdout.strip(), kind, why))
+    path = check.arg_file(check.workflow_root(repo), check.ASIDE)
+    for line in lines:
+        check.write_line(path, line, "a")
+        sys.stdout.write("%s %s: %s\n" % (kind, line[:8], why))
+    return 0
 
 
 def cmd_end(repo, args):
@@ -2149,12 +2179,13 @@ def cmd_end(repo, args):
     if lane and landing_unit(repo) != unit:
         problems.append("%s has a lane that has not landed: make land ID=%s first" % (args.id, args.id))
     problems += [p for t in tasks for p in item_problems(repo, t)]
+    base = check.read_arg(repo, "base") or check.root_commit(repo)
+    problems += unscoped_problems(repo, ids, base)
     if problems:
         raise RefusedError("cannot end %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
     refuse_findings("the report check failed", check.check_report(repo, ids))
     files = workflow_files(repo, ids)
     refuse_findings("the workflow files break a rule", lint_workflow_files(repo, files + [brief_path(i) for i in ids]))
-    base = check.read_arg(repo, "base") or check.root_commit(repo)
     reds = check.red_runs(repo, "check-task", base)
     reruns = check.gate_rerun_problems(reds, check.read_arg(repo, "check-task.pass"),
                                        "\n".join(check.read_text(os.path.join(repo, report_path(i))) for i in ids),
@@ -2567,6 +2598,11 @@ def build_parser():
     todo.add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    aside = sub.add_parser("aside", help="mark commits as not the in-progress unit's (--own: its work outside its "
+                                         "Scope)")
+    aside.add_argument("shas", nargs="+")
+    aside.add_argument("--own", action="store_true")
+    aside.add_argument("--why", required=True)
     scratch = sub.add_parser("scratch", help="the falsifier's worktree falsify-<ID> at a commit, .venv and "
                                              "node_modules linked")
     scratch.add_argument("id")
@@ -2665,7 +2701,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
-            "relane": cmd_relane, "scratch": cmd_scratch}
+            "relane": cmd_relane, "scratch": cmd_scratch, "aside": cmd_aside}
 
 
 def main(argv=None):

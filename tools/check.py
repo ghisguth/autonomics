@@ -207,6 +207,8 @@ MEANINGS = {
     "markdown": ("a Markdown line is too wide, has trailing space or a split code span",
                  "re-wrap it to 120: .venv/bin/python tools/check.py wrap <file> splits every line too wide"),
     "history": ("a commit subject or the history shape is wrong", "use 'area: text' subjects, no merges"),
+    "unscoped": ("a commit since the unit's BASE touches nothing in its Scope and is not marked: make end-task "
+                 "refuses it", "tools/arg.py aside <sha> --why '...' (not the unit's) or aside --own (the unit's)"),
     "paths": ("a real user's home path is in an added line", "write a relative path, ~ or /Users/you/"),
     "email": ("an e-mail address other than the placeholders is in an added line", "write dev@example.com"),
     "samples": ("a committed sample holds personal data or is not an archive JSON file",
@@ -1572,6 +1574,83 @@ def commits_since(repo, base):
     return [tuple(line.split("\0", 1)) for line in out.splitlines() if line]
 
 
+ASIDE = "aside"  # in the main worktree's arg folder: <sha> TAB aside|own TAB why, one per line (DECISIONS 73)
+
+
+def aside_marks(repo):
+    """{full sha: "aside" | "own"} that tools/arg.py aside wrote into the main worktree's arg folder."""
+    marks = {}
+    for line in (read_arg(workflow_root(repo), ASIDE) or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[1] in ("aside", "own"):
+            marks[parts[0]] = parts[1]
+    return marks
+
+
+def counted_commits(repo, base):
+    """commits_since(base) without the commits set aside as not the unit's."""
+    marks = aside_marks(repo)
+    return [(sha, subject) for sha, subject in commits_since(repo, base) if marks.get(sha) != "aside"]
+
+
+def paths_of_commit(repo, sha):
+    """The paths one commit changes."""
+    return [p for p in git(repo, "show", "--name-only", "--format=", "--no-renames", sha).stdout.splitlines() if p]
+
+
+def unscoped_commits(repo, ids, base):
+    """(sha, subject) of each commit since base that touches nothing in the unit's Scope (nor an implicitly shared
+    file) and is not marked aside or own; the unit's own task(<ID>) commits and commits of inert workflow files only
+    are exempt. A unit without a Scope has none. B014: 9bfccd2, an architect tools commit, was recorded as M5.30's."""
+    scope = unit_scope(repo, ids)
+    if not scope:
+        return []
+    marks = aside_marks(repo)
+    found = []
+    for sha, subject in commits_since(repo, base):
+        named = re.match(r"task\(([^)]*)\)", subject)
+        if sha in marks or (named and set(split_ids(named.group(1))) & set(ids)):
+            continue
+        paths = paths_of_commit(repo, sha)
+        if all(is_inert(p) for p in paths):
+            continue
+        if not any(is_shared(p) or any(scope_covers(t, p) for t in scope) for p in paths):
+            found.append((sha, subject))
+    return found
+
+
+def check_unscoped(ctx):
+    """INFO for each commit make end-task would refuse as touching nothing in the unit's Scope (DECISIONS 73)."""
+    ids = started_task_ids(ctx.repo)
+    if not ids:
+        return []
+    return [info("unscoped", "%s %s: touches nothing in %s's Scope; make end-task refuses it until it is marked: "
+                             "tools/arg.py aside %s --why '...' or aside --own" % (sha[:8], subject[:60],
+                                                                                   ",".join(ids), sha[:8]))
+            for sha, subject in unscoped_commits(ctx.repo, ids, ctx.base)]
+
+
+def aside_added(repo, base):
+    """{path: set of stripped lines} added by the commits since base that are set aside, and {paths} they alone
+    change: what coverage leaves out (DECISIONS 73)."""
+    marks = aside_marks(repo)
+    lines, aside_paths, counted_paths = {}, set(), set()
+    for sha, _ in commits_since(repo, base):
+        if marks.get(sha) != "aside":
+            counted_paths.update(paths_of_commit(repo, sha))
+            continue
+        diff = git(repo, "show", "--format=", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", sha).stdout
+        path = None
+        for line in diff.splitlines():
+            if line.startswith("+++ "):
+                path = line[6:] if line.startswith("+++ b/") else None
+                if path:
+                    aside_paths.add(path)
+            elif path and line.startswith("+"):
+                lines.setdefault(path, set()).add(line[1:].strip())
+    return lines, aside_paths - counted_paths
+
+
 def check_history(ctx):
     """BASE is an ancestor, no merges, `area: subject` (or task/batch registry) subjects."""
     repo = ctx.repo
@@ -2325,6 +2404,7 @@ QUICK_CHECKS = (
     (("getattr-default",), check_getattr_default, "parsing changed tools for getattr with a default"),
     (("markdown",), check_markdown, "scanning added lines of changed .md files"),
     (("history",), check_history, "git log BASE..HEAD: subjects and merges"),
+    (("unscoped",), check_unscoped, "commits since BASE outside the unit's Scope, not set aside"),
     (("paths", "email", "redact"), check_content, "scanning added lines for personal data"),
     (("images",), check_images, "every image added since BASE against the image rules"),
     (("tracked-logs",), lambda ctx: check_tracked_logs(ctx.repo), "no workflow log is tracked by git"),
@@ -3157,13 +3237,15 @@ def branch_lines(repo, base):
     adds to production code since base."""
     diff = git(repo, "diff", base, "HEAD", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff",
                "--diff-filter=d").stdout
+    aside = aside_added(repo, base)[0]  # a line only a commit set aside added is not the change's
     found = {}
     for path, numbers in parse_added(diff).items():
         if not production_path(path):
             continue
         lines = read_text(os.path.join(repo, path)).splitlines()
         hits = [(n, lines[n - 1].strip()) for n in sorted(numbers) if n <= len(lines)
-                and not COMMENT_LINE.match(lines[n - 1]) and BRANCH_LINE.search(lines[n - 1].strip())]
+                and not COMMENT_LINE.match(lines[n - 1]) and BRANCH_LINE.search(lines[n - 1].strip())
+                and lines[n - 1].strip() not in aside.get(path, ())]
         if hits:
             found[path] = hits
     return found
@@ -3203,7 +3285,9 @@ def coverage_problems(repo, base, text, rows):
     for m in BASELINE_ROW.finditer("\n".join(subsection(s, "Baselines") or "" for s in round_sections(text))):
         verdict = m.group(2).split("|")[-1].strip().strip("`* ").lower()
         judged[m.group(1).strip()] = verdict
-    for png in [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")]:
+    aside_only = aside_added(repo, base)[1]
+    for png in [p for p in changed_paths(repo, base) if p.startswith(BASELINES) and p.endswith(".png")
+                and p not in aside_only]:
         name = png[len(BASELINES):]
         verdict = next((v for k, v in judged.items() if k == png or k.endswith(name) or png.endswith("/" + k)), None)
         if verdict is None:

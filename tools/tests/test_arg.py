@@ -2362,6 +2362,27 @@ class LaneSettleTest(LanesCase):
         self.assertTrue(os.path.isfile(os.path.join(self.repo, "src/Autonomics/ClientApp/node_modules/pkg/index.js")))
         self.assertNotIn(self.lane("M0.2"), sh(self.repo, "worktree", "list"))
 
+    def test_commits_are_the_lanes_own_when_main_moved_before_and_during_the_landing(self):  # DECISIONS 73
+        self.started()
+        self.write("tools/before.py", "x = 1\n")
+        before = self.commit("tools: main moved before the land", "tools/before.py")
+        mine = self.stamped("M0.2")
+        self.assertEqual(self.land("M0.2")[0], 0)
+        landed = self.head()
+        self.write("tools/during.py", "y = 2\n")
+        during = self.commit("tools: an architect commit while M0.2 holds the landing", "tools/during.py")
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2)
+        check.write_arg(self.repo, "check-task.pass", self.head())
+        self.write("docs/features/reports/M0.2.md", '# M0.2: schema — GO\nCommit(s): %s (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (landed[:8], self.head()[:8], QUOTE))
+        err = self.refused("end", "M0.2")
+        self.assertIn("%s tools: an architect commit" % during[:8], err)
+        self.assertNotIn(before[:8], err)
+        self.ok("aside", during[:8], "--why", "arg-process")
+        self.ok("end", "M0.2")
+        self.assertEqual(self.row("M0.2")["commits"], [landed[:8]])
+        self.assertNotEqual(landed, mine)  # rebased onto main's commit
+
     def test_block_keeps_the_lane_and_a_restart_resumes_it(self):
         self.started()
         sha = self.stamped("M0.2")
@@ -2539,3 +2560,63 @@ class ScratchTest(LanesCase):
         with open(os.path.join(where, ".gitignore"), "a", encoding="utf-8") as f:
             f.write("mutated\n")
         self.assertIn("uncommitted mutations: .gitignore", self.refused("scratch", "M0.2", "--at", self.base))
+
+
+class AsideTest(ArgCase):
+    """A commit on main while a unit is in progress that is not the unit's (DECISIONS 73): B014's 9bfccd2, an architect
+    tools commit, was recorded in M5.30's commits and its branches judged by M5.30's falsifier."""
+
+    def started(self):
+        """M0.2 started with Scope src/x/, its work committed, GO stamped, check-task green, the report written; then
+        a foreign tools commit lands on main (the 9bfccd2 shape). Returns (work sha, foreign sha)."""
+        self.write("src/x/a.py", "def a(v):\n    return v\n")
+        self.commit("tools: a starts", "src/x/a.py")
+        self.ok("batch-start", "--ids", "M0.2")
+        self.save_brief("M0.2", "# M0.2\n\n## Scope\nTouch: `src/x/`.\n")
+        self.ok("start", "M0.2")
+        self.write("src/x/a.py", "def a(v):\n    return v + 1\n")
+        work = self.commit("tools: a", "src/x/a.py")
+        self.write("tools/arg.py", "def scope(t):\n    if t:\n        return 1\n    return 0\n")
+        foreign = self.commit("tools: a whole visual/ folder token is a note at lane start", "tools/arg.py")
+        self.write("docs/features/reports/M0.1.md", "# M0.1\n")
+        self.commit("docs: an inert workflow file only", "docs/features/reports/M0.1.md")
+        self.write("docs/features/runs/M0.2/falsifier.md", GO_T2)
+        check.write_arg(self.repo, "falsifier-go", self.head())
+        check.write_arg(self.repo, "check-task.pass", self.head())
+        self.write("docs/features/reports/M0.2.md", '# M0.2: a — GO\nCommit(s): %s (HEAD %s)\n'
+                                                    '> **Experiment:** *"%s"*\n' % (work[:8], self.head()[:8], QUOTE))
+        return work, foreign
+
+    def test_end_refuses_an_unmarked_commit_outside_the_scope_and_names_both_fixes(self):
+        work, foreign = self.started()
+        err = self.refused("end", "M0.2")
+        self.assertIn("%s tools: a whole visual/ folder token" % foreign[:8], err)
+        self.assertIn("tools/arg.py aside %s --why" % foreign[:8], err)
+        self.assertIn("tools/arg.py aside --own %s --why" % foreign[:8], err)
+        self.assertNotIn(work[:8] + " ", err)
+        self.assertNotIn("inert workflow", err)
+        self.assertNotIn("task(M0.2)", err)
+        self.assertEqual(self.row("M0.2")["status"], "in-progress")
+        found = check.check_unscoped(check.Ctx(self.repo, check.read_arg(self.repo, "base")))
+        self.assertEqual([(f[0], f[1]) for f in found], [("unscoped", "INFO")])
+        self.assertIn(foreign[:8], found[0][4])
+
+    def test_aside_leaves_the_commit_out_of_the_commits_and_the_coverage(self):
+        work, foreign = self.started()
+        base = check.read_arg(self.repo, "base")
+        self.assertIn("tools/arg.py", check.branch_lines(self.repo, base))
+        self.ok("aside", foreign[:8], "--why", "architect: arg-process commit")
+        self.assertNotIn("tools/arg.py", check.branch_lines(self.repo, base))
+        self.ok("end", "M0.2")
+        commits = self.row("M0.2")["commits"]
+        self.assertEqual((work[:8] in commits, foreign[:8] in commits), (True, False))
+
+    def test_aside_own_keeps_the_commit_as_the_units_and_its_branches_for_the_falsifier(self):
+        work, foreign = self.started()
+        self.ok("aside", "--own", foreign[:8], "--why", "the unit needed the helper")
+        self.assertIn("no experiment row mutates `tools/arg.py:2`", self.refused("end", "M0.2"))
+        self.assertEqual(arg.task_commits(self.repo, check.read_arg(self.repo, "base"))[:2], [work[:8], foreign[:8]])
+
+    def test_aside_refuses_what_is_not_a_commit_or_has_no_reason(self):
+        self.assertIn("is not a commit", self.refused("aside", "nosuchsha", "--why", "x"))
+        self.assertIn("--why is blank", self.refused("aside", "HEAD", "--why", "  "))
