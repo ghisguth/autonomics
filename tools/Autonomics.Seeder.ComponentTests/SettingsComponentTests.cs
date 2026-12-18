@@ -305,7 +305,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	public async Task SyncShouldWriteTheSameBytesUnderANonUtcSessionTimeZoneAsync()
 	{
 		// Arrange
-		_archive.WithSettings();
+		_archive.WithSettings().WithActivityWorkoutOverrides();
 		var main = await postgres.CreateDatabaseAsync();
 		await SeedRun.ExecuteAsync(main, _archive.Root, _time);
 		var tokyo = new NpgsqlConnectionStringBuilder(main) { Timezone = "Asia/Tokyo" }.ConnectionString;
@@ -325,6 +325,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		(await File.ReadAllBytesAsync(Path.Combine(shifted, path), TestContext.Current.CancellationToken)).ShouldBe(await File.ReadAllBytesAsync(Path.Combine(utc, path), TestContext.Current.CancellationToken));
 		(await File.ReadAllBytesAsync(Path.Combine(shifted, "settings", "hr_zone_profiles", "2026-06-01.json"), TestContext.Current.CancellationToken))
 			.ShouldBe(await File.ReadAllBytesAsync(Path.Combine(utc, "settings", "hr_zone_profiles", "2026-06-01.json"), TestContext.Current.CancellationToken));
+		(await File.ReadAllBytesAsync(Path.Combine(shifted, "settings", "activity_workout_overrides", "42.json"), TestContext.Current.CancellationToken))
+			.ShouldBe(await File.ReadAllBytesAsync(Path.Combine(utc, "settings", "activity_workout_overrides", "42.json"), TestContext.Current.CancellationToken));
 	}
 
 	public void Dispose()

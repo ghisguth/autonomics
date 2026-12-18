@@ -26,8 +26,8 @@ internal sealed class HrZoneProfileSyncTable : ISyncTable
 	public string RowsSql => $"SELECT to_char(valid_from, 'YYYY-MM-DD'), (to_jsonb(p) - 'id' - 'valid_from')::text FROM {Name} p ORDER BY valid_from";
 
 	/// <inheritdoc />
-	public (string Directory, string HeldFileNamesSql)? Removal(ArchiveLayout layout) =>
-		(layout.HrZoneProfilesDirectory, $"SELECT to_char(valid_from, 'YYYY-MM-DD') || '.json' FROM {Name}");
+	public (string Directory, string HeldFileNamesSql, Func<string, bool> RemovableName)? Removal(ArchiveLayout layout) =>
+		(layout.HrZoneProfilesDirectory, $"SELECT to_char(valid_from, 'YYYY-MM-DD') || '.json' FROM {Name}", name => ArchiveLayout.TryParseDailyName(name, out _));
 
 	/// <inheritdoc />
 	public Task<SyncFile> ReadAsync(NpgsqlDataReader reader, SyncContext context, CancellationToken cancellationToken)

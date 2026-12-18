@@ -178,6 +178,125 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SyncShouldRoundTripAWorkoutTypeOverrideAsync()
+	{
+		// Arrange: database 1 holds one override, written by SQL exactly as the API's PUT writes it (no file, no PUT: the seeder only sees the table).
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z')");
+		var b = NewTarget();
+
+		// Act: sync into B, seed B into database 2, sync database 2 back into B again.
+		var sync = await SyncAsync("sync", main, b);
+		var main2 = await postgres.CreateDatabaseAsync();
+		var seed = await SeedRun.ExecuteAsync(main2, b, _time);
+		var again = await SyncAsync("sync", main2, b);
+
+		// Assert: B's file is the canonical bytes, database 2 holds the same row, and the second sync leaves it Unchanged.
+		sync.ExitCode.ShouldBe(0, sync.Output);
+		sync.Row("activity_workout_overrides").ShouldBe([1, 1, 0, 0]);
+		var file = Path.Combine(b, "settings", "activity_workout_overrides", "42.json");
+		(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken))
+			.ShouldBe("{\n    \"updated_at\": \"2026-03-01T08:30:00.123456Z\",\n    \"workout_type\": \"threshold\"\n}\n");
+		seed.ExitCode.ShouldBe(0, seed.Output);
+		seed.Row("activity_workout_overrides").ShouldBe([0, 1, 0, 0, 0, 1]);
+		const string query = "select activity_id, workout_type, updated_at from activity_workout_overrides order by activity_id";
+		(await QueryAsync(main2, query)).ShouldBe(await QueryAsync(main, query));
+		again.ExitCode.ShouldBe(0, again.Output);
+		again.Row("activity_workout_overrides").ShouldBe([1, 0, 1, 0]);
+	}
+
+	[Fact]
+	public async Task DeletedOverrideFileShouldBeRemovedOnSyncAsync()
+	{
+		// Arrange: two overrides in the database, synced into an archive whose folder also holds a stray file; one override is then reset by SQL, standing in for the API's DELETE (the seeder only sees the table).
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z'), (43, 'sprint', '2026-03-02T09:00:00Z')");
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("activity_workout_overrides").ShouldBe([2, 2, 0, 0]);
+		var stale = Path.Combine(target, "settings", "activity_workout_overrides", "42.json");
+		var stray = Path.Combine(target, "settings", "activity_workout_overrides", "latest.json");
+		await File.WriteAllTextAsync(stray, "{}", TestContext.Current.CancellationToken);
+		await TestSql.ExecuteAsync(main, "delete from activity_workout_overrides where activity_id = 42");
+
+		// Act and assert, in order: the dry run counts the removal and deletes nothing, then the real sync removes the file of the row the database no longer holds; the stray id-named file is not this table's, so it stays.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("activity_workout_overrides").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "43.json")).ShouldBeTrue();
+		File.Exists(stray).ShouldBeTrue();
+	}
+
+	[Fact]
+	public async Task SyncShouldRefuseToRemoveTheWholeOverrideArchiveWhenTheTableIsEmptyAsync()
+	{
+		// Arrange: two overrides synced into a target, then the rows deleted by SQL, standing in for an empty or wrong database.
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z'), (43, 'sprint', '2026-03-02T09:00:00Z')");
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("activity_workout_overrides").ShouldBe([2, 2, 0, 0]);
+		await TestSql.ExecuteAsync(main, "delete from activity_workout_overrides");
+		var first = Path.Combine(target, "settings", "activity_workout_overrides", "42.json");
+		var second = Path.Combine(target, "settings", "activity_workout_overrides", "43.json");
+
+		// Act and assert, in order: the dry run and the real run each refuse the wipe with a warning and keep both files, and the explicit override removes them.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("activity_workout_overrides").ShouldBe([0, 0, 0, 0]);
+		dry.Output.ShouldContain("WARNING");
+		dry.Output.ShouldContain("activity_workout_overrides");
+		dry.Output.ShouldContain("--force-empty-removal");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([0, 0, 0, 0]);
+		run.Output.ShouldContain("WARNING");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var forced = await SyncAsync("sync", main, target, "--force-empty-removal");
+		forced.ExitCode.ShouldBe(0, forced.Output);
+		forced.Row("activity_workout_overrides").ShouldBe([0, 0, 0, 2]);
+		forced.Output.ShouldContain("removed 2 file(s)");
+		File.Exists(first).ShouldBeFalse();
+		File.Exists(second).ShouldBeFalse();
+	}
+
+	[Fact]
+	public async Task SyncShouldNotWriteAnOverrideWhoseActivityTheDatabaseHoldsOnlyAsMockAsync()
+	{
+		// Arrange: one activity is mock-only, one is archive; both carry an override.
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "update garmin_activity_raw set source = 'mock' where activity_id = 42");
+		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z'), (43, 'sprint', '2026-03-02T09:00:00Z')");
+		var target = NewTarget();
+
+		// Act
+		var run = await SyncAsync("sync", main, target);
+
+		// Assert: the mock activity's override is skipped in the counts and gets no file; the real activity's does.
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([1, 1, 0, 0]);
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "42.json")).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "43.json")).ShouldBeTrue();
+	}
+
+	[Fact]
 	public async Task SyncShouldWriteTheCanonicalJsonFormatAsync()
 	{
 		// Arrange
@@ -371,6 +490,23 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		{
 			Directory.Delete(target, recursive: true);
 		}
+	}
+
+	private static async Task<List<object?[]>> QueryAsync(string connection, string sql)
+	{
+		await using var source = new NpgsqlConnection(connection);
+		await source.OpenAsync(TestContext.Current.CancellationToken);
+		await using var command = new NpgsqlCommand(sql, source);
+		await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+		var rows = new List<object?[]>();
+		while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+		{
+			var row = new object?[reader.FieldCount];
+			reader.GetValues(row!);
+			rows.Add(row);
+		}
+
+		return rows;
 	}
 
 	private static Dictionary<string, byte[]> Tree(string root) =>

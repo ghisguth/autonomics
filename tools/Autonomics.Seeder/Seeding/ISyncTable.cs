@@ -1,3 +1,4 @@
+using System;
 using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,14 +28,14 @@ internal interface ISyncTable
 	string? RefusalSql => null;
 
 	/// <summary>
-	/// Plans the removal of this table's stale archive files: the directory whose <c>yyyy-MM-dd.json</c> files the sync removes when the
-	/// database no longer holds their row, and the SQL that returns one held file name per row. Only files whose name parses as
-	/// <c>yyyy-MM-dd.json</c> (<see cref="ArchiveLayout.TryParseDailyName"/>) are removed; anything else in the directory stays.
-	/// <see langword="null"/> when every file the table wrote stays.
+	/// Plans the removal of this table's stale archive files: the directory whose files the sync removes when the database no longer holds
+	/// their row, the SQL that returns one held file name per row, and the predicate that says which names in the directory are this
+	/// table's (<c>hr_zone_profiles</c>: <c>yyyy-MM-dd.json</c>, <c>activity_workout_overrides</c>: <c>&lt;id&gt;.json</c>); only those
+	/// are removed, anything else in the directory stays. <see langword="null"/> when every file the table wrote stays.
 	/// </summary>
 	/// <param name="layout">The run's archive layout.</param>
 	/// <returns>The removal plan, or <see langword="null"/>.</returns>
-	(string Directory, string HeldFileNamesSql)? Removal(ArchiveLayout layout) => null;
+	(string Directory, string HeldFileNamesSql, Func<string, bool> RemovableName)? Removal(ArchiveLayout layout) => null;
 
 	/// <summary>Builds the file of the reader's current row.</summary>
 	/// <param name="reader">A reader over <see cref="RowsSql"/>, positioned on a row.</param>

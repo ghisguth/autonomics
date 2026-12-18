@@ -49,7 +49,7 @@ public static class SeederHostBuilderFactory
 			sp.GetRequiredService<TimeProvider>()));
 		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand(
 			"sync",
-			[new DailySyncTable(), new ActivitySyncTable(), new ProfileSyncTable(), new FitIndexSyncTable(), new AppSettingsSyncTable(), new HrZoneProfileSyncTable()],
+			[new DailySyncTable(), new ActivitySyncTable(), new ProfileSyncTable(), new FitIndexSyncTable(), new AppSettingsSyncTable(), new HrZoneProfileSyncTable(), new ActivityWorkoutOverrideSyncTable()],
 			sp.GetRequiredService<IRichConsole>(),
 			sp.GetRequiredService<IOptions<SeederOptions>>()));
 		builder.Services.AddSingleton<ISeederCommand>(sp => new SyncCommand(
