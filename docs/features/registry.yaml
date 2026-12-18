@@ -7691,7 +7691,7 @@ tasks:
     short sleep'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Fire when the 7-day HRV average
     dropped by more than half of the 60-day standard deviation over the last 5 days and last night''s HRV is below the
@@ -7702,6 +7702,8 @@ tasks:
     whether that gate (a setting, default off or 54) belongs in the same directive: ''intervals cleared'' vs ''threshold,
     not intervals''.'
   batch: B014
+  startedAt: 2026-12-17T21:48-08:00
+  brief: docs/features/briefs/M4.58.md
 - id: M4.59
   milestone: M4
   title: 'Strength sessions per week against a planned number, and weekly template adherence: one quality run (threshold
