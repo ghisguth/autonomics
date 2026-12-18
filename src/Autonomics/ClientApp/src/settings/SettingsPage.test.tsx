@@ -277,6 +277,18 @@ describe("SettingsPage", () => {
 		expect("errors" in request && request.errors["runClassification.z2MaxZ4Min"]).toBe("Enter a number");
 	});
 
+	it("refuses an empty or fractional weekly-template count and sends nothing", async () => {
+		const { user } = await open();
+
+		await user.clear(screen.getByLabelText("Planned strength sessions /wk"));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(screen.getByLabelText("Planned strength sessions /wk")).toHaveAccessibleDescription("Required");
+		await user.type(screen.getByLabelText("Planned strength sessions /wk"), "12.5");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Enter a whole number")).toBeInTheDocument();
+		expect(puts()).toHaveLength(0);
+	});
+
 	it("refuses an empty or fractional cadence-lock threshold and sends nothing", async () => {
 		const { user } = await open();
 		await user.clear(screen.getByLabelText("Cadence-lock heart rate (bpm)"));
