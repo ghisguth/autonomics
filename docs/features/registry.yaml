@@ -199,7 +199,7 @@ batches:
   milestone: M2
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
-  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69]
+  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -7983,3 +7983,15 @@ tasks:
   report: docs/features/reports/M4.69.md
   commits: [e7e03d00, 777ad7d6, ec649548, 9da1ad9f]
   falsifierGoSha: 9da1ad9f
+- id: M4.70
+  milestone: M4
+  title: 'Classifier: pin RunClassifier zone bounds (zone 1 and zone last are untested)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Falsifier M4.67 round 1 E16 (outside the change): RunClassifier.cs:104 (zone >= 1 && zone <= zones.Count) —
+    both bounds untested; the only zone test uses zone 4 of 5, so both mutations stay 73/73 green. Logic is pre-existing,
+    relocated verbatim by M4.67. Add zone-1 and zone-last cases to RunClassifierTests so the bounds are pinned.'
+  fixes: M4.67
+  batch: B014
