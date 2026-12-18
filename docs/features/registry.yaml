@@ -7722,7 +7722,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T20:19-08:00
   brief: docs/features/briefs/M4.59.md
-  rejections: {work: 1}
+  rejections: {work: 1, tests: 1}
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
