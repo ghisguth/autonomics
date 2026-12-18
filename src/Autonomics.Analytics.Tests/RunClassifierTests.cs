@@ -248,6 +248,21 @@ public sealed class RunClassifierTests
 		(result.Rule == "Zone4").ShouldBe(matches);
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(4)]
+	public void ClassifyShouldFailAZoneRuleWhenTheZoneIsOutsideTheStoredZones(int zone)
+	{
+		// Arrange
+		var rule = Rule("Zone4", WorkoutType.Threshold, zone: zone, minZoneS: 600);
+
+		// Act
+		var result = RunClassifier.Classify(Facts() with { Zones = [1, 2, 3] }, [rule]);
+
+		// Assert
+		(result.Rule == "Zone4").ShouldBeFalse();
+	}
+
 	[Fact]
 	public void ClassifyShouldFailAZoneRuleWhenThereAreNoZones()
 	{
