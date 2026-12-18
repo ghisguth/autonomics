@@ -7793,7 +7793,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-18T00:41-08:00
   brief: docs/features/briefs/M4.62.md
-  rejections: {tests: 1}
+  rejections: {tests: 2}
 - id: M4.63
   milestone: M4
   title: 'Runs: heart-rate source checks (intervals and threshold on the wrist sensor flagged; cadence-lock samples leave
