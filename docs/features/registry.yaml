@@ -200,7 +200,7 @@ batches:
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
   tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
-    M5.36, M6.115, M6.117, M4.72]
+    M5.36, M6.115, M6.117, M4.72, M6.116]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -8136,6 +8136,7 @@ tasks:
     ready] The user, 2026-12-18: "Any issues, re-open tasks or file follow up fore next batch" — the architect puts this
     3-line display fix into B014 with M4.72 so one check-batch covers both'
   fixes: M4.69
+  batch: B014
 - id: M6.117
   milestone: M6
   title: 'Runs: the deltas caption counts flagged sessions too — "of 13" beside the verdict summary and exclusion note
