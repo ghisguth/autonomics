@@ -327,7 +327,7 @@ export function RunGroupView({ group, index = 0, onOpenActivity }: { group: RunW
 				<JudgingInfo basis={group.basis} />
 				{group.verdictSummary === null && <span className="text-secondary">{noSummary(group)}</span>}
 			</div>
-			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length} />}
+			{group.deltas !== null && <Changes deltas={group.deltas} basis={group.basis} sessionCount={group.sessions.length - flagged} />}
 			{flagged > 0 && (
 				<p className="text-caution text-xs">
 					{plural(flagged, "planned-Z2 run", "planned-Z2 runs")} over the Z2 ceilings {flagged === 1 ? "is" : "are"} flagged below and left out of the deltas and verdict.
