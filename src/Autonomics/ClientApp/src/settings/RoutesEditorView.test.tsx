@@ -38,6 +38,28 @@ describe("RoutesEditorView", () => {
 		expect(onChange).toHaveBeenLastCalledWith([{ ...river, name: "River bend!" }, hills]);
 	});
 
+	it("summarises one-sided bands, names a blank route unnamed and closes on a second click", async () => {
+		render(<RoutesEditorView routes={[{ ...blankRoute(), name: "Low", minElevationGainM: "5" }, { ...blankRoute(), name: "High", maxElevationGainM: "9" }, blankRoute()]} errors={{}} onChange={vi.fn()} />);
+
+		expect(screen.getByText(/≥ 5 m/)).toBeInTheDocument();
+		expect(screen.getByText(/≤ 9 m/)).toBeInTheDocument();
+		expect(screen.getByText("any name · any climb")).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: /Route 3 · unnamed/ })).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("button", { name: "Edit route 1" }));
+		expect(screen.getByLabelText("Name (route 1)")).toBeInTheDocument();
+		expect(screen.getByLabelText("Min climb (m) (route 1)")).toHaveAttribute("step", "any");
+		await userEvent.click(screen.getByRole("button", { name: "Edit route 1" }));
+		expect(screen.queryByLabelText("Name (route 1)")).not.toBeInTheDocument();
+	});
+
+	it("marks a name error on the input without a help line", () => {
+		render(<RoutesEditorView routes={[river]} errors={{ "runClassification.routes[0].name": "Must not be empty." }} onChange={vi.fn()} />);
+
+		expect(screen.getByLabelText("Name (route 1)")).toHaveAttribute("aria-invalid", "true");
+		expect(screen.getByLabelText("Name (route 1)")).toHaveAccessibleDescription("Must not be empty.");
+	});
+
 	it("binds a route error to that route's input only, with the errored route open", async () => {
 		render(<RoutesEditorView routes={[river, hills]} errors={{ "runClassification.routes[1].namePattern": "Not a valid regex." }} onChange={vi.fn()} />);
 		expect(screen.queryByLabelText("Name pattern (route 1)")).not.toBeInTheDocument();
