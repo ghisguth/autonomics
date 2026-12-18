@@ -14,7 +14,7 @@ namespace Autonomics.Seeder.ComponentTests;
 
 public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposable
 {
-	private const string Unchanged = "select count(*), count(updated_at), string_agg(throttle::text || run_classification::text || targets::text || strength::text, '') from app_settings";
+	private const string Unchanged = "select count(*), count(updated_at), string_agg(throttle::text || run_classification::text || targets::text || strength::text || training_calendar::text, '') from app_settings";
 
 	private readonly ArchiveBuilder _archive = new();
 	private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
@@ -37,12 +37,13 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		run.Row("hr_zone_profiles").ShouldBe([0, 2, 0, 0, 0, 2]);
 		run.Output.ShouldNotContain("invented note");
 		run.Output.ShouldNotContain("82.50");
-		var settings = (await QueryAsync(connection, "select throttle::text, run_classification::text, targets::text, strength::text, updated_at from app_settings"))[0];
+		var settings = (await QueryAsync(connection, "select throttle::text, run_classification::text, targets::text, strength::text, training_calendar::text, updated_at from app_settings"))[0];
 		JsonNode.DeepEquals(JsonNode.Parse((string)settings[0]!), JsonNode.Parse("""{"zeta": 1, "a": 2}""")).ShouldBeTrue();
 		JsonNode.DeepEquals(JsonNode.Parse((string)settings[1]!), JsonNode.Parse("""{"rules": [{"name": "easy", "maxHr": 150}, {"name": "tempo", "maxHr": 170}]}""")).ShouldBeTrue();
 		((string)settings[2]!).ShouldContain("82.50");
 		JsonNode.DeepEquals(JsonNode.Parse((string)settings[3]!), JsonNode.Parse("""{"exercises": [{"exercise": "Squat", "minReps": 5, "maxReps": 8, "incrementKg": 2.5}]}""")).ShouldBeTrue();
-		((DateTime)settings[4]!).ShouldBe(new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc).AddTicks(1_234_560));
+		JsonNode.DeepEquals(JsonNode.Parse((string)settings[4]!), JsonNode.Parse("""{"blocks": [{"name": "Base", "startDate": "2026-03-02", "endDate": "2026-04-26"}]}""")).ShouldBeTrue();
+		((DateTime)settings[5]!).ShouldBe(new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc).AddTicks(1_234_560));
 		var profiles = await QueryAsync(connection, "select valid_from::text, max_hr_bpm, resting_hr_bpm, z1_floor, z5_floor, method, note from hr_zone_profiles order by id");
 		profiles.Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]} {r[4]} {r[5]} {(r[6] is DBNull ? "<null>" : r[6])}").ShouldBe(["2026-01-01 190 50 100 175 percent_max <null>", "2026-06-01 188 52 100 175 hrr invented note"]);
 		again.ExitCode.ShouldBe(0, again.Output);
@@ -172,14 +173,14 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	[InlineData("settings/hr_zone_profiles/2026-09-01.json", """{"max_hr_bpm": 190, "resting_hr_bpm": 50, "z1_floor": 100, "z2_floor": 120, "z3_floor": 140, "z4_floor": 160, "z5_floor": 175, "method": "hrr", "note": 5}""")]
 	[InlineData("settings/hr_zone_profiles/2026-09-01.json", """{"valid_from": "2026-09-01", "max_hr_bpm": 190, "resting_hr_bpm": 50, "z1_floor": 100, "z2_floor": 120, "z3_floor": 140, "z4_floor": 160, "z5_floor": 175, "method": "hrr", "note": null}""")]
 	[InlineData("settings/hr_zone_profiles/2026-09-01.json", """[1]""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": {}, "throttle": {}, "extra": {}}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": {}, "throttle": null}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": [], "strength": {}, "throttle": {}}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": []}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": {}, "extra": {}}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": null}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": [], "strength": {}, "training_calendar": {}, "throttle": {}}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}, "strength": [], "training_calendar": {}}""")]
 	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00Z", "run_classification": {}, "targets": {}}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": null, "run_classification": {}, "targets": {}, "strength": {}, "throttle": {}}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00", "run_classification": {}, "targets": {}, "strength": {}, "throttle": {}}""")]
-	[InlineData("settings/app_settings.json", """{"updated_at": "yesterday", "run_classification": {}, "targets": {}, "strength": {}, "throttle": {}}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": null, "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": {}}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "2026-03-01T08:30:00", "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": {}}""")]
+	[InlineData("settings/app_settings.json", """{"updated_at": "yesterday", "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": {}}""")]
 	[InlineData("settings/other.json", """{}""")]
 	[InlineData("settings/hr_zone_profiles/latest.json", """{}""")]
 	public async Task SeedShouldRefuseAnInvalidSettingsFileNamingItAndWriteNothingAsync(string badFile, string content)
@@ -277,7 +278,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		var settings = (await QueryAsync(connection, Unchanged))[0];
 		settings[0].ShouldBe(1L);
 		settings[1].ShouldBe(0L);
-		settings[2].ShouldBe("{}{}{}{}");
+		settings[2].ShouldBe("{}{}{}{}{}");
 	}
 
 	private static async Task AssertNothingElseWrittenAsync(string connection)
@@ -285,7 +286,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		(await QueryAsync(connection, "select (select count(*) from garmin_daily_raw) + (select count(*) from garmin_activity_raw) + (select count(*) from garmin_profile_raw) + (select count(*) from fitindex_uploads)"))[0][0].ShouldBe(0L);
 		var settings = (await QueryAsync(connection, Unchanged))[0];
 		settings[1].ShouldBe(0L);
-		settings[2].ShouldBe("{}{}{}{}");
+		settings[2].ShouldBe("{}{}{}{}{}");
 	}
 
 	private static async Task AssertNothingWrittenAsync(string connection)

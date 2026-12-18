@@ -53,7 +53,7 @@ public sealed class SettingsStore : ISettingsStore
 		var row = await context.AppSettings.SingleOrDefaultAsync(e => e.Id == AppSettingsEntity.SingleRowId, cancellationToken).ConfigureAwait(false);
 		if (row is null)
 		{
-			row = new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = "{}", Strength = "{}" };
+			row = new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = "{}", Strength = "{}", TrainingCalendar = "{}" };
 			context.AppSettings.Add(row);
 		}
 
@@ -61,6 +61,7 @@ public sealed class SettingsStore : ISettingsStore
 		row.RunClassification = JsonSerializer.Serialize(settings.RunClassification, Json);
 		row.Targets = JsonSerializer.Serialize(settings.Targets, Json);
 		row.Strength = JsonSerializer.Serialize(settings.Strength, Json);
+		row.TrainingCalendar = JsonSerializer.Serialize(settings.TrainingCalendar, Json);
 		row.UpdatedAt = _timeProvider.GetUtcNow();
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return ToDto(row);
@@ -176,6 +177,7 @@ public sealed class SettingsStore : ISettingsStore
 		RunClassification = Read<RunClassificationSettings>(row.RunClassification, "app_settings.run_classification"),
 		Targets = Read<TargetSettings>(row.Targets, "app_settings.targets"),
 		Strength = Read<StrengthSettings>(row.Strength, "app_settings.strength"),
+		TrainingCalendar = Read<TrainingCalendarSettings>(row.TrainingCalendar, "app_settings.training_calendar"),
 		UpdatedAt = row.UpdatedAt,
 	};
 

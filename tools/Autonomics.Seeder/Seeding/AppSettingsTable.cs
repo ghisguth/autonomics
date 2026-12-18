@@ -26,7 +26,7 @@ internal sealed partial class AppSettingsTable : ISeedTable
 {
 	private const string Stage = "stage_app_settings";
 
-	private static readonly string[] Sections = ["throttle", "run_classification", "targets", "strength"];
+	private static readonly string[] Sections = ["throttle", "run_classification", "targets", "strength", "training_calendar"];
 	private static readonly string[] FileKeys = [.. Sections, "updated_at"];
 
 	/// <inheritdoc />
@@ -36,7 +36,7 @@ internal sealed partial class AppSettingsTable : ISeedTable
 	public string CountSql => $"SELECT count(*) FROM {Name}";
 
 	/// <inheritdoc />
-	public string StagingSql => $"CREATE TEMP TABLE {Stage} (id integer, throttle jsonb, run_classification jsonb, targets jsonb, strength jsonb, updated_at timestamptz) ON COMMIT DROP";
+	public string StagingSql => $"CREATE TEMP TABLE {Stage} (id integer, throttle jsonb, run_classification jsonb, targets jsonb, strength jsonb, training_calendar jsonb, updated_at timestamptz) ON COMMIT DROP";
 
 	/// <inheritdoc />
 	public string ClassifySql => SeedSql.Classify(Name, Stage, ["id"], FileKeys, "t.updated_at IS NOT NULL AND t.updated_at >= s.updated_at");
@@ -79,7 +79,7 @@ internal sealed partial class AppSettingsTable : ISeedTable
 			throw new ArchiveInvalidException($"{display} holds an updated_at that is not an ISO 8601 instant with an offset.");
 		}
 
-		await using var command = new NpgsqlCommand($"INSERT INTO {Stage} (id, throttle, run_classification, targets, strength, updated_at) VALUES (1, @throttle, @run_classification, @targets, @strength, @updated_at)", connection);
+		await using var command = new NpgsqlCommand($"INSERT INTO {Stage} (id, throttle, run_classification, targets, strength, training_calendar, updated_at) VALUES (1, @throttle, @run_classification, @targets, @strength, @training_calendar, @updated_at)", connection);
 		foreach (var section in Sections)
 		{
 			command.Parameters.Add(new NpgsqlParameter(section, NpgsqlDbType.Jsonb) { Value = root.GetProperty(section).GetRawText() });

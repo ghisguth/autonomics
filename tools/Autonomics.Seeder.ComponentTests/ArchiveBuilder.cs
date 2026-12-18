@@ -46,6 +46,7 @@ public sealed class ArchiveBuilder : IDisposable
 				  "run_classification": {"rules": [{"name": "easy", "maxHr": 150}, {"name": "tempo", "maxHr": 170}]},
 				  "targets": {"weightKg": 82.50, "alpha": 1},
 				  "strength": {"exercises": [{"exercise": "Squat", "minReps": 5, "maxReps": 8, "incrementKg": 2.5}]},
+				  "training_calendar": {"blocks": [{"name": "Base", "startDate": "2026-03-02", "endDate": "2026-04-26"}]},
 				  "throttle": {"zeta": 1, "a": 2}
 				}
 				""";

@@ -149,7 +149,7 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
 			if (row is null)
 			{
-				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedStrengthSessionsPerWeek":2}""", Strength = "{}" });
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedStrengthSessionsPerWeek":2}""", Strength = "{}", TrainingCalendar = "{}" });
 			}
 			else
 			{
