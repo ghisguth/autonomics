@@ -200,7 +200,7 @@ batches:
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
   tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
-    M5.36]
+    M5.36, M6.115]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -8092,3 +8092,16 @@ tasks:
   report: docs/features/reports/M5.36.md
   commits: [279aaae0, cc3da9d8, 990811b6]
   falsifierGoSha: 990811b6
+- id: M6.115
+  milestone: M6
+  title: 'docs/infra/DATA.md: the settings archive key list is stale — app_settings.json now holds five sections plus
+    updated_at; the doc names three'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'B014 review: docs/infra/DATA.md:97-98 lists throttle/run_classification/targets/updated_at, but tools/Autonomics.Seeder/Seeding/AppSettingsTable.cs:29
+    enforces five sections + updated_at (M4.62 added strength, M4.64 training_calendar); M4.62 report Found-not-fixed
+    called it one key short, at HEAD it is two.'
+  fixes: M4.64
+  batch: B014
