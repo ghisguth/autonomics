@@ -7867,7 +7867,7 @@ tasks:
     tile; no settings goal'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Steps are
     already in the daily table; the target is a setting. [2026-12-17 retitle] was ''Daily steps: a steps target setting
@@ -7882,6 +7882,10 @@ tasks:
   startedAt: 2026-12-18T05:31-08:00
   brief: docs/features/briefs/M4.66.md
   rejections: {work: 1}
+  doneAt: 2026-12-18T06:30-08:00
+  report: docs/features/reports/M4.66.md
+  commits: [527dce6f, 1c77d544, 1ef14d52, 124ef90a, e98af8ee, 873d607b, b814d179]
+  falsifierGoSha: b814d179
 - id: M4.67
   milestone: M4
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
