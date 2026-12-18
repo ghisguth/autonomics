@@ -58,6 +58,7 @@ describe("RoutesEditorView", () => {
 
 		expect(screen.getByLabelText("Name (route 1)")).toHaveAttribute("aria-invalid", "true");
 		expect(screen.getByLabelText("Name (route 1)")).toHaveAccessibleDescription("Must not be empty.");
+		expect(screen.getByLabelText("Name (route 1)")).toHaveClass("border-bad");
 	});
 
 	it("binds a route error to that route's input only, with the errored route open", async () => {
@@ -65,6 +66,8 @@ describe("RoutesEditorView", () => {
 		expect(screen.queryByLabelText("Name pattern (route 1)")).not.toBeInTheDocument();
 
 		expect(screen.getByLabelText("Name pattern (route 2)")).toHaveAccessibleDescription(/Not a valid regex\./);
+		expect(screen.getByLabelText("Name pattern (route 2)")).toHaveAccessibleDescription(/Regex the Garmin activity name must match; empty matches any name/);
 		expect(screen.getByLabelText("Name pattern (route 2)")).toHaveAttribute("aria-invalid", "true");
+		expect(screen.getByText("Regex the Garmin activity name must match; empty matches any name")).toBeInTheDocument();
 	});
 });
