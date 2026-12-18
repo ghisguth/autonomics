@@ -7701,7 +7701,9 @@ tasks:
     was, and report how often it fires. Thresholds are settings. [2026-12-16 note] User''s coach 2026-12-16 also gates
     intervals: do them only when the HRV 7-day average is back to about 54 or higher, otherwise threshold. The brief decides
     whether that gate (a setting, default off or 54) belongs in the same directive: ''intervals cleared'' vs ''threshold,
-    not intervals''.'
+    not intervals''. [2026-12-17 relane] lane/M4.58 kept as lane-old/M4.58-1; lane/M4.58 does not rebase cleanly onto
+    main 68bb6676 (conflicts with the landed M4.60 wire-contract, visual and docs changes); fresh lane to cherry-pick
+    into'
   batch: B014
   startedAt: 2026-12-17T21:48-08:00
   brief: docs/features/briefs/M4.58.md
