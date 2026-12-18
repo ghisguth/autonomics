@@ -204,12 +204,14 @@ The rule the sessions matched is named once in the group header, or under each d
   pace deltas (`avgPaceSPerKm`, `fastest1kS`, `fastest5kS`) are null while the HR, Z4, respiration, power and load
   deltas still compare. The UI shows the HR, Z4 and load deltas and hides the pace figures; fewer than six treadmill
   runs give no deltas.
-- **HR source flag** (M4.63): a session of an `intervals`, `threshold` or `vo2max` type recorded without a chest
-  strap (`hrSource != "strap"`) carries `hrSourceFlagged: true`, a visible warning on the Runs page and `(no strap)`
-  in the Markdown export; a hard session's optical HR is not peak evidence.
+- **HR source flag** (M4.63, wording M4.69): a session of an `intervals`, `threshold` or `vo2max` type recorded with
+  optical heart rate (`hrSource == "optical"`) carries `hrSourceFlagged: true`, a visible warning on the Runs page
+  and `(no strap)` in the Markdown export; a hard session's optical HR is not peak evidence. An unknown source is
+  never flagged; it keeps the `HR source unknown` marker.
 - **Planned-Z2 grading** (M4.56): a `longZ2` session whose `avgHrBpm` exceeds `z2MaxAvgHrBpm` (80..220, default 130)
   or whose cadence-lock-cleaned `z4_s / 60` exceeds `z2MaxZ4Min` (0..120, default 5; 0 allows no Z4 at all) keeps its
-  `longZ2` type but carries `z2ComplianceFlag` ("planned Z2, avg HR over 130", "planned Z2, Z4 over 5 min", or both) —
+  `longZ2` type but carries `z2ComplianceFlag`, each part naming the measured value and its limit ("planned Z2,
+  avg HR 138 bpm (limit 130)", "planned Z2, Z4 12.5 min (limit 5)", or both; a limit of 0 reads `(limit 0)`) —
   a visible warning on the Runs page and a `Z2 flag` column in the Markdown export — and leaves the group: only
   compliant sessions enter the `longZ2` deltas and verdict. A null `avgHrBpm` or `z4_s` never counts as a violation,
   and the limits are graded on read, so changing them never reprocesses activities.
