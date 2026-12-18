@@ -8183,7 +8183,7 @@ tasks:
     hr_zone_profiles'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect code review of B014 (2026-12-18). M4.46 added activity_workout_overrides (db/migrations/20261217000100)
     as user input with no raw source, but tools/Autonomics.Seeder archives only app_settings (AppSettingsTable/AppSettingsSyncTable)
@@ -8197,6 +8197,8 @@ tasks:
     batch'
   fixes: M4.46
   batch: B014
+  startedAt: 2026-12-18T09:28-08:00
+  brief: docs/features/briefs/M4.72.md
 - id: M4.73
   milestone: M4
   title: 'Seeder: archive and restore day_tags (user input with no raw source), as M4.72 does for activity_workout_overrides'
