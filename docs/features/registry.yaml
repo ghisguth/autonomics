@@ -8125,14 +8125,16 @@ tasks:
   title: 'Runs: the Z4 flag rounds a measured 5.04 min to "Z4 5 min (limit 5)" — flagged but reads compliant'
   tier: T1
   kind: fix
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'B014 review: M4.69 falsifier round 1 observation; e7e03d0 prints Rounded(z4/60m, 1), so a run over the Z4 limit
     can read as meeting it. Brief-prescribed format; show enough decimals (or round up) that a flagged run never reads
     compliant. [2026-12-18 blocked] a defect in M4.69, itself a fix: fix it in B014 too? Only on the user''s word: tools/arg.py
     unblock M6.116 and batch-add M6.116, or cancel it [2026-12-18 note] B014 review question for the user: M4.69 is itself
     a fix, so the chain stops. Option A: user word puts M6.116 into B014 (small display fix, e7e03d0). Option B: hold
-    until after M2 closes. Reviewer recommendation: A — it is a few lines and the batch fixes its own defects.'
+    until after M2 closes. Reviewer recommendation: A — it is a few lines and the batch fixes its own defects. [2026-12-18
+    ready] The user, 2026-12-18: "Any issues, re-open tasks or file follow up fore next batch" — the architect puts this
+    3-line display fix into B014 with M4.72 so one check-batch covers both'
   fixes: M4.69
 - id: M6.117
   milestone: M6
