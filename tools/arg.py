@@ -89,6 +89,9 @@ MILESTONE_STATUSES = ("done", "open", "planned")  # in this order along the list
 MET = ("done", "cancelled")  # a dependency in these states no longer holds anything back (LetUsCook's rule)
 VERDICTS = ("CONTINUE", "MILESTONE-DONE", "ASK")
 CAPS = ("lanes", "batchTasks", "groupMax", "workNoGo", "testsNoGo", "openFixes", "bundleItems")
+DEFAULT_CAPS = {"lanes": 1, "batchTasks": 40, "groupMax": 4, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10,
+                "bundleItems": 6}
+EMPTY_HEADER = "# Autonomics task registry (see docs/features/README.md).\n# Created by tools/arg.py add.\n\n"
 BACKLOG_MILESTONE = "M4"
 NO_TASK = "none"  # add --fixes none: a defect in older code that no task owns
 BRIEFS = "docs/features/briefs"
@@ -155,11 +158,18 @@ def registry_lock(repo):
             held[0].close()
 
 
-def load(repo):
-    """The registry; RefusedError when it does not exist."""
+def empty_registry():
+    """A new empty registry dict with DEFAULT_CAPS."""
+    return {"caps": dict(DEFAULT_CAPS), "milestones": [], "batches": [], "tasks": []}
+
+
+def load(repo, allow_missing=False):
+    """The registry; RefusedError when it does not exist unless allow_missing."""
     reg = check.load_registry(repo)
     if reg is None:
-        raise RefusedError("%s does not exist yet" % check.REGISTRY)
+        if not allow_missing:
+            raise RefusedError("%s does not exist yet" % check.REGISTRY)
+        return empty_registry()
     for key in ("milestones", "batches", "tasks"):
         reg[key] = reg.get(key) or []
     reg["caps"] = reg.get("caps") or {}
@@ -171,20 +181,27 @@ def save(repo, reg):
     reader never sees it half written."""
     path = registry_path(repo)
     with registry_lock(repo):
+        existed = os.path.isfile(path)
         header = []
-        for line in check.read_text(path).splitlines(keepends=True):
-            if line.startswith("#") or not line.strip():
-                header.append(line)
-            else:
-                break
+        if existed:
+            for line in check.read_text(path).splitlines(keepends=True):
+                if line.startswith("#") or not line.strip():
+                    header.append(line)
+                else:
+                    break
+        else:
+            header = [EMPTY_HEADER]
         body = yaml.safe_dump(reg, sort_keys=False, allow_unicode=True, width=116, default_flow_style=None)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         fd, temp = tempfile.mkstemp(prefix=".registry.", suffix=".tmp", dir=os.path.dirname(path))
         os.close(fd)
         try:
             with open(temp, "w", encoding="utf-8") as f:
                 f.write("".join(header) + body)
-            if os.path.isfile(path):
+            if existed:
                 shutil.copymode(path, temp)
+            else:
+                os.chmod(temp, 0o644)
             os.replace(temp, path)
         finally:
             if os.path.exists(temp):
@@ -390,6 +407,9 @@ def problems_of(reg, repo):
 
 def cmd_check(repo, _args):
     """arg.py check."""
+    if not os.path.isfile(registry_path(repo)):
+        sys.stdout.write("registry: empty (%s does not exist yet)\n" % check.REGISTRY)
+        return 0
     reg = load(repo)
     problems = problems_of(reg, repo)
     for problem in problems:
@@ -654,6 +674,10 @@ def wrapped(text, indent, first=None):
 
 def cmd_status(repo, args):
     """arg.py status and status-short."""
+    if not os.path.isfile(registry_path(repo)):
+        sys.stdout.write("%s   registry is empty (%s does not exist yet)\n" %
+                         (paint(Clr.BBLU, "Autonomics"), check.REGISTRY))
+        return 0
     reg = load(repo)
     batch = open_batch(reg)
     out = ["%s   %s" % (paint(Clr.BBLU, "Autonomics"), highlight(batch_line(reg))), ""]
@@ -693,7 +717,7 @@ def todo_phases(reg):
 
 def cmd_todo(repo, args):
     """arg.py todo: the whole TODO panel as one call, so it is rebuilt, never patched."""
-    phases = todo_phases(load(repo))
+    phases = todo_phases(load(repo, allow_missing=True))
     if args.plain:
         lines = ["%s\t%s\t%s" % ("in_progress" if not n and not k else "pending", name, item)
                  for k, (name, items) in enumerate(phases) for n, item in enumerate(items)]
@@ -930,12 +954,16 @@ def lane_pairs(repo, reg, ids):
 def cmd_order(repo, args):
     """arg.py order [--tasks IDS]: the run order; with --tasks, the lane forecast of a proposed set."""
     if args.tasks:
-        reg = load(repo)
+        reg = load(repo, allow_missing=True)
         ids = split_list(args.tasks)
         for task_id in ids:
             task_of(reg, task_id)
         line, notes = lane_pairs(repo, reg, ids)
         sys.stdout.write("\n".join([line] + notes) + "\n")
+        return 0
+    if not os.path.isfile(registry_path(repo)):
+        sys.stdout.write("%s — registry is empty (%s does not exist yet)\n" %
+                         (paint(Clr.BBLU, "Autonomics order"), check.REGISTRY))
         return 0
     reg = load(repo)
     lanes = max(1, cap(reg, "lanes"))
@@ -1010,7 +1038,7 @@ def cmd_view(repo, args):
 
 def cmd_show(repo, args):
     """arg.py show ID."""
-    reg = load(repo)
+    reg = load(repo, allow_missing=True)
     task = task_of(reg, args.id)
     sys.stdout.write(yaml.safe_dump(task, sort_keys=False, allow_unicode=True, width=116))
     for label, path in (("brief", brief_path(args.id)), ("report", report_path(args.id))):
@@ -1363,6 +1391,10 @@ def runbook_head():
 
 def cmd_next(repo, _args):
     """arg.py next."""
+    if not os.path.isfile(registry_path(repo)):
+        sys.stdout.write("%s · registry is empty (%s does not exist yet)\n" %
+                         (paint(Clr.BBLU, "Autonomics"), check.REGISTRY))
+        return 0
     reg = load(repo)
     milestone = current_milestone(reg)
     if milestone is None:
@@ -1404,9 +1436,15 @@ def split_list(value):
 
 def cmd_add(repo, args):
     """arg.py add: a new task row."""
-    reg = load(repo)
+    missing = not os.path.isfile(registry_path(repo))
+    reg = load(repo, allow_missing=True)
     if milestone_of(reg, args.milestone) is None:
-        raise RefusedError("no milestone %s" % args.milestone)
+        if not missing:
+            raise RefusedError("no milestone %s" % args.milestone)
+        if not MILESTONE_ID.match(args.milestone):
+            raise RefusedError("milestone id %r is not M<n>" % args.milestone)
+        status = "planned" if args.milestone == BACKLOG_MILESTONE else "open"
+        reg["milestones"].append({"id": args.milestone, "name": args.milestone, "exit": "-", "status": status})
     depends = split_list(args.depends)
     for dep in depends:
         task_of(reg, dep)
@@ -2111,7 +2149,7 @@ def start_problems(repo, reg, tasks):
 def cmd_start(repo, args):
     """arg.py start ID[,ID] (make start-task)."""
     ids = check.split_ids(args.id)
-    reg = load(repo)
+    reg = load(repo, allow_missing=True)
     tasks = [task_of(reg, i) for i in ids]
     reason = None if args.force is None else " ".join(args.force.split())
     if args.force is not None and not reason:
@@ -2441,7 +2479,7 @@ def batch_file_text(batch, tasks):
 
 def cmd_batch_start(repo, args):
     """arg.py batch-start [--ids IDS] (make start-batch)."""
-    reg = load(repo)
+    reg = load(repo, allow_missing=True)
     if open_batch(reg):
         raise RefusedError("batch %s is still open: make end-batch first" % open_batch(reg)["id"])
     ids = batch_ids(reg, args.ids)
