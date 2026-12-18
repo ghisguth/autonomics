@@ -2878,3 +2878,21 @@ class MissingRegistryTest(RepoCase):
                                      "feature")
         self.assertEqual(code, 0, out + err)
         self.assertEqual(stat.S_IMODE(os.stat(reg_path).st_mode), 0o640)
+
+    # passes-at-base: guards save() stopping header collection at the first YAML key
+    def test_save_stops_header_scan_at_first_body_line(self):
+        body = yaml.safe_dump({
+            "caps": {"lanes": 1, "batchTasks": 40, "groupMax": 4, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10,
+                     "bundleItems": 6},
+            "milestones": [{"id": "M0", "name": "M0", "exit": "-", "status": "open"}],
+            "batches": [],
+            "tasks": [],
+        }, sort_keys=False)
+        self.write(check.REGISTRY, "# header\n\n" + body.replace("milestones:", "# body comment\nmilestones:", 1))
+        self.commit("docs: registry with body comment")
+        code, out, err = self.invoke("add", "--milestone", "M0", "--title", "First", "--tier", "T1", "--kind",
+                                     "feature")
+        self.assertEqual(code, 0, out + err)
+        saved = self.read(check.REGISTRY)
+        self.assertTrue(saved.startswith("# header\n\ncaps:"), saved)
+        self.assertNotIn("# body comment", saved)
