@@ -8054,3 +8054,4 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T23:23-08:00
   brief: docs/features/briefs/M5.36.md
+  rejections: {tests: 1}
