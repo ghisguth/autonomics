@@ -127,6 +127,81 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	}
 
 	[Fact]
+	public async Task SeedShouldRestoreTheWorkoutTypeOverridesFromTheArchiveAsync()
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings().WithActivityWorkoutOverrides();
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		var again = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([0, 1, 0, 0, 0, 1]);
+		var rows = await QueryAsync(connection, "select activity_id, workout_type, updated_at from activity_workout_overrides order by activity_id");
+		rows.ShouldHaveSingleItem().ShouldBe([42L, "threshold", new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc).AddTicks(1_234_560)]);
+		again.ExitCode.ShouldBe(0, again.Output);
+		again.Row("activity_workout_overrides").ShouldBe([1, 0, 0, 0, 1, 1]);
+	}
+
+	[Fact]
+	public async Task SeedShouldKeepAnOverrideTheDatabaseSavedAtOrAfterTheFileAsync()
+	{
+		// Arrange: the database holds another type saved after the file's instant, as the SPA would after a later db-sync.
+		_archive.WithValidContent().WithSettings().WithActivityWorkoutOverrides();
+		var connection = await postgres.CreateDatabaseAsync();
+		await TestSql.ExecuteAsync(connection, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'intervals', '2026-04-01T00:00:00Z')");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([1, 0, 0, 1, 0, 1]);
+		run.Output.ShouldContain("activity_workout_overrides: database is newer");
+		(await QueryAsync(connection, "select workout_type, updated_at from activity_workout_overrides"))[0]
+			.ShouldBe(["intervals", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)]);
+	}
+
+	[Fact]
+	public async Task SeedShouldUpdateAnOverrideTheDatabaseSavedBeforeTheFileAsync()
+	{
+		// Arrange: the database holds another type saved before the file's instant.
+		_archive.WithValidContent().WithSettings().WithActivityWorkoutOverrides();
+		var connection = await postgres.CreateDatabaseAsync();
+		await TestSql.ExecuteAsync(connection, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'intervals', '2026-02-01T00:00:00Z')");
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([1, 0, 1, 0, 0, 1]);
+		run.Output.ShouldNotContain("database is newer");
+		(await QueryAsync(connection, "select workout_type, updated_at from activity_workout_overrides"))[0]
+			.ShouldBe(["threshold", new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc).AddTicks(1_234_560)]);
+	}
+
+	[Fact]
+	public async Task SeedDryRunShouldReportTheOverridesAndChangeNothingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings().WithActivityWorkoutOverrides();
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, "--dry-run");
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("activity_workout_overrides").ShouldBe([0, 1, 0, 0, 0, 1]);
+		(await QueryAsync(connection, "select count(*) from activity_workout_overrides"))[0][0].ShouldBe(0L);
+		await AssertUntouchedAsync(connection);
+	}
+
+	[Fact]
 	public async Task SeedShouldRefuseAProfileWhoseDateTheDatabaseHoldsWithOtherValuesAsync()
 	{
 		// Arrange
@@ -183,6 +258,12 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	[InlineData("settings/app_settings.json", """{"updated_at": "yesterday", "run_classification": {}, "targets": {}, "strength": {}, "training_calendar": {}, "throttle": {}}""")]
 	[InlineData("settings/other.json", """{}""")]
 	[InlineData("settings/hr_zone_profiles/latest.json", """{}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": "threshold", "extra": 1}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z"}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": 5}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": "bogus"}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00", "workout_type": "threshold"}""")]
+	[InlineData("settings/activity_workout_overrides/latest.json", """{}""")]
 	public async Task SeedShouldRefuseAnInvalidSettingsFileNamingItAndWriteNothingAsync(string badFile, string content)
 	{
 		// Arrange
@@ -292,6 +373,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	private static async Task AssertNothingWrittenAsync(string connection)
 	{
 		(await QueryAsync(connection, "select count(*) from hr_zone_profiles"))[0][0].ShouldBe(0L);
+		(await QueryAsync(connection, "select count(*) from activity_workout_overrides"))[0][0].ShouldBe(0L);
 		await AssertNothingElseWrittenAsync(connection);
 	}
 

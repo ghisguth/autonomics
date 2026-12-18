@@ -24,6 +24,7 @@ public sealed class ArchiveLayout
 
 	private const string AppSettingsFileName = "app_settings.json";
 	private const string HrZoneProfilesDirectoryName = "hr_zone_profiles";
+	private const string ActivityWorkoutOverridesDirectoryName = "activity_workout_overrides";
 	private const string DateFormat = "yyyy-MM-dd";
 	private const string StartTimeFormat = "yyyy-MM-dd HH:mm:ss";
 	private const string MetaSuffix = "_meta.json";
@@ -66,6 +67,9 @@ public sealed class ArchiveLayout
 	/// <summary>Gets the directory of the HR zone profiles, one file per <c>valid_from</c>.</summary>
 	public string HrZoneProfilesDirectory => Path.Combine(SettingsDirectory, HrZoneProfilesDirectoryName);
 
+	/// <summary>Gets the directory of the workout-type overrides, one file per activity id.</summary>
+	public string ActivityWorkoutOverridesDirectory => Path.Combine(SettingsDirectory, ActivityWorkoutOverridesDirectoryName);
+
 	/// <summary>Parses a daily payload's file name (<c>YYYY-MM-DD.json</c>).</summary>
 	/// <param name="fileName">The file name.</param>
 	/// <param name="date">The day.</param>
@@ -86,6 +90,16 @@ public sealed class ArchiveLayout
 	{
 		ArgumentNullException.ThrowIfNull(fileName);
 		return TryParseCanonicalId(fileName.EndsWith(MetaSuffix, StringComparison.Ordinal) ? fileName[..^MetaSuffix.Length] : string.Empty, out activityId);
+	}
+
+	/// <summary>Parses an override's file name (<c>&lt;canonical id&gt;.json</c>).</summary>
+	/// <param name="fileName">The file name.</param>
+	/// <param name="activityId">The activity id.</param>
+	/// <returns>Whether the name is an override file name.</returns>
+	public static bool TryParseActivityOverrideName(string fileName, out long activityId)
+	{
+		ArgumentNullException.ThrowIfNull(fileName);
+		return TryParseCanonicalId(fileName.EndsWith(".json", StringComparison.Ordinal) ? fileName[..^".json".Length] : string.Empty, out activityId);
 	}
 
 	/// <summary>Parses an activity FIT archive's file name (<c>&lt;id&gt;.zip</c>).</summary>
@@ -147,6 +161,11 @@ public sealed class ArchiveLayout
 	/// <param name="validFrom">The day the profile starts to apply.</param>
 	/// <returns>The path.</returns>
 	public string HrZoneProfilePath(DateOnly validFrom) => Path.Combine(HrZoneProfilesDirectory, $"{validFrom.ToString(DateFormat, CultureInfo.InvariantCulture)}.json");
+
+	/// <summary>Builds the path of an activity's workout-type override.</summary>
+	/// <param name="activityId">The Garmin activity id.</param>
+	/// <returns>The path.</returns>
+	public string ActivityWorkoutOverridePath(long activityId) => Path.Combine(ActivityWorkoutOverridesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}.json");
 
 	/// <summary>Builds the path of a FitIndex CSV.</summary>
 	/// <param name="neutralName">The stored name (<c>&lt;kind&gt;-&lt;12 hex&gt;.csv</c>).</param>
@@ -253,8 +272,8 @@ public sealed class ArchiveLayout
 			}
 		}
 
-		var (appSettings, hrZoneProfiles) = ListSettings(problems);
-		return new ArchiveListing(daily, profiles, activities, fitIndex, appSettings, hrZoneProfiles, ActivityZipFiles(), problems);
+		var (appSettings, hrZoneProfiles, overrides) = ListSettings(problems);
+		return new ArchiveListing(daily, profiles, activities, fitIndex, appSettings, hrZoneProfiles, overrides, ActivityZipFiles(), problems);
 	}
 
 	// Canonical digits only: "042" would be the same activity as "44" in the database but not the same file on disk.
@@ -279,14 +298,15 @@ public sealed class ArchiveLayout
 	private static string[] Files(string directory, string pattern) =>
 		Directory.Exists(directory) ? [.. Directory.GetFiles(directory, pattern).Order(StringComparer.Ordinal)] : [];
 
-	// settings/ holds exactly app_settings.json and hr_zone_profiles/<date>.json; anything else is a problem, never ignored.
-	private (string? AppSettings, List<HrZoneProfileFile> Profiles) ListSettings(List<string> problems)
+	// settings/ holds exactly app_settings.json, hr_zone_profiles/<date>.json and activity_workout_overrides/<id>.json; anything else is a problem, never ignored.
+	private (string? AppSettings, List<HrZoneProfileFile> Profiles, List<ActivityWorkoutOverrideFile> Overrides) ListSettings(List<string> problems)
 	{
 		string? appSettings = null;
 		var profiles = new List<HrZoneProfileFile>();
+		var overrides = new List<ActivityWorkoutOverrideFile>();
 		if (!Directory.Exists(SettingsDirectory))
 		{
-			return (appSettings, profiles);
+			return (appSettings, profiles, overrides);
 		}
 
 		foreach (var entry in Directory.GetFileSystemEntries(SettingsDirectory).Order(StringComparer.Ordinal))
@@ -310,6 +330,20 @@ public sealed class ArchiveLayout
 					}
 				}
 			}
+			else if (Directory.Exists(entry) && string.Equals(name, ActivityWorkoutOverridesDirectoryName, StringComparison.Ordinal))
+			{
+				foreach (var file in Directory.GetFileSystemEntries(entry).Order(StringComparer.Ordinal))
+				{
+					if (File.Exists(file) && TryParseActivityOverrideName(Path.GetFileName(file), out var activityId))
+					{
+						overrides.Add(new ActivityWorkoutOverrideFile(activityId, file));
+					}
+					else
+					{
+						problems.Add(Display(file));
+					}
+				}
+			}
 			else
 			{
 				problems.Add(Display(entry));
@@ -317,6 +351,7 @@ public sealed class ArchiveLayout
 		}
 
 		profiles.Sort((a, b) => a.ValidFrom.CompareTo(b.ValidFrom));
-		return (appSettings, profiles);
+		overrides.Sort((a, b) => a.ActivityId.CompareTo(b.ActivityId));
+		return (appSettings, profiles, overrides);
 	}
 }

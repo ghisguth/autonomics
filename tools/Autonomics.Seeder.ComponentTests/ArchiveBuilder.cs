@@ -56,6 +56,14 @@ public sealed class ArchiveBuilder : IDisposable
 		return this;
 	}
 
+	/// <summary>Adds one manual workout-type override (the row the API writes for activity 42).</summary>
+	/// <returns>The builder.</returns>
+	public ArchiveBuilder WithActivityWorkoutOverrides()
+	{
+		Write("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": "threshold"}""");
+		return this;
+	}
+
 	public void Write(string relativePath, string content) => WriteBytes(relativePath, new UTF8Encoding(false).GetBytes(content));
 
 	public void WriteBytes(string relativePath, byte[] content)

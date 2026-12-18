@@ -91,5 +91,5 @@ internal sealed partial class AppSettingsTable : ISeedTable
 	}
 
 	[GeneratedRegex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$")]
-	private static partial Regex InstantWithOffset();
+	internal static partial Regex InstantWithOffset();
 }

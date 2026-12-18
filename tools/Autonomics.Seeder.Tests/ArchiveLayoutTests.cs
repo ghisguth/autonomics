@@ -25,6 +25,24 @@ public sealed class ArchiveLayoutTests : IDisposable
 	}
 
 	[Theory]
+	[InlineData("42.json", true, 42L)]
+	[InlineData("10010928391.json", true, 10010928391L)]
+	[InlineData("_meta.json", false, 0L)]
+	[InlineData("-4.json", false, 0L)]
+	[InlineData("abc.json", false, 0L)]
+	[InlineData("042.json", false, 0L)]
+	[InlineData("42.zip", false, 0L)]
+	public void OverrideNamesShouldParseTheCanonicalIdOnly(string name, bool valid, long expectedId)
+	{
+		// Act
+		var parsed = ArchiveLayout.TryParseActivityOverrideName(name, out var id);
+
+		// Assert
+		parsed.ShouldBe(valid);
+		id.ShouldBe(expectedId);
+	}
+
+	[Theory]
 	[InlineData("42_meta.json", true, 42L)]
 	[InlineData("10010928391_meta.json", true, 10010928391L)]
 	[InlineData("_meta.json", false, 0L)]
@@ -59,6 +77,9 @@ public sealed class ArchiveLayoutTests : IDisposable
 		layout.ProfilePath("devices").ShouldBe(Path.Combine(_root, "garmin", "metrics", "devices.json"));
 		layout.AppSettingsPath.ShouldBe(Path.Combine(_root, "settings", "app_settings.json"));
 		layout.HrZoneProfilePath(new DateOnly(2026, 1, 5)).ShouldBe(Path.Combine(_root, "settings", "hr_zone_profiles", "2026-01-05.json"));
+		ArchiveLayout.TryParseActivityOverrideName(Path.GetFileName(layout.ActivityWorkoutOverridePath(42)), out var overrideId).ShouldBeTrue();
+		overrideId.ShouldBe(42);
+		layout.ActivityWorkoutOverridePath(42).ShouldBe(Path.Combine(_root, "settings", "activity_workout_overrides", "42.json"));
 		layout.FitIndexPath("scale-0123456789ab.csv").ShouldBe(Path.Combine(_root, "fitindex", "scale-0123456789ab.csv"));
 	}
 
@@ -138,6 +159,12 @@ public sealed class ArchiveLayoutTests : IDisposable
 		Write("settings/hr_zone_profiles/latest.json", "{}");
 		Write("settings/hr_zone_profiles/2026-02-30.json", "{}");
 		Write("settings/hr_zone_profiles/nested/2026-03-01.json", "{}");
+		Write("settings/activity_workout_overrides/42.json", "{}");
+		Write("settings/activity_workout_overrides/100.json", "{}");
+		Write("settings/activity_workout_overrides/latest.json", "{}");
+		Write("settings/activity_workout_overrides/042.json", "{}");
+		Write("settings/activity_workout_overrides/-5.json", "{}");
+		Write("settings/activity_workout_overrides/nested/42.json", "{}");
 		Write("settings/other.json", "{}");
 		Write("settings/stray/2026-01-01.json", "{}");
 
@@ -148,11 +175,21 @@ public sealed class ArchiveLayoutTests : IDisposable
 		listing.AppSettings.ShouldBe(Path.Combine(_root, "settings", "app_settings.json"));
 		listing.HrZoneProfiles.Select(p => p.ValidFrom).ShouldBe([new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 1)]);
 		listing.HrZoneProfiles.Select(p => p.Path).ShouldBe([Path.Combine(_root, "settings", "hr_zone_profiles", "2026-01-01.json"), Path.Combine(_root, "settings", "hr_zone_profiles", "2026-06-01.json")]);
+		listing.ActivityWorkoutOverrides.Select(o => o.ActivityId).ShouldBe([42L, 100L]);
+		listing.ActivityWorkoutOverrides.Select(o => o.Path).ShouldBe(
+			[
+				Path.Combine(_root, "settings", "activity_workout_overrides", "42.json"),
+				Path.Combine(_root, "settings", "activity_workout_overrides", "100.json"),
+			]);
 		listing.Problems.ShouldBe(
 			[
 				"settings/hr_zone_profiles/latest.json",
 				"settings/hr_zone_profiles/2026-02-30.json",
 				"settings/hr_zone_profiles/nested",
+				"settings/activity_workout_overrides/latest.json",
+				"settings/activity_workout_overrides/042.json",
+				"settings/activity_workout_overrides/-5.json",
+				"settings/activity_workout_overrides/nested",
 				"settings/other.json",
 				"settings/stray",
 			],
@@ -171,6 +208,7 @@ public sealed class ArchiveLayoutTests : IDisposable
 		// Assert
 		listing.AppSettings.ShouldBeNull();
 		listing.HrZoneProfiles.ShouldBeEmpty();
+		listing.ActivityWorkoutOverrides.ShouldBeEmpty();
 		listing.Problems.ShouldBeEmpty();
 	}
 
