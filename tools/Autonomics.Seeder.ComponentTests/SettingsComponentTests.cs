@@ -277,7 +277,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		var settings = (await QueryAsync(connection, Unchanged))[0];
 		settings[0].ShouldBe(1L);
 		settings[1].ShouldBe(0L);
-		settings[2].ShouldBe("{}{}{}");
+		settings[2].ShouldBe("{}{}{}{}");
 	}
 
 	private static async Task AssertNothingElseWrittenAsync(string connection)
@@ -285,7 +285,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		(await QueryAsync(connection, "select (select count(*) from garmin_daily_raw) + (select count(*) from garmin_activity_raw) + (select count(*) from garmin_profile_raw) + (select count(*) from fitindex_uploads)"))[0][0].ShouldBe(0L);
 		var settings = (await QueryAsync(connection, Unchanged))[0];
 		settings[1].ShouldBe(0L);
-		settings[2].ShouldBe("{}{}{}");
+		settings[2].ShouldBe("{}{}{}{}");
 	}
 
 	private static async Task AssertNothingWrittenAsync(string connection)
