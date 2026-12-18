@@ -17,10 +17,15 @@ Tier: <T0 | T1 | T2>
 - [ ] Falsifier experiment (its scratch worktree only): <what to undo or mutate, which test must go red>
 - [ ] SPA brief: `make visual` green; the routes and modals that render the component
       (`grep -n` over all three `ClientApp/visual/*.spec.ts`) and why their shots change; every shot of them may change
+- [ ] SPA forms/editors or `form.ts`: a test for every added validation branch (empty, non-finite, integer,
+      submit guard, error display, border/help copy, empty-state hint) and every server `400` field-path mapping branch
+- [ ] Snapshotted GET response DTO: `ApiGoldenSnapshotTests` filter green
+      (`ExportComponentTests.cs` for Markdown export)
 - [ ] `make check` then `make check-task` green
 
 ## Scope
-Touch: `<path from the repo root>`, … (1–4 files or one new project).
+Touch: `<path from the repo root>`, … (1–4 core files or one new project, plus toolchain-forced files: new types,
+extracted `.ts` helpers, mock/fixture/count-pin files, `private` → `internal` reuse targets, golden baselines).
 Do not touch: <files/areas>.  Reuse: <existing helpers>.
 Searched: `git grep -n <helper> -- <folder>` (each file it finds is named above: reused, or why not).
 Existing tests on this path: <list>.
@@ -35,4 +40,4 @@ Wire contract, DB schema, tool stdout/exit codes, API routes: unchanged | change
 <none | each open question with 2 options and a recommendation>
 
 ## Commit plan
-<area>: <subject>
+<area>: <subject> — include a golden re-accept step when a snapshotted GET response DTO or Markdown export changes

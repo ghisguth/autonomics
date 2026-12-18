@@ -888,3 +888,38 @@ happened in the OMP sessions, and the owner set the scope in this one.
     and end-batch, and a second save landing on top of the first. All of it fails at BASE.
 
     Now impossible: a batch review left untracked after the review, or closed from text that is not in git.
+
+77. **Brief rules cover toolchain-forced files, compilable red recipes, SPA validation pins, and API goldens**
+    (2026-12-18, M3.44). B013 hit five Scope-miss and red-recipe failures (`M4.2` `FitRawSet.cs`, `M4.42`
+    `dayTags.ts`, `M4.44` `App.test.tsx`, `M4.47` `StatusBar.test.tsx`, `M6.26` `_requestDelay`). B014 repeated the
+    Scope misses (`M4.46`, `M4.59`, `M4.66`, `M4.67` `RunClassifier.cs`), left SPA client-side validation and
+    `400`-mapping branches unpinned (`M4.56` `form.ts`, `M4.62`, `M4.67`), and reached `make check-task` RED on
+    `ApiGoldenSnapshotTests` (`M4.67` at `4f7c072d`).
+
+    Why prose, not a `tools/check.py` check (#12, `arg-process` §2): `SA1402` splits, `react-refresh` helper
+    extraction, required-field mock ripples, and SPA validation branches cannot be statically predicted from
+    unimplemented code when writing a brief. A narrow DTO-vs-golden check can be evaluated separately later.
+
+    What changed: `.claude/skills/arg-brief/SKILL.md` and `docs/features/templates/brief.md` now require:
+    - `SA1402` (`Directory.Build.props:18`): new C# types get their own `<TypeName>.cs` `(new)` file in `Touch:`.
+    - `react-refresh/only-export-components` (`eslint.config.js:12`): non-component helpers go in a sibling `.ts`
+      `(new)` module in `Touch:`, never exported from a `.tsx` file.
+    - Caller/test greps over both `'*Tests*'` and `src/Autonomics/ClientApp/src/` so path-keyed fetch mock maps,
+      required-field fixtures, count pins, and `private` → `internal` reuse targets land in `Touch:`.
+    - Red-first C# recipes that compile under `TreatWarningsAsErrors=true` and `AnalysisMode=All` (no never-read
+      fields triggering `IDE0052`, `.editorconfig:469-470`).
+    - Named tests for every added SPA client-side validation branch and server `400` field-path mapping branch
+      (`splitProblem`) in briefs touching forms/editors or `form.ts`.
+    - `Touch:` golden baseline paths, `ApiGoldenSnapshotTests` (or `ExportComponentTests.cs`) filter runs, and a
+      golden re-accept step in `## Commit plan` when changing a snapshotted GET response DTO or Markdown export.
+
+    Rule retired or tightened (`DECISIONS 12`, `arg-process` §6): tightened `Touch:` `"1–4 files"` wording so
+    toolchain-forced files are listed explicitly; retired the C#-only `## How` step 3 grep (`'*Tests*'`) in favor
+    of searching both `'*Tests*'` and `src/Autonomics/ClientApp/src/`; tightened unverified red-recipe prose to
+    compile cleanly under `AnalysisMode=All`. `DECISIONS 70–76` are unchanged.
+
+    Red proof: failing-example `grep -n -E` returned exit 1 at Base and exit 0 after; each rule group fails its
+    matching `grep -n -E` when removed in the falsifier's scratch worktree.
+
+    Now impossible: a brief compliant with `arg-brief` and its template that omits a toolchain-forced file, prescribes
+    an uncompilable `IDE0052` red recipe, or leaves SPA validation branches and golden re-accepts unpinned.
