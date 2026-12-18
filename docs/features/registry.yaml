@@ -7705,6 +7705,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T21:48-08:00
   brief: docs/features/briefs/M4.58.md
+  rejections: {tests: 1}
 - id: M4.59
   milestone: M4
   title: 'Strength sessions per week against a planned number, and weekly template adherence: one quality run (threshold
