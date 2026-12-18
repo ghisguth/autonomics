@@ -230,6 +230,27 @@ public sealed class MarkdownReportTests
 	}
 
 	[Fact]
+	public void RenderShouldNameARoutedLongZ2GroupInItsHeading()
+	{
+		// Arrange
+		var group = new RunWorkoutGroupDto
+		{
+			WorkoutType = WorkoutType.LongZ2,
+			Route = "River bend",
+			Basis = RunComparisonBasis.SteadyState,
+			Verdict = RunComparisonVerdict.InsufficientData,
+			Sessions = [new RunComparisonSessionDto { ActivityId = 1, Date = From, HrSource = "strap", HrSourceFlagged = false }],
+		};
+		var runs = new RunComparisonsResponse { From = From, To = To, TotalRuns = 1, Groups = [group] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Runs = runs }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("### longZ2 — River bend (1 sessions)");
+	}
+
+	[Fact]
 	public void RenderShouldShowAPlannedZ2FlagColumnOnlyWhenAPlannedZ2RunWasFlagged()
 	{
 		// Arrange

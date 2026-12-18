@@ -48,6 +48,13 @@ internal static class SettingsValidator
 			ValidateRule(rules[i], $"runClassification.rules[{i}]", seen, errors);
 		}
 
+		var routes = settings.RunClassification.Routes;
+		var routeNames = new HashSet<string>(StringComparer.Ordinal);
+		for (var i = 0; i < routes.Count; i++)
+		{
+			ValidateRoute(routes[i], $"runClassification.routes[{i}]", routeNames, errors);
+		}
+
 		if (settings.RunClassification.CadenceLockHrBpm is < MinCadenceLockHrBpm or > MaxCadenceLockHrBpm)
 		{
 			errors.Add("runClassification.cadenceLockHrBpm", $"Must be between {MinCadenceLockHrBpm} and {MaxCadenceLockHrBpm}.");
@@ -266,6 +273,31 @@ internal static class SettingsValidator
 		}
 
 		if (rule.NamePattern is not null && !Compiles(rule.NamePattern))
+		{
+			errors.Add($"{path}.namePattern", "Is not a valid regular expression.");
+		}
+	}
+
+	private static void ValidateRoute(RunRouteRule? route, string path, HashSet<string> seen, Errors errors)
+	{
+		if (route is null)
+		{
+			errors.Add(path, "Must not be null.");
+			return;
+		}
+
+		if (string.IsNullOrWhiteSpace(route.Name))
+		{
+			errors.Add($"{path}.name", "Must not be empty.");
+		}
+		else if (!seen.Add(route.Name))
+		{
+			errors.Add($"{path}.name", $"'{route.Name}' is used by more than one rule.");
+		}
+
+		CheckRange(route.MinElevationGainM, route.MaxElevationGainM, $"{path}.minElevationGainM", errors);
+
+		if (route.NamePattern is not null && !Compiles(route.NamePattern))
 		{
 			errors.Add($"{path}.namePattern", "Is not a valid regular expression.");
 		}

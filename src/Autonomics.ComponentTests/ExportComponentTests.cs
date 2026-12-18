@@ -93,6 +93,29 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task ExportShouldNameTheRouteAndHideTheActivityNameOfARoutedLongRunAsync()
+	{
+		// Arrange: a route rule for the river loop and one long run whose raw name carries a place.
+		await using var factory = await CreateFactoryAsync();
+		using var client = CreateClient(factory);
+		var settings = (await GetJsonAsync(client, "/autonomics/api/settings"))!;
+		((JsonObject)settings["runClassification"]!)["routes"] = new JsonArray(new JsonObject { ["name"] = "River bend", ["namePattern"] = @"(?i)\briver\b" });
+		using var body = new StringContent(settings.ToJsonString(), Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri("/autonomics/api/settings", UriKind.Relative), body, TestContext.Current.CancellationToken);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var run = LongZ2Run(Monday, 17500m, 4.7m, 120);
+		run.Name = "River bend morning";
+		await RollupSeed.AddActivitiesAsync(factory, run);
+
+		// Act
+		var text = await GetTextAsync(client, "?from=2026-12-07&to=2026-12-13");
+
+		// Assert
+		text.ShouldContain("### longZ2 — River bend (1 sessions)");
+		text.ShouldNotContain("River bend morning");
+	}
+
+	[Fact]
 	public async Task GetMarkdownShouldAnswerAnAttachmentOfUtf8WithoutBomAndLineFeedsOnlyAsync()
 	{
 		// Arrange

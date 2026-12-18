@@ -193,6 +193,61 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task PutSettingsShouldKeepRouteRulesWhenASaveDoesNotTouchThemAsync()
+	{
+		// Arrange: save two route rules, then save again with the routes as loaded and only a changed throttle field.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		((JsonObject)body["runClassification"]!)["routes"] = RouteRules();
+		using var first = await SendPutAsync(client, SettingsPath, body);
+		first.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		var loaded = await ReadAsync(get);
+		loaded["throttle"]!["minimumSignals"] = 2;
+		using var put = await SendPutAsync(client, SettingsPath, loaded);
+		using var after = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(after);
+		json["throttle"]!["minimumSignals"]!.GetValue<int>().ShouldBe(2);
+		var routes = json["runClassification"]!["routes"]!.AsArray();
+		routes.Count.ShouldBe(2);
+		routes[0]!["name"]!.GetValue<string>().ShouldBe("River bend");
+		routes[0]!["namePattern"]!.GetValue<string>().ShouldBe(@"(?i)\briver\b");
+		routes[0]!["minElevationGainM"]!.GetValue<double>().ShouldBe(0);
+		routes[0]!["maxElevationGainM"]!.GetValue<double>().ShouldBe(50);
+		routes[1]!["name"]!.GetValue<string>().ShouldBe("Hills");
+		routes[1]!["namePattern"].ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData("""{"name":"River","namePattern":"["}""", "runClassification.routes[0].namePattern")]
+	[InlineData("""{"name":"  ","namePattern":null}""", "runClassification.routes[0].name")]
+	[InlineData("""{"name":"River","minElevationGainM":200,"maxElevationGainM":50}""", "runClassification.routes[0].minElevationGainM")]
+	public async Task PutSettingsShouldRejectBrokenRouteRulesAsync(string route, string field)
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		((JsonObject)body["runClassification"]!)["routes"] = new JsonArray(JsonNode.Parse(route));
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		var errors = (await ReadAsync(put))["errors"]!.AsObject();
+		errors.ContainsKey(field).ShouldBeTrue();
+	}
+
+	[Fact]
 	public async Task PreChangeThrottleJsonShouldReadShortSleepDefaultsAndServeThrottleAsync()
 	{
 		// Arrange: store the exact 11-key pre-change throttle JSON without shortSleepHours or shortSleepNights.
@@ -995,6 +1050,12 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	}
 
 	private static IEnumerable<(string Key, double Value)> NumericThrottle(JsonObject throttle) => throttle.Where(p => p.Key != "baselineExcludedTags").Select(p => (p.Key, p.Value!.GetValue<double>()));
+
+	private static JsonArray RouteRules() =>
+	[
+		new JsonObject { ["name"] = "River bend", ["namePattern"] = @"(?i)\briver\b", ["minElevationGainM"] = 0, ["maxElevationGainM"] = 50 },
+		new JsonObject { ["name"] = "Hills" },
+	];
 
 	private static JsonObject ValidSettings() => new()
 	{

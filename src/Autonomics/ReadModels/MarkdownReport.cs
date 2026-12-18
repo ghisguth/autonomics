@@ -298,7 +298,9 @@ public static class MarkdownReport
 
 		foreach (var group in runs.Groups)
 		{
-			Line(output, $"### {Name(group.WorkoutType)} ({group.Sessions.Count.ToString(Invariant)} sessions)");
+			// A routed long Z2 group names its route (the display name only); Flat keeps the heading on one line.
+			var route = group.Route is { } name ? $" — {Flat(name)}" : string.Empty;
+			Line(output, $"### {Name(group.WorkoutType)}{route} ({group.Sessions.Count.ToString(Invariant)} sessions)");
 			Line(output);
 
 			// The excluded-minutes column appears only when a session actually lost seconds to cadence lock, and the Z2 flag only when a planned long Z2 run broke its ceiling.

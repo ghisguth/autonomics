@@ -123,6 +123,47 @@ public sealed class RunComparisonsComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetComparisonsShouldSplitLongZ2PerRouteAndNeverExposeTheActivityNameAsync()
+	{
+		// Arrange: two route rules, three runs on a river loop (one over its band), two on a hill loop and one no rule matches.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+		get.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var settings = JsonNode.Parse(await get.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		((JsonObject)settings["runClassification"]!)["routes"] = new JsonArray(
+			new JsonObject { ["name"] = "River bend", ["namePattern"] = @"(?i)\briver\b", ["minElevationGainM"] = 0, ["maxElevationGainM"] = 50 },
+			new JsonObject { ["name"] = "Hills", ["namePattern"] = @"(?i)\bhill\b", ["minElevationGainM"] = 100 });
+		using var body = new StringContent(settings.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+		using var put = await client.PutAsync(new Uri(SettingsPath, UriKind.Relative), body, TestContext.Current.CancellationToken);
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		await RollupSeed.AddActivitiesAsync(
+			factory,
+			RoutedRun(Monday, "River bend morning", 30m),
+			RoutedRun(Monday.AddDays(2), "river bend tuesday", 30m),
+			RoutedRun(Monday.AddDays(4), "River bend thursday", 51m),
+			RoutedRun(Monday.AddDays(6), "Hill climb saturday", 250m),
+			RoutedRun(Monday.AddDays(8), "hill loop sunday", 250m),
+			RoutedRun(Monday.AddDays(9), "Plain jog monday", null));
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-16", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+		text.ShouldNotContain("bend morning");
+		text.ShouldNotContain("Hill climb saturday");
+		var groups = JsonNode.Parse(text)!["groups"]!.AsArray();
+		groups.Select(g => g!["workoutType"]!.GetValue<string>()).ShouldBe(["longZ2", "longZ2", "longZ2"]);
+		groups.Select(g => g!["route"]?.GetValue<string>()).ShouldBe([null, "River bend", "Hills"]);
+		groups[0]!["sessions"]!.AsArray().Count.ShouldBe(2);
+		groups[1]!["sessions"]!.AsArray().Count.ShouldBe(2);
+		groups[2]!["sessions"]!.AsArray().Count.ShouldBe(2);
+	}
+
+	[Fact]
 	public async Task GetComparisonsShouldAnswerNoGroupsForARangeWithoutRunsAsync()
 	{
 		// Arrange
@@ -176,6 +217,16 @@ public sealed class RunComparisonsComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	private static Autonomics.Storage.Entities.ActivityEntity RoutedRun(DateOnly date, string name, decimal? elevationGainM)
+	{
+		var run = RollupSeed.Activity(date, "running", "longZ2");
+		run.Name = name;
+		run.ElevationGainM = elevationGainM;
+		run.AvgSpeedMps = 3.5m;
+		run.WorkoutRule = "Long run";
+		return run;
 	}
 
 	private static HttpClient CreateClient(AutonomicsWebApplicationFactory factory) =>

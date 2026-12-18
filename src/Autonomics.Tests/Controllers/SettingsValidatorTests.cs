@@ -50,6 +50,54 @@ public sealed class SettingsValidatorTests
 		errors.ShouldBeEmpty();
 	}
 
+	[Fact]
+	public void ValidateShouldRejectRouteRulesWithAnEmptyDuplicateNameABrokenPatternOrAReversedBand()
+	{
+		// Arrange
+		var settings = new SettingsDto
+		{
+			RunClassification = new RunClassificationSettings
+			{
+				Routes =
+				[
+					new() { Name = string.Empty, NamePattern = "[" },
+					new() { Name = "River", NamePattern = @"(?i)\briver\b", MinElevationGainM = 200, MaxElevationGainM = 50 },
+					new() { Name = "River", NamePattern = @"(?i)\bhill\b" },
+				],
+			},
+		};
+
+		// Act
+		var errors = SettingsValidator.Validate(settings);
+
+		// Assert
+		errors.Keys.ShouldBe(["runClassification.routes[0].name", "runClassification.routes[0].namePattern", "runClassification.routes[1].minElevationGainM", "runClassification.routes[2].name"]);
+		errors["runClassification.routes[2].name"].ShouldBe(["'River' is used by more than one rule."]);
+	}
+
+	[Fact]
+	public void ValidateShouldAcceptRouteRulesWithUniqueNamesValidPatternsAndOrderedBands()
+	{
+		// Arrange
+		var settings = new SettingsDto
+		{
+			RunClassification = new RunClassificationSettings
+			{
+				Routes =
+				[
+					new() { Name = "River", NamePattern = @"(?i)\briver\b", MinElevationGainM = 0, MaxElevationGainM = 50 },
+					new() { Name = "Hills" },
+				],
+			},
+		};
+
+		// Act
+		var errors = SettingsValidator.Validate(settings);
+
+		// Assert
+		errors.ShouldBeEmpty();
+	}
+
 	[Theory]
 	[InlineData(99, "runClassification.cadenceLockHrBpm", "Must be between 100 and 250.")]
 	[InlineData(251, "runClassification.cadenceLockHrBpm", "Must be between 100 and 250.")]
