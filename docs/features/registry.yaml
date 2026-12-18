@@ -7733,7 +7733,7 @@ tasks:
     of a 10-lag scan; H10 and H2b rerun with sleep duration'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). HypothesisStatistics.cs:217-243
     return a Quenouille effective n that exceeds n when the two lag-1 autocorrelations have opposite signs (documented
@@ -7745,6 +7745,8 @@ tasks:
     row also carries M4.61 (H4 single predictor; H10 and H2b with sleep duration). The brief gives each item its own Done-when
     lines.'
   batch: B014
+  startedAt: 2026-12-17T21:48-08:00
+  brief: docs/features/briefs/M4.60.md
 - id: M4.61
   milestone: M4
   title: 'Hypotheses: H4 as one pre-specified predictor instead of a 10-lag scan; H10 and H2b rerun with sleep duration'
