@@ -49,6 +49,14 @@ when a brief ports behaviour; cite `script.py:line`.
 | Credentials and personal data in the repo (`update.sh`, `data/`) | `update.sh` | Secret for the e-mail, password never stored, data gitignored |
 | Derived CSVs next to raw files (450 MB of the 1 GB archive) | `convert_garmin.py` | decode FIT in memory, store no time series |
 
+## 3a. Deliberate departures from `analyze_hypotheses.py` (M4.60)
+Not defects the port missed — parity the port gave up on purpose (external review 2026-12-16; ANALYTICS.md §12
+item 7): the p values are two-sided Student's t with `n − 2` df instead of the normal approximation through
+`erfc`; the Quenouille effective n is capped at n; H4 is one pre-specified predictor (the trailing 3-week mean
+of the high aerobic load at lag 1) instead of a 1-10 lag minimum-p scan; and H2b/H10 test sleep duration
+(`sleep_s` / 3600) instead of Garmin's HRV-derived sleep score. The goldens move with these; the tests record
+the new values.
+
 ## 4. The archive
 `$POC_DIR/data/garmin/`: `metrics/<endpoint>/<YYYY-MM-DD>.json` (20 endpoints × 3,438 days, 2017-06-21 →
 2026-11-18, ~453 MB), `metrics/{user_profile,devices,personal_records,gear}.json`,

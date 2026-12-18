@@ -141,7 +141,7 @@ shows the failure instead.
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
 | GET | `/api/day-tags?from=&to=` | exists: the days of the range that have a tag, tags in enum order (`DayTagsDto[]`) |
 | PUT | `/api/day-tags/{date}` | exists: replaces that day's tag set in full (`DayTagsRequest` in, `DayTagsDto` out); `[]` clears the day |
-| GET | `/api/hypotheses` | exists: the 14 POC tests with their verdicts and the H4 lag scan (`HypothesesResponse`) |
+| GET | `/api/hypotheses` | exists: the 14 POC tests with their verdicts (`HypothesesResponse`) |
 
 ### Throttle contract (exists)
 - `GET /api/throttle?date=` takes an optional ISO `date`; absent, it is the current day: today in the configured
@@ -453,10 +453,10 @@ shows the failure instead.
   history of `daily_wellness` and `body_measurements` on every call; nothing is stored. `503` without a database;
   with no parameters there is no `400`.
 - The answer is `HypothesesResponse`: `weeks`, `firstWeek` and `lastWeek` of the dense Monday-Sunday span,
-  `familySize` (the tests that entered the Benjamini-Hochberg family), the 14 `tests` in definition order and the
-  `aerobicHighLagScan` (lags 1 to 10, `isBest` on the smallest raw p). Each test carries every field of its fit;
-  the statistics are rounded away from zero (r 3 decimals, coefficient and standard error 5, t 3, R² 4) and
-  `pRaw`/`pAdjusted` are unrounded. A test without a fit has every statistic `null`, its `failure`
+  `familySize` (the tests that entered the Benjamini-Hochberg family) and the 14 `tests` in definition order.
+  Each test carries every field of its fit; the statistics are rounded away from zero (r 3 decimals, coefficient
+  and standard error 5, t 3, R² 4) and `pRaw`/`pAdjusted` are unrounded two-sided Student's t p values (df n − 2,
+  M4.60). A test without a fit has every statistic `null`, its `failure`
   (`none`, `insufficientData`, `constantPredictor`) and the `insufficientData` verdict; the golden dataset spans
   11 weeks, below the minimum of 15 kept pairs, so its snapshot pins the shape, not fitted numbers.
 
