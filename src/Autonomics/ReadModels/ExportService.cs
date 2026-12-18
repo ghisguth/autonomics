@@ -34,7 +34,7 @@ public sealed class ExportService
 	/// <param name="time">The clock.</param>
 	/// <param name="calendar">The calendar that says which day is today.</param>
 	/// <param name="raw">The Garmin raw store that holds the newest daily day.</param>
-	/// <param name="settings">The settings store that holds the planned-Z2 ceilings.</param>
+	/// <param name="settings">The settings store that holds the planned-Z2 ceilings and the weekly template.</param>
 	public ExportService(IRollupStore rollups, IWellnessStore wellness, IRunComparisonStore runs, IStrengthStore strength, IActivityStore activityStore, ThrottleService throttle, TimeProvider time, LocalCalendar calendar, IGarminRawStore raw, ISettingsStore settings)
 	{
 		_rollups = rollups;
@@ -67,7 +67,8 @@ public sealed class ExportService
 		var runs = await _runs.GetRunsAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var sessions = await _strength.GetSessionsAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var everyActivity = await _activities.GetActivitiesAsync(from, to, cancellationToken).ConfigureAwait(false);
-		var classification = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification;
+		var settings = await _settings.GetAsync(cancellationToken).ConfigureAwait(false);
+		var classification = settings.RunClassification;
 		return new ExportData(
 			from,
 			to,
@@ -75,11 +76,11 @@ public sealed class ExportService
 			throttleToday,
 			throttleDays,
 			SummaryCalculator.Calculate(from, to, wellness, activities),
-			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs, classification),
+			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs, classification, settings.Targets, today),
 			days,
 			body,
 			RunComparisons.Calculate(from, to, runs, classification),
-			StrengthProgression.Calculate(from, to, sessions),
+			StrengthProgression.Calculate(from, to, sessions, settings.Targets),
 			ActivityList.Calculate(from, to, everyActivity));
 	}
 }

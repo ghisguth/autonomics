@@ -34,6 +34,18 @@
         "swimDistanceM": 0,
         "totalLoad": 484.7
       },
+      "adherence": {
+        "qualityRuns": 0,
+        "plannedQualityRuns": 1,
+        "longRuns": 0,
+        "compliantLongRuns": 0,
+        "plannedLongRuns": 1,
+        "strengthSessions": 1,
+        "plannedStrengthMin": 2,
+        "plannedStrengthSessions": 3,
+        "slotsMet": 0,
+        "slotsTotal": 3
+      },
       "body": {
         "weightKg": null,
         "bmi": null,
@@ -95,6 +107,18 @@
         "swimDistanceM": 0,
         "totalLoad": 296.0
       },
+      "adherence": {
+        "qualityRuns": 0,
+        "plannedQualityRuns": 1,
+        "longRuns": 0,
+        "compliantLongRuns": 0,
+        "plannedLongRuns": 1,
+        "strengthSessions": 1,
+        "plannedStrengthMin": 2,
+        "plannedStrengthSessions": 3,
+        "slotsMet": 0,
+        "slotsTotal": 3
+      },
       "body": {
         "weightKg": null,
         "bmi": null,
@@ -155,6 +179,18 @@
         "swimSessions": 0,
         "swimDistanceM": 0,
         "totalLoad": 355.1
+      },
+      "adherence": {
+        "qualityRuns": 0,
+        "plannedQualityRuns": 1,
+        "longRuns": 0,
+        "compliantLongRuns": 0,
+        "plannedLongRuns": 1,
+        "strengthSessions": 3,
+        "plannedStrengthMin": 2,
+        "plannedStrengthSessions": 3,
+        "slotsMet": 1,
+        "slotsTotal": 3
       },
       "body": {
         "weightKg": 81.9,

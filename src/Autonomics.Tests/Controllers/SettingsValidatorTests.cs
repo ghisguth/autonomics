@@ -50,6 +50,45 @@ public sealed class SettingsValidatorTests
 		errors.ShouldBeEmpty();
 	}
 
+	[Theory]
+	[InlineData(-1, "targets.plannedQualityRunsPerWeek")]
+	[InlineData(8, "targets.plannedQualityRunsPerWeek")]
+	[InlineData(-1, "targets.plannedLongRunsPerWeek")]
+	[InlineData(8, "targets.plannedLongRunsPerWeek")]
+	[InlineData(-1, "targets.plannedStrengthSessionsMin")]
+	[InlineData(8, "targets.plannedStrengthSessionsMin")]
+	[InlineData(-1, "targets.plannedStrengthSessionsPerWeek")]
+	[InlineData(8, "targets.plannedStrengthSessionsPerWeek")]
+	public void ValidateShouldRejectAWeeklyTemplateCountOutsideZeroToSeven(int value, string field)
+	{
+		// Arrange: one field out of range, the rest at the defaults and in order.
+		var targets = field switch
+		{
+			"targets.plannedQualityRunsPerWeek" => new TargetSettings { PlannedQualityRunsPerWeek = value },
+			"targets.plannedLongRunsPerWeek" => new TargetSettings { PlannedLongRunsPerWeek = value },
+			"targets.plannedStrengthSessionsMin" => new TargetSettings { PlannedStrengthSessionsMin = value, PlannedStrengthSessionsPerWeek = 3 },
+			_ => new TargetSettings { PlannedStrengthSessionsPerWeek = value, PlannedStrengthSessionsMin = 0 },
+		};
+
+		// Act
+		var errors = SettingsValidator.Validate(new SettingsDto { Targets = targets });
+
+		// Assert
+		errors.Keys.ShouldBe([field]);
+		errors[field].ShouldBe(["Must be between 0 and 7."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectAPlannedStrengthCountBelowTheMinimum()
+	{
+		// Act
+		var errors = SettingsValidator.Validate(new SettingsDto { Targets = new TargetSettings { PlannedStrengthSessionsMin = 3, PlannedStrengthSessionsPerWeek = 2 } });
+
+		// Assert
+		errors.Keys.ShouldBe(["targets.plannedStrengthSessionsPerWeek"]);
+		errors["targets.plannedStrengthSessionsPerWeek"].ShouldBe(["Must be at least plannedStrengthSessionsMin (3)."]);
+	}
+
 	[Fact]
 	public void ValidateShouldRejectRouteRulesWithAnEmptyDuplicateNameABrokenPatternOrAReversedBand()
 	{

@@ -16,12 +16,15 @@ namespace Autonomics.Controllers;
 public sealed class StrengthController : ControllerBase
 {
 	private readonly IStrengthStore? _store;
+	private readonly ISettingsStore? _settings;
 
 	/// <summary>Initializes a new instance of the <see cref="StrengthController"/> class.</summary>
 	/// <param name="store">The strength store, or <see langword="null"/> when no database is configured.</param>
-	public StrengthController(IStrengthStore? store = null)
+	/// <param name="settings">The settings store that holds the weekly template, or <see langword="null"/> when no database is configured.</param>
+	public StrengthController(IStrengthStore? store = null, ISettingsStore? settings = null)
 	{
 		_store = store;
+		_settings = settings;
 	}
 
 	/// <summary>Groups the strength sessions of an inclusive range by routine, with session tables and an exercise max-weight matrix.</summary>
@@ -47,6 +50,7 @@ public sealed class StrengthController : ControllerBase
 		}
 
 		var sessions = await _store.GetSessionsAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		return Ok(StrengthProgression.Calculate(range.From, range.To, sessions));
+		var targets = _settings is null ? null : (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).Targets;
+		return Ok(StrengthProgression.Calculate(range.From, range.To, sessions, targets));
 	}
 }

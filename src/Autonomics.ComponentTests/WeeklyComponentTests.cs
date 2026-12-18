@@ -2,10 +2,14 @@ using System.Net;
 using System.Text.Json.Nodes;
 
 using Autonomics.Models;
+using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Shouldly;
 
@@ -18,6 +22,51 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 	private const string Path = "/autonomics/api/weekly";
 
 	private static readonly DateOnly Monday = new(2026, 12, 7);
+
+	[Fact]
+	public async Task GetWeeklyShouldScoreAdherenceAgainstTheStoredTemplateAndLeaveTheCurrentWeekInProgressAsync()
+	{
+		// Arrange: a stored template without a quality slot and a 3-strength minimum; today is Wednesday 2026-12-16.
+		var connection = await postgres.CreateDatabaseAsync();
+		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero));
+		await using var factory = new AutonomicsWebApplicationFactory(connection, time);
+		using var client = CreateClient(factory);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
+		{
+			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
+			if (row is null)
+			{
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedQualityRunsPerWeek":0,"plannedLongRunsPerWeek":1,"plannedStrengthSessionsMin":3,"plannedStrengthSessionsPerWeek":3}""" });
+			}
+			else
+			{
+				row.Targets = """{"plannedQualityRunsPerWeek":0,"plannedLongRunsPerWeek":1,"plannedStrengthSessionsMin":3,"plannedStrengthSessionsPerWeek":3}""";
+			}
+
+			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+		}
+
+		await RollupSeed.AddActivitiesAsync(
+			factory,
+			RollupSeed.Activity(Monday.AddDays(2), "running", "threshold"),
+			RollupSeed.Activity(Monday, "strength_training"),
+			RollupSeed.Activity(Monday.AddDays(3), "strength_training"));
+
+		// Act: the full past week and the week that contains today.
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-20", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var weeks = json["weeks"]!.AsArray();
+		weeks.Count.ShouldBe(2);
+		var adherence = weeks[0]!["adherence"];
+		adherence.ShouldNotBeNull();
+		(adherence!["qualityRuns"]!.GetValue<int>(), adherence["plannedQualityRuns"]!.GetValue<int>(), adherence["longRuns"]!.GetValue<int>()).ShouldBe((1, 0, 0));
+		(adherence["strengthSessions"]!.GetValue<int>(), adherence["plannedStrengthMin"]!.GetValue<int>(), adherence["slotsMet"]!.GetValue<int>(), adherence["slotsTotal"]!.GetValue<int>()).ShouldBe((2, 3, 0, 2));
+		weeks[1]!["adherence"].ShouldBeNull();
+	}
 
 	[Fact]
 	public async Task GetWeeklyShouldClipWeeksToTheRangeAndIncludeBothEndsAsync()

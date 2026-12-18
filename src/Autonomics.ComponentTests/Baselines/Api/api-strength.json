@@ -7,6 +7,9 @@
   "totalTonnageKg": 30897,
   "setsPerWeek": 11.3,
   "workMinutesPerWeek": 50.7,
+  "plannedSessionsPerWeek": 3,
+  "plannedSessions": 9,
+  "compliancePercent": 55.6,
   "routines": [
     {
       "routine": "Lower body",

@@ -150,7 +150,11 @@
   "targets": {
     "weightMinKg": null,
     "weightMaxKg": null,
-    "leanMassFloorKg": null
+    "leanMassFloorKg": null,
+    "plannedQualityRunsPerWeek": 1,
+    "plannedLongRunsPerWeek": 1,
+    "plannedStrengthSessionsMin": 2,
+    "plannedStrengthSessionsPerWeek": 3
   },
   "updatedAt": null
 }

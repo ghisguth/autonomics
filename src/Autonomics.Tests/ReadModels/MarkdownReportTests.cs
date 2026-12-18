@@ -609,6 +609,56 @@ public sealed class MarkdownReportTests
 		text.ShouldNotContain("### Runs (");
 	}
 
+	[Fact]
+	public void RenderShouldPrintPlannedVsDoneAndComplianceInTheStrengthSummaryLine()
+	{
+		// Arrange
+		var strength = new StrengthResponse
+		{
+			From = From,
+			To = To,
+			Sessions = 3,
+			SpanDays = 30,
+			SessionsPerWeek = 0.7m,
+			PlannedSessionsPerWeek = 3,
+			PlannedSessions = 12.9m,
+			CompliancePercent = 23.3m,
+			Routines = [new StrengthRoutineDto { Routine = "A", Sessions = [new StrengthSessionDto { ActivityId = 1, Date = From }], Exercises = [] }],
+		};
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Strength = strength }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("**Planned:** 3 of 12.9 sessions (3 per week), 23.3% done");
+	}
+
+	[Fact]
+	public void RenderShouldPrintDoneOverPlannedStrengthAndTheTemplateColumnAndKeepUnscoredWeeksInProgress()
+	{
+		// Arrange: one scored week meeting two of three slots and one week the range has not finished.
+		var scored = new WeeklyRollupDto
+		{
+			WeekStart = new DateOnly(2026, 11, 30),
+			From = new DateOnly(2026, 11, 30),
+			To = new DateOnly(2026, 12, 6),
+			Days = 7,
+			DaysWithData = 7,
+			Wellness = new WeeklyWellnessDto(),
+			Training = new WeeklyTrainingDto { RunSessions = 1, RunDistanceKm = 10m, RunTimeS = 3600m, StrengthSessions = 2, SwimSessions = 0, SwimDistanceM = 0m, TotalLoad = 100m },
+			Adherence = new WeeklyAdherenceDto { QualityRuns = 1, PlannedQualityRuns = 1, LongRuns = 0, CompliantLongRuns = 0, PlannedLongRuns = 1, StrengthSessions = 2, PlannedStrengthMin = 2, PlannedStrengthSessions = 3, SlotsMet = 2, SlotsTotal = 3 },
+			Body = new WeeklyBodyDto(),
+		};
+		var weekly = new WeeklyResponse { From = From, To = To, Weeks = [scored, DigestWeek(new DateOnly(2026, 12, 7))], Digest = [] };
+
+		// Act
+		var text = MarkdownReport.Render(Data() with { Weekly = weekly }, "<version>", Calendar);
+
+		// Assert
+		text.ShouldContain("2/3 | 2/3");
+		text.ShouldContain("in progress");
+	}
+
 	private static WeeklyRollupDto DigestWeek(DateOnly monday, decimal? hrv = null, decimal totalLoad = 0m, int days = 7) => new()
 	{
 		WeekStart = monday,

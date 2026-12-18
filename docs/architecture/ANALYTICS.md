@@ -257,6 +257,10 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
 - **Rates**: `setsPerWeek` and `workMinutesPerWeek` (`movingS` / 60 only) divide the sessions' sums by the requested
   range's days / 7, like `sessionsPerWeek`; a session without a value, or with a moving time of 0, adds nothing,
   and none gives `null`.
+- **Planned vs done** (M4.59, against `app_settings.targets`, read on the spot): `plannedSessionsPerWeek` is the
+  stored `plannedStrengthSessionsPerWeek` (default 3), `plannedSessions` the range's days / 7 times it (1 decimal) and
+  `compliancePercent` done over planned times 100 (1 decimal) — `0` for a range without a session, `null` only when
+  nothing is planned.
 - **Outliers**, per `(routine, exercise)` over the requested range only (storing a flag would make scoped reprocessing
   non-deterministic, and over years a real progression would sit far from the all-time median): with `n >= 3` weighted
   cells, a cell is an `outlier` when `|x - median| > max(3 * MAD, 0.35 * median)`, `MAD = median(|v - median|)`. The
@@ -309,6 +313,16 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   of 28 days, traceable to the table by design. `hrv` fires on `|v - base| / base >= 10 %`, is skipped when the
   baseline is not above 0, and its sentence carries the load clause (`higher`/`lower`, `unchanged` when the
   percent rounds to 0, left out when the B load mean is 0). `restingHr` fires on `|v - base| >= 2.0 bpm`.
+- **Weekly template adherence** (M4.59/M4.65, `WeeklyAdherenceDto`, read on the spot from `app_settings.targets`):
+  every week gets an `adherence` — or `null` while it is in progress: only a week of 7 days inside the range that
+  **ended before today** (the caller's local today) is scored, so a clipped first week and the current week show as
+  in progress, never as a missed template. A week scores three slots of the plan: quality runs (`threshold` or
+  `intervals`, target `plannedQualityRunsPerWeek`), **compliant** long runs (`longZ2` within the M4.56 Z2 ceilings,
+  `z2MaxAvgHrBpm` and `z2MaxZ4Min` — a run over a ceiling counts in `longRuns` but not `compliantLongRuns`, target
+  `plannedLongRunsPerWeek`) and strength (`strengthSessions >= plannedStrengthSessionsMin`, so 2–3 sessions pass by
+  default). `baseRecovery` runs and rest days feed no slot; a slot with target 0 is off and counts in neither
+  `slotsMet` nor `slotsTotal`. One classification pass feeds both the digest and the slots, so the Z2 compliance flag
+  has a single source of truth (`RunComparisons`).
 - **Weekly review** (`WeeklyReview.Calculate`, computed beside the digest from the same weeks): `GET /api/weekly`
   also answers `review` — `weekStart` (W, the last full non-empty week), `baselineWeeks` (the up to 4 full non-empty
   weeks right before W, W never in it) and six metrics (`totalLoad`, `runDistanceKm`, `strengthSessions`,

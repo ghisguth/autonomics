@@ -52,9 +52,9 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 
 ## Weekly Summary
 
-| Week (Mon) | Days | VO2 Max | Avg HRV | Avg RHR | Sleep Total | Avg Readiness | Run km | Runs | Strength | Swim m | Total Load |
-| :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2026-12-07 | 7 | 52.5 | 59.3 | 49 | 20:55 | 76.8 | 28.6 | 3 | 3 | 1500 | 514.5 |
+| Week (Mon) | Days | VO2 Max | Avg HRV | Avg RHR | Sleep Total | Avg Readiness | Run km | Runs | Strength | Template | Swim m | Total Load |
+| :-- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-07 | 7 | 52.5 | 59.3 | 49 | 20:55 | 76.8 | 28.6 | 3 | 3 | in progress | 1500 | 514.5 |
 
 ## VO2 Max & Training Status
 
@@ -158,6 +158,7 @@ Units: ms, bpm, brpm, kg, cm, km; paces and splits m:ss; durations h:mm; `—` n
 ## Strength Training — Progression by Routine
 
 **Sessions:** 3 over 5 days, 3 per week, total tonnage 3700 kg, 18 sets per week, 155 work min per week
+**Planned:** 3 of 3 sessions (3 per week), 100% done
 
 ### Full Body | A (3 sessions)
 

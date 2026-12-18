@@ -18,6 +18,7 @@ public static class MarkdownReport
 {
 	private const string Dash = "—";
 	private const string NoData = "_No data in range._";
+	private const string InProgress = "in progress";
 
 	private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -134,7 +135,7 @@ public static class MarkdownReport
 		Heading(output, "## Weekly Summary");
 		Table(
 			output,
-			["Week (Mon)", "Days", "VO2 Max", "Avg HRV", "Avg RHR", "Sleep Total", "Avg Readiness", "Run km", "Runs", "Strength", "Swim m", "Total Load"],
+			["Week (Mon)", "Days", "VO2 Max", "Avg HRV", "Avg RHR", "Sleep Total", "Avg Readiness", "Run km", "Runs", "Strength", "Template", "Swim m", "Total Load"],
 			weekly.Weeks.Select(w => new[]
 			{
 				Day(w.WeekStart),
@@ -146,7 +147,8 @@ public static class MarkdownReport
 				Number(w.Wellness.ReadinessScore),
 				Number(w.Training.RunDistanceKm),
 				Number(w.Training.RunSessions),
-				Number(w.Training.StrengthSessions),
+				w.Adherence is { PlannedStrengthSessions: > 0 } ? $"{w.Training.StrengthSessions}/{w.Adherence.PlannedStrengthSessions}" : Number(w.Training.StrengthSessions),
+				w.Adherence is { } adherence ? $"{adherence.SlotsMet}/{adherence.SlotsTotal}" : InProgress,
 				Number(w.Training.SwimDistanceM),
 				Number(w.Training.TotalLoad),
 			}));
@@ -399,6 +401,11 @@ public static class MarkdownReport
 		}
 
 		Line(output, $"**Sessions:** {strength.Sessions.ToString(Invariant)} over {strength.SpanDays.ToString(Invariant)} days, {Number(strength.SessionsPerWeek)} per week, total tonnage {Number(strength.TotalTonnageKg)} kg, {Number(strength.SetsPerWeek)} sets per week, {Number(strength.WorkMinutesPerWeek)} work min per week");
+		if (strength.PlannedSessionsPerWeek > 0 && strength.CompliancePercent is { } compliance)
+		{
+			Line(output, $"**Planned:** {strength.Sessions.ToString(Invariant)} of {Number(strength.PlannedSessions)} sessions ({strength.PlannedSessionsPerWeek.ToString(Invariant)} per week), {Number(compliance)}% done");
+		}
+
 		Line(output);
 		foreach (var routine in strength.Routines)
 		{

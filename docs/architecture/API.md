@@ -198,7 +198,9 @@ shows the failure instead.
   `shortSleepHours` outside 2 to 10; `shortSleepNights` outside 1 to 7; `baselineExcludedTags` null, listing a tag
   twice, or a value that is not one of the six day tags; a target (`weightMinKg`, `weightMaxKg`, `leanMassFloorKg`) not
   above 0 or above 1000; `weightMinKg` above `weightMaxKg`; `leanMassFloorKg` not below `weightMinKg` (or below
-  `weightMaxKg` when only that is set); a rule with an empty or repeated `name`, a `namePattern` that does not compile,
+  `weightMaxKg` when only that is set); a weekly template count (`plannedQualityRunsPerWeek`, `plannedLongRunsPerWeek`,
+  `plannedStrengthSessionsMin`, `plannedStrengthSessionsPerWeek`) outside 0 to 7, or `plannedStrengthSessionsPerWeek`
+  below `plannedStrengthSessionsMin`; a rule with an empty or repeated `name`, a `namePattern` that does not compile,
   a minimum above its maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS`
   not given together, an unknown `workoutType` or a null rule. A route rule (`runClassification.routes[i]`) with an
   empty or repeated `name`, a `namePattern` that does not compile, or `minElevationGainM` above `maxElevationGainM` is
@@ -226,8 +228,10 @@ shows the failure instead.
 - Saving reprocesses the activities inside the same request: `PUT /api/settings` reprocesses every activity when the
   run rules or the cadence-lock thresholds (`runClassification.cadenceLockHrBpm` 100..250, default 162;
   `runClassification.cadenceLockPaceSPerKm` 180..900, default 390) differ from the stored ones (a throttle-only,
-  targets-only or planned-Z2-only save does not: `runClassification.z2MaxAvgHrBpm` 80..220, default 130, and
-  `runClassification.z2MaxZ4Min` 0..120, default 5, are graded on read by `GET /api/runs/comparisons` and the export),
+  targets-only — the weekly template included — or planned-Z2-only save does not: `runClassification.z2MaxAvgHrBpm`
+  80..220, default 130, and `runClassification.z2MaxZ4Min` 0..120, default 5, are graded on read by
+  `GET /api/runs/comparisons` and the export, and the template by `GET /api/strength`, `GET /api/weekly` and the
+  export),
   and `POST`,
   `PUT /api/settings/hr-zones` and `DELETE /api/settings/hr-zones/{validFrom}` reprocess the dates the written or
   deleted profile covers — `from = validFrom` of that profile to `to` = the `validFrom` of the next newer profile
@@ -248,7 +252,10 @@ shows the failure instead.
   `strengthSessions`, `swimSessions`, `totalLoad` (1 decimal, over every activity of the range, hikes included).
 - `GET /api/weekly` returns `weeks`, one entry per Monday from the Monday of `from` to the Monday of `to`, oldest first,
   each **clipped to the range**: `weekStart` (the Monday), `from`, `to` (the covered days), `days`, `daysWithData`, then
-  `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`) and `body`
+  `wellness` (means, sums and the last `vo2Max`), `training` (run, strength and swim numbers, `totalLoad`),
+  `adherence` (the week's score against the weekly template — `qualityRuns`/`plannedQualityRuns`,
+  `longRuns`/`compliantLongRuns`/`plannedLongRuns`, `strengthSessions`/`plannedStrengthMin`/`plannedStrengthSessions`,
+  `slotsMet`/`slotsTotal`; `null` while the week is clipped or in progress, ANALYTICS.md §7) and `body`
   (the last non-null value of each scale and tape column by reading time, then `seq`); plus `digestWeekStart` (the
   Monday of the digest week, the last full week of the range, null without one), `digest` (the week's
   deterministic observations in topic order, empty when no signal clears its threshold) and `review` (the weekly
@@ -293,7 +300,10 @@ shows the failure instead.
   reversed or over-3660-day range, `503` without a database; a SPA route, no token). It returns `from`, `to`,
   `sessions`, `spanDays` (first to last session day, both counted; 0 without a session), `sessionsPerWeek`
   (`sessions / (days from..to / 7)`, the requested range's days both counted, not clipped to the data and not
-  `spanDays`, so one session in 90 days is 0.1; 1 decimal, `null` without a session), `totalTonnageKg`
+  `spanDays`, so one session in 90 days is 0.1; 1 decimal, `null` without a session), `plannedSessionsPerWeek`
+  (the stored weekly template's `plannedStrengthSessionsPerWeek`, default 3), `plannedSessions` (the same weeks as
+  `sessionsPerWeek` times it, 1 decimal) and `compliancePercent` (done over planned times 100, 1 decimal, `0` for a
+  range without a session, `null` only when nothing is planned), `totalTonnageKg`
   (summed unrounded, 1 decimal, `null` without a positive volume), `setsPerWeek` (the sessions' summed `sets` over
   the same weeks as `sessionsPerWeek`; 1 decimal; `null` when no session has a set count), `workMinutesPerWeek`
   (the sessions' summed `movingS` / 60 over the same weeks; 1 decimal; a session with moving time 0 adds nothing;

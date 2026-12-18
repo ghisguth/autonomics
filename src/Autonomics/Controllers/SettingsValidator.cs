@@ -30,6 +30,7 @@ internal static class SettingsValidator
 	private const int MinZ2MaxAvgHrBpm = 80;
 	private const int MaxZ2MaxAvgHrBpm = 220;
 	private const double MaxZ2MaxZ4Min = 120;
+	private const int MaxWeeklyTemplateCount = 7;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -207,6 +208,27 @@ internal static class SettingsValidator
 		if (IsTarget(targets.LeanMassFloorKg) && IsTarget(lowEdge) && targets.LeanMassFloorKg >= lowEdge)
 		{
 			errors.Add("targets.leanMassFloorKg", "Must be below the weight band.");
+		}
+
+		CheckWeeklyCount(targets.PlannedQualityRunsPerWeek, "plannedQualityRunsPerWeek", errors);
+		CheckWeeklyCount(targets.PlannedLongRunsPerWeek, "plannedLongRunsPerWeek", errors);
+		CheckWeeklyCount(targets.PlannedStrengthSessionsMin, "plannedStrengthSessionsMin", errors);
+		CheckWeeklyCount(targets.PlannedStrengthSessionsPerWeek, "plannedStrengthSessionsPerWeek", errors);
+
+		// The minimum is only compared when both counts are in range; a refused value is not compared.
+		if (targets.PlannedStrengthSessionsPerWeek is >= 0 and <= MaxWeeklyTemplateCount
+			&& targets.PlannedStrengthSessionsMin is >= 0 and <= MaxWeeklyTemplateCount
+			&& targets.PlannedStrengthSessionsPerWeek < targets.PlannedStrengthSessionsMin)
+		{
+			errors.Add("targets.plannedStrengthSessionsPerWeek", $"Must be at least plannedStrengthSessionsMin ({targets.PlannedStrengthSessionsMin}).");
+		}
+	}
+
+	private static void CheckWeeklyCount(int value, string field, Errors errors)
+	{
+		if (value is < 0 or > MaxWeeklyTemplateCount)
+		{
+			errors.Add($"targets.{field}", $"Must be between 0 and {MaxWeeklyTemplateCount}.");
 		}
 	}
 

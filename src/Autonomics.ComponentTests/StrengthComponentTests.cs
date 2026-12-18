@@ -1,10 +1,13 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -129,6 +132,44 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 
 		// Assert
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+	}
+
+	[Fact]
+	public async Task GetStrengthShouldJudgeTheRangeAgainstTheStoredWeeklyTemplateAsync()
+	{
+		// Arrange: a stored plan of 2 sessions per week and 3 sessions in the 35-day range.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
+		{
+			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
+			if (row is null)
+			{
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedStrengthSessionsPerWeek":2}""" });
+			}
+			else
+			{
+				row.Targets = """{"plannedStrengthSessionsPerWeek":2}""";
+			}
+
+			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+		}
+
+		await RollupSeed.AddActivitiesAsync(
+			factory,
+			Session(Monday, "Full Body A", 3000m, 2500m),
+			Session(Monday.AddDays(1), "Full Body A", 3000m, 2500m),
+			Session(Monday.AddDays(2), "Full Body A", 3000m, 2500m));
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2027-01-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: 3 of 10.0 planned over 5 weeks is 30.0%.
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		(json["plannedSessionsPerWeek"]!.GetValue<int>(), json["plannedSessions"]!.GetValue<decimal>(), json["compliancePercent"]!.GetValue<decimal>()).ShouldBe((2, 10.0m, 30.0m));
 	}
 
 	private static ActivityEntity Session(DateOnly date, string name, decimal durationS, decimal movingS)
