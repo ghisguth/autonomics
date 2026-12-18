@@ -1071,6 +1071,53 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	}
 
 	// hrvIntervalsFloorMs is nullable (null by default) and asserted on its own, so it never reaches GetValue<double>.
+	[Fact]
+	public async Task PutSettingsShouldRoundTripTheStrengthSectionAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["strength"] = new JsonObject
+		{
+			["exercises"] = new JsonArray(new JsonObject { ["exercise"] = "Squat", ["minReps"] = 8, ["maxReps"] = 12, ["incrementKg"] = 2.5 }),
+		};
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(get);
+		var exercise = json["strength"]!["exercises"]!.AsArray().Single()!;
+		(exercise["exercise"]!.GetValue<string>(), exercise["minReps"]!.GetValue<int>(), exercise["maxReps"]!.GetValue<int>(), exercise["incrementKg"]!.GetValue<double>()).ShouldBe(("Squat", 8, 12, 2.5));
+	}
+
+	[Theory]
+	[InlineData("""[{"exercise":"Squat","minReps":0,"maxReps":12}]""", "strength.exercises[0].minReps")]
+	[InlineData("""[{"exercise":"  ","minReps":8,"maxReps":12}]""", "strength.exercises[0].exercise")]
+	[InlineData("""[{"exercise":"Squat","minReps":12,"maxReps":8}]""", "strength.exercises[0].minReps")]
+	[InlineData("""[{"exercise":"Squat","minReps":8,"maxReps":12,"incrementKg":0}]""", "strength.exercises[0].incrementKg")]
+	[InlineData("""[{"exercise":"Leg Press","minReps":8,"maxReps":12},{"exercise":"leg press","minReps":5,"maxReps":9}]""", "strength.exercises[1].exercise")]
+	public async Task PutSettingsShouldRefuseInvalidStrengthExercisesAsync(string exercisesJson, string field)
+	{
+		// Arrange
+		await using var factory = new AutonomicsWebApplicationFactory();
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["strength"] = new JsonObject { ["exercises"] = JsonNode.Parse(exercisesJson) };
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		var problem = await ReadAsync(put);
+		problem["errors"]!.AsObject().ContainsKey(field).ShouldBeTrue();
+	}
+
 	private static IEnumerable<(string Key, double Value)> NumericThrottle(JsonObject throttle) => throttle.Where(p => p.Key is not ("baselineExcludedTags" or "hrvIntervalsFloorMs")).Select(p => (p.Key, p.Value!.GetValue<double>()));
 
 	private static JsonArray RouteRules() =>

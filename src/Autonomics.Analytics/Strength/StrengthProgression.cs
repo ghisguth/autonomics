@@ -84,6 +84,13 @@ public static class StrengthProgression
 		};
 	}
 
+	/// <summary>The advisor's name rule: the matrix shows the projected words of the Garmin constant and the FIT the SDK's, so the two are equal ignoring case and surrounding spaces. The controller reads it to pick the sessions whose zips to decode.</summary>
+	public static bool Matches(string exercise, string key)
+	{
+		ArgumentNullException.ThrowIfNull(exercise);
+		return string.Equals(exercise.Trim(), key, StringComparison.OrdinalIgnoreCase);
+	}
+
 	internal static int? SumOrNull(IEnumerable<int?> counts)
 	{
 		var present = counts.OfType<int>().ToList();
@@ -202,9 +209,6 @@ public static class StrengthProgression
 			WarmupSetsIgnored = matching.Count - working.Count,
 		};
 	}
-
-	/// <summary>The advisor's name rule: the matrix shows the projected words of the Garmin constant and the FIT the SDK's, so the two are equal ignoring case and surrounding spaces.</summary>
-	private static bool Matches(string exercise, string key) => string.Equals(exercise.Trim(), key, StringComparison.OrdinalIgnoreCase);
 
 	private static StrengthExerciseDto Exercise(string exercise, List<StrengthSessionFacts> sessions, Dictionary<string, StrengthAdviceDto> advice)
 	{

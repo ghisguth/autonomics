@@ -1,7 +1,11 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Autonomics.Analytics.Activities;
 using Autonomics.Analytics.Strength;
+using Autonomics.Garmin.Fit;
 using Autonomics.Models;
 using Autonomics.Storage;
 
@@ -17,14 +21,17 @@ public sealed class StrengthController : ControllerBase
 {
 	private readonly IStrengthStore? _store;
 	private readonly ISettingsStore? _settings;
+	private readonly IActivityStore? _activities;
 
 	/// <summary>Initializes a new instance of the <see cref="StrengthController"/> class.</summary>
 	/// <param name="store">The strength store, or <see langword="null"/> when no database is configured.</param>
-	/// <param name="settings">The settings store that holds the weekly template, or <see langword="null"/> when no database is configured.</param>
-	public StrengthController(IStrengthStore? store = null, ISettingsStore? settings = null)
+	/// <param name="settings">The settings store that holds the weekly template and the advisor's rep ranges, or <see langword="null"/> when no database is configured.</param>
+	/// <param name="activities">The activity store that holds the FIT zips, or <see langword="null"/> when no database is configured.</param>
+	public StrengthController(IStrengthStore? store = null, ISettingsStore? settings = null, IActivityStore? activities = null)
 	{
 		_store = store;
 		_settings = settings;
+		_activities = activities;
 	}
 
 	/// <summary>Groups the strength sessions of an inclusive range by routine, with session tables and an exercise max-weight matrix.</summary>
@@ -50,7 +57,52 @@ public sealed class StrengthController : ControllerBase
 		}
 
 		var sessions = await _store.GetSessionsAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		var targets = _settings is null ? null : (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).Targets;
-		return Ok(StrengthProgression.Calculate(range.From, range.To, sessions, targets));
+		var settings = _settings is null ? null : await _settings.GetAsync(cancellationToken).ConfigureAwait(false);
+		var fitSets = await LatestFitSetsAsync(sessions, settings?.Strength, cancellationToken).ConfigureAwait(false);
+		return Ok(StrengthProgression.Calculate(range.From, range.To, sessions, settings?.Targets, settings?.Strength, fitSets));
+	}
+
+	/// <summary>The FIT sets of the latest performed session of each configured exercise, deduplicated by activity; a missing or unreadable zip contributes nothing, so the advice degrades to null.</summary>
+	private async Task<IReadOnlyDictionary<long, IReadOnlyList<FitSetFacts>>?> LatestFitSetsAsync(IReadOnlyList<StrengthSessionFacts> sessions, StrengthSettings? strength, CancellationToken cancellationToken)
+	{
+		if (_activities is null || strength is not { Exercises.Count: > 0 })
+		{
+			return null;
+		}
+
+		var wanted = new Dictionary<long, string>();
+		foreach (var configured in strength.Exercises)
+		{
+			var name = configured.Exercise.Trim();
+			var latest = sessions.LastOrDefault(s => s.FitSha256 is not null && s.Sets.Any(e => StrengthProgression.Matches(e.Exercise, name)));
+			if (latest is { FitSha256: { } sha })
+			{
+				wanted[latest.ActivityId] = sha;
+			}
+		}
+
+		Dictionary<long, IReadOnlyList<FitSetFacts>>? decoded = null;
+		foreach (var (activityId, sha) in wanted)
+		{
+			IReadOnlyList<FitSetFacts>? sets = null;
+			try
+			{
+				var zip = await _activities.GetFitZipAsync(activityId, sha, cancellationToken).ConfigureAwait(false);
+				var extracted = zip is null ? null : FitStrengthSetExtractor.Extract(zip);
+				sets = extracted?.Select(s => new FitSetFacts(s.Category, s.Exercise, s.Reps, s.WeightKg, s.DurationS)).ToList();
+			}
+			catch (FitDecodeException)
+			{
+				sets = null;
+			}
+
+			if (sets is not null)
+			{
+				decoded ??= [];
+				decoded[activityId] = sets;
+			}
+		}
+
+		return decoded;
 	}
 }

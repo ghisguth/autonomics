@@ -224,9 +224,83 @@ public sealed class SettingsValidatorTests
 		errors.ShouldBeEmpty();
 	}
 
-	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null) => new()
+	[Theory]
+	[InlineData(0, 12, "strength.exercises[0].minReps", "Must be between 1 and 100.")]
+	[InlineData(101, 12, "strength.exercises[0].minReps", "Must be between 1 and 100.")]
+	[InlineData(8, 0, "strength.exercises[0].maxReps", "Must be between 1 and 100.")]
+	[InlineData(8, 101, "strength.exercises[0].maxReps", "Must be between 1 and 100.")]
+	[InlineData(12, 8, "strength.exercises[0].minReps", "Must not be above maxReps.")]
+	public void ValidateShouldRejectStrengthRepRangesOutsideTheirBounds(int minReps, int maxReps, string field, string message)
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, Strength(Exercise("Squat", minReps, maxReps))));
+
+		// Assert
+		errors.Keys.ShouldBe([field]);
+		errors[field].ShouldBe([message]);
+	}
+
+	[Theory]
+	[InlineData(0.0)]
+	[InlineData(-2.5)]
+	[InlineData(100.5)]
+	public void ValidateShouldRejectANonPositiveOrHugeStrengthIncrement(double increment)
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, Strength(Exercise("Squat", 8, 12, (decimal)increment))));
+
+		// Assert
+		errors.Keys.ShouldBe(["strength.exercises[0].incrementKg"]);
+		errors["strength.exercises[0].incrementKg"].ShouldBe(["Must be above 0 and at most 100."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectAnEmptyDuplicateOrNullStrengthExercise()
+	{
+		// Act
+		var empty = SettingsValidator.Validate(Settings(null, null, null, null, Strength(Exercise("   ", 8, 12))));
+		var duplicate = SettingsValidator.Validate(Settings(null, null, null, null, Strength(Exercise("Leg Press", 8, 12), Exercise("leg press", 5, 9))));
+		var nullEntry = SettingsValidator.Validate(Settings(null, null, null, null, Strength([null!])));
+
+		// Assert
+		empty.Keys.ShouldBe(["strength.exercises[0].exercise"]);
+		empty["strength.exercises[0].exercise"].ShouldBe(["Must not be empty."]);
+		duplicate.Keys.ShouldBe(["strength.exercises[1].exercise"]);
+		duplicate["strength.exercises[1].exercise"].ShouldBe(["'leg press' is used by more than one exercise."]);
+		nullEntry.Keys.ShouldBe(["strength.exercises[0]"]);
+		nullEntry["strength.exercises[0]"].ShouldBe(["Must not be null."]);
+	}
+
+	// passes-at-base: an empty strength section was and stays valid, and so is any section the new rules accept
+	[Fact]
+	public void ValidateShouldAcceptAnEmptyOrInBoundsStrengthSection()
+	{
+		// Act
+		var empty = SettingsValidator.Validate(Settings(null, null, null));
+		var bounds = SettingsValidator.Validate(Settings(null, null, null, null, Strength(Exercise("Squat", 1, 100, 100m), Exercise("Pull Up", 100, 100))));
+
+		// Assert
+		empty.ShouldBeEmpty();
+		bounds.ShouldBeEmpty();
+	}
+
+	private static StrengthExerciseSetting Exercise(string name, int minReps, int maxReps, decimal? incrementKg = null) => new()
+	{
+		Exercise = name,
+		MinReps = minReps,
+		MaxReps = maxReps,
+		IncrementKg = incrementKg,
+	};
+
+	private static StrengthSettings Strength(params StrengthExerciseSetting[] exercises) => new()
+	{
+		Exercises = exercises,
+	};
+
+	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null, StrengthSettings? strength = null) => new()
 	{
 		Targets = new TargetSettings { WeightMinKg = min, WeightMaxKg = max, LeanMassFloorKg = floor },
 		RunClassification = runClassification ?? new RunClassificationSettings(),
+		Strength = strength ?? new StrengthSettings(),
 	};
 }

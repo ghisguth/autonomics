@@ -34,6 +34,9 @@ internal static class SettingsValidator
 	private const int MaxZ2MaxAvgHrBpm = 220;
 	private const double MaxZ2MaxZ4Min = 120;
 	private const int MaxWeeklyTemplateCount = 7;
+	private const int MinStrengthReps = 1;
+	private const int MaxStrengthReps = 100;
+	private const decimal MaxStrengthIncrementKg = 100m;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -44,6 +47,8 @@ internal static class SettingsValidator
 		ValidateThrottle(settings.Throttle, errors);
 
 		ValidateTargets(settings.Targets, errors);
+
+		ValidateStrength(settings.Strength, errors);
 
 		var rules = settings.RunClassification.Rules;
 		var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -133,6 +138,50 @@ internal static class SettingsValidator
 		}
 
 		return errors.ToDictionary();
+	}
+
+	private static void ValidateStrength(StrengthSettings strength, Errors errors)
+	{
+		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		for (var i = 0; i < strength.Exercises.Count; i++)
+		{
+			var exercise = strength.Exercises[i];
+			var path = $"strength.exercises[{i}]";
+			if (exercise is null)
+			{
+				errors.Add(path, "Must not be null.");
+				continue;
+			}
+
+			if (string.IsNullOrWhiteSpace(exercise.Exercise))
+			{
+				errors.Add($"{path}.exercise", "Must not be empty.");
+			}
+			else if (!seen.Add(exercise.Exercise.Trim()))
+			{
+				errors.Add($"{path}.exercise", $"'{exercise.Exercise.Trim()}' is used by more than one exercise.");
+			}
+
+			if (exercise.MinReps is < MinStrengthReps or > MaxStrengthReps)
+			{
+				errors.Add($"{path}.minReps", $"Must be between {MinStrengthReps} and {MaxStrengthReps}.");
+			}
+
+			if (exercise.MaxReps is < MinStrengthReps or > MaxStrengthReps)
+			{
+				errors.Add($"{path}.maxReps", $"Must be between {MinStrengthReps} and {MaxStrengthReps}.");
+			}
+			else if (exercise.MinReps is >= MinStrengthReps and <= MaxStrengthReps && exercise.MinReps > exercise.MaxReps)
+			{
+				errors.Add($"{path}.minReps", "Must not be above maxReps.");
+			}
+
+			// Written so that NaN fails too.
+			if (exercise.IncrementKg is { } increment && increment is not (> 0 and <= MaxStrengthIncrementKg))
+			{
+				errors.Add($"{path}.incrementKg", $"Must be above 0 and at most {MaxStrengthIncrementKg}.");
+			}
+		}
 	}
 
 	private static void ValidateThrottle(ThrottleSettings throttle, Errors errors)

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 using Autonomics.Storage;
@@ -170,6 +172,102 @@ public sealed class StrengthComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
 		(json["plannedSessionsPerWeek"]!.GetValue<int>(), json["plannedSessions"]!.GetValue<decimal>(), json["compliancePercent"]!.GetValue<decimal>()).ShouldBe((2, 10.0m, 30.0m));
+	}
+
+	[Fact]
+	public async Task GetStrengthShouldAdviseEverySampleMatrixNameFromTheLatestFitSessionAsync()
+	{
+		// Arrange: the committed strength sample. The amendment's pin: every matrix name of the sample must meet its
+		// FIT set names through the advisor's matching rule, or the advice stays null and this test fails.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var activity = Session(Monday, "Full Body A", 3000m, 2500m);
+		await SeedFitSessionAsync(factory, activity);
+		await RollupSeed.AddStrengthSetsAsync(
+			factory,
+			RollupSeed.StrengthSet(activity, 0, "Leg Press", 267m, 961.2m, sets: 3, reps: 36),
+			RollupSeed.StrengthSet(activity, 1, "Weighted Leg Curl", 36.5m, 219m, sets: 3, reps: 60),
+			RollupSeed.StrengthSet(activity, 2, "Weighted Leg Extensions", 36.5m, 219m, sets: 3, reps: 60),
+			RollupSeed.StrengthSet(activity, 3, "Bench Press", 100m, 300m, sets: 3, reps: 30));
+		await PutStrengthAsync(
+			client,
+			"""{"exercise":"Leg Press","minReps":8,"maxReps":12,"incrementKg":2.5}""",
+			"""{"exercise":"Weighted Leg Curl","minReps":15,"maxReps":20,"incrementKg":2.5}""",
+			"""{"exercise":"Weighted Leg Extensions","minReps":8,"maxReps":12}""",
+			"""{"exercise":"Bench Press","minReps":8,"maxReps":12}""");
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var byName = json["routines"]![0]!["exercises"]!.AsArray().ToDictionary(e => e!["exercise"]!.GetValue<string>(), e => e!["advice"]);
+		var legPress = byName["Leg Press"];
+		(legPress!["verdict"]!.GetValue<string>(), legPress["minReps"]!.GetValue<int>(), legPress["maxReps"]!.GetValue<int>(), legPress["incrementKg"]!.GetValue<double>()).ShouldBe(("addLoad", 8, 12, 2.5));
+		legPress["suggestedWeightKg"]!.GetValue<decimal>().ShouldBe(269.5m);
+		legPress["sessionActivityId"]!.GetValue<long>().ShouldBe(activity.ActivityId);
+		legPress["sessionDate"]!.GetValue<string>().ShouldBe("2026-12-07");
+		legPress["workingSets"]!.AsArray().Count.ShouldBe(3);
+		legPress["warmupSetsIgnored"]!.GetValue<int>().ShouldBe(0);
+		byName["Weighted Leg Curl"]!["verdict"]!.GetValue<string>().ShouldBe("addLoad");
+		byName["Weighted Leg Curl"]!["suggestedWeightKg"]!.GetValue<decimal>().ShouldBe(39m);
+		var extensions = byName["Weighted Leg Extensions"]!;
+		extensions["verdict"]!.GetValue<string>().ShouldBe("tooLight");
+		extensions["suggestedWeightKg"].ShouldBeNull();
+		byName["Bench Press"].ShouldBeNull();
+	}
+
+	[Fact]
+	public async Task GetStrengthShouldDegradeToNullAdviceWhenTheFitZipIsUnreadableAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var activity = Session(Monday, "Full Body A", 3000m, 2500m);
+		await SeedFitSessionAsync(factory, activity);
+		await RollupSeed.AddStrengthSetsAsync(factory, RollupSeed.StrengthSet(activity, 0, "Leg Press", 267m, 961.2m, sets: 3, reps: 36));
+		await PutStrengthAsync(client, """{"exercise":"Leg Press","minReps":8,"maxReps":12,"incrementKg":2.5}""");
+		var token = TestContext.Current.CancellationToken;
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		var blob = await blobs.ActivityFitBlobs.SingleAsync(b => b.ActivityId == activity.ActivityId, token);
+		blob.Sha256 = new string('0', 64);
+		await blobs.SaveChangesAsync(token);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-11", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: an unreadable zip is no advice, never a 500.
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["routines"]![0]!["exercises"]!.AsArray().Single()!["advice"].ShouldBeNull();
+	}
+
+	private static async Task SeedFitSessionAsync(AutonomicsWebApplicationFactory factory, ActivityEntity activity)
+	{
+		var token = TestContext.Current.CancellationToken;
+		var zip = await File.ReadAllBytesAsync(System.IO.Path.Combine(AppContext.BaseDirectory, "Samples", "90000000011.zip"), token);
+		activity.FitSha256 = Convert.ToHexStringLower(SHA256.HashData(zip));
+		await RollupSeed.AddActivitiesAsync(factory, activity);
+		await using var blobs = await factory.Services.GetRequiredService<IDbContextFactory<BlobDbContext>>().CreateDbContextAsync(token);
+		blobs.ActivityFitBlobs.Add(new ActivityFitBlobEntity { ActivityId = activity.ActivityId, Sha256 = activity.FitSha256, ZipBytes = zip, CreatedAt = new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero) });
+		await blobs.SaveChangesAsync(token);
+	}
+
+	private static async Task PutStrengthAsync(HttpClient client, params string[] exercises)
+	{
+		// runClassification is left out so it binds to the stored defaults: saving strength must not reprocess.
+		var body = new JsonObject
+		{
+			["throttle"] = new JsonObject(),
+			["targets"] = new JsonObject(),
+			["strength"] = new JsonObject { ["exercises"] = new JsonArray([.. exercises.Select(e => JsonNode.Parse(e))]) },
+		};
+		using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+		using var response = await client.PutAsync(new Uri("/autonomics/api/settings", UriKind.Relative), content, TestContext.Current.CancellationToken);
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	private static ActivityEntity Session(DateOnly date, string name, decimal durationS, decimal movingS)
