@@ -173,6 +173,7 @@ public sealed class ArchiveLayoutTests : IDisposable
 		Write("settings/day_tags/latest.json", "{}");
 		Write("settings/day_tags/2026-02-30.json", "{}");
 		Write("settings/day_tags/nested/2026-11-22.json", "{}");
+		Directory.CreateDirectory(Path.Combine(_root, "settings", "day_tags", "2026-11-22.json"));
 		Write("settings/other.json", "{}");
 		Write("settings/stray/2026-01-01.json", "{}");
 
@@ -206,6 +207,7 @@ public sealed class ArchiveLayoutTests : IDisposable
 				"settings/activity_workout_overrides/nested",
 				"settings/day_tags/latest.json",
 				"settings/day_tags/2026-02-30.json",
+				"settings/day_tags/2026-11-22.json",
 				"settings/day_tags/nested",
 				"settings/other.json",
 				"settings/stray",
@@ -228,6 +230,21 @@ public sealed class ArchiveLayoutTests : IDisposable
 		listing.ActivityWorkoutOverrides.ShouldBeEmpty();
 		listing.DayTags.ShouldBeEmpty();
 		listing.Problems.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public void ListShouldReportADayTagsFileAsAProblem()
+	{
+		// passes-at-base: pins ArchiveLayout.ListSettings rejecting a regular file at settings/day_tags instead of treating it as a directory.
+		// Arrange
+		Write("settings/day_tags", "{}");
+
+		// Act
+		var listing = new ArchiveLayout(_root).List();
+
+		// Assert
+		listing.DayTags.ShouldBeEmpty();
+		listing.Problems.ShouldBe(["settings/day_tags"]);
 	}
 
 	public void Dispose()
