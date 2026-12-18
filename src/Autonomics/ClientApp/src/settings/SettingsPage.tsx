@@ -9,6 +9,7 @@ import { isPristine, splitProblem, toRequest, toValues } from "./form";
 import { HrZonesSection } from "./HrZonesSection";
 import { refreshStoredWrite, storedWriteFailedText } from "./integrity";
 import { ReprocessSection } from "./ReprocessSection";
+import { routesPristine, toRouteDrafts, toRoutes, type RouteDraft } from "./routes";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { ServiceInfo } from "../shell/ServiceInfo";
 import { SaveBar } from "./SaveBar";
@@ -20,12 +21,13 @@ interface SaveRequest {
 	rulesChanged: boolean;
 }
 
-/** `/settings`: loads the settings, keeps the draft, and saves throttle and targets with one PUT. */
+/** `/settings`: loads the settings, keeps the draft, and saves throttle, targets, the run rules and the long-run routes with one PUT. */
 export function SettingsPage() {
 	const queryClient = useQueryClient();
 	const settings = useQuery(settingsQuery());
 	const [draft, setDraft] = useState<FormValues | null>(null);
 	const [rulesDraft, setRulesDraft] = useState<RuleDraft[] | null>(null);
+	const [routesDraft, setRoutesDraft] = useState<RouteDraft[] | null>(null);
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -38,6 +40,7 @@ export function SettingsPage() {
 			queryClient.setQueryData(queryKeys.settings(), stored);
 			setDraft(null);
 			setRulesDraft(null);
+			setRoutesDraft(null);
 			setSaved(true);
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
@@ -51,13 +54,14 @@ export function SettingsPage() {
 		},
 		onError: async (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
-				const { fields, others } = splitProblem(error, rules.length);
+				const { fields, others } = splitProblem(error, rules.length, routes.length);
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
 				await refreshStoredWrite(queryClient);
 				setDraft(null);
 				setRulesDraft(null);
+				setRoutesDraft(null);
 				setFormError(storedWriteFailedText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
@@ -91,6 +95,7 @@ export function SettingsPage() {
 	const loaded = settings.data;
 	const values = draft ?? toValues(loaded);
 	const rules = rulesDraft ?? toRuleDrafts(loaded.runClassification.rules);
+	const routes = routesDraft ?? toRouteDrafts(loaded.runClassification.routes);
 
 	const change = (id: string, value: string) => {
 		setDraft({ ...values, [id]: value });
@@ -102,11 +107,17 @@ export function SettingsPage() {
 		setSaved(false);
 	};
 
-	const pristine = isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules);
+	const changeRoutes = (next: RouteDraft[]) => {
+		setRoutesDraft(next);
+		setSaved(false);
+	};
+
+	const pristine = isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules) && routesPristine(routes, loaded.runClassification.routes);
 
 	const discard = () => {
 		setDraft(null);
 		setRulesDraft(null);
+		setRoutesDraft(null);
 		setErrors({});
 		setFormError(null);
 		setDiscards(discards + 1);
@@ -117,20 +128,41 @@ export function SettingsPage() {
 		setFormError(null);
 		const request = toRequest(loaded, values);
 		const parsedRules = toRules(rules);
-		if ("errors" in request || "errors" in parsedRules) {
-			setErrors({ ...("errors" in request ? request.errors : {}), ...("errors" in parsedRules ? parsedRules.errors : {}) });
+		const parsedRoutes = toRoutes(routes);
+		if ("errors" in request || "errors" in parsedRules || "errors" in parsedRoutes) {
+			setErrors({
+				...("errors" in request ? request.errors : {}),
+				...("errors" in parsedRules ? parsedRules.errors : {}),
+				...("errors" in parsedRoutes ? parsedRoutes.errors : {}),
+			});
 			return;
 		}
 
+		// The routes are matched on read: saving them never reprocesses the activities, whatever changed.
 		const thresholdsChanged = cadenceLockFields.some((field) => values[cadenceLockPath(field.key)] !== String(loaded.runClassification[field.key]));
 		setErrors({});
-		save.mutate({ settings: { ...request.settings, runClassification: { ...request.settings.runClassification, rules: parsedRules.rules } }, rulesChanged: thresholdsChanged || !rulesPristine(rules, loaded.runClassification.rules) });
+		save.mutate({
+			settings: { ...request.settings, runClassification: { ...request.settings.runClassification, rules: parsedRules.rules, routes: parsedRoutes.routes } },
+			rulesChanged: thresholdsChanged || !rulesPristine(rules, loaded.runClassification.rules),
+		});
 	};
 
 	return (
 		<section className="flex flex-col gap-6">
 			{heading}
-			<SettingsFormView key={discards} values={values} rules={rules} errors={errors} saved={saved} rulesChanged={rulesChanged} onChange={change} onRulesChange={changeRules} onSubmit={submit} />
+			<SettingsFormView
+				key={discards}
+				values={values}
+				rules={rules}
+				routes={routes}
+				errors={errors}
+				saved={saved}
+				rulesChanged={rulesChanged}
+				onChange={change}
+				onRulesChange={changeRules}
+				onRoutesChange={changeRoutes}
+				onSubmit={submit}
+			/>
 			{formError !== null && pristine && (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
 					{formError}

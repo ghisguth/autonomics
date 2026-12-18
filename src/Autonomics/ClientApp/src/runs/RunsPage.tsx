@@ -29,11 +29,11 @@ export function RunsPage() {
 			) : (
 				<>
 					<p className="text-muted text-sm">
-						{plural(comparisons.data.totalRuns, "run", "runs")} in {plural(comparisons.data.groups.length, "workout type", "workout types")}
+						{plural(comparisons.data.totalRuns, "run", "runs")} in {plural(comparisons.data.groups.length, "comparison", "comparisons")}
 					</p>
 					<RunStrip groups={comparisons.data.groups} />
 					{comparisons.data.groups.map((group) => (
-						<RunGroupView key={group.workoutType} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
+						<RunGroupView key={`${group.workoutType}-${group.route ?? ""}`} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
 					))}
 				</>
 			)}

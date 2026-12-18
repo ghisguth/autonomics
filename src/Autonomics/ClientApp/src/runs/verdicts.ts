@@ -21,7 +21,17 @@ export const verdicts: Record<RunComparisonVerdict, { label: string; tone: strin
 	insufficientData: { label: "Not enough data", tone: "text-muted", Icon: CircleHelp },
 };
 
-/** The id of a workout type's section, the target of its strip pill. */
-export function sectionId(workoutType: WorkoutType): string {
-	return `runs-${workoutType}`;
+/** The id of a comparison group's section — the workout type plus, for a routed long run, its route — the target of its strip pill. */
+export function sectionId(workoutType: WorkoutType, route: string | null = null): string {
+	return route === null || route === "" ? `runs-${workoutType}` : `runs-${workoutType}-${slug(route)}`;
+}
+
+/** The route name as an id-safe fragment: lower-case letters and digits, every other run of characters one dash. */
+function slug(route: string): string {
+	return (
+		route
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "") || "route"
+	);
 }

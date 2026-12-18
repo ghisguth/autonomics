@@ -33,6 +33,14 @@ describe("RunGroupView heading and basis", () => {
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("1 session");
 	});
 
+	it("names the route of a routed long Z2 group in its heading and its section id", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType: "longZ2", route: "River bend" })} />);
+
+		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Long run Z2 — River bend");
+		expect(document.getElementById("runs-longZ2-river-bend")).not.toBeNull();
+		expect(document.getElementById("runs-longZ2")).toBeNull();
+	});
+
 	it("says a peak group is judged on the peak and the averages are context, behind the info popover", async () => {
 		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ basis: "peak" })} />);
 		const sentence = "Judged on the peak: fastest 1 km at max HR. Session-average pace and HR are context only (easy running pads them).";

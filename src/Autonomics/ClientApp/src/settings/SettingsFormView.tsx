@@ -6,7 +6,9 @@ import { toggleTag } from "../throttle/dayTags";
 import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, z2ComplianceFields, z2Path, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
+import type { RouteDraft } from "./routes";
 import { RunRulesEditorView } from "./RunRulesEditorView";
+import { RoutesEditorView } from "./RoutesEditorView";
 import { SettingsCard } from "./SettingsCard";
 
 export const SETTINGS_FORM_ID = "settings-form";
@@ -14,6 +16,7 @@ export const SETTINGS_FORM_ID = "settings-form";
 export interface SettingsFormViewProps {
 	values: FormValues;
 	rules: readonly RuleDraft[];
+	routes: readonly RouteDraft[];
 	errors: FieldErrors;
 	/** The last save went through: shows the outcome line. */
 	saved: boolean;
@@ -21,6 +24,7 @@ export interface SettingsFormViewProps {
 	rulesChanged: boolean;
 	onChange: (id: string, value: string) => void;
 	onRulesChange: (rules: RuleDraft[]) => void;
+	onRoutesChange: (routes: RouteDraft[]) => void;
 	onSubmit: () => void;
 }
 
@@ -93,8 +97,8 @@ function ExcludedTagsField({ value, error, onChange }: { value: string; error: s
 	);
 }
 
-/** The settings form: throttle thresholds, run-classification rules and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
-export function SettingsFormView({ values, rules, errors, saved, rulesChanged, onChange, onRulesChange, onSubmit }: SettingsFormViewProps) {
+/** The settings form: throttle thresholds, run-classification rules, long-run routes and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
+export function SettingsFormView({ values, rules, routes, errors, saved, rulesChanged, onChange, onRulesChange, onRoutesChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -141,6 +145,7 @@ export function SettingsFormView({ values, rules, errors, saved, rulesChanged, o
 				</div>
 			</SettingsCard>
 			<RunRulesEditorView rules={rules} errors={errors} onChange={onRulesChange} />
+			<RoutesEditorView routes={routes} errors={errors} onChange={onRoutesChange} />
 			{saved && (
 				<div className="flex flex-wrap items-center gap-4">
 					<p role="status" className="text-good inline-flex items-center gap-1 text-sm">

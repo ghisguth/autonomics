@@ -13,7 +13,7 @@ const values = toValues({
 });
 
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
-	return { values, rules: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
+	return { values, rules: [], routes: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onRoutesChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
 }
 
 describe("SettingsFormView", () => {

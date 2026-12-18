@@ -12,11 +12,14 @@ interface Plan {
 	avgHrBpm: number;
 	z4Min: number;
 	basis: RunWorkoutGroupDto["basis"];
+	/** The long-run route the run belongs to; absent means the unrouted group. */
+	route?: string;
 }
 
-/** The run of each weekday: Tuesday threshold, Thursday intervals, Saturday a long easy run. */
+/** The run of each weekday: Tuesday threshold, Thursday intervals, Wednesday a hilly long run on its route, Saturday a long easy run. */
 const planByWeekday: Readonly<Record<number, Plan>> = {
 	2: { type: "threshold", rule: "Threshold", distanceKm: 8.4, paceSPerKm: 296, avgHrBpm: 158, z4Min: 14, basis: "peak" },
+	3: { type: "longZ2", rule: "Long easy", route: "Midweek hills", distanceKm: 12.5, paceSPerKm: 366, avgHrBpm: 124, z4Min: 0.6, basis: "steadyState" },
 	4: { type: "intervals", rule: "Intervals", distanceKm: 7.1, paceSPerKm: 318, avgHrBpm: 151, z4Min: 9, basis: "peak" },
 	6: { type: "longZ2", rule: "Long easy", distanceKm: 17.5, paceSPerKm: 348, avgHrBpm: 126, z4Min: 0.4, basis: "steadyState" },
 };
@@ -24,10 +27,10 @@ const planByWeekday: Readonly<Record<number, Plan>> = {
 /** The one trail run of the range, so a group of a single session shows its "not enough data" state. */
 const TRAIL_INDEX = 49;
 
-function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: RunComparisonSessionDto }[] {
+function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; route: string | null; session: RunComparisonSessionDto }[] {
 	const random = seededRandom(20261120);
 	const noise = (scale: number) => (random() - 0.5) * scale;
-	const built: { type: WorkoutType; basis: Plan["basis"]; session: RunComparisonSessionDto }[] = [];
+	const built: { type: WorkoutType; basis: Plan["basis"]; route: string | null; session: RunComparisonSessionDto }[] = [];
 	let longRuns = 0;
 	rangeDays.forEach((date, i) => {
 		const plan = planByWeekday[weekdayOf(date)] as Plan | undefined;
@@ -51,6 +54,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 		built.push({
 			type: base.type,
 			basis: base.basis,
+			route: base.route ?? null,
 			session: {
 				activityId: 9000 + i,
 				date,
@@ -119,24 +123,25 @@ function deltasOf(sessions: readonly RunComparisonSessionDto[]): RunComparisonDe
 	};
 }
 
-const verdicts: Readonly<Partial<Record<WorkoutType, Pick<RunWorkoutGroupDto, "verdict" | "verdictSummary">>>> = {
+const verdicts: Readonly<Partial<Record<string, Pick<RunWorkoutGroupDto, "verdict" | "verdictSummary">>>> = {
 	threshold: { verdict: "improving", verdictSummary: "Fastest 1 km is quicker at a similar max HR." },
 	intervals: { verdict: "mixed", verdictSummary: "Pace is quicker but the time in zone 4 fell." },
 	longZ2: { verdict: "easierAtSlowerPace", verdictSummary: "Heart rate is lower although the pace is slower." },
+	"Midweek hills": { verdict: "mixed", verdictSummary: "Pace holds while the heart rate drifts up." },
 };
 
-function group(type: WorkoutType): RunWorkoutGroupDto {
-	const entries = runSessions.filter((entry) => entry.type === type);
+function group(type: WorkoutType, route: string | null = null): RunWorkoutGroupDto {
+	const entries = runSessions.filter((entry) => entry.type === type && entry.route === route);
 	const sessions = entries.map((entry) => entry.session);
-	return { workoutType: type, route: null, basis: entries[0].basis, sessions, deltas: deltasOf(sessions), ...(verdicts[type] ?? { verdict: "insufficientData", verdictSummary: null }) };
+	return { workoutType: type, route, basis: entries[0].basis, sessions, deltas: deltasOf(sessions), ...(verdicts[route ?? type] ?? { verdict: "insufficientData", verdictSummary: null }) };
 }
 
-/** `GET /api/runs/comparisons`: one group per workout type with at least one run. */
+/** `GET /api/runs/comparisons`: one group per workout type with at least one run, the long runs split per route with the unrouted group first. */
 export const runComparisons: RunComparisonsResponse = {
 	from: defaultRange.from,
 	to: defaultRange.to,
 	totalRuns: runSessions.length,
-	groups: (["threshold", "intervals", "longZ2", "trail"] as const).map(group),
+	groups: (["threshold", "intervals", "longZ2", "trail"] as const).flatMap((type) => (type === "longZ2" ? [group(type), group(type, "Midweek hills")] : [group(type)])),
 };
 
 /** `GET /api/runs/comparisons` in the `empty` scenario. */

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activityResources, bodyGoalQuery, createQueryClient, queryKeys } from "../api/queries";
-import type { HrZoneProfileDto, RunClassificationRule, SettingsDto } from "../api/types";
+import type { HrZoneProfileDto, RunClassificationRule, RunRouteRule, SettingsDto } from "../api/types";
 import { bodyGoal } from "../body/testFixtures";
 import { todayIn } from "../dateRange/range";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -38,6 +38,8 @@ const loaded: SettingsDto = {
 const profile: HrZoneProfileDto = { id: 1, validFrom: "2026-01-01", method: "percentMax", maxHrBpm: 190, restingHrBpm: 50, z1Floor: 95, z2Floor: 114, z3Floor: 133, z4Floor: 152, z5Floor: 171, note: null };
 
 const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: "trail", typeKeys: [] };
+const river: RunRouteRule = { name: "River bend", namePattern: "(?i)\\briver\\b", minElevationGainM: 0, maxElevationGainM: 50 };
+const withRiver: SettingsDto = { ...loaded, runClassification: { ...loaded.runClassification, routes: [river] } };
 const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule, second], routes: [] } };
 
 function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
@@ -212,6 +214,35 @@ describe("SettingsPage", () => {
 		expect(screen.queryByText("Activities reprocessed with the new rules")).not.toBeInTheDocument();
 		expect(reprocessBodies()).toHaveLength(0);
 		expect(client.getQueryState(["runs", "comparisons", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+	});
+
+	it("shows the long-run routes, saves an edited route with the rest and never reprocesses for it", async () => {
+		const { client, user } = await open();
+		client.setQueryData(queryKeys.settings(), withRiver);
+		client.setQueryData(["runs", "comparisons", "2026-11-10", "2026-12-09"], {});
+		expect(await screen.findByText("(?i)\\briver\\b · 0–50 m")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Edit route 1" }));
+		await user.clear(screen.getByLabelText("Name (route 1)"));
+		await user.type(screen.getByLabelText("Name (route 1)"), "Hill loop");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect((putBody() as SettingsDto).runClassification).toEqual({ ...loaded.runClassification, rules: [rule], routes: [{ ...river, name: "Hill loop" }] });
+		expect(reprocessBodies()).toHaveLength(0);
+		expect(screen.queryByText("Activities reprocessed with the new rules")).not.toBeInTheDocument();
+		expect(client.getQueryState(["runs", "comparisons", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+	});
+
+	it("keeps the stored routes when a save does not touch them", async () => {
+		const { client, user } = await open();
+		client.setQueryData(queryKeys.settings(), withRiver);
+		await screen.findByText("(?i)\\briver\\b · 0–50 m");
+		await user.clear(screen.getByLabelText("Baseline window (days)"));
+		await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect((putBody() as SettingsDto).runClassification).toEqual({ ...loaded.runClassification, rules: [rule], routes: [river] });
 	});
 
 	it("refuses an empty or fractional planned-Z2 ceiling and sends nothing", async () => {
