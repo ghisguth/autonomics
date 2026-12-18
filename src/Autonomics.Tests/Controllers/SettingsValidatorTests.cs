@@ -374,6 +374,45 @@ public sealed class SettingsValidatorTests
 		errors["trainingCalendar.blocks[2].startDate"].ShouldBe(["Must not overlap an earlier block."]);
 	}
 
+	[Fact]
+	public void ValidateShouldRejectASingleDayBlockInsideAnEarlierBlock()
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(
+			Block(start: new DateOnly(2026, 1, 1), end: new DateOnly(2026, 12, 31)),
+			Block(name: "One day", start: new DateOnly(2026, 2, 1), end: new DateOnly(2026, 2, 1)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[1].startDate"]);
+		errors["trainingCalendar.blocks[1].startDate"].ShouldBe(["Must not overlap an earlier block."]);
+	}
+
+	[Fact]
+	public void ValidateShouldNotLetARefusedStartDateOverlapALaterBlock()
+	{
+		// Act: the first block's start year is refused, so its range must never reach the overlap sweep
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(
+			Block(start: new DateOnly(1899, 1, 1), end: new DateOnly(1900, 12, 31)),
+			Block(name: "Refused neighbour", start: new DateOnly(1900, 6, 1), end: new DateOnly(1900, 6, 30)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[0].startDate"]);
+		errors["trainingCalendar.blocks[0].startDate"].ShouldBe(["Must be between 1900 and 2200."]);
+	}
+
+	[Fact]
+	public void ValidateShouldNotLetARefusedEndDateOverlapALaterBlock()
+	{
+		// Act: the first block's end year is refused, so its range must never reach the overlap sweep
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(
+			Block(start: new DateOnly(1999, 1, 1), end: new DateOnly(2201, 6, 30)),
+			Block(name: "Later year", start: new DateOnly(2200, 1, 1), end: new DateOnly(2200, 12, 31)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[0].endDate"]);
+		errors["trainingCalendar.blocks[0].endDate"].ShouldBe(["Must be between 1900 and 2200."]);
+	}
+
 	// passes-at-base: an empty calendar section was and stays valid; this locks the accepted shapes of the new section
 	[Fact]
 	public void ValidateShouldAcceptAValidCalendarWithDefaultCustomOrAdjacentBlocks()
