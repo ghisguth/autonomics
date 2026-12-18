@@ -200,7 +200,7 @@ batches:
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
   tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
-    M5.36, M6.115, M6.117]
+    M5.36, M6.115, M6.117, M4.72]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -8172,3 +8172,23 @@ tasks:
       at 3ceb88e2 (kept log check-task.red-3ceb88e2-20261218T154432480685Z.log): the M6.117 report listed six PNGs, four
       changed in 12ffd9b below the land BASE — false RED; worked around by listing only the shots changed since BASE.
       Same current-task resolution path as the parent item.'}
+- id: M4.72
+  milestone: M4
+  title: 'Seeder: archive and restore activity_workout_overrides (user input with no raw source) beside app_settings and
+    hr_zone_profiles'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect code review of B014 (2026-12-18). M4.46 added activity_workout_overrides (db/migrations/20261217000100)
+    as user input with no raw source, but tools/Autonomics.Seeder archives only app_settings (AppSettingsTable/AppSettingsSyncTable)
+    and hr_zone_profiles (HrZoneProfileTable/HrZoneProfileSyncTable) as user data. A db-seed into a fresh database or
+    a db-sync (prod to local) drops every manual workout-type override, and the next reprocess silently reverts the runs
+    to the automatic type. Add a seed table and a sync table for activity_workout_overrides following HrZoneProfileTable/HrZoneProfileSyncTable
+    (archive file under settings/, canonical JSON, sorted by activity_id; restore before the activity projection so a
+    seeded reprocess applies them), DATA.md archive layout, and the seeder tests (golden archive). Red proof: seed an
+    archive with one override into a fresh database, reprocess, and the run keeps the overridden type; at BASE the type
+    reverts. [2026-12-18 note] joined B014 on the user''s word: Any issues, re-open tasks or file follow up fore next
+    batch'
+  fixes: M4.46
+  batch: B014
