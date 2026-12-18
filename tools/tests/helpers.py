@@ -14,6 +14,7 @@ if TOOLS not in sys.path:
 import data_archive  # noqa: E402, F401 re-exported to the tests
 import falsifier_guard  # noqa: E402, F401 re-exported to the tests
 import fit  # noqa: E402, F401 re-exported to the tests
+import pipe_guard  # noqa: E402, F401 re-exported to the tests
 import samples  # noqa: E402, F401 re-exported to the tests
 
 import arg  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
