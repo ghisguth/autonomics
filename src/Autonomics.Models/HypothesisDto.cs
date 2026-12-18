@@ -14,13 +14,13 @@ public sealed class HypothesisDto
 	/// <summary>Gets the series the test predicts.</summary>
 	public required HypothesisSeries Outcome { get; init; }
 
-	/// <summary>Gets the lag the fit was computed at; never null (the definition's lag is null for the scanning H4).</summary>
+	/// <summary>Gets the lag the fit was computed at.</summary>
 	public required int LagWeeks { get; init; }
 
 	/// <summary>Gets the kept pairs.</summary>
 	public required int N { get; init; }
 
-	/// <summary>Gets the Quenouille effective sample size; it can exceed <see cref="N"/> when the two lag-1 autocorrelations have opposite signs (the POC's behaviour).</summary>
+	/// <summary>Gets the Quenouille effective sample size, at least 3 and never more than <see cref="N"/> (display only; the p values do not use it).</summary>
 	public required int EffectiveN { get; init; }
 
 	/// <summary>Gets the first kept week, <see langword="null"/> without a fit.</summary>

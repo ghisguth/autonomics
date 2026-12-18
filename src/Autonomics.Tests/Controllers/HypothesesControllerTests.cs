@@ -11,7 +11,7 @@ namespace Autonomics.Tests.Controllers;
 /// <summary>
 /// Pins <see cref="HypothesesController.Map(HypothesisReport)"/>: the fit statistics rounded away from zero
 /// (r 3, coefficient and standard error 5, t 3, R² 4), the p values unrounded, every nullable null without a fit
-/// with the failure kept, and the H4 scan's <c>IsBest</c> passed through.
+/// with the failure kept.
 /// </summary>
 public sealed class HypothesesControllerTests
 {
@@ -70,8 +70,8 @@ public sealed class HypothesesControllerTests
 	[Fact]
 	public void MapShouldKeepTheFailureAndNullEveryValueWithoutAFit()
 	{
-		// Arrange — H4's definition scans (its LagWeeks is null); the fit carries the lag it tried.
-		var definition = new HypothesisDefinition("H4", HypothesisSeries.LoadAerobicHigh, HypothesisSeries.Vo2MaxChange, null, 1);
+		// Arrange — an unfit test; the fit carries the lag and counts it kept before failing.
+		var definition = new HypothesisDefinition("H4", HypothesisSeries.LoadAerobicHigh, HypothesisSeries.Vo2MaxChange, 1, 1);
 		var fit = new HypothesisFit(3, 0, 0, null, null, null, null, null, null, null, null, HypothesisFitFailure.InsufficientData);
 		var result = new HypothesisResult(definition, fit, null, HypothesisVerdict.InsufficientData, null);
 		var report = new HypothesisReport(2, new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 12), 0, [result], []);
@@ -100,36 +100,6 @@ public sealed class HypothesesControllerTests
 		test.Verdict.ShouldBe(HypothesisVerdict.InsufficientData);
 		test.SignAsExpected.ShouldBeNull();
 		response.FamilySize.ShouldBe(0);
-		response.AerobicHighLagScan.ShouldBeEmpty();
-	}
-
-	[Fact]
-	public void MapShouldPassTheScanIsBestThroughAndRoundTheScanFit()
-	{
-		// Arrange
-		var best = new HypothesisLagScanRow(Fit(3, 27, 18, 0.0625, -0.0012399182308121016, 0.0012550550814858829, -0.9879392937432989, 0.3231823798851991, 0.05017427484217862), true);
-		var plain = new HypothesisLagScanRow(Fit(1, 27, 18, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0), false);
-		var report = new HypothesisReport(30, new DateOnly(2026, 1, 5), new DateOnly(2026, 7, 27), 0, [], [best, plain]);
-
-		// Act
-		var response = HypothesesController.Map(report);
-
-		// Assert
-		response.AerobicHighLagScan.Count.ShouldBe(2);
-		response.AerobicHighLagScan[0].IsBest.ShouldBeTrue();
-		response.AerobicHighLagScan[1].IsBest.ShouldBeFalse();
-		response.AerobicHighLagScan[0].LagWeeks.ShouldBe(3);
-		response.AerobicHighLagScan[0].N.ShouldBe(27);
-		response.AerobicHighLagScan[0].EffectiveN.ShouldBe(18);
-		response.AerobicHighLagScan[0].WindowStart.ShouldBe(new DateOnly(2026, 1, 12));
-		response.AerobicHighLagScan[0].WindowEnd.ShouldBe(new DateOnly(2026, 9, 21));
-		response.AerobicHighLagScan[0].PearsonR.ShouldBe(0.063);
-		response.AerobicHighLagScan[0].Coefficient.ShouldBe(-0.00124);
-		response.AerobicHighLagScan[0].StandardError.ShouldBe(0.00126);
-		response.AerobicHighLagScan[0].TStatistic.ShouldBe(-0.988);
-		response.AerobicHighLagScan[0].PRaw.ShouldBe(0.3231823798851991);
-		response.AerobicHighLagScan[0].RSquared.ShouldBe(0.0502);
-		response.AerobicHighLagScan[0].Failure.ShouldBe(HypothesisFitFailure.None);
 	}
 
 	private static HypothesisReport Report(IReadOnlyList<HypothesisResult> tests) =>

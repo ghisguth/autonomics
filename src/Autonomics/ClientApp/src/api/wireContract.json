@@ -8,7 +8,23 @@
     "GarminConnectionStatus": ["notConfigured", "connected", "expired", "mfaPending", "failed"],
     "HrZoneMethod": ["percentMax", "hrr", "garmin"],
     "HypothesisFitFailure": ["none", "insufficientData", "constantPredictor"],
-    "HypothesisSeries": ["vo2MaxChange", "leanRatioChange", "sleepScore", "hrvLastNight", "loadAerobicHigh", "loadAnaerobic", "acwr", "restingHrChange", "hrvChange", "totalLoad", "weightLossWeek", "stressAvg", "steps"],
+    "HypothesisSeries": [
+      "vo2MaxChange",
+      "leanRatioChange",
+      "sleepScore",
+      "sleepDurationHours",
+      "hrvLastNight",
+      "loadAerobicHigh",
+      "loadAerobicHigh3WeekMean",
+      "loadAnaerobic",
+      "acwr",
+      "restingHrChange",
+      "hrvChange",
+      "totalLoad",
+      "weightLossWeek",
+      "stressAvg",
+      "steps"
+    ],
     "HypothesisVerdict": ["holds", "suggestive", "weak", "noEffect", "insufficientData"],
     "LeanMassStatus": ["unknown", "ok", "nearFloor", "losingLean", "belowFloor"],
     "ReprocessScope": ["daily", "body", "activities"],
@@ -261,8 +277,7 @@
       "firstWeek": "string | null",
       "lastWeek": "string | null",
       "familySize": "number",
-      "tests": "HypothesisDto[]",
-      "aerobicHighLagScan": "HypothesisLagDto[]"
+      "tests": "HypothesisDto[]"
     },
     "HypothesisDto": {
       "key": "string",
@@ -283,21 +298,6 @@
       "pAdjusted": "number | null",
       "verdict": "HypothesisVerdict",
       "signAsExpected": "boolean | null"
-    },
-    "HypothesisLagDto": {
-      "lagWeeks": "number",
-      "n": "number",
-      "effectiveN": "number",
-      "windowStart": "string | null",
-      "windowEnd": "string | null",
-      "pearsonR": "number | null",
-      "coefficient": "number | null",
-      "standardError": "number | null",
-      "tStatistic": "number | null",
-      "pRaw": "number | null",
-      "rSquared": "number | null",
-      "failure": "HypothesisFitFailure",
-      "isBest": "boolean"
     },
     "NewHrZoneProfile": {
       "validFrom": "string",

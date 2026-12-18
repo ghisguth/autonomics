@@ -11,7 +11,8 @@ describe("hypotheses labels", () => {
 		expect(statementFor("stressAvg", "sleepScore")).toBe("Stress → sleep score");
 		expect(statementFor("sleepScore", "hrvLastNight")).toBe("Sleep score → HRV last night");
 		expect(statementFor("leanRatioChange", "vo2MaxChange")).toBe("Lean ratio change → VO2 max change");
-		expect(statementFor("loadAerobicHigh", "vo2MaxChange")).toBe("High aerobic load → VO2 max change");
+		expect(statementFor("loadAerobicHigh3WeekMean", "vo2MaxChange")).toBe("3-week mean high aerobic load → VO2 max change");
+		expect(statementFor("stressAvg", "sleepDurationHours")).toBe("Stress → sleep duration");
 	});
 
 	it("reads outcomes in lower case while predictors stay capitalized, acronyms intact", () => {
@@ -26,11 +27,10 @@ describe("hypotheses labels", () => {
 		expect(weekRange(null, null)).toBe("—");
 	});
 
-	it("reads the lag as same week, weeks later, or the H4 best of the scan", () => {
-		expect(lagText("H10", 0)).toBe("same week");
-		expect(lagText("H2", 1)).toBe("1 wk later");
-		expect(lagText("H8", 2)).toBe("2 wk later");
-		expect(lagText("H4", 4)).toBe("best 4 of 1-10 wks");
+	it("reads the lag as same week at 0 and weeks later otherwise", () => {
+		expect(lagText(0)).toBe("same week");
+		expect(lagText(1)).toBe("1 wk later");
+		expect(lagText(2)).toBe("2 wk later");
 	});
 
 	it("labels and tones every verdict, reusing the runs wording for insufficient data", () => {

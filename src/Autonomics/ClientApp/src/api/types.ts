@@ -26,7 +26,23 @@ export type HrZoneMethod = (typeof HR_ZONE_METHODS)[number];
 export const HYPOTHESIS_FIT_FAILURES = ["none", "insufficientData", "constantPredictor"] as const;
 export type HypothesisFitFailure = (typeof HYPOTHESIS_FIT_FAILURES)[number];
 
-export const HYPOTHESIS_SERIES = ["vo2MaxChange", "leanRatioChange", "sleepScore", "hrvLastNight", "loadAerobicHigh", "loadAnaerobic", "acwr", "restingHrChange", "hrvChange", "totalLoad", "weightLossWeek", "stressAvg", "steps"] as const;
+export const HYPOTHESIS_SERIES = [
+	"vo2MaxChange",
+	"leanRatioChange",
+	"sleepScore",
+	"sleepDurationHours",
+	"hrvLastNight",
+	"loadAerobicHigh",
+	"loadAerobicHigh3WeekMean",
+	"loadAnaerobic",
+	"acwr",
+	"restingHrChange",
+	"hrvChange",
+	"totalLoad",
+	"weightLossWeek",
+	"stressAvg",
+	"steps",
+] as const;
 export type HypothesisSeries = (typeof HYPOTHESIS_SERIES)[number];
 
 export const HYPOTHESIS_VERDICTS = ["holds", "suggestive", "weak", "noEffect", "insufficientData"] as const;
@@ -778,7 +794,6 @@ export interface HypothesesResponse {
 	lastWeek: string | null;
 	familySize: number;
 	tests: HypothesisDto[];
-	aerobicHighLagScan: HypothesisLagDto[];
 }
 
 export interface HypothesisDto {
@@ -800,20 +815,4 @@ export interface HypothesisDto {
 	pAdjusted: number | null;
 	verdict: HypothesisVerdict;
 	signAsExpected: boolean | null;
-}
-
-export interface HypothesisLagDto {
-	lagWeeks: number;
-	n: number;
-	effectiveN: number;
-	windowStart: string | null;
-	windowEnd: string | null;
-	pearsonR: number | null;
-	coefficient: number | null;
-	standardError: number | null;
-	tStatistic: number | null;
-	pRaw: number | null;
-	rSquared: number | null;
-	failure: HypothesisFitFailure;
-	isBest: boolean;
 }

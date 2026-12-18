@@ -8,8 +8,10 @@ export const seriesLabels: Record<HypothesisSeries, string> = {
 	vo2MaxChange: "VO2 max change",
 	leanRatioChange: "lean ratio change",
 	sleepScore: "sleep score",
+	sleepDurationHours: "sleep duration",
 	hrvLastNight: "HRV last night",
 	loadAerobicHigh: "high aerobic load",
+	loadAerobicHigh3WeekMean: "3-week mean high aerobic load",
 	loadAnaerobic: "anaerobic load",
 	acwr: "ACWR",
 	restingHrChange: "resting HR change",
@@ -31,15 +33,8 @@ export function weekRange(firstWeek: string | null, lastWeek: string | null): st
 	return firstWeek === null || lastWeek === null ? "—" : formatDayRange(firstWeek, lastWeek);
 }
 
-/** The one test whose verdict reads a lag scan: H4's lag column shows the best lag of its 1-10 scan, and its row and card carry the scan toggle. */
-export const LAG_SCAN_KEY = "H4";
-
-/** The lag column: `same week` at 0, `<n> wk later` otherwise; a lag-scan test reads the best lag of its 1-10 scan. */
-export function lagText(key: string, lagWeeks: number): string {
-	if (key === LAG_SCAN_KEY) {
-		return `best ${lagWeeks} of 1-10 wks`;
-	}
-
+/** The lag column: `same week` at 0, `<n> wk later` otherwise. */
+export function lagText(lagWeeks: number): string {
 	return lagWeeks === 0 ? "same week" : `${lagWeeks} wk later`;
 }
 

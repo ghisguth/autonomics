@@ -35,7 +35,7 @@ public sealed class HypothesesController : ControllerBase
 
 	/// <summary>Runs the 14 POC tests over every Monday-Sunday week the whole history spans; nothing is stored.</summary>
 	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>The tests with their verdicts, the BH-adjusted p values and the H4 lag scan, <c>503</c> without a database.</returns>
+	/// <returns>The tests with their verdicts and the BH-adjusted p values, <c>503</c> without a database.</returns>
 	[HttpGet("hypotheses")]
 	[ProducesResponseType<HypothesesResponse>(StatusCodes.Status200OK)]
 	[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
@@ -62,7 +62,6 @@ public sealed class HypothesesController : ControllerBase
 		LastWeek = report.LastWeek,
 		FamilySize = report.FamilySize,
 		Tests = [.. report.Tests.Select(MapTest)],
-		AerobicHighLagScan = [.. report.AerobicHighLagScan.Select(MapLag)],
 	};
 
 	private static HypothesisDto MapTest(HypothesisResult result)
@@ -89,27 +88,6 @@ public sealed class HypothesesController : ControllerBase
 			PAdjusted = result.PAdjusted,
 			Verdict = result.Verdict,
 			SignAsExpected = result.SignAsExpected,
-		};
-	}
-
-	private static HypothesisLagDto MapLag(HypothesisLagScanRow row)
-	{
-		var fit = row.Fit;
-		return new HypothesisLagDto
-		{
-			LagWeeks = fit.LagWeeks,
-			N = fit.N,
-			EffectiveN = fit.EffectiveN,
-			WindowStart = fit.WindowStart,
-			WindowEnd = fit.WindowEnd,
-			PearsonR = Round(fit.PearsonR, PearsonRDecimals),
-			Coefficient = Round(fit.Coefficient, CoefficientDecimals),
-			StandardError = Round(fit.StandardError, StandardErrorDecimals),
-			TStatistic = Round(fit.TStatistic, TStatisticDecimals),
-			PRaw = fit.PRaw,
-			RSquared = Round(fit.RSquared, RSquaredDecimals),
-			Failure = fit.Failure,
-			IsBest = row.IsBest,
 		};
 	}
 

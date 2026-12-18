@@ -18,6 +18,10 @@ public enum HypothesisSeries
 	[JsonStringEnumMemberName("sleepScore")]
 	SleepScore,
 
+	/// <summary>The sleep duration in hours: the weekly mean of the daily seconds divided by 3600.</summary>
+	[JsonStringEnumMemberName("sleepDurationHours")]
+	SleepDurationHours,
+
 	/// <summary>The last-night HRV in ms.</summary>
 	[JsonStringEnumMemberName("hrvLastNight")]
 	HrvLastNight,
@@ -25,6 +29,10 @@ public enum HypothesisSeries
 	/// <summary>The high aerobic load.</summary>
 	[JsonStringEnumMemberName("loadAerobicHigh")]
 	LoadAerobicHigh,
+
+	/// <summary>The trailing 3-week mean of the high aerobic load, null until all 3 weeks have one.</summary>
+	[JsonStringEnumMemberName("loadAerobicHigh3WeekMean")]
+	LoadAerobicHigh3WeekMean,
 
 	/// <summary>The anaerobic load.</summary>
 	[JsonStringEnumMemberName("loadAnaerobic")]
