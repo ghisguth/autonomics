@@ -60,6 +60,7 @@ public sealed class SettingsStore : ISettingsStore
 		row.Throttle = JsonSerializer.Serialize(settings.Throttle, Json);
 		row.RunClassification = JsonSerializer.Serialize(settings.RunClassification, Json);
 		row.Targets = JsonSerializer.Serialize(settings.Targets, Json);
+		row.Strength = JsonSerializer.Serialize(settings.Strength, Json);
 		row.UpdatedAt = _timeProvider.GetUtcNow();
 		await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return ToDto(row);
@@ -174,6 +175,7 @@ public sealed class SettingsStore : ISettingsStore
 		Throttle = Read<ThrottleSettings>(row.Throttle, "app_settings.throttle"),
 		RunClassification = Read<RunClassificationSettings>(row.RunClassification, "app_settings.run_classification"),
 		Targets = Read<TargetSettings>(row.Targets, "app_settings.targets"),
+		Strength = Read<StrengthSettings>(row.Strength, "app_settings.strength"),
 		UpdatedAt = row.UpdatedAt,
 	};
 

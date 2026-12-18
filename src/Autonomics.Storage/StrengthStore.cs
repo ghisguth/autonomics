@@ -31,7 +31,7 @@ public sealed class StrengthStore : IStrengthStore
 		var sessions = await activities
 			.OrderBy(e => e.StartTimeLocal)
 			.ThenBy(e => e.ActivityId)
-			.Select(e => new { e.ActivityId, e.StartTimeLocal, e.Date, e.TypeKey, e.WorkoutType, e.Name, e.DurationS, e.MovingS, e.AvgHrBpm, e.MaxHrBpm, e.AnaerobicTe, e.TrainingLoad })
+			.Select(e => new { e.ActivityId, e.StartTimeLocal, e.Date, e.TypeKey, e.WorkoutType, e.Name, e.DurationS, e.MovingS, e.AvgHrBpm, e.MaxHrBpm, e.AnaerobicTe, e.TrainingLoad, e.FitSha256 })
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 		var entries = await context.StrengthSets.AsNoTracking()
@@ -49,6 +49,7 @@ public sealed class StrengthStore : IStrengthStore
 			Date = a.Date,
 			TypeKey = a.TypeKey,
 			WorkoutType = a.WorkoutType,
+			FitSha256 = a.FitSha256,
 			Name = a.Name,
 			DurationS = a.DurationS,
 			MovingS = a.MovingS,
