@@ -264,6 +264,32 @@ public sealed class RunClassifierTests
 	}
 
 	[Fact]
+	public void ClassifyShouldMatchARuleOnTheFirstZone()
+	{
+		// Arrange: zone 1 of 5 holds 100 s; 99 s keeps the seconds seam out of the match so only the lower bound is pinned.
+		var rule = Rule("Zone1", WorkoutType.BaseRecovery, zone: 1, minZoneS: 99);
+
+		// Act
+		var result = RunClassifier.Classify(Facts(), [rule]);
+
+		// Assert
+		result.Rule.ShouldBe("Zone1");
+	}
+
+	[Fact]
+	public void ClassifyShouldMatchARuleOnTheLastZone()
+	{
+		// Arrange: zone 5 of 5 holds 500 s; 499 s keeps the seconds seam out of the match so only the upper bound is pinned.
+		var rule = Rule("Zone5", WorkoutType.Threshold, zone: 5, minZoneS: 499);
+
+		// Act
+		var result = RunClassifier.Classify(Facts(), [rule]);
+
+		// Assert
+		result.Rule.ShouldBe("Zone5");
+	}
+
+	[Fact]
 	public void ClassifyShouldFailAZoneRuleWhenThereAreNoZones()
 	{
 		// Arrange
