@@ -388,6 +388,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 		run.ExitCode.ShouldBe(0, run.Output);
 		run.Row("app_settings").ShouldBe([0, 0, 0, 0]);
 		run.Row("hr_zone_profiles").ShouldBe([0, 0, 0, 0]);
+		run.Row("day_tags").ShouldBe([0, 0, 0, 0]);
 		Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length.ShouldBe(9);
 		Directory.Exists(Path.Combine(target, "settings")).ShouldBeFalse();
 	}

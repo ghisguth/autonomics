@@ -21,8 +21,8 @@ namespace Autonomics.Seeder.Commands;
 /// <c>sync</c> and <c>blobs-sync</c>: writes the raw tables it is given back into the archive in the canonical file
 /// format, one file per row, from one read-only snapshot. A file is rewritten only when its bytes differ, through a
 /// temporary file in the same directory. No file is deleted, with one exception: the tables that opt into a removal
-/// (today <c>hr_zone_profiles</c> and <c>activity_workout_overrides</c>) lose the archive files of rows the database no
-/// longer holds, so a profile or an override deleted through the API does not come back on the next <c>db-seed</c>.
+/// (today <c>hr_zone_profiles</c>, <c>activity_workout_overrides</c> and <c>day_tags</c>) lose the archive files of rows the
+/// database no longer holds, so a profile, override or cleared day deleted through the API does not come back on the next <c>db-seed</c>.
 /// That removal is refused when the table holds no rows while the directory does hold files — the wipe would delete the
 /// whole archive — unless <c>--force-empty-removal</c> is passed; a refusal prints a warning badge and keeps the exit
 /// code 0. A dry run counts the same way and writes (and creates, and removes) nothing.

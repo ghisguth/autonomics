@@ -30,7 +30,7 @@ internal interface ISyncTable
 	/// <summary>
 	/// Plans the removal of this table's stale archive files: the directory whose files the sync removes when the database no longer holds
 	/// their row, the SQL that returns one held file name per row, and the predicate that says which names in the directory are this
-	/// table's (<c>hr_zone_profiles</c>: <c>yyyy-MM-dd.json</c>, <c>activity_workout_overrides</c>: <c>&lt;id&gt;.json</c>); only those
+	/// table's (<c>hr_zone_profiles</c>: <c>yyyy-MM-dd.json</c>, <c>activity_workout_overrides</c>: <c>&lt;id&gt;.json</c>, <c>day_tags</c>: <c>yyyy-MM-dd.json</c>); only those
 	/// are removed, anything else in the directory stays. <see langword="null"/> when every file the table wrote stays.
 	/// </summary>
 	/// <param name="layout">The run's archive layout.</param>

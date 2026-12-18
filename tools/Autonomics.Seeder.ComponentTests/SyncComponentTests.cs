@@ -309,6 +309,104 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 	}
 
 	[Fact]
+	public async Task SyncShouldRoundTripDayTagsAsync()
+	{
+		// Arrange: database 1 holds two days with tags inserted out of ordinal order (the seeder only sees the table).
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into day_tags (date, tag) values ('2026-11-20', 'illness'), ('2026-11-20', 'alcohol'), ('2026-11-21', 'travel')");
+		var b = NewTarget();
+
+		// Act: sync into B, seed B into database 2, sync database 2 back into B again.
+		var sync = await SyncAsync("sync", main, b);
+		var main2 = await postgres.CreateDatabaseAsync();
+		var seed = await SeedRun.ExecuteAsync(main2, b, _time);
+		var again = await SyncAsync("sync", main2, b);
+
+		// Assert: B's files are canonical and sorted ordinally, database 2 holds the same rows, and the second sync is Unchanged.
+		sync.ExitCode.ShouldBe(0, sync.Output);
+		sync.Row("day_tags").ShouldBe([2, 2, 0, 0]);
+		var file = Path.Combine(b, "settings", "day_tags", "2026-11-20.json");
+		(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken))
+			.ShouldBe("{\n    \"tags\": [\n        \"alcohol\",\n        \"illness\"\n    ]\n}\n");
+		seed.ExitCode.ShouldBe(0, seed.Output);
+		seed.Row("day_tags").ShouldBe([0, 3, 0, 0, 0, 3]);
+		const string query = "select date::text, tag from day_tags order by date, tag";
+		(await QueryAsync(main2, query)).ShouldBe(await QueryAsync(main, query));
+		again.ExitCode.ShouldBe(0, again.Output);
+		again.Row("day_tags").ShouldBe([2, 0, 2, 0]);
+	}
+
+	[Fact]
+	public async Task ClearedDayTagsFileShouldBeRemovedOnSyncAsync()
+	{
+		// Arrange: two tagged days synced into a target that also holds a stray file; one day is cleared by SQL, standing in for PUT [].
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into day_tags (date, tag) values ('2026-11-20', 'alcohol'), ('2026-11-20', 'illness'), ('2026-11-21', 'travel')");
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("day_tags").ShouldBe([2, 2, 0, 0]);
+		var stale = Path.Combine(target, "settings", "day_tags", "2026-11-20.json");
+		var stray = Path.Combine(target, "settings", "day_tags", "latest.json");
+		await File.WriteAllTextAsync(stray, "{}", TestContext.Current.CancellationToken);
+		await TestSql.ExecuteAsync(main, "delete from day_tags where date = '2026-11-20'");
+
+		// Act and assert: dry run counts the removal without deleting; real sync removes the cleared day and keeps the other day and stray file.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("day_tags").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("day_tags").ShouldBe([1, 0, 1, 1]);
+		File.Exists(stale).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "day_tags", "2026-11-21.json")).ShouldBeTrue();
+		File.Exists(stray).ShouldBeTrue();
+	}
+
+	[Fact]
+	public async Task SyncShouldRefuseToRemoveTheWholeDayTagsArchiveWhenTheTableIsEmptyAsync()
+	{
+		// Arrange: two tagged days synced into a target, then all rows deleted by SQL, standing in for an empty or wrong database.
+		_archive.WithValidContent();
+		var main = await postgres.CreateDatabaseAsync();
+		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
+		await TestSql.ExecuteAsync(main, "insert into day_tags (date, tag) values ('2026-11-20', 'alcohol'), ('2026-11-21', 'travel')");
+		var target = NewTarget();
+		(await SyncAsync("sync", main, target)).Row("day_tags").ShouldBe([2, 2, 0, 0]);
+		await TestSql.ExecuteAsync(main, "delete from day_tags");
+		var first = Path.Combine(target, "settings", "day_tags", "2026-11-20.json");
+		var second = Path.Combine(target, "settings", "day_tags", "2026-11-21.json");
+
+		// Act and assert: dry run and real run warn and keep both files; --force-empty-removal removes both files.
+		var dry = await SyncAsync("sync", main, target, "--dry-run");
+		dry.ExitCode.ShouldBe(0, dry.Output);
+		dry.Row("day_tags").ShouldBe([0, 0, 0, 0]);
+		dry.Output.ShouldContain("WARNING");
+		dry.Output.ShouldContain("day_tags");
+		dry.Output.ShouldContain("--force-empty-removal");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var run = await SyncAsync("sync", main, target);
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("day_tags").ShouldBe([0, 0, 0, 0]);
+		run.Output.ShouldContain("WARNING");
+		File.Exists(first).ShouldBeTrue();
+		File.Exists(second).ShouldBeTrue();
+
+		var forced = await SyncAsync("sync", main, target, "--force-empty-removal");
+		forced.ExitCode.ShouldBe(0, forced.Output);
+		forced.Row("day_tags").ShouldBe([0, 0, 0, 2]);
+		forced.Output.ShouldContain("removed 2 file(s)");
+		File.Exists(first).ShouldBeFalse();
+		File.Exists(second).ShouldBeFalse();
+	}
+
+	[Fact]
 	public async Task SyncShouldWriteTheCanonicalJsonFormatAsync()
 	{
 		// Arrange

@@ -17,7 +17,7 @@ public static class SeederUsage
 		console.WriteLine("Commands:");
 		console.WriteLine("  seed                       Load daily payloads, activity meta, profiles, FitIndex CSVs, settings, HR zone profiles, workout-type overrides and day tags (default).");
 		console.WriteLine("  blobs-seed                 Load activity FIT zips, with their sha256, into the blob database.");
-		console.WriteLine("  sync                       Write the main database (settings, HR zone profiles and workout-type overrides included) back into data/ in the canonical format; removes the profile and override files the database no longer holds (a removal against a zero-row table is refused without --force-empty-removal).");
+		console.WriteLine("  sync                       Write the main database (settings, HR zone profiles, workout-type overrides and day tags included) back into data/ in the canonical format; removes the profile, override and day-tag files the database no longer holds (a removal against a zero-row table is refused without --force-empty-removal).");
 		console.WriteLine("  blobs-sync                 Write the activity FIT zips back into data/ verbatim; never deletes.");
 		console.WriteLine("  mock-clean                 Delete the rows the local mock sync wrote (source 'mock', its sync_runs and FIT blobs) from both databases.");
 		console.WriteLine();
