@@ -95,8 +95,9 @@ An unknown endpoint directory, file name, activity id or CSV header refuses the 
 written, the paths listed). `DRY_RUN=1` prints the same table and merges nothing.
 
 The settings (M1.19) live beside `garmin/` and `fitindex/`: `settings/app_settings.json` (the row as an object with
-`throttle`, `run_classification`, `targets` and `updated_at`, a UTC instant such as `2026-03-01T08:30:00.123456Z`) and
-`settings/hr_zone_profiles/<valid_from YYYY-MM-DD>.json` (every column but `id` and `valid_from`; `note` may be null).
+`throttle`, `run_classification`, `targets`, `strength`, `training_calendar` and `updated_at`, a UTC instant such as
+`2026-03-01T08:30:00.123456Z`) and `settings/hr_zone_profiles/<valid_from YYYY-MM-DD>.json` (every column but `id` and
+`valid_from`; `note` may be null).
 `db-seed` lets the file win for `app_settings` only when a section or `updated_at` differs and the database row's
 `updated_at` is null or older than the file's (no file: the row is untouched). A database row saved at the same instant
 or later is kept and counted under Kept (the database is the primary copy of user input, so settings saved in the SPA
