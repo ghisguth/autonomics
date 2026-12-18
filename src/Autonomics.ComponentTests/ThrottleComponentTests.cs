@@ -307,6 +307,40 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task DayTagsWrittenBySqlBeforeGetThrottleShouldExcludeThoseDaysFromTheBaselineAsync()
+	{
+		// passes-at-base: pins existing ThrottleService day_tags reading for SQL-seeded rows (no PUT, no IDayTagStore).
+		// Arrange: 90 steady days ending on Last; baseline window D-87..D-28 has five illness days, D-3 is outside it, and D-50 is travel (not excluded).
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		await RollupSeed.AddWellnessAsync(factory, Steady(90));
+		await StoreThrottleAsync(factory, new ThrottleSettings { BaselineGapDays = 28, BaselineExcludedTags = [DayTag.Illness] });
+		const string sql = """
+			INSERT INTO day_tags (date, tag) VALUES
+				('2025-12-13', 'illness'),
+				('2025-12-14', 'illness'),
+				('2025-12-15', 'illness'),
+				('2025-12-16', 'illness'),
+				('2025-12-17', 'illness'),
+				('2026-03-07', 'illness'),
+				('2026-01-19', 'travel')
+			""";
+		await TestSql.ExecuteAsync(connection, sql);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["hrv"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["sleep"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["readiness"]!["baselineCount"]!.GetValue<int>().ShouldBe(55);
+		json["hrv"]!["value"]!.GetValue<double>().ShouldBe(60);
+	}
+
+	[Fact]
 	public async Task AStoredSettingShouldChangeTheVerdictAsync()
 	{
 		// Arrange: the last day dips from 60 to 55, which stays inside one standard deviation of the baseline.
