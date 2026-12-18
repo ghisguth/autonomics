@@ -662,6 +662,25 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void HrvFallingShouldNotFireWhenTheDropIsExactlyTheThresholdAndLastNightIsUnderTheFloor()
+	{
+		// Arrange: zero multipliers make the drop threshold and the floor exact (0 and 50); the drop is exactly 0,
+		// so only a `>` comparison keeps the rule clear although last night sits under the floor.
+		var days = Series(Today, hrv: [40, 60, 40, 60, 40, 60, 60, 60, 60, 60, 80, 40], sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 6, baselineGapDays: 6, minimumBaselineDays: 6, hrvAverageDays: 2, hrvFallingDays: 5, hrvSdMultiplier: 0, hrvFallingSdMultiplier: 0));
+
+		// Assert
+		day.HrvFalling.DropThreshold.ShouldBe(0);
+		day.HrvFalling.PreviousValue.ShouldBe(60);
+		Near(day.Hrv.Value, 60.0);
+		day.HrvFalling.LastNightMs.ShouldBe(40);
+		day.Hrv.Threshold.ShouldBe(50);
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
+	[Fact]
 	public void HrvFallingShouldNotFireWhenTheDropStaysUnderTheThresholdEvenUnderTheFloor()
 	{
 		// Arrange: last night sits under the floor, but the 7-day average fell by only 3 ms, under half the 10.95 SD.
