@@ -34,6 +34,22 @@ describe("SettingsFormView", () => {
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 	});
 
+	it("shows the weekly template as whole numbers with the stored defaults", () => {
+		render(<SettingsFormView {...props()} />);
+
+		const card = screen.getByRole("group", { name: "Weekly template" });
+		for (const [label, value] of [
+			["Planned quality runs /wk", "1"],
+			["Planned long runs /wk", "1"],
+			["Strength minimum /wk", "2"],
+			["Planned strength sessions /wk", "3"],
+		] as const) {
+			const input = within(card).getByLabelText(label);
+			expect(input).toHaveValue(Number(value));
+			expect(input).toHaveAttribute("step", "1");
+		}
+	});
+
 	it("says Settings saved only when the rules did not change", () => {
 		render(<SettingsFormView {...props({ saved: true })} />);
 

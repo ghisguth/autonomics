@@ -290,6 +290,22 @@ describe("SettingsPage", () => {
 		expect(puts()).toHaveLength(0);
 	});
 
+	it("invalidates the strength and weekly queries after a save that changed the weekly template, without a reprocess", async () => {
+		const { client, user } = await open();
+		client.setQueryData(["strength", "2026-11-10", "2026-12-09"], {});
+		client.setQueryData(["weekly", "2026-11-10", "2026-12-09"], {});
+
+		await user.clear(screen.getByLabelText("Planned strength sessions /wk"));
+		await user.type(screen.getByLabelText("Planned strength sessions /wk"), "4");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+		expect((putBody() as SettingsDto).targets.plannedStrengthSessionsPerWeek).toBe(4);
+		expect(reprocessBodies()).toHaveLength(0);
+		expect(client.getQueryState(["strength", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(["weekly", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+	});
+
 	it("invalidates cached body-goal queries for today and another date after a save that changed the targets", async () => {
 		const { client, user } = await open();
 		const today = todayIn(new Date(), TEST_TIME_ZONE);

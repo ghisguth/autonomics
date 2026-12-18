@@ -8,7 +8,7 @@ import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
 import { clippedLabel, isEmpty, weeklyCharts } from "./weeklyCharts";
 
 const swimHeading = "Swim";
-const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", swimHeading, "Total Load", "Weight (kg)"];
+const headings = ["Week (Mon)", "VO2 Max", "Avg HRV (ms)", "Avg RHR (bpm)", "Avg Sleep", "Avg Readiness", "Avg Stress", "Run", "Strength", "Template", swimHeading, "Total Load", "Weight (kg)"];
 
 function Sub({ children }: { children: ReactNode }) {
 	return (
@@ -50,7 +50,11 @@ function Row({ week, zebra, swim }: { week: WeeklyRollupDto; zebra: boolean; swi
 				{formatKm(t.runDistanceKm)}
 				<Sub>{plural(t.runSessions, "run", "runs")}</Sub>
 			</Cell>
-			<Cell>{formatWhole(t.strengthSessions)}</Cell>
+			<Cell>
+				{formatWhole(t.strengthSessions)}
+				{week.adherence !== null && week.adherence.plannedStrengthSessions > 0 && ` / ${week.adherence.plannedStrengthSessions}`}
+			</Cell>
+			<Template week={week} />
 			{swim && (
 				<Cell>
 					{formatWhole(t.swimDistanceM)} m<Sub>{plural(t.swimSessions, "swim", "swims")}</Sub>
@@ -66,6 +70,22 @@ function Row({ week, zebra, swim }: { week: WeeklyRollupDto; zebra: boolean; swi
 
 function Cell({ children }: { children: ReactNode }) {
 	return <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{children}</td>;
+}
+
+/** The week against the weekly template: the slots met of the plan, and under it the quality, long and strength counts; a clipped or current week is in progress, never a miss. */
+function Template({ week }: { week: WeeklyRollupDto }) {
+	const a = week.adherence;
+	if (a === null) {
+		return <Cell>in progress</Cell>;
+	}
+
+	const overZ2 = a.longRuns - a.compliantLongRuns;
+	return (
+		<Cell>
+			{a.slotsMet}/{a.slotsTotal}
+			<Sub>{`Q ${a.qualityRuns}/${a.plannedQualityRuns} · L ${a.compliantLongRuns}/${a.longRuns}${overZ2 > 0 ? ` (+${overZ2} over Z2)` : ""} · S ${a.strengthSessions}/${a.plannedStrengthMin}`}</Sub>
+		</Cell>
+	);
 }
 
 /** The weekly trend charts and the Monday-to-Sunday rollups table, as the API computed them. */

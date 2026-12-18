@@ -17,10 +17,16 @@ function Big({ children }: { children: ReactNode }) {
 	return <p className="mt-1 text-2xl font-semibold tabular-nums">{children}</p>;
 }
 
-/** The range at a glance: how many sessions, how often, how much weight moved and in which routines. */
+/** The range at a glance: how many sessions against the plan, how often, how much weight moved and in which routines. */
 export function StrengthOverviewView({ data }: { data: StrengthResponse }) {
+	const planned = data.plannedSessionsPerWeek > 0;
 	if (data.sessions === 0) {
-		return <p className="border-hairline bg-surface text-muted rounded-lg border p-6 text-sm">No strength sessions in this range</p>;
+		return (
+			<p className="border-hairline bg-surface text-muted rounded-lg border p-6 text-sm">
+				No strength sessions in this range
+				{planned ? ` — of ${formatDecimal(data.plannedSessions)} planned (${formatDecimal(data.compliancePercent ?? 0)}%)` : ""}
+			</p>
+		);
 	}
 
 	return (
@@ -28,12 +34,15 @@ export function StrengthOverviewView({ data }: { data: StrengthResponse }) {
 			<div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
 				<Card name="Sessions">
 					<Big>{data.sessions}</Big>
-					<p className="text-muted mt-1 text-xs tabular-nums">over {plural(data.spanDays, "day", "days")}</p>
+					<p className="text-muted mt-1 text-xs tabular-nums">
+						{planned ? `of ${formatDecimal(data.plannedSessions)} planned (${formatDecimal(data.compliancePercent ?? 0)}%) · ` : ""}over {plural(data.spanDays, "day", "days")}
+					</p>
 				</Card>
 				<Card name="Cadence">
 					<Big>
 						<Value value={data.sessionsPerWeek} format={(v) => `${formatDecimal(v)} /wk`} />
 					</Big>
+					{planned && <p className="text-muted mt-1 text-xs tabular-nums">target {data.plannedSessionsPerWeek} /wk</p>}
 				</Card>
 				<Card name="Sets per week">
 					<Big>

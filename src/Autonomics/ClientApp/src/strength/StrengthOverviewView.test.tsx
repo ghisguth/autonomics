@@ -40,6 +40,30 @@ describe("StrengthOverviewView", () => {
 		expect(screen.queryByRole("group")).not.toBeInTheDocument();
 	});
 
+	it("shows done against the plan on the Sessions card and the target on the Cadence card", () => {
+		render(<StrengthOverviewView data={{ ...strength, plannedSessionsPerWeek: 3, plannedSessions: 15.0, compliancePercent: 20.0 }} />);
+
+		expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("of 15.0 planned (20.0%) · over 8 days")).toBeInTheDocument();
+		expect(within(screen.getByRole("group", { name: "Cadence" })).getByText("target 3 /wk")).toBeInTheDocument();
+	});
+
+	it("keeps the plan out of the cards when nothing is planned", () => {
+		render(<StrengthOverviewView data={strength} />);
+
+		expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("over 8 days")).toBeInTheDocument();
+		expect(screen.queryByText(/planned|target/)).not.toBeInTheDocument();
+	});
+
+	it("shows the planned gap in the empty state when a plan exists", () => {
+		render(
+			<StrengthOverviewView
+				data={{ ...strength, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, setsPerWeek: null, workMinutesPerWeek: null, routines: [], plannedSessionsPerWeek: 3, plannedSessions: 15.0, compliancePercent: 0 }}
+			/>,
+		);
+
+		expect(screen.getByText("No strength sessions in this range — of 15.0 planned (0.0%)")).toBeInTheDocument();
+	});
+
 	it("shows a dash for a missing sets or work time rate", () => {
 		render(<StrengthOverviewView data={{ ...strength, setsPerWeek: null, workMinutesPerWeek: null }} />);
 
