@@ -8197,3 +8197,15 @@ tasks:
     batch'
   fixes: M4.46
   batch: B014
+- id: M4.73
+  milestone: M4
+  title: 'Seeder: archive and restore day_tags (user input with no raw source), as M4.72 does for activity_workout_overrides'
+  tier: T2
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'Architect 2026-12-18, found while briefing M4.72: day_tags is user input with no raw source and the Seeder does
+    not round-trip it (docs/architecture/DATA-MODEL.md ''Not round-tripped by db-sync/db-seed yet (Later item 4)''). A
+    db-seed or db-sync drops every tag, so the Throttle baseline exclusions that read them change silently. Follow M4.72''s
+    table pattern once it lands. Not in B014: a documented deferral, not a B014 defect.'
+  fixes: none
