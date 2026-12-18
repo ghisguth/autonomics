@@ -2854,3 +2854,27 @@ class MissingRegistryTest(RepoCase):
                                      "feature")
         self.assertEqual(code, 1, out + err)
         self.assertIn("no milestone M0", err)
+
+    # passes-at-base: guards default load() refusal for commands not listed to tolerate missing registry
+    def test_unlisted_commands_still_refuse_missing_registry(self):
+        for argv in (("brief", "M0.1"), ("end", "M0.1"), ("cap", "lanes", "1")):
+            code, out, err = self.invoke(*argv)
+            self.assertEqual(code, 1, (argv, out, err))
+            self.assertIn("%s does not exist yet" % check.REGISTRY, err, argv)
+
+    # passes-at-base: guards save() mode preservation when overwriting an existing registry.yaml
+    def test_save_preserves_existing_file_mode(self):
+        reg_path = os.path.join(self.repo, check.REGISTRY)
+        self.write(check.REGISTRY, yaml.safe_dump({
+            "caps": {"lanes": 1, "batchTasks": 40, "groupMax": 4, "workNoGo": 3, "testsNoGo": 4, "openFixes": 10,
+                     "bundleItems": 6},
+            "milestones": [{"id": "M0", "name": "M0", "exit": "-", "status": "open"}],
+            "batches": [],
+            "tasks": [],
+        }))
+        os.chmod(reg_path, 0o640)
+        self.commit("docs: 0640 registry")
+        code, out, err = self.invoke("add", "--milestone", "M0", "--title", "First", "--tier", "T1", "--kind",
+                                     "feature")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(stat.S_IMODE(os.stat(reg_path).st_mode), 0o640)
