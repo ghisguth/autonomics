@@ -202,6 +202,87 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	}
 
 	[Fact]
+	public async Task SeedShouldRestoreTheDayTagsFromTheArchiveAsync()
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings().WithDayTags();
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+		var again = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("day_tags").ShouldBe([0, 2, 0, 0, 0, 2]);
+		var rows = await QueryAsync(connection, "select date::text, tag from day_tags order by date, tag");
+		rows.Select(r => $"{r[0]} {r[1]}").ShouldBe(["2026-11-20 alcohol", "2026-11-20 illness"]);
+		again.ExitCode.ShouldBe(0, again.Output);
+		again.Row("day_tags").ShouldBe([2, 0, 0, 0, 2, 2]);
+	}
+
+	[Fact]
+	public async Task SeedDryRunShouldReportTheDayTagsAndChangeNothingAsync()
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings().WithDayTags();
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, "--dry-run");
+
+		// Assert
+		run.ExitCode.ShouldBe(0, run.Output);
+		run.Row("day_tags").ShouldBe([0, 2, 0, 0, 0, 2]);
+		(await QueryAsync(connection, "select count(*) from day_tags"))[0][0].ShouldBe(0L);
+		await AssertUntouchedAsync(connection);
+	}
+
+	[Theory]
+	[InlineData("insert into day_tags (date, tag) values ('2026-11-20', 'alcohol')", new[] { "2026-11-20 alcohol" })]
+	[InlineData("insert into day_tags (date, tag) values ('2026-11-20', 'alcohol'), ('2026-11-20', 'illness'), ('2026-11-20', 'travel')", new[] { "2026-11-20 alcohol", "2026-11-20 illness", "2026-11-20 travel" })]
+	[InlineData("insert into day_tags (date, tag) values ('2026-11-20', 'alcohol'), ('2026-11-20', 'race')", new[] { "2026-11-20 alcohol", "2026-11-20 race" })]
+	public async Task SeedShouldRefuseADayTagsFileWhoseDateTheDatabaseHoldsWithOtherTagsAsync(string insertSql, string[] expected)
+	{
+		// Arrange: the database already holds a different tag set for 2026-11-20 (missing, extra, or swapped tag).
+		_archive.WithValidContent().WithSettings().WithDayTags();
+		var connection = await postgres.CreateDatabaseAsync();
+		await TestSql.ExecuteAsync(connection, insertSql);
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time);
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain("settings/day_tags/2026-11-20.json");
+		run.Output.ShouldContain("make db-sync");
+		run.Output.ShouldContain("Nothing was written.");
+		var rows = await QueryAsync(connection, "select date::text, tag from day_tags order by date, tag");
+		rows.Select(r => $"{r[0]} {r[1]}").ShouldBe(expected);
+		await AssertNothingElseWrittenAsync(connection);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task SeedShouldRefuseADayTagsFileThatBreaksTheTagCheckAsync(bool dryRun)
+	{
+		// Arrange
+		_archive.WithValidContent().WithSettings();
+		_archive.Write("settings/day_tags/2026-11-20.json", """{"tags": ["flu"]}""");
+		var connection = await postgres.CreateDatabaseAsync();
+
+		// Act
+		var run = await SeedRun.ExecuteAsync(connection, _archive.Root, _time, dryRun ? ["--dry-run"] : []);
+
+		// Assert
+		run.ExitCode.ShouldBe(1, run.Output);
+		run.Output.ShouldContain("settings/day_tags/2026-11-20.json");
+		run.Output.ShouldContain("Nothing was written.");
+		await AssertNothingWrittenAsync(connection);
+	}
+
+	[Fact]
 	public async Task SeedShouldRefuseAProfileWhoseDateTheDatabaseHoldsWithOtherValuesAsync()
 	{
 		// Arrange
@@ -265,6 +346,15 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00", "workout_type": "threshold"}""")]
 	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-02-30T00:00:00Z", "workout_type": "threshold"}""")]
 	[InlineData("settings/activity_workout_overrides/latest.json", """{}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": ["illness"], "extra": 1}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """[]""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": "illness"}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": []}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": [5]}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": ["illness", "illness"]}""")]
+	[InlineData("settings/day_tags/2026-11-20.json", """{"tags": ["flu"]}""")]
+	[InlineData("settings/day_tags/latest.json", """{}""")]
 	public async Task SeedShouldRefuseAnInvalidSettingsFileNamingItAndWriteNothingAsync(string badFile, string content)
 	{
 		// Arrange
@@ -377,6 +467,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	{
 		(await QueryAsync(connection, "select count(*) from hr_zone_profiles"))[0][0].ShouldBe(0L);
 		(await QueryAsync(connection, "select count(*) from activity_workout_overrides"))[0][0].ShouldBe(0L);
+		(await QueryAsync(connection, "select count(*) from day_tags"))[0][0].ShouldBe(0L);
 		await AssertNothingElseWrittenAsync(connection);
 	}
 

@@ -64,6 +64,14 @@ public sealed class ArchiveBuilder : IDisposable
 		return this;
 	}
 
+	/// <summary>Adds one day's tags (unsorted in the file, to prove sorting on sync).</summary>
+	/// <returns>The builder.</returns>
+	public ArchiveBuilder WithDayTags()
+	{
+		Write("settings/day_tags/2026-11-20.json", """{"tags": ["illness", "alcohol"]}""");
+		return this;
+	}
+
 	public void Write(string relativePath, string content) => WriteBytes(relativePath, new UTF8Encoding(false).GetBytes(content));
 
 	public void WriteBytes(string relativePath, byte[] content)

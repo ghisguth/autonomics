@@ -25,6 +25,7 @@ public sealed class ArchiveLayout
 	private const string AppSettingsFileName = "app_settings.json";
 	private const string HrZoneProfilesDirectoryName = "hr_zone_profiles";
 	private const string ActivityWorkoutOverridesDirectoryName = "activity_workout_overrides";
+	private const string DayTagsDirectoryName = "day_tags";
 	private const string DateFormat = "yyyy-MM-dd";
 	private const string StartTimeFormat = "yyyy-MM-dd HH:mm:ss";
 	private const string MetaSuffix = "_meta.json";
@@ -69,6 +70,9 @@ public sealed class ArchiveLayout
 
 	/// <summary>Gets the directory of the workout-type overrides, one file per activity id.</summary>
 	public string ActivityWorkoutOverridesDirectory => Path.Combine(SettingsDirectory, ActivityWorkoutOverridesDirectoryName);
+
+	/// <summary>Gets the directory of the day tags, one file per day.</summary>
+	public string DayTagsDirectory => Path.Combine(SettingsDirectory, DayTagsDirectoryName);
 
 	/// <summary>Parses a daily payload's file name (<c>YYYY-MM-DD.json</c>).</summary>
 	/// <param name="fileName">The file name.</param>
@@ -166,6 +170,11 @@ public sealed class ArchiveLayout
 	/// <param name="activityId">The Garmin activity id.</param>
 	/// <returns>The path.</returns>
 	public string ActivityWorkoutOverridePath(long activityId) => Path.Combine(ActivityWorkoutOverridesDirectory, $"{activityId.ToString(CultureInfo.InvariantCulture)}.json");
+
+	/// <summary>Builds the path of a day's tag file.</summary>
+	/// <param name="date">The day.</param>
+	/// <returns>The path.</returns>
+	public string DayTagPath(DateOnly date) => Path.Combine(DayTagsDirectory, $"{date.ToString(DateFormat, CultureInfo.InvariantCulture)}.json");
 
 	/// <summary>Builds the path of a FitIndex CSV.</summary>
 	/// <param name="neutralName">The stored name (<c>&lt;kind&gt;-&lt;12 hex&gt;.csv</c>).</param>
@@ -272,8 +281,8 @@ public sealed class ArchiveLayout
 			}
 		}
 
-		var (appSettings, hrZoneProfiles, overrides) = ListSettings(problems);
-		return new ArchiveListing(daily, profiles, activities, fitIndex, appSettings, hrZoneProfiles, overrides, ActivityZipFiles(), problems);
+		var (appSettings, hrZoneProfiles, overrides, dayTags) = ListSettings(problems);
+		return new ArchiveListing(daily, profiles, activities, fitIndex, appSettings, hrZoneProfiles, overrides, dayTags, ActivityZipFiles(), problems);
 	}
 
 	// Canonical digits only: "042" would be the same activity as "44" in the database but not the same file on disk.
@@ -298,15 +307,16 @@ public sealed class ArchiveLayout
 	private static string[] Files(string directory, string pattern) =>
 		Directory.Exists(directory) ? [.. Directory.GetFiles(directory, pattern).Order(StringComparer.Ordinal)] : [];
 
-	// settings/ holds exactly app_settings.json, hr_zone_profiles/<date>.json and activity_workout_overrides/<id>.json; anything else is a problem, never ignored.
-	private (string? AppSettings, List<HrZoneProfileFile> Profiles, List<ActivityWorkoutOverrideFile> Overrides) ListSettings(List<string> problems)
+	// settings/ holds exactly app_settings.json, hr_zone_profiles/<date>.json, activity_workout_overrides/<id>.json and day_tags/<date>.json; anything else is a problem, never ignored.
+	private (string? AppSettings, List<HrZoneProfileFile> Profiles, List<ActivityWorkoutOverrideFile> Overrides, List<DayTagFile> DayTags) ListSettings(List<string> problems)
 	{
 		string? appSettings = null;
 		var profiles = new List<HrZoneProfileFile>();
 		var overrides = new List<ActivityWorkoutOverrideFile>();
+		var dayTags = new List<DayTagFile>();
 		if (!Directory.Exists(SettingsDirectory))
 		{
-			return (appSettings, profiles, overrides);
+			return (appSettings, profiles, overrides, dayTags);
 		}
 
 		foreach (var entry in Directory.GetFileSystemEntries(SettingsDirectory).Order(StringComparer.Ordinal))
@@ -344,6 +354,20 @@ public sealed class ArchiveLayout
 					}
 				}
 			}
+			else if (Directory.Exists(entry) && string.Equals(name, DayTagsDirectoryName, StringComparison.Ordinal))
+			{
+				foreach (var file in Directory.GetFileSystemEntries(entry).Order(StringComparer.Ordinal))
+				{
+					if (File.Exists(file) && TryParseDailyName(Path.GetFileName(file), out var date))
+					{
+						dayTags.Add(new DayTagFile(date, file));
+					}
+					else
+					{
+						problems.Add(Display(file));
+					}
+				}
+			}
 			else
 			{
 				problems.Add(Display(entry));
@@ -352,6 +376,7 @@ public sealed class ArchiveLayout
 
 		profiles.Sort((a, b) => a.ValidFrom.CompareTo(b.ValidFrom));
 		overrides.Sort((a, b) => a.ActivityId.CompareTo(b.ActivityId));
-		return (appSettings, profiles, overrides);
+		dayTags.Sort((a, b) => a.Date.CompareTo(b.Date));
+		return (appSettings, profiles, overrides, dayTags);
 	}
 }

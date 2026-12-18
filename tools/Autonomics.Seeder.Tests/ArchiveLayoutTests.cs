@@ -80,6 +80,9 @@ public sealed class ArchiveLayoutTests : IDisposable
 		ArchiveLayout.TryParseActivityOverrideName(Path.GetFileName(layout.ActivityWorkoutOverridePath(42)), out var overrideId).ShouldBeTrue();
 		overrideId.ShouldBe(42);
 		layout.ActivityWorkoutOverridePath(42).ShouldBe(Path.Combine(_root, "settings", "activity_workout_overrides", "42.json"));
+		ArchiveLayout.TryParseDailyName(Path.GetFileName(layout.DayTagPath(new DateOnly(2026, 11, 20))), out var tagDate).ShouldBeTrue();
+		tagDate.ShouldBe(new DateOnly(2026, 11, 20));
+		layout.DayTagPath(tagDate).ShouldBe(Path.Combine(_root, "settings", "day_tags", "2026-11-20.json"));
 		layout.FitIndexPath("scale-0123456789ab.csv").ShouldBe(Path.Combine(_root, "fitindex", "scale-0123456789ab.csv"));
 	}
 
@@ -165,6 +168,11 @@ public sealed class ArchiveLayoutTests : IDisposable
 		Write("settings/activity_workout_overrides/042.json", "{}");
 		Write("settings/activity_workout_overrides/-5.json", "{}");
 		Write("settings/activity_workout_overrides/nested/42.json", "{}");
+		Write("settings/day_tags/2026-11-21.json", "{}");
+		Write("settings/day_tags/2026-11-20.json", "{}");
+		Write("settings/day_tags/latest.json", "{}");
+		Write("settings/day_tags/2026-02-30.json", "{}");
+		Write("settings/day_tags/nested/2026-11-22.json", "{}");
 		Write("settings/other.json", "{}");
 		Write("settings/stray/2026-01-01.json", "{}");
 
@@ -181,6 +189,12 @@ public sealed class ArchiveLayoutTests : IDisposable
 				Path.Combine(_root, "settings", "activity_workout_overrides", "42.json"),
 				Path.Combine(_root, "settings", "activity_workout_overrides", "100.json"),
 			]);
+		listing.DayTags.Select(d => d.Date).ShouldBe([new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 21)]);
+		listing.DayTags.Select(d => d.Path).ShouldBe(
+			[
+				Path.Combine(_root, "settings", "day_tags", "2026-11-20.json"),
+				Path.Combine(_root, "settings", "day_tags", "2026-11-21.json"),
+			]);
 		listing.Problems.ShouldBe(
 			[
 				"settings/hr_zone_profiles/latest.json",
@@ -190,6 +204,9 @@ public sealed class ArchiveLayoutTests : IDisposable
 				"settings/activity_workout_overrides/042.json",
 				"settings/activity_workout_overrides/-5.json",
 				"settings/activity_workout_overrides/nested",
+				"settings/day_tags/latest.json",
+				"settings/day_tags/2026-02-30.json",
+				"settings/day_tags/nested",
 				"settings/other.json",
 				"settings/stray",
 			],
@@ -209,6 +226,7 @@ public sealed class ArchiveLayoutTests : IDisposable
 		listing.AppSettings.ShouldBeNull();
 		listing.HrZoneProfiles.ShouldBeEmpty();
 		listing.ActivityWorkoutOverrides.ShouldBeEmpty();
+		listing.DayTags.ShouldBeEmpty();
 		listing.Problems.ShouldBeEmpty();
 	}
 
