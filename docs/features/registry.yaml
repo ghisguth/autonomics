@@ -8195,7 +8195,7 @@ tasks:
   milestone: M3
   title: 'check.py quick: a detached worktree resolves every in-progress task report for visual-baselines, so a falsifier
     scratch tree trips a false RED'
-  tier: T1
+  tier: T2
   kind: process
   status: ready
   depends_on: []
