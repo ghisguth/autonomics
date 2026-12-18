@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -14,7 +15,7 @@ from unittest import mock
 
 from fitdata import SERIAL, invented
 
-from helpers import ROOT, RepoCase, check, fit, sh
+from helpers import GIT_ENV, ROOT, TOOLS, RepoCase, check, fit, sh
 
 PYTHON = os.path.join(ROOT, ".venv", "bin", "python")
 RUFF = os.path.join(ROOT, ".venv", "bin", "ruff")
@@ -2185,6 +2186,55 @@ class HarnessLaneContractTest(unittest.TestCase):
         self.assertTrue("never `git rebase` by hand" in agents)
         self.assertLessEqual(len(agents.encode("utf-8")), check.AGENTS_LIMIT)
         self.assertFalse("strictly one task at a time" in read_repo(".claude/skills/arg-orchestrate/SKILL.md"))
+
+
+class MissingRegistryCheckTest(CtxCase):
+    """M5.31: quick checks and make check pass when docs/features/ and registry.yaml are absent."""
+
+    # passes-at-base: locks existing check.py tolerance for missing docs/features
+    def test_quick_checks_and_make_check_pass_without_docs_features(self):
+        ctx = self.ctx()
+        found = check.check_registry(ctx)
+        self.assertEqual(names(found), [])
+        self.assertEqual(names(found, "INFO"), ["registry"])
+        self.assertEqual(check.check_tracked_logs(self.repo), [])
+        self.assertEqual(check.check_unscoped(ctx), [])
+        self.assertEqual(check.check_visual_baselines(ctx), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = os.path.realpath(tmp)
+            for name in ("ruff.toml", "Makefile", "Autonomics.slnx"):
+                shutil.copy2(os.path.join(ROOT, name), os.path.join(clean, name))
+            os.makedirs(os.path.join(clean, "deploy"), exist_ok=True)
+            shutil.copy2(os.path.join(ROOT, "deploy", "site.env"), os.path.join(clean, "deploy", "site.env"))
+            shutil.copytree(TOOLS, os.path.join(clean, "tools"),
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            with open(os.path.join(clean, "Autonomics.slnx"), encoding="utf-8") as f:
+                for rel in re.findall(r'Path="([^"]+\.csproj)"', f.read()):
+                    full = os.path.join(clean, rel)
+                    if not os.path.exists(full):
+                        os.makedirs(os.path.dirname(full), exist_ok=True)
+                        with open(full, "w", encoding="utf-8") as proj:
+                            proj.write("<Project />\n")
+            os.symlink(os.path.join(ROOT, ".venv"), os.path.join(clean, ".venv"))
+            sh(clean, "init", "-q")
+            sh(clean, "config", "user.name", "Test")
+            sh(clean, "config", "user.email", "dev@example.com")
+            sh(clean, "config", "commit.gpgsign", "false")
+            sh(clean, "add", "-A")
+            sh(clean, "commit", "-q", "-m", "chore: root")
+            env = dict(os.environ, **GIT_ENV)
+            proc = subprocess.run(["make", "check"], cwd=clean, env=env, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertRegex(proc.stdout, r"(?m)^registry\s+INFO\b")
+            buf = io.StringIO()
+            report = check.Report(buf)
+            base = sh(clean, "rev-parse", "HEAD").strip()
+            with mock.patch.object(check, "check_command", return_value=[]), \
+                    mock.patch.object(check, "check_python_suite", return_value=[]), \
+                    mock.patch.object(check, "check_visual", return_value=[]):
+                result = check.run_task(report, clean, base)
+            self.assertIsNotNone(result, buf.getvalue())
+            self.assertEqual(report.failures(), 0, buf.getvalue())
 
 
 if __name__ == "__main__":

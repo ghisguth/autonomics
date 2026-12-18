@@ -4,6 +4,8 @@ import io
 import json
 import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -12,7 +14,7 @@ from unittest import mock
 
 import yaml
 
-from helpers import GIT_ENV, TOOLS, RepoCase, arg, check, normalise_registry_diff, sh
+from helpers import GIT_ENV, ROOT, TOOLS, RepoCase, arg, check, normalise_registry_diff, sh
 
 HEADER = "# Autonomics registry.\n# A comment block that survives every save.\n\n"
 REGISTRY = {
@@ -2712,3 +2714,143 @@ class LanePairsTest(ArgCase):
         self.assertIn("lane pairs: 1 free of 1 (0 without a brief Scope)", self.ok("order", "--tasks", "M0.3,M4.1"))
         self.assertIn("lane pairs: 0 free of 1 (1 without a brief Scope)", self.ok("order", "--tasks", "M0.3,M0.4"))
         self.assertIn("lane forecast, lane pairs: 0 free of 1", self.ok("batch-start", "--ids", "M0.3,M0.5"))
+
+
+class MissingRegistryTest(RepoCase):
+    """M5.31: workflow commands and make targets work when docs/features/ and registry.yaml are absent."""
+
+    def setUp(self):
+        super().setUp()
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        env = mock.patch.dict(os.environ, {"COLUMNS": "80", "HOME": home.name})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(check.configure_colors, False)
+
+    def invoke(self, *argv, cwd=None):
+        """(exit code, stdout, stderr) of arg.py in self.repo (or cwd) with no registry written."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.chdir(cwd or self.repo), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = arg.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_read_commands_report_empty_without_registry(self):
+        for cmd in ("status", "status-short", "next", "order"):
+            code, out, err = self.invoke("--no-color", cmd)
+            self.assertEqual(code, 0, (cmd, out, err))
+            self.assertNotIn("Traceback", out + err)
+            self.assertIn("registry is empty", out, cmd)
+        code, out, err = self.invoke("check")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("registry: empty", out)
+        code, out, err = self.invoke("todo")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(json.loads(out), {"op": "rm"})
+        code, out, err = self.invoke("todo", "--plain")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out, "")
+
+    def test_make_targets_run_without_traceback_on_missing_registry(self):
+        shutil.copy2(os.path.join(ROOT, "Makefile"), os.path.join(self.repo, "Makefile"))
+        os.makedirs(os.path.join(self.repo, "deploy"), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, "deploy", "site.env"), os.path.join(self.repo, "deploy", "site.env"))
+        shutil.copytree(TOOLS, os.path.join(self.repo, "tools"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        os.symlink(os.path.join(ROOT, ".venv"), os.path.join(self.repo, ".venv"))
+        self.commit("chore: copy workflow files")
+        env = dict(os.environ, **GIT_ENV)
+        for target in ("status", "status-short", "next", "order"):
+            proc = subprocess.run(["make", "-s", target], cwd=self.repo, env=env, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, (target, proc.stdout, proc.stderr))
+            self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+            self.assertIn("registry is empty", proc.stdout, target)
+        for args, needle in ((["start-batch"], "refused:"), (["start-task", "ID=M0.1"], "refused:"),
+                             (["start-task"], "error:")):
+            proc = subprocess.run(["make", "-s", *args], cwd=self.repo, env=env, capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0, args)
+            self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+            self.assertIn(needle, proc.stderr, args)
+
+    def test_refused_commands_match_empty_registry_without_traceback(self):
+        cases = (
+            (("show", "M0.1"), "no task M0.1 in the registry"),
+            (("order", "--tasks", "M0.1"), "no task M0.1 in the registry"),
+            (("start", "M0.1"), "no task M0.1 in the registry"),
+            (("batch-start",), "no ids given"),
+            (("batch-start", "--ids", "M0.1"), "no task M0.1 in the registry"),
+        )
+        for argv, needle in cases:
+            code, out, err = self.invoke(*argv)
+            self.assertEqual(code, 1, (argv, out, err))
+            self.assertNotIn("Traceback", out + err)
+            self.assertIn("refused:", err, argv)
+            self.assertIn(needle, err, argv)
+
+    def test_add_creates_registry_and_dirs_on_first_use(self):
+        features_dir = os.path.join(self.repo, "docs", "features")
+        reg_path = os.path.join(self.repo, check.REGISTRY)
+        self.assertFalse(os.path.exists(features_dir))
+        code, out, err = self.invoke("add", "--milestone", "M0", "--title", "First", "--tier", "T1", "--kind",
+                                     "feature")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.splitlines()[-1], "M0.1")
+        self.assertEqual(stat.S_IMODE(os.stat(reg_path).st_mode), 0o644)
+        text = self.read(check.REGISTRY)
+        self.assertTrue(text.startswith(arg.EMPTY_HEADER))
+        data = yaml.safe_load(text)
+        self.assertEqual(data["caps"], arg.DEFAULT_CAPS)
+        self.assertEqual(set(arg.CAPS), set(data["caps"]))
+        self.assertEqual(data["milestones"], [{"id": "M0", "name": "M0", "exit": "-", "status": "open"}])
+        self.assertEqual(data["batches"], [])
+        self.assertEqual(data["tasks"][0]["id"], "M0.1")
+        self.assertEqual(data["tasks"][0]["status"], "ready")
+        self.assertEqual(sh(self.repo, "log", "-1", "--format=%s").strip(), "task(M0.1): added")
+        code, out, err = self.invoke("check")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("registry: ok", out)
+        code, out, err = self.invoke("add", "--milestone", "M0", "--title", "Second", "--tier", "T1", "--kind",
+                                     "feature")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.splitlines()[-1], "M0.2")
+        with tempfile.TemporaryDirectory() as other_tmp:
+            other = os.path.realpath(other_tmp)
+            sh(other, "init", "-q")
+            sh(other, "config", "user.name", "Test")
+            sh(other, "config", "user.email", "dev@example.com")
+            sh(other, "config", "commit.gpgsign", "false")
+            sh(other, "commit", "-q", "--allow-empty", "-m", "chore: root")
+            code, out, err = self.invoke("add", "--milestone", "M4", "--title", "Idea", "--tier", "T2", "--kind",
+                                         "feature", cwd=other)
+            self.assertEqual(code, 0, out + err)
+            self.assertEqual(out.splitlines()[-1], "M4.1")
+            with open(os.path.join(other, check.REGISTRY), encoding="utf-8") as f:
+                m4_data = yaml.safe_load(f)
+            self.assertEqual(m4_data["milestones"], [{"id": "M4", "name": "M4", "exit": "-", "status": "planned"}])
+            self.assertEqual(m4_data["tasks"][0]["status"], "backlog")
+            code, out, err = self.invoke("check", cwd=other)
+            self.assertEqual(code, 0, out + err)
+
+    def test_add_refuses_invalid_input_without_creating_registry(self):
+        cases = (
+            (("add", "--milestone", "BAD", "--title", "X", "--tier", "T1", "--kind", "feature"),
+             "milestone id 'BAD' is not M<n>"),
+            (("add", "--milestone", "M0", "--title", "X", "--tier", "T1", "--kind", "fix"), "whose defect"),
+            (("add", "--milestone", "M0", "--title", "X", "--tier", "T1", "--kind", "feature", "--depends", "M0.9"),
+             "no task M0.9"),
+            (("add", "--milestone", "M0", "--title", "X", "--tier", "T1", "--kind", "feature", "--batch", "B001"),
+             "not the open batch"),
+        )
+        for argv, needle in cases:
+            code, out, err = self.invoke(*argv)
+            self.assertEqual(code, 1, (argv, out, err))
+            self.assertIn(needle, err, argv)
+            self.assertFalse(os.path.exists(os.path.join(self.repo, check.REGISTRY)))
+
+    # passes-at-base: guards existing refusal when an empty registry.yaml file already exists
+    def test_existing_empty_registry_behaviour_unchanged(self):
+        self.write(check.REGISTRY, yaml.safe_dump({"milestones": [], "tasks": [], "batches": [], "caps": {}}))
+        self.commit("docs: empty registry")
+        code, out, err = self.invoke("add", "--milestone", "M0", "--title", "First", "--tier", "T1", "--kind",
+                                     "feature")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("no milestone M0", err)
