@@ -41,9 +41,12 @@ public sealed class ThrottleService
 
 		// The first day's baseline window ends baselineGapDays days before it and spans baselineDays, so the read reaches back
 		// baselineDays + baselineGapDays; the previous-day readiness average ends a day earlier still inside it, and baselineDays
-		// (at least 7) covers the 7-night maximum of shortSleepNights. The day tags are read over the same first..to range, and only
-		// when the settings exclude a tag, so the default costs no query.
-		var first = from.AddDays(-(settings.BaselineDays + settings.BaselineGapDays));
+		// (at least 7) covers the 7-night maximum of shortSleepNights. The HRV-falling rule compares the average of HrvAverageDays
+		// ending HrvFallingDays before the judged day, which reaches back hrvFallingDays + hrvAverageDays - 1 and can exceed the
+		// baseline reach when the baseline is short. The day tags are read over the same first..to range, and only when the settings
+		// exclude a tag, so the default costs no query.
+		var lookback = Math.Max(settings.BaselineDays + settings.BaselineGapDays, settings.HrvFallingDays + settings.HrvAverageDays - 1);
+		var first = from.AddDays(-lookback);
 		await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 		var days = await context.DailyWellness.AsNoTracking()
 			.Where(e => e.Date >= first && e.Date <= to)

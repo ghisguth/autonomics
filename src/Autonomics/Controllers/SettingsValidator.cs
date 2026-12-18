@@ -22,6 +22,9 @@ internal static class SettingsValidator
 	private const double MinShortSleepHours = 2;
 	private const double MaxShortSleepHours = 10;
 	private const int MaxShortSleepNights = 7;
+	private const int MaxHrvFallingDays = 30;
+	private const double MinIntervalsFloorMs = 1;
+	private const double MaxIntervalsFloorMs = 300;
 	private const double MaxTargetKg = 1000;
 	private const int MinCadenceLockHrBpm = 100;
 	private const int MaxCadenceLockHrBpm = 250;
@@ -159,10 +162,22 @@ internal static class SettingsValidator
 		CheckWindow(throttle.HrvStatusMinimumDays, 1, throttle.HrvStatusDays, "hrvStatusMinimumDays", errors);
 		CheckWindow(throttle.SleepAverageDays, 1, baseline, "sleepAverageDays", errors);
 		CheckWindow(throttle.ReadinessAverageDays, 1, baseline, "readinessAverageDays", errors);
+		CheckWindow(throttle.HrvFallingDays, 1, MaxHrvFallingDays, "hrvFallingDays", errors);
 
 		if (throttle.HrvSdMultiplier is not (>= 0 and <= MaxSdMultiplier))
 		{
 			errors.Add("throttle.hrvSdMultiplier", $"Must be between 0 and {MaxSdMultiplier}.");
+		}
+
+		if (throttle.HrvFallingSdMultiplier is not (>= 0 and <= MaxSdMultiplier))
+		{
+			errors.Add("throttle.hrvFallingSdMultiplier", $"Must be between 0 and {MaxSdMultiplier}.");
+		}
+
+		// The interval floor is optional: null keeps intervals cleared, a set floor holds them (1 to 300 ms).
+		if (throttle.HrvIntervalsFloorMs is { } floor && (floor < MinIntervalsFloorMs || floor > MaxIntervalsFloorMs))
+		{
+			errors.Add("throttle.hrvIntervalsFloorMs", $"Must be between {MinIntervalsFloorMs} and {MaxIntervalsFloorMs}.");
 		}
 
 		CheckPercentile(throttle.SleepFloorPercentile, "sleepFloorPercentile", errors);

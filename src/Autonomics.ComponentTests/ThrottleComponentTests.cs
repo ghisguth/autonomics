@@ -62,6 +62,43 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 		shortSleep["verdict"]!.GetValue<string>().ShouldBe("noData");
 		shortSleep["shortestSleepS"].ShouldBeNull();
 		shortSleep["nightsInWindow"]!.GetValue<int>().ShouldBe(0);
+		var hrvFalling = json["hrvFalling"]!;
+		hrvFalling["verdict"]!.GetValue<string>().ShouldBe("clear");
+		hrvFalling["previousValue"]!.GetValue<double>().ShouldBe(60);
+		hrvFalling["dropThreshold"]!.GetValue<double>().ShouldBe(0);
+		hrvFalling["lastNightMs"]!.GetValue<double>().ShouldBe(60);
+	}
+
+	[Fact]
+	public async Task GetThrottleShouldReadFarEnoughBackForTheHrvFallingAverageAsync()
+	{
+		// Arrange: baselineDays 7 with no gap reaches back only 7 days, but the falling rule's previous average ends
+		// hrvFallingDays (5) before the judged day and spans hrvAverageDays (7): D-11..D-5. D-10..D-7 sit at 40, so
+		// the average is 340/7; a read that stops at the baseline would average 60 instead.
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var rows = Steady(30);
+		foreach (var row in rows.Skip(19).Take(4))
+		{
+			row.HrvLastNightMs = 40;
+		}
+
+		await RollupSeed.AddWellnessAsync(factory, rows);
+		await StoreThrottleAsync(factory, new ThrottleSettings { BaselineDays = 7, BaselineGapDays = 0, MinimumBaselineDays = 7 });
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		var hrvFalling = json["hrvFalling"]!;
+		hrvFalling["previousValue"]!.GetValue<double>().ShouldBe(340.0 / 7.0, 1e-9);
+		hrvFalling["dropThreshold"]!.GetValue<double>().ShouldBe(0);
+		hrvFalling["lastNightMs"]!.GetValue<double>().ShouldBe(60);
+		hrvFalling["verdict"]!.GetValue<string>().ShouldBe("clear");
+		json["condition"]!.GetValue<string>().ShouldBe("green");
 	}
 
 	[Fact]

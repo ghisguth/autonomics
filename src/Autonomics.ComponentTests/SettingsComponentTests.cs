@@ -53,6 +53,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		("readinessFloorPercentile", 20),
 		("shortSleepHours", 5),
 		("shortSleepNights", 2),
+		("hrvFallingDays", 5),
+		("hrvFallingSdMultiplier", 0.5),
 	];
 
 	private static readonly string[] FloorKeys = ["z1Floor", "z2Floor", "z3Floor", "z4Floor", "z5Floor"];
@@ -75,6 +77,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var throttle = json["throttle"]!.AsObject();
 		NumericThrottle(throttle).ShouldBe(DefaultThrottle);
 		throttle["baselineExcludedTags"]!.AsArray().ShouldBeEmpty();
+		throttle["hrvIntervalsFloorMs"].ShouldBeNull();
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		var targets = json["targets"]!.AsObject();
 		targets.ContainsKey("weightMinKg").ShouldBeTrue();
@@ -135,6 +138,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var defaults = json["throttle"]!.AsObject();
 		NumericThrottle(defaults).ShouldBe(DefaultThrottle);
 		defaults["baselineExcludedTags"]!.AsArray().ShouldBeEmpty();
+		defaults["hrvIntervalsFloorMs"].ShouldBeNull();
 		json["runClassification"]!["rules"]!.AsArray().Select(r => r!["name"]!.GetValue<string>()).ShouldBe(DefaultRuleNames);
 		json["targets"]!["weightMinKg"]!.GetValue<double>().ShouldBe(70);
 		json["targets"]!["weightMaxKg"].ShouldBeNull();
@@ -251,7 +255,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[Fact]
 	public async Task PreChangeThrottleJsonShouldReadShortSleepDefaultsAndServeThrottleAsync()
 	{
-		// Arrange: store the exact 11-key pre-change throttle JSON without shortSleepHours or shortSleepNights.
+		// Arrange: store the exact 11-key pre-change throttle JSON without shortSleepHours, shortSleepNights or the HRV-falling keys.
 		await using var factory = new AutonomicsWebApplicationFactory();
 		using var client = CreateClient(factory);
 		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
@@ -275,6 +279,9 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var json = await ReadAsync(settings);
 		json["throttle"]!["shortSleepHours"]!.GetValue<double>().ShouldBe(5);
 		json["throttle"]!["shortSleepNights"]!.GetValue<int>().ShouldBe(2);
+		json["throttle"]!["hrvFallingDays"]!.GetValue<int>().ShouldBe(5);
+		json["throttle"]!["hrvFallingSdMultiplier"]!.GetValue<double>().ShouldBe(0.5);
+		json["throttle"]!["hrvIntervalsFloorMs"].ShouldBeNull();
 		throttle.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
@@ -318,6 +325,12 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("throttle:shortSleepHours=10.5")]
 	[InlineData("throttle:shortSleepNights=0")]
 	[InlineData("throttle:shortSleepNights=8")]
+	[InlineData("throttle:hrvFallingDays=0")]
+	[InlineData("throttle:hrvFallingDays=31")]
+	[InlineData("throttle:hrvFallingSdMultiplier=-0.5")]
+	[InlineData("throttle:hrvFallingSdMultiplier=5.5")]
+	[InlineData("throttle:hrvIntervalsFloorMs=0.5")]
+	[InlineData("throttle:hrvIntervalsFloorMs=300.5")]
 	public async Task PutSettingsShouldRejectInvalidBodiesAsync(string defect)
 	{
 		// Arrange
@@ -350,6 +363,12 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("shortSleepHours", 10)]
 	[InlineData("shortSleepNights", 1)]
 	[InlineData("shortSleepNights", 7)]
+	[InlineData("hrvFallingDays", 1)]
+	[InlineData("hrvFallingDays", 30)]
+	[InlineData("hrvFallingSdMultiplier", 0)]
+	[InlineData("hrvFallingSdMultiplier", 5)]
+	[InlineData("hrvIntervalsFloorMs", 1)]
+	[InlineData("hrvIntervalsFloorMs", 300)]
 	public async Task PutSettingsShouldAcceptTheBoundsOfTheThrottleRulesAsync(string key, double value)
 	{
 		// Arrange
@@ -1050,7 +1069,8 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		stored["runClassification"]!["rules"]!.AsArray().Single()!["name"]!.GetValue<string>().ShouldBe("All trails");
 	}
 
-	private static IEnumerable<(string Key, double Value)> NumericThrottle(JsonObject throttle) => throttle.Where(p => p.Key != "baselineExcludedTags").Select(p => (p.Key, p.Value!.GetValue<double>()));
+	// hrvIntervalsFloorMs is nullable (null by default) and asserted on its own, so it never reaches GetValue<double>.
+	private static IEnumerable<(string Key, double Value)> NumericThrottle(JsonObject throttle) => throttle.Where(p => p.Key is not ("baselineExcludedTags" or "hrvIntervalsFloorMs")).Select(p => (p.Key, p.Value!.GetValue<double>()));
 
 	private static JsonArray RouteRules() =>
 	[

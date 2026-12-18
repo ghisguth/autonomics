@@ -18,6 +18,9 @@ export const settings: SettingsDto = {
 		readinessFloorPercentile: 20,
 		shortSleepHours: 5,
 		shortSleepNights: 2,
+		hrvFallingDays: 5,
+		hrvFallingSdMultiplier: 0.5,
+		hrvIntervalsFloorMs: null,
 	},
 	runClassification: {
 		cadenceLockHrBpm: 162,

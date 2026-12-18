@@ -10,13 +10,14 @@ namespace Autonomics.Analytics;
 /// The Readiness Throttle calculator (docs/architecture/ANALYTICS.md §8): for each day, HRV, sleep and readiness are judged against
 /// their own rolling baseline, and the condition is red when HRV fired or sleep and readiness both did. Every evaluation window ends
 /// on the judged day, inclusive; the baseline window ends <see cref="ThrottleSettings.BaselineGapDays"/> days before it, so a recent
-/// trough cannot pull its own baseline down. A day without a row or a null cell is skipped, never read as 0. A day carrying a tag
-/// in <see cref="ThrottleSettings.BaselineExcludedTags"/> leaves the two baseline windows; every other window keeps it.
+/// trough cannot pull its own baseline down. The short-sleep and the HRV-falling signals never vote and never turn a day red; they
+/// hold the intervals of a Green day's directive. A day without a row or a null cell is skipped, never read as 0. A day carrying a
+/// tag in <see cref="ThrottleSettings.BaselineExcludedTags"/> leaves the two baseline windows; every other window keeps it.
 /// </summary>
 public sealed class ReadinessThrottle
 {
-	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
-	private const string GreenShortSleepDirective = "Threshold and 100% strength cleared; hold intervals (short sleep).";
+	private const string GreenClearedDirective = "Z4/Z5 work cleared, 100% strength volume.";
+	private const string GreenStrengthClause = "Threshold and 100% strength cleared";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 
 	/// <summary>A standard deviation needs two values, whatever the configured minimum says.</summary>
@@ -118,6 +119,7 @@ public sealed class ReadinessThrottle
 		var sleep = Floor(byDate, baselineByDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
 		var readiness = Floor(byDate, baselineByDate, date, d => d.ReadinessScore, _settings.ReadinessAverageDays, _settings.ReadinessFloorPercentile, falling: true);
 		var shortSleep = ShortSleep(byDate, date);
+		var hrvFalling = HrvFalling(byDate, baselineByDate, hrv, date);
 
 		var evaluable = new[] { hrv, sleep, readiness }.Count(s => s.Verdict != ThrottleVerdict.NoData);
 		var condition = evaluable < _settings.MinimumSignals
@@ -127,13 +129,67 @@ public sealed class ReadinessThrottle
 				: ThrottleCondition.Green;
 		var directive = condition switch
 		{
-			ThrottleCondition.Green => shortSleep.Verdict == ThrottleVerdict.Fired ? GreenShortSleepDirective : GreenDirective,
+			ThrottleCondition.Green => GreenDirective(hrv, hrvFalling, shortSleep),
 			ThrottleCondition.Red => RedDirective,
 			ThrottleCondition.Unknown => null,
 			_ => null,
 		};
 
-		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep, LatestOvernightDate = latestOvernightDate };
+		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep, HrvFalling = hrvFalling, LatestOvernightDate = latestOvernightDate };
+	}
+
+	/// <summary>
+	/// The Green directive, built from clauses: the strength clause, then one hold-intervals clause listing the fired
+	/// reasons in a fixed order (short sleep, HRV falling, the optional interval floor), or the cleared text when none fired.
+	/// </summary>
+	private string GreenDirective(ThrottleSignalDto hrv, ThrottleHrvFallingDto hrvFalling, ThrottleShortSleepDto shortSleep)
+	{
+		var holds = new List<string>();
+		if (shortSleep.Verdict == ThrottleVerdict.Fired)
+		{
+			holds.Add("short sleep");
+		}
+
+		if (hrvFalling.Verdict == ThrottleVerdict.Fired)
+		{
+			holds.Add("HRV falling");
+		}
+
+		if (_settings.HrvIntervalsFloorMs is { } floor && hrv.Value is { } average && average < floor)
+		{
+			holds.Add("HRV below interval floor");
+		}
+
+		return holds.Count == 0 ? GreenClearedDirective : $"{GreenStrengthClause}; hold intervals ({string.Join(", ", holds)}).";
+	}
+
+	/// <summary>
+	/// The non-voting HRV-falling signal: the 7-day HRV average fell by more than <see cref="ThrottleSettings.HrvFallingSdMultiplier"/>
+	/// baseline standard deviations over the last <see cref="ThrottleSettings.HrvFallingDays"/> days and last night's HRV is strictly
+	/// below the HRV floor. It never counts toward MinimumSignals and never turns a day Red.
+	/// </summary>
+	private ThrottleHrvFallingDto HrvFalling(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, ThrottleSignalDto hrv, DateOnly date)
+	{
+		// The baseline window and its tag exclusions are the HRV signal's, so the drop is judged against the same spread.
+		var baseline = Window(baselineByDate, date.AddDays(-_settings.BaselineGapDays), _settings.BaselineDays, d => d.HrvLastNightMs);
+		double? dropThreshold = null;
+		if (HasBaseline(baseline.Count))
+		{
+			var mean = baseline.Average();
+			dropThreshold = _settings.HrvFallingSdMultiplier * SampleStandardDeviation(baseline, mean);
+		}
+
+		var previousValue = Mean(Window(byDate, date.AddDays(-_settings.HrvFallingDays), _settings.HrvAverageDays, d => d.HrvLastNightMs));
+		var lastNightMs = byDate.TryGetValue(date, out var today) ? today.HrvLastNightMs : null;
+		var evaluable = hrv.Value is not null && hrv.Threshold is not null && previousValue is not null && lastNightMs is not null && dropThreshold is not null;
+		var fired = evaluable && previousValue!.Value - hrv.Value!.Value > dropThreshold!.Value && lastNightMs!.Value < hrv.Threshold!.Value;
+		return new ThrottleHrvFallingDto
+		{
+			Verdict = Judge(evaluable, fired),
+			PreviousValue = previousValue,
+			DropThreshold = dropThreshold,
+			LastNightMs = lastNightMs,
+		};
 	}
 
 	private ThrottleShortSleepDto ShortSleep(Dictionary<DateOnly, ThrottleDay> byDate, DateOnly date)

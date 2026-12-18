@@ -539,7 +539,14 @@
       "sleep": "ThrottleSignalDto",
       "readiness": "ThrottleSignalDto",
       "shortSleep": "ThrottleShortSleepDto",
+      "hrvFalling": "ThrottleHrvFallingDto",
       "latestOvernightDate": "string | null"
+    },
+    "ThrottleHrvFallingDto": {
+      "verdict": "ThrottleVerdict",
+      "previousValue": "number | null",
+      "dropThreshold": "number | null",
+      "lastNightMs": "number | null"
     },
     "ThrottleSettings": {
       "minimumSignals": "number",
@@ -556,7 +563,10 @@
       "readinessAverageDays": "number",
       "readinessFloorPercentile": "number",
       "shortSleepHours": "number",
-      "shortSleepNights": "number"
+      "shortSleepNights": "number",
+      "hrvFallingDays": "number",
+      "hrvFallingSdMultiplier": "number",
+      "hrvIntervalsFloorMs": "number | null"
     },
     "ThrottleShortSleepDto": {
       "verdict": "ThrottleVerdict",

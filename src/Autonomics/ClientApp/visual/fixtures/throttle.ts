@@ -1,4 +1,4 @@
-import type { ThrottleDayDto, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../../src/api/types";
+import type { ThrottleDayDto, ThrottleHrvFallingDto, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../../src/api/types";
 import { addDays, presetRange } from "../../src/dateRange/range";
 import { FROZEN_TODAY } from "./clock";
 import { round, seededRandom } from "./random";
@@ -17,18 +17,24 @@ function shortSleepOf(random: () => number): ThrottleShortSleepDto {
 	return { verdict: fired ? "fired" : "clear", shortestSleepS: fired ? 16200 : 23400, nightsInWindow: 2 };
 }
 
+function hrvFallingOf(random: () => number, hrv: number): ThrottleHrvFallingDto {
+	const fired = random() < 0.03;
+	return { verdict: fired ? "fired" : "clear", previousValue: round(hrv + 2 + random() * 3), dropThreshold: round(2.5 + random()), lastNightMs: round(hrv - (fired ? 8 : 0)) };
+}
+
 /** The product rule (ANALYTICS.md): Red when HRV fires, or when sleep and readiness both fire; short sleep never votes. */
 export function isRed(hrv: ThrottleSignalDto, sleep: ThrottleSignalDto, readiness: ThrottleSignalDto): boolean {
 	return hrv.verdict === "fired" || (sleep.verdict === "fired" && readiness.verdict === "fired");
 }
 
-/** The directive text of the product for a condition (ANALYTICS.md). */
-export function directiveOf(red: boolean, shortSleep: ThrottleShortSleepDto): string {
+/** The directive text of the product for a condition (ANALYTICS.md): the hold-intervals clause lists the fired non-voting reasons in order. */
+export function directiveOf(red: boolean, shortSleep: ThrottleShortSleepDto, hrvFalling: ThrottleHrvFallingDto): string {
 	if (red) {
 		return "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 	}
 
-	return shortSleep.verdict === "fired" ? "Threshold and 100% strength cleared; hold intervals (short sleep)." : "Z4/Z5 work cleared, 100% strength volume.";
+	const holds = [shortSleep.verdict === "fired" ? "short sleep" : null, hrvFalling.verdict === "fired" ? "HRV falling" : null].filter((reason) => reason !== null);
+	return holds.length === 0 ? "Z4/Z5 work cleared, 100% strength volume." : `Threshold and 100% strength cleared; hold intervals (${holds.join(", ")}).`;
 }
 
 /** One throttle day per date of `defaultRange`, built from sine waves plus seeded noise; the first days have no data. */
@@ -38,7 +44,17 @@ function buildHistory(): ThrottleDayDto[] {
 	for (let i = 0, date = defaultRange.from; date <= defaultRange.to; i += 1, date = addDays(date, 1)) {
 		if (i < WARMUP_DAYS) {
 			const none = (): ThrottleSignalDto => ({ verdict: "noData", value: null, baseline: null, threshold: null, baselineCount: 0, previousValue: null, lowStatusDays: null });
-			days.push({ date, condition: "unknown", directive: null, hrv: none(), sleep: none(), readiness: none(), shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 }, latestOvernightDate: date });
+			days.push({
+				date,
+				condition: "unknown",
+				directive: null,
+				hrv: none(),
+				sleep: none(),
+				readiness: none(),
+				shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 },
+				hrvFalling: { verdict: "noData", previousValue: null, dropThreshold: null, lastNightMs: null },
+				latestOvernightDate: date,
+			});
 			continue;
 		}
 
@@ -51,15 +67,17 @@ function buildHistory(): ThrottleDayDto[] {
 		const sleepSignal = signal(sleep < 72 ? "fired" : "clear", sleep, 78, 72, null);
 		const readinessSignal = signal(readiness < 52 ? "fired" : "clear", readiness, 60, 52, null);
 		const shortSleep = shortSleepOf(random);
+		const hrvFalling = hrvFallingOf(random, hrv);
 		const red = isRed(hrvSignal, sleepSignal, readinessSignal);
 		days.push({
 			date,
 			condition: red ? "red" : "green",
-			directive: directiveOf(red, shortSleep),
+			directive: directiveOf(red, shortSleep, hrvFalling),
 			hrv: hrvSignal,
 			sleep: sleepSignal,
 			readiness: readinessSignal,
 			shortSleep,
+			hrvFalling,
 			latestOvernightDate: date,
 		});
 	}
@@ -85,6 +103,7 @@ export const throttleRedToday: ThrottleDayDto = {
 	sleep: signal("fired", 68.9, 78, 72, null),
 	readiness: signal("clear", 57.4, 60, 52, null),
 	shortSleep: { verdict: "clear", shortestSleepS: 23400, nightsInWindow: 2 },
+	hrvFalling: { verdict: "clear", previousValue: 49.6, dropThreshold: 3.1, lastNightMs: 41.8 },
 };
 
 /** `GET /api/throttle/history` in the `red-day` scenario: the same days with today red. */

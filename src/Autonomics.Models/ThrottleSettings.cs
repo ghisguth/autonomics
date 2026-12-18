@@ -53,4 +53,16 @@ public sealed class ThrottleSettings
 
 	/// <summary>Gets how many recent nights (1 to 7, ending on the judged day) the short-sleep rule inspects.</summary>
 	public int ShortSleepNights { get; init; } = 2;
+
+	/// <summary>Gets how many days back the HRV-falling rule compares the 7-day HRV average against (1 to 30).</summary>
+	public int HrvFallingDays { get; init; } = 5;
+
+	/// <summary>Gets how many times the baseline window's standard deviation the 7-day HRV average must fall over that lag (0 to 5).</summary>
+	public double HrvFallingSdMultiplier { get; init; } = 0.5;
+
+	/// <summary>
+	/// Gets the coach's optional 7-day HRV floor for intervals in milliseconds (1 to 300 when set); <see langword="null"/>
+	/// (the default) keeps intervals cleared on a Green day, and a set floor holds them while the HRV average is strictly below it.
+	/// </summary>
+	public double? HrvIntervalsFloorMs { get; init; }
 }

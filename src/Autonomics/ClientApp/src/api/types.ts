@@ -165,12 +165,22 @@ export interface ThrottleSettings {
 	readinessFloorPercentile: number;
 	shortSleepHours: number;
 	shortSleepNights: number;
+	hrvFallingDays: number;
+	hrvFallingSdMultiplier: number;
+	hrvIntervalsFloorMs: number | null;
 }
 
 export interface ThrottleShortSleepDto {
 	verdict: ThrottleVerdict;
 	shortestSleepS: number | null;
 	nightsInWindow: number;
+}
+
+export interface ThrottleHrvFallingDto {
+	verdict: ThrottleVerdict;
+	previousValue: number | null;
+	dropThreshold: number | null;
+	lastNightMs: number | null;
 }
 
 export interface ThrottleSignalDto {
@@ -191,6 +201,7 @@ export interface ThrottleDayDto {
 	sleep: ThrottleSignalDto;
 	readiness: ThrottleSignalDto;
 	shortSleep: ThrottleShortSleepDto;
+	hrvFalling: ThrottleHrvFallingDto;
 	latestOvernightDate: string | null;
 }
 

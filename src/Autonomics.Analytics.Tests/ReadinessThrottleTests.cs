@@ -10,6 +10,10 @@ public sealed class ReadinessThrottleTests
 {
 	private const string GreenDirective = "Z4/Z5 work cleared, 100% strength volume.";
 	private const string GreenShortSleepDirective = "Threshold and 100% strength cleared; hold intervals (short sleep).";
+	private const string GreenHrvFallingDirective = "Threshold and 100% strength cleared; hold intervals (HRV falling).";
+	private const string GreenBothDirective = "Threshold and 100% strength cleared; hold intervals (short sleep, HRV falling).";
+	private const string GreenAllDirective = "Threshold and 100% strength cleared; hold intervals (short sleep, HRV falling, HRV below interval floor).";
+	private const string GreenFloorDirective = "Threshold and 100% strength cleared; hold intervals (HRV below interval floor).";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 
 	private static readonly DateOnly Today = new(2026, 3, 10);
@@ -580,6 +584,182 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void HrvFallingShouldHoldIntervalsOnGreenWhenTheAverageFallsAndLastNightIsUnderTheFloor()
+	{
+		// Arrange: the baseline rests on 40s and 60s; the last six days slide from 58 to 20, so the 7-day average
+		// falls by more than half the baseline SD while last night sits under the HRV floor.
+		double?[] steady = [.. Enumerable.Repeat<double?>(60, 26)];
+		double?[] hrv = [.. Enumerable.Repeat<double?>(60, 6), 40, 60, 40, 60, 40, 60, 40, 60, .. Enumerable.Repeat<double?>(60, 5), .. Enumerable.Repeat<double?>(58, 6), 20];
+		var days = Series(Today, hrv: hrv, sleep: steady, readiness: steady);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, hrvAverageDays: 7, hrvFallingDays: 5));
+
+		// Assert
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		Near(day.HrvFalling.PreviousValue, 416.0 / 7.0);
+		Near(day.Hrv.Value, 368.0 / 7.0);
+		day.HrvFalling.LastNightMs.ShouldBe(20);
+		day.HrvFalling.DropThreshold!.Value.ShouldBeGreaterThan(0);
+		day.HrvFalling.DropThreshold!.Value.ShouldBeLessThan(day.HrvFalling.PreviousValue!.Value - day.Hrv.Value!.Value);
+		day.HrvFalling.LastNightMs!.Value.ShouldBeLessThan(day.Hrv.Threshold!.Value);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenHrvFallingDirective);
+	}
+
+	[Theory]
+	[InlineData(false, ThrottleVerdict.Clear)]
+	[InlineData(true, ThrottleVerdict.Fired)]
+	public void HrvFallingShouldNotFireWhenTheDropDoesNotExceedTheThreshold(bool dip, ThrottleVerdict expected)
+	{
+		// Arrange: with a zero SD multiplier the drop threshold is 0, so a flat series drops exactly 0 and does not fire.
+		double?[] flat6 = [60, 60, 60, 60, 60, 60];
+		var days = Series(Today, hrv: dip ? [50, 50, 50, 50, 50, 40] : flat6, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(hrvFallingSdMultiplier: 0));
+
+		// Assert
+		day.HrvFalling.DropThreshold.ShouldBe(0);
+		day.HrvFalling.Verdict.ShouldBe(expected);
+	}
+
+	[Theory]
+	[InlineData(50, ThrottleVerdict.Clear)]
+	[InlineData(49, ThrottleVerdict.Fired)]
+	public void HrvFallingShouldNotFireWhenLastNightSitsExactlyOnTheFloor(double lastNight, ThrottleVerdict expected)
+	{
+		// Arrange: the baseline rests on 40s and 60s with a zero SD multiple, so the floor is exactly 50; the drop
+		// condition holds in both rows and only last night vs the floor decides.
+		var days = Series(Today, hrv: [40, 60, 40, 60, 40, 60, 60, 60, 60, 60, 60, lastNight], sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 6, baselineGapDays: 6, minimumBaselineDays: 6, hrvSdMultiplier: 0, hrvFallingSdMultiplier: 0));
+
+		// Assert
+		day.Hrv.Threshold.ShouldBe(50);
+		day.HrvFalling.DropThreshold.ShouldBe(0);
+		day.HrvFalling.PreviousValue.ShouldBe(60);
+		day.HrvFalling.LastNightMs.ShouldBe(lastNight);
+		day.HrvFalling.Verdict.ShouldBe(expected);
+	}
+
+	[Fact]
+	public void HrvFallingShouldNotFireWhenTheDropIsLargeButLastNightStaysAboveTheFloor()
+	{
+		// Arrange: the 7-day average falls by more than half the baseline SD, but last night's 45 stays above the floor.
+		double?[] hrv = [.. Enumerable.Repeat<double?>(60, 6), 40, 60, 40, 60, 40, 60, 40, 60, .. Enumerable.Repeat<double?>(60, 5), .. Enumerable.Repeat<double?>(50, 6), 45];
+		var days = Series(Today, hrv: hrv, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, hrvAverageDays: 7, hrvFallingDays: 5));
+
+		// Assert
+		day.HrvFalling.DropThreshold!.Value.ShouldBeLessThan(day.HrvFalling.PreviousValue!.Value - day.Hrv.Value!.Value);
+		day.HrvFalling.LastNightMs!.Value.ShouldBeGreaterThanOrEqualTo(day.Hrv.Threshold!.Value);
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
+	[Fact]
+	public void HrvFallingShouldBeNoDataWhenBaselinePreviousAverageOrLastNightIsMissing()
+	{
+		// Arrange: three arrangements, each missing one of the rule's inputs.
+		var noBaseline = Evaluate(Series(Today, hrv: [50, 50, 40], sleep: Flat, readiness: Flat), Settings());
+		var noPrevious = Evaluate(Series(Today, hrv: [50, 50, 50, 50, 50, 50, 40], sleep: Flat, readiness: Flat), Settings(baselineDays: 5, minimumBaselineDays: 5, hrvAverageDays: 1, hrvFallingDays: 7));
+		var noLastNight = Evaluate(Series(Today, hrv: [50, 50, 50, 50, 50, 50, null], sleep: Flat, readiness: Flat), Settings(baselineDays: 5, minimumBaselineDays: 4, hrvAverageDays: 2, hrvFallingDays: 5));
+
+		// Assert
+		noBaseline.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		noBaseline.HrvFalling.PreviousValue.ShouldBeNull();
+		noBaseline.HrvFalling.DropThreshold.ShouldBeNull();
+		noBaseline.HrvFalling.LastNightMs.ShouldBe(40);
+		noPrevious.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		noPrevious.HrvFalling.PreviousValue.ShouldBeNull();
+		noPrevious.HrvFalling.DropThreshold.ShouldNotBeNull();
+		noPrevious.HrvFalling.LastNightMs.ShouldBe(40);
+		noLastNight.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.NoData);
+		noLastNight.HrvFalling.PreviousValue.ShouldBe(50);
+		noLastNight.HrvFalling.DropThreshold.ShouldBe(0);
+		noLastNight.HrvFalling.LastNightMs.ShouldBeNull();
+	}
+
+	[Fact]
+	public void HrvFallingAndShortSleepShouldShareOneHoldIntervalsDirective()
+	{
+		// Arrange
+		double?[] steady = [.. Enumerable.Repeat<double?>(60, 26)];
+		double?[] hrv = [.. Enumerable.Repeat<double?>(60, 6), 40, 60, 40, 60, 40, 60, 40, 60, .. Enumerable.Repeat<double?>(60, 5), .. Enumerable.Repeat<double?>(58, 6), 20];
+		var days = Series(Today, hrv: hrv, sleep: steady, readiness: steady, sleepS: [25200, 15000]);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, hrvAverageDays: 7, hrvFallingDays: 5));
+
+		// Assert: short sleep comes first, then HRV falling, in one clause list.
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenBothDirective);
+
+		// The optional interval floor joins the same directive when the average sits under it.
+		var withFloor = Evaluate(days, Settings(baselineDays: 20, minimumBaselineDays: 20, hrvAverageDays: 7, hrvFallingDays: 5, hrvIntervalsFloorMs: 60));
+		withFloor.Directive.ShouldBe(GreenAllDirective);
+	}
+
+	[Fact]
+	public void HrvFallingOnARedDayShouldKeepRedAndRedDirective()
+	{
+		// Arrange
+		var days = Series(Today, hrv: [50, 50, 50, 50, 50, 10], sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings());
+
+		// Assert
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+		day.Directive.ShouldBe(RedDirective);
+	}
+
+	[Fact]
+	public void HrvFallingShouldNeverCountTowardMinimumSignals()
+	{
+		// Arrange: only HRV has data; the falling rule fires although the one evaluable signal stays below the two needed.
+		var days = Series(Today, hrv: [40, 60, 40, 60, 40, 60, 60, 60, 60, 60, 45, 38]);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 6, baselineGapDays: 6, minimumBaselineDays: 6, hrvAverageDays: 2, hrvFallingDays: 5));
+
+		// Assert
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Fired);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Unknown);
+		day.Directive.ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData(54.0)]
+	[InlineData(54.1)]
+	public void HrvIntervalsFloorMsShouldHoldIntervalsOnlyStrictlyBelowTheFloor(double? floor)
+	{
+		// Arrange: the 7-day average is exactly 54 and the falling rule stays clear, so only the floor can hold intervals.
+		double?[] hrv = [.. Enumerable.Repeat<double?>(50, 7), .. Enumerable.Repeat<double?>(60, 6), 18];
+		double?[] steady = [.. Enumerable.Repeat<double?>(60, 14)];
+		var days = Series(Today, hrv: hrv, sleep: steady, readiness: steady);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 14, minimumBaselineDays: 14, hrvAverageDays: 7, hrvFallingDays: 5, hrvIntervalsFloorMs: floor));
+
+		// Assert
+		Near(day.Hrv.Value, 54.0);
+		day.Hrv.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Clear);
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(floor is 54.1 ? GreenFloorDirective : GreenDirective);
+	}
+
+	[Fact]
 	public void ABaselineShouldLeaveOutDaysCarryingAnExcludedTag()
 	{
 		// Arrange: the five flu nights D-40..D-36 sit inside the baseline D-87..D-28 and carry illness, which the settings exclude.
@@ -709,6 +889,9 @@ public sealed class ReadinessThrottleTests
 		int minimumSignals = 2,
 		double shortSleepHours = 5.0,
 		int shortSleepNights = 2,
+		int hrvFallingDays = 5,
+		double hrvFallingSdMultiplier = 0.5,
+		double? hrvIntervalsFloorMs = null,
 		IReadOnlyList<DayTag>? baselineExcludedTags = null) => new()
 		{
 			MinimumSignals = minimumSignals,
@@ -721,6 +904,9 @@ public sealed class ReadinessThrottleTests
 			ReadinessAverageDays = readinessAverageDays,
 			ShortSleepHours = shortSleepHours,
 			ShortSleepNights = shortSleepNights,
+			HrvFallingDays = hrvFallingDays,
+			HrvFallingSdMultiplier = hrvFallingSdMultiplier,
+			HrvIntervalsFloorMs = hrvIntervalsFloorMs,
 			BaselineExcludedTags = baselineExcludedTags ?? [],
 		};
 

@@ -82,6 +82,7 @@ import {
 	type TargetSettings,
 	type ThrottleCondition,
 	type ThrottleDayDto,
+	type ThrottleHrvFallingDto,
 	type ThrottleSettings,
 	type ThrottleShortSleepDto,
 	type ThrottleSignalDto,
@@ -267,6 +268,12 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																																													: [
 																																																																T,
 																																																														  ] extends [
+																																																																ThrottleHrvFallingDto,
+																																																														  ]
+																																																														? "ThrottleHrvFallingDto"
+																																																													: [
+																																																																T,
+																																																														  ] extends [
 																																																																SyncFailedEndpointDto,
 																																																														  ]
 																																																														? "SyncFailedEndpointDto"
@@ -420,12 +427,22 @@ const throttleSettings: Descriptor<ThrottleSettings> = {
 	readinessFloorPercentile: "number",
 	shortSleepHours: "number",
 	shortSleepNights: "number",
+	hrvFallingDays: "number",
+	hrvFallingSdMultiplier: "number",
+	hrvIntervalsFloorMs: "number | null",
 };
 
 const throttleShortSleepDto: Descriptor<ThrottleShortSleepDto> = {
 	verdict: "ThrottleVerdict",
 	shortestSleepS: "number | null",
 	nightsInWindow: "number",
+};
+
+const throttleHrvFallingDto: Descriptor<ThrottleHrvFallingDto> = {
+	verdict: "ThrottleVerdict",
+	previousValue: "number | null",
+	dropThreshold: "number | null",
+	lastNightMs: "number | null",
 };
 
 const throttleSignalDto: Descriptor<ThrottleSignalDto> = {
@@ -446,6 +463,7 @@ const throttleDayDto: Descriptor<ThrottleDayDto> = {
 	sleep: "ThrottleSignalDto",
 	readiness: "ThrottleSignalDto",
 	shortSleep: "ThrottleShortSleepDto",
+	hrvFalling: "ThrottleHrvFallingDto",
 	latestOvernightDate: "string | null",
 };
 
@@ -1114,6 +1132,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	SyncRunDto: syncRunDto,
 	TargetSettings: targetSettings,
 	ThrottleDayDto: throttleDayDto,
+	ThrottleHrvFallingDto: throttleHrvFallingDto,
 	ThrottleSettings: throttleSettings,
 	ThrottleShortSleepDto: throttleShortSleepDto,
 	ThrottleSignalDto: throttleSignalDto,

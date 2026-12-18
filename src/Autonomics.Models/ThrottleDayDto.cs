@@ -2,7 +2,7 @@ using System;
 
 namespace Autonomics.Models;
 
-/// <summary>The Readiness Throttle for one calendar day: the condition, its directive, the three voting signals and the short-sleep signal.</summary>
+/// <summary>The Readiness Throttle for one calendar day: the condition, its directive, the three voting signals, the short-sleep and the HRV-falling signals.</summary>
 public sealed class ThrottleDayDto
 {
 	/// <summary>Gets the local day.</summary>
@@ -25,6 +25,9 @@ public sealed class ThrottleDayDto
 
 	/// <summary>Gets the non-voting short-sleep signal.</summary>
 	public required ThrottleShortSleepDto ShortSleep { get; init; }
+
+	/// <summary>Gets the non-voting HRV-falling signal.</summary>
+	public required ThrottleHrvFallingDto HrvFalling { get; init; }
 
 	/// <summary>Gets the latest date on or before <see cref="Date"/> that has an overnight value; <see langword="null"/> when the fetched range has none.</summary>
 	public DateOnly? LatestOvernightDate { get; init; }

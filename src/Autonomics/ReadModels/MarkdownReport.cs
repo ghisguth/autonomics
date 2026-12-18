@@ -87,6 +87,7 @@ public static class MarkdownReport
 		Line(output, $"**Condition:** {Name(today.Condition)}");
 		Line(output, $"**Directive:** {Text(today.Directive)}");
 		Line(output, $"**Short sleep:** {Name(today.ShortSleep.Verdict)}, shortest night {Duration(today.ShortSleep.ShortestSleepS)}, {Number(today.ShortSleep.NightsInWindow)} nights with data");
+		Line(output, $"**HRV falling:** {Name(today.HrvFalling.Verdict)}, prev {Number(today.HrvFalling.PreviousValue)}, drop limit {Number(today.HrvFalling.DropThreshold)}, last night {Number(today.HrvFalling.LastNightMs)}");
 		Line(output);
 		Table(
 			output,
@@ -96,8 +97,8 @@ public static class MarkdownReport
 		Line(output);
 		Table(
 			output,
-			["Date", "Condition", "HRV ms", "HRV verdict", "Sleep score", "Sleep verdict", "Readiness", "Readiness verdict", "Short sleep"],
-			data.ThrottleDays.Select(d => new[] { Day(d.Date), Name(d.Condition), Number(d.Hrv.Value), Name(d.Hrv.Verdict), Number(d.Sleep.Value), Name(d.Sleep.Verdict), Number(d.Readiness.Value), Name(d.Readiness.Verdict), Name(d.ShortSleep.Verdict) }));
+			["Date", "Condition", "HRV ms", "HRV verdict", "Sleep score", "Sleep verdict", "Readiness", "Readiness verdict", "Short sleep", "HRV falling"],
+			data.ThrottleDays.Select(d => new[] { Day(d.Date), Name(d.Condition), Number(d.Hrv.Value), Name(d.Hrv.Verdict), Number(d.Sleep.Value), Name(d.Sleep.Verdict), Number(d.Readiness.Value), Name(d.Readiness.Verdict), Name(d.ShortSleep.Verdict), Name(d.HrvFalling.Verdict) }));
 	}
 
 	private static string[] Signal(string name, ThrottleSignalDto signal) =>
