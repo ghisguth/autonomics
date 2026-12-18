@@ -271,61 +271,61 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																																																ThrottleHrvFallingDto,
 																																																														  ]
 																																																														? "ThrottleHrvFallingDto"
-																																																													: [
-																																																																T,
-																																																														  ] extends [
-																																																																SyncFailedEndpointDto,
-																																																														  ]
-																																																														? "SyncFailedEndpointDto"
 																																																														: [
 																																																																	T,
 																																																															  ] extends [
-																																																																	DayTagsDto,
+																																																																	SyncFailedEndpointDto,
 																																																															  ]
-																																																															? "DayTagsDto"
+																																																															? "SyncFailedEndpointDto"
 																																																															: [
 																																																																		T,
 																																																																  ] extends [
-																																																																		DayTagsRequest,
+																																																																		DayTagsDto,
 																																																																  ]
-																																																																? "DayTagsRequest"
+																																																																? "DayTagsDto"
 																																																																: [
 																																																																			T,
 																																																																	  ] extends [
-																																																																			HrZoneProfileDto,
+																																																																			DayTagsRequest,
 																																																																	  ]
-																																																																	? "HrZoneProfileDto"
+																																																																	? "DayTagsRequest"
 																																																																	: [
 																																																																				T,
 																																																																		  ] extends [
-																																																																				ActivityDetailDto,
+																																																																				HrZoneProfileDto,
 																																																																		  ]
-																																																																		? "ActivityDetailDto"
+																																																																		? "HrZoneProfileDto"
 																																																																		: [
 																																																																					T,
 																																																																			  ] extends [
-																																																																					ActivityZoneDto,
+																																																																					ActivityDetailDto,
 																																																																			  ]
-																																																																			? "ActivityZoneDto"
+																																																																			? "ActivityDetailDto"
 																																																																			: [
 																																																																						T,
 																																																																				  ] extends [
-																																																																						ActivityStrengthExerciseDto,
+																																																																						ActivityZoneDto,
 																																																																				  ]
-																																																																				? "ActivityStrengthExerciseDto"
+																																																																				? "ActivityZoneDto"
 																																																																				: [
 																																																																							T,
 																																																																					  ] extends [
-																																																																							ActivityStrengthSetDto,
+																																																																							ActivityStrengthExerciseDto,
 																																																																					  ]
-																																																																					? "ActivityStrengthSetDto"
+																																																																					? "ActivityStrengthExerciseDto"
 																																																																					: [
 																																																																								T,
 																																																																						  ] extends [
-																																																																								SyncFailedStepDto,
+																																																																								ActivityStrengthSetDto,
 																																																																						  ]
-																																																																						? "SyncFailedStepDto"
-																																																																						: never;
+																																																																						? "ActivityStrengthSetDto"
+																																																																						: [
+																																																																									T,
+																																																																							  ] extends [
+																																																																									SyncFailedStepDto,
+																																																																							  ]
+																																																																							? "SyncFailedStepDto"
+																																																																							: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
