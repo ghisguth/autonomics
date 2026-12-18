@@ -90,7 +90,16 @@ function buildRoutine(plan: RoutinePlan, firstActivityId: number): StrengthRouti
 	});
 
 	const last = sessions[sessions.length - 1];
-	const advice = (verdict: StrengthAdviceDto["verdict"], minReps: number, maxReps: number, incrementKg: number | null, suggestedWeightKg: number | null, reps: number, weightKg: number | null, warmupSetsIgnored: number): StrengthAdviceDto => ({
+	const advice = (
+		verdict: StrengthAdviceDto["verdict"],
+		minReps: number,
+		maxReps: number,
+		incrementKg: number | null,
+		suggestedWeightKg: number | null,
+		reps: number,
+		weightKg: number | null,
+		warmupSetsIgnored: number,
+	): StrengthAdviceDto => ({
 		verdict,
 		minReps,
 		maxReps,
