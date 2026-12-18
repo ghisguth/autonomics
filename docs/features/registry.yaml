@@ -7126,6 +7126,7 @@ tasks:
   batch: B015
   startedAt: 2026-12-18T11:53-08:00
   brief: docs/features/briefs/M5.31.md
+  rejections: {tests: 1}
 - id: M5.32
   milestone: M5
   title: 'Open source: remove the POC parity tooling (tools/poc_parity.py, its yaml, tests, fixture, golden and Makefile
