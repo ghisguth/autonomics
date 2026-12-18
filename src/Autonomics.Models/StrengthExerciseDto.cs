@@ -19,4 +19,7 @@ public sealed class StrengthExerciseDto
 
 	/// <summary>Gets the last third minus the first third (1 decimal, rounded from the unrounded difference); <see langword="null"/> with fewer than two clean weighted cells.</summary>
 	public decimal? DeltaKg { get; init; }
+
+	/// <summary>Gets the double-progression verdict of the latest session's FIT sets, or <see langword="null"/> when the exercise is unconfigured, has no FIT sets or no working sets.</summary>
+	public StrengthAdviceDto? Advice { get; init; }
 }
