@@ -231,6 +231,7 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		wellness.Property(e => e.FitnessTrend).HasColumnName("fitness_trend");
 		wellness.Property(e => e.TrainingDeviceId).HasColumnName("training_device_id");
 		wellness.Property(e => e.Steps).HasColumnName("steps");
+		wellness.Property(e => e.StepGoal).HasColumnName("step_goal");
 		wellness.Property(e => e.VigorousMinutes).HasColumnName("vigorous_minutes");
 		wellness.Property(e => e.ActiveKcal).HasColumnName("active_kcal").HasColumnType("numeric");
 		wellness.Property(e => e.BmrKcal).HasColumnName("bmr_kcal").HasColumnType("numeric");

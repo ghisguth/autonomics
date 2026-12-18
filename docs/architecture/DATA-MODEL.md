@@ -84,7 +84,7 @@ raw row (`blood_pressure`, `body_battery`, `fitnessage`, `hrv`, `hydration`, `ma
 the raw day does not carry it, and a stored 0 stays 0.
 | Columns | Type |
 | :-- | :-- |
-| `bp_systolic`, `bp_diastolic`, `resting_hr_bpm`, `max_hr_bpm`, `spo2_lowest_percent`, `readiness_score`, `hrv_last_night_ms`, `hrv_7d_avg_ms`, `sleep_score`, `sleep_s`, `sleep_deep_percent`, `sleep_rem_percent`, `stress_avg`, `body_battery_charged`, `body_battery_drained`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `training_status`, `fitness_trend`, `steps`, `vigorous_minutes` | `integer` (a fractionless JSON number such as `52.0` is accepted; midpoints round away from zero) |
+| `bp_systolic`, `bp_diastolic`, `resting_hr_bpm`, `max_hr_bpm`, `spo2_lowest_percent`, `readiness_score`, `hrv_last_night_ms`, `hrv_7d_avg_ms`, `sleep_score`, `sleep_s`, `sleep_deep_percent`, `sleep_rem_percent`, `stress_avg`, `body_battery_charged`, `body_battery_drained`, `heat_acclimation_percent`, `altitude_acclimation_percent`, `training_status`, `fitness_trend`, `steps`, `step_goal`, `vigorous_minutes` | `integer` (a fractionless JSON number such as `52.0` is accepted; midpoints round away from zero) |
 | `recovery_time_h`, `vo2_max`, `fitness_age` | `numeric(4,1)` (`recovery_time_h` = Garmin's minutes / 60, one decimal) |
 | `spo2_avg_percent`, `spo2_sleep_avg_percent`, `respiration_waking_avg`, `respiration_sleep_avg`, `sleep_stress_avg`, `load_aerobic_low`, `load_aerobic_high`, `load_anaerobic`, `load_aerobic_low_target_min`, `load_aerobic_low_target_max`, `load_aerobic_high_target_min`, `load_aerobic_high_target_max`, `load_anaerobic_target_min`, `load_anaerobic_target_max`, `acwr`, `acute_load`, `chronic_load`, `acute_load_optimal_min`, `acute_load_optimal_max`, `active_kcal`, `bmr_kcal`, `hydration_ml`, `sweat_loss_ml` | `numeric`, as delivered |
 | `hrv_baseline_low_upper_ms`, `hrv_baseline_balanced_low_ms`, `hrv_baseline_balanced_upper_ms` | `integer` (Garmin's HRV baseline band) |
@@ -317,5 +317,6 @@ once per sha256: if the archive already holds those bytes under any name, `db-sy
 `20261210000400_daily_wellness_targets.sql` adds the 15 target range columns of `daily_wellness` (M1.43);
 `20261214000000_day_tags.sql` adds `day_tags` (M4.1);
 `20261214000100_sync_runs_failed_steps.sql` adds `sync_runs.failed_steps` (M2.26);
-`20261217000100_activity_workout_overrides.sql` adds `activity_workout_overrides` (M4.46).
+`20261217000100_activity_workout_overrides.sql` adds `activity_workout_overrides` (M4.46);
+`20261217000200_daily_wellness_step_goal.sql` adds `daily_wellness.step_goal` (M4.66).
 Every migration has a working `down`, and `db/schema.sql` is not maintained by hand (it went stale in LetUsCook).

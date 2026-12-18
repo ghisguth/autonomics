@@ -155,6 +155,9 @@ public sealed class DailyWellnessEntity
 	/// <summary>Gets or sets the total steps.</summary>
 	public int? Steps { get; set; }
 
+	/// <summary>Gets or sets Garmin's step goal for the day.</summary>
+	public int? StepGoal { get; set; }
+
 	/// <summary>Gets or sets the vigorous intensity minutes.</summary>
 	public int? VigorousMinutes { get; set; }
 

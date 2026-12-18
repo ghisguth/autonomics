@@ -89,6 +89,7 @@ public sealed class DailyWellnessProjection : IProjection
 		FitnessTrend = row.FitnessTrend,
 		TrainingDeviceId = row.TrainingDeviceId,
 		Steps = row.Steps,
+		StepGoal = row.StepGoal,
 		VigorousMinutes = row.VigorousMinutes,
 		ActiveKcal = row.ActiveKcal,
 		BmrKcal = row.BmrKcal,
