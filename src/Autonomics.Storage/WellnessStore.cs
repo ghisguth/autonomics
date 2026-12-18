@@ -81,6 +81,7 @@ public sealed class WellnessStore : IWellnessStore
 				TrainingStatus = e.TrainingStatus,
 				FitnessTrend = e.FitnessTrend,
 				Steps = e.Steps,
+				StepGoal = e.StepGoal,
 				VigorousMinutes = e.VigorousMinutes,
 				ActiveKcal = e.ActiveKcal,
 				BmrKcal = e.BmrKcal,

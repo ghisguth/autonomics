@@ -88,6 +88,8 @@ function buildDays(): DailyWellnessDto[] {
 			trainingStatus: TRAINING_STATUSES[Math.floor(i / 12) % TRAINING_STATUSES.length],
 			fitnessTrend: i < 35 ? 3 : 2,
 			steps: round(9000 + 3500 * Math.sin(i / 4) + noise(3000), 0),
+			// Weekends carry the higher Garmin goal, so the compliance strip mixes met and missed days.
+			stepGoal: [0, 6].includes(weekdayOf(date)) ? 13000 : 10000,
 			vigorousMinutes: round(run ? 32 + noise(20) : 2 + noise(4), 0),
 			activeKcal: round(650 + noise(250), 0),
 			bmrKcal: round(1820 + noise(20), 0),

@@ -73,7 +73,7 @@ public sealed class WellnessComponentTests(PostgresFixture postgres)
 		var empty = await GetJsonAsync(client, "?from=2026-12-07&to=2026-12-07&metrics=");
 
 		// Assert
-		expected.Count.ShouldBe(53);
+		expected.Count.ShouldBe(54);
 		plain["metrics"]!.AsArray().Select(n => n!.GetValue<string>()).ToList().ShouldBe(expected);
 		empty["metrics"]!.AsArray().Select(n => n!.GetValue<string>()).ToList().ShouldBe(expected);
 		plain["days"]![0]!.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal).ToList().ShouldBe([.. expected.Append("date").Order(StringComparer.Ordinal)]);

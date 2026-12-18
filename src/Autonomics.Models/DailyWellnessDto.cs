@@ -152,6 +152,9 @@ public sealed class DailyWellnessDto
 	/// <summary>Gets the total steps.</summary>
 	public int? Steps { get; init; }
 
+	/// <summary>Gets Garmin's step goal for the day.</summary>
+	public int? StepGoal { get; init; }
+
 	/// <summary>Gets the vigorous intensity minutes.</summary>
 	public int? VigorousMinutes { get; init; }
 

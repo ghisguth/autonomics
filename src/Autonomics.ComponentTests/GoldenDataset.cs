@@ -120,7 +120,7 @@ public sealed class GoldenDataset(PostgresFixture postgres) : IAsyncLifetime
 				main,
 				date,
 				"stats_and_body",
-				new JsonObject { ["totalSteps"] = 8000 + (i * 37 % 3000), ["maxHeartRate"] = 150 + (i % 20), ["vigorousIntensityMinutes"] = i % 30, ["activeKilocalories"] = 400 + (i * 13 % 300), ["bmrKilocalories"] = 1700 }.ToJsonString());
+				new JsonObject { ["totalSteps"] = 8000 + (i * 37 % 3000), ["dailyStepGoal"] = 9000 + (i * 53 % 4000), ["maxHeartRate"] = 150 + (i % 20), ["vigorousIntensityMinutes"] = i % 30, ["activeKilocalories"] = 400 + (i * 13 % 300), ["bmrKilocalories"] = 1700 }.ToJsonString());
 			await UpsertRawAsync(main, date, "max_metrics", new JsonArray(Object("generic", Object("vo2MaxPreciseValue", vo2))).ToJsonString());
 			if (date < FirstSleepGap || date > LastSleepGap)
 			{

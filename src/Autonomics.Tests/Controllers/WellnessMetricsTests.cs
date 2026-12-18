@@ -98,6 +98,7 @@ public sealed class WellnessMetricsTests
 		TrainingStatus = 30,
 		FitnessTrend = 31,
 		Steps = 32,
+		StepGoal = 55,
 		VigorousMinutes = 33,
 		ActiveKcal = 34,
 		BmrKcal = 35,

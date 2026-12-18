@@ -52,6 +52,7 @@ export function emptyDay(date: string): DailyWellnessDto {
 		trainingStatus: null,
 		fitnessTrend: null,
 		steps: null,
+		stepGoal: null,
 		vigorousMinutes: null,
 		activeKcal: null,
 		bmrKcal: null,

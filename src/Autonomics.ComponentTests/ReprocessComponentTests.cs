@@ -83,7 +83,33 @@ public sealed class ReprocessComponentTests(PostgresFixture postgres)
 		rows[1].HydrationMl.ShouldBe(1500m);
 		rows[1].RestingHr.ShouldBeNull();
 		rows[2].SleepS.ShouldBe(27000);
-		rows.ShouldAllBe(r => r.ProjectorVersion == 3 && r.ProjectedAt == _time.GetUtcNow());
+		rows.ShouldAllBe(r => r.ProjectorVersion == 4 && r.ProjectedAt == _time.GetUtcNow());
+	}
+
+	[Fact]
+	public async Task ReprocessDailyShouldBackfillStepGoalFromStatsAndBodyAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await UpsertRawAsync(connection, Day1, "stats_and_body", """{"totalSteps": 8000, "dailyStepGoal": 12000}""");
+		await UpsertRawAsync(connection, Day2, "stats_and_body", """{"totalSteps": 9000}""");
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		using var reprocess = await PostAsync(client, """{"scope":"daily"}""");
+		reprocess.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+		// Act
+		using var response = await client.GetAsync(new Uri("/autonomics/api/wellness?from=2026-03-01&to=2026-03-02&metrics=steps,stepGoal", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var days = json["days"]!.AsArray();
+		days.Count.ShouldBe(2);
+		days[0]!["steps"]!.GetValue<int>().ShouldBe(8000);
+		days[0]!["stepGoal"]!.GetValue<int>().ShouldBe(12000);
+		days[1]!["steps"]!.GetValue<int>().ShouldBe(9000);
+		days[1]!["stepGoal"].ShouldBeNull();
 	}
 
 	[Fact]

@@ -761,6 +761,7 @@ export interface DailyWellnessDto {
 	trainingStatus: number | null;
 	fitnessTrend: number | null;
 	steps: number | null;
+	stepGoal: number | null;
 	vigorousMinutes: number | null;
 	activeKcal: number | null;
 	bmrKcal: number | null;

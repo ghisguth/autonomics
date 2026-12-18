@@ -90,6 +90,7 @@ internal static class WellnessMetrics
 			TrainingStatus = Pick(selected, "trainingStatus", day.TrainingStatus),
 			FitnessTrend = Pick(selected, "fitnessTrend", day.FitnessTrend),
 			Steps = Pick(selected, "steps", day.Steps),
+			StepGoal = Pick(selected, "stepGoal", day.StepGoal),
 			VigorousMinutes = Pick(selected, "vigorousMinutes", day.VigorousMinutes),
 			ActiveKcal = Pick(selected, "activeKcal", day.ActiveKcal),
 			BmrKcal = Pick(selected, "bmrKcal", day.BmrKcal),
