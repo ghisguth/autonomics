@@ -519,6 +519,7 @@ public sealed class RollupsTests
 		summary.RestingHrBpmAvg.ShouldBe(44.5m);
 		summary.HrvLastNightMsAvg.ShouldBe(62m);
 		(summary.RunSessions, summary.RunDistanceKm, summary.RunTimeS, summary.StrengthSessions, summary.SwimSessions, summary.TotalLoad).ShouldBe((2, 12m, 3400m, 1, 0, 125.5m));
+		summary.TrainingCalendar.ShouldBeNull();
 	}
 
 	[Fact]

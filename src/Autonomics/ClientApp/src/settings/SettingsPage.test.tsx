@@ -1338,5 +1338,16 @@ describe("SettingsPage", () => {
 			expect(screen.getByLabelText("Start (1)")).toHaveAccessibleDescription(/Required/);
 			expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
 		});
+
+		it("refuses an unknown wave token with a client-side error and no PUT", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withBlock);
+			await screen.findByLabelText("Name (1)");
+			await user.type(screen.getByLabelText("Wave weeks (1)"), "fly");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("Wave weeks (1)")).toHaveAccessibleDescription(/Enter build, deload, push or test/);
+			expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
+		});
 	});
 });
