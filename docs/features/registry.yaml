@@ -7853,6 +7853,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-17T16:21-08:00
   brief: docs/features/briefs/M4.67.md
+  rejections: {tests: 1}
 - id: M6.112
   milestone: M6
   title: 'Gate rerun record: M6.92 check-task visual-baselines RED at 0cb8c28b, re-run GREEN with no code change'
