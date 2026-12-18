@@ -233,6 +233,21 @@ describe("SettingsPage", () => {
 		expect(client.getQueryState(["runs", "comparisons", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
 	});
 
+	it("shows a route 400 on the route input it names", async () => {
+		const { client, user } = await open();
+		client.setQueryData(queryKeys.settings(), withRiver);
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			init?.method === "PUT" ? new Response(JSON.stringify({ title: "Invalid", errors: { "runClassification.routes[0].namePattern": ["Is not a valid regular expression."] } }), { status: 400 }) : read(input),
+		);
+		await screen.findByText("(?i)\\briver\\b · 0–50 m");
+		await user.click(screen.getByRole("button", { name: "Edit route 1" }));
+		await user.type(screen.getByLabelText("Name (route 1)"), "!");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(screen.getByLabelText("Name pattern (route 1)")).toHaveAccessibleDescription(/Is not a valid regular expression\./);
+		expect(puts()).toHaveLength(1);
+	});
+
 	it("keeps the stored routes when a save does not touch them", async () => {
 		const { client, user } = await open();
 		client.setQueryData(queryKeys.settings(), withRiver);
