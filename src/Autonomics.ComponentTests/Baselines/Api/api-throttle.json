@@ -34,5 +34,11 @@
     "shortestSleepS": 27900,
     "nightsInWindow": 2
   },
+  "hrvFalling": {
+    "verdict": "clear",
+    "previousValue": 45,
+    "dropThreshold": 0.717996314393739,
+    "lastNightMs": 67
+  },
   "latestOvernightDate": "2026-12-06"
 }

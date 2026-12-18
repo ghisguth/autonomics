@@ -35,6 +35,12 @@
       "shortestSleepS": 25200,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 59.714285714285715,
+      "dropThreshold": 0.7255879219724617,
+      "lastNightMs": 60
+    },
     "latestOvernightDate": "2026-11-16"
   },
   {
@@ -72,6 +78,12 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.285714285714285,
+      "dropThreshold": 0.7191949522280763,
+      "lastNightMs": 62
     },
     "latestOvernightDate": "2026-11-17"
   },
@@ -111,6 +123,12 @@
       "shortestSleepS": 26100,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.142857142857146,
+      "dropThreshold": 0.7295601856708803,
+      "lastNightMs": 59
+    },
     "latestOvernightDate": "2026-11-18"
   },
   {
@@ -148,6 +166,12 @@
       "verdict": "clear",
       "shortestSleepS": 27000,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60,
+      "dropThreshold": 0.7177192819911804,
+      "lastNightMs": 61
     },
     "latestOvernightDate": "2026-11-19"
   },
@@ -187,6 +211,12 @@
       "shortestSleepS": 25200,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 59.857142857142854,
+      "dropThreshold": 0.7288689868556626,
+      "lastNightMs": 58
+    },
     "latestOvernightDate": "2026-11-20"
   },
   {
@@ -224,6 +254,12 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 59.714285714285715,
+      "dropThreshold": 0.7228446972399989,
+      "lastNightMs": 60
     },
     "latestOvernightDate": "2026-11-21"
   },
@@ -263,6 +299,12 @@
       "shortestSleepS": 26100,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.285714285714285,
+      "dropThreshold": 0.7174300539794393,
+      "lastNightMs": 62
+    },
     "latestOvernightDate": "2026-11-22"
   },
   {
@@ -300,6 +342,12 @@
       "verdict": "clear",
       "shortestSleepS": 27000,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.142857142857146,
+      "dropThreshold": 0.726483157256779,
+      "lastNightMs": 59
     },
     "latestOvernightDate": "2026-11-23"
   },
@@ -339,6 +387,12 @@
       "shortestSleepS": 25200,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60,
+      "dropThreshold": 0.7163366095196713,
+      "lastNightMs": 61
+    },
     "latestOvernightDate": "2026-11-24"
   },
   {
@@ -376,6 +430,12 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 59.857142857142854,
+      "dropThreshold": 0.7259662712736915,
+      "lastNightMs": 58
     },
     "latestOvernightDate": "2026-11-25"
   },
@@ -415,6 +475,12 @@
       "shortestSleepS": 26100,
       "nightsInWindow": 1
     },
+    "hrvFalling": {
+      "verdict": "noData",
+      "previousValue": 59.714285714285715,
+      "dropThreshold": 0.7208107595944294,
+      "lastNightMs": null
+    },
     "latestOvernightDate": "2026-11-25"
   },
   {
@@ -452,6 +518,12 @@
       "verdict": "noData",
       "shortestSleepS": 27900,
       "nightsInWindow": 1
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.285714285714285,
+      "dropThreshold": 0.7161148740394329,
+      "lastNightMs": 62
     },
     "latestOvernightDate": "2026-11-27"
   },
@@ -491,6 +563,12 @@
       "shortestSleepS": 25200,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "fired",
+      "previousValue": 60.142857142857146,
+      "dropThreshold": 0.72414794338066,
+      "lastNightMs": 30
+    },
     "latestOvernightDate": "2026-11-28"
   },
   {
@@ -528,6 +606,12 @@
       "verdict": "clear",
       "shortestSleepS": 25200,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "fired",
+      "previousValue": 60,
+      "dropThreshold": 0.7152722571568845,
+      "lastNightMs": 30
     },
     "latestOvernightDate": "2026-11-29"
   },
@@ -567,6 +651,12 @@
       "shortestSleepS": 26100,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "fired",
+      "previousValue": 59.857142857142854,
+      "dropThreshold": 0.7237468644557459,
+      "lastNightMs": 30
+    },
     "latestOvernightDate": "2026-11-30"
   },
   {
@@ -604,6 +694,12 @@
       "verdict": "noData",
       "shortestSleepS": 27000,
       "nightsInWindow": 1
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 59.666666666666664,
+      "dropThreshold": 0.7192424661813026,
+      "lastNightMs": 60
     },
     "latestOvernightDate": "2026-12-01"
   },
@@ -643,6 +739,12 @@
       "shortestSleepS": null,
       "nightsInWindow": 0
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 60.333333333333336,
+      "dropThreshold": 0.7150969419341943,
+      "lastNightMs": 62
+    },
     "latestOvernightDate": "2026-12-02"
   },
   {
@@ -680,6 +782,12 @@
       "verdict": "noData",
       "shortestSleepS": null,
       "nightsInWindow": 0
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 55.333333333333336,
+      "dropThreshold": 0.7223151185146154,
+      "lastNightMs": 59
     },
     "latestOvernightDate": "2026-12-03"
   },
@@ -719,6 +827,12 @@
       "shortestSleepS": 27000,
       "nightsInWindow": 1
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 50,
+      "dropThreshold": 0.714427764387198,
+      "lastNightMs": 61
+    },
     "latestOvernightDate": "2026-12-04"
   },
   {
@@ -757,6 +871,12 @@
       "shortestSleepS": 27000,
       "nightsInWindow": 2
     },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 45.166666666666664,
+      "dropThreshold": 0.7219948723811555,
+      "lastNightMs": 58
+    },
     "latestOvernightDate": "2026-12-05"
   },
   {
@@ -794,6 +914,12 @@
       "verdict": "clear",
       "shortestSleepS": 27900,
       "nightsInWindow": 2
+    },
+    "hrvFalling": {
+      "verdict": "clear",
+      "previousValue": 45,
+      "dropThreshold": 0.717996314393739,
+      "lastNightMs": 67
     },
     "latestOvernightDate": "2026-12-06"
   }
