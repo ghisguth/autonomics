@@ -1912,6 +1912,29 @@ class LaneStartTest(LanesCase):
         self.assertIn("M0.5 overlaps M0.2, in progress: src/Autonomics.Models/OneDto.cs", refusal)
         self.assertNotIn("types.ts", refusal)
 
+    def test_a_whole_visual_folder_is_a_note_beside_other_visual_tokens(self):
+        # DECISIONS.md #68: B014's M4.67 named visual/ and refused M4.60 and M4.66, which clashed with it only there.
+        visual = "src/Autonomics/ClientApp/visual/"
+        self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
+        self.brief("M0.2", "src/a/", visual)
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/b/", visual)
+        out = self.ok("start", "M0.5")
+        self.assertIn("info: M0.5 and M0.2 both touch %s (docs/architecture, wire-contract mirrors and the visual "
+                      "harness: allowed)" % visual, out)
+        self.ok("cap", "lanes", "3")
+        self.brief("M0.4", "src/c/", visual + "fixtures/a.ts", visual + "baselines/")
+        self.assertIn("info: M0.4 and M0.2 both touch", self.ok("start", "M0.4"))
+
+    # passes-at-base: keeps a precise visual file a hard clash under #68's soft folder rule
+    def test_one_visual_file_named_by_both_still_clashes(self):
+        fixture = "src/Autonomics/ClientApp/visual/fixtures/a.ts"
+        self.ok("batch-start", "--ids", "M0.2,M0.5")
+        self.brief("M0.2", "src/a/", fixture)
+        self.ok("start", "M0.2")
+        self.brief("M0.5", "src/b/", fixture)
+        self.assertIn("M0.5 overlaps M0.2, in progress: %s" % fixture, self.refused("start", "M0.5"))
+
     def test_force_starts_beside_a_shared_file_or_a_path_overlap_and_records_the_reason(self):
         self.ok("batch-start", "--ids", "M0.2,M0.4,M0.5")
         self.brief("M0.2", "src/a/", "Makefile")
@@ -2059,6 +2082,22 @@ class LandTest(LanesCase):
         self.assertIn("NEW ROUND: ", out)
         self.assertIn(types, out)
 
+    # passes-at-base: keeps make land's NEW ROUND for main's visual code; #68 changes only the start prediction
+    def test_main_changing_a_visual_fixture_is_a_new_round_for_a_lane_naming_the_folder(self):
+        # DECISIONS.md #68: the visual folder is a note at start, but still inside the Scope at land.
+        visual = mock.patch.object(check, "check_visual", return_value=[])
+        visual.start()
+        self.addCleanup(visual.stop)
+        self.started(scopes=(("src/a/",), ("src/b/", "src/Autonomics/ClientApp/visual/")))
+        self.stamped("M0.5", "src/b/one.cs")
+        fixture = "src/Autonomics/ClientApp/visual/fixtures/a.ts"
+        self.write(fixture, "export const a = 1;\n")
+        self.commit("spa: a visual fixture", fixture)
+        code, out, err = self.land("M0.5")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("NEW ROUND: ", out)
+        self.assertIn(fixture, out)
+
     def test_a_zero_commit_lane_lands_unless_main_clashes_with_its_scope(self):
         self.started()
         lane = self.lane("M0.5")
@@ -2174,7 +2213,7 @@ class SpaLanesTest(LanesCase):
     def spa_lanes(self):
         """M0.2 and M0.5 started on disjoint SPA files, both naming the baselines directory."""
         notes = self.started(scopes=((SPA + "a.tsx", check.BASELINES), (SPA + "b.tsx", check.BASELINES)))
-        self.assertIn("visual baselines: allowed", notes[1])
+        self.assertIn("the visual harness: allowed", notes[1])
 
     def spa_work(self, unit, source, shot_text):
         """A lane commit of one SPA source and the shared shot, stamped."""

@@ -672,3 +672,33 @@ allows writing the verdict file through a heredoc redirection).
 
     Now impossible: a lane idle beside a unit only because one of them names the Makefile, or because both mirror
     different DTOs into the wire contract.
+
+68. **A whole `ClientApp/visual/` folder token is a note at lane start, not a clash** (2026-12-17, during B014). The
+    owner asked: "explain why it still regressed to one lane?" #67 left briefs that name the whole
+    `ClientApp/visual/` folder as they were. That token overlaps every visual spec, fixture and baseline. When M4.67
+    started, its `visual/` token refused M4.60 (which clashes with it only on that folder) and M4.66 (only on
+    `visual/ ~ visual/fixtures/wellness.ts` and `visual/ ~ visual/baselines/`). Every other ready row clashes with
+    M4.67 on real code, so lane 2 sat idle.
+
+    Cool-down exception: the rule was actively blocking work, as in #30 and #67.
+
+    A brief check that refused the folder token was rejected. It would fail `make start-task` on six briefs B014 had
+    already saved, and #51 accepts that an SPA brief cannot list every shot or fixture in advance.
+
+    What changed: `scope_clash` treats an overlap as soft when both tokens are under `ClientApp/visual/`
+    (`check.is_visual_harness`), unless both name the same file. Two rows naming `visual/pages.spec.ts` or one
+    fixture still clash, because that prediction is precise. `make land` is unchanged:
+    - Main's code under `visual/` inside a lane's Scope is still a `NEW ROUND` (`scope_clash_paths`).
+    - Land still runs `make visual` in the lane when main's new commits and the lane both touch the SPA.
+    - A rebase conflict still exits 1.
+
+    Effect on B014: 7 free pairs become 11, adding M4.67 with M4.60 and with M4.66.
+
+    Rule retired: #67's "Left as it is: briefs naming the whole `ClientApp/visual/` directory".
+
+    Red proof: `test_a_whole_visual_folder_is_a_note_beside_other_visual_tokens` goes red on the old `scope_clash`.
+    `test_main_changing_a_visual_fixture_is_a_new_round_for_a_lane_naming_the_folder` goes red when
+    `scope_clash_paths` skips visual paths. `test_one_visual_file_named_by_both_still_clashes` keeps the precise case
+    hard.
+
+    Now impossible: a second SPA lane idle only because a brief names the whole `ClientApp/visual/` folder.

@@ -1558,16 +1558,18 @@ def unit_scope(repo, ids):
 
 def scope_clash(mine, theirs):
     """(hard, soft) overlaps of two scopes, a prediction for starting a lane: overlapping tokens, soft when both are
-    docs/architecture/*.md or visual baselines, or either is a wire-contract mirror (the DTO .cs files carry that
-    overlap). An implicitly shared file clashes only when both name it; make land treats it as in every scope
-    (DECISIONS.md #67)."""
+    docs/architecture/*.md or visual baselines, either is a wire-contract mirror (the DTO .cs files carry that
+    overlap), or both are under ClientApp/visual/ and do not name the same file. An implicitly shared file clashes
+    only when both name it; make land treats it as in every scope (DECISIONS.md #67, #68)."""
     hard, soft = [], []
     for first in mine:
         for second in theirs:
             if check.patterns_overlap(first, second):
                 name = first if first == second else "%s ~ %s" % (first, second)
+                visual = check.is_visual_harness(first) and check.is_visual_harness(second) \
+                    and not (first == second and not first.endswith("/"))
                 allowed = (check.is_soft(first) and check.is_soft(second)) or check.is_wire_mirror(first) \
-                    or check.is_wire_mirror(second)
+                    or check.is_wire_mirror(second) or visual
                 (soft if allowed else hard).append(name)
     return hard, soft
 
@@ -1590,8 +1592,8 @@ def lane_problems(repo, reg, ids, force=None):
             problems.append("%s overlaps %s, in progress: %s (only on the user's word: tools/arg.py start %s --force "
                             "'<why, whose word>')" % (unit, other, ", ".join(hard), unit))
         elif soft:
-            notes.append("%s and %s both touch %s (docs/architecture, wire-contract mirrors and visual "
-                         "baselines: allowed)" % (unit, other, ", ".join(soft)))
+            notes.append("%s and %s both touch %s (docs/architecture, wire-contract mirrors and the "
+                         "visual harness: allowed)" % (unit, other, ", ".join(soft)))
     branch = LANE_BRANCH % ids[0]
     if branch_exists(repo, branch) and not os.path.isdir(lane_dir(repo, ids[0])):
         problems.append("%s is left from a run that did not land; keep it or delete it (your call): git branch -D %s"

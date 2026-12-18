@@ -66,6 +66,7 @@ PACKAGES = "Directory.Packages.props"
 CLIENT = "src/Autonomics/ClientApp"
 SMOKE_URL = "https://localhost/autonomics"
 BASELINES = CLIENT + "/visual/baselines/"
+VISUAL = CLIENT + "/visual/"
 VISUAL_SECTION = re.compile(r"^## Visual baselines[ \t]*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 PNG_NAME = re.compile(r"[\w./@+-]+\.png")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -874,6 +875,13 @@ def is_wire_mirror(token):
     Only the lane start prediction reads it: two units changing one DTO clash on its .cs file. make land still counts
     the mirrors as shared (scope_clash_paths), so main's change to one is a NEW ROUND (DECISIONS.md #67)."""
     return any(token == tail or token.endswith("/" + tail) for tail in WIRE_MIRRORS)
+
+
+def is_visual_harness(token):
+    """True for a Scope token under ClientApp/visual/ (the folder, a spec, a fixture, a baseline). Only the lane start
+    prediction reads it: a brief may name the whole folder (DECISIONS.md #51); make land still runs make visual and
+    counts main's visual code inside the Scope as a NEW ROUND (DECISIONS.md #68)."""
+    return token.startswith(VISUAL)
 
 
 def is_soft(token):
