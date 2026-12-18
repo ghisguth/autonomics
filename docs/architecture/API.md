@@ -152,8 +152,10 @@ shows the failure instead.
   defaults are ANALYTICS.md §8.
 - `ThrottleDayDto`: `date`, `condition` (`unknown`, `green`, `red`), `directive` (`null` when `unknown`), the three
   voting signals `hrv`, `sleep`, `readiness` and the non-voting `shortSleep` (`ThrottleShortSleepDto`: `verdict`,
-  `shortestSleepS`, `nightsInWindow`). A `ThrottleSignalDto` has `verdict` (`fired`, `clear`, `noData`), `value`,
-  `baseline`, `threshold` (`null` when not available), `baselineCount` (the values the baseline window held),
+  `shortestSleepS`, `nightsInWindow`) and `hrvFalling` (`ThrottleHrvFallingDto`: `verdict`, `previousValue`,
+  `dropThreshold`, `lastNightMs`, each number `null` when not available). A `ThrottleSignalDto` has `verdict`
+  (`fired`, `clear`, `noData`), `value`, `baseline`, `threshold` (`null` when not available), `baselineCount` (the
+  values the baseline window held),
   `previousValue` (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. Each day also carries
   `latestOvernightDate`: the latest date on or before `date` whose `daily_wellness` row has an overnight value, `null`
   when the fetched range has none. The history has one entry per calendar day, ascending; a day with nothing to judge
@@ -195,8 +197,10 @@ shows the failure instead.
   `baselineGapDays` outside 0 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
   `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
   outside 1 to `hrvStatusDays`; `hrvSdMultiplier` outside 0 to 5; a floor percentile not strictly between 0 and 100;
-  `shortSleepHours` outside 2 to 10; `shortSleepNights` outside 1 to 7; `baselineExcludedTags` null, listing a tag
-  twice, or a value that is not one of the six day tags; a target (`weightMinKg`, `weightMaxKg`, `leanMassFloorKg`) not
+  `shortSleepHours` outside 2 to 10; `shortSleepNights` outside 1 to 7; `hrvFallingDays` outside 1 to 30;
+  `hrvFallingSdMultiplier` outside 0 to 5; `hrvIntervalsFloorMs` outside null or 1 to 300; `baselineExcludedTags`
+  null, listing a tag twice, or a value that is not one of the six day tags; a target (`weightMinKg`, `weightMaxKg`,
+  `leanMassFloorKg`) not
   above 0 or above 1000; `weightMinKg` above `weightMaxKg`; `leanMassFloorKg` not below `weightMinKg` (or below
   `weightMaxKg` when only that is set); a weekly template count (`plannedQualityRunsPerWeek`, `plannedLongRunsPerWeek`,
   `plannedStrengthSessionsMin`, `plannedStrengthSessionsPerWeek`) outside 0 to 7, or `plannedStrengthSessionsPerWeek`

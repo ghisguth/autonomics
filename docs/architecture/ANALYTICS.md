@@ -366,11 +366,12 @@ Three signals, each judged **against the user's own baseline**, computed on read
 | Sleep | 3-day average sleep score below the personal floor (the 20th percentile of the 60 days ending 28 days before D) |
 | Readiness | 3-day average readiness below the personal floor (20th percentile of the 60 days ending 28 days before D) **and** falling |
 | Short sleep | Non-voting: any night of the last 2 (`shortSleepNights`) with `sleep_s` strictly under 5.0 h (`shortSleepHours`) |
+| HRV falling | Non-voting: the 7-day HRV average fell by more than `hrvFallingSdMultiplier` (0.5) × the baseline SD over the last `hrvFallingDays` (5) days and last night's HRV is below the HRV floor |
 
 - **Windows**: the evaluation windows (the HRV, sleep and readiness averages, the status window, short sleep) end on the
-  judged day D, inclusive; the baseline window ends `baselineGapDays` (28) days before D. A day without a
-  `daily_wellness` row, and a null cell, is skipped, never read as 0 (a day without a row still gets a verdict while
-  its windows hold data).
+  judged day D, inclusive; the HRV-falling previous average ends `hrvFallingDays` (5) days before D; the baseline
+  window ends `baselineGapDays` (28) days before D. A day without a `daily_wellness` row, and a null cell, is skipped,
+  never read as 0 (a day without a row still gets a verdict while its windows hold data).
 - **Baseline**: the values of the signal's daily column over `baselineDays` (60) days, D-(baselineGapDays+59) to
   D-baselineGapDays, ending `baselineGapDays` (28) days before D, so a sustained two-to-three-week trough cannot pull
   its own baseline and floor down into itself (`baselineGapDays` 0 restores the old rule of a baseline ending on the
@@ -400,14 +401,26 @@ Three signals, each judged **against the user's own baseline**, computed on read
   (`shortestSleepS < shortSleepHours × 3600`, default 5.0 h, range 2–10 h, so 18000 s at 5.0 h is not short). The
   verdict is `fired` if any night is short, `clear` when every night in the window has a value and none is short, and
   `noData` when no night is short and at least one night in the window is missing (partial or empty window).
+- **HRV falling** (non-voting): `previousValue` is the mean of `hrv_last_night_ms` over `hrvAverageDays` (7) days
+  ending D-`hrvFallingDays` (5, range 1–30); `dropThreshold` is `hrvFallingSdMultiplier` (0.5, range 0–5) × the
+  sample standard deviation (n - 1) of the HRV baseline window (the same one, and the same `baselineExcludedTags`
+  exclusions, as the HRV signal); `lastNightMs` is the judged day's own `hrv_last_night_ms`. Fires on strict `>` and
+  strict `<` — `(previousValue - value) > dropThreshold` and `lastNightMs < threshold` — and is `noData` while any of
+  the five inputs (the HRV value and threshold, `previousValue`, `lastNightMs`, `dropThreshold`) is missing. The
+  optional coach floor `hrvIntervalsFloorMs` (default `null` = off; 1–300 ms when set) holds intervals on a Green day
+  while the 7-day average is strictly below it; `null` keeps the old cleared directive. Neither gate votes: `hrvFalling`
+  never counts toward `minimumSignals` and never makes a day Red. Backtest (2025-12-01..2026-11-18, 353 days): fired on
+  24 (11 Green — 7 new interval holds plus 4 already held by short sleep — and 13 Red), 324 Clear, 5 NoData; the
+  `hrvIntervalsFloorMs` 54 floor would gate 27 Green days.
 - **Percentile**: linear between closest ranks, h = (n - 1) × p / 100 (numpy's default). Every comparison is strict.
 - **Condition**: `unknown` (no directive) when fewer than `minimumSignals` (2) of the three voting signals (HRV, sleep,
-  readiness) are not `noData` — `shortSleep` never counts toward `minimumSignals` and never makes Red; else **Red**
-  when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives: Green — "Z4/Z5
-  work cleared, 100% strength volume.", or when `shortSleep` fired, "Threshold and 100% strength cleared; hold
-  intervals (short sleep)."; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working
-  weights." The API returns each voting signal's value, baseline, threshold and verdict plus `shortSleep`, so the card
-  shows exactly which signal triggered.
+  readiness) are not `noData` — `shortSleep` and `hrvFalling` never count toward `minimumSignals` and never make Red;
+  else **Red** when the HRV signal fires, or when both sleep and readiness fire; otherwise **Green**. Directives:
+  Green — "Z4/Z5 work cleared, 100% strength volume.", or, built from clauses in a fixed order (short sleep, HRV
+  falling, HRV below interval floor), "Threshold and 100% strength cleared; hold intervals (<reasons>).", so a single
+  short night still reads "(short sleep)" verbatim; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at
+  the same working weights." The API returns each voting signal's value, baseline, threshold and verdict plus
+  `shortSleep` and `hrvFalling`, so the card shows exactly which signal triggered.
 
 **Calibration evidence** (from the POC's 2026-08-14 → 2026-11-18 report): average sleep score 57/100 and average
 readiness 25/100 (often 1–30 after normal sessions, because Garmin assigns 40–84 h recovery), while the 7-day HRV
