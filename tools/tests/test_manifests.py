@@ -311,7 +311,6 @@ class BackupSafetyTests(unittest.TestCase):
 class SyncE2EScriptTests(unittest.TestCase):
     """deploy/scripts/sync-e2e.sh: refuses every context but the local one, and judges the run it triggered."""
 
-    SCRIPT = os.path.join(ROOT, "deploy", "scripts", "sync-e2e.sh")
     LOG = '{"id":7,"trigger":"schedule","status":"running"}\nsync triggered\n'
 
     def setUp(self):
@@ -320,6 +319,17 @@ class SyncE2EScriptTests(unittest.TestCase):
         self.bin = os.path.join(self.tmp.name, "bin")
         os.makedirs(self.bin)
         self.calls = os.path.join(self.tmp.name, "calls.log")
+        # A throwaway tree with its own site files (the ProdModeFromContextTests pattern): the script sources
+        # site.sh from its own directory, so the real checkout's gitignored deploy/site.local.env would otherwise
+        # reach it and change its context (M5.36).
+        scripts = os.path.join(self.tmp.name, "tree", "deploy", "scripts")
+        os.makedirs(scripts)
+        for name in ("sync-e2e.sh", "site.sh"):
+            shutil.copy(os.path.join(ROOT, "deploy", "scripts", name), scripts)
+        with open(os.path.join(self.tmp.name, "tree", "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write("AUTONOMICS_REGISTRY=registry.example\nAUTONOMICS_PROD_CONTEXT=production\n"
+                         "AUTONOMICS_LOCAL_CONTEXT=rancher-desktop\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        self.script = os.path.join(scripts, "sync-e2e.sh")
         for name in ("kubectl", "curl", "skaffold"):
             self._stub(name, f'echo "{name} $*" >> "{self.calls}"\n' + self._body(name))
 
@@ -362,7 +372,7 @@ class SyncE2EScriptTests(unittest.TestCase):
             with open(login_file, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(login_answers) + "\n")
             env["FIXTURE_LOGIN_FILE"] = login_file
-        return subprocess.run(["bash", self.SCRIPT, *args], env=env, capture_output=True, text=True, check=False)
+        return subprocess.run(["bash", self.script, *args], env=env, capture_output=True, text=True, check=False)
 
     def _calls(self):
         if not os.path.exists(self.calls):
