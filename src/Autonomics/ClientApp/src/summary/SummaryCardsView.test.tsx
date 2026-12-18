@@ -86,4 +86,25 @@ describe("SummaryCardsView", () => {
 
 		expect(text("Avg Stress")).toBe("Avg Stress0.0");
 	});
+
+	it("shows the training block card only when the range's last day sits in a block", () => {
+		const { rerender } = render(<SummaryCardsView summary={summary} />);
+		expect(screen.queryByRole("group", { name: "Training block" })).not.toBeInTheDocument();
+
+		rerender(<SummaryCardsView summary={{ ...summary, trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "deload", retestDate: "2026-11-29", daysUntilRetest: 14 } }} />);
+		expect(text("Training block")).toBe("Training blockSpring baseWeek 4 · DeloadRe-test Nov 29, 2026 · 14 days left");
+		expect(screen.getByRole("region", { name: "Training" }).querySelector("div")).toHaveClass("xl:grid-cols-5");
+		expect(within(screen.getByRole("region", { name: "Training" })).getAllByRole("group")[0]).toHaveAttribute("aria-label", "Training block");
+	});
+
+	it("reads the re-test countdown as today, and drops it once the date has passed", () => {
+		const { rerender } = render(<SummaryCardsView summary={{ ...summary, trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "test", retestDate: "2026-11-18", daysUntilRetest: 0 } }} />);
+		expect(text("Training block")).toBe("Training blockSpring baseWeek 4 · TestRe-test Nov 18, 2026 · today");
+
+		rerender(<SummaryCardsView summary={{ ...summary, trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "test", retestDate: "2026-11-18", daysUntilRetest: null } }} />);
+		expect(text("Training block")).toBe("Training blockSpring baseWeek 4 · TestRe-test Nov 18, 2026");
+
+		rerender(<SummaryCardsView summary={{ ...summary, trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "build", retestDate: null, daysUntilRetest: null } }} />);
+		expect(text("Training block")).toBe("Training blockSpring baseWeek 4 · Build");
+	});
 });

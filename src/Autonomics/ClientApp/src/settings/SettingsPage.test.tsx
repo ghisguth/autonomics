@@ -1,5 +1,5 @@
 import { QueryObserver } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activityResources, bodyGoalQuery, createQueryClient, queryKeys } from "../api/queries";
@@ -43,6 +43,8 @@ const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: 
 const river: RunRouteRule = { name: "River bend", namePattern: "(?i)\\briver\\b", minElevationGainM: 0, maxElevationGainM: 50 };
 const withRiver: SettingsDto = { ...loaded, runClassification: { ...loaded.runClassification, routes: [river] } };
 const withStrength: SettingsDto = { ...loaded, strength: { exercises: [{ exercise: "Leg Press", minReps: 8, maxReps: 12, incrementKg: 2.5 }] } };
+const springBlock = { name: "Spring base", startDate: "2026-03-02", endDate: "2026-04-26", retestDate: null, waveWeeks: null };
+const withBlock: SettingsDto = { ...loaded, trainingCalendar: { blocks: [springBlock] } };
 const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule, second], routes: [] } };
 
 function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
@@ -1280,6 +1282,60 @@ describe("SettingsPage", () => {
 
 			expect(screen.getByLabelText("Exercise (2)")).toHaveAccessibleDescription(/Required/);
 			expect(screen.getByLabelText("Min reps (2)")).toHaveAccessibleDescription(/Required/);
+			expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
+		});
+	});
+
+	describe("training calendar", () => {
+		it("saves the edited blocks and invalidates the summary and the throttle", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withBlock);
+			client.setQueryData(queryKeys.summary("2026-11-10", "2026-12-09"), null);
+			await screen.findByLabelText("Name (1)");
+			fireEvent.change(screen.getByLabelText("Name (1)"), { target: { value: "Summer base" } });
+			fireEvent.change(screen.getByLabelText("End (1)"), { target: { value: "2026-05-24" } });
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+			expect((putBody() as SettingsDto).trainingCalendar).toEqual({ blocks: [{ ...springBlock, name: "Summer base", endDate: "2026-05-24" }] });
+			expect(client.getQueryState(queryKeys.summary("2026-11-10", "2026-12-09"))?.isInvalidated).toBe(true);
+			expect(client.getQueryState(["throttle"])?.isInvalidated).toBe(true);
+		});
+
+		it("keeps the stored blocks when a save does not touch them", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withBlock);
+			await screen.findByLabelText("Name (1)");
+			await user.clear(screen.getByLabelText("Baseline window (days)"));
+			await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+			expect((putBody() as SettingsDto).trainingCalendar).toEqual({ blocks: [springBlock] });
+		});
+
+		it("shows a calendar 400 on the block input it names", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withBlock);
+			await screen.findByLabelText("Name (1)");
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT" ? new Response(JSON.stringify({ title: "Invalid", errors: { "trainingCalendar.blocks[0].startDate": ["Must not overlap an earlier block."] } }), { status: 400 }) : read(input),
+			);
+			await user.type(screen.getByLabelText("Name (1)"), "!");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("Start (1)")).toHaveAccessibleDescription(/Must not overlap an earlier block\./);
+			expect(screen.getByLabelText("Start (1)")).toHaveClass("border-bad");
+		});
+
+		it("refuses a blank block row with a client-side Required error and no PUT", async () => {
+			const { user } = await open();
+			await screen.findByRole("button", { name: "Add block" });
+			await user.click(screen.getByRole("button", { name: "Add block" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("Name (1)")).toHaveAccessibleDescription(/Required/);
+			expect(screen.getByLabelText("Start (1)")).toHaveAccessibleDescription(/Required/);
 			expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
 		});
 	});

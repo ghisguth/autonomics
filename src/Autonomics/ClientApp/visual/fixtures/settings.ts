@@ -54,7 +54,7 @@ export const settings: SettingsDto = {
 		],
 	},
 	trainingCalendar: {
-		blocks: [],
+		blocks: [{ name: "Spring base", startDate: "2026-09-01", endDate: "2026-10-26", retestDate: "2026-10-12", waveWeeks: null }],
 	},
 	updatedAt: "2026-10-01T09:00:00Z",
 };

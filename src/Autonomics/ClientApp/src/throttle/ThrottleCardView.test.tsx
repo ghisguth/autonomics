@@ -26,6 +26,17 @@ describe("ThrottleCardView", () => {
 		).toEqual(["HRV", "Sleep", "Readiness", "Short sleep", "HRV falling"]);
 	});
 
+	it("shows a subtle week-type badge only when the day sits in a training block", () => {
+		const { rerender } = render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
+		expect(screen.queryByTestId("week-type")).toBeNull();
+
+		rerender(<ThrottleCardView day={{ ...greenDay, trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "deload", retestDate: null, daysUntilRetest: null } }} settings={throttleSettings} />);
+		const badge = screen.getByTestId("week-type");
+		expect(badge).toHaveTextContent("Week 4 · Deload");
+		expect(badge).toHaveClass("text-xs", "bg-surface-muted");
+		expect(screen.getByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
+	});
+
 	it("says when the overnight data is older than the judged day, and stays quiet when it is not", () => {
 		const stale = { ...greenDay, latestOvernightDate: "2026-10-14" };
 

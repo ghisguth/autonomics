@@ -65,7 +65,8 @@ export const summary: SummaryResponse = (() => {
 		strengthSessions: training.strengthSessions,
 		swimSessions: training.swimSessions,
 		totalLoad: training.totalLoad,
-		trainingCalendar: null,
+		// The block starts 27 days before the range's last day, so that day is week 4: a deload week 10 days out from its re-test.
+		trainingCalendar: { blockName: "Spring base", weekNumber: 4, weekType: "deload", retestDate: addDays(defaultRange.to, 10), daysUntilRetest: 10 },
 	};
 })();
 

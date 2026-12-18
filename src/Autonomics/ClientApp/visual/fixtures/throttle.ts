@@ -8,6 +8,14 @@ export const defaultRange = presetRange(90, FROZEN_TODAY);
 
 const WARMUP_DAYS = 8;
 
+/** The block every history day sits in: week 1 starts on the range's first day and the default 8-week wave repeats. */
+const CALENDAR_WAVE = ["build", "build", "build", "deload", "push", "push", "push", "test"] as const;
+
+function calendarFor(dayIndex: number) {
+	const weekNumber = Math.floor(dayIndex / 7) + 1;
+	return { blockName: "Base block", weekNumber, weekType: CALENDAR_WAVE[(weekNumber - 1) % CALENDAR_WAVE.length], retestDate: null, daysUntilRetest: null };
+}
+
 export function signal(verdict: ThrottleVerdict, value: number, baseline: number, threshold: number, lowStatusDays: number | null): ThrottleSignalDto {
 	return { verdict, value: round(value), baseline: round(baseline), threshold: round(threshold), baselineCount: 60, previousValue: null, lowStatusDays };
 }
@@ -54,7 +62,7 @@ function buildHistory(): ThrottleDayDto[] {
 				shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 },
 				hrvFalling: { verdict: "noData", previousValue: null, dropThreshold: null, lastNightMs: null },
 				latestOvernightDate: date,
-				trainingCalendar: null,
+				trainingCalendar: calendarFor(i),
 			});
 			continue;
 		}
@@ -80,7 +88,7 @@ function buildHistory(): ThrottleDayDto[] {
 			shortSleep,
 			hrvFalling,
 			latestOvernightDate: date,
-			trainingCalendar: null,
+			trainingCalendar: calendarFor(i),
 		});
 	}
 

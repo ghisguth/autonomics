@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import type { SummaryResponse, Vo2RangeDto } from "../api/types";
+import type { SummaryResponse, TrainingCalendarDayDto, Vo2RangeDto } from "../api/types";
 import { Value } from "../components/Value";
 import { formatDecimal, formatKm, formatSigned, plural } from "../format/number";
-import { formatDurationHm, formatShortDay } from "../format/time";
+import { formatDayYear, formatDurationHm, formatShortDay } from "../format/time";
 
 function Card({ name, children }: { name: string; children: ReactNode }) {
 	return (
@@ -59,6 +59,29 @@ function Average({ name, value, suffix }: { name: string; value: number | null; 
 	);
 }
 
+/** A week type as its badge word: `deload` reads `Deload`. */
+function weekLabel(weekType: TrainingCalendarDayDto["weekType"]): string {
+	return weekType.charAt(0).toUpperCase() + weekType.slice(1);
+}
+
+/** Where the range's last day sits in the training block calendar: the block, its week and role, and the re-test countdown. */
+function TrainingBlockCard({ calendar }: { calendar: TrainingCalendarDayDto }) {
+	return (
+		<Card name="Training block">
+			<Big>{calendar.blockName}</Big>
+			<Sub>
+				Week {calendar.weekNumber} · <span className="bg-surface-muted text-secondary rounded px-1.5 py-0.5 text-xs font-medium">{weekLabel(calendar.weekType)}</span>
+			</Sub>
+			{calendar.retestDate !== null && (
+				<Sub>
+					Re-test {formatDayYear(calendar.retestDate)}
+					{calendar.daysUntilRetest !== null && (calendar.daysUntilRetest === 0 ? " · today" : ` · ${plural(calendar.daysUntilRetest, "day", "days")} left`)}
+				</Sub>
+			)}
+		</Card>
+	);
+}
+
 function Strip({ id, label, grid, children }: { id: string; label: string; grid: string; children: ReactNode }) {
 	return (
 		<section aria-labelledby={id}>
@@ -72,6 +95,8 @@ function Strip({ id, label, grid, children }: { id: string; label: string; grid:
 
 /** The executive key numbers of the range, straight from the API: nothing is averaged or summed here. */
 export function SummaryCardsView({ summary }: { summary: SummaryResponse }) {
+	// Tailwind needs the class names whole, so the Training grid's column count is spelled out per card count.
+	const trainingGrid = 3 + (summary.swimSessions > 0 ? 1 : 0) + (summary.trainingCalendar !== null ? 1 : 0);
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-muted text-sm tabular-nums">
@@ -85,7 +110,8 @@ export function SummaryCardsView({ summary }: { summary: SummaryResponse }) {
 				<Average name="Avg Readiness" value={summary.readinessScoreAvg} suffix=" / 100" />
 				<Average name="Avg Stress" value={summary.stressAvg} suffix="" />
 			</Strip>
-			<Strip id="summary-training" label="Training" grid={summary.swimSessions > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"}>
+			<Strip id="summary-training" label="Training" grid={trainingGrid === 5 ? "xl:grid-cols-5" : trainingGrid === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}>
+				{summary.trainingCalendar !== null && <TrainingBlockCard calendar={summary.trainingCalendar} />}
 				<Card name="Running">
 					<Big>{formatKm(summary.runDistanceKm)}</Big>
 					<Sub>

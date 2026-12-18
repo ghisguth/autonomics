@@ -15,7 +15,23 @@ const values = toValues({
 });
 
 function props(overrides: Partial<SettingsFormViewProps> = {}): SettingsFormViewProps {
-	return { values, rules: [], routes: [], strength: [], errors: {}, saved: false, rulesChanged: false, onChange: vi.fn(), onRulesChange: vi.fn(), onRoutesChange: vi.fn(), onStrengthChange: vi.fn(), onSubmit: vi.fn(), ...overrides };
+	return {
+		values,
+		rules: [],
+		routes: [],
+		strength: [],
+		calendar: [],
+		errors: {},
+		saved: false,
+		rulesChanged: false,
+		onChange: vi.fn(),
+		onRulesChange: vi.fn(),
+		onRoutesChange: vi.fn(),
+		onStrengthChange: vi.fn(),
+		onCalendarChange: vi.fn(),
+		onSubmit: vi.fn(),
+		...overrides,
+	};
 }
 
 describe("SettingsFormView", () => {

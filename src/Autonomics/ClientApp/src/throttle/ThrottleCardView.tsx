@@ -1,6 +1,6 @@
 import { CircleCheck, CircleHelp, OctagonAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ThrottleCondition, ThrottleDayDto, ThrottleHrvFallingDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
+import type { ThrottleCondition, ThrottleDayDto, ThrottleHrvFallingDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict, TrainingWeekType } from "../api/types";
 import { formatDecimal, formatMs, formatSigned } from "../format/number";
 import { formatDurationCompact, formatDurationHm, formatLocalDay, formatSignedDuration } from "../format/time";
 import { gateScale, type GateScale } from "./gateScale";
@@ -138,6 +138,11 @@ function HrvFallingGate({ hrv, hrvFalling }: { hrv: ThrottleSignalDto; hrvFallin
 	);
 }
 
+/** A week type as its badge word: `deload` reads `Deload`. */
+function weekLabel(weekType: TrainingWeekType): string {
+	return weekType.charAt(0).toUpperCase() + weekType.slice(1);
+}
+
 /** Today's Readiness Throttle: the condition and its directive, and what each signal said and why. */
 export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; settings: ThrottleSettings | null }) {
 	const condition = conditions[day.condition];
@@ -151,6 +156,11 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 			<div data-testid="condition" className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-t-lg px-4 py-3 ${condition.tone}`}>
 				<Icon aria-hidden className="size-6 shrink-0" />
 				<h2 className="text-xl font-semibold">Condition {condition.label}</h2>
+				{day.trainingCalendar !== null && (
+					<span data-testid="week-type" className="bg-surface-muted text-secondary rounded-full px-2 py-0.5 text-xs font-medium">
+						Week {day.trainingCalendar.weekNumber} · {weekLabel(day.trainingCalendar.weekType)}
+					</span>
+				)}
 				<span className="text-secondary ml-auto text-sm">{formatLocalDay(day.date)}</span>
 				{day.latestOvernightDate !== null && day.latestOvernightDate < day.date && (
 					<p data-testid="overnight-stale" className="text-caution w-full text-sm">

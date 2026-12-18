@@ -12,6 +12,8 @@ import { RoutesEditorView } from "./RoutesEditorView";
 import { SettingsCard } from "./SettingsCard";
 import { StrengthEditorView } from "./StrengthEditorView";
 import type { StrengthDraft } from "./strength";
+import { TrainingCalendarEditorView } from "./TrainingCalendarEditorView";
+import type { CalendarDraft } from "./trainingCalendar";
 
 export const SETTINGS_FORM_ID = "settings-form";
 
@@ -20,6 +22,7 @@ export interface SettingsFormViewProps {
 	rules: readonly RuleDraft[];
 	routes: readonly RouteDraft[];
 	strength: readonly StrengthDraft[];
+	calendar: readonly CalendarDraft[];
 	errors: FieldErrors;
 	/** The last save went through: shows the outcome line. */
 	saved: boolean;
@@ -29,6 +32,7 @@ export interface SettingsFormViewProps {
 	onRulesChange: (rules: RuleDraft[]) => void;
 	onRoutesChange: (routes: RouteDraft[]) => void;
 	onStrengthChange: (exercises: StrengthDraft[]) => void;
+	onCalendarChange: (blocks: CalendarDraft[]) => void;
 	onSubmit: () => void;
 }
 
@@ -102,7 +106,7 @@ function ExcludedTagsField({ value, error, onChange }: { value: string; error: s
 }
 
 /** The settings form: throttle thresholds, run-classification rules, long-run routes and personal targets, saved from the sticky bar; the outcome of a save is the last line. */
-export function SettingsFormView({ values, rules, routes, strength, errors, saved, rulesChanged, onChange, onRulesChange, onRoutesChange, onStrengthChange, onSubmit }: SettingsFormViewProps) {
+export function SettingsFormView({ values, rules, routes, strength, calendar, errors, saved, rulesChanged, onChange, onRulesChange, onRoutesChange, onStrengthChange, onCalendarChange, onSubmit }: SettingsFormViewProps) {
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		onSubmit();
@@ -159,6 +163,7 @@ export function SettingsFormView({ values, rules, routes, strength, errors, save
 			<RunRulesEditorView rules={rules} errors={errors} onChange={onRulesChange} />
 			<RoutesEditorView routes={routes} errors={errors} onChange={onRoutesChange} />
 			<StrengthEditorView exercises={strength} errors={errors} onChange={onStrengthChange} />
+			<TrainingCalendarEditorView blocks={calendar} errors={errors} onChange={onCalendarChange} />
 			{saved && (
 				<div className="flex flex-wrap items-center gap-4">
 					<p role="status" className="text-good inline-flex items-center gap-1 text-sm">
