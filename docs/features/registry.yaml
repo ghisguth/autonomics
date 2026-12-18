@@ -7867,7 +7867,7 @@ tasks:
     tile; no settings goal'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Steps are
     already in the daily table; the target is a setting. [2026-12-17 retitle] was ''Daily steps: a steps target setting
@@ -7879,6 +7879,8 @@ tasks:
     verbatim, so a dbmate column plus the projection and POST /api/reprocess fill the history. Each day is judged against
     that day''s goal, never today''s. T2: migration, projection, DTO/wire contract, SPA tile.'
   batch: B014
+  startedAt: 2026-12-18T05:31-08:00
+  brief: docs/features/briefs/M4.66.md
 - id: M4.67
   milestone: M4
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
