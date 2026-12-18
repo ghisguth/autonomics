@@ -1749,14 +1749,23 @@ def secret_env(container, name):
 class DatabaseSecretTests(unittest.TestCase):
     """No tracked file holds a database password: every consumer reads postgres-credentials."""
 
-    def _plan(self, *args):
+    # _plan's default: the throwaway tree's gitignored override is a copy of the neutral site.env.
+    _COPY_SITE_ENV = object()
+
+    def _plan(self, *args, local=_COPY_SITE_ENV):
         """`make -n` in a throwaway tree: the real Makefile and site files plus the gitignored override the
-        production targets refuse to run without (docs/infra/DEPLOY.md, "Site settings")."""
+        production targets refuse to run without (docs/infra/DEPLOY.md, "Site settings"). `local` is the override's
+        content as a KEY=value dict, or None for no override file; the real checkout's site.local.env is never read."""
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "deploy"))
             shutil.copy(os.path.join(ROOT, "Makefile"), tmp)
             shutil.copy(SITE_ENV, os.path.join(tmp, "deploy", "site.env"))
-            shutil.copy(SITE_ENV, os.path.join(tmp, "deploy", "site.local.env"))
+            override = os.path.join(tmp, "deploy", "site.local.env")
+            if local is self._COPY_SITE_ENV:
+                shutil.copy(SITE_ENV, override)
+            elif local is not None:
+                with open(override, "w", encoding="utf-8") as handle:
+                    handle.write("".join(f"{key}={value}\n" for key, value in local.items()))
             result = subprocess.run(["make", "-n", *args], cwd=tmp, capture_output=True, text=True, check=False)
             self.assertEqual(0, result.returncode, result.stderr)
             return result.stdout
@@ -1843,27 +1852,35 @@ class DatabaseSecretTests(unittest.TestCase):
                 findings.extend(f"{name}: {hit}" for hit in literal_password_lines(handle.read()))
         self.assertEqual([], findings)
 
+    # passes-at-base: hermetic by design; the real-checkout form it replaces was red on main (M5.36 item 2).
     def test_data_targets_and_dev_server_take_pgpassword_from_the_secret(self):
-        for target, extra in (("db-seed", []), ("blob-seed", []), ("db-sync", []), ("blob-sync", []),
-                              ("mock-clean", []), ("dev-server", []), ("db-seed", ["TARGET=prod"])):
-            with self.subTest(target=target, extra=extra):
-                plan = subprocess.run(["make", "-n", target, *extra], cwd=ROOT, capture_output=True, text=True,
-                                      check=False).stdout
-                context = read_site(SITE_ENV)["AUTONOMICS_PROD_CONTEXT" if extra else "AUTONOMICS_LOCAL_CONTEXT"]
-                capture = f"bash deploy/scripts/db-secret.sh password {context})"
-                self.assertIn(capture, plan)
-                verb = {"db-seed": "seed", "blob-seed": "blobs-seed", "db-sync": "sync", "blob-sync": "blobs-sync",
-                        "mock-clean": "mock-clean"}.get(target)
-                if verb:
-                    self.assertIn(f"-- {verb} --connection '", plan)
-                self.assertIn("|| exit 1", plan.split(capture, 1)[1].split("export", 1)[0])
-                self.assertIn('PGPASSWORD="$pw"', plan)
-                # The password is exported before the command that needs it runs.
-                self.assertLess(plan.index(capture), plan.index("dotnet run"))
-                self.assertNotIn("Password=", plan)
+        # The throwaway tree only (like _plan): the real checkout may hold the owner's gitignored
+        # deploy/site.local.env, which overrides the neutral site this test reads -- that is why the real-checkout
+        # form was red on main. With and without an override; the override wins (Makefile include and site.sh).
+        site = read_site(SITE_ENV)
+        override = {"AUTONOMICS_PROD_CONTEXT": "override-prod", "AUTONOMICS_LOCAL_CONTEXT": "override-local"}
+        targets = (("db-seed", [], False), ("blob-seed", [], False), ("db-sync", [], False), ("blob-sync", [], False),
+                   ("mock-clean", [], False), ("dev-server", [], False), ("db-seed", ["TARGET=prod"], True))
+        for local in (None, override):
+            contexts = override if local else site
+            for target, extra, prod in targets:
+                with self.subTest(override=local is not None, target=target, extra=extra):
+                    plan = self._plan(target, *extra, local=local)
+                    context = contexts["AUTONOMICS_PROD_CONTEXT" if prod else "AUTONOMICS_LOCAL_CONTEXT"]
+                    capture = f"bash deploy/scripts/db-secret.sh password {context})"
+                    self.assertIn(capture, plan)
+                    verb = {"db-seed": "seed", "blob-seed": "blobs-seed", "db-sync": "sync",
+                            "blob-sync": "blobs-sync", "mock-clean": "mock-clean"}.get(target)
+                    if verb:
+                        self.assertIn(f"-- {verb} --connection '", plan)
+                    self.assertIn("|| exit 1", plan.split(capture, 1)[1].split("export", 1)[0])
+                    self.assertIn('PGPASSWORD="$pw"', plan)
+                    # The password is exported before the command that needs it runs.
+                    self.assertLess(plan.index(capture), plan.index("dotnet run"))
+                    self.assertNotIn("Password=", plan)
 
     def test_an_existing_pgpassword_wins_over_the_cluster_secret(self):
-        plan = subprocess.run(["make", "-n", "db-seed"], cwd=ROOT, capture_output=True, text=True, check=False).stdout
+        plan = self._plan("db-seed")
         self.assertIn('pw="${PGPASSWORD:-}"; [ -n "$pw" ] ||', plan)
 
 
