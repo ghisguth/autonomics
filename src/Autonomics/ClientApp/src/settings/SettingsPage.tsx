@@ -48,6 +48,10 @@ export function SettingsPage() {
 
 			// The planned-Z2 ceilings are graded on read: no reprocess ran, but the Runs page's flags and deltas just changed.
 			await queryClient.invalidateQueries({ queryKey: ["runs"] });
+
+			// The weekly template is graded on read too: the strength compliance and the weekly rollup's template column just changed.
+			await queryClient.invalidateQueries({ queryKey: ["strength"] });
+			await queryClient.invalidateQueries({ queryKey: ["weekly"] });
 			if (changed) {
 				await invalidateActivityQueries(queryClient);
 			}

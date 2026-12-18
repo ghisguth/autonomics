@@ -71,17 +71,27 @@ public static class WeeklyRollups
 	/// <param name="activities">The activities.</param>
 	/// <param name="body">The body readings.</param>
 	/// <param name="runs">The runs of the range; their <c>longZ2</c> group feeds the digest.</param>
-	/// <param name="settings">The run-classification settings whose route rules split the long runs; the defaults when null.</param>
+	/// <param name="settings">The run-classification settings whose route rules split the long runs and whose Z2 ceilings judge them; the defaults when null.</param>
+	/// <param name="targets">The weekly template the adherence scores against; the defaults when null.</param>
+	/// <param name="today">The local today; a week is scored only when it is complete and ends before it, else its adherence is null.</param>
 	/// <returns>The weekly rollups with the digest.</returns>
-	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body, IEnumerable<RunFacts> runs, RunClassificationSettings? settings = null)
+	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body, IEnumerable<RunFacts> runs, RunClassificationSettings? settings = null, TargetSettings? targets = null, DateOnly? today = null)
 	{
 		ArgumentNullException.ThrowIfNull(wellness);
 		ArgumentNullException.ThrowIfNull(activities);
 		ArgumentNullException.ThrowIfNull(body);
 		ArgumentNullException.ThrowIfNull(runs);
+		targets ??= new TargetSettings();
+		var reference = today ?? DateOnly.FromDateTime(DateTime.Today);
 		var wellnessRows = wellness.ToList();
 		var activityRows = activities.ToList();
 		var bodyRows = body.OrderBy(b => b.MeasuredLocal).ThenBy(b => b.Seq).ToList();
+
+		// One classification pass feeds the digest and the template: the long-Z2 compliance flag is M4.56's single source of truth.
+		var groups = RunComparisons.Calculate(from, to, runs, settings).Groups;
+		var longSessions = groups.Where(g => g.WorkoutType == WorkoutType.LongZ2).SelectMany(g => g.Sessions).ToList();
+		var qualitySessions = groups.Where(g => g.WorkoutType is WorkoutType.Threshold or WorkoutType.Intervals).SelectMany(g => g.Sessions).ToList();
+
 		var weeks = new List<WeeklyRollupDto>();
 		var nightlySleep = new Dictionary<DateOnly, decimal?>();
 		for (var monday = WeekStart(from); monday <= to; monday = monday.AddDays(7))
@@ -89,6 +99,7 @@ public static class WeeklyRollups
 			var first = monday < from ? from : monday;
 			var last = to.DayNumber - monday.DayNumber < 6 ? to : monday.AddDays(6);
 			var days = wellnessRows.Where(d => d.Date >= first && d.Date <= last).ToList();
+			var training = TrainingRollup.Of([.. activityRows.Where(a => a.Date >= first && a.Date <= last)]);
 			weeks.Add(new WeeklyRollupDto
 			{
 				WeekStart = monday,
@@ -97,7 +108,10 @@ public static class WeeklyRollups
 				Days = last.DayNumber - first.DayNumber + 1,
 				DaysWithData = days.Count,
 				Wellness = Wellness(days),
-				Training = TrainingRollup.Of([.. activityRows.Where(a => a.Date >= first && a.Date <= last)]),
+				Training = training,
+
+				// Only a complete week that ended before today is scored; a clipped or current week is in progress, never a missed template.
+				Adherence = last.DayNumber - first.DayNumber + 1 == 7 && last < reference ? Adherence(first, last, training, longSessions, qualitySessions, targets) : null,
 				Body = Body([.. bodyRows.Where(b => b.Date >= first && b.Date <= last)]),
 			});
 
@@ -108,13 +122,37 @@ public static class WeeklyRollups
 			}
 		}
 
-		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, LongZ2Sessions(from, to, runs, settings));
+		// Every long Z2 group pools into the digest (M4.67): the digest compares routes together, so a split must drop no run.
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, longSessions);
 		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest, Review = WeeklyReview.Calculate(weeks, nightlySleep) };
 	}
 
-	// Every long Z2 group pools into the digest (M4.67): the digest compares routes together, so a split must drop no run.
-	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs, RunClassificationSettings? settings) =>
-		[.. RunComparisons.Calculate(from, to, runs, settings).Groups.Where(g => g.WorkoutType == WorkoutType.LongZ2).SelectMany(g => g.Sessions)];
+	// A long run over a Z2 ceiling counts as a long run but never as a compliant one; base-recovery runs and rest days feed no slot.
+	private static WeeklyAdherenceDto Adherence(DateOnly first, DateOnly last, WeeklyTrainingDto training, List<RunComparisonSessionDto> longSessions, List<RunComparisonSessionDto> qualitySessions, TargetSettings targets)
+	{
+		var quality = qualitySessions.Count(s => s.Date >= first && s.Date <= last);
+		var longRuns = longSessions.Count(s => s.Date >= first && s.Date <= last);
+		var compliant = longSessions.Count(s => s.Date >= first && s.Date <= last && s.Z2ComplianceFlag is null);
+		var strength = training.StrengthSessions;
+		var qualitySlot = targets.PlannedQualityRunsPerWeek > 0;
+		var longSlot = targets.PlannedLongRunsPerWeek > 0;
+		var strengthSlot = targets.PlannedStrengthSessionsMin > 0;
+		return new WeeklyAdherenceDto
+		{
+			QualityRuns = quality,
+			PlannedQualityRuns = targets.PlannedQualityRunsPerWeek,
+			LongRuns = longRuns,
+			CompliantLongRuns = compliant,
+			PlannedLongRuns = targets.PlannedLongRunsPerWeek,
+			StrengthSessions = strength,
+			PlannedStrengthMin = targets.PlannedStrengthSessionsMin,
+			PlannedStrengthSessions = targets.PlannedStrengthSessionsPerWeek,
+			SlotsMet = (qualitySlot && quality >= targets.PlannedQualityRunsPerWeek ? 1 : 0)
+				+ (longSlot && compliant >= targets.PlannedLongRunsPerWeek ? 1 : 0)
+				+ (strengthSlot && strength >= targets.PlannedStrengthSessionsMin ? 1 : 0),
+			SlotsTotal = (qualitySlot ? 1 : 0) + (longSlot ? 1 : 0) + (strengthSlot ? 1 : 0),
+		};
+	}
 
 	/// <summary>The nightly sleep of a week: its <c>SleepS</c> sum over the nights that have sleep, over the count of those nights (never over <c>DaysWithData</c>); null when no night has sleep. Unrounded; the review rounds it.</summary>
 	private static decimal? NightlySleep(List<WellnessDay> days)

@@ -26,6 +26,9 @@ public sealed class WeeklyRollupDto
 	/// <summary>Gets the training aggregates.</summary>
 	public required WeeklyTrainingDto Training { get; init; }
 
+	/// <summary>Gets how the week did against the weekly template, or <see langword="null"/> while the week is in progress or clipped: an unscored week is never a missed template.</summary>
+	public WeeklyAdherenceDto? Adherence { get; init; }
+
 	/// <summary>Gets the last body value of the week.</summary>
 	public required WeeklyBodyDto Body { get; init; }
 }

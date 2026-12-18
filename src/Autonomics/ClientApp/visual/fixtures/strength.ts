@@ -113,6 +113,9 @@ export const strength: StrengthResponse = {
 	sessions: strengthSessions.length,
 	spanDays: 90,
 	sessionsPerWeek: round(strengthSessions.length / (90 / 7)),
+	plannedSessionsPerWeek: 3,
+	plannedSessions: round((90 / 7) * 3, 1),
+	compliancePercent: round((strengthSessions.length * 100) / ((90 / 7) * 3), 1),
 	totalTonnageKg: sum(strengthSessions.map((session) => session.tonnageKg)),
 	setsPerWeek: round((sum(strengthSessions.map((session) => session.sets)) ?? 0) / (90 / 7)),
 	workMinutesPerWeek: round((sum(strengthSessions.map((session) => session.movingS)) ?? 0) / 60 / (90 / 7)),
@@ -120,4 +123,17 @@ export const strength: StrengthResponse = {
 };
 
 /** `GET /api/strength` in the `empty` scenario. */
-export const strengthEmpty: StrengthResponse = { from: defaultRange.from, to: defaultRange.to, sessions: 0, spanDays: 0, sessionsPerWeek: null, totalTonnageKg: null, setsPerWeek: null, workMinutesPerWeek: null, routines: [] };
+export const strengthEmpty: StrengthResponse = {
+	from: defaultRange.from,
+	to: defaultRange.to,
+	sessions: 0,
+	spanDays: 0,
+	sessionsPerWeek: null,
+	plannedSessionsPerWeek: 3,
+	plannedSessions: round((90 / 7) * 3, 1),
+	compliancePercent: 0,
+	totalTonnageKg: null,
+	setsPerWeek: null,
+	workMinutesPerWeek: null,
+	routines: [],
+};

@@ -99,6 +99,7 @@ import {
 	type Vo2TrendDto,
 	type WellnessResponse,
 	type Vo2RangeDto,
+	type WeeklyAdherenceDto,
 	type WeeklyBodyDto,
 	type WeeklyReviewDto,
 	type WeeklyReviewMetric,
@@ -206,119 +207,125 @@ type BaseWireType<T> = [T] extends [readonly (infer U)[]]
 																																													? "WeeklyWellnessDto"
 																																													: [T] extends [WeeklyTrainingDto]
 																																														? "WeeklyTrainingDto"
-																																														: [T] extends [WeeklyBodyDto]
-																																															? "WeeklyBodyDto"
-																																															: [T] extends [WeeklyRollupDto]
-																																																? "WeeklyRollupDto"
-																																																: [T] extends [DigestObservationDto]
-																																																	? "DigestObservationDto"
-																																																	: [T] extends [WeeklyReviewDto]
-																																																		? "WeeklyReviewDto"
-																																																		: [T] extends [WeeklyReviewMetricDto]
-																																																			? "WeeklyReviewMetricDto"
+																																														: [T] extends [WeeklyAdherenceDto]
+																																															? "WeeklyAdherenceDto"
+																																															: [T] extends [WeeklyBodyDto]
+																																																? "WeeklyBodyDto"
+																																																: [T] extends [WeeklyRollupDto]
+																																																	? "WeeklyRollupDto"
+																																																	: [T] extends [DigestObservationDto]
+																																																		? "DigestObservationDto"
+																																																		: [T] extends [WeeklyReviewDto]
+																																																			? "WeeklyReviewDto"
 																																																			: [T] extends [
-																																																						RunComparisonSessionDto,
+																																																						WeeklyReviewMetricDto,
 																																																				  ]
-																																																				? "RunComparisonSessionDto"
+																																																				? "WeeklyReviewMetricDto"
 																																																				: [T] extends [
-																																																							RunComparisonDeltaDto,
+																																																							RunComparisonSessionDto,
 																																																					  ]
-																																																					? "RunComparisonDeltaDto"
+																																																					? "RunComparisonSessionDto"
 																																																					: [T] extends [
-																																																								RunWorkoutGroupDto,
+																																																								RunComparisonDeltaDto,
 																																																						  ]
-																																																						? "RunWorkoutGroupDto"
+																																																						? "RunComparisonDeltaDto"
 																																																						: [T] extends [
-																																																									StrengthSessionDto,
+																																																									RunWorkoutGroupDto,
 																																																							  ]
-																																																							? "StrengthSessionDto"
+																																																							? "RunWorkoutGroupDto"
 																																																							: [T] extends [
-																																																										StrengthCellDto,
+																																																										StrengthSessionDto,
 																																																								  ]
-																																																								? "StrengthCellDto"
+																																																								? "StrengthSessionDto"
 																																																								: [T] extends [
-																																																											StrengthExerciseDto,
+																																																											StrengthCellDto,
 																																																									  ]
-																																																									? "StrengthExerciseDto"
+																																																									? "StrengthCellDto"
 																																																									: [
 																																																												T,
 																																																										  ] extends [
-																																																												StrengthRoutineDto,
+																																																												StrengthExerciseDto,
 																																																										  ]
-																																																										? "StrengthRoutineDto"
+																																																										? "StrengthExerciseDto"
 																																																										: [
 																																																													T,
 																																																											  ] extends [
-																																																													ThrottleSignalDto,
+																																																													StrengthRoutineDto,
 																																																											  ]
-																																																											? "ThrottleSignalDto"
+																																																											? "StrengthRoutineDto"
 																																																											: [
 																																																														T,
 																																																												  ] extends [
-																																																														ThrottleShortSleepDto,
+																																																														ThrottleSignalDto,
 																																																												  ]
-																																																												? "ThrottleShortSleepDto"
+																																																												? "ThrottleSignalDto"
 																																																												: [
 																																																															T,
 																																																													  ] extends [
-																																																															ThrottleDayDto,
+																																																															ThrottleShortSleepDto,
 																																																													  ]
-																																																													? "ThrottleDayDto"
+																																																													? "ThrottleShortSleepDto"
 																																																													: [
 																																																																T,
 																																																														  ] extends [
-																																																																SyncFailedEndpointDto,
+																																																																ThrottleDayDto,
 																																																														  ]
-																																																														? "SyncFailedEndpointDto"
+																																																														? "ThrottleDayDto"
 																																																														: [
 																																																																	T,
 																																																															  ] extends [
-																																																																	DayTagsDto,
+																																																																	SyncFailedEndpointDto,
 																																																															  ]
-																																																															? "DayTagsDto"
+																																																															? "SyncFailedEndpointDto"
 																																																															: [
 																																																																		T,
 																																																																  ] extends [
-																																																																		DayTagsRequest,
+																																																																		DayTagsDto,
 																																																																  ]
-																																																																? "DayTagsRequest"
+																																																																? "DayTagsDto"
 																																																																: [
 																																																																			T,
 																																																																	  ] extends [
-																																																																			HrZoneProfileDto,
+																																																																			DayTagsRequest,
 																																																																	  ]
-																																																																	? "HrZoneProfileDto"
+																																																																	? "DayTagsRequest"
 																																																																	: [
 																																																																				T,
 																																																																		  ] extends [
-																																																																				ActivityDetailDto,
+																																																																				HrZoneProfileDto,
 																																																																		  ]
-																																																																		? "ActivityDetailDto"
+																																																																		? "HrZoneProfileDto"
 																																																																		: [
 																																																																					T,
 																																																																			  ] extends [
-																																																																					ActivityZoneDto,
+																																																																					ActivityDetailDto,
 																																																																			  ]
-																																																																			? "ActivityZoneDto"
+																																																																			? "ActivityDetailDto"
 																																																																			: [
 																																																																						T,
 																																																																				  ] extends [
-																																																																						ActivityStrengthExerciseDto,
+																																																																						ActivityZoneDto,
 																																																																				  ]
-																																																																				? "ActivityStrengthExerciseDto"
+																																																																				? "ActivityZoneDto"
 																																																																				: [
 																																																																							T,
 																																																																					  ] extends [
-																																																																							ActivityStrengthSetDto,
+																																																																							ActivityStrengthExerciseDto,
 																																																																					  ]
-																																																																					? "ActivityStrengthSetDto"
+																																																																					? "ActivityStrengthExerciseDto"
 																																																																					: [
 																																																																								T,
 																																																																						  ] extends [
-																																																																								SyncFailedStepDto,
+																																																																								ActivityStrengthSetDto,
 																																																																						  ]
-																																																																						? "SyncFailedStepDto"
-																																																																						: never;
+																																																																						? "ActivityStrengthSetDto"
+																																																																						: [
+																																																																									T,
+																																																																							  ] extends [
+																																																																									SyncFailedStepDto,
+																																																																							  ]
+																																																																							? "SyncFailedStepDto"
+																																																																							: never;
 
 type WireType<T> = null extends T ? `${BaseWireType<Exclude<T, null>>} | null` : BaseWireType<T>;
 
@@ -485,6 +492,10 @@ const targetSettings: Descriptor<TargetSettings> = {
 	weightMinKg: "number | null",
 	weightMaxKg: "number | null",
 	leanMassFloorKg: "number | null",
+	plannedQualityRunsPerWeek: "number",
+	plannedLongRunsPerWeek: "number",
+	plannedStrengthSessionsMin: "number",
+	plannedStrengthSessionsPerWeek: "number",
 };
 
 const settingsDto: Descriptor<SettingsDto> = {
@@ -633,6 +644,19 @@ const weeklyBodyDto: Descriptor<WeeklyBodyDto> = {
 	waistHipRatio: "number | null",
 };
 
+const weeklyAdherenceDto: Descriptor<WeeklyAdherenceDto> = {
+	qualityRuns: "number",
+	plannedQualityRuns: "number",
+	longRuns: "number",
+	compliantLongRuns: "number",
+	plannedLongRuns: "number",
+	strengthSessions: "number",
+	plannedStrengthMin: "number",
+	plannedStrengthSessions: "number",
+	slotsMet: "number",
+	slotsTotal: "number",
+};
+
 const weeklyRollupDto: Descriptor<WeeklyRollupDto> = {
 	weekStart: "string",
 	from: "string",
@@ -641,6 +665,7 @@ const weeklyRollupDto: Descriptor<WeeklyRollupDto> = {
 	daysWithData: "number",
 	wellness: "WeeklyWellnessDto",
 	training: "WeeklyTrainingDto",
+	adherence: "WeeklyAdherenceDto | null",
 	body: "WeeklyBodyDto",
 };
 
@@ -776,6 +801,9 @@ const strengthResponse: Descriptor<StrengthResponse> = {
 	sessions: "number",
 	spanDays: "number",
 	sessionsPerWeek: "number | null",
+	plannedSessionsPerWeek: "number",
+	plannedSessions: "number",
+	compliancePercent: "number | null",
 	totalTonnageKg: "number | null",
 	setsPerWeek: "number | null",
 	workMinutesPerWeek: "number | null",
@@ -1117,6 +1145,7 @@ const TS_TYPES: Record<keyof typeof wireContract.types, Record<string, string>> 
 	Vo2RangeDto: vo2RangeDto,
 	Vo2TrendDayDto: vo2TrendDayDto,
 	Vo2TrendDto: vo2TrendDto,
+	WeeklyAdherenceDto: weeklyAdherenceDto,
 	WeeklyBodyDto: weeklyBodyDto,
 	WeeklyResponse: weeklyResponse,
 	WeeklyReviewDto: weeklyReviewDto,

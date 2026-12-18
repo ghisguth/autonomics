@@ -53,6 +53,8 @@ public sealed class MarkdownReportTests
 			To = To,
 			Sessions = 2,
 			SpanDays = 3,
+			PlannedSessionsPerWeek = 0,
+			PlannedSessions = 0m,
 			Routines =
 			[
 				new StrengthRoutineDto
@@ -96,6 +98,8 @@ public sealed class MarkdownReportTests
 			To = To,
 			Sessions = 1,
 			SpanDays = 1,
+			PlannedSessionsPerWeek = 0,
+			PlannedSessions = 0m,
 			SetsPerWeek = 12.5m,
 			WorkMinutesPerWeek = 90m,
 			Routines =
@@ -134,6 +138,8 @@ public sealed class MarkdownReportTests
 			To = To,
 			Sessions = 4,
 			SpanDays = 368,
+			PlannedSessionsPerWeek = 0,
+			PlannedSessions = 0m,
 			Routines =
 			[
 				new StrengthRoutineDto
@@ -402,6 +408,8 @@ public sealed class MarkdownReportTests
 			To = To,
 			Sessions = 1,
 			SpanDays = 3,
+			PlannedSessionsPerWeek = 0,
+			PlannedSessions = 0m,
 			Routines = [new StrengthRoutineDto { Routine = "A", Sessions = [new StrengthSessionDto { ActivityId = 1, Date = From, DurationS = (decimal)seconds }], Exercises = [] }],
 		};
 
@@ -629,7 +637,7 @@ public sealed class MarkdownReportTests
 			[],
 			[],
 			new RunComparisonsResponse { From = From, To = To, TotalRuns = 0, Groups = [] },
-			new StrengthResponse { From = From, To = To, Sessions = 0, SpanDays = 3, Routines = [] },
+			new StrengthResponse { From = From, To = To, Sessions = 0, SpanDays = 3, PlannedSessionsPerWeek = 0, PlannedSessions = 0m, Routines = [] },
 			new ActivitiesResponse { From = From, To = To, Activities = [] });
 	}
 }

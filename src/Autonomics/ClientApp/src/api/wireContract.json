@@ -450,6 +450,9 @@
       "totalTonnageKg": "number | null",
       "setsPerWeek": "number | null",
       "workMinutesPerWeek": "number | null",
+      "plannedSessionsPerWeek": "number",
+      "plannedSessions": "number",
+      "compliancePercent": "number | null",
       "routines": "StrengthRoutineDto[]"
     },
     "StrengthRoutineDto": {
@@ -522,7 +525,11 @@
     "TargetSettings": {
       "weightMinKg": "number | null",
       "weightMaxKg": "number | null",
-      "leanMassFloorKg": "number | null"
+      "leanMassFloorKg": "number | null",
+      "plannedQualityRunsPerWeek": "number",
+      "plannedLongRunsPerWeek": "number",
+      "plannedStrengthSessionsMin": "number",
+      "plannedStrengthSessionsPerWeek": "number"
     },
     "ThrottleDayDto": {
       "date": "string",
@@ -595,6 +602,18 @@
       "days": "Vo2TrendDayDto[]",
       "phases": "Vo2PhaseDto[]"
     },
+    "WeeklyAdherenceDto": {
+      "qualityRuns": "number",
+      "plannedQualityRuns": "number",
+      "longRuns": "number",
+      "compliantLongRuns": "number",
+      "plannedLongRuns": "number",
+      "strengthSessions": "number",
+      "plannedStrengthMin": "number",
+      "plannedStrengthSessions": "number",
+      "slotsMet": "number",
+      "slotsTotal": "number"
+    },
     "WeeklyBodyDto": {
       "weightKg": "number | null",
       "bmi": "number | null",
@@ -650,6 +669,7 @@
       "daysWithData": "number",
       "wellness": "WeeklyWellnessDto",
       "training": "WeeklyTrainingDto",
+      "adherence": "WeeklyAdherenceDto | null",
       "body": "WeeklyBodyDto"
     },
     "WeeklyTrainingDto": {

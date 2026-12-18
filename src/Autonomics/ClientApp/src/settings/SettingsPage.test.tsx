@@ -31,7 +31,7 @@ const rule: RunClassificationRule = {
 const loaded: SettingsDto = {
 	throttle: throttleSettings,
 	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule], routes: [] },
-	targets: { weightMinKg: 70.5, weightMaxKg: 78, leanMassFloorKg: null },
+	targets: { weightMinKg: 70.5, weightMaxKg: 78, leanMassFloorKg: null, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 	updatedAt: "2026-12-01T10:00:00Z",
 };
 
@@ -173,7 +173,7 @@ describe("SettingsPage", () => {
 		expect(putBody()).toEqual({
 			...loaded,
 			throttle: { ...throttleSettings, baselineDays: 90, hrvSdMultiplier: 1.5 },
-			targets: { weightMinKg: null, weightMaxKg: 78, leanMassFloorKg: 55.5 },
+			targets: { weightMinKg: null, weightMaxKg: 78, leanMassFloorKg: 55.5, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 		});
 		expect((putBody() as SettingsDto).runClassification).toEqual({ cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule], routes: [] });
 		expect(client.getQueryState(["throttle"])?.isInvalidated).toBe(true);
@@ -494,7 +494,15 @@ describe("SettingsPage", () => {
 		await user.click(screen.getByRole("button", { name: "Save" }));
 
 		await screen.findByRole("status");
-		expect((putBody() as SettingsDto).targets).toEqual({ weightMinKg: 70.5, weightMaxKg: null, leanMassFloorKg: null });
+		expect((putBody() as SettingsDto).targets).toEqual({
+			weightMinKg: 70.5,
+			weightMaxKg: null,
+			leanMassFloorKg: null,
+			plannedQualityRunsPerWeek: 1,
+			plannedLongRunsPerWeek: 1,
+			plannedStrengthSessionsMin: 2,
+			plannedStrengthSessionsPerWeek: 3,
+		});
 	});
 
 	it("says why the settings cannot be read", async () => {

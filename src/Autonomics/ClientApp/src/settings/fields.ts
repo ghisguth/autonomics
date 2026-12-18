@@ -15,9 +15,23 @@ export interface ThrottleField {
 }
 
 export interface TargetField {
-	readonly key: keyof TargetSettings;
+	readonly key: "weightMinKg" | "weightMaxKg" | "leanMassFloorKg";
 	readonly label: string;
 }
+
+export interface WeeklyTemplateField {
+	readonly key: "plannedQualityRunsPerWeek" | "plannedLongRunsPerWeek" | "plannedStrengthSessionsMin" | "plannedStrengthSessionsPerWeek";
+	readonly label: string;
+	readonly help: string;
+}
+
+/** The weekly template: the planned counts behind the strength compliance and the weekly rollup's template column; 0 switches a slot off. */
+export const weeklyTemplateFields: readonly WeeklyTemplateField[] = [
+	{ key: "plannedQualityRunsPerWeek", label: "Planned quality runs /wk", help: "Threshold or interval runs planned per week; 0 to 7, and 0 switches the slot off" },
+	{ key: "plannedLongRunsPerWeek", label: "Planned long runs /wk", help: "Compliant long runs planned per week; 0 to 7, and 0 switches the slot off" },
+	{ key: "plannedStrengthSessionsMin", label: "Strength minimum /wk", help: "Strength sessions per week that meets the template; 0 to 7, and 0 switches the slot off" },
+	{ key: "plannedStrengthSessionsPerWeek", label: "Planned strength sessions /wk", help: "Strength sessions planned per week, at least the minimum; 0 to 7" },
+];
 
 export interface ThrottleGroup {
 	readonly title: string;

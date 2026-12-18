@@ -35,10 +35,12 @@ public static class StrengthProgression
 	/// <param name="from">The first day.</param>
 	/// <param name="to">The last day.</param>
 	/// <param name="sessions">The sessions.</param>
+	/// <param name="targets">The weekly template whose strength target the range is judged against; the defaults when null.</param>
 	/// <returns>The response; routines are sorted ordinally and a range without a session has none.</returns>
-	public static StrengthResponse Calculate(DateOnly from, DateOnly to, IEnumerable<StrengthSessionFacts> sessions)
+	public static StrengthResponse Calculate(DateOnly from, DateOnly to, IEnumerable<StrengthSessionFacts> sessions, TargetSettings? targets = null)
 	{
 		ArgumentNullException.ThrowIfNull(sessions);
+		targets ??= new TargetSettings();
 		var strength = sessions
 			.Where(s => s.Date >= from && s.Date <= to && ActivityKinds.Of(s.TypeKey, s.WorkoutType) == ActivityKind.Strength)
 			.OrderBy(s => s.StartTimeLocal)
@@ -52,6 +54,7 @@ public static class StrengthProgression
 		var spanDays = strength.Count == 0 ? 0 : strength.Max(s => s.Date).DayNumber - strength.Min(s => s.Date).DayNumber + 1;
 		var tonnages = strength.Select(Tonnage).OfType<decimal>().ToList();
 		var weeks = (to.DayNumber - from.DayNumber + 1) / 7m;
+		var plannedPerWeek = targets.PlannedStrengthSessionsPerWeek;
 		var setCounts = strength.Select(s => SumOrNull(s.Sets.Select(e => e.Sets))).OfType<int>().ToList();
 		var movingS = strength.Select(s => s.MovingS).OfType<decimal>().Where(m => m is > 0m).ToList();
 		return new StrengthResponse
@@ -61,6 +64,9 @@ public static class StrengthProgression
 			Sessions = strength.Count,
 			SpanDays = spanDays,
 			SessionsPerWeek = strength.Count == 0 ? null : Rounding.Round(strength.Count / weeks, 1),
+			PlannedSessionsPerWeek = plannedPerWeek,
+			PlannedSessions = Rounding.Round(weeks * plannedPerWeek, 1),
+			CompliancePercent = plannedPerWeek == 0 ? null : Rounding.Round(strength.Count * 100m / (weeks * plannedPerWeek), 1),
 			TotalTonnageKg = tonnages.Count == 0 ? null : Rounding.Round(tonnages.Sum(), 1),
 			SetsPerWeek = setCounts.Count == 0 ? null : Rounding.Round(setCounts.Sum() / weeks, 1),
 			WorkMinutesPerWeek = movingS.Count == 0 ? null : Rounding.Round(movingS.Sum() / 60m / weeks, 1),

@@ -573,10 +573,109 @@ public sealed class RollupsTests
 		observation.Baseline.ShouldBe(0.989m);
 	}
 
+	[Fact]
+	public void AdherenceShouldScoreQualityCompliantLongRunsAndStrengthForAFullWeek()
+	{
+		// Arrange: one week with a threshold run, a compliant long run, a Z4-heavy long run, a base run and 2 strength sessions.
+		var runs = new[]
+		{
+			TypedRun(1, new DateOnly(2026, 12, 9), "threshold"),
+			TypedRun(2, new DateOnly(2026, 12, 10), "baseRecovery"),
+			LongZ2(3, new DateOnly(2026, 12, 12), 20000, 2.5m, 120),
+			LongZ2(4, new DateOnly(2026, 12, 13), 20000, 2.5m, 150, z4S: 20 * 60),
+		};
+		var activities = new[] { Strength(new DateOnly(2026, 12, 7)), Strength(new DateOnly(2026, 12, 10)) };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], activities, [], runs, null, null, new DateOnly(2026, 12, 17));
+
+		// Assert: the Z4-heavy long run counts as a long run but not as compliant; every default slot is met.
+		var adherence = result.Weeks.ShouldHaveSingleItem().Adherence.ShouldNotBeNull();
+		(adherence.QualityRuns, adherence.PlannedQualityRuns, adherence.LongRuns, adherence.CompliantLongRuns, adherence.PlannedLongRuns).ShouldBe((1, 1, 2, 1, 1));
+		(adherence.StrengthSessions, adherence.PlannedStrengthMin, adherence.PlannedStrengthSessions, adherence.SlotsMet, adherence.SlotsTotal).ShouldBe((2, 2, 3, 3, 3));
+	}
+
+	[Fact]
+	public void AdherenceShouldCountANonCompliantLongRunAgainstTheTemplate()
+	{
+		// Arrange: only a Z4-heavy long run and 2 strength sessions: the long and quality slots miss, strength meets.
+		var runs = new[] { LongZ2(1, new DateOnly(2026, 12, 8), 20000, 2.5m, 120, z4S: 30 * 60) };
+		var activities = new[] { Strength(new DateOnly(2026, 12, 7)), Strength(new DateOnly(2026, 12, 9)) };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], activities, [], runs, null, null, new DateOnly(2026, 12, 17));
+
+		// Assert
+		var adherence = result.Weeks.ShouldHaveSingleItem().Adherence.ShouldNotBeNull();
+		(adherence.LongRuns, adherence.CompliantLongRuns, adherence.QualityRuns, adherence.SlotsMet, adherence.SlotsTotal).ShouldBe((1, 0, 0, 1, 3));
+	}
+
+	[Fact]
+	public void AdherenceShouldIgnoreBaseRecoveryRunsAndRestDays()
+	{
+		// Arrange: a base run and nothing else in the week.
+		var runs = new[] { TypedRun(1, new DateOnly(2026, 12, 8), "baseRecovery") };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], [], [], runs, null, null, new DateOnly(2026, 12, 17));
+
+		// Assert: base runs feed no slot and every default slot misses.
+		var adherence = result.Weeks.ShouldHaveSingleItem().Adherence.ShouldNotBeNull();
+		(adherence.QualityRuns, adherence.LongRuns, adherence.StrengthSessions, adherence.SlotsMet, adherence.SlotsTotal).ShouldBe((0, 0, 0, 0, 3));
+	}
+
+	[Fact]
+	public void AdherenceShouldJudgeACustomTemplateAndSwitchOffZeroSlots()
+	{
+		// Arrange: intervals count as quality; 2 strength sessions meet a 2 minimum; a 0 long target has no slot.
+		var runs = new[] { TypedRun(1, new DateOnly(2026, 12, 9), "intervals") };
+		var activities = new[] { Strength(new DateOnly(2026, 12, 7)), Strength(new DateOnly(2026, 12, 9)) };
+		var targets = new TargetSettings { PlannedQualityRunsPerWeek = 2, PlannedLongRunsPerWeek = 0, PlannedStrengthSessionsMin = 2, PlannedStrengthSessionsPerWeek = 3 };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 13), [], activities, [], runs, null, targets, new DateOnly(2026, 12, 17));
+
+		// Assert: the long slot is off, quality (1 of 2) misses, strength (2 of 2) meets.
+		var adherence = result.Weeks.ShouldHaveSingleItem().Adherence.ShouldNotBeNull();
+		(adherence.QualityRuns, adherence.PlannedQualityRuns, adherence.PlannedLongRuns, adherence.PlannedStrengthMin, adherence.SlotsMet, adherence.SlotsTotal).ShouldBe((1, 2, 0, 2, 1, 2));
+	}
+
+	[Fact]
+	public void AdherenceShouldLeaveClippedAndCurrentWeeksUnscored()
+	{
+		// Arrange: a range from Wednesday to the Sunday of the week after next; only the middle full week is complete and past.
+		var runs = new[] { TypedRun(1, new DateOnly(2026, 12, 9), "threshold") };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 27), [], [], [], runs, null, null, new DateOnly(2026, 12, 21));
+
+		// Assert: the clipped first week and the current week (today inside it) show no adherence, the full past week does.
+		var weeks = result.Weeks;
+		weeks.Count.ShouldBe(3);
+		weeks[0].Adherence.ShouldBeNull();
+		weeks[1].Adherence.ShouldNotBeNull();
+		weeks[2].Adherence.ShouldBeNull();
+	}
+
+	private static ActivityFacts Strength(DateOnly date) => new() { Date = date, TypeKey = "strength_training" };
+
+	private static RunFacts TypedRun(long id, DateOnly date, string workoutType) =>
+		new()
+		{
+			ActivityId = id,
+			StartTimeLocal = date.ToDateTime(new TimeOnly(7, 30)),
+			Date = date,
+			TypeKey = "running",
+			WorkoutType = workoutType,
+			HrSource = "strap",
+			DistanceM = 10000,
+			AvgSpeedMps = 3.0m,
+		};
+
 	private static ActivityFacts Run(DateOnly date, decimal distanceM, decimal? durationS, decimal? movingS, decimal? load) =>
 		new() { Date = date, TypeKey = "running", WorkoutType = "other", DistanceM = distanceM, DurationS = durationS, MovingS = movingS, TrainingLoad = load };
 
-	private static RunFacts LongZ2(long id, DateOnly date, decimal distanceM, decimal avgSpeedMps, int avgHrBpm) =>
+	private static RunFacts LongZ2(long id, DateOnly date, decimal distanceM, decimal avgSpeedMps, int avgHrBpm, int? z4S = null) =>
 		new()
 		{
 			ActivityId = id,
@@ -588,6 +687,7 @@ public sealed class RollupsTests
 			DistanceM = distanceM,
 			AvgSpeedMps = avgSpeedMps,
 			AvgHrBpm = avgHrBpm,
+			Z4S = z4S,
 		};
 
 	private static BodyReading Reading(DateOnly date, int hour, int seq, WeeklyBodyDto values) =>

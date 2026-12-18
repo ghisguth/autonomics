@@ -19,7 +19,7 @@ const river: RunRouteRule = { name: "River bend", namePattern: "(?i)\\briver\\b"
 const loaded: SettingsDto = {
 	throttle: throttleSettings,
 	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [], routes: [river] },
-	targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null },
+	targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 	updatedAt: "2026-12-01T10:00:00Z",
 };
 

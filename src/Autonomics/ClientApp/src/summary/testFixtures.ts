@@ -1,4 +1,4 @@
-import type { SummaryResponse, WeeklyBodyDto, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../api/types";
+import type { SummaryResponse, WeeklyAdherenceDto, WeeklyBodyDto, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../api/types";
 
 /** Invented numbers shared by the summary tests; never local data. */
 export const summary: SummaryResponse = {
@@ -89,7 +89,7 @@ const noBody: WeeklyBodyDto = {
 
 export function week(
 	weekStart: string,
-	overrides: { from?: string; to?: string; days?: number; daysWithData?: number; wellness?: Partial<WeeklyWellnessDto>; training?: Partial<WeeklyTrainingDto>; body?: Partial<WeeklyBodyDto> } = {},
+	overrides: { from?: string; to?: string; days?: number; daysWithData?: number; wellness?: Partial<WeeklyWellnessDto>; training?: Partial<WeeklyTrainingDto>; adherence?: WeeklyAdherenceDto | null; body?: Partial<WeeklyBodyDto> } = {},
 ): WeeklyRollupDto {
 	return {
 		weekStart,
@@ -99,6 +99,7 @@ export function week(
 		daysWithData: overrides.daysWithData ?? 7,
 		wellness: { ...noWellness, ...overrides.wellness },
 		training: { ...noTraining, ...overrides.training },
+		adherence: overrides.adherence ?? null,
 		body: { ...noBody, ...overrides.body },
 	};
 }

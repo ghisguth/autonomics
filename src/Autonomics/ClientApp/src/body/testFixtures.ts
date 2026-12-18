@@ -50,7 +50,7 @@ export const bodyGoal: BodyGoalDto = {
 	date: "2026-11-12",
 	lastReadingDate: "2026-11-11",
 	windowDays: 28,
-	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58 },
+	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 	weightTrendKg: 81.9,
 	weightRateKgPerWeek: -0.5,
 	bandPosition: "above",

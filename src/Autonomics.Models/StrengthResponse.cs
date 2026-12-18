@@ -30,6 +30,15 @@ public sealed class StrengthResponse
 	/// <summary>Gets the work minutes (moving time) per week over the requested range (1 decimal); <see langword="null"/> when no session has moving time.</summary>
 	public decimal? WorkMinutesPerWeek { get; init; }
 
+	/// <summary>Gets the planned strength sessions per week the range is judged against.</summary>
+	public required int PlannedSessionsPerWeek { get; init; }
+
+	/// <summary>Gets the sessions the plan asked for over the range (1 decimal): weeks times <see cref="PlannedSessionsPerWeek"/>.</summary>
+	public required decimal PlannedSessions { get; init; }
+
+	/// <summary>Gets done against planned as a percentage (1 decimal); <see langword="null"/> when no sessions are planned.</summary>
+	public decimal? CompliancePercent { get; init; }
+
 	/// <summary>Gets the routines sorted ordinally by name.</summary>
 	public required IReadOnlyList<StrengthRoutineDto> Routines { get; init; }
 }

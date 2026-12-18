@@ -1,7 +1,7 @@
 import type { ApiError } from "../api/client";
 import { DAY_TAGS } from "../api/types";
 import type { RunClassificationSettings, SettingsDto, TargetSettings, ThrottleSettings } from "../api/types";
-import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, z2ComplianceFields, z2Path } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, weeklyTemplateFields, z2ComplianceFields, z2Path } from "./fields";
 import { matchRoutePath } from "./routes";
 import { matchRulePath } from "./rules";
 
@@ -14,6 +14,7 @@ const throttleFields = throttleGroups.flatMap((group) => group.fields);
 const fieldIds = [
 	...throttleFields.map((field) => throttlePath(field.key)),
 	...targetFields.map((field) => targetPath(field.key)),
+	...weeklyTemplateFields.map((field) => targetPath(field.key)),
 	...cadenceLockFields.map((field) => cadenceLockPath(field.key)),
 	...z2ComplianceFields.map((field) => z2Path(field.key)),
 	EXCLUDED_TAGS_ID,
@@ -31,6 +32,10 @@ export function toValues(settings: SettingsDto): FormValues {
 	for (const field of targetFields) {
 		const target = settings.targets[field.key];
 		values[targetPath(field.key)] = target === null ? "" : String(target);
+	}
+
+	for (const field of weeklyTemplateFields) {
+		values[targetPath(field.key)] = String(settings.targets[field.key]);
 	}
 
 	for (const field of cadenceLockFields) {
@@ -83,6 +88,19 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 			targets[field.key] = null;
 		} else if (!Number.isFinite(number)) {
 			errors[id] = "Enter a number";
+		} else {
+			targets[field.key] = number;
+		}
+	}
+
+	for (const field of weeklyTemplateFields) {
+		const id = targetPath(field.key);
+		const text = values[id].trim();
+		const number = Number(text);
+		if (text === "") {
+			errors[id] = "Required";
+		} else if (!Number.isInteger(number)) {
+			errors[id] = "Enter a whole number";
 		} else {
 			targets[field.key] = number;
 		}

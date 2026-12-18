@@ -43,6 +43,6 @@ export const settings: SettingsDto = {
 		],
 		routes: [{ name: "Midweek hills", namePattern: "(?i)\\bhills?\\b", minElevationGainM: 100, maxElevationGainM: null }],
 	},
-	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58 },
+	targets: { weightMinKg: 70, weightMaxKg: 75, leanMassFloorKg: 58, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 	updatedAt: "2026-10-01T09:00:00Z",
 };

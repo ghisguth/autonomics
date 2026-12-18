@@ -1,4 +1,16 @@
-import type { DigestObservationDto, SummaryResponse, WeeklyBodyDto, WeeklyResponse, WeeklyReviewDto, WeeklyReviewMetric, WeeklyReviewMetricDto, WeeklyRollupDto, WeeklyTrainingDto, WeeklyWellnessDto } from "../../src/api/types";
+import type {
+	DigestObservationDto,
+	SummaryResponse,
+	WeeklyAdherenceDto,
+	WeeklyBodyDto,
+	WeeklyResponse,
+	WeeklyReviewDto,
+	WeeklyReviewMetric,
+	WeeklyReviewMetricDto,
+	WeeklyRollupDto,
+	WeeklyTrainingDto,
+	WeeklyWellnessDto,
+} from "../../src/api/types";
 import { addDays } from "../../src/dateRange/range";
 import { bodyReadings, noWeeklyBody } from "./body";
 import { mondayOf, rangeDays, weekdayOf } from "./calendar";
@@ -113,12 +125,31 @@ function weekOf(weekStart: string, empty: boolean): WeeklyRollupDto {
 		]),
 	) as unknown as WeeklyBodyDto;
 	const vo2 = days.map((day) => day.vo2Max).filter((value): value is number => value !== null);
+	const training = empty ? noTraining : trainingOf(from, to);
+
+	// Invented adherence of an active week: one quality and one compliant long run whenever the week ran, strength judged by the 2 minimum.
+	const quality = training.runSessions > 0 ? 1 : 0;
+	const adherence: WeeklyAdherenceDto | null = empty
+		? null
+		: {
+				qualityRuns: quality,
+				plannedQualityRuns: 1,
+				longRuns: quality,
+				compliantLongRuns: quality,
+				plannedLongRuns: 1,
+				strengthSessions: training.strengthSessions,
+				plannedStrengthMin: 2,
+				plannedStrengthSessions: 3,
+				slotsMet: (quality >= 1 ? 1 : 0) + (quality >= 1 ? 1 : 0) + (training.strengthSessions >= 2 ? 1 : 0),
+				slotsTotal: 3,
+			};
 	return {
 		weekStart,
 		from,
 		to,
 		days: rangeDays.filter((date) => date >= from && date <= to).length,
 		daysWithData: days.length,
+		adherence,
 		wellness: empty
 			? noWellness
 			: {
@@ -138,7 +169,7 @@ function weekOf(weekStart: string, empty: boolean): WeeklyRollupDto {
 					sleepS: round(sum(days.map((day) => day.sleepS)) ?? 0, 0),
 					vo2Max: vo2.length === 0 ? null : vo2[vo2.length - 1],
 				},
-		training: empty ? noTraining : trainingOf(from, to),
+		training,
 		body: empty ? noWeeklyBody : body,
 	};
 }

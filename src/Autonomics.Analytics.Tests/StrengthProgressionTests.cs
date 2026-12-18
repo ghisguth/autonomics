@@ -579,6 +579,57 @@ public sealed class StrengthProgressionTests
 		(dto.DurationS, dto.MovingS, dto.AnaerobicTe, dto.TrainingLoad, dto.AvgHrBpm, dto.MaxHrBpm).ShouldBe((3601m, 3000m, 2.3m, 80m, 110, 150));
 	}
 
+	[Fact]
+	public void CalculateShouldReportPlannedVsDoneAndComplianceOverTheRange()
+	{
+		// Arrange: 3 sessions in a 35-day range against 3 per week: 3 of 15.0 planned is 20.0%.
+		var sessions = new[] { Session(1, 1, "A", Entry("Squat", 20m, 100m)), Session(2, 2, "A", Entry("Squat", 20m, 100m)), Session(3, 3, "A", Entry("Squat", 20m, 100m)) };
+
+		// Act
+		var response = StrengthProgression.Calculate(Start, Start.AddDays(34), sessions);
+
+		// Assert
+		(response.PlannedSessionsPerWeek, response.PlannedSessions, response.CompliancePercent).ShouldBe((3, 15.0m, 20.0m));
+	}
+
+	[Fact]
+	public void CalculateShouldShowTheZeroSessionGapAsZeroPercentNotMissing()
+	{
+		// Act
+		var response = StrengthProgression.Calculate(Start, Start.AddDays(34), []);
+
+		// Assert
+		(response.Sessions, response.PlannedSessionsPerWeek, response.PlannedSessions, response.CompliancePercent).ShouldBe((0, 3, 15.0m, 0m));
+	}
+
+	[Fact]
+	public void CalculateShouldJudgeAgainstACustomPlannedCount()
+	{
+		// Arrange: 3 sessions in a 35-day range against 2 per week: 3 of 10.0 planned is 30.0%.
+		var sessions = new[] { Session(1, 1, "A", Entry("Squat", 20m, 100m)), Session(2, 2, "A", Entry("Squat", 20m, 100m)), Session(3, 3, "A", Entry("Squat", 20m, 100m)) };
+		var targets = new TargetSettings { PlannedStrengthSessionsPerWeek = 2 };
+
+		// Act
+		var response = StrengthProgression.Calculate(Start, Start.AddDays(34), sessions, targets);
+
+		// Assert
+		(response.PlannedSessionsPerWeek, response.PlannedSessions, response.CompliancePercent).ShouldBe((2, 10.0m, 30.0m));
+	}
+
+	[Fact]
+	public void CalculateShouldLeaveComplianceNullWhenNoSessionsArePlanned()
+	{
+		// Arrange
+		var sessions = new[] { Session(1, 1, "A", Entry("Squat", 20m, 100m)) };
+		var targets = new TargetSettings { PlannedStrengthSessionsPerWeek = 0 };
+
+		// Act
+		var response = StrengthProgression.Calculate(Start, Start.AddDays(34), sessions, targets);
+
+		// Assert
+		(response.PlannedSessionsPerWeek, response.PlannedSessions, response.CompliancePercent).ShouldBe((0, 0m, null));
+	}
+
 	private static StrengthResponse Calculate(params StrengthSessionFacts[] sessions) => StrengthProgression.Calculate(Start, End, sessions);
 
 	private static StrengthExerciseDto Single(StrengthResponse response) => response.Routines.ShouldHaveSingleItem().Exercises.ShouldHaveSingleItem();

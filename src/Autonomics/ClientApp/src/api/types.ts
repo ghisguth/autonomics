@@ -214,6 +214,10 @@ export interface TargetSettings {
 	weightMinKg: number | null;
 	weightMaxKg: number | null;
 	leanMassFloorKg: number | null;
+	plannedQualityRunsPerWeek: number;
+	plannedLongRunsPerWeek: number;
+	plannedStrengthSessionsMin: number;
+	plannedStrengthSessionsPerWeek: number;
 }
 
 export interface SettingsDto {
@@ -362,6 +366,20 @@ export interface WeeklyBodyDto {
 	waistHipRatio: number | null;
 }
 
+/** How one complete week did against the weekly template; null while the week is in progress or clipped. */
+export interface WeeklyAdherenceDto {
+	qualityRuns: number;
+	plannedQualityRuns: number;
+	longRuns: number;
+	compliantLongRuns: number;
+	plannedLongRuns: number;
+	strengthSessions: number;
+	plannedStrengthMin: number;
+	plannedStrengthSessions: number;
+	slotsMet: number;
+	slotsTotal: number;
+}
+
 export interface WeeklyRollupDto {
 	weekStart: string;
 	from: string;
@@ -370,6 +388,7 @@ export interface WeeklyRollupDto {
 	daysWithData: number;
 	wellness: WeeklyWellnessDto;
 	training: WeeklyTrainingDto;
+	adherence: WeeklyAdherenceDto | null;
 	body: WeeklyBodyDto;
 }
 
@@ -505,6 +524,9 @@ export interface StrengthResponse {
 	sessions: number;
 	spanDays: number;
 	sessionsPerWeek: number | null;
+	plannedSessionsPerWeek: number;
+	plannedSessions: number;
+	compliancePercent: number | null;
 	totalTonnageKg: number | null;
 	setsPerWeek: number | null;
 	workMinutesPerWeek: number | null;

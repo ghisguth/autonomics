@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { DAY_TAGS } from "../api/types";
 import { dayTagLabel } from "../format/labels";
 import { toggleTag } from "../throttle/dayTags";
-import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, z2ComplianceFields, z2Path, type FieldKind } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, weeklyTemplateFields, z2ComplianceFields, z2Path, type FieldKind } from "./fields";
 import type { FieldErrors, FormValues } from "./form";
 import type { RuleDraft } from "./rules";
 import type { RouteDraft } from "./routes";
@@ -125,6 +125,14 @@ export function SettingsFormView({ values, rules, routes, errors, saved, rulesCh
 					{targetFields.map((field) => {
 						const id = targetPath(field.key);
 						return <NumberField key={id} id={id} label={field.label} kind="decimal" value={values[id]} error={errors[id]} onChange={onChange} />;
+					})}
+				</div>
+			</SettingsCard>
+			<SettingsCard as="fieldset" title="Weekly template">
+				<div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+					{weeklyTemplateFields.map((field) => {
+						const id = targetPath(field.key);
+						return <NumberField key={id} id={id} label={field.label} kind="int" value={values[id]} error={errors[id]} help={field.help} onChange={onChange} />;
 					})}
 				</div>
 			</SettingsCard>
