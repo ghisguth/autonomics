@@ -78,8 +78,9 @@ public sealed class RunComparisonsTests
 		groups[2].Sessions.Select(s => s.ActivityId).ShouldBe([3L, 4L]);
 	}
 
+	// passes-at-base: only longZ2 runs ever split, whatever the routes
 	[Fact]
-	public void CalculateShouldNotRouteRunsOfOtherTypes() // passes-at-base: only longZ2 runs ever split, whatever the routes
+	public void CalculateShouldNotRouteRunsOfOtherTypes()
 	{
 		// Arrange / Act
 		var group = Calculate(Routes, Run(1, "threshold", name: "River morning", elevationGainM: 30m)).Groups.ShouldHaveSingleItem();

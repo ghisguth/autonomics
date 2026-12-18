@@ -219,7 +219,7 @@ public sealed class RunComparisonsComponentTests(PostgresFixture postgres)
 		response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
 	}
 
-	private static Autonomics.Storage.Entities.ActivityEntity RoutedRun(DateOnly date, string name, decimal? elevationGainM)
+	private static Storage.Entities.ActivityEntity RoutedRun(DateOnly date, string name, decimal? elevationGainM)
 	{
 		var run = RollupSeed.Activity(date, "running", "longZ2");
 		run.Name = name;
