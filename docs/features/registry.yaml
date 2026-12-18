@@ -1008,7 +1008,14 @@ tasks:
     reports commit 5bb680d (2026-12-15 08:50 PT, main during B013), live since about 16:50Z on day 5 of the week; it carries
     B013''s M6.26, M6.27, M2.26, M4.37, M5.24 and M4.50 but not M5.27, M5.29 or M4.34. All 12 runs from 03:00Z on Dec
     15 to 03:00Z on Dec 16 succeeded with no failed step. The week continues on 5bb680d: the day-9 report names the build
-    of each run (days 0-4 on the earlier build, day 5 on), and no further production deploy before day 9.'
+    of each run (days 0-4 on the earlier build, day 5 on), and no further production deploy before day 9. [2026-12-18
+    note] Architect 2026-12-18 (supersedes Amendment 3 of the brief): production no longer runs 238a8c69. The owner deployed
+    B013 on 2026-12-17 and B014 (4c1f6e2) on 2026-12-18, and ran the full reprocess at 16:40 UTC on 2026-12-18 (see M2.32''s
+    note). Under Amendment 2 a deploy is not manual help: the week counts if every tick ran with no Sync now and no login;
+    the report names the build each run ran on. The day-9 status check compares /api/status with 4c1f6e2 (or whatever
+    the owner deployed last, named in the report), not 238a8c69. Day 9''s reprocess comes one day after the 2026-12-18
+    one with no projector change between, so identical before/after hashes are exactly the determinism check the M2 exit
+    asks for.'
   startedAt: 2026-12-10T14:55-08:00
   brief: docs/features/briefs/M2.11.md
 - id: M3.1
