@@ -7881,6 +7881,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-18T05:31-08:00
   brief: docs/features/briefs/M4.66.md
+  rejections: {work: 1}
 - id: M4.67
   milestone: M4
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
