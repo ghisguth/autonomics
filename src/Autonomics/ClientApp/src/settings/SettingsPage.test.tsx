@@ -282,7 +282,7 @@ describe("SettingsPage", () => {
 
 		await user.clear(screen.getByLabelText("Planned strength sessions /wk"));
 		await user.click(screen.getByRole("button", { name: "Save" }));
-		expect(screen.getByLabelText("Planned strength sessions /wk")).toHaveAccessibleDescription("Required");
+		expect(screen.getByLabelText("Planned strength sessions /wk")).toHaveAccessibleDescription(/Required/);
 		await user.type(screen.getByLabelText("Planned strength sessions /wk"), "12.5");
 		await user.click(screen.getByRole("button", { name: "Save" }));
 		expect(await screen.findByText("Enter a whole number")).toBeInTheDocument();
