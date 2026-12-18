@@ -548,6 +548,35 @@ public sealed class ActivitiesComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task WorkoutTypeOverrideWrittenBeforeTheFirstReprocessShouldBeAppliedAsync()
+	{
+		// passes-at-base: the projection already reads the table; this pins that a row written the way db-seed writes it (no PUT, no API) is applied by the first reprocess.
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection, _time);
+		using var client = CreateClient(factory);
+		await SeedProfileAsync(connection);
+		await SeedAsync(connection, factory, RunId);
+		await using (var source = new NpgsqlConnection(connection))
+		{
+			await source.OpenAsync(TestContext.Current.CancellationToken);
+			await using var command = new NpgsqlCommand("INSERT INTO activity_workout_overrides (activity_id, workout_type, updated_at) VALUES (@id, 'threshold', @at)", source);
+			command.Parameters.AddWithValue("id", RunId);
+			command.Parameters.AddWithValue("at", new DateTimeOffset(2026, 3, 1, 8, 30, 0, TimeSpan.Zero));
+			await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+		}
+
+		// Act
+		using var reprocessed = await PostAsync(client, """{"scope":"activities"}""");
+
+		// Assert
+		reprocessed.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var row = (await ReadActivitiesAsync(connection)).ShouldHaveSingleItem();
+		row.WorkoutType.ShouldBe("threshold");
+		row.WorkoutRule.ShouldBe("Manual override");
+	}
+
+	[Fact]
 	public async Task WorkoutTypeOverrideShouldBeSavedReprocessedAndServedAsync()
 	{
 		// Arrange
