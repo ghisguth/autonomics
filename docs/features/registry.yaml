@@ -197,11 +197,15 @@ batches:
   proposal: [M2.33, M6.50, M3.44, M5.30, M5.31, M5.32, M5.33, M5.34]
 - id: B014
   milestone: M2
-  status: open
+  status: closed
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
   tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
     M5.36, M6.115, M6.117, M4.72, M6.116]
   openedAt: 2026-12-17T08:57-08:00
+  closedAt: 2026-12-18T11:40-08:00
+  review: docs/features/batches/B014.review.md
+  verdict: CONTINUE
+  proposal: [M2.11, M2.32, M3.44, M5.31, M5.35, M4.73]
 tasks:
 - id: M0.1
   milestone: M0
