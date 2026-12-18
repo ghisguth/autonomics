@@ -40,5 +40,6 @@
     "dropThreshold": 0.717996314393739,
     "lastNightMs": 67
   },
-  "latestOvernightDate": "2026-12-06"
+  "latestOvernightDate": "2026-12-06",
+  "trainingCalendar": null
 }

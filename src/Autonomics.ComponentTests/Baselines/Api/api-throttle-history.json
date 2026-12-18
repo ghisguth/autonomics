@@ -41,7 +41,8 @@
       "dropThreshold": 0.7255879219724617,
       "lastNightMs": 60
     },
-    "latestOvernightDate": "2026-11-16"
+    "latestOvernightDate": "2026-11-16",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-17",
@@ -85,7 +86,8 @@
       "dropThreshold": 0.7191949522280763,
       "lastNightMs": 62
     },
-    "latestOvernightDate": "2026-11-17"
+    "latestOvernightDate": "2026-11-17",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-18",
@@ -129,7 +131,8 @@
       "dropThreshold": 0.7295601856708803,
       "lastNightMs": 59
     },
-    "latestOvernightDate": "2026-11-18"
+    "latestOvernightDate": "2026-11-18",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-19",
@@ -173,7 +176,8 @@
       "dropThreshold": 0.7177192819911804,
       "lastNightMs": 61
     },
-    "latestOvernightDate": "2026-11-19"
+    "latestOvernightDate": "2026-11-19",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-20",
@@ -217,7 +221,8 @@
       "dropThreshold": 0.7288689868556626,
       "lastNightMs": 58
     },
-    "latestOvernightDate": "2026-11-20"
+    "latestOvernightDate": "2026-11-20",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-21",
@@ -261,7 +266,8 @@
       "dropThreshold": 0.7228446972399989,
       "lastNightMs": 60
     },
-    "latestOvernightDate": "2026-11-21"
+    "latestOvernightDate": "2026-11-21",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-22",
@@ -305,7 +311,8 @@
       "dropThreshold": 0.7174300539794393,
       "lastNightMs": 62
     },
-    "latestOvernightDate": "2026-11-22"
+    "latestOvernightDate": "2026-11-22",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-23",
@@ -349,7 +356,8 @@
       "dropThreshold": 0.726483157256779,
       "lastNightMs": 59
     },
-    "latestOvernightDate": "2026-11-23"
+    "latestOvernightDate": "2026-11-23",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-24",
@@ -393,7 +401,8 @@
       "dropThreshold": 0.7163366095196713,
       "lastNightMs": 61
     },
-    "latestOvernightDate": "2026-11-24"
+    "latestOvernightDate": "2026-11-24",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-25",
@@ -437,7 +446,8 @@
       "dropThreshold": 0.7259662712736915,
       "lastNightMs": 58
     },
-    "latestOvernightDate": "2026-11-25"
+    "latestOvernightDate": "2026-11-25",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-26",
@@ -481,7 +491,8 @@
       "dropThreshold": 0.7208107595944294,
       "lastNightMs": null
     },
-    "latestOvernightDate": "2026-11-25"
+    "latestOvernightDate": "2026-11-25",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-27",
@@ -525,7 +536,8 @@
       "dropThreshold": 0.7161148740394329,
       "lastNightMs": 62
     },
-    "latestOvernightDate": "2026-11-27"
+    "latestOvernightDate": "2026-11-27",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-28",
@@ -569,7 +581,8 @@
       "dropThreshold": 0.72414794338066,
       "lastNightMs": 30
     },
-    "latestOvernightDate": "2026-11-28"
+    "latestOvernightDate": "2026-11-28",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-29",
@@ -613,7 +626,8 @@
       "dropThreshold": 0.7152722571568845,
       "lastNightMs": 30
     },
-    "latestOvernightDate": "2026-11-29"
+    "latestOvernightDate": "2026-11-29",
+    "trainingCalendar": null
   },
   {
     "date": "2026-11-30",
@@ -657,7 +671,8 @@
       "dropThreshold": 0.7237468644557459,
       "lastNightMs": 30
     },
-    "latestOvernightDate": "2026-11-30"
+    "latestOvernightDate": "2026-11-30",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-01",
@@ -701,7 +716,8 @@
       "dropThreshold": 0.7192424661813026,
       "lastNightMs": 60
     },
-    "latestOvernightDate": "2026-12-01"
+    "latestOvernightDate": "2026-12-01",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-02",
@@ -745,7 +761,8 @@
       "dropThreshold": 0.7150969419341943,
       "lastNightMs": 62
     },
-    "latestOvernightDate": "2026-12-02"
+    "latestOvernightDate": "2026-12-02",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-03",
@@ -789,7 +806,8 @@
       "dropThreshold": 0.7223151185146154,
       "lastNightMs": 59
     },
-    "latestOvernightDate": "2026-12-03"
+    "latestOvernightDate": "2026-12-03",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-04",
@@ -833,7 +851,8 @@
       "dropThreshold": 0.714427764387198,
       "lastNightMs": 61
     },
-    "latestOvernightDate": "2026-12-04"
+    "latestOvernightDate": "2026-12-04",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-05",
@@ -877,7 +896,8 @@
       "dropThreshold": 0.7219948723811555,
       "lastNightMs": 58
     },
-    "latestOvernightDate": "2026-12-05"
+    "latestOvernightDate": "2026-12-05",
+    "trainingCalendar": null
   },
   {
     "date": "2026-12-06",
@@ -921,6 +941,7 @@
       "dropThreshold": 0.717996314393739,
       "lastNightMs": 67
     },
-    "latestOvernightDate": "2026-12-06"
+    "latestOvernightDate": "2026-12-06",
+    "trainingCalendar": null
   }
 ]
