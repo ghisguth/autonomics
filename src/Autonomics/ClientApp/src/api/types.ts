@@ -247,10 +247,22 @@ export interface TargetSettings {
 	plannedStrengthSessionsPerWeek: number;
 }
 
+export interface StrengthExerciseSetting {
+	exercise: string;
+	minReps: number;
+	maxReps: number;
+	incrementKg: number | null;
+}
+
+export interface StrengthSettings {
+	exercises: StrengthExerciseSetting[];
+}
+
 export interface SettingsDto {
 	throttle: ThrottleSettings;
 	runClassification: RunClassificationSettings;
 	targets: TargetSettings;
+	strength: StrengthSettings;
 	updatedAt: string | null;
 }
 
@@ -531,12 +543,33 @@ export interface StrengthCellDto {
 	outlier: boolean;
 }
 
+export const STRENGTH_ADVICE_VERDICTS = ["addLoad", "hold", "tooLight"] as const;
+export type StrengthAdviceVerdict = (typeof STRENGTH_ADVICE_VERDICTS)[number];
+
+export interface StrengthAdviceSetDto {
+	reps: number;
+	weightKg: number | null;
+}
+
+export interface StrengthAdviceDto {
+	verdict: StrengthAdviceVerdict;
+	minReps: number;
+	maxReps: number;
+	incrementKg: number | null;
+	suggestedWeightKg: number | null;
+	sessionActivityId: number;
+	sessionDate: string;
+	workingSets: StrengthAdviceSetDto[];
+	warmupSetsIgnored: number;
+}
+
 export interface StrengthExerciseDto {
 	exercise: string;
 	cells: StrengthCellDto[];
 	firstThirdKg: number | null;
 	lastThirdKg: number | null;
 	deltaKg: number | null;
+	advice: StrengthAdviceDto | null;
 }
 
 export interface StrengthRoutineDto {

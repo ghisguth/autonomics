@@ -25,7 +25,7 @@ export function cell(activityId: number, overrides: Partial<StrengthCellDto> = {
 
 /** An exercise whose delta is whatever a test gives it. */
 export function exercise(name: string, cells: StrengthCellDto[], overrides: Partial<StrengthExerciseDto> = {}): StrengthExerciseDto {
-	return { exercise: name, cells, firstThirdKg: 40, lastThirdKg: 44.7, deltaKg: 4.7, ...overrides };
+	return { exercise: name, cells, firstThirdKg: 40, lastThirdKg: 44.7, deltaKg: 4.7, advice: null, ...overrides };
 }
 
 /** Three sessions, two of them on one day; one exercise per kind of cell and per kind of delta. */

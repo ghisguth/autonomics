@@ -95,7 +95,7 @@ function buildRoutine(plan: RoutinePlan, firstActivityId: number): StrengthRouti
 		const third = Math.max(1, Math.floor(weights.length / 3));
 		const firstThirdKg = mean(weights.slice(0, third), 1);
 		const lastThirdKg = mean(weights.slice(-third), 1);
-		return { exercise: exercise.name, cells: row, firstThirdKg, lastThirdKg, deltaKg: firstThirdKg === null || lastThirdKg === null ? null : round(lastThirdKg - firstThirdKg, 1) };
+		return { exercise: exercise.name, cells: row, firstThirdKg, lastThirdKg, deltaKg: firstThirdKg === null || lastThirdKg === null ? null : round(lastThirdKg - firstThirdKg, 1), advice: null };
 	});
 
 	return { routine: plan.routine, sessions, exercises };

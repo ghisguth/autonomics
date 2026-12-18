@@ -32,6 +32,7 @@ const loaded: SettingsDto = {
 	throttle: throttleSettings,
 	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule], routes: [] },
 	targets: { weightMinKg: 70.5, weightMaxKg: 78, leanMassFloorKg: null, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
+	strength: { exercises: [] },
 	updatedAt: "2026-12-01T10:00:00Z",
 };
 
