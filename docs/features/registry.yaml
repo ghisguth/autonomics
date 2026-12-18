@@ -5310,7 +5310,14 @@ tasks:
     to 3, a second reason for the same activities reprocess; the empty-body reprocess {} after the deploy covers M6.4
     (daily), M6.9 and M6.10 at once. [2026-12-18 retitle] was ''Prod after M2.11 ends and the next deploy: POST /api/reprocess
     {"scope":"activities"}; the user runs it, agents never touch prod'': The brief already says {} (every scope); B014
-    made daily_wellness.step_goal and the activity cadence-lock and treadmill columns depend on a full reprocess'
+    made daily_wellness.step_goal and the activity cadence-lock and treadmill columns depend on a full reprocess [2026-12-18
+    note] Architect 2026-12-18: the owner already ran this reprocess on production at 4c1f6e2 (B014''s gate commit): make
+    db-backup at 16:36:57 UTC (autonomics-20261218-163657.dump), then POST /api/reprocess {} ran 16:40:26 to about 16:42
+    UTC with no error in the app log, before sync run 106 (09:00 PT, Succeeded). Read-only API checks after it: all 47
+    days 2026-11-01..12-17 carry stepGoal; 32 of 41 runs since 2026-09-01 carry cadenceLockExcludedMin, the other 9 in
+    the treadmill group. Projector versions are now 4 (activities, daily wellness, FIT scalars), not 3 as the brief says.
+    What is left is the report from this evidence (the before-state DB checks cannot be recovered); never rerun the reprocess
+    for it.'
 - id: M6.30
   milestone: M6
   title: ANALYTICS.md:104 still says ActivityProjector Version = 1; the code is Version = 2 since e4fb24f (M1.7)
