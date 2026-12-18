@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -216,6 +217,39 @@ class FileCommandsTest(GuardCase):
         self.assert_allowed(self.bash("ln -s %s/src/Autonomics/ClientApp/node_modules %s/src/Autonomics/ClientApp/"
                                       "node_modules" % (self.repo, WT_REAL)))
         self.assert_allowed(self.bash("rm -rf %s" % WT, cwd=self.repo))
+
+
+class LinkTest(GuardCase):
+    """A symlink inside the worktree that points at main (DECISIONS 72): the link itself may go, its target may not."""
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(ROOT, exist_ok=True)
+        self.checkout = tempfile.mkdtemp(dir=ROOT)
+        self.client = os.path.join(self.checkout, "worktrees", "falsify-M4.59", "src", "Autonomics", "ClientApp")
+        os.makedirs(self.client)
+        os.makedirs(os.path.join(self.repo, "node_modules"))
+        self.link = os.path.join(self.client, "node_modules")
+        os.symlink(os.path.join(self.repo, "node_modules"), self.link)
+
+    def tearDown(self):
+        shutil.rmtree(self.checkout, ignore_errors=True)
+        super().tearDown()
+
+    def test_the_link_itself_may_be_removed_or_replaced(self):  # B014: FixGroupB, FalsM459, FalsM233 were blocked
+        self.assert_allowed(self.bash("rm %s" % self.link))
+        self.assert_allowed(self.bash("rm -f node_modules", cwd=self.client))
+        self.assert_allowed(self.bash("unlink %s" % self.link))
+        self.assert_allowed(self.bash("ln -sfn %s/node_modules %s" % (self.repo, self.link)))
+        self.assert_allowed(self.bash("mv %s %s.old" % (self.link, self.link)))
+
+    def test_what_goes_through_the_link_is_still_judged_at_its_target(self):  # passes-at-base: the fix keeps these
+        self.assert_blocked(self.bash("rm -rf %s/" % self.link))
+        self.assert_blocked(self.bash("rm -rf %s/x" % self.link))
+        self.assert_blocked(self.bash("cp -R x %s" % self.link, cwd=self.client))
+        self.assert_blocked(self.bash("ln -sf /x %s" % self.link))
+        self.assert_blocked(self.bash("mv x %s" % self.link, cwd=self.client))
+        self.assert_blocked(self.bash("echo x > %s/a" % self.link))
 
 
 class MainTest(GuardCase):

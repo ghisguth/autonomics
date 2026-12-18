@@ -2501,3 +2501,41 @@ class LaneReadTest(LanesCase):
         self.assertIn(self.lane("M0.5"), out)
         self.stamped("M0.2")
         self.assertRegex(self.ok("--no-color", "next"), r"lane 1 +M0\.2 +LAND")
+
+
+class ScratchTest(LanesCase):
+    """arg.py scratch (DECISIONS 72): the falsifier's worktree with main's .venv and node_modules linked in."""
+
+    def scratch_path(self, unit):
+        """The falsify-<unit> worktree."""
+        return os.path.join(self.work, os.path.basename(self.repo), "worktrees", "falsify-" + unit)
+
+    def test_scratch_makes_the_worktree_at_mains_head_with_the_links(self):
+        out = self.ok("scratch", "M0.2")
+        where = self.scratch_path("M0.2")
+        self.assertIn("W=%s\n" % where, out)
+        self.assertEqual(sh(where, "rev-parse", "HEAD").strip(), self.head())
+        for rel in (".venv", "src/Autonomics/ClientApp/node_modules"):
+            self.assertEqual(os.readlink(os.path.join(where, rel)), os.path.join(self.repo, rel))
+        self.assertEqual(check.dirty_paths(where), [])
+
+    def test_scratch_follows_the_lane_and_moves_to_another_sha(self):
+        self.started("M0.2", (("src/a/",),))
+        first = self.lane_commit("M0.2", "src/a/one.cs", "class One {}\n")
+        self.ok("scratch", "M0.2")
+        self.assertEqual(sh(self.scratch_path("M0.2"), "rev-parse", "HEAD").strip(), first)
+        self.ok("scratch", "M0.2", "--at", self.base)
+        self.assertEqual(sh(self.scratch_path("M0.2"), "rev-parse", "HEAD").strip(), self.base)
+        self.assertIn("is not a commit", self.refused("scratch", "M0.2", "--at", "nosuchsha"))
+
+    def test_scratch_replaces_a_poisoned_link_and_keeps_a_mutation(self):  # B014 FalsM459
+        self.ok("scratch", "M0.2")
+        where = self.scratch_path("M0.2")
+        link = os.path.join(where, "src/Autonomics/ClientApp/node_modules")
+        os.unlink(link)
+        os.symlink("/nonexistent/node_modules", link)
+        self.ok("scratch", "M0.2")
+        self.assertEqual(os.readlink(link), os.path.join(self.repo, "src/Autonomics/ClientApp/node_modules"))
+        with open(os.path.join(where, ".gitignore"), "a", encoding="utf-8") as f:
+            f.write("mutated\n")
+        self.assertIn("uncommitted mutations: .gitignore", self.refused("scratch", "M0.2", "--at", self.base))

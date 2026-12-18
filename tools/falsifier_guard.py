@@ -76,9 +76,10 @@ def scratch_root():
     return Path(os.path.realpath(SCRATCH))
 
 
-def in_worktrees(path):
-    """True when path is inside realpath(/tmp/autonomics)/<checkout>/worktrees/."""
-    real = Path(os.path.realpath(path))
+def in_worktrees(path, link=False):
+    """True when path is inside realpath(/tmp/autonomics)/<checkout>/worktrees/; with link, the path names a symlink
+    judged where it lives (link_itself), not where it points."""
+    real = Path(link_itself(path) if link else os.path.realpath(path))
     root = scratch_root()
     if not real.is_relative_to(root):
         return False
@@ -227,14 +228,22 @@ def check_bash(command, cwd):
         here = check_simple(words, here)
 
 
-def check_written_file(what, target, here):
-    """A file written by a redirection or tee: only inside the boundary, the verdict file, or a device."""
+def link_itself(full):
+    """A symlink named without a trailing slash: the path of the link, its parent resolved and its own name kept."""
+    return os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
+
+
+def check_written_file(what, target, here, link=False):
+    """A file written by a redirection or tee: only inside the boundary, the verdict file, or a device. With link, a
+    symlink operand is judged where the link lives, not where it points: rm, unlink and ln -n replace the link
+    itself (DECISIONS 72: a node_modules link to main made its own removal look like a change to main)."""
     if target in DEVICES:
         return
     full = resolve(here, target)
     if full is UNKNOWN:
         raise BlockedError("%s to %s, a path the guard cannot place; write it literally" % (what, target))
-    if not (in_worktrees(full) or is_verdict_file(full, here or os.path.dirname(full))):
+    link = link and not target.endswith("/") and os.path.islink(full)
+    if not (in_worktrees(full, link) or is_verdict_file(full, here or os.path.dirname(full))):
         raise BlockedError("%s to %s, outside %s/<checkout>/worktrees/ and not a runs/<ID>/falsifier.md; write "
                            "throwaway files in your worktree" % (what, full, scratch_root()))
 
@@ -329,7 +338,22 @@ def check_file_command(name, args, here):
     if not named:
         raise BlockedError("%s with no file the guard can read" % name)
     for path in named:
-        check_written_file(name, path, here)
+        check_written_file(name, path, here, link=path in link_operands(name, args, operands, target))
+
+
+def link_operands(name, args, operands, target):
+    """The operands that act on a symlink itself: every rm, unlink and rmdir operand; mv's sources (its last operand
+    moves into a linked directory); ln's link name only with -n or -T, which replace a link instead of writing into
+    the directory it points at."""
+    if name in ("rm", "unlink", "rmdir"):
+        return operands
+    if name == "mv":
+        return operands if target else operands[:-1]
+    if name == "ln" and not target and any(a in ("-n", "-T", "--no-dereference", "--no-target-directory") or
+                                           (re.fullmatch(r"-[a-zA-Z]+", a) and ("n" in a or "T" in a))
+                                           for a in args):
+        return operands[-1:]
+    return []
 
 
 def check_shell(args, here):

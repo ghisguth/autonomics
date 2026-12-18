@@ -38,6 +38,8 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
                               fast-forward main and hold the landing until end-task
   relane ID[,ID] --why TEXT   a refused, unlanded in-progress unit gets a fresh lane at main's HEAD; the old branch
                               is kept as lane-old/<ID>-<n> to cherry-pick from (never deleted)
+  scratch ID[,ID] [--at SHA]  make scratch: the falsifier's worktree falsify-<ID> made or moved to SHA (default the
+                              lane's HEAD, else main's), main's .venv and node_modules linked in; prints W=
   cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
   batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
   batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone)
@@ -1605,11 +1607,14 @@ def lane_problems(repo, reg, ids, force=None):
 
 
 def link_shared_dirs(repo, lane):
-    """Symlink the main worktree's .venv and node_modules into a lane, and keep the links out of git status."""
+    """Symlink the main worktree's .venv and node_modules into a lane or a scratch worktree, and keep the links out of
+    git status; a link that points anywhere else is replaced (B014's FalsM459: a poisoned node_modules link)."""
     exclude = check.git(repo, "rev-parse", "--git-path", "info/exclude").stdout.strip()
     exclude = exclude if os.path.isabs(exclude) else os.path.join(repo, exclude)
     for rel in LANE_LINKS:
         source, target = os.path.join(repo, rel), os.path.join(lane, rel)
+        if os.path.islink(target) and os.readlink(target) != source:
+            os.unlink(target)
         if os.path.isdir(source) and not os.path.lexists(target):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.symlink(source, target)
@@ -1695,6 +1700,37 @@ def sweep_scratch(repo, reg, ending):
     if left:
         raise RefusedError("scratch worktrees could not be removed (git worktree remove --force --force <path>):\n"
                            "  - %s" % "\n  - ".join(left))
+
+
+def scratch_dir(repo, unit):
+    """realpath(/tmp/autonomics)/<checkout>/worktrees/falsify-<unit>: the falsifier's scratch worktree."""
+    return os.path.join(os.path.realpath(check.WORK_ROOT), os.path.basename(check.workflow_root(repo)), "worktrees",
+                        "falsify-" + unit)
+
+
+def cmd_scratch(repo, args):
+    """arg.py scratch ID[,ID] [--at SHA] (make scratch): the falsifier's worktree, made or moved to SHA (default: the
+    lane's HEAD, else main's) with main's .venv and node_modules linked in, so no falsifier runs ln or cp on them
+    (DECISIONS 72). Prints W=<physical path>."""
+    unit = check.split_ids(args.id)[0]
+    lane = lane_dir(repo, unit)
+    tree = lane if os.path.isdir(lane) else repo
+    proc = check.git(tree, "rev-parse", "--verify", "--quiet", (args.at or "HEAD") + "^{commit}", check=False)
+    if proc.returncode != 0:
+        raise RefusedError("%s is not a commit in %s" % (args.at, tree))
+    sha, where = proc.stdout.strip(), scratch_dir(repo, unit)
+    if os.path.isdir(os.path.join(where, ".git")) or os.path.isfile(os.path.join(where, ".git")):
+        dirty = [p for p in check.dirty_paths(where) if p not in LANE_LINKS]
+        if dirty:
+            raise RefusedError("%s has uncommitted mutations: %s; git -C %s restore them first" %
+                               (where, ", ".join(dirty[:5]), where))
+        check.git(where, "checkout", "-q", "--detach", sha)
+    else:
+        os.makedirs(os.path.dirname(where), exist_ok=True)
+        check.git(repo, "worktree", "add", "-q", "--detach", where, sha)
+    link_shared_dirs(repo, where)
+    sys.stdout.write("W=%s\nat %s\n" % (where, sha[:8]))
+    return 0
 
 
 def landing_unit(repo):
@@ -2531,6 +2567,10 @@ def build_parser():
     todo.add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    scratch = sub.add_parser("scratch", help="the falsifier's worktree falsify-<ID> at a commit, .venv and "
+                                             "node_modules linked")
+    scratch.add_argument("id")
+    scratch.add_argument("--at", help="the commit (default: the lane's HEAD, else main's)")
     relane = sub.add_parser("relane", help="a fresh lane at main's HEAD for a refused unit; the old branch is kept")
     relane.add_argument("id")
     relane.add_argument("--why", required=True)
@@ -2625,7 +2665,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
-            "relane": cmd_relane}
+            "relane": cmd_relane, "scratch": cmd_scratch}
 
 
 def main(argv=None):

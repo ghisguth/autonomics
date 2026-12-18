@@ -43,7 +43,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: help bootstrap clean build test test-py test-client format dev-server mock-garmin locks
 .PHONY: visual visual-accept visual-report
 .PHONY: check check-task check-batch next status status-short order show start-task end-task start-batch end-batch batch-add
-.PHONY: land set-cap batch-move
+.PHONY: land set-cap batch-move scratch save-review
 .PHONY: data-import data-export samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
 .PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
@@ -200,6 +200,10 @@ start-task: ## Start a task or fix group: checks (brief committed), in-progress,
 land: ## Land a lane (caps.lanes > 1): rebase lane/<ID> onto main, re-stamp or exit 3 NEW ROUND, fast-forward main
 ##  ID=M1.4
 	@$(PYTHON) tools/arg.py land '$(ID)'
+
+scratch: ## The falsifier's worktree falsify-<ID> at a commit, with main's .venv and node_modules linked
+##  ID=M1.4 [AT=<sha>]
+	@$(PYTHON) tools/arg.py scratch '$(ID)' $(if $(AT),--at '$(AT)')
 
 end-task: ## Finish a task or fix group: markers, stamp, report, lint the workflow files, done, commit
 ##  ID=M1.4
