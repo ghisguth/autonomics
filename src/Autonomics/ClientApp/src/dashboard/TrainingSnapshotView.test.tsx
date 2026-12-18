@@ -72,7 +72,7 @@ function view(props: { wellness?: Remote<WellnessResponse>; runs?: Remote<RunCom
 const tile = (name: string) => screen.getByRole("heading", { level: 3, name }).parentElement as HTMLElement;
 
 describe("TrainingSnapshotView", () => {
-	it("is one section of four tiles, in a grid that is one column, then two, then four", () => {
+	it("is one section of five tiles, in a grid that is one column, then two, then five", () => {
 		view();
 
 		const section = screen.getByRole("heading", { level: 2, name: "Training snapshot" }).closest("section") as HTMLElement;
@@ -80,9 +80,76 @@ describe("TrainingSnapshotView", () => {
 			within(section)
 				.getAllByRole("heading", { level: 3 })
 				.map((heading) => heading.textContent),
-		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]);
+		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days", "Daily steps"]);
 		const grid = screen.getByTestId("snapshot-grid").className.split(" ");
-		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-4"]));
+		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-5"]));
+		// Below xl the grid keeps two columns and the fifth tile spans both, so no tile sits alone beside an empty column.
+		expect(tile("Daily steps").className).toContain("sm:col-span-2");
+	});
+
+	it("judges the seven complete days before today against each day's own goal and links to the steps trend", () => {
+		const stepsDays = [
+			{ ...full, date: "2026-11-05", steps: 9000, stepGoal: 9000 },
+			{ ...full, date: "2026-11-06", steps: 8000, stepGoal: 10000 },
+			{ ...full, date: "2026-11-07", steps: 9500, stepGoal: null },
+			{ ...full, date: "2026-11-08", steps: null, stepGoal: 10000 },
+			{ ...full, date: "2026-11-09", steps: 12000, stepGoal: 11000 },
+			{ ...full, date: "2026-11-10", steps: 9500, stepGoal: 9000 },
+			{ ...full, date: "2026-11-11", steps: 5000, stepGoal: 9000 },
+			{ ...full, date: "2026-11-12", steps: 100, stepGoal: 9000 },
+		];
+		view({ wellness: wellnessOf(stepsDays), search: "?range=30d" });
+
+		const steps = tile("Daily steps");
+		expect(within(steps).getByText("Nov 5–11")).toBeInTheDocument();
+		expect(within(steps).getByText("3 / 5")).toBeInTheDocument();
+		expect(within(steps).getByText("5 days met")).toBeInTheDocument();
+		expect(
+			within(steps)
+				.getAllByRole("img")
+				.map((cell) => cell.className)
+				.map((className) => (className.includes("bg-good") ? "met" : className.includes("bg-bad") ? "missed" : "unjudged")),
+		).toEqual(["met", "missed", "unjudged", "unjudged", "met", "met", "missed"]);
+		expect(
+			within(steps)
+				.getAllByRole("img")
+				.map((cell) => cell.getAttribute("aria-label")),
+		).toEqual([
+			"Thu, Nov 5: 9,000 steps of 9,000 goal",
+			"Fri, Nov 6: 8,000 steps of 10,000 goal",
+			"Sat, Nov 7: 9,500 steps, no goal",
+			"Sun, Nov 8: no steps of 10,000 goal",
+			"Mon, Nov 9: 12,000 steps of 11,000 goal",
+			"Tue, Nov 10: 9,500 steps of 9,000 goal",
+			"Wed, Nov 11: 5,000 steps of 9,000 goal",
+		]);
+		expect(within(steps).getByText("5,000 / 9,000 steps")).toBeInTheDocument();
+		const link = within(steps).getByRole("link", { name: "Steps trend" });
+		expect(link).toHaveAttribute("href", "/wellness?range=30d&family=activity");
+	});
+
+	it("never counts today as missed while its steps are still counting", () => {
+		// The range ends today and today is far below its goal: a seventh judged day would read 3 / 6 with today missed.
+		const stepsDays = [
+			{ ...full, date: "2026-11-06", steps: 9500, stepGoal: 9000 },
+			{ ...full, date: "2026-11-12", steps: 100, stepGoal: 9000 },
+		];
+		view({ wellness: wellnessOf(stepsDays) });
+
+		const steps = tile("Daily steps");
+		expect(within(steps).getByText("1 / 1")).toBeInTheDocument();
+		expect(within(steps).queryByText(/Nov 12/)).not.toBeInTheDocument();
+		expect(
+			within(steps)
+				.getAllByRole("img")
+				.some((cell) => (cell.getAttribute("aria-label") ?? "").includes("Nov 12")),
+		).toBe(false);
+	});
+
+	it("says so when the last seven days carry no step goals", () => {
+		view({ wellness: wellnessOf([{ ...full, date: "2026-11-11", steps: 9500, stepGoal: null }]) });
+
+		expect(within(tile("Daily steps")).getByText("No step goals in the last 7 days")).toBeInTheDocument();
 	});
 
 	it("shows the latest VO2 max, as of its day when that is not the range end, with the phase chip and the trend link", () => {

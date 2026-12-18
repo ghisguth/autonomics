@@ -5,12 +5,12 @@ import type { DailyWellnessDto, RunComparisonsResponse, StrengthResponse, Wellne
 import { Sparkline } from "../components/charts/Sparkline";
 import { actionLink } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
-import { rangeSearch, type DateRange } from "../dateRange/range";
+import { addDays, rangeSearch, type DateRange } from "../dateRange/range";
 import { acwrStatusLabel, acwrStatusTone, loadBalanceFeedbackLabel } from "../format/labels";
-import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
+import { formatDecimal, formatGrouped, formatKm, formatWhole, plural } from "../format/number";
 import { formatDayRange, formatLocalDay } from "../format/time";
 import { phaseBands } from "../wellness/phaseBands";
-import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, strengthInWindow, vo2Snapshot, WELLNESS_DAYS, type LoadBar } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot, WELLNESS_DAYS, type LoadBar, type StepsCompliance } from "./snapshot";
 
 /** A read as the tiles see it: the container maps its query to this, so the view needs no query client. */
 export type Remote<T> = { readonly state: "pending" } | { readonly state: "error"; readonly message: string } | { readonly state: "ready"; readonly data: T };
@@ -48,9 +48,9 @@ function TileLink({ to, children }: { to: string; children: ReactNode }) {
 	);
 }
 
-function Tile({ title, children }: { title: string; children: ReactNode }) {
+function Tile({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
 	return (
-		<div className="border-hairline bg-surface flex min-w-0 flex-col gap-1 rounded-lg border p-4">
+		<div className={`border-hairline bg-surface flex min-w-0 flex-col gap-1 rounded-lg border p-4 ${className ?? ""}`}>
 			<h3 className="text-secondary text-sm font-medium">{title}</h3>
 			{children}
 		</div>
@@ -73,12 +73,15 @@ function WellnessTile({
 	wellness,
 	empty,
 	link,
+	span = false,
 	children,
 }: {
 	title: string;
 	wellness: Remote<WellnessResponse>;
 	empty: string;
 	link: { to: string; label: string };
+	/** Spans both columns below `xl`, so the odd fifth tile never sits alone beside an empty column. */
+	span?: boolean;
 	children: (days: readonly DailyWellnessDto[], response: WellnessResponse) => ReactNode | null;
 }) {
 	let body: ReactNode;
@@ -91,7 +94,7 @@ function WellnessTile({
 	}
 
 	return (
-		<Tile title={title}>
+		<Tile title={title} className={span ? "sm:col-span-2 xl:col-span-1" : undefined}>
 			{body}
 			<TileLink to={link.to}>{link.label}</TileLink>
 		</Tile>
@@ -188,15 +191,29 @@ function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" 
 	);
 }
 
-/** The Dashboard's four tiles under the throttle: what the form is (VO2 max), where the load sits, how it compares with the usual, and what the last week held. Props in, markup out. */
+function StepsStrip({ compliance }: { compliance: StepsCompliance }) {
+	const label = (day: StepsCompliance["days"][number]) =>
+		`${formatLocalDay(day.date)}: ${day.steps === null ? "no steps" : `${formatGrouped(day.steps, 0)} steps`}${day.stepGoal === null ? ", no goal" : ` of ${formatGrouped(day.stepGoal, 0)} goal`}`;
+	return (
+		<div className="flex gap-1">
+			{compliance.days.map((day) => (
+				<span key={day.date} role="img" aria-label={label(day)} className={`${day.met === null ? "bg-hairline" : day.met ? "bg-good" : "bg-bad"} h-6 min-w-0 flex-1 rounded-sm`} />
+			))}
+		</div>
+	);
+}
+
+/** The Dashboard's five tiles under the throttle: what the form is (VO2 max), where the load sits, how it compares with the usual, what the last week held, and the steps against each day's own Garmin goal. Props in, markup out. */
 export function TrainingSnapshotView({ range, today, search, wellness, runs, strength }: Props) {
 	const windows = snapshotWindows(range);
+	// Today's steps are still counting, so the tile judges the seven complete days before it when the range ends today.
+	const stepsWindow = range.to === today ? { from: addDays(range.to, -7), to: addDays(range.to, -1) } : windows.week;
 	return (
 		<section aria-labelledby="training-snapshot" className="flex flex-col gap-2">
 			<h2 id="training-snapshot" className="text-muted text-sm font-medium">
 				Training snapshot
 			</h2>
-			<div data-testid="snapshot-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+			<div data-testid="snapshot-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
 				<WellnessTile title="VO2 max" wellness={wellness} empty={`No VO2 max ${lastDays}`} link={{ to: href("/wellness", search, "vo2"), label: "VO2 max trend" }}>
 					{(days, response) => {
 						const vo2 = vo2Snapshot(days, response.vo2Trend);
@@ -259,6 +276,28 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 					}}
 				</WellnessTile>
 				<WeekTile range={range} today={today} search={search} runs={runs} strength={strength} />
+				<WellnessTile title="Daily steps" wellness={wellness} empty="No step goals in the last 7 days" link={{ to: href("/wellness", search, "activity"), label: "Steps trend" }} span>
+					{(days) => {
+						const compliance = stepsCompliance(days, stepsWindow);
+						if (compliance === null) {
+							return null;
+						}
+
+						return (
+							<>
+								<p className="text-muted text-xs whitespace-nowrap">{formatDayRange(stepsWindow.from, stepsWindow.to)}</p>
+								<Hero>
+									{compliance.met} / {compliance.judged}
+								</Hero>
+								<p className="text-muted text-xs">{plural(compliance.judged, "day", "days")} met</p>
+								<StepsStrip compliance={compliance} />
+								<p className="text-secondary text-xs whitespace-nowrap tabular-nums">
+									{formatGrouped(compliance.latest.steps, 0)} / {formatGrouped(compliance.latest.stepGoal, 0)} steps
+								</p>
+							</>
+						);
+					}}
+				</WellnessTile>
 			</div>
 		</section>
 	);

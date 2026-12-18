@@ -3,7 +3,7 @@ import { emptyDay } from "../wellness/testFixtures";
 import type { DailyWellnessDto, Vo2TrendDto } from "../api/types";
 import { group as runGroup, session as runSession } from "../runs/testFixtures";
 import { routine, session as strengthSession } from "../strength/testFixtures";
-import { acuteSnapshot, activitiesOn, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, strengthInWindow, vo2Snapshot } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot } from "./snapshot";
 
 const day = (date: string, overrides: Partial<DailyWellnessDto> = {}): DailyWellnessDto => ({ ...emptyDay(date), ...overrides });
 
@@ -26,7 +26,52 @@ describe("snapshotWindows", () => {
 		expect(SNAPSHOT_METRICS).toContain("vo2Max");
 		expect(SNAPSHOT_METRICS).toContain("acuteLoadOptimalMax");
 		expect(new Set(SNAPSHOT_METRICS).size).toBe(SNAPSHOT_METRICS.length);
-		expect(SNAPSHOT_METRICS).toHaveLength(17);
+		expect(SNAPSHOT_METRICS).toContain("steps");
+		expect(SNAPSHOT_METRICS).toContain("stepGoal");
+		expect(SNAPSHOT_METRICS).toHaveLength(19);
+	});
+});
+
+describe("stepsCompliance", () => {
+	const span = { from: "2026-11-06", to: "2026-11-12" };
+
+	it("judges each day against its own goal, never another day's", () => {
+		const compliance = stepsCompliance([day("2026-11-11", { steps: 9500, stepGoal: 9000 }), day("2026-11-10", { steps: 10500, stepGoal: 12000 })], span);
+
+		// Day 1 met its own goal (9500 >= 9000) and would still meet day 2's; day 2 missed its own (10500 < 12000) but
+		// would meet day 1's: judging either day against the other's goal flips exactly one of the two.
+		expect(compliance).not.toBeNull();
+		expect(compliance!.met).toBe(1);
+		expect(compliance!.judged).toBe(2);
+		expect(compliance!.days.map((judged) => [judged.date, judged.steps, judged.stepGoal, judged.met])).toEqual([
+			["2026-11-10", 10500, 12000, false],
+			["2026-11-11", 9500, 9000, true],
+		]);
+		expect(compliance!.latest).toMatchObject({ date: "2026-11-11", steps: 9500, stepGoal: 9000 });
+	});
+
+	it("skips the days without a verdict and the days outside the span", () => {
+		const compliance = stepsCompliance(
+			[
+				day("2026-11-05", { steps: 20000, stepGoal: 9000 }),
+				day("2026-11-07", { steps: 9500, stepGoal: null }),
+				day("2026-11-08", { steps: 9500, stepGoal: 0 }),
+				day("2026-11-09", { steps: null, stepGoal: 9000 }),
+				day("2026-11-10", { steps: 9000, stepGoal: 9000 }),
+				day("2026-11-13", { steps: 20000, stepGoal: 9000 }),
+			],
+			span,
+		);
+
+		expect(compliance!.days.map((judged) => judged.met)).toEqual([null, null, null, true]);
+		expect(compliance!.met).toBe(1);
+		expect(compliance!.judged).toBe(1);
+	});
+
+	it("is nothing when no day has a verdict", () => {
+		expect(stepsCompliance([day("2026-11-10", { steps: 9500, stepGoal: null }), day("2026-11-11", { steps: null, stepGoal: 9000 })], span)).toBeNull();
+		expect(stepsCompliance([day("2026-11-10")], span)).toBeNull();
+		expect(stepsCompliance([], span)).toBeNull();
 	});
 });
 
