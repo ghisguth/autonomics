@@ -8137,3 +8137,15 @@ tasks:
     is M4.56 flag.'
   fixes: M4.56
   batch: B014
+- id: M3.45
+  milestone: M3
+  title: 'check.py quick: a detached worktree resolves every in-progress task report for visual-baselines, so a falsifier
+    scratch tree trips a false RED'
+  tier: T1
+  kind: process
+  status: ready
+  depends_on: []
+  notes: 'B014 review, M4.70 falsifier round 1 observation: current-task resolution (tools/check.py:2290) falls back to
+    started_task_ids — every in-progress task — when the tree is not a lane, and baseline_findings (check.py:2201) then
+    demands every changed baseline in the union of those reports. For arg-process.'
+  fixes: none
