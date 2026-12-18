@@ -50,6 +50,8 @@ refused: no task M9.9 in the registry
 $ batch-start --ids M0.2,M0.4 -> 0
 committed SHA: batch(B001): opened
 batch B001 opened with M0.2, M0.4; next: /arg-orchestrate (or make next)
+lane forecast, lane pairs: 0 free of 1 (1 without a brief Scope)
+  M0.2 M0.4: no brief Scope yet for M0.2 and M0.4
 --err--
 $ batch-add M0.3 -> 0
 committed SHA: batch(B001): added M0.3
@@ -88,6 +90,10 @@ units done: 0 (a fix group counts once) · wall clock - h summed over units
 
 milestone exit: seeded
 milestone tasks still open: M0.2, M0.3, M0.4, M0.5, M0.6, M0.8
+
+check-batch: not run
+models (sessions started in the batch window): none recorded
+production: no site.local.env
 --err--
 $ check -> 0
 registry: ok (3 milestones, 1 batches, 11 tasks)

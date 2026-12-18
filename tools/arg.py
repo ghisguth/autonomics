@@ -44,7 +44,10 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
                               lane's HEAD, else main's), main's .venv and node_modules linked in; prints W=
   cap NAME VALUE              make set-cap: change a registry cap, committed as workflow: caps.<name> <old> -> <new>
   batch-start [--ids IDS]     make start-batch: open a batch from the ids or the last review's proposal
-  batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone)
+  batch-end --review FILE     make end-batch: close the batch with the review's verdict (and the milestone); the
+                              review must be committed by save-review
+  save-review B FILE          make save-review: the review checks end-batch applies, then commit only that file as
+                              batch(<B>): review (again after a rejection: a new commit)
   batch-add IDS [--next]      move existing ready/backlog tasks into the open batch, in dependency order (--next: before
                               the first task not yet started); the cap counts only tasks not yet settled
   batch-remove IDS            take tasks that have not started out of the open batch
@@ -73,6 +76,7 @@ import textwrap
 import yaml
 
 import check
+import review_facts
 from check import Clr, paint
 
 TASK_STATUSES = ("backlog", "ready", "in-progress", "done", "blocked", "failed", "cancelled")
@@ -98,9 +102,10 @@ COLOR_OFF = ("never", "no", "0")
 COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), --no-color; auto is a terminal with "
               "NO_COLOR unset. They work anywhere on the command line (make: ARGS=--color).")
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
+LANE_PAIRS = re.compile(r"^lane pairs: .*$", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
           "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "milestone-add",
-          "save-brief", "depends", "land", "cap", "relane", "fold")
+          "save-brief", "depends", "land", "cap", "relane", "fold", "save-review")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -887,8 +892,51 @@ def order_subtitle(repo, lanes):
         os.path.dirname(lane_dir(repo, "x"))
 
 
-def cmd_order(repo, _args):
-    """arg.py order."""
+def depends_on(reg, task_id, other):
+    """True when task_id waits on other, directly or through a chain of dependencies."""
+    rows, seen, todo = {t["id"]: t for t in reg["tasks"]}, set(), [task_id]
+    while todo:
+        for dep in rows.get(todo.pop(), {}).get("depends_on") or []:
+            if dep == other:
+                return True
+            if dep not in seen:
+                seen.add(dep)
+                todo.append(dep)
+    return False
+
+
+def lane_pairs(repo, reg, ids):
+    """(the `lane pairs:` line, a note per pair that cannot run side by side) over a set of tasks: a pair is free when
+    neither waits on the other and both briefs name a Scope that does not clash (DECISIONS 75; B014's proposal ran
+    two implementers together 14.7% of the time)."""
+    scopes = {i: unit_scope(repo, [i]) if exists(repo, brief_path(i)) else [] for i in ids}
+    free = unknown = 0
+    notes = []
+    pairs = [(a, b) for n, a in enumerate(ids) for b in ids[n + 1:]]
+    for a, b in pairs:
+        if depends_on(reg, a, b) or depends_on(reg, b, a):
+            notes.append("  %s %s: one waits on the other" % (a, b))
+        elif not scopes[a] or not scopes[b]:
+            unknown += 1
+            missing = " and ".join(i for i in (a, b) if not scopes[i])
+            notes.append("  %s %s: no brief Scope yet for %s" % (a, b, missing))
+        elif scope_clash(scopes[a], scopes[b])[0]:
+            notes.append("  %s %s: clash on %s" % (a, b, ", ".join(scope_clash(scopes[a], scopes[b])[0][:3])))
+        else:
+            free += 1
+    return "lane pairs: %d free of %d (%d without a brief Scope)" % (free, len(pairs), unknown), notes
+
+
+def cmd_order(repo, args):
+    """arg.py order [--tasks IDS]: the run order; with --tasks, the lane forecast of a proposed set."""
+    if args.tasks:
+        reg = load(repo)
+        ids = split_list(args.tasks)
+        for task_id in ids:
+            task_of(reg, task_id)
+        line, notes = lane_pairs(repo, reg, ids)
+        sys.stdout.write("\n".join([line] + notes) + "\n")
+        return 0
     reg = load(repo)
     lanes = max(1, cap(reg, "lanes"))
     steps, stuck = plan_order(reg, lanes, scope_clasher(repo) if lanes > 1 else None)
@@ -1012,10 +1060,41 @@ def batch_of(reg, batch_id):
     return batch
 
 
+def facts_text(repo, batch_id):
+    """The facts of a batch: registry counts, rounds, milestone, the check-batch gate, models and production
+    (DECISIONS 74)."""
+    batch = batch_of(load(repo), batch_id)
+    start = review_facts.when(batch.get("openedAt")) or datetime.datetime.min.replace(tzinfo=datetime.UTC)
+    end = review_facts.when(batch.get("closedAt")) or datetime.datetime.now(datetime.UTC)
+    base, head = str(batch.get("base") or check.root_commit(repo)), check.head_sha(repo)
+    log = os.path.join(repo, BATCHES, "%s-check-batch.log" % batch_id)
+    gate = check.read_arg(repo, "check-batch.pass") if batch.get("status") == "open" else None
+    lines = registry_facts(repo, batch_id) + [
+        "", review_facts.check_batch_line(gate, check.read_text(log) if os.path.isfile(log) else ""),
+        review_facts.models_line(repo, start, end, os.path.expanduser("~")),
+        review_facts.production_line(repo, base, head)]
+    return "\n".join(review_facts.wrapped(lines)) + "\n"
+
+
 def cmd_batch_facts(repo, args):
-    """arg.py batch-facts B: the facts a review writes down first."""
+    """arg.py batch-facts B [--write REVIEW]: the facts a review starts with; --write puts them into the review as its
+    section 1, hashed, which save-review and end-batch hold unedited (DECISIONS 74)."""
+    text = facts_text(repo, args.id)
+    if not args.write:
+        sys.stdout.write(text)
+        return 0
+    path = os.path.join(repo, args.write)
+    old = check.read_text(path) if os.path.isfile(path) else ""
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(review_facts.write_block(old, text))
+    sys.stdout.write("wrote section 1 of %s\n" % args.write)
+    return 0
+
+
+def registry_facts(repo, batch_id):
+    """The registry half of the facts, as lines."""
     reg = load(repo)
-    batch = batch_of(reg, args.id)
+    batch = batch_of(reg, batch_id)
     rows = {t["id"]: t for t in reg["tasks"]}
     tasks = [rows[i] for i in batch.get("tasks") or [] if i in rows]
     base = batch.get("base") or check.root_commit(repo)
@@ -1042,8 +1121,7 @@ def cmd_batch_facts(repo, args):
              and t.get("status") not in TERMINAL]
     lines += ["", "milestone exit: %s" % milestone.get("exit", "-"),
               "milestone tasks still open: %s" % (", ".join(sorted(still, key=id_key)) or "none")]
-    sys.stdout.write("\n".join(lines) + "\n")
-    return 0
+    return lines
 
 
 # ---------------------------------------------------------------- next
@@ -2395,6 +2473,8 @@ def cmd_batch_start(repo, args):
     commit_paths(repo, [check.REGISTRY, path], "batch(%s): opened" % batch["id"])
     check.write_arg(repo, "batch-base", check.head_sha(repo))
     sys.stdout.write("batch %s opened with %s; next: /arg-orchestrate (or make next)\n" % (batch["id"], ", ".join(ids)))
+    line, notes = lane_pairs(repo, reg, ids)
+    sys.stdout.write("\n".join(["lane forecast, %s" % line] + notes) + "\n")
     return 0
 
 
@@ -2538,23 +2618,76 @@ def open_fixes(reg, batch):
             and (t["id"] in tasks or not is_fix(rows[t["fixes"]]))]
 
 
+def review_path(repo, name):
+    """A review file as a repository path; refused when it does not exist."""
+    review = os.path.relpath(os.path.realpath(os.path.join(repo, name)), os.path.realpath(repo)).replace(os.sep, "/")
+    if not exists(repo, review):
+        raise RefusedError("%s does not exist" % review)
+    return review
+
+
+def review_problems(repo, reg, batch, review):
+    """What save-review and end-batch both refuse in a review file: the proposal, the facts block, the lane pairs
+    line, the workflow-file rules (DECISIONS 74-76)."""
+    text = check.read_text(os.path.join(repo, review))
+    _, proposal = parse_review(text)
+    rows = {t["id"]: t for t in reg["tasks"]}
+    problems = ["the proposal names %s, which is not in the registry" % i for i in proposal if i not in rows]
+    problems += ["the proposal names %s, a task of %s: the next batch never inherits this one's work" %
+                 (i, batch["id"]) for i in proposal if i in (batch.get("tasks") or [])]
+    problems += review_facts.block_problems(text)
+    want = lane_pairs(repo, reg, [i for i in proposal if i in rows])[0]
+    found = LANE_PAIRS.findall(text)
+    if found != [want]:
+        problems.append("the review's `lane pairs:` line is %s; make order TASKS=%s prints `%s`: copy it under "
+                        "proposal: (and reorder or swap rows when few pairs are free)" %
+                        ("missing" if not found else "`%s`" % found[-1], ",".join(proposal), want))
+    problems += finding_lines(lint_workflow_files(repo, [review]))
+    return problems
+
+
+def review_state(repo, review):
+    """'untracked', 'changed' or 'committed': the review file against git."""
+    if check.git(repo, "ls-files", "--error-unmatch", "--", review, check=False).returncode != 0:
+        return "untracked"
+    if check.git(repo, "diff", "--quiet", "HEAD", "--", review, check=False).returncode != 0:
+        return "changed"
+    return "committed"
+
+
+def cmd_save_review(repo, args):
+    """arg.py save-review B FILE (make save-review): the checks end-batch applies to the review, then a commit of that
+    file alone as batch(<B>): review; run again after a rejection, a new commit each time (DECISIONS 76)."""
+    reg = load(repo)
+    batch = batch_of(reg, args.id)
+    if batch.get("status") != "open":
+        raise RefusedError("%s is %s: a review is saved while its batch is open" % (args.id, batch.get("status")))
+    review = review_path(repo, args.file)
+    problems = review_problems(repo, reg, batch, review)
+    if problems:
+        raise RefusedError("cannot save the review of %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    if review_state(repo, review) == "committed":
+        raise RefusedError("%s has nothing to save: it is committed as it is" % review)
+    commit_paths(repo, [review], "batch(%s): review" % args.id)
+    return 0
+
+
 def cmd_batch_end(repo, args):
-    """arg.py batch-end --review FILE (make end-batch)."""
+    """arg.py batch-end --review FILE (make end-batch): the review must be saved (committed) by save-review."""
     reg = load(repo)
     batch = open_batch(reg)
     if batch is None:
         raise RefusedError("no batch is open")
-    review = os.path.relpath(os.path.realpath(os.path.join(repo, args.review)), os.path.realpath(repo))
-    review = review.replace(os.sep, "/")
-    if not exists(repo, review):
-        raise RefusedError("%s does not exist" % review)
+    review = review_path(repo, args.review)
     verdict, proposal = parse_review(check.read_text(os.path.join(repo, review)))
     rows = {t["id"]: t for t in reg["tasks"]}
     problems = ["%s is %s" % (i, rows[i].get("status")) for i in batch.get("tasks") or []
                 if i in rows and rows[i].get("status") not in SETTLED]
-    problems += ["the proposal names %s, which is not in the registry" % i for i in proposal if i not in rows]
-    problems += ["the proposal names %s, a task of %s: the next batch never inherits this one's work" %
-                 (i, batch["id"]) for i in proposal if i in (batch.get("tasks") or [])]
+    state = review_state(repo, review)
+    if state != "committed":
+        problems.append("%s is %s: the reviewer commits it with make save-review B=%s REVIEW=%s" %
+                        (review, state, batch["id"], review))
+    problems += review_problems(repo, reg, batch, review)
     problems += open_fixes(reg, batch)
     marker = check.marker_problem(repo, "check-batch.pass", "run make check-batch")
     problems += [marker] if marker else []
@@ -2563,10 +2696,9 @@ def cmd_batch_end(repo, args):
                                           check.read_text(os.path.join(repo, review)), rows)
     if problems:
         raise RefusedError("cannot close %s:\n  - %s" % (batch["id"], "\n  - ".join(problems)))
-    refuse_findings("the review breaks a rule", lint_workflow_files(repo, [review]))
     keep_red_logs(reds, os.path.join(repo, BATCHES), batch["id"] + "-")
     batch.update({"status": "closed", "closedAt": now(), "review": review, "verdict": verdict, "proposal": proposal})
-    paths = [check.REGISTRY, review]
+    paths = [check.REGISTRY]
     if verdict == "MILESTONE-DONE":
         milestone = milestone_of(reg, batch["milestone"])
         milestone.update({"status": "done", "closedAt": batch["closedAt"], "evidence": review})
@@ -2590,6 +2722,7 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("next", "order", "check"):
         sub.add_parser(name)
+    sub.choices["order"].add_argument("--tasks", help="comma-separated ids: the lane forecast of a proposed set")
     for name, short in (("status", False), ("status-short", True)):
         view = sub.add_parser(name)
         view.set_defaults(short=short)
@@ -2598,6 +2731,8 @@ def build_parser():
     todo.add_argument("--plain", action="store_true")
     for name in ("show", "promote", "start", "end", "land", "batch-facts"):
         sub.add_parser(name).add_argument("id")
+    sub.choices["batch-facts"].add_argument("--write", metavar="REVIEW",
+                                            help="write the facts into the review as its section 1 (hashed)")
     aside = sub.add_parser("aside", help="mark commits as not the in-progress unit's (--own: its work outside its "
                                          "Scope)")
     aside.add_argument("shas", nargs="+")
@@ -2685,6 +2820,9 @@ def build_parser():
     depends.add_argument("--add")
     depends.add_argument("--remove")
     sub.add_parser("batch-end").add_argument("--review", required=True)
+    save_review = sub.add_parser("save-review", help="check and commit a batch review (batch(<B>): review)")
+    save_review.add_argument("id")
+    save_review.add_argument("file")
     cap_parser = sub.add_parser("cap", help="change a registry cap (committed as workflow: caps.<name>)")
     cap_parser.add_argument("name", choices=CAPS)
     cap_parser.add_argument("value", type=int)
@@ -2701,7 +2839,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,
-            "relane": cmd_relane, "scratch": cmd_scratch, "aside": cmd_aside}
+            "relane": cmd_relane, "scratch": cmd_scratch, "aside": cmd_aside,
+            "save-review": cmd_save_review}
 
 
 def main(argv=None):

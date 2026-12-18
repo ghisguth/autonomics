@@ -178,8 +178,9 @@ status-short: ## Milestones, the open batch and the open milestone's tasks
 todo: ## The orchestrator's TODO panel from the open batch: one OMP todo init call (ARGS=--plain: Claude Code lines)
 	@$(PYTHON) tools/arg.py todo $(ARGS)
 
-order: ## Open tasks in dependency order, in steps
-	@$(PYTHON) tools/arg.py order $(ARGS)
+order: ## Open tasks in dependency order, in steps; TASKS=<ids>: the lane forecast of a proposed set
+##  [TASKS=M1.1,M1.2]
+	@$(PYTHON) tools/arg.py order $(if $(TASKS),--tasks '$(TASKS)') $(ARGS)
 
 show: ## One task row, and whether its brief and report exist
 ##  ID=M1.4
@@ -224,6 +225,10 @@ batch-add: ## Move existing tasks (any milestone) into the open batch, in depend
 batch-move: ## Change the run order of not-started tasks already in the open batch (one commit)
 ##  IDS=M1.3  NEXT=1  (run them before the tasks not yet started)  or  BEFORE=M1.2
 	@$(PYTHON) tools/arg.py batch-move '$(IDS)' $(if $(BEFORE),--before '$(BEFORE)',--next)
+
+save-review: ## Check a batch review as end-batch will, then commit only that file (again after a rejection)
+##  B=B001 REVIEW=docs/features/batches/B001.review.md
+	@$(PYTHON) tools/arg.py save-review '$(B)' '$(REVIEW)'
 
 end-batch: ## Close the open batch with the review's verdict (MILESTONE-DONE closes the milestone)
 ##  REVIEW=docs/features/batches/B001.review.md

@@ -51,7 +51,9 @@ class ArgCase(RepoCase):
 
     def setUp(self):
         super().setUp()
-        env = mock.patch.dict(os.environ, {"COLUMNS": "80"})  # tests never read the real terminal
+        home = tempfile.TemporaryDirectory()  # batch-facts reads session logs under ~: none in a test
+        self.addCleanup(home.cleanup)
+        env = mock.patch.dict(os.environ, {"COLUMNS": "80", "HOME": home.name})  # tests never read the real terminal
         env.start()
         self.addCleanup(env.stop)
         self.addCleanup(check.configure_colors, False)  # --color always turns the shared codes on
@@ -110,6 +112,21 @@ class ArgCase(RepoCase):
         self.ok("batch-start", "--ids", ids)
         for task_id in ids.split(","):
             self.save_brief(task_id, "# %s\nbrief\n" % task_id)
+
+    def saved_review(self, verdict, proposal, title="M0 Foundation", extra="", batch="B001", must=True):
+        """Write a review as arg-review does (facts block, proposal, lane pairs line), save it (must: and assert the
+        save succeeded); returns its path."""
+        path = "docs/features/batches/%s.review.md" % batch
+        ids = [i.strip() for i in proposal.split(",") if i.strip()]
+        line = arg.lane_pairs(self.repo, self.reg(), ids)[0]
+        self.write(path, "# %s review — %s — %s\nreviewed today\n\n## 6. Proposed next batch\nproposal: [%s]\n%s\n%s" %
+                   (batch, title, verdict, proposal, line, extra))
+        self.ok("batch-facts", batch, "--write", path)
+        if must:
+            self.ok("save-review", batch, path)
+        else:
+            self.run_arg("save-review", batch, path)
+        return path
 
     def save_brief(self, task_id, text):
         """Write a task's brief and commit it with save-brief (a Diagnosis citation and a Searched: line are added
@@ -1110,7 +1127,7 @@ class BatchTest(ArgCase):
     def test_batch_end_closes_the_milestone_and_the_proposal_feeds_the_next_batch(self):
         self.ok("batch-start", "--ids", "M0.4")
         self.ok("cancel", "M0.4", "--why", "duplicate")
-        path = self.review("MILESTONE-DONE", "M0.3, M0.5")
+        path = self.saved_review("MILESTONE-DONE", "M0.3, M0.5")
         self.assertIn("no check-batch.pass", self.refused("batch-end", "--review", path))
         check.write_arg(self.repo, "check-batch.pass", self.head())
         self.ok("batch-end", "--review", path)
@@ -1129,9 +1146,10 @@ class BatchTest(ArgCase):
         base = self.reg()["batches"][0]["base"]
         name = os.path.basename(check.keep_red_run(self.repo, "batch", base, red_report("deploy"), "rollout\n"))
         check.write_arg(self.repo, "check-batch.pass", self.head())
-        path = self.review("CONTINUE", "M0.3")
+        path = self.saved_review("CONTINUE", "M0.3")
         self.assertIn("or env: <cause>", self.refused("batch-end", "--review", path))
         self.write(path, self.read(path) + "\n## Gate reruns\n- %s: env: Docker Desktop restarted\n" % name)
+        self.ok("save-review", "B001", path)
         self.ok("batch-end", "--review", path)
         self.assertTrue(os.path.isfile(os.path.join(self.repo, "docs/features/batches", "B001-" + name)))
 
@@ -1183,7 +1201,8 @@ class FixesTest(ArgCase):
         """(exit code, stderr) of batch-end over a fresh check-batch.pass and a CONTINUE review."""
         check.write_arg(self.repo, "check-batch.pass", self.head())
         path = "docs/features/batches/B001.review.md"
-        self.write(path, "# B001 review — M0 Foundation — CONTINUE\nreviewed today\n\nproposal: [%s]\n" % proposal)
+        if not os.path.exists(os.path.join(self.repo, path)):
+            self.saved_review("CONTINUE", proposal, must=False)
         code, _, err = self.run_arg("batch-end", "--review", path)
         return code, err
 
@@ -1607,10 +1626,8 @@ class MilestoneAddTest(ArgCase):
         self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready")
         self.ok("batch-start", "--ids", "M1.1")
         self.ok("cancel", "M1.1", "--why", "duplicate")
-        path = "docs/features/batches/B001.review.md"
-        self.write(path, "# B001 review — M1 Analytics — MILESTONE-DONE\nreviewed today\n\n## 6. Proposed next batch\n"
-                         "proposal: []\n")
         check.write_arg(self.repo, "check-batch.pass", self.head())
+        path = self.saved_review("MILESTONE-DONE", "", title="M1 Analytics")
         self.assertIn("M1 done; M5 is open now", self.ok("batch-end", "--review", path))
         self.assertEqual([(m["id"], m["status"]) for m in self.reg()["milestones"]],
                          [("M0", "done"), ("M1", "done"), ("M5", "open"), ("M4", "planned")])
@@ -2620,3 +2637,78 @@ class AsideTest(ArgCase):
     def test_aside_refuses_what_is_not_a_commit_or_has_no_reason(self):
         self.assertIn("is not a commit", self.refused("aside", "nosuchsha", "--why", "x"))
         self.assertIn("--why is blank", self.refused("aside", "HEAD", "--why", "  "))
+
+
+class SaveReviewTest(ArgCase):
+    """The reviewer commits the review (DECISIONS 76) and its lane pairs line is the tool's (DECISIONS 75)."""
+
+    PATH = "docs/features/batches/B001.review.md"
+
+    def closable(self):
+        """B001 opened over M0.4, M0.4 cancelled, check-batch passed."""
+        self.ok("batch-start", "--ids", "M0.4")
+        self.ok("cancel", "M0.4", "--why", "duplicate")
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+
+    def written(self, proposal="M0.3", line=None):
+        """A review on disk, not saved."""
+        line = line or arg.lane_pairs(self.repo, self.reg(), arg.split_list(proposal))[0]
+        self.write(self.PATH, "# B001 review — M0 Foundation — CONTINUE\nreviewed today\n\n## 6. Proposed next "
+                              "batch\nproposal: [%s]\n%s\n" % (proposal, line))
+        self.ok("batch-facts", "B001", "--write", self.PATH)
+
+    def test_end_batch_refuses_an_untracked_review_and_closes_after_save_review_with_a_clean_tree(self):
+        self.closable()
+        self.written()
+        self.assertIn("is untracked: the reviewer commits it with make save-review",
+                      self.refused("batch-end", "--review", self.PATH))
+        self.ok("save-review", "B001", self.PATH)
+        self.assertEqual(self.subject(), "batch(B001): review")
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [self.PATH])
+        self.ok("batch-end", "--review", self.PATH)
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD").split(), [check.REGISTRY])
+        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+
+    def test_a_rejected_review_is_saved_again_as_a_new_commit(self):
+        self.closable()
+        self.written()
+        self.ok("save-review", "B001", self.PATH)
+        first = self.head()
+        self.assertIn("nothing to save", self.refused("save-review", "B001", self.PATH))
+        self.write(self.PATH, self.read(self.PATH) + "\n## 7. After the owner's rejection\n- reworded\n")
+        self.assertIn("is changed", self.refused("batch-end", "--review", self.PATH))
+        self.ok("save-review", "B001", self.PATH)
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD~1").strip(), first)
+        self.ok("batch-end", "--review", self.PATH)
+
+    def test_save_review_refuses_what_end_batch_refuses(self):
+        self.closable()
+        self.written(line="lane pairs: 9 free of 9 (0 without a brief Scope)")
+        err = self.refused("save-review", "B001", self.PATH)
+        self.assertIn("`lane pairs:` line is `lane pairs: 9 free of 9", err)
+        self.written()
+        self.write(self.PATH, self.read(self.PATH).replace("tasks: ", "tasks (from memory): "))
+        self.assertIn("edited after batch-facts", self.refused("save-review", "B001", self.PATH))
+
+
+class LanePairsTest(ArgCase):
+    """make order TASKS=… (DECISIONS 75): B014's rows shared SettingsValidator, so two implementers ran together
+    14.7% of the batch."""
+
+    def scoped(self, task_id, path):
+        """A brief whose Scope touches one path under src/."""
+        self.save_brief(task_id, "# %s\n\n## Scope\nTouch: `%s`.\n" % (task_id, path))
+
+    def test_rows_sharing_a_file_have_no_free_pair_and_disjoint_rows_have_one(self):
+        self.write("src/Settings/SettingsValidator.cs", "class V {}\n")
+        self.write("src/Runs/RunClassifier.cs", "class R {}\n")
+        self.commit("api: files the briefs name", "src/Settings/SettingsValidator.cs", "src/Runs/RunClassifier.cs")
+        self.scoped("M0.3", "src/Settings/SettingsValidator.cs")
+        self.scoped("M0.5", "src/Settings/SettingsValidator.cs")
+        self.scoped("M4.1", "src/Runs/RunClassifier.cs")
+        out = self.ok("order", "--tasks", "M0.3,M0.5")
+        self.assertIn("lane pairs: 0 free of 1 (0 without a brief Scope)", out)
+        self.assertIn("M0.3 M0.5: clash on src/Settings/SettingsValidator.cs", out)
+        self.assertIn("lane pairs: 1 free of 1 (0 without a brief Scope)", self.ok("order", "--tasks", "M0.3,M4.1"))
+        self.assertIn("lane pairs: 0 free of 1 (1 without a brief Scope)", self.ok("order", "--tasks", "M0.3,M0.4"))
+        self.assertIn("lane forecast, lane pairs: 0 free of 1", self.ok("batch-start", "--ids", "M0.3,M0.5"))

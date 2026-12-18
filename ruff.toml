@@ -19,4 +19,4 @@ ignore = [
 
 [lint.isort]
 # The tools import each other by module name (tools/ is on sys.path when they run, tools/tests/helpers.py adds it).
-known-first-party = ["arg", "check", "helpers"]
+known-first-party = ["arg", "check", "helpers", "review_facts"]
