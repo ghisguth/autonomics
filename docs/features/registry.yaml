@@ -8210,7 +8210,7 @@ tasks:
     scratch tree trips a false RED'
   tier: T2
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B014 review, M4.70 falsifier round 1 observation: current-task resolution (tools/check.py:2290) falls back to
     started_task_ids — every in-progress task — when the tree is not a lane, and baseline_findings (check.py:2201) then
@@ -8227,6 +8227,10 @@ tasks:
   batch: B015
   startedAt: 2026-12-18T12:23-08:00
   brief: docs/features/briefs/M3.45.md
+  doneAt: 2026-12-18T12:38-08:00
+  report: docs/features/reports/M3.45.md
+  commits: [99d3b506, 3cb49840]
+  falsifierGoSha: 3cb49840
 - id: M4.72
   milestone: M4
   title: 'Seeder: archive and restore activity_workout_overrides (user input with no raw source) beside app_settings and
