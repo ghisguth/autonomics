@@ -7840,7 +7840,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-18T03:12-08:00
   brief: docs/features/briefs/M4.64.md
-  rejections: {tests: 1}
+  rejections: {tests: 2}
 - id: M4.65
   milestone: M4
   title: 'Weekly template adherence: a planned week (long run, strength sessions, one intensity run, Z2 base runs, rest
