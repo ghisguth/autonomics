@@ -144,20 +144,20 @@ public sealed class RunComparisonsTests
 		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, avg HR over 130", null]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, avg HR 131 bpm (limit 130)", null]);
 	}
 
 	[Fact]
 	public void CalculateShouldFlagAPlannedZ2RunOverTheZ4Limit()
 	{
 		// Arrange
-		var runs = new[] { Run(1, "longZ2", z4S: 301), Run(2, "longZ2", z4S: 300) };
+		var runs = new[] { Run(1, "longZ2", z4S: 750), Run(2, "longZ2", z4S: 300) };
 
 		// Act
 		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 5 min", null]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 12.5 min (limit 5)", null]);
 	}
 
 	[Fact]
@@ -167,7 +167,7 @@ public sealed class RunComparisonsTests
 		var session = Calculate(Run(1, "longZ2", avgHrBpm: 140, z4S: 330)).Groups.ShouldHaveSingleItem().Sessions.ShouldHaveSingleItem();
 
 		// Assert
-		session.Z2ComplianceFlag.ShouldBe("planned Z2, avg HR over 130, Z4 over 5 min");
+		session.Z2ComplianceFlag.ShouldBe("planned Z2, avg HR 140 bpm (limit 130), Z4 5.5 min (limit 5)");
 	}
 
 	[Fact]
@@ -175,17 +175,17 @@ public sealed class RunComparisonsTests
 	{
 		// Arrange
 		var settings = new RunClassificationSettings { Z2MaxZ4Min = 5.5 };
-		var runs = new[] { Run(1, "longZ2", z4S: 331), Run(2, "longZ2", z4S: 330) };
+		var runs = new[] { Run(1, "longZ2", z4S: 340), Run(2, "longZ2", z4S: 330) };
 
 		// Act
 		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 5.5 min", null]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 5.7 min (limit 5.5)", null]);
 	}
 
 	[Fact]
-	public void CalculateShouldReadAZeroZ4LimitAsNoZ4()
+	public void CalculateShouldNameTheMeasuredZ4AndALimitOfZero()
 	{
 		// Arrange
 		var settings = new RunClassificationSettings { Z2MaxZ4Min = 0 };
@@ -195,7 +195,7 @@ public sealed class RunComparisonsTests
 		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, no Z4", null]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 1 min (limit 0)", null]);
 	}
 
 	[Fact]
@@ -209,7 +209,7 @@ public sealed class RunComparisonsTests
 		var sessions = Calculate(settings, runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 over 10 min", "planned Z2, avg HR over 150"]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 11 min (limit 10)", "planned Z2, avg HR 151 bpm (limit 150)"]);
 	}
 
 	[Fact]
@@ -222,7 +222,7 @@ public sealed class RunComparisonsTests
 		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
 
 		// Assert
-		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe([null, "planned Z2, Z4 over 5 min", "planned Z2, avg HR over 130"]);
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe([null, "planned Z2, Z4 60 min (limit 5)", "planned Z2, avg HR 200 bpm (limit 130)"]);
 	}
 
 	[Fact]
@@ -250,7 +250,7 @@ public sealed class RunComparisonsTests
 		// Assert
 		group.WorkoutType.ShouldBe(WorkoutType.LongZ2);
 		group.Sessions.Count.ShouldBe(9);
-		group.Sessions.ShouldContain(s => s.Z2ComplianceFlag == "planned Z2, avg HR over 130");
+		group.Sessions.ShouldContain(s => s.Z2ComplianceFlag == "planned Z2, avg HR 180 bpm (limit 130)");
 		group.Deltas!.AvgPaceSPerKm.ShouldBe(withoutHot.Deltas!.AvgPaceSPerKm);
 		group.Deltas.WindowSize.ShouldBe(3);
 		group.Verdict.ShouldBe(RunComparisonVerdict.Improving);
@@ -680,12 +680,14 @@ public sealed class RunComparisonsTests
 
 	[Theory]
 	[InlineData("intervals", "optical", true)]
-	[InlineData("threshold", "unknown", true)]
+	[InlineData("threshold", "optical", true)]
 	[InlineData("vo2max", "optical", true)]
 	[InlineData("intervals", "strap", false)]
+	[InlineData("intervals", "unknown", false)]
+	[InlineData("threshold", "unknown", false)]
 	[InlineData("longZ2", "optical", false)]
 	[InlineData("sprint", "optical", false)]
-	public void CalculateShouldFlagOnlyNonStrapHardRuns(string workoutType, string hrSource, bool flagged)
+	public void CalculateShouldFlagOnlyOpticalHardRuns(string workoutType, string hrSource, bool flagged)
 	{
 		// Arrange
 		var run = Run(1, workoutType, hrSource: hrSource);

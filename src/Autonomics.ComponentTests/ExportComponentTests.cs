@@ -76,7 +76,7 @@ public sealed class ExportComponentTests(PostgresFixture postgres)
 		var defaultText = await GetTextAsync(client, range);
 
 		// Assert: every run is flagged and nothing compares.
-		defaultText.ShouldContain("planned Z2, avg HR over 130");
+		defaultText.ShouldContain("planned Z2, avg HR 150 bpm (limit 130)");
 		defaultText.ShouldNotContain("Δ median (window");
 
 		// Act: raise the stored heart-rate ceiling above the runs' average.

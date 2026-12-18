@@ -98,7 +98,7 @@ public static class RunComparisons
 		TypeKey = r.TypeKey,
 		WorkoutRule = r.WorkoutRule,
 		HrSource = r.HrSource,
-		HrSourceFlagged = IsHardWorkout(r.WorkoutType) && r.HrSource != "strap",
+		HrSourceFlagged = IsHardWorkout(r.WorkoutType) && r.HrSource == "optical",
 		CadenceLockExcludedMin = Rounded(r.CadenceLockExcludedS is { } seconds ? seconds / 60m : null, 1),
 		Z2ComplianceFlag = type == WorkoutType.LongZ2 ? Z2Flag(r, classification) : null,
 		DistanceKm = Rounded(r.DistanceM / 1000m, 2),
@@ -122,15 +122,13 @@ public static class RunComparisons
 		var parts = new List<string>(2);
 		if (r.AvgHrBpm is { } hr && hr > settings.Z2MaxAvgHrBpm)
 		{
-			parts.Add(string.Create(CultureInfo.InvariantCulture, $"avg HR over {settings.Z2MaxAvgHrBpm}"));
+			parts.Add(string.Create(CultureInfo.InvariantCulture, $"avg HR {hr} bpm (limit {settings.Z2MaxAvgHrBpm})"));
 		}
 
 		if (r.Z4S is { } z4 && z4 / 60m > (decimal)settings.Z2MaxZ4Min)
 		{
-			// A limit of 0 means no Z4 at all on a planned easy run, which reads differently from "Z4 over 0 min".
-			parts.Add(settings.Z2MaxZ4Min == 0
-				? "no Z4"
-				: string.Create(CultureInfo.InvariantCulture, $"Z4 over {settings.Z2MaxZ4Min.ToString("0.##", CultureInfo.InvariantCulture)} min"));
+			var measured = Rounded(z4 / 60m, 1)!.Value.ToString("0.#", CultureInfo.InvariantCulture);
+			parts.Add(string.Create(CultureInfo.InvariantCulture, $"Z4 {measured} min (limit {settings.Z2MaxZ4Min.ToString("0.##", CultureInfo.InvariantCulture)})"));
 		}
 
 		return parts.Count == 0 ? null : "planned Z2, " + string.Join(", ", parts);

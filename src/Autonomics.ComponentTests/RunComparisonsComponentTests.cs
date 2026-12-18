@@ -112,7 +112,7 @@ public sealed class RunComparisonsComponentTests(PostgresFixture postgres)
 		var sessions = group["sessions"]!.AsArray();
 		sessions.Count.ShouldBe(8);
 		sessions.Select(s => s!["z2ComplianceFlag"]?.GetValue<string>())
-			.ShouldBe(Enumerable.Range(0, 8).Select(i => i == 1 ? "planned Z2, avg HR over 140" : null));
+			.ShouldBe(Enumerable.Range(0, 8).Select(i => i == 1 ? "planned Z2, avg HR 150 bpm (limit 140)" : null));
 
 		// The seven compliant sessions compare (of 7, not of 8): the hot run never enters the deltas or the verdict.
 		var deltas = group["deltas"]!;

@@ -62,7 +62,7 @@ public sealed class RunComparisonSessionDto
 	/// <summary>Gets the minutes held out of the zones and the decoupling as cadence lock (1 decimal); null when nothing was excluded.</summary>
 	public decimal? CadenceLockExcludedMin { get; init; }
 
-	/// <summary>Gets the planned-Z2 compliance flag ("planned Z2, avg HR over 130", "planned Z2, Z4 over 5 min", or both) for a long Z2 run over the coach's ceiling; null for a compliant run or any other type.</summary>
+	/// <summary>Gets the planned-Z2 compliance flag ("planned Z2, avg HR 138 bpm (limit 130)", "planned Z2, Z4 12.5 min (limit 5)", or both) for a long Z2 run over the coach's ceiling; null for a compliant run or any other type.</summary>
 	public string? Z2ComplianceFlag { get; init; }
 
 	/// <summary>Gets the training load (1 decimal).</summary>

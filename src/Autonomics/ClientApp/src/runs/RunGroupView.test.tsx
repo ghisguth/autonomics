@@ -347,6 +347,15 @@ describe("RunGroupView session table", () => {
 		expect(within(unknown).getByText("HR source unknown")).toHaveClass("text-caution");
 	});
 
+	// passes-at-base: an unflagged unknown source already renders "HR source unknown"; M4.69 keeps the backend from flagging it.
+	it("keeps an unflagged unknown heart-rate source as HR source unknown, never as a missing strap", () => {
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, hrSource: "unknown" })], deltas: null })} />);
+
+		const [only] = rows();
+		expect(within(only).getByText("HR source unknown")).toBeInTheDocument();
+		expect(within(only).queryByText("No strap on a hard run")).not.toBeInTheDocument();
+	});
+
 	it("warns prominently when a hard session has no strap heart rate", () => {
 		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, hrSource: "optical", hrSourceFlagged: true }), session({ activityId: 2, hrSource: "optical" })], deltas: null })} />);
 
@@ -364,17 +373,17 @@ describe("RunGroupView session table", () => {
 	});
 
 	it("shows a planned-Z2 compliance flag prominently under the session date", () => {
-		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, avg HR over 130" }), session({ activityId: 2 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, avg HR 138 bpm (limit 130)" }), session({ activityId: 2 })], deltas: null })} />);
 
 		const [plain, flagged] = rows();
 		expect(within(plain).queryByText(/planned Z2/)).not.toBeInTheDocument();
-		const flag = within(flagged).getByText("planned Z2, avg HR over 130");
+		const flag = within(flagged).getByText("planned Z2, avg HR 138 bpm (limit 130)");
 		expect(flag).toHaveClass("text-caution", "font-semibold");
 		expect(flag.closest("td")).toBe(cellsOf(flagged)[0]);
 	});
 
 	it("notes the excluded runs when a group has flagged ones", () => {
-		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, Z4 over 5 min" }), session({ activityId: 2 })], deltas: null })} />);
+		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z2ComplianceFlag: "planned Z2, Z4 12.5 min (limit 5)" }), session({ activityId: 2 })], deltas: null })} />);
 
 		expect(screen.getByText((content, element) => element?.tagName === "P" && content === "1 planned-Z2 run over the Z2 ceilings is flagged below and left out of the deltas and verdict.")).toBeInTheDocument();
 	});
@@ -386,7 +395,7 @@ describe("RunGroupView session table", () => {
 				group={group({
 					workoutType: "longZ2",
 					basis: "steadyState",
-					sessions: sessions(8).map((s, i) => (i < 3 ? session({ ...s, z2ComplianceFlag: "planned Z2, avg HR over 130" }) : s)),
+					sessions: sessions(8).map((s, i) => (i < 3 ? session({ ...s, z2ComplianceFlag: "planned Z2, avg HR 138 bpm (limit 130)" }) : s)),
 					deltas: null,
 					verdict: "insufficientData",
 					verdictSummary: null,
