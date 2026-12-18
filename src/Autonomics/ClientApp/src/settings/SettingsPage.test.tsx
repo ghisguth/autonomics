@@ -41,6 +41,7 @@ const profile: HrZoneProfileDto = { id: 1, validFrom: "2026-01-01", method: "per
 const second: RunClassificationRule = { ...rule, name: "Hill run", workoutType: "trail", typeKeys: [] };
 const river: RunRouteRule = { name: "River bend", namePattern: "(?i)\\briver\\b", minElevationGainM: 0, maxElevationGainM: 50 };
 const withRiver: SettingsDto = { ...loaded, runClassification: { ...loaded.runClassification, routes: [river] } };
+const withStrength: SettingsDto = { ...loaded, strength: { exercises: [{ exercise: "Leg Press", minReps: 8, maxReps: 12, incrementKg: 2.5 }] } };
 const twoRules: SettingsDto = { ...loaded, runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [rule, second], routes: [] } };
 
 function read(input: RequestInfo | URL, body: SettingsDto = loaded): Response {
@@ -1220,6 +1221,48 @@ describe("SettingsPage", () => {
 
 			await screen.findByText("Settings saved");
 			expect((putBody() as SettingsDto).runClassification.rules.map((r) => r.name)).toEqual(["Hill run", "Easy run"]);
+		});
+	});
+
+	describe("strength progression", () => {
+		it("saves the edited rep ranges with the rest of the settings and invalidates the strength queries", async () => {
+			const { client, user } = await open();
+			client.setQueryData(["strength", "2026-11-10", "2026-12-09"], {});
+			client.setQueryData(queryKeys.settings(), withStrength);
+			expect(await screen.findByLabelText("Exercise (1)")).toHaveValue("Leg Press");
+			await user.clear(screen.getByLabelText("Max reps (1)"));
+			await user.type(screen.getByLabelText("Max reps (1)"), "15");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+			expect((putBody() as SettingsDto).strength).toEqual({ exercises: [{ exercise: "Leg Press", minReps: 8, maxReps: 15, incrementKg: 2.5 }] });
+			expect(client.getQueryState(["strength", "2026-11-10", "2026-12-09"])?.isInvalidated).toBe(true);
+		});
+
+		it("keeps the stored rep ranges when a save does not touch them", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withStrength);
+			await screen.findByLabelText("Exercise (1)");
+			await user.clear(screen.getByLabelText("Baseline window (days)"));
+			await user.type(screen.getByLabelText("Baseline window (days)"), "90");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+			expect((putBody() as SettingsDto).strength).toEqual({ exercises: [{ exercise: "Leg Press", minReps: 8, maxReps: 12, incrementKg: 2.5 }] });
+		});
+
+		it("shows a strength 400 on the exercise input it names", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withStrength);
+			await screen.findByLabelText("Exercise (1)");
+			vi.mocked(fetch).mockImplementation(async (input, init) =>
+				init?.method === "PUT" ? new Response(JSON.stringify({ title: "Invalid", errors: { "strength.exercises[0].maxReps": ["Must be between 1 and 100."] } }), { status: 400 }) : read(input),
+			);
+			await user.clear(screen.getByLabelText("Max reps (1)"));
+			await user.type(screen.getByLabelText("Max reps (1)"), "101");
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("Max reps (1)")).toHaveAccessibleDescription(/Must be between 1 and 100\./);
 		});
 	});
 });

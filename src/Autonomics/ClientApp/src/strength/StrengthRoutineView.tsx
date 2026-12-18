@@ -1,6 +1,6 @@
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { useId } from "react";
-import type { StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
+import type { StrengthAdviceDto, StrengthAdviceVerdict, StrengthCellDto, StrengthExerciseDto, StrengthRoutineDto, StrengthSessionDto } from "../api/types";
 import { dateButton } from "../components/linkStyles";
 import { Value } from "../components/Value";
 import { ZEBRA_ABOVE_ROWS } from "../components/zebra";
@@ -142,6 +142,47 @@ function deltaTone(value: number): string {
 	return shown > 0 ? "text-good" : shown < 0 ? "text-bad" : "text-muted";
 }
 
+const adviceLabels: Record<StrengthAdviceVerdict, string> = { addLoad: "Add load", hold: "Hold", tooLight: "Too light" };
+const adviceTones: Record<StrengthAdviceVerdict, string> = { addLoad: "text-good", hold: "text-muted", tooLight: "text-caution" };
+
+/** What the advisor read and suggests: the working sets of the session it read, the warm-ups it left out, the weight it suggests and, on a verdict that changes the load, whose the RIR check is. */
+function adviceNote(advice: StrengthAdviceDto): string {
+	const sets = advice.workingSets.map((set) => (set.weightKg === null ? `${set.reps} reps BW` : `${set.reps} × ${formatKg(set.weightKg)}`)).join(", ");
+	const parts = [`Read ${plural(advice.workingSets.length, "working set", "working sets")}: ${sets} on ${formatMonthDay(advice.sessionDate)}`];
+	if (advice.warmupSetsIgnored > 0) {
+		parts.push(`${plural(advice.warmupSetsIgnored, "warm-up set", "warm-up sets")} ignored`);
+	}
+
+	if (advice.suggestedWeightKg !== null) {
+		parts.push(`Suggested ${formatKg(advice.suggestedWeightKg)}`);
+	} else if (advice.verdict !== "hold" && advice.workingSets.every((set) => set.weightKg === null)) {
+		parts.push("add reps or a harder variation");
+	}
+
+	if (advice.verdict !== "hold") {
+		parts.push("the ≤1 RIR check is yours");
+	}
+
+	return parts.join(" · ");
+}
+
+function AdviceCell({ advice }: { advice: StrengthAdviceDto | null }) {
+	if (advice === null) {
+		return (
+			<td className="text-faint px-3 py-2 text-left whitespace-nowrap">
+				<span>—</span>
+			</td>
+		);
+	}
+
+	return (
+		<td className="px-3 py-2 text-left">
+			<span className={`font-medium ${adviceTones[advice.verdict]}`}>{adviceLabels[advice.verdict]}</span>
+			<p className="text-muted text-xs">{adviceNote(advice)}</p>
+		</td>
+	);
+}
+
 function DeltaCell({ exercise }: { exercise: StrengthExerciseDto }) {
 	const { deltaKg, firstThirdKg, lastThirdKg } = exercise;
 	return (
@@ -180,6 +221,9 @@ function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineD
 							<th scope="col" className={`${th} text-right`}>
 								Δ kg
 							</th>
+							<th scope="col" className={`${th} text-left`}>
+								Advice
+							</th>
 							{newestFirst.map((session) => (
 								<th key={session.activityId} scope="col" className={`${th} text-right tabular-nums`}>
 									<button type="button" aria-describedby={hintId} onClick={() => onOpenActivity(session.activityId)} className={dateButton}>
@@ -196,6 +240,7 @@ function ExerciseMatrix({ routine, onOpenActivity }: { routine: StrengthRoutineD
 									{exercise.exercise}
 								</th>
 								<DeltaCell exercise={exercise} />
+								<AdviceCell advice={exercise.advice} />
 								{newestFirst.map((session) => (
 									<MatrixCell key={session.activityId} cell={exercise.cells.find((cell) => cell.activityId === session.activityId)} />
 								))}

@@ -4,6 +4,7 @@ import type { RunClassificationSettings, SettingsDto, TargetSettings, ThrottleSe
 import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, weeklyTemplateFields, z2ComplianceFields, z2Path, type OptionalThrottleKey } from "./fields";
 import { matchRoutePath } from "./routes";
 import { matchRulePath } from "./rules";
+import { matchStrengthPath } from "./strength";
 
 /** Field id to the text in its input. */
 export type FormValues = Record<string, string>;
@@ -142,14 +143,14 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 	return Object.keys(errors).length > 0 ? { errors } : { settings: { ...loaded, throttle, targets, runClassification } };
 }
 
-/** Splits a 400's `errors` into messages for known fields and rule and route fields (a leading `$.` stripped) and lines for everything else. */
-export function splitProblem(error: ApiError, ruleCount = 0, routeCount = 0): { fields: FieldErrors; others: string[] } {
+/** Splits a 400's `errors` into messages for known fields and rule, route and exercise fields (a leading `$.` stripped) and lines for everything else. */
+export function splitProblem(error: ApiError, ruleCount = 0, routeCount = 0, strengthCount = 0): { fields: FieldErrors; others: string[] } {
 	const known = new Map(fieldIds.map((id) => [id.toLowerCase(), id]));
 	const fields: FieldErrors = {};
 	const others: string[] = [];
 	for (const [key, messages] of Object.entries(error.errors ?? {})) {
 		const bare = key.replace(/^\$\./, "");
-		const id = known.get(bare.toLowerCase()) ?? matchRulePath(bare, ruleCount) ?? matchRoutePath(bare, routeCount) ?? undefined;
+		const id = known.get(bare.toLowerCase()) ?? matchRulePath(bare, ruleCount) ?? matchRoutePath(bare, routeCount) ?? matchStrengthPath(bare, strengthCount) ?? undefined;
 		if (id === undefined) {
 			others.push(`${key}: ${messages.join(" ")}`);
 		} else {

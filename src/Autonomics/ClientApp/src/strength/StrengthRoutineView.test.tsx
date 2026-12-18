@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { StrengthAdviceDto } from "../api/types";
 import { StrengthRoutineView } from "./StrengthRoutineView";
 import { cell, exercise, routine, session } from "./testFixtures";
 
@@ -86,7 +87,7 @@ describe("StrengthRoutineView", () => {
 		const headers = within(matrix())
 			.getAllByRole("columnheader")
 			.map((h) => h.textContent);
-		expect(headers).toEqual(["Exercise", "Δ kg", "10-12 #2", "10-12 #1", "10-05"]);
+		expect(headers).toEqual(["Exercise", "Δ kg", "Advice", "10-12 #2", "10-12 #1", "10-05"]);
 	});
 
 	it("shows the newest session first and the weights beside their own date", () => {
@@ -97,8 +98,8 @@ describe("StrengthRoutineView", () => {
 		expect(within(sessions[3]).getAllByRole("cell")[0]).toHaveTextContent("Oct 5");
 		const headers = within(matrix()).getAllByRole("columnheader");
 		expect(headers[1]).toHaveTextContent("Δ kg");
-		expect(headers[2]).toHaveTextContent("10-12 #2");
-		expect(within(row("Overhead Press")).getAllByRole("cell")[1]).toHaveTextContent("27.0 ×10");
+		expect(headers[3]).toHaveTextContent("10-12 #2");
+		expect(within(row("Overhead Press")).getAllByRole("cell")[2]).toHaveTextContent("27.0 ×10");
 	});
 
 	it("keeps the ascending numbering of two sessions on one day, the later one on the left", () => {
@@ -112,12 +113,12 @@ describe("StrengthRoutineView", () => {
 			within(matrix())
 				.getAllByRole("columnheader")
 				.map((h) => h.textContent),
-		).toEqual(["Exercise", "Δ kg", "10-12 #2", "10-12 #1"]);
+		).toEqual(["Exercise", "Δ kg", "Advice", "10-12 #2", "10-12 #1"]);
 		expect(
 			within(row("Goblet Squat"))
 				.getAllByRole("cell")
 				.map((c) => c.textContent),
-		).toEqual(["+4.7 kg", "20.0 ×10", "10.0 ×10"]);
+		).toEqual(["+4.7 kg", "—", "20.0 ×10", "10.0 ×10"]);
 	});
 
 	it("does not mutate the routine it renders", () => {
@@ -133,12 +134,12 @@ describe("StrengthRoutineView", () => {
 		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine()} />);
 
 		const squat = within(row("Goblet Squat")).getAllByRole("cell");
-		expect(squat.map((c) => c.textContent)).toEqual(["+4.7 kg", "44.7 ×10", "42.5 ×10", "40.0 ×10"]);
-		expect(squat[3]).toHaveAttribute("title", "3 sets · 30 reps · Volume 480.0 kg");
+		expect(squat.map((c) => c.textContent)).toEqual(["+4.7 kg", "—", "44.7 ×10", "42.5 ×10", "40.0 ×10"]);
+		expect(squat[4]).toHaveAttribute("title", "3 sets · 30 reps · Volume 480.0 kg");
 		const pullUp = within(row("Pull Up")).getAllByRole("cell");
-		expect(pullUp[3]).toHaveTextContent("BW ×10");
-		expect(within(pullUp[3]).getByText("BW ×10")).toHaveAttribute("title", "Bodyweight");
-		expect(within(pullUp[1]).getByText("—")).toHaveAttribute("title", "Not performed");
+		expect(pullUp[4]).toHaveTextContent("BW ×10");
+		expect(within(pullUp[4]).getByText("BW ×10")).toHaveAttribute("title", "Bodyweight");
+		expect(within(pullUp[2]).getByText("—")).toHaveAttribute("title", "Not performed");
 	});
 
 	it("averages the reps over the sets, and shows the weight alone without both counts", () => {
@@ -152,14 +153,14 @@ describe("StrengthRoutineView", () => {
 		);
 
 		const rowCells = within(row("Row")).getAllByRole("cell");
-		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "BW ×8", "42.5", "42.5 ×11"]);
-		expect(rowCells[3]).toHaveAttribute("title", "3 sets · 32 reps · Volume 480.0 kg");
-		expect(rowCells[2]).not.toHaveAttribute("title");
+		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "—", "BW ×8", "42.5", "42.5 ×11"]);
+		expect(rowCells[4]).toHaveAttribute("title", "3 sets · 32 reps · Volume 480.0 kg");
+		expect(rowCells[3]).not.toHaveAttribute("title");
 		expect(
 			within(row("Zero"))
 				.getAllByRole("cell")
 				.map((c) => c.textContent),
-		).toEqual(["+4.7 kg", "40.0", "40.0", "40.0"]);
+		).toEqual(["+4.7 kg", "—", "40.0", "40.0", "40.0"]);
 		expect(screen.getByText("kg × reps per set (average over the sets)")).toBeInTheDocument();
 	});
 
@@ -169,10 +170,10 @@ describe("StrengthRoutineView", () => {
 		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={press} />);
 
 		const rowCells = within(row("Cable Core Press")).getAllByRole("cell");
-		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "26.0", "BW", "40.0 ×10"]);
-		expect(rowCells[1]).toHaveAttribute("title", "1 set · 0 reps");
-		expect(rowCells[2]).toHaveAttribute("title", "2 sets · 0 reps");
-		expect(within(rowCells[2]).getByText("BW")).toHaveAttribute("title", "Bodyweight");
+		expect(rowCells.map((c) => c.textContent)).toEqual(["+4.7 kg", "—", "26.0", "BW", "40.0 ×10"]);
+		expect(rowCells[2]).toHaveAttribute("title", "1 set · 0 reps");
+		expect(rowCells[3]).toHaveAttribute("title", "2 sets · 0 reps");
+		expect(within(rowCells[3]).getByText("BW")).toHaveAttribute("title", "Bodyweight");
 	});
 
 	it("leads with the matrix and keeps the sessions in a closed disclosure", () => {
@@ -279,4 +280,62 @@ describe("StrengthRoutineView activity entry", () => {
 		expect(header).toHaveAccessibleName("10-05");
 		expect(header).toHaveAccessibleDescription("open details");
 	});
+
+	it("shows the add-load verdict with the working sets it read, the suggestion and the RIR reminder", () => {
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine({ exercises: [exercise("Goblet Squat", [cell(5001)], { advice: advice() })] })} />);
+
+		const adviceCell = within(row("Goblet Squat")).getByRole("cell", { name: /Add load/ });
+		expect(adviceCell).toHaveTextContent("Read 2 working sets: 12 × 100.0 kg, 12 × 100.0 kg on 10-12 · 1 warm-up set ignored · Suggested 102.5 kg · the ≤1 RIR check is yours");
+	});
+
+	it("shows hold without the suggestion or the RIR reminder", () => {
+		const hold = advice({
+			verdict: "hold",
+			suggestedWeightKg: null,
+			warmupSetsIgnored: 0,
+			workingSets: [
+				{ reps: 10, weightKg: 100 },
+				{ reps: 12, weightKg: 100 },
+			],
+		});
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine({ exercises: [exercise("Goblet Squat", [cell(5001)], { advice: hold })] })} />);
+
+		const adviceCell = within(row("Goblet Squat")).getByRole("cell", { name: /Hold/ });
+		expect(adviceCell).toHaveTextContent("Read 2 working sets: 10 × 100.0 kg, 12 × 100.0 kg on 10-12");
+		expect(adviceCell).not.toHaveTextContent("Suggested");
+		expect(adviceCell).not.toHaveTextContent("RIR");
+	});
+
+	it("offers the bodyweight copy instead of a suggestion on a too-light verdict", () => {
+		const tooLight = advice({ verdict: "tooLight", incrementKg: null, suggestedWeightKg: null, warmupSetsIgnored: 0, workingSets: [{ reps: 14, weightKg: null }] });
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine({ exercises: [exercise("Pull Up", [cell(5001)], { advice: tooLight })] })} />);
+
+		const adviceCell = within(row("Pull Up")).getByRole("cell", { name: /Too light/ });
+		expect(adviceCell).toHaveTextContent("Read 1 working set: 14 reps BW on 10-12 · add reps or a harder variation · the ≤1 RIR check is yours");
+	});
+
+	it("dashes the advice of an exercise no rep range is configured for", () => {
+		render(<StrengthRoutineView onOpenActivity={vi.fn()} index={0} routine={routine()} />);
+
+		expect(within(matrix()).getByRole("columnheader", { name: "Advice" })).toBeInTheDocument();
+		expect(within(row("Goblet Squat")).getByRole("cell", { name: "—" })).toBeInTheDocument();
+	});
 });
+
+function advice(overrides: Partial<StrengthAdviceDto> = {}): StrengthAdviceDto {
+	return {
+		verdict: "addLoad",
+		minReps: 8,
+		maxReps: 12,
+		incrementKg: 2.5,
+		suggestedWeightKg: 102.5,
+		sessionActivityId: 5003,
+		sessionDate: "2026-10-12",
+		workingSets: [
+			{ reps: 12, weightKg: 100 },
+			{ reps: 12, weightKg: 100 },
+		],
+		warmupSetsIgnored: 1,
+		...overrides,
+	};
+}

@@ -11,6 +11,7 @@ import { refreshStoredWrite, storedWriteFailedText } from "./integrity";
 import { ReprocessSection } from "./ReprocessSection";
 import { routesPristine, toRouteDrafts, toRoutes, type RouteDraft } from "./routes";
 import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
+import { strengthPristine, toStrengthDrafts, toStrengthExercises, type StrengthDraft } from "./strength";
 import { ServiceInfo } from "../shell/ServiceInfo";
 import { SaveBar } from "./SaveBar";
 import { SETTINGS_FORM_ID, SettingsFormView } from "./SettingsFormView";
@@ -28,6 +29,7 @@ export function SettingsPage() {
 	const [draft, setDraft] = useState<FormValues | null>(null);
 	const [rulesDraft, setRulesDraft] = useState<RuleDraft[] | null>(null);
 	const [routesDraft, setRoutesDraft] = useState<RouteDraft[] | null>(null);
+	const [strengthDraft, setStrengthDraft] = useState<StrengthDraft[] | null>(null);
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -41,6 +43,7 @@ export function SettingsPage() {
 			setDraft(null);
 			setRulesDraft(null);
 			setRoutesDraft(null);
+			setStrengthDraft(null);
 			setSaved(true);
 			setRulesChanged(changed);
 			await queryClient.invalidateQueries({ queryKey: queryKeys.throttle() });
@@ -58,7 +61,7 @@ export function SettingsPage() {
 		},
 		onError: async (error) => {
 			if (error instanceof ApiError && error.status === 400 && error.errors !== null) {
-				const { fields, others } = splitProblem(error, rules.length, routes.length);
+				const { fields, others } = splitProblem(error, rules.length, routes.length, strengthExercises.length);
 				setErrors(fields);
 				setFormError(others.length === 0 ? null : `Save failed: ${others.join("; ")}`);
 			} else if (error instanceof ApiError && error.type === REPROCESS_INTEGRITY_PROBLEM) {
@@ -66,6 +69,7 @@ export function SettingsPage() {
 				setDraft(null);
 				setRulesDraft(null);
 				setRoutesDraft(null);
+				setStrengthDraft(null);
 				setFormError(storedWriteFailedText(error));
 			} else {
 				setFormError(`Save failed: ${describeError(error)}`);
@@ -100,6 +104,7 @@ export function SettingsPage() {
 	const values = draft ?? toValues(loaded);
 	const rules = rulesDraft ?? toRuleDrafts(loaded.runClassification.rules);
 	const routes = routesDraft ?? toRouteDrafts(loaded.runClassification.routes);
+	const strengthExercises = strengthDraft ?? toStrengthDrafts(loaded.strength.exercises);
 
 	const change = (id: string, value: string) => {
 		setDraft({ ...values, [id]: value });
@@ -116,12 +121,18 @@ export function SettingsPage() {
 		setSaved(false);
 	};
 
-	const pristine = isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules) && routesPristine(routes, loaded.runClassification.routes);
+	const changeStrength = (next: StrengthDraft[]) => {
+		setStrengthDraft(next);
+		setSaved(false);
+	};
+
+	const pristine = isPristine(values, loaded) && rulesPristine(rules, loaded.runClassification.rules) && routesPristine(routes, loaded.runClassification.routes) && strengthPristine(strengthExercises, loaded.strength.exercises);
 
 	const discard = () => {
 		setDraft(null);
 		setRulesDraft(null);
 		setRoutesDraft(null);
+		setStrengthDraft(null);
 		setErrors({});
 		setFormError(null);
 		setDiscards(discards + 1);
@@ -133,11 +144,13 @@ export function SettingsPage() {
 		const request = toRequest(loaded, values);
 		const parsedRules = toRules(rules);
 		const parsedRoutes = toRoutes(routes);
-		if ("errors" in request || "errors" in parsedRules || "errors" in parsedRoutes) {
+		const parsedStrength = toStrengthExercises(strengthExercises);
+		if ("errors" in request || "errors" in parsedRules || "errors" in parsedRoutes || "errors" in parsedStrength) {
 			setErrors({
 				...("errors" in request ? request.errors : {}),
 				...("errors" in parsedRules ? parsedRules.errors : {}),
 				...("errors" in parsedRoutes ? parsedRoutes.errors : {}),
+				...("errors" in parsedStrength ? parsedStrength.errors : {}),
 			});
 			return;
 		}
@@ -146,7 +159,11 @@ export function SettingsPage() {
 		const thresholdsChanged = cadenceLockFields.some((field) => values[cadenceLockPath(field.key)] !== String(loaded.runClassification[field.key]));
 		setErrors({});
 		save.mutate({
-			settings: { ...request.settings, runClassification: { ...request.settings.runClassification, rules: parsedRules.rules, routes: parsedRoutes.routes } },
+			settings: {
+				...request.settings,
+				runClassification: { ...request.settings.runClassification, rules: parsedRules.rules, routes: parsedRoutes.routes },
+				strength: { exercises: parsedStrength.exercises },
+			},
 			rulesChanged: thresholdsChanged || !rulesPristine(rules, loaded.runClassification.rules),
 		});
 	};
@@ -159,12 +176,14 @@ export function SettingsPage() {
 				values={values}
 				rules={rules}
 				routes={routes}
+				strength={strengthExercises}
 				errors={errors}
 				saved={saved}
 				rulesChanged={rulesChanged}
 				onChange={change}
 				onRulesChange={changeRules}
 				onRoutesChange={changeRoutes}
+				onStrengthChange={changeStrength}
 				onSubmit={submit}
 			/>
 			{formError !== null && pristine && (

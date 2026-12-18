@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ActivityDrawer, withActivity } from "../activity/ActivityDrawer";
 import { describeError } from "../api/client";
 import { strengthQuery } from "../api/queries";
+import { inlineLink } from "../components/linkStyles";
 import { useDateRange } from "../dateRange/useDateRange";
 import { StrengthOverviewView } from "./StrengthOverviewView";
 import { StrengthRoutineView } from "./StrengthRoutineView";
@@ -16,6 +17,13 @@ export function StrengthPage() {
 	return (
 		<section className="flex flex-col gap-6">
 			<h1 className="sr-only">Strength</h1>
+			<p className="text-muted text-sm">
+				The advice per exercise comes from the rep ranges in{" "}
+				<Link to="/settings" className={inlineLink}>
+					Settings
+				</Link>
+				; the ≤1 RIR check stays yours.
+			</p>
 			<ActivityDrawer />
 			{strength.error ? (
 				<p role="alert" className="border-hairline bg-surface text-bad rounded-lg border p-4 text-sm">
