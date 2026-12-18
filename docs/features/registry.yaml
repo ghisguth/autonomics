@@ -7845,7 +7845,7 @@ tasks:
   title: 'Long runs compared per route: a fixed route is compared only with itself, with its own elevation band'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.56]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Routes are
     identified by name and elevation gain band, never by GPS (no GPS in git or the app''s stored projections). Builds
@@ -7854,6 +7854,11 @@ tasks:
   startedAt: 2026-12-17T16:21-08:00
   brief: docs/features/briefs/M4.67.md
   rejections: {tests: 3}
+  doneAt: 2026-12-17T20:03-08:00
+  report: docs/features/reports/M4.67.md
+  commits: [da62cce9, 35eec354, 3b97aaa5, '82137593', 55f6c002, e0ba734b, d123c1b7, 3037d489, 35a9b80c, d6acb78f, f7ed16c6,
+    aaff8ccc, 27307dc7, 9a4d15a2, 1d4d3abc, fb5bfc05, 06c57a3d]
+  falsifierGoSha: 06c57a3d
 - id: M6.112
   milestone: M6
   title: 'Gate rerun record: M6.92 check-task visual-baselines RED at 0cb8c28b, re-run GREEN with no code change'
