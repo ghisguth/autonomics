@@ -61,11 +61,12 @@ $POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync
   field and no value outside the keep-list (a finding is `$.m<message>.f<field>`). Output that still holds the real
   activity id or a serial exits 1 and writes nothing. FitIndex CSVs are not sampled.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads,
-  FitIndex CSVs, the saved settings and the HR zone profiles / FIT zips, with counted progress and a before/after
-  table per table. Idempotent (upserts; HR zone profiles are insert-only).
+  FitIndex CSVs, the saved settings, the HR zone profiles and the workout-type overrides / FIT zips, with counted
+  progress and a before/after table per table. Idempotent (upserts; HR zone profiles are insert-only).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
   (a fixed point: seeding the written files and syncing again changes nothing). Rows tagged `source = 'mock'` (written
-  by a sync in the local Development app) are skipped and not counted.
+  by a sync in the local Development app) are skipped and not counted; an override on a mock-only activity is skipped
+  with them.
 - `make mock-clean` — local only (no `TARGET=prod`): deletes the `mock` rows of the three raw tables, `sync_runs` and
   `activity_fit_blobs` (a before/after table per table; `DRY_RUN=1` counts only), then calls `POST /api/reprocess` on
   the local deployment to rebuild the projections. Archive and real `sync` rows are never touched.
@@ -107,7 +108,15 @@ profiles by `valid_from`, oldest first; a profile whose date exists in the datab
 broken floors CHECK, an unknown or missing key, a null or non-object section, an `updated_at` without an offset and any
 other name under `settings/` refuse the run (exit 1, nothing written, the file named; a dry run refuses too). `db-sync`
 writes one file per saved row, never for an `app_settings` row nobody has saved (`updated_at` null), so defaults are
-never seeded back as if they were settings. `data/` is gitignored, so nothing personal enters git.
+never seeded back as if they were settings.
+The workout-type overrides (M4.72) live beside them, one file per row:
+`settings/activity_workout_overrides/<activity_id>.json` (an object with exactly `updated_at` and `workout_type`, the
+stored wire name). `db-seed` gives the file the `app_settings` precedence per activity: the file wins when the
+database row has no `updated_at` or an older one, a row saved at the same instant or later is kept (`database is
+newer`), rows without a file are untouched. `db-sync` removes the override files whose row the database no longer
+holds (an override reset through the API does not come back), only files named `<activity_id>.json`, under the same
+empty-table refusal and `--force-empty-removal`. `db-seed` stages every table in one transaction, so the overrides
+are committed with the raw rows before any reprocess reads them. `data/` is gitignored, so nothing personal enters git.
 
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob
 database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row
@@ -121,18 +130,22 @@ and reported in one INFO line.
 
 `make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,
-`fitindex/<kind>-<12 hex>.csv`, `settings/app_settings.json`, `settings/hr_zone_profiles/<valid_from>.json`), JSON in
+`fitindex/<kind>-<12 hex>.csv`, `settings/app_settings.json`, `settings/hr_zone_profiles/<valid_from>.json`,
+`settings/activity_workout_overrides/<activity_id>.json`), JSON in
 the canonical format (jsonb key order, 4-space indent, LF, one trailing newline;
 [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
 only when its bytes differ (through a temporary file, so a cancel leaves no torn file); missing directories, the root
 included, are created, so syncing into an empty `--data` restores an archive. No file is deleted, with one exception:
-`db-sync` removes the `settings/hr_zone_profiles/<valid_from>.json` files whose profile the database no longer holds,
-so a profile deleted through the API does not come back on the next `db-seed`; only files named `<valid_from>.json`
-are touched, and `DRY_RUN=1` counts the removals and deletes nothing. A removal is refused when the table holds no
-rows while the directory does hold files — the wipe would delete the whole archive — unless `--force-empty-removal`
-is passed (`make db-sync ARGS='--force-empty-removal'`); the refusal prints a warning badge, keeps the files and
-exits 0. A CSV whose bytes the archive already holds under another name (the originals keep their real names) is
-not written again. One table prints `Rows | Written | Unchanged | Removed`, then `Wrote N file(s) from M tables.`,
+`db-sync` removes the stale files of two tables: the
+`settings/hr_zone_profiles/<valid_from>.json` files whose profile the database no longer holds and the
+`settings/activity_workout_overrides/<activity_id>.json` files whose override it no longer holds, so a profile or an
+override deleted through the API does not come back on the next `db-seed`; each table removes only its own names
+(`<valid_from>.json`, `<activity_id>.json`), and `DRY_RUN=1` counts the removals and deletes nothing. A removal is
+refused when the table holds no rows while the directory does hold files — the wipe would delete the whole archive —
+unless `--force-empty-removal` is passed (`make db-sync ARGS='--force-empty-removal'`); the refusal prints a warning
+badge, keeps the files and exits 0. A CSV whose bytes the archive already holds under another name (the originals
+keep their real names) is not written again. One table prints `Rows | Written | Unchanged | Removed`, then
+`Wrote N file(s) from M tables.`,
 or `Wrote N file(s), removed R file(s) from M tables.` when files were removed; `DRY_RUN=1` prints the same counts,
 creates nothing and ends with `Nothing was written.`. A row whose file would not seed back (a negative
 activity id) refuses the run (exit 1, nothing written, the rows listed by id). The first sync after `make data-import`
