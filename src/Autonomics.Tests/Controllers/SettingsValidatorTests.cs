@@ -76,6 +76,20 @@ public sealed class SettingsValidatorTests
 	}
 
 	[Fact]
+	public void ValidateShouldRejectANullRouteRule()
+	{
+		// Arrange
+		var settings = new SettingsDto { RunClassification = new RunClassificationSettings { Routes = [null!] } };
+
+		// Act
+		var errors = SettingsValidator.Validate(settings);
+
+		// Assert
+		errors.Keys.ShouldBe(["runClassification.routes[0]"]);
+		errors["runClassification.routes[0]"].ShouldBe(["Must not be null."]);
+	}
+
+	[Fact]
 	public void ValidateShouldAcceptRouteRulesWithUniqueNamesValidPatternsAndOrderedBands()
 	{
 		// Arrange

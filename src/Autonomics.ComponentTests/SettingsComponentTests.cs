@@ -229,6 +229,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 	[InlineData("""{"name":"River","namePattern":"["}""", "runClassification.routes[0].namePattern")]
 	[InlineData("""{"name":"  ","namePattern":null}""", "runClassification.routes[0].name")]
 	[InlineData("""{"name":"River","minElevationGainM":200,"maxElevationGainM":50}""", "runClassification.routes[0].minElevationGainM")]
+	[InlineData("null", "runClassification.routes[0]")]
 	public async Task PutSettingsShouldRejectBrokenRouteRulesAsync(string route, string field)
 	{
 		// Arrange
