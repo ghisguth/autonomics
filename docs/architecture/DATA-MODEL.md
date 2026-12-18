@@ -218,9 +218,9 @@ tagged days out of its baseline windows (ANALYTICS.md §8).
 | `tag` | `text` | part of the PK; the tag's wire text |
 
 A CHECK on `tag` keeps the six values of the `DayTag` enum (`illness`, `travel`, `alcohol`, `injury`, `race`, `fast`);
-adding a tag later needs a migration. Not round-tripped by `db-sync`/`db-seed` yet (Later item 4): a re-initialised
-local cluster loses the tags, while production has the nightly `pg_dump`
-([../infra/BACKUP-RESTORE.md](../infra/BACKUP-RESTORE.md)).
+adding a tag later needs a migration. Round-tripped by `db-sync`/`db-seed` since M4.73: one file per tagged day under
+`settings/day_tags/<YYYY-MM-DD>.json` ([../infra/DATA.md](../infra/DATA.md)) holding `{"tags": [...]}` sorted
+ordinally, with `hr_zone_profiles`-style refuse-on-mismatch and stale-file removal on sync (Later item 4 closed).
 
 ### `activity_workout_overrides` — exists
 Manual workout-type overrides entered by the user (M4.46, F-401): user input with no raw source, applied inside the
@@ -237,8 +237,7 @@ A run near a day edge is reprojected by the override's own one-day reprocess: it
 `start_time_local`, the activity's local date, so the run always comes back with its override (`workout_rule`
 `Manual override`, ANALYTICS.md §4). Round-tripped by `db-sync`/`db-seed` since M4.72: one file per row under
 `settings/activity_workout_overrides/` ([../infra/DATA.md](../infra/DATA.md)), the `app_settings` precedence, and
-`db-sync` removes the file of an override the database no longer holds; `day_tags` is still not round-tripped
-(Later item 4).
+`db-sync` removes the file of an override the database no longer holds.
 
 ### `garmin_auth_state` — exists
 One row (`id = 1`) holds the Garmin session of the one user; the DI-OAuth2 flow is the only one.
@@ -285,8 +284,8 @@ ring that encrypts the `garmin_auth_state` tokens. Written only by Data Protecti
 a **fixed point**: files written by `db-sync` are canonical (the jsonb key order, 4-space indent, LF, one trailing
 newline); seeding them and syncing again yields byte-identical files. FIT zips and FitIndex CSVs are stored as bytes
 and round-trip exactly. `db-sync` and `blob-sync` round-trip only the raw landing layer, the blob database and the
-settings (`app_settings`, `hr_zone_profiles`, `activity_workout_overrides`: user input with no raw source, so `data/`
-is their only copy outside the database), never derived projections (rebuilt by reprocess) or state
+settings (`app_settings`, `hr_zone_profiles`, `activity_workout_overrides`, `day_tags`: user input with no raw source,
+so `data/` is their only copy outside the database), never derived projections (rebuilt by reprocess) or state
 (`sync_runs`, `garmin_auth_state`).
 
 Precedence: `db-seed` never overwrites a raw row with `source = 'sync'` (it is newer than any archive file). A

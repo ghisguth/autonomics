@@ -61,8 +61,9 @@ $POC_DIR/data ◀─make data-export TO=…──── data/ ◀─make db-sync
   field and no value outside the keep-list (a finding is `$.m<message>.f<field>`). Output that still holds the real
   activity id or a serial exits 1 and writes nothing. FitIndex CSVs are not sampled.
 - `make db-seed` / `make blob-seed` — `tools/Autonomics.Seeder` loads daily payloads, activity meta, profile payloads,
-  FitIndex CSVs, the saved settings, the HR zone profiles and the workout-type overrides / FIT zips, with counted
-  progress and a before/after table per table. Idempotent (upserts; HR zone profiles are insert-only).
+  FitIndex CSVs, the saved settings, the HR zone profiles, the workout-type overrides and the day tags / FIT zips, with
+  counted progress and a before/after table per table. Idempotent (upserts; HR zone profiles and day tags are
+  insert-only).
 - `make db-sync` / `make blob-sync` — the reverse: write the database back into `data/` in the canonical file format
   (a fixed point: seeding the written files and syncing again changes nothing). Rows tagged `source = 'mock'` (written
   by a sync in the local Development app) are skipped and not counted; an override on a mock-only activity is skipped
@@ -116,8 +117,15 @@ database row has no `updated_at` or an older one, a row saved at the same instan
 `database is newer`), rows without a file are untouched. `db-sync` removes the override files whose row the database
 no longer holds (an override reset through the API does not come back), only files named `<activity_id>.json`, under
 the same empty-table refusal and `--force-empty-removal`. `db-seed` stages every table in one transaction, so the
-overrides are committed with the raw rows before any reprocess reads them. `data/` is gitignored, so nothing personal
-enters git.
+overrides are committed with the raw rows before any reprocess reads them.
+The day tags (M4.73) live beside them, one file per tagged day: `settings/day_tags/<YYYY-MM-DD>.json` (an object with
+exact key `tags`, a non-empty array of unique tag wire names sorted ordinally: `{"tags": [...]}`). `db-seed` follows
+`hr_zone_profiles` (no `updated_at`): a day with no rows in the database inserts all tags, a day holding the exact same
+set is Unchanged, and a day holding a different set (missing, extra or swapped tag) refuses the run (exit 1, nothing
+written, naming the file and advising `make db-sync` first); days without a file are untouched, and duplicate or
+unknown tags refuse the run (in `--dry-run` too). `db-sync` writes no file for a cleared day (zero rows) and removes
+stale `<YYYY-MM-DD>.json` files under the same empty-table refusal and `--force-empty-removal`. `data/` is gitignored,
+so nothing personal enters git.
 
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob
 database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row
@@ -132,16 +140,18 @@ and reported in one INFO line.
 `make db-sync` and `make blob-sync` are the reverse, from one read-only snapshot: each raw row becomes one file
 (`garmin/metrics/<endpoint>/<date>.json`, `<kind>.json`, `garmin/activities/<id>_meta.json`, `<id>.zip`,
 `fitindex/<kind>-<12 hex>.csv`, `settings/app_settings.json`, `settings/hr_zone_profiles/<valid_from>.json`,
-`settings/activity_workout_overrides/<activity_id>.json`), JSON in
+`settings/activity_workout_overrides/<activity_id>.json`, `settings/day_tags/<YYYY-MM-DD>.json`), JSON in
 the canonical format (jsonb key order, 4-space indent, LF, one trailing newline;
 [DATA-MODEL.md](../architecture/DATA-MODEL.md) section 6), zips and CSVs byte for byte. A file is rewritten
 only when its bytes differ (through a temporary file, so a cancel leaves no torn file); missing directories, the root
 included, are created, so syncing into an empty `--data` restores an archive. No file is deleted, with one exception:
-`db-sync` removes the stale files of two tables: the
-`settings/hr_zone_profiles/<valid_from>.json` files whose profile the database no longer holds and the
-`settings/activity_workout_overrides/<activity_id>.json` files whose override it no longer holds, so a profile or an
-override deleted through the API does not come back on the next `db-seed`; each table removes only its own names
-(`<valid_from>.json`, `<activity_id>.json`), and `DRY_RUN=1` counts the removals and deletes nothing. A removal is
+`db-sync` removes the stale files of three tables: the
+`settings/hr_zone_profiles/<valid_from>.json` files whose profile the database no longer holds, the
+`settings/activity_workout_overrides/<activity_id>.json` files whose override it no longer holds, and the
+`settings/day_tags/<YYYY-MM-DD>.json` files whose day it no longer holds, so a profile, override or cleared day
+deleted through the API does not come back on the next `db-seed`; each table removes only its own names
+(`<valid_from>.json`, `<activity_id>.json`, `<YYYY-MM-DD>.json`), and `DRY_RUN=1` counts the removals and deletes
+nothing. A removal is
 refused when the table holds no rows while the directory does hold files — the wipe would delete the whole archive —
 unless `--force-empty-removal` is passed (`make db-sync ARGS='--force-empty-removal'`); the refusal prints a warning
 badge, keeps the files and exits 0. A CSV whose bytes the archive already holds under another name (the originals

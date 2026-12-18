@@ -247,7 +247,7 @@ samples: ## Scrub one day of the archive into resources/samples/ (names, GPS, id
 ##  FROM=data (default)  DATE=newest complete day; the committed day: FROM=<POC checkout>/data DATE=2026-12-06
 	@$(PYTHON) tools/samples.py $(if $(FROM),--from '$(FROM)') $(if $(DATE),--date '$(DATE)')
 
-db-seed: ## Load data/ into the main database (raw tables, settings, HR zone profiles and workout-type overrides, idempotent, before/after table)
+db-seed: ## Load data/ into the main database (raw tables, settings, HR zone profiles, workout-type overrides and day tags, idempotent, before/after table)
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) seed --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
@@ -255,7 +255,7 @@ blob-seed: ## Load the FIT zips in data/ into the blob database (zip bytes verba
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='extra seeder flags'
 	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) blobs-seed --connection '$(PG_BLOBS)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
-db-sync: ## Write the raw tables, settings, HR zone profiles and workout-type overrides back into data/ as canonical files (fixed point; removes the stale HR zone profile and override files; refuses an empty-table removal without ARGS='--force-empty-removal')
+db-sync: ## Write the raw tables, settings, HR zone profiles, workout-type overrides and day tags back into data/ as canonical files (fixed point; removes stale HR zone profile, override and day-tag files; refuses an empty-table removal without ARGS='--force-empty-removal')
 ##  TARGET=local|prod  DRY_RUN=1  ARGS='--force-empty-removal' overrides the empty-table refusal
 	@$(call pg_env,$(PG_CTX)) $(if $(filter prod,$(TARGET)),$(PF_CHECK) &&) $(DATA_LOCK) $(SEEDER) sync --connection '$(PG_MAIN)' $(if $(DRY_RUN),--dry-run) $(ARGS)
 
