@@ -71,7 +71,7 @@ function buildSessions(): { type: WorkoutType; basis: Plan["basis"]; session: Ru
 				wPerBpm: round(power / avgHr, 2),
 				decouplingPercent: round(3 - 4 * fitness + noise(2)),
 				cadenceLockExcludedMin: null,
-				z2ComplianceFlag: hot ? "planned Z2, avg HR over 130" : null,
+				z2ComplianceFlag: hot ? `planned Z2, avg HR ${avgHr} bpm (limit 130)` : null,
 				trainingLoad: round(60 + distanceKm * 4 + noise(10)),
 			},
 		});
