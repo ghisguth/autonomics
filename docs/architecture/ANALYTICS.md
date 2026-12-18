@@ -186,8 +186,9 @@ effort-matched peak; the rest on steady state.
   the client refreshes and points to Apply to activities.
 
 ## 5. Like-for-like run comparisons
-Per workout type (`workout_type` of a run, M1.7), a table over the range (date, distance, average pace, fastest 1 km,
-fastest 5 km, average HR, max HR, Z4 minutes, respiration, average power, W/bpm, decoupling, load) and a first → latest
+Per workout type (`workout_type` of a run, M1.7) — long Z2 per route (M4.67, below) — a table over the range (date,
+distance, average pace, fastest 1 km, fastest 5 km, average HR, max HR, Z4 minutes, respiration, average power, W/bpm,
+decoupling, load) and a first → latest
 verdict (`GET /api/runs/comparisons`, API.md §6):
 
 The rule the sessions matched is named once in the group header, or under each date when the group mixes rules
@@ -215,6 +216,15 @@ The rule the sessions matched is named once in the group header, or under each d
   a visible warning on the Runs page and a `Z2 flag` column in the Markdown export — and leaves the group: only
   compliant sessions enter the `longZ2` deltas and verdict. A null `avgHrBpm` or `z4_s` never counts as a violation,
   and the limits are graded on read, so changing them never reprocesses activities.
+- **Per-route long Z2** (M4.67): the `longZ2` runs split by the user-defined route rules of
+  `run_classification.routes`: the first rule whose `namePattern` matches the activity name and whose inclusive total
+  elevation gain band (`minElevationGainM`..`maxElevationGainM`; a null gain fails a bounded band, both null match any
+  climb) wins, and the unmatched runs stay in one unrouted group. The groups are listed with the unrouted one first and
+  then the routes in rule order, each carrying its display name in `route`; each route compares only with itself and its
+  own band, so a flat and a hilly long run never pollute each other's deltas or verdict. Matching happens on read, so
+  changing the rules never reprocesses activities, and the raw Garmin activity name is only ever matched against, never
+  shown: the API, the export and the UI carry the display name alone. The weekly digest keeps pooling every compliant
+  `longZ2` session across routes.
 - **Windows**: fewer than 6 eligible sessions give no deltas and the verdict `insufficientData` (two single sessions
   are not a comparison); from 6 on, the median of the first and of the last window of `max(3, N / 3)` sessions
   (3 for 6–11 sessions, `N / 3` from 12). A delta is `median(last) - median(first)` over the non-null values of each

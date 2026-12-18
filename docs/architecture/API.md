@@ -125,7 +125,7 @@ shows the failure instead.
 | GET | `/api/throttle/history?from=&to=` | exists: the daily strip with the signals behind each day (`ThrottleDayDto[]`) |
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks, the weekly digest (`WeeklyResponse`) |
-| GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type (`RunComparisonsResponse`) |
+| GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type, long Z2 per route (`RunComparisonsResponse`) |
 | GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
 | GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
 | GET | `/api/activities/{activityId}` | exists: one activity with its zones, matched rule and strength sets (`ActivityDetailDto`) |
@@ -135,7 +135,7 @@ shows the failure instead.
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
 | GET | `/api/body/goal?date=` | exists: the cut tracker verdict as of a date (`BodyGoalDto`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
-| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, targets (`SettingsDto`) |
+| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, long-run route rules, targets (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
@@ -187,7 +187,8 @@ shows the failure instead.
 
 ### Settings contract (exists)
 - `GET /api/settings` returns the effective values: every key missing from storage takes its code default
-  (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, targets `null`), and
+  (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, no long-run routes,
+  targets `null`), and
   `updatedAt` is `null` until the first `PUT`.
 - `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
   (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `baselineDays` outside 7 to 365;
@@ -199,7 +200,9 @@ shows the failure instead.
   above 0 or above 1000; `weightMinKg` above `weightMaxKg`; `leanMassFloorKg` not below `weightMinKg` (or below
   `weightMaxKg` when only that is set); a rule with an empty or repeated `name`, a `namePattern` that does not compile,
   a minimum above its maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS`
-  not given together, an unknown `workoutType` or a null rule.
+  not given together, an unknown `workoutType` or a null rule. A route rule (`runClassification.routes[i]`) with an
+  empty or repeated `name`, a `namePattern` that does not compile, or `minElevationGainM` above `maxElevationGainM` is
+  a `400` too.
 - `POST /api/settings/hr-zones` takes `validFrom`, `method`, `maxHrBpm`, `restingHrBpm`, an optional `note` and either
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with
