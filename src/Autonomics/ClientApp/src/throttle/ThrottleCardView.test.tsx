@@ -1,14 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ThrottleCardView } from "./ThrottleCardView";
-import { greenDay, redDay, shortSleep, throttleSettings, unknownDay } from "./testFixtures";
+import { greenDay, hrvFalling, redDay, shortSleep, throttleSettings, unknownDay } from "./testFixtures";
 
 function gate(name: string): HTMLElement {
 	return screen.getByRole("group", { name });
 }
 
 describe("ThrottleCardView", () => {
-	it("shows a green day with its directive, date and the four gates in one strip", () => {
+	it("shows a green day with its directive, date and the five gates in one strip", () => {
 		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
 
 		expect(screen.getByRole("heading", { name: "Condition Green" })).toBeInTheDocument();
@@ -17,13 +17,13 @@ describe("ThrottleCardView", () => {
 		expect(screen.getByTestId("condition")).toHaveClass("bg-good-subtle");
 
 		const strip = screen.getByTestId("gate-strip");
-		expect(strip).toHaveClass("grid-cols-2", "sm:grid-cols-4");
+		expect(strip).toHaveClass("grid-cols-2", "sm:grid-cols-3", "lg:grid-cols-5");
 		expect(screen.getByRole("region", { name: "Readiness Throttle" })).toContainElement(strip);
 		expect(
 			within(strip)
 				.getAllByRole("group")
 				.map((group) => group.getAttribute("aria-label")),
-		).toEqual(["HRV", "Sleep", "Readiness", "Short sleep"]);
+		).toEqual(["HRV", "Sleep", "Readiness", "Short sleep", "HRV falling"]);
 	});
 
 	it("says when the overnight data is older than the judged day, and stays quiet when it is not", () => {
@@ -68,9 +68,30 @@ describe("ThrottleCardView", () => {
 		expect(within(short).getByText("2/2 nights")).toBeInTheDocument();
 		expect(short).toHaveAttribute("title", "shortest of the last 2 nights vs 5h");
 
+		const falling = gate("HRV falling");
+		expect(within(falling).getByText("-2.7 ms")).toHaveClass("text-2xl");
+		expect(within(falling).getByText("vs -3.4 ms")).toBeInTheDocument();
+		expect(within(falling).getByText("last night 50.1 ms · floor 44.6 ms")).toBeInTheDocument();
+		expect(falling).toHaveAttribute("title", "7-day HRV average, 5-day change vs the drop limit");
+		expect(within(falling).queryByTestId("gate-bar")).not.toBeInTheDocument();
+
 		const text = hrv.textContent!;
 		expect(text.indexOf("52.3 ms")).toBeLessThan(text.indexOf("+7.8 vs floor"));
 		expect(text.indexOf("+7.8 vs floor")).toBeLessThan(text.indexOf("60d base"));
+	});
+
+	it("shows dashes with their reasons on the HRV falling gate when the numbers are missing", () => {
+		const day = { ...greenDay, hrv: { ...greenDay.hrv, threshold: null }, hrvFalling: hrvFalling("noData", { lastNightMs: 48.2 }) };
+
+		render(<ThrottleCardView day={day} settings={throttleSettings} />);
+
+		const falling = gate("HRV falling");
+		const [hero, floor] = within(falling).getAllByText("—");
+		expect(hero.getAttribute("title")).toBe("No 5-day change: the average or its earlier window has no data");
+		expect(floor.getAttribute("title")).toBeTruthy();
+		expect(within(falling).queryByText(/ vs /)).not.toBeInTheDocument();
+		expect(within(falling).getByText("No data")).toBeInTheDocument();
+		expect(within(falling).getByText("last night 48.2 ms · floor")).toBeInTheDocument();
 	});
 
 	it("draws a thin bar with a fill in the verdict tone and a mark for the floor and the baseline", () => {
@@ -138,12 +159,12 @@ describe("ThrottleCardView", () => {
 		expect(screen.getByRole("heading", { name: "Condition Unknown" })).toBeInTheDocument();
 		expect(screen.getByTestId("condition")).toHaveClass("bg-surface-muted");
 		expect(screen.getByText("Not enough signals have data for a verdict (at least 2 needed)")).toBeInTheDocument();
-		expect(screen.getAllByText("No data")).toHaveLength(4);
+		expect(screen.getAllByText("No data")).toHaveLength(5);
 		expect(screen.getAllByText("No data")[0]).toHaveClass("text-muted");
 		expect(screen.queryByTestId("gate-bar")).not.toBeInTheDocument();
 		expect(screen.queryByText(/ vs /)).not.toBeInTheDocument();
 
-		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep"]) {
+		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep", "HRV falling"]) {
 			const dash = within(gate(name)).getAllByText("—")[0];
 			expect(dash.getAttribute("title")).toBeTruthy();
 		}
@@ -202,7 +223,7 @@ describe("ThrottleCardView", () => {
 	it("draws no border or rounded box around any gate", () => {
 		render(<ThrottleCardView day={greenDay} settings={throttleSettings} />);
 
-		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep"]) {
+		for (const name of ["HRV", "Sleep", "Readiness", "Short sleep", "HRV falling"]) {
 			const classes = Array.from(gate(name).classList);
 			expect(classes.filter((c) => c === "border" || c.startsWith("border-") || c.startsWith("rounded"))).toEqual([]);
 		}

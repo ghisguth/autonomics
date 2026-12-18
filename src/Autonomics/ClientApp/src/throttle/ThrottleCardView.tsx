@@ -1,6 +1,6 @@
 import { CircleCheck, CircleHelp, OctagonAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ThrottleCondition, ThrottleDayDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
+import type { ThrottleCondition, ThrottleDayDto, ThrottleHrvFallingDto, ThrottleSettings, ThrottleShortSleepDto, ThrottleSignalDto, ThrottleVerdict } from "../api/types";
 import { formatDecimal, formatMs, formatSigned } from "../format/number";
 import { formatDurationCompact, formatDurationHm, formatLocalDay, formatSignedDuration } from "../format/time";
 import { gateScale, type GateScale } from "./gateScale";
@@ -118,6 +118,26 @@ function ShortSleepGate({ shortSleep, settings }: { shortSleep: ThrottleShortSle
 	);
 }
 
+/** The non-voting HRV-falling gate: the 5-day change of the 7-day average, the drop limit it must beat, and last night against the floor. Two conditions, so no bar. */
+function HrvFallingGate({ hrv, hrvFalling }: { hrv: ThrottleSignalDto; hrvFalling: ThrottleHrvFallingDto }) {
+	const change = hrv.value === null || hrvFalling.previousValue === null ? null : hrv.value - hrvFalling.previousValue;
+	return (
+		<Gate
+			name="HRV falling"
+			title="7-day HRV average, 5-day change vs the drop limit"
+			verdict={hrvFalling.verdict}
+			value={<Value value={change} format={(value) => `${formatSigned(value)} ms`} why="No 5-day change: the average or its earlier window has no data" />}
+			margin={hrvFalling.dropThreshold === null ? null : `vs -${formatDecimal(hrvFalling.dropThreshold)} ms`}
+			scale={null}
+			meta={
+				<>
+					last night <Value value={hrvFalling.lastNightMs} format={formatMs} why="No value for the judged night" /> · floor <Value value={hrv.threshold} format={formatMs} />
+				</>
+			}
+		/>
+	);
+}
+
 /** Today's Readiness Throttle: the condition and its directive, and what each signal said and why. */
 export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; settings: ThrottleSettings | null }) {
 	const condition = conditions[day.condition];
@@ -139,7 +159,7 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 				)}
 				{directive !== null && <p className="text-primary w-full text-sm">{directive}</p>}
 			</div>
-			<div data-testid="gate-strip" className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:grid-cols-4">
+			<div data-testid="gate-strip" className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:grid-cols-3 lg:grid-cols-5">
 				<SignalGate
 					name="HRV"
 					title={gateTitle(windowText(settings?.hrvAverageDays), day.hrv)}
@@ -170,6 +190,7 @@ export function ThrottleCardView({ day, settings }: { day: ThrottleDayDto; setti
 					}
 				/>
 				<ShortSleepGate shortSleep={day.shortSleep} settings={settings} />
+				<HrvFallingGate hrv={day.hrv} hrvFalling={day.hrvFalling} />
 			</div>
 		</section>
 	);

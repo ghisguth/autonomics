@@ -1,7 +1,7 @@
 import type { ApiError } from "../api/client";
 import { DAY_TAGS } from "../api/types";
 import type { RunClassificationSettings, SettingsDto, TargetSettings, ThrottleSettings } from "../api/types";
-import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, weeklyTemplateFields, z2ComplianceFields, z2Path } from "./fields";
+import { EXCLUDED_TAGS_ID, cadenceLockFields, cadenceLockPath, targetFields, targetPath, throttleGroups, throttlePath, weeklyTemplateFields, z2ComplianceFields, z2Path, type OptionalThrottleKey } from "./fields";
 import { matchRoutePath } from "./routes";
 import { matchRulePath } from "./rules";
 
@@ -24,7 +24,8 @@ const fieldIds = [
 export function toValues(settings: SettingsDto): FormValues {
 	const values: FormValues = {};
 	for (const field of throttleFields) {
-		values[throttlePath(field.key)] = String(settings.throttle[field.key]);
+		const value = settings.throttle[field.key];
+		values[throttlePath(field.key)] = value === null ? "" : String(value);
 	}
 
 	values[EXCLUDED_TAGS_ID] = DAY_TAGS.filter((tag) => settings.throttle.baselineExcludedTags.includes(tag)).join(",");
@@ -57,7 +58,7 @@ export function isPristine(values: FormValues, settings: SettingsDto): boolean {
 /**
  * The PUT body: the loaded settings with `throttle`, `targets`, the cadence-lock thresholds and the planned-Z2
  * ceilings replaced, so the rules survive. A throttle field must be a number (a whole one where the model is an
- * integer); an empty target is `null`. Otherwise the field errors.
+ * integer); an empty target is `null`, and so is an empty optional throttle field. Otherwise the field errors.
  */
 export function toRequest(loaded: SettingsDto, values: FormValues): { settings: SettingsDto } | { errors: FieldErrors } {
 	const errors: FieldErrors = {};
@@ -66,7 +67,10 @@ export function toRequest(loaded: SettingsDto, values: FormValues): { settings: 
 		const id = throttlePath(field.key);
 		const text = values[id].trim();
 		const number = Number(text);
-		if (text === "") {
+		if (field.optional === true && text === "") {
+			// Only the optional field, whose wire key is nullable, clears to null; the cast narrows the write to that key.
+			throttle[field.key as OptionalThrottleKey] = null;
+		} else if (text === "") {
 			errors[id] = "Required";
 		} else if (!Number.isFinite(number)) {
 			errors[id] = "Enter a number";

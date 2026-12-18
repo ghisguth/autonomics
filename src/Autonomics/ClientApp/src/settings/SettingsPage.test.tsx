@@ -131,9 +131,15 @@ describe("SettingsPage", () => {
 		expect(screen.getByLabelText("Short night under (hours)")).toHaveAttribute("step", "any");
 		expect(screen.getByLabelText("Short-sleep window (nights)")).toHaveValue(2);
 		expect(screen.getByLabelText("Short-sleep window (nights)")).toHaveAttribute("step", "1");
+		expect(screen.getByLabelText("HRV falling window (days)")).toHaveValue(5);
+		expect(screen.getByLabelText("HRV falling window (days)")).toHaveAttribute("step", "1");
+		expect(screen.getByLabelText("HRV falling drop (SD below baseline)")).toHaveValue(0.5);
+		expect(screen.getByLabelText("HRV falling drop (SD below baseline)")).toHaveAttribute("step", "any");
+		expect(screen.getByLabelText("HRV interval floor (ms)")).toHaveValue(null);
+		expect(screen.getByLabelText("HRV interval floor (ms)")).toHaveAttribute("step", "any");
 		expect(screen.getByLabelText("Weight band low (kg)")).toHaveValue(70.5);
 		expect(screen.getByLabelText("Lean mass floor (kg)")).toHaveValue(null);
-		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(14);
+		expect(within(screen.getByRole("group", { name: "Readiness Throttle" })).getAllByRole("spinbutton")).toHaveLength(17);
 		expect(within(screen.getByRole("group", { name: "Personal targets" })).getAllByRole("spinbutton")).toHaveLength(3);
 		expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
@@ -513,6 +519,27 @@ describe("SettingsPage", () => {
 
 		await screen.findByRole("status");
 		expect((putBody() as SettingsDto).throttle.sleepFloorPercentile).toBe(12.5);
+	});
+
+	it("saves a set HRV interval floor", async () => {
+		const { user } = await open();
+
+		await user.type(screen.getByLabelText("HRV interval floor (ms)"), "54");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		await screen.findByRole("status");
+		expect((putBody() as SettingsDto).throttle.hrvIntervalsFloorMs).toBe(54);
+	});
+
+	it("sends null for an empty HRV interval floor", async () => {
+		const { user } = await open();
+
+		// The floor starts empty; a change to another field makes the form saveable while the floor stays null.
+		await user.type(screen.getByLabelText("HRV falling window (days)"), "6");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		await screen.findByRole("status");
+		expect((putBody() as SettingsDto).throttle.hrvIntervalsFloorMs).toBeNull();
 	});
 
 	it("sends null for an emptied target", async () => {

@@ -6,12 +6,17 @@ export type FieldKind = "int" | "decimal";
 /** The throttle keys that hold a number. */
 export type NumericThrottleKey = { [K in keyof ThrottleSettings]: ThrottleSettings[K] extends number ? K : never }[keyof ThrottleSettings];
 
+/** The throttle keys whose wire value may be null (hrvIntervalsFloorMs); an empty input sends null. */
+export type OptionalThrottleKey = { [K in keyof ThrottleSettings]: null extends ThrottleSettings[K] ? K : never }[keyof ThrottleSettings];
+
 export interface ThrottleField {
-	readonly key: NumericThrottleKey;
+	readonly key: NumericThrottleKey | OptionalThrottleKey;
 	readonly label: string;
 	readonly kind: FieldKind;
 	/** A muted line under the label, linked to the input as its description. */
 	readonly help?: string;
+	/** An empty input sends null instead of an error; only the nullable wire keys may be optional. */
+	readonly optional?: true;
 }
 
 export interface TargetField {
@@ -77,6 +82,14 @@ export const throttleGroups: readonly ThrottleGroup[] = [
 		fields: [
 			{ key: "shortSleepHours", label: "Short night under (hours)", kind: "decimal" },
 			{ key: "shortSleepNights", label: "Short-sleep window (nights)", kind: "int" },
+		],
+	},
+	{
+		title: "HRV falling & intervals",
+		fields: [
+			{ key: "hrvFallingDays", label: "HRV falling window (days)", kind: "int", help: "Days between the two HRV averages the falling rule compares; 1 to 30" },
+			{ key: "hrvFallingSdMultiplier", label: "HRV falling drop (SD below baseline)", kind: "decimal", help: "How far the recent average must fall over that window to hold intervals; 0 to 5" },
+			{ key: "hrvIntervalsFloorMs", label: "HRV interval floor (ms)", kind: "decimal", optional: true, help: "Hold intervals while the HRV average is strictly below this; leave empty to keep intervals cleared" },
 		],
 	},
 ];

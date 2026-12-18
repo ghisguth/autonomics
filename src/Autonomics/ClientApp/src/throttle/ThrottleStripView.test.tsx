@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ThrottleDayDto } from "../api/types";
 import { ThrottleStripView } from "./ThrottleStripView";
-import { greenDay, redDay, shortSleep, signal, unknownDay } from "./testFixtures";
+import { greenDay, hrvFalling, redDay, shortSleep, signal, unknownDay } from "./testFixtures";
 
 /** A sleep verdict of fired although the value is above the threshold: the strip must draw the verdict, not the numbers. */
 const firedAboveThreshold: ThrottleDayDto = {
@@ -48,26 +48,46 @@ describe("ThrottleStripView", () => {
 		expect(table.parentElement).toHaveClass("sr-only");
 		const rows = within(table).getAllByRole("row");
 		expect(rows).toHaveLength(days.length + 1);
-		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "None"]);
-		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "None"]);
-		expect(rowText(rows[3])).toEqual(["Sat, Oct 17", "Unknown", "No data", "No data", "No data", "No data", "None"]);
-		expect(rowText(rows[4])).toEqual(["Sun, Oct 18", "Red", "Clear", "Fired", "Fired", "Clear", "None"]);
-		expect(rowText(rows[5])).toEqual(["Mon, Oct 19", "Green", "Clear", "Clear", "Clear", "Fired", "None"]);
+		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[3])).toEqual(["Sat, Oct 17", "Unknown", "No data", "No data", "No data", "No data", "No data", "None"]);
+		expect(rowText(rows[4])).toEqual(["Sun, Oct 18", "Red", "Clear", "Fired", "Fired", "Clear", "Clear", "None"]);
+		expect(rowText(rows[5])).toEqual(["Mon, Oct 19", "Green", "Clear", "Clear", "Clear", "Fired", "Clear", "None"]);
+	});
+
+	it("draws the HRV falling row from its verdict and names the column in the screen-reader table", () => {
+		const fallingGreen: ThrottleDayDto = {
+			...shortSleepGreen,
+			date: "2026-10-20",
+			shortSleep: shortSleep("clear", { shortestSleepS: 23400, nightsInWindow: 2 }),
+			hrvFalling: hrvFalling("fired", { previousValue: 55, dropThreshold: 3.4, lastNightMs: 40 }),
+		};
+
+		render(<ThrottleStripView days={[fallingGreen]} selectedDate={null} onSelectDay={onSelectDay} />);
+
+		expect(screen.getByTitle("Tue, Oct 20: Green; HRV falling fired")).toBeInTheDocument();
+		expect(screen.getByTitle("Tue, Oct 20, HRV falling: Fired")).toHaveClass("bg-bad/80", "dark:bg-bad");
+		const table = screen.getByRole("table", { name: "Readiness Throttle by day" });
+		const headers = within(table)
+			.getAllByRole("columnheader")
+			.map((cell) => cell.textContent);
+		expect(headers).toEqual(["Date", "Condition", "HRV", "Sleep", "Readiness", "Short sleep", "HRV falling", "Tags"]);
+		expect(rowText(within(table).getAllByRole("row")[1])).toEqual(["Tue, Oct 20", "Green", "Clear", "Clear", "Clear", "Clear", "Fired", "None"]);
 	});
 
 	it("draws a Tags row with a titled marker per tagged day and lists the tags in the screen-reader table", () => {
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} tags={[{ date: "2026-10-16", tags: ["illness", "travel"] }]} />);
 
 		expect(screen.getByTitle("Fri, Oct 16: Illness, Travel")).toHaveClass("bg-muted");
-		const cells = Array.from(screen.getByTestId("strip-grid").children[5].children[1].children);
+		const cells = Array.from(screen.getByTestId("strip-grid").children[6].children[1].children);
 		expect(cells).toHaveLength(5);
 		expect(cells.filter((cell) => cell.classList.contains("bg-muted"))).toHaveLength(1);
 		expect(cells.indexOf(screen.getByTitle("Fri, Oct 16: Illness, Travel"))).toBe(1);
 
 		const table = screen.getByRole("table", { name: "Readiness Throttle by day" });
 		const rows = within(table).getAllByRole("row");
-		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "None"]);
-		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "Illness, Travel"]);
+		expect(rowText(rows[1])).toEqual(["Thu, Oct 15", "Green", "Clear", "Clear", "Clear", "Clear", "Clear", "None"]);
+		expect(rowText(rows[2])).toEqual(["Fri, Oct 16", "Red", "Fired", "Clear", "Clear", "Clear", "Clear", "Illness, Travel"]);
 		expect(screen.getByText("Tagged day")).toBeInTheDocument();
 	});
 
@@ -128,15 +148,15 @@ describe("ThrottleStripView", () => {
 		render(<ThrottleStripView days={rangeDays("2026-10-15", 12)} selectedDate={null} onSelectDay={onSelectDay} />);
 
 		const grid = screen.getByTestId("strip-grid");
-		const rows = Array.from(grid.children).slice(0, 6);
-		expect(rows).toHaveLength(6);
-		// The Condition row and the four signal rows navigate by Monday; the Tags row shows tag presence and draws no ticks (M6.55).
-		for (const row of rows.slice(0, 5)) {
+		const rows = Array.from(grid.children).slice(0, 7);
+		expect(rows).toHaveLength(7);
+		// The Condition row and the five signal rows navigate by Monday; the Tags row shows tag presence and draws no ticks (M6.55).
+		for (const row of rows.slice(0, 6)) {
 			const cells = Array.from(row.children[1].children);
 			const dividers = cells.flatMap((cell, index) => (cell.classList.contains("before:bg-hairline-strong") ? [index] : []));
 			expect(dividers).toEqual([4, 11]);
 		}
-		const tagsCells = Array.from(rows[5].children[1].children);
+		const tagsCells = Array.from(rows[6].children[1].children);
 		expect(tagsCells.some((cell) => cell.classList.contains("before:bg-hairline-strong"))).toBe(false);
 		expect(screen.getByTitle("Mon, Oct 19: Green")).toHaveClass("before:bg-hairline-strong");
 		expect(screen.getByTitle("Sun, Oct 18: Green")).not.toHaveClass("before:bg-hairline-strong");
@@ -211,7 +231,7 @@ describe("ThrottleStripView", () => {
 	it("gives the pointer cursor to the clickable condition cells and no other cell", () => {
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 
-		const rows = Array.from(screen.getByTestId("strip-grid").children).slice(0, 6);
+		const rows = Array.from(screen.getByTestId("strip-grid").children).slice(0, 7);
 		// The Condition row's day cells are buttons: they read as clickable on hover.
 		for (const cell of Array.from(rows[0].children[1].children)) {
 			expect(cell).toHaveClass("cursor-pointer");
@@ -248,8 +268,8 @@ describe("ThrottleStripView", () => {
 		// No selection draws no marker row at all, so the unselected dashboard shots stay byte-identical.
 		render(<ThrottleStripView days={days} selectedDate={null} onSelectDay={onSelectDay} />);
 		expect(screen.queryByTestId("selection-bar")).not.toBeInTheDocument();
-		// Condition row, four signal rows, Tags row, month axis: nothing between the Tags row and the axis.
-		expect(Array.from(screen.getByTestId("strip-grid").children)).toHaveLength(7);
+		// Condition row, five signal rows, Tags row, month axis: nothing between the Tags row and the axis.
+		expect(Array.from(screen.getByTestId("strip-grid").children)).toHaveLength(8);
 	});
 
 	it("leaves the drawn grid to assistive technology now that its condition cells are focusable buttons", () => {
