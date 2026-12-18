@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Autonomics.Storage;
 
-/// <summary>EF Core implementation of <see cref="IRunComparisonStore"/>: read-only, untracked, and the activity name is never selected.</summary>
+/// <summary>EF Core implementation of <see cref="IRunComparisonStore"/>: read-only and untracked; the activity name is selected only to match the route rules on read and never leaves the comparison.</summary>
 public sealed class RunComparisonStore : IRunComparisonStore
 {
 	private readonly IDbContextFactory<AutonomicsDbContext> _contextFactory;
@@ -38,6 +38,7 @@ public sealed class RunComparisonStore : IRunComparisonStore
 				TypeKey = e.TypeKey,
 				WorkoutType = e.WorkoutType,
 				WorkoutRule = e.WorkoutRule,
+				Name = e.Name,
 				HrSource = e.HrSource,
 				DistanceM = e.DistanceM,
 				DurationS = e.DurationS,
@@ -45,6 +46,7 @@ public sealed class RunComparisonStore : IRunComparisonStore
 				AvgSpeedMps = e.AvgSpeedMps,
 				Fastest1kS = e.Fastest1kS,
 				Fastest5kS = e.Fastest5kS,
+				ElevationGainM = e.ElevationGainM,
 				AvgHrBpm = e.AvgHrBpm,
 				MaxHrBpm = e.MaxHrBpm,
 				Z4S = e.Z4S,
