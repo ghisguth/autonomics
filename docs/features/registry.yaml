@@ -200,7 +200,7 @@ batches:
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
   tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
-    M5.36, M6.115]
+    M5.36, M6.115, M6.117]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -8124,3 +8124,16 @@ tasks:
     compliant. [2026-12-18 blocked] a defect in M4.69, itself a fix: fix it in B014 too? Only on the user''s word: tools/arg.py
     unblock M6.116 and batch-add M6.116, or cancel it'
   fixes: M4.69
+- id: M6.117
+  milestone: M6
+  title: 'Runs: the deltas caption counts flagged sessions too — "of 13" beside the verdict summary and exclusion note
+    "of 11"'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B014 review: M4.56 falsifier round 1 observation; the caption composes from group.sessions.length while verdictSummary
+    and the exclusion note use the eligible count; the composition predates M4.56 but the flagged-vs-eligible divergence
+    is M4.56 flag.'
+  fixes: M4.56
+  batch: B014
