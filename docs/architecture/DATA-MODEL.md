@@ -172,6 +172,7 @@ Single row (`id = 1`, a CHECK keeps it so; the migration seeds it with empty sec
 | `run_classification` | `jsonb` | `{ "rules": [...] }`, the ordered rules of ANALYTICS.md §4 |
 | `targets` | `jsonb` | `weightMinKg`, `weightMaxKg`, `leanMassFloorKg` in kg (null until set) and the weekly template `plannedQualityRunsPerWeek` (1), `plannedLongRunsPerWeek` (1), `plannedStrengthSessionsMin` (2), `plannedStrengthSessionsPerWeek` (3), each 0..7; the column is never null (seeded `{}`), a missing key takes its default |
 | `strength` | `jsonb` | `{ "exercises": [ { exercise, minReps, maxReps, incrementKg? } ] }`, the double-progression advisor's rep ranges per exercise (ANALYTICS.md §6); the column is never null (seeded `{}`), an empty list configures nothing |
+| `training_calendar` | `jsonb` | `{ "blocks": [ { name, startDate, endDate, retestDate?, waveWeeks? } ] }`, the training block calendar (M4.64): each block's dates, an optional re-test date inside them and an optional repeating wave of `build`/`deload`/`push`/`test` weeks (ANALYTICS.md §7, §8); the column is never null (seeded `{}`), no blocks configures no calendar |
 | `updated_at` | `timestamptz` | null until the first `PUT /api/settings` |
 
 Keys use the wire names (camelCase), so a stored value is the API body. A missing key takes the C# initializer default

@@ -135,7 +135,7 @@ shows the failure instead.
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
 | GET | `/api/body/goal?date=` | exists: the cut tracker verdict as of a date (`BodyGoalDto`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
-| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, long-run route rules, targets and the strength rep ranges (`SettingsDto`) |
+| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, long-run route rules, targets, the strength rep ranges and the training block calendar (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
@@ -158,8 +158,10 @@ shows the failure instead.
   values the baseline window held),
   `previousValue` (readiness only) and `lowStatusDays` (HRV only). Numbers are unrounded. Each day also carries
   `latestOvernightDate`: the latest date on or before `date` whose `daily_wellness` row has an overnight value, `null`
-  when the fetched range has none. The history has one entry per calendar day, ascending; a day with nothing to judge
-  is `unknown`, never absent.
+  when the fetched range has none. Each day also carries `trainingCalendar` (M4.64): the block week `date` sits in —
+  `blockName`, `weekNumber`, `weekType` (`build`, `deload`, `push`, `test`), `retestDate` and `daysUntilRetest` — or
+  `null` when no block covers it; a `deload` week softens the directive's strength guidance, ANALYTICS.md §8. The
+  history has one entry per calendar day, ascending; a day with nothing to judge is `unknown`, never absent.
 
 ### Export contract (exists)
 - `GET /api/export/markdown?from=&to=` takes the required inclusive range of the other read routes and answers `200`
@@ -192,7 +194,7 @@ shows the failure instead.
   (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, no long-run routes,
   targets `null`), and
   `updatedAt` is `null` until the first `PUT`.
-- `PUT /api/settings` replaces all four sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
+- `PUT /api/settings` replaces every section in full and ignores `updatedAt`; `200` with the stored settings. `400`
   (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `baselineDays` outside 7 to 365;
   `baselineGapDays` outside 0 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
   `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
@@ -210,7 +212,11 @@ shows the failure instead.
   empty or repeated `name`, a `namePattern` that does not compile, or `minElevationGainM` above `maxElevationGainM` is
   a `400` too. An exercise (`strength.exercises[i]`) with an empty or repeated (case-insensitive) `exercise`, a
   `minReps` or `maxReps` outside 1 to 100, `minReps` above `maxReps` or an `incrementKg` outside null or 0 to 100 is a
-  `400` too; saving the strength section never reprocesses the activities.
+  `400` too; saving the strength section never reprocesses the activities. A block (`trainingCalendar.blocks[i]`) with
+  an empty or over-80-character (trimmed) `name`, a year outside 1900-2200, an `endDate` before its `startDate`, an
+  overlapping `startDate`, a `waveWeeks` that is an empty list, longer than 52 or holds an unknown week type, or a
+  `retestDate` outside the block or outside 1900-2200 is a `400` too; saving the calendar never reprocesses the
+  activities.
 - `POST /api/settings/hr-zones` takes `validFrom`, `method`, `maxHrBpm`, `restingHrBpm`, an optional `note` and either
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with

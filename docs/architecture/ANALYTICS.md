@@ -297,6 +297,12 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   measures and VO2 max. Plus per week: run km, run sessions, strength sessions, total training load.
 - Summary cards: VO2 max start → latest, average HRV, RHR, sleep score, readiness, stress, run sessions/km/time,
   strength sessions, swim sessions, total load (`export_progress.py:1349`).
+- **Training block calendar** (M4.64, against `app_settings.training_calendar`): `TrainingCalendar.Resolve` maps one day
+  onto the block that covers it — the 1-based week number counted from the block's first day, and that week's role from
+  the block's own `waveWeeks` (default: build, build, build, deload, push, push, push, test repeating from the start).
+  The summary resolves the range's last day, never the system clock: `daysUntilRetest` counts down to the block's
+  optional re-test date (0 on the day, `null` once it has passed), and no block covering the day means no
+  `trainingCalendar`.
 - **Clipping**: a week is clipped to the requested range (the POC's first week, 2026-08-10, holds 08-14 to 08-16);
   each week reports the days it covers and how many have a daily row. Every week that overlaps the range is listed.
 - **Zero versus null**: activity counts and sums are over the activities that exist (a week without runs has 0 km); a
@@ -430,6 +436,11 @@ Three signals, each judged **against the user's own baseline**, computed on read
   short night still reads "(short sleep)" verbatim; Red — "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at
   the same working weights." The API returns each voting signal's value, baseline, threshold and verdict plus
   `shortSleep` and `hrvFalling`, so the card shows exactly which signal triggered.
+- **Deload weeks** (M4.64, against `app_settings.training_calendar`): a day the training block calendar resolves to a
+  `deload` week replaces the strength-volume clause instead of contradicting it — Green reads "Z4/Z5 work cleared;
+  deload week (2 sets, 3–4 RIR).", with holds "Threshold cleared, hold intervals (<reasons>); deload week
+  (2 sets, 3–4 RIR).", and Red "Z1/Z2 cardio only; deload week (2 sets, 3–4 RIR).". Every other week keeps the
+  directives verbatim and `unknown` stays `null`.
 
 **Calibration evidence** (from the POC's 2026-08-14 → 2026-11-18 report): average sleep score 57/100 and average
 readiness 25/100 (often 1–30 after normal sessions, because Garmin assigns 40–84 h recovery), while the 7-day HRV
