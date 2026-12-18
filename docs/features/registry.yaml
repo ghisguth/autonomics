@@ -8201,6 +8201,7 @@ tasks:
   batch: B014
   startedAt: 2026-12-18T09:28-08:00
   brief: docs/features/briefs/M4.72.md
+  rejections: {tests: 1}
 - id: M4.73
   milestone: M4
   title: 'Seeder: archive and restore day_tags (user input with no raw source), as M4.72 does for activity_workout_overrides'
