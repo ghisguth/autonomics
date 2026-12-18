@@ -7832,7 +7832,7 @@ tasks:
     the Summary and in the Throttle directive'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: [M4.58]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
@@ -7841,6 +7841,11 @@ tasks:
   startedAt: 2026-12-18T03:12-08:00
   brief: docs/features/briefs/M4.64.md
   rejections: {tests: 2}
+  doneAt: 2026-12-18T05:31-08:00
+  report: docs/features/reports/M4.64.md
+  commits: [fea90ed3, cd3103fd, 1a4faeda, 0024e20d, 4cd7a974, e456675e, cd036ee4, 2c48546f, b2c8671f, d5047dad, 57a4591e,
+    3728adc0]
+  falsifierGoSha: 3728adc0
 - id: M4.65
   milestone: M4
   title: 'Weekly template adherence: a planned week (long run, strength sessions, one intensity run, Z2 base runs, rest
