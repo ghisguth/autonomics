@@ -5,6 +5,7 @@
   "groups": [
     {
       "workoutType": "other",
+      "route": null,
       "basis": "steadyState",
       "sessions": [
         {

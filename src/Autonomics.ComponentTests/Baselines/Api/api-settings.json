@@ -144,7 +144,8 @@
         "structuredWorkout": null,
         "namePattern": null
       }
-    ]
+    ],
+    "routes": []
   },
   "targets": {
     "weightMinKg": null,
