@@ -289,7 +289,7 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 								<Hero>
 									{compliance.met} / {compliance.judged}
 								</Hero>
-								<p className="text-muted text-xs">{plural(compliance.judged, "day", "days")} met</p>
+								<p className="text-muted text-xs">{plural(compliance.met, "day", "days")} met</p>
 								<StepsStrip compliance={compliance} />
 								<p className="text-secondary text-xs whitespace-nowrap tabular-nums">
 									{formatGrouped(compliance.latest.steps, 0)} / {formatGrouped(compliance.latest.stepGoal, 0)} steps

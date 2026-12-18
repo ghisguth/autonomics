@@ -103,7 +103,7 @@ describe("TrainingSnapshotView", () => {
 		const steps = tile("Daily steps");
 		expect(within(steps).getByText("Nov 5–11")).toBeInTheDocument();
 		expect(within(steps).getByText("3 / 5")).toBeInTheDocument();
-		expect(within(steps).getByText("5 days met")).toBeInTheDocument();
+		expect(within(steps).getByText("3 days met")).toBeInTheDocument();
 		expect(
 			within(steps)
 				.getAllByRole("img")
