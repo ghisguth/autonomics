@@ -7832,12 +7832,14 @@ tasks:
     the Summary and in the Throttle directive'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.58]
   notes: 'Source: the user''s training plan, 2026-12-16 (architect''s idea, backlog by the user''s choice). Blocks and
     wave weeks are settings; the Summary shows the current block and week type, a deload week changes the directive''s
     set guidance (2 sets, 3-4 RIR). [2026-12-17 depends] added M4.58; removed -'
   batch: B014
+  startedAt: 2026-12-18T03:12-08:00
+  brief: docs/features/briefs/M4.64.md
 - id: M4.65
   milestone: M4
   title: 'Weekly template adherence: a planned week (long run, strength sessions, one intensity run, Z2 base runs, rest
