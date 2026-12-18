@@ -238,6 +238,19 @@ public sealed class RunComparisonsTests
 	}
 
 	[Fact]
+	public void CalculateShouldRoundFlaggedZ4MinutesUpSoItNeverReadsCompliant()
+	{
+		// Arrange
+		var runs = new[] { Run(1, "longZ2", z4S: 302), Run(2, "longZ2", z4S: 300) };
+
+		// Act
+		var sessions = Calculate(runs).Groups.ShouldHaveSingleItem().Sessions;
+
+		// Assert
+		sessions.Select(s => s.Z2ComplianceFlag).ShouldBe(["planned Z2, Z4 5.1 min (limit 5)", null]);
+	}
+
+	[Fact]
 	public void CalculateShouldOrderTheHeartRateAndZ4PartsOfTheFlag()
 	{
 		// Arrange / Act

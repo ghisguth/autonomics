@@ -175,10 +175,15 @@ public static class RunComparisons
 			parts.Add(string.Create(CultureInfo.InvariantCulture, $"avg HR {hr} bpm (limit {settings.Z2MaxAvgHrBpm})"));
 		}
 
-		if (r.Z4S is { } z4 && z4 / 60m > (decimal)settings.Z2MaxZ4Min)
+		if (r.Z4S is { } z4)
 		{
-			var measured = Rounded(z4 / 60m, 1)!.Value.ToString("0.#", CultureInfo.InvariantCulture);
-			parts.Add(string.Create(CultureInfo.InvariantCulture, $"Z4 {measured} min (limit {settings.Z2MaxZ4Min.ToString("0.##", CultureInfo.InvariantCulture)})"));
+			var minutes = z4 / 60m;
+			if (minutes > (decimal)settings.Z2MaxZ4Min)
+			{
+				// Ceiling to one decimal: rounding would let a flagged run display at exactly its limit and read compliant.
+				var measured = (Math.Ceiling(minutes * 10m) / 10m).ToString("0.#", CultureInfo.InvariantCulture);
+				parts.Add(string.Create(CultureInfo.InvariantCulture, $"Z4 {measured} min (limit {settings.Z2MaxZ4Min.ToString("0.##", CultureInfo.InvariantCulture)})"));
+			}
 		}
 
 		return parts.Count == 0 ? null : "planned Z2, " + string.Join(", ", parts);
