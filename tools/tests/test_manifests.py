@@ -1676,6 +1676,49 @@ class ProdModeFromContextTests(unittest.TestCase):
                 self.assertIn("AUTONOMICS_REGISTRY", result.stderr)
                 self.assertEqual([], calls)
 
+    def _skaffold_profiles(self):
+        """The profile names of every skaffold config (by path relative to ROOT) and the root config's router
+        profiles: each name it defines and the deploy configs it activates."""
+        paths = [os.path.join(ROOT, "skaffold.yaml")]
+        paths += sorted(glob.glob(os.path.join(ROOT, "deploy", "skaffold-*.yaml")))
+        found, routers, root = {}, {}, None
+        for path in paths:
+            with open(path, encoding="utf-8") as handle:
+                config = yaml.safe_load(handle)
+            found[os.path.relpath(path, ROOT)] = {profile["name"] for profile in config.get("profiles") or []}
+            if root is None:
+                root = config
+        for profile in root.get("profiles") or []:
+            for patch in profile.get("patches") or []:
+                if patch.get("path") == "/requires":
+                    routers[profile["name"]] = [required["path"] for required in patch.get("value") or []]
+        return found, routers
+
+    # passes-at-base: 051e5f6 already carries the fix this pins; reverting its VERIFY_PROFILE line turns it red.
+    def test_every_profile_string_the_scripts_pass_resolves_offline(self):
+        # M5.36 item 1: the fake skaffold records the `-p` strings without checking them, so a string naming a
+        # profile the activated config does not define (`prod,prod-local,verify` before 051e5f6) passed every gate.
+        # Each comma-separated name resolves against the root config plus the deploy configs the string's own
+        # router profiles activate -- never against all eight configs.
+        profiles, routers = self._skaffold_profiles()
+        for script in ("deploy.sh", "e2e.sh", "migrate.sh"):
+            for context in (self.PROD, self.LOCAL):
+                with self.subTest(script=script, context=context):
+                    if os.path.exists(self.calls):
+                        os.remove(self.calls)
+                    _, calls = self._run(script, context)
+                    strings = [match.group(1) for call in calls if call.startswith("skaffold")
+                               for match in [re.search(r"(?:-p|--profile) (\S+)", call)] if match]
+                    self.assertTrue(strings, f"{script} passed skaffold no profile on context {context}")
+                    for string in strings:
+                        active = set(profiles["skaffold.yaml"])
+                        for name in string.split(","):
+                            for required in routers.get(name, ()):
+                                active |= profiles[required]
+                        for name in string.split(","):
+                            self.assertIn(name, active, f"{script} on {context} passes '{string}': the config(s) "
+                                                       f"it activates define no profile '{name}'")
+
 
 SECRET_REF = {"secretKeyRef": {"name": "postgres-credentials", "key": "password"}}
 LITERAL_PASSWORDS = (
