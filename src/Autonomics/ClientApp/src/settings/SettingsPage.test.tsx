@@ -1230,6 +1230,10 @@ describe("SettingsPage", () => {
 			client.setQueryData(["strength", "2026-11-10", "2026-12-09"], {});
 			client.setQueryData(queryKeys.settings(), withStrength);
 			expect(await screen.findByLabelText("Exercise (1)")).toHaveValue("Leg Press");
+			expect(screen.getByLabelText("Max reps (1)")).toHaveAttribute("step", "1");
+			expect(screen.getByLabelText("Increment kg (1)")).toHaveAttribute("step", "any");
+			expect(screen.getByLabelText("Max reps (1)")).toHaveClass("tabular-nums");
+			expect(screen.queryByText(/No exercise has a rep range yet/)).not.toBeInTheDocument();
 			await user.clear(screen.getByLabelText("Max reps (1)"));
 			await user.type(screen.getByLabelText("Max reps (1)"), "15");
 			await user.click(screen.getByRole("button", { name: "Save" }));
@@ -1263,6 +1267,19 @@ describe("SettingsPage", () => {
 			await user.click(screen.getByRole("button", { name: "Save" }));
 
 			expect(screen.getByLabelText("Max reps (1)")).toHaveAccessibleDescription(/Must be between 1 and 100\./);
+			expect(screen.getByLabelText("Max reps (1)")).toHaveClass("border-bad");
+		});
+
+		it("refuses a blank exercise row with a client-side Required error and no PUT", async () => {
+			const { client, user } = await open();
+			client.setQueryData(queryKeys.settings(), withStrength);
+			await screen.findByLabelText("Exercise (1)");
+			await user.click(screen.getByRole("button", { name: "Add exercise" }));
+			await user.click(screen.getByRole("button", { name: "Save" }));
+
+			expect(screen.getByLabelText("Exercise (2)")).toHaveAccessibleDescription(/Required/);
+			expect(screen.getByLabelText("Min reps (2)")).toHaveAccessibleDescription(/Required/);
+			expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
 		});
 	});
 });

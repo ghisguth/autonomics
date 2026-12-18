@@ -35,6 +35,12 @@ describe("SettingsFormView", () => {
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 	});
 
+	it("hints at the rep-range absence until an exercise has one", () => {
+		render(<SettingsFormView {...props()} />);
+
+		expect(screen.getByText(/No exercise has a rep range yet/)).toBeInTheDocument();
+	});
+
 	it("shows the weekly template as whole numbers with the stored defaults", () => {
 		render(<SettingsFormView {...props()} />);
 
