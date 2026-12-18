@@ -134,7 +134,25 @@ describe("RunsPage", () => {
 		expect(within(strip).getByRole("button", { name: /Long run Z2 · River bend 1 run/ })).toBeInTheDocument();
 		expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toContain("Long run Z2 — River bend 1 session · no rule matched");
 		expect(document.getElementById("runs-longZ2")).not.toBeNull();
-		expect(document.getElementById("runs-longZ2-river-bend")).not.toBeNull();
+		expect(document.getElementById("runs-longZ2-river-bend-2")).not.toBeNull();
+	});
+
+	it("keeps two routes whose slugs collide in separate sections", async () => {
+		const colliding = {
+			...comparisons,
+			groups: [
+				...comparisons.groups,
+				group({ workoutType: "longZ2", route: "Hills", basis: "steadyState", sessions: [session({ activityId: 3002, date: "2026-10-12" })], deltas: null, verdict: "insufficientData", verdictSummary: null }),
+				group({ workoutType: "longZ2", route: "hills", basis: "steadyState", sessions: [session({ activityId: 3003, date: "2026-10-14" })], deltas: null, verdict: "insufficientData", verdictSummary: null }),
+			],
+		};
+		vi.mocked(fetch).mockImplementation(async (input) => (String(input) === requested ? new Response(JSON.stringify(colliding)) : new Response("", { status: 404 })));
+
+		renderWithProviders(<RunsPage />, url);
+
+		await screen.findByText("5 runs in 4 comparisons");
+		expect(document.getElementById("runs-longZ2-hills-2")).not.toBeNull();
+		expect(document.getElementById("runs-longZ2-hills-3")).not.toBeNull();
 	});
 
 	it("opens the activity drawer from a date button and fetches its detail", async () => {

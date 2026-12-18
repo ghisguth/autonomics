@@ -37,7 +37,7 @@ describe("RunGroupView heading and basis", () => {
 		render(<RunGroupView onOpenActivity={vi.fn()} group={group({ workoutType: "longZ2", route: "River bend" })} />);
 
 		expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Long run Z2 — River bend");
-		expect(document.getElementById("runs-longZ2-river-bend")).not.toBeNull();
+		expect(document.getElementById("runs-longZ2-river-bend-0")).not.toBeNull();
 		expect(document.getElementById("runs-longZ2")).toBeNull();
 	});
 

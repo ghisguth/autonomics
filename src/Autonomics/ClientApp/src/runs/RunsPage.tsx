@@ -32,8 +32,8 @@ export function RunsPage() {
 						{plural(comparisons.data.totalRuns, "run", "runs")} in {plural(comparisons.data.groups.length, "comparison", "comparisons")}
 					</p>
 					<RunStrip groups={comparisons.data.groups} />
-					{comparisons.data.groups.map((group) => (
-						<RunGroupView key={`${group.workoutType}-${group.route ?? ""}`} group={group} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
+					{comparisons.data.groups.map((group, index) => (
+						<RunGroupView key={`${group.workoutType}-${group.route ?? ""}`} group={group} index={index} onOpenActivity={(activityId) => setParams(withActivity(params, activityId), { state: { activityOpened: true } })} />
 					))}
 				</>
 			)}

@@ -304,14 +304,14 @@ function JudgingInfo({ basis }: { basis: RunComparisonBasis }) {
 }
 
 /** One comparison group — a workout type or one route of a long run: its verdict as the API judged it, the first-to-latest change (the API's summary sentence only when the API sent none), the matched rule in the header (or under each date in a mixed group) and the session table with a Settings hint when the Z4 minutes are all missing. */
-export function RunGroupView({ group, onOpenActivity }: { group: RunWorkoutGroupDto; onOpenActivity: (activityId: number) => void }) {
+export function RunGroupView({ group, index = 0, onOpenActivity }: { group: RunWorkoutGroupDto; index?: number; onOpenActivity: (activityId: number) => void }) {
 	const headingId = useId();
 	const label = group.route === null ? workoutLabels[group.workoutType] : `${workoutLabels[group.workoutType]} — ${group.route}`;
 	const { label: verdictLabel, tone, Icon } = verdicts[group.verdict];
 	const shared = sharedRule(group.sessions);
 	const flagged = group.sessions.filter((s) => s.z2ComplianceFlag !== null).length;
 	return (
-		<section id={sectionId(group.workoutType, group.route)} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-3">
+		<section id={sectionId(group.workoutType, group.route, index)} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-3">
 			<h2 id={headingId} className="text-lg font-semibold">
 				{label}{" "}
 				<span className="text-muted text-sm font-normal">

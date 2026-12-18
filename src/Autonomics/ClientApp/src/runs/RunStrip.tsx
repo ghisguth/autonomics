@@ -11,13 +11,13 @@ export function RunStrip({ groups }: { groups: readonly RunWorkoutGroupDto[] }) 
 	return (
 		<div className="relative">
 			<nav ref={row} aria-label="Run groups" className="flex w-full min-w-0 [scrollbar-width:none] gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-				{groups.map((group) => {
+				{groups.map((group, index) => {
 					const { label, tone } = verdicts[group.verdict];
 					return (
 						<button
 							key={`${group.workoutType}-${group.route ?? ""}`}
 							type="button"
-							onClick={() => document.getElementById(sectionId(group.workoutType, group.route))?.scrollIntoView({ block: "start" })}
+							onClick={() => document.getElementById(sectionId(group.workoutType, group.route, index))?.scrollIntoView({ block: "start" })}
 							className="border-hairline bg-surface text-secondary hover:text-primary focus-visible:outline-brand relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 sm:h-9"
 						>
 							<span className={tone}>

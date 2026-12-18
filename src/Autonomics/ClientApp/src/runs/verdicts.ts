@@ -21,9 +21,9 @@ export const verdicts: Record<RunComparisonVerdict, { label: string; tone: strin
 	insufficientData: { label: "Not enough data", tone: "text-muted", Icon: CircleHelp },
 };
 
-/** The id of a comparison group's section — the workout type plus, for a routed long run, its route — the target of its strip pill. */
-export function sectionId(workoutType: WorkoutType, route: string | null = null): string {
-	return route === null || route === "" ? `runs-${workoutType}` : `runs-${workoutType}-${slug(route)}`;
+/** The id of a comparison group's section — the workout type plus, for a routed long run, its route and its position in the API order — the target of its strip pill. The position keeps two routes whose slugs collide ("Hills", "hills") from sharing an id. */
+export function sectionId(workoutType: WorkoutType, route: string | null = null, index = 0): string {
+	return route === null || route === "" ? `runs-${workoutType}` : `runs-${workoutType}-${slug(route)}-${index}`;
 }
 
 /** The route name as an id-safe fragment: lower-case letters and digits, every other run of characters one dash. */
