@@ -29,10 +29,11 @@ PROFILE_PREFIX=""
 # The local e2e gate (AUTONOMICS_E2E_LOCAL) is set by the `local` profile, only for the configured local context.
 # Production builds with the prod-local overlay: its site ConfigMap merges site.env with the gitignored
 # site.local.env (the guard above proved the file exists), so the manifests carry this deployment's real values.
+# Only the app config takes prod-local; the verify config has no such profile, so it gets prod,verify (as e2e.sh).
 VERIFY_PROFILE="verify"
 if [ "${KUBE_CONTEXT}" = "${PROD_CONTEXT}" ]; then
 	PROFILE_PREFIX="prod,prod-local,"
-	VERIFY_PROFILE="prod,prod-local,verify"
+	VERIFY_PROFILE="prod,verify"
 elif [ "${KUBE_CONTEXT}" = "${LOCAL_CONTEXT}" ]; then
 	VERIFY_PROFILE="verify,local"
 fi

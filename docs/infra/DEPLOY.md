@@ -30,14 +30,14 @@ file. The override must set all six keys.
 | `AUTONOMICS_PROD_TLS_SECRET` | its name; `make prod-tls-copy` copies it into `autonomics` as `tls` |
 
 Readers: the Makefile (`include deploy/site.env` then `-include deploy/site.local.env`, the override winning),
-`deploy/scripts/site.sh` (`site_value KEY`: reads `site.env` then `site.local.env`, and fails on a missing or empty
-key before any call) and kustomize: `kustomize/prod` builds from `site.env` alone (a fresh clone and CI never have
-the override), while `kustomize/prod-local` merges both files and the `prod-local` profile of
-`skaffold-autonomics.yaml` selects it — `deploy.sh` passes `-p prod,prod-local,...` for production. A ConfigMap
-generator feeds the two replacements that fill the IngressRoute `match` and the app's `CLUSTER` variable; the two
-base manifests carry the visible placeholders `site.invalid` and `set-from-deploy-site-env`. kustomize rejects the
-same key from two env files, so `prod-local` merges the override key by key with replacements: a key the override
-lacks fails the build.
+`deploy/scripts/site.sh` (`site_value KEY`: reads `site.env` then `site.local.env`, and fails on a missing or empty key
+before any call) and kustomize: `kustomize/prod` builds from `site.env` alone (a fresh clone and CI never have the
+override), while `kustomize/prod-local` merges both files and the `prod-local` profile of `skaffold-autonomics.yaml`
+selects it — `deploy.sh` passes `-p prod,prod-local,autonomics` for the app in production (the verify config takes
+`-p prod,verify`). A ConfigMap generator feeds the two replacements that fill the IngressRoute `match` and the app's
+`CLUSTER` variable; the two base manifests carry the visible placeholders `site.invalid` and
+`set-from-deploy-site-env`. kustomize rejects the same key from two env files, so `prod-local` merges the override key
+by key with replacements: a key the override lacks fails the build.
 
 To use a value in a command you run by hand, read it from the repo root with `site_value`, never with `source`:
 

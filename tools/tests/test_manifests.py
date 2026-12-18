@@ -1563,12 +1563,12 @@ class ProdModeFromContextTests(unittest.TestCase):
         return [m.group(1) for call in calls for m in [re.search(r" -p (\S*verify\S*)", call)] if m]
 
     def test_only_the_configured_local_context_sets_the_local_e2e_gate(self):
-        # Only deploy.sh renders the production kustomization, so only it selects the prod-local overlay.
-        prod_verify = {"deploy.sh": ["prod,prod-local,verify"], "e2e.sh": ["prod,verify"]}
+        # deploy.sh selects the prod-local overlay only for the app config (autonomics); the verify config takes
+        # prod,verify in both scripts.
         for script in ("deploy.sh", "e2e.sh"):
             with self.subTest(script=script):
                 self.assertEqual(["verify,local"], self._verify_profiles(script, self.LOCAL))
-                self.assertEqual(prod_verify[script], self._verify_profiles(script, self.PROD))
+                self.assertEqual(["prod,verify"], self._verify_profiles(script, self.PROD))
                 self.assertEqual(["verify"], self._verify_profiles(script, "other-context"))
 
     def test_production_refuses_without_the_local_override(self):
