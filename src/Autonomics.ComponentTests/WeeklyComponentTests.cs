@@ -69,6 +69,45 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetWeeklyShouldJudgeLongRunsByTheStoredZ2CeilingsAsync()
+	{
+		// Arrange: a stored 100 bpm ceiling; the week holds one long Z2 run at 120 bpm — compliant by default, not by the user's own limit.
+		var connection = await postgres.CreateDatabaseAsync();
+		var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 17, 10, 0, 0, TimeSpan.Zero));
+		await using var factory = new AutonomicsWebApplicationFactory(connection, time);
+		using var client = CreateClient(factory);
+		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
+		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
+		{
+			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
+			if (row is null)
+			{
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = """{"z2MaxAvgHrBpm":100}""", Targets = "{}" });
+			}
+			else
+			{
+				row.RunClassification = """{"z2MaxAvgHrBpm":100}""";
+			}
+
+			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+		}
+
+		var longRun = RollupSeed.Activity(Monday.AddDays(1), "running", "longZ2");
+		longRun.DistanceM = 20000;
+		longRun.AvgHrBpm = 120;
+		await RollupSeed.AddActivitiesAsync(factory, longRun);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-13", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert: the run counts as a long run but not as compliant, so the long slot misses.
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var adherence = json["weeks"]!.AsArray().ShouldHaveSingleItem()!["adherence"]!.ShouldNotBeNull();
+		(adherence["longRuns"]!.GetValue<int>(), adherence["compliantLongRuns"]!.GetValue<int>(), adherence["slotsMet"]!.GetValue<int>(), adherence["slotsTotal"]!.GetValue<int>()).ShouldBe((1, 0, 0, 3));
+	}
+
+	[Fact]
 	public async Task GetWeeklyShouldClipWeeksToTheRangeAndIncludeBothEndsAsync()
 	{
 		// Arrange
