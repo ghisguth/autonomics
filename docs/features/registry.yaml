@@ -8155,5 +8155,13 @@ tasks:
   depends_on: []
   notes: 'B014 review, M4.70 falsifier round 1 observation: current-task resolution (tools/check.py:2290) falls back to
     started_task_ids — every in-progress task — when the tree is not a lane, and baseline_findings (check.py:2201) then
-    demands every changed baseline in the union of those reports. For arg-process.'
+    demands every changed baseline in the union of those reports. For arg-process. [2026-12-18 item 2] check-task visual-baselines
+    for a fix group compares the group reports against the land BASE: PNGs changed below BASE read as false RED (fixes
+    none)'
   fixes: none
+  items:
+  - {n: 2, title: 'check-task visual-baselines for a fix group compares the group reports against the land BASE: PNGs
+      changed below BASE read as false RED', fixes: none, at: '2026-12-18T07:48-08:00', notes: 'B014 fix group M6.115,M6.117
+      at 3ceb88e2 (kept log check-task.red-3ceb88e2-20261218T154432480685Z.log): the M6.117 report listed six PNGs, four
+      changed in 12ffd9b below the land BASE — false RED; worked around by listing only the shots changed since BASE.
+      Same current-task resolution path as the parent item.'}
