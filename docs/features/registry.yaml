@@ -7708,7 +7708,7 @@ tasks:
     or intervals), one long run and 2-3 strength sessions per week'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: [M4.56]
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Three strength sessions in five
     weeks were not visible as a gap anywhere. Add a setting for planned strength sessions per week and a compliance figure
@@ -7720,6 +7720,8 @@ tasks:
     for that compliance rule. The brief gives each item its own Done-when lines. [2026-12-17 depends] added M4.56; removed
     -'
   batch: B014
+  startedAt: 2026-12-17T20:19-08:00
+  brief: docs/features/briefs/M4.59.md
 - id: M4.60
   milestone: M4
   title: 'Hypotheses: effective n capped at n and Student t p-values for small n; H4 as one pre-specified predictor instead
