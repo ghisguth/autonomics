@@ -7955,7 +7955,7 @@ tasks:
   title: 'Runs: a planned-Z2 flag names the measured value and its limit ("Z4 12.5 min, limit 5"), never "no Z4"'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect review of B014 code, 2026-12-17. RunComparisons.Z2Flag (cd27653, src/Autonomics.Analytics/Runs/RunComparisons.cs)
     writes ''planned Z2, no Z4'' when the Z4 limit is 0 and the run HAD Z4 time, which reads as the opposite of what happened
@@ -7973,3 +7973,7 @@ tasks:
       and no ''(no strap)'' in the export (MarkdownReport.cs). Test both.'}
   startedAt: 2026-12-17T15:52-08:00
   brief: docs/features/briefs/M4.69.md
+  doneAt: 2026-12-17T16:21-08:00
+  report: docs/features/reports/M4.69.md
+  commits: [e7e03d00, 777ad7d6, ec649548, 9da1ad9f]
+  falsifierGoSha: 9da1ad9f
