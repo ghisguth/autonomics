@@ -7692,7 +7692,7 @@ tasks:
     short sleep'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Source: external review of the live site, 2026-12-16 (relayed by the user). Fire when the 7-day HRV average
     dropped by more than half of the 60-day standard deviation over the last 5 days and last night''s HRV is below the
@@ -7708,6 +7708,10 @@ tasks:
   startedAt: 2026-12-17T21:48-08:00
   brief: docs/features/briefs/M4.58.md
   rejections: {tests: 1}
+  doneAt: 2026-12-18T00:25-08:00
+  report: docs/features/reports/M4.58.md
+  commits: [42de2f23, 72a61ed6, e88189d7, d73fdb94, 868dd189, 77cee1ab, a8cda6b4, 399431e8]
+  falsifierGoSha: 399431e8
 - id: M4.59
   milestone: M4
   title: 'Strength sessions per week against a planned number, and weekly template adherence: one quality run (threshold
