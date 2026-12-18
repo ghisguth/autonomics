@@ -4,7 +4,8 @@
 // /tmp/autonomics/<checkout>/worktrees/falsify-<ID>; on OMP nothing did (B009, M6.31: `git restore --source=<base>`
 // and `git checkout HEAD --` ran in the main checkout). For every tool call of the `arg-falsify` agent except read,
 // grep and glob, this asks tools/falsifier_guard.py (stdlib Python, the tested decision) and blocks on its answer.
-// It fails closed: no working directory, a guard that cannot run, or any exit other than 0 blocks the call.
+// It fails closed: no working directory, a guard that cannot run, or any exit other than 0 blocks the call. The
+// guard's answer carries its own advice (a mutation goes to the worktree; an unlisted tool is answered BLOCKED).
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,12 +16,10 @@ const READ_TOOLS = new Set(["read", "grep", "glob"]);
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GUARD = join(REPO, "tools", "falsifier_guard.py");
 const VENV_PYTHON = join(REPO, ".venv", "bin", "python");
-const ADVICE =
-  "Mutations belong in /tmp/autonomics/<checkout>/worktrees/falsify-<ID>; make the change there and rerun. " +
-  "Answer BLOCKED <ID> permission: <command> only if the experiment cannot run in that worktree.";
+const ADVICE = "Answer BLOCKED <ID> permission: <tool call> if the experiment cannot run without it.";
 
 function block(reason: string) {
-  return { block: true, reason: `falsifier-guard: ${reason.trim()}. ${ADVICE}` };
+  return { block: true, reason: `falsifier-guard: ${reason.trim()}` };
 }
 
 export default function falsifierGuard(pi: any) {
@@ -30,7 +29,7 @@ export default function falsifierGuard(pi: any) {
     if (READ_TOOLS.has(tool)) return undefined;
     const input = event?.input ?? {};
     const cwd = typeof input.cwd === "string" ? input.cwd : ctx?.cwd;
-    if (typeof cwd !== "string" || cwd === "") return block("no working directory for the call");
+    if (typeof cwd !== "string" || cwd === "") return block(`no working directory for the call. ${ADVICE}`);
     const python = existsSync(VENV_PYTHON) ? VENV_PYTHON : "python3";
     const run = spawnSync(python, [GUARD], {
       cwd: REPO,
@@ -38,8 +37,9 @@ export default function falsifierGuard(pi: any) {
       encoding: "utf8",
       timeout: 15000,
     });
-    if (run.error) return block(`the guard did not run (${run.error.message})`);
+    if (run.error) return block(`the guard did not run (${run.error.message}). ${ADVICE}`);
     if (run.status === 0) return undefined;
-    return block(run.stdout || run.stderr || `the guard exited ${run.status}`);
+    if (run.stdout) return block(run.stdout);
+    return block(`${(run.stderr || `the guard exited ${run.status}`).trim()}. ${ADVICE}`);
   });
 }

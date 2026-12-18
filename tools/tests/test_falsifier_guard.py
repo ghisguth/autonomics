@@ -112,6 +112,15 @@ class BlocksTest(GuardCase):
         self.assert_blocked(guard.decide("lsp", {"action": "rename", "file": VIEW}, self.repo))
         self.assert_blocked(guard.decide("lsp", {"action": "code_actions", "apply": True}, self.repo))
 
+    def test_an_unlisted_tool_is_not_called_a_mutation(self):
+        reason = guard.decide("python", {"code": "1"}, self.repo)
+        self.assertIn("BLOCKED <ID> permission: <tool>", reason)
+        self.assertNotIn("Mutations", reason)
+
+    def test_a_file_change_says_where_it_belongs(self):
+        reason = self.bash("git checkout HEAD -- %s" % VIEW)
+        self.assertIn("Mutations belong in %s/<checkout>/worktrees/falsify-<ID>" % ROOT, reason)
+
     def test_a_falsifier_md_outside_the_main_runs_folder(self):
         self.assert_blocked(self.write_to(os.path.join(self.repo, "docs/features/M6.31/falsifier.md")))
         self.assert_blocked(self.write_to(os.path.join(self.repo, "docs/features/runs/falsifier.md")))
@@ -160,6 +169,10 @@ class AllowsTest(GuardCase):
                                       "**TASK:** GO\nEOF" % (self.repo, SHA[:8])))
         self.assert_allowed(self.bash("cat >> docs/features/runs/M6.31/falsifier.md <<EOF\nmore\nEOF"))
         self.assert_allowed(self.bash("make check >/dev/null 2>&1 && echo ok >&2"))
+
+    def test_wait_for_a_background_job(self):  # B011-B014: 25 blocked calls, then `sleep 120` and `kill %sleep-1`
+        self.assert_allowed(guard.decide("wait", {"i": "Wait for make test-py result"}, self.repo))
+        self.assert_allowed(guard.decide("wait", {}, WT))
 
     def test_builds_and_tests_in_main(self):
         self.assert_allowed(self.bash("make check >/dev/null 2>&1; echo $?"))

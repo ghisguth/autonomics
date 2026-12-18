@@ -702,3 +702,33 @@ allows writing the verdict file through a heredoc redirection).
     hard.
 
     Now impossible: a second SPA lane idle only because a brief names the whole `ClientApp/visual/` folder.
+
+## The OMP falsifier may wait (2026-12-17, arg-process)
+69. **The OMP falsifier guard lets `wait` through** (2026-12-17). The owner asked: "Should we fix process?" Oh My Pi
+    mounts `wait` on every agent that has bash, so the falsifier's tools are the seven in its definition plus `wait`.
+    `wait` blocks until one of the agent's own background jobs finishes, and it changes no file. The guard of #45
+    knew only the seven and blocked `wait` as an unknown tool. That happened 25 times in 19 falsifier runs across
+    B011–B014 (in the 2026-12-13, 2026-12-15 and 2026-12-17 sessions, M5.22's falsifier and B014's M4.67 among them).
+    Each time, the falsifier fell back to `sleep 120` and `kill %sleep-1`, which AGENTS.md forbids: 14 bash calls of
+    that kind. The block also gave the same advice for every block, "Mutations belong in …", so a call that mutates
+    nothing was described as a mutation.
+
+    Not a cool-down case: the failures happened in the OMP sessions, not in this one, and they recur in four batches.
+    The rule was also actively blocking work, the exception of §1.
+
+    What changed: `falsifier_guard.py` allows `wait` alongside read, grep and glob. The advice is now part of the
+    guard's tested answer instead of a suffix added by the extension. A file change still says it belongs in the
+    `falsify-<ID>` worktree. An unlisted tool says which tools the guard knows and to answer
+    `BLOCKED <ID> permission: <tool>`. The extension adds advice only to its own fail-closed blocks: no working
+    directory, or a guard that did not run or printed nothing. Claude Code and Antigravity are unchanged: Claude Code
+    collects a background command through its notification and has no such guard, and Antigravity has no tool-call
+    hook.
+
+    Rule retired: none added. The prose rule against `sleep` loops in AGENTS.md stays, and now the falsifier can
+    follow it.
+
+    Red proof: on the old guard, `test_wait_for_a_background_job`, `test_an_unlisted_tool_is_not_called_a_mutation`
+    and `test_a_file_change_says_where_it_belongs` fail (3 of 33). On the new guard all 33 pass.
+
+    Now impossible: an OMP falsifier that started a gate in the background being refused the tool that collects it,
+    and so pushed into a forbidden `sleep` loop.

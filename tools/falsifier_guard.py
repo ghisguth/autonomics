@@ -3,7 +3,7 @@
 
 `.omp/extensions/falsifier-guard.ts` runs this for every tool call of the `arg-falsify` agent except read, grep and
 glob. Input on stdin: {"tool": <name>, "input": <the tool's arguments>, "cwd": <the call's directory>}. Exit 0
-allows the call; exit 1 blocks it and prints the reason. Bad input blocks (fail closed).
+allows the call; exit 1 blocks it and prints the reason with what to do instead. Bad input blocks (fail closed).
 
 The boundary is the falsifier's own allow list on Claude Code (`.claude/settings.json`, DECISIONS 38 and 45): a
 change to a file is made only under `realpath(/tmp/autonomics)/<checkout>/worktrees/`, plus the verdict file
@@ -22,6 +22,14 @@ from pathlib import Path
 SCRATCH = "/tmp/autonomics"
 REALPATH_IDIOM = re.compile(r"\$\(\s*realpath\s+/tmp/autonomics/?\s*\)")
 READ_TOOLS = {"read", "grep", "glob"}
+# OMP mounts `wait` on every agent with bash: it blocks until the agent's own background job finishes and changes no
+# file (DECISIONS 69). Blocking it sent the falsifier to `sleep` and `kill %sleep-1`, which AGENTS.md forbids.
+WAIT_TOOLS = {"wait"}
+LISTED_TOOLS = ("read", "grep", "glob", "wait", "bash", "edit", "write", "lsp")
+MUTATION_ADVICE = ("Mutations belong in %s/<checkout>/worktrees/falsify-<ID>; make the change there and rerun. Answer "
+                   "BLOCKED <ID> permission: <command> only if the experiment cannot run in that worktree.")
+UNLISTED_ADVICE = ("The guard knows only %s; answer BLOCKED <ID> permission: <tool> only if the experiment cannot run "
+                   "without it." % ", ".join(LISTED_TOOLS))
 WRITE_TOOLS = {"edit", "write"}
 PATH_FIELDS = ("path", "file_path", "file", "new_path", "rename", "to", "from", "target")
 LSP_READ = {"diagnostics", "definition", "references", "hover", "symbols", "type_definition", "implementation",
@@ -57,6 +65,10 @@ TARGET_OPTIONS = ("cp", "install", "ln", "mv")  # -t DIR / --target-directory=DI
 
 class BlockedError(Exception):
     """A tool call outside the falsifier's boundary; the message is the reason."""
+
+
+class UnlistedToolError(BlockedError):
+    """A tool the guard does not know: no mutation to move, so no worktree advice."""
 
 
 def scratch_root():
@@ -424,13 +436,13 @@ def check_worktree(rest, directory):
 
 
 def decide(tool, tool_input, cwd):
-    """None when the call is allowed, else the reason it is blocked."""
+    """None when the call is allowed, else the reason it is blocked and what to do instead."""
     try:
         if not isinstance(tool, str) or not isinstance(tool_input, dict):
             raise BlockedError("malformed tool call")
         if not isinstance(cwd, str) or not os.path.isabs(cwd):
             raise BlockedError("no working directory for the call")
-        if tool in READ_TOOLS:
+        if tool in READ_TOOLS or tool in WAIT_TOOLS:
             return None
         if tool in WRITE_TOOLS:
             check_write(tool, tool_input, cwd)
@@ -443,9 +455,11 @@ def decide(tool, tool_input, cwd):
         elif tool == "lsp":
             check_lsp(tool_input)
         else:
-            raise BlockedError("tool %r is not on the falsifier's list" % tool)
+            raise UnlistedToolError("tool %r is not on the falsifier's list" % tool)
+    except UnlistedToolError as err:
+        return "%s. %s" % (err, UNLISTED_ADVICE)
     except BlockedError as err:
-        return str(err)
+        return "%s. %s" % (err, MUTATION_ADVICE % scratch_root())
     return None
 
 
