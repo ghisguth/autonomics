@@ -112,11 +112,12 @@ never seeded back as if they were settings.
 The workout-type overrides (M4.72) live beside them, one file per row:
 `settings/activity_workout_overrides/<activity_id>.json` (an object with exactly `updated_at` and `workout_type`, the
 stored wire name). `db-seed` gives the file the `app_settings` precedence per activity: the file wins when the
-database row has no `updated_at` or an older one, a row saved at the same instant or later is kept (`database is
-newer`), rows without a file are untouched. `db-sync` removes the override files whose row the database no longer
-holds (an override reset through the API does not come back), only files named `<activity_id>.json`, under the same
-empty-table refusal and `--force-empty-removal`. `db-seed` stages every table in one transaction, so the overrides
-are committed with the raw rows before any reprocess reads them. `data/` is gitignored, so nothing personal enters git.
+database row has no `updated_at` or an older one, a row saved at the same instant or later is kept (counted Kept,
+`database is newer`), rows without a file are untouched. `db-sync` removes the override files whose row the database
+no longer holds (an override reset through the API does not come back), only files named `<activity_id>.json`, under
+the same empty-table refusal and `--force-empty-removal`. `db-seed` stages every table in one transaction, so the
+overrides are committed with the raw rows before any reprocess reads them. `data/` is gitignored, so nothing personal
+enters git.
 
 `make blob-seed` (M0.6) loads every `garmin/activities/<id>.zip` verbatim into `activity_fit_blobs` of the blob
 database with its lower-case sha256, the same hash `db-seed` writes as `fit_sha256`. One table row
