@@ -7115,7 +7115,7 @@ tasks:
     folders'
   tier: T2
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-15 (open-source prep, PUBLIC-EXPORT.md ''Before the export'' 3). The public copy drops docs/features/registry.yaml
     and docs/features/{briefs,reports,runs,batches}/ from every commit (filter-repo, M5.35). tools/arg.py, tools/check.py
@@ -7124,6 +7124,8 @@ tasks:
     check'' passes on a clean tree, and ''tools/arg.py add'' creates the registry file on first use. Prove it with tests
     that run the tools on a temporary repo with none of those paths. No change in behaviour when the registry exists.'
   batch: B015
+  startedAt: 2026-12-18T11:53-08:00
+  brief: docs/features/briefs/M5.31.md
 - id: M5.32
   milestone: M5
   title: 'Open source: remove the POC parity tooling (tools/poc_parity.py, its yaml, tests, fixture, golden and Makefile
