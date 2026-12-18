@@ -6,45 +6,29 @@ namespace Autonomics.Analytics.Hypotheses;
 
 /// <summary>
 /// The statistical primitives of the hypothesis engine, ported from the POC's <c>analyze_hypotheses.py</c>
-/// (F-403, docs/architecture/ANALYTICS.md §12). Every operation order is the POC's: it is the order of CPython's
-/// fallback <c>erfc</c> and of the POC's numpy code, and the goldens hold to 1e-9 relative.
+/// (F-403, docs/architecture/ANALYTICS.md §12). The fit operation orders are the POC's (its numpy code), and the
+/// goldens hold to 1e-9 relative; the p values are a deliberate departure (M4.60): two-sided Student's t with
+/// <c>n − 2</c> degrees of freedom instead of the POC's normal approximation, so small-n tests are conservative.
 /// </summary>
 public static class HypothesisStatistics
 {
-	/// <summary>The square root of pi, the normalisation of the <c>erfc</c> series and continued fraction.</summary>
-	private const double SqrtPi = 1.772453850905516027298167483341145182798;
+	/// <summary>The nine Lanczos coefficients (g = 7) of the log gamma.</summary>
+	private static readonly double[] LanczosCoefficients =
+	[
+		0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+		-176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+	];
 
-	/// <summary>Computes the complementary error function erfc(x) with CPython's fallback algorithm: a series
-	/// below 1.5, a continued fraction above; it agrees with Python's <c>math.erfc</c> to 5.8e-14 relative on
-	/// [-6, 26).</summary>
-	/// <param name="x">The argument.</param>
-	/// <returns>erfc(x), or <paramref name="x"/> itself when it is NaN.</returns>
-	public static double Erfc(double x)
-	{
-		if (double.IsNaN(x))
-		{
-			return x;
-		}
-
-		var ax = Math.Abs(x);
-		if (ax < 1.5)
-		{
-			return 1.0 - ErfSeries(x);
-		}
-
-		var cf = ErfcContinuedFraction(ax);
-		return x > 0.0 ? cf : 2.0 - cf;
-	}
-
-	/// <summary>Computes P(Z &gt; z) for the standard normal.</summary>
-	/// <param name="z">The z value.</param>
-	/// <returns>0.5 * erfc(z / sqrt(2)).</returns>
-	public static double NormSf(double z) => 0.5 * Erfc(z / Math.Sqrt(2.0));
-
-	/// <summary>Computes the two-sided normal p of a t statistic (the POC's normal approximation).</summary>
+	/// <summary>Computes the two-sided p of a Student's t statistic: the regularized incomplete beta
+	/// <c>I(df / (df + t²), df/2, 1/2)</c>, a Lentz continued fraction with a log-space (log-gamma) prefactor.</summary>
 	/// <param name="t">The t statistic.</param>
-	/// <returns>min(1, 2 * NormSf(|t|)).</returns>
-	public static double TwoSidedP(double t) => Math.Min(1.0, 2.0 * NormSf(Math.Abs(t)));
+	/// <param name="df">The degrees of freedom.</param>
+	/// <returns>The two-sided p, in (0, 1).</returns>
+	public static double TwoSidedP(double t, int df)
+	{
+		var d = (double)df;
+		return RegularizedIncompleteBeta(d / (d + (t * t)), d / 2.0, 0.5);
+	}
 
 	/// <summary>Computes the Newey-West bandwidth, floor(4 * (n / 100)^(2/9)), at least 1.</summary>
 	/// <param name="n">The number of observations.</param>
@@ -52,7 +36,9 @@ public static class HypothesisStatistics
 	public static int NeweyWestBandwidth(int n) => Math.Max(1, (int)Math.Floor(4.0 * Math.Pow(n / 100.0, 2.0 / 9.0)));
 
 	/// <summary>Fits y = b0 + b1 * x by OLS with Bartlett Newey-West HAC standard errors, the POC's
-	/// <c>ols_newey_west</c> unrolled to its two columns; the caller guarantees a non-constant x.</summary>
+	/// <c>ols_newey_west</c> unrolled to its two columns; the caller guarantees a non-constant x. The p values
+	/// are two-sided Student's t with <c>n − 2</c> degrees of freedom (M4.60, a deliberate departure from the
+	/// POC's normal approximation).</summary>
 	/// <param name="y">The outcome values.</param>
 	/// <param name="x">The predictor values.</param>
 	/// <returns>The fit with HAC standard errors, t statistics, p values and R squared.</returns>
@@ -140,8 +126,8 @@ public static class HypothesisStatistics
 		var se1 = Math.Sqrt(Math.Max(v11, 0.0));
 		var t0 = se0 > 1e-12 ? b0 / se0 : 0.0;
 		var t1 = se1 > 1e-12 ? b1 / se1 : 0.0;
-		var p0 = TwoSidedP(t0);
-		var p1 = TwoSidedP(t1);
+		var p0 = TwoSidedP(t0, n - 2);
+		var p1 = TwoSidedP(t1, n - 2);
 		var ssRes = 0.0;
 		var ssTot = 0.0;
 		var mean = sy / n;
@@ -215,12 +201,13 @@ public static class HypothesisStatistics
 	}
 
 	/// <summary>Computes the Quenouille effective n of two AR(1) series:
-	/// n * (1 − r1x * r1y) / (1 + r1x * r1y), at least 3, rounded half to even like Python's <c>round</c>.</summary>
+	/// n * (1 − r1x * r1y) / (1 + r1x * r1y), at least 3, rounded half to even like Python's <c>round</c>,
+	/// capped at <paramref name="n"/> (M4.60: the POC lets it exceed n when the two lag-1 values have
+	/// opposite signs; a display-only count never claims more independent observations than there are).</summary>
 	/// <param name="n">The number of pairs.</param>
 	/// <param name="r1x">The lag-1 autocorrelation of the predictor.</param>
 	/// <param name="r1y">The lag-1 autocorrelation of the outcome.</param>
-	/// <returns>The effective n; it can exceed <paramref name="n"/> when the two lag-1 values have opposite
-	/// signs (the POC's behaviour).</returns>
+	/// <returns>The effective n, between 3 and <paramref name="n"/>.</returns>
 	public static int EffectiveN(int n, double r1x, double r1y)
 	{
 		var denom = 1.0 + (r1x * r1y);
@@ -229,7 +216,7 @@ public static class HypothesisStatistics
 			return n;
 		}
 
-		return Math.Max(3, (int)Math.Round(n * (1.0 - (r1x * r1y)) / denom, MidpointRounding.ToEven));
+		return Math.Min(n, Math.Max(3, (int)Math.Round(n * (1.0 - (r1x * r1y)) / denom, MidpointRounding.ToEven)));
 	}
 
 	/// <summary>Computes the Quenouille effective n of two series from their lag-1 autocorrelations.</summary>
@@ -277,47 +264,101 @@ public static class HypothesisStatistics
 		return result;
 	}
 
-	private static double ErfSeries(double x)
+	private static double RegularizedIncompleteBeta(double x, double a, double b)
 	{
-		var x2 = x * x;
-		var acc = 0.0;
-		var fk = 25.5;
-		for (var k = 0; k < 25; k++)
-		{
-			acc = 2.0 + (x2 * acc / fk);
-			fk -= 1.0;
-		}
-
-		return acc * x * Math.Exp(-x2) / SqrtPi;
-	}
-
-	private static double ErfcContinuedFraction(double x)
-	{
-		if (x >= 30.0)
+		if (x <= 0.0)
 		{
 			return 0.0;
 		}
 
-		var x2 = x * x;
-		var a = 0.0;
-		var da = 0.5;
-		var p = 1.0;
-		var pLast = 0.0;
-		var q = da + x2;
-		var qLast = 1.0;
-		for (var k = 0; k < 50; k++)
+		if (x >= 1.0)
 		{
-			a += da;
-			da += 2.0;
-			var b = da + x2;
-			var t = p;
-			p = (b * p) - (a * pLast);
-			pLast = t;
-			t = q;
-			q = (b * q) - (a * qLast);
-			qLast = t;
+			return 1.0;
 		}
 
-		return p / q * x * Math.Exp(-x2) / SqrtPi;
+		var logBeta = LogGamma(a) + LogGamma(b) - LogGamma(a + b);
+		if (x > ((a + 1.0) / (a + b + 2.0)))
+		{
+			// The symmetry transform keeps the continued fraction's argument small, so it converges
+			// rapidly for both tiny and large t (the brief's Known trap).
+			var flipped = Math.Exp((b * Math.Log(1.0 - x)) + (a * Math.Log(x)) - logBeta) * (BetaContinuedFraction(b, a, 1.0 - x) / b);
+			return 1.0 - flipped;
+		}
+
+		return Math.Exp((a * Math.Log(x)) + (b * Math.Log(1.0 - x)) - logBeta) * (BetaContinuedFraction(a, b, x) / a);
+	}
+
+	// Lentz's continued fraction for I_x(a, b) without its prefactor (Numerical Recipes' betacf).
+	private static double BetaContinuedFraction(double a, double b, double x)
+	{
+		const double tiny = 1e-300;
+		var qab = a + b;
+		var qap = a + 1.0;
+		var qam = a - 1.0;
+		var c = 1.0;
+		var d = 1.0 - (qab * x / qap);
+		if (Math.Abs(d) < tiny)
+		{
+			d = tiny;
+		}
+
+		d = 1.0 / d;
+		var h = d;
+		for (var m = 1; m <= 100; m++)
+		{
+			var m2 = 2 * m;
+			var numerator = m * (b - m) * x;
+			var aa = numerator / ((qam + m2) * (a + m2));
+			d = 1.0 + (aa * d);
+			if (Math.Abs(d) < tiny)
+			{
+				d = tiny;
+			}
+
+			c = 1.0 + (aa / c);
+			if (Math.Abs(c) < tiny)
+			{
+				c = tiny;
+			}
+
+			d = 1.0 / d;
+			h *= d * c;
+			aa = -((a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+			d = 1.0 + (aa * d);
+			if (Math.Abs(d) < tiny)
+			{
+				d = tiny;
+			}
+
+			c = 1.0 + (aa / c);
+			if (Math.Abs(c) < tiny)
+			{
+				c = tiny;
+			}
+
+			d = 1.0 / d;
+			var delta = d * c;
+			h *= delta;
+			if (Math.Abs(delta - 1.0) < 3e-16)
+			{
+				break;
+			}
+		}
+
+		return h;
+	}
+
+	// The log gamma by the Lanczos approximation; callers pass a, b ≥ 1/2.
+	private static double LogGamma(double z)
+	{
+		var zm = z - 1.0;
+		var series = LanczosCoefficients[0];
+		for (var i = 1; i < LanczosCoefficients.Length; i++)
+		{
+			series += LanczosCoefficients[i] / (zm + i);
+		}
+
+		var t = zm + 7.5;
+		return 0.9189385332046727 + ((zm + 0.5) * Math.Log(t)) - t + Math.Log(series);
 	}
 }

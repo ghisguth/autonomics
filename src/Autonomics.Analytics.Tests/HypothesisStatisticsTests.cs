@@ -7,9 +7,11 @@ using Xunit;
 namespace Autonomics.Analytics.Tests;
 
 /// <summary>
-/// Parity of the statistics primitives with one POC run (analyze_hypotheses.py in the POC venv, pandas 3.1.2,
-/// numpy 2.5.5, verified 2026-12-14): every expected value is that run's output; relative tolerance 1e-12 for
-/// <c>Erfc</c>, 1e-9 elsewhere, and an expected 0.0 is asserted exactly.
+/// The statistics primitives: the fit goldens are one POC run (analyze_hypotheses.py in the POC venv, pandas
+/// 3.1.2, numpy 2.5.5, verified 2026-12-14) and the p values are the two-sided Student's t of those t statistics
+/// (M4.60, a deliberate departure from the POC's normal approximation), checked against the closed forms for
+/// df 1 and 2, the 0.05 quantiles for df 4 and 40, and an independent Python implementation of the same
+/// regularized incomplete beta; relative tolerance 1e-9, and an expected 0.0 is asserted exactly.
 /// </summary>
 public sealed class HypothesisStatisticsTests
 {
@@ -18,34 +20,15 @@ public sealed class HypothesisStatisticsTests
 	private static readonly double[] Y = [.. Enumerable.Range(0, 20).Select(i => 2.0 + (0.5 * (i * 7 % 11)) + (i * 5 % 7 * 0.3))];
 
 	[Theory]
-	[InlineData(0.0, 1.0)]
-	[InlineData(0.5, 0.4795001221869535)]
-	[InlineData(1.0, 0.15729920705028516)]
-	[InlineData(1.4999, 0.033906748337704726)]
-	[InlineData(1.5, 0.033894853524689274)]
-	[InlineData(2.0, 0.0046777349810472645)]
-	[InlineData(5.0, 1.537459794428035e-12)]
-	[InlineData(10.97, 2.792823912659001e-54)]
-	[InlineData(-1.0, 1.8427007929497148)]
-	[InlineData(-2.0, 1.9953222650189528)]
-	[InlineData(30.0, 0.0)]
-	public void ErfcShouldMatchPython(double x, double expected)
+	[InlineData(1.0, 1, 0.49999999999999956)] // Cauchy: 1 − (2/π)·atan|t|, exactly 1/2 at t = 1
+	[InlineData(3.0, 1, 0.2048327646991332)]
+	[InlineData(2.449489742783178, 2, 0.13397459621556132)] // df 2: 1 − |t|/√(t² + 2)
+	[InlineData(2.776445105198001, 4, 0.049999999999989435)] // the 0.05 quantile of df 4
+	[InlineData(2.021075383, 40, 0.050000000789298)] // the brief's analytic check: 0.05 to 1.6e-8 relative
+	public void TwoSidedPShouldMatchTheStudentTClosedForms(double t, int df, double expected)
 	{
 		// Arrange / Act / Assert
-		CloseTo(HypothesisStatistics.Erfc(x), expected, 1e-12);
-	}
-
-	[Theory]
-	[InlineData(0.0, 1.0)]
-	[InlineData(1.0, 0.3173105078629141)]
-	[InlineData(1.959963984540054, 0.05000000000000004)]
-	[InlineData(-2.5, 0.012419330651552275)]
-	[InlineData(15.516715464749952, 2.673919308656452e-54)]
-	[InlineData(40.0, 0.0)]
-	public void TwoSidedPShouldMatchPython(double t, double expected)
-	{
-		// Arrange / Act / Assert
-		CloseTo(HypothesisStatistics.TwoSidedP(t), expected);
+		CloseTo(HypothesisStatistics.TwoSidedP(t, df), expected);
 	}
 
 	[Theory]
@@ -64,7 +47,7 @@ public sealed class HypothesisStatisticsTests
 	}
 
 	[Fact]
-	public void OlsNeweyWestShouldMatchThePoc()
+	public void OlsNeweyWestShouldMatchTheGoldenFitWithStudentTPValues()
 	{
 		// Act
 		var fit = HypothesisStatistics.OlsNeweyWest(Y, X);
@@ -76,8 +59,8 @@ public sealed class HypothesisStatisticsTests
 		CloseTo(fit.SlopeStandardError, 0.03610256899761668);
 		CloseTo(fit.InterceptT, 14.397221207621191);
 		CloseTo(fit.SlopeT, 12.387912405197953);
-		CloseTo(fit.InterceptP, 5.386608717176156e-47);
-		CloseTo(fit.SlopeP, 3.0385042935570703e-35);
+		CloseTo(fit.InterceptP, 2.555283395316717e-11); // t of 14.4 at df 18: far above the normal p 5.4e-47
+		CloseTo(fit.SlopeP, 3.018720746145896e-10);
 		CloseTo(fit.RSquared, 0.8591191293330982);
 	}
 
@@ -132,6 +115,16 @@ public sealed class HypothesisStatisticsTests
 	{
 		// Arrange / Act / Assert
 		HypothesisStatistics.EffectiveN(n, r1x, r1y).ShouldBe(expected);
+	}
+
+	[Theory]
+	[InlineData(40, -0.4, 0.3)] // the POC's ratio 1.27 would report 51 on 40 pairs
+	[InlineData(148, -0.2, 0.55)] // the live H6a shape (the POC reported 171 on 148), here a 185 cap
+	[InlineData(10, -1.0, 0.5)] // ratio 3: 30 capped at 10
+	public void EffectiveNShouldNeverExceedN(int n, double r1x, double r1y)
+	{
+		// Arrange / Act / Assert
+		HypothesisStatistics.EffectiveN(n, r1x, r1y).ShouldBe(n);
 	}
 
 	[Fact]
