@@ -53,7 +53,7 @@ public sealed class SettingsStore : ISettingsStore
 		var row = await context.AppSettings.SingleOrDefaultAsync(e => e.Id == AppSettingsEntity.SingleRowId, cancellationToken).ConfigureAwait(false);
 		if (row is null)
 		{
-			row = new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = "{}" };
+			row = new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = "{}", Strength = "{}" };
 			context.AppSettings.Add(row);
 		}
 

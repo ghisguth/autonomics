@@ -37,7 +37,7 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
 			if (row is null)
 			{
-				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedQualityRunsPerWeek":0,"plannedLongRunsPerWeek":1,"plannedStrengthSessionsMin":3,"plannedStrengthSessionsPerWeek":3}""" });
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"plannedQualityRunsPerWeek":0,"plannedLongRunsPerWeek":1,"plannedStrengthSessionsMin":3,"plannedStrengthSessionsPerWeek":3}""", Strength = "{}" });
 			}
 			else
 			{
@@ -82,7 +82,7 @@ public sealed class WeeklyComponentTests(PostgresFixture postgres)
 			var row = await context.AppSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
 			if (row is null)
 			{
-				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = """{"z2MaxAvgHrBpm":100}""", Targets = "{}" });
+				context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = """{"z2MaxAvgHrBpm":100}""", Targets = "{}", Strength = "{}" });
 			}
 			else
 			{

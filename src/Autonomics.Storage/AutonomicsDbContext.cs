@@ -134,6 +134,7 @@ public sealed class AutonomicsDbContext : DbContext, IDataProtectionKeyContext
 		settings.Property(e => e.Throttle).HasColumnName("throttle").HasColumnType("jsonb");
 		settings.Property(e => e.RunClassification).HasColumnName("run_classification").HasColumnType("jsonb");
 		settings.Property(e => e.Targets).HasColumnName("targets").HasColumnType("jsonb");
+		settings.Property(e => e.Strength).HasColumnName("strength").HasColumnType("jsonb");
 		settings.Property(e => e.UpdatedAt).HasColumnName("updated_at");
 
 		var authState = modelBuilder.Entity<GarminAuthStateEntity>();

@@ -126,7 +126,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		var contexts = factory.Services.GetRequiredService<IDbContextFactory<AutonomicsDbContext>>();
 		await using (var context = await contexts.CreateDbContextAsync(TestContext.Current.CancellationToken))
 		{
-			context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"weightMinKg":70}""" });
+			context.AppSettings.Add(new AppSettingsEntity { Throttle = "{}", RunClassification = "{}", Targets = """{"weightMinKg":70}""", Strength = "{}" });
 			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 		}
 
@@ -266,6 +266,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 				Throttle = """{"minimumSignals":3,"baselineDays":60,"minimumBaselineDays":21,"hrvAverageDays":7,"hrvSdMultiplier":1,"hrvStatusDays":5,"hrvStatusMinimumDays":3,"sleepAverageDays":3,"sleepFloorPercentile":20,"readinessAverageDays":3,"readinessFloorPercentile":20}""",
 				RunClassification = "{}",
 				Targets = "{}",
+				Strength = "{}",
 			});
 			await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 		}

@@ -20,6 +20,9 @@ public sealed class AppSettingsEntity
 	/// <summary>Gets or sets the targets section as JSON text.</summary>
 	public required string Targets { get; set; }
 
+	/// <summary>Gets or sets the strength progression section as JSON text.</summary>
+	public required string Strength { get; set; }
+
 	/// <summary>Gets or sets when the settings were last replaced; <see langword="null"/> until the first PUT.</summary>
 	public DateTimeOffset? UpdatedAt { get; set; }
 }
