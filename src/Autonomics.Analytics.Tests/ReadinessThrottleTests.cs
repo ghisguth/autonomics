@@ -662,6 +662,21 @@ public sealed class ReadinessThrottleTests
 	}
 
 	[Fact]
+	public void HrvFallingShouldNotFireWhenTheDropStaysUnderTheThresholdEvenUnderTheFloor()
+	{
+		// Arrange: last night sits under the floor, but the 7-day average fell by only 3 ms, under half the 10.95 SD.
+		var days = Series(Today, hrv: [40, 60, 40, 60, 40, 60, 60, 76, 76, 76, 76, 38], sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(baselineDays: 6, baselineGapDays: 6, minimumBaselineDays: 6, hrvAverageDays: 2, hrvFallingDays: 5));
+
+		// Assert
+		day.HrvFalling.DropThreshold!.Value.ShouldBeGreaterThan(day.HrvFalling.PreviousValue!.Value - day.Hrv.Value!.Value);
+		day.HrvFalling.LastNightMs!.Value.ShouldBeLessThan(day.Hrv.Threshold!.Value);
+		day.HrvFalling.Verdict.ShouldBe(ThrottleVerdict.Clear);
+	}
+
+	[Fact]
 	public void HrvFallingShouldBeNoDataWhenBaselinePreviousAverageOrLastNightIsMissing()
 	{
 		// Arrange: three arrangements, each missing one of the rule's inputs.
