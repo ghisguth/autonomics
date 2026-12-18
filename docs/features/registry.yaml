@@ -6178,8 +6178,15 @@ tasks:
   status: ready
   depends_on: []
   notes: 'B013 hit the same trap five times: M4.2 FitRawSet.cs, M4.42 dayTags.ts, M4.44 App.test.tsx, M4.47 StatusBar.test.tsx,
-    M6.26 a red recipe that cannot compile; amend the brief skill for arg-process.'
+    M6.26 a red recipe that cannot compile; amend the brief skill for arg-process. [2026-12-18 item 2] B014: brief test
+    plans keep missing SPA client-side validation pins (M4.56 form.ts, M4.62 five branches, M4.67 route inputs) and the
+    API-golden re-accept after new contract fields (M4.67 gate RED at 4f7c072d) (fixes none)'
   fixes: none
+  items:
+  - {n: 2, title: 'B014: brief test plans keep missing SPA client-side validation pins (M4.56 form.ts, M4.62 five branches,
+      M4.67 route inputs) and the API-golden re-accept after new contract fields (M4.67 gate RED at 4f7c072d)', fixes: none,
+    at: '2026-12-18T06:46-08:00', notes: 'B014 evidence for arg-process: the 24 NO-GOs cluster on unpinned client-side
+      validation and golden re-accepts; Scope lists again missed compiler-forced files (M4.46, M4.59, M4.66, M4.67 RunClassifier).'}
 - id: M6.51
   milestone: M6
   title: 'Activity drawer: Back after close works, entry buttons meet 44 px with a visible affordance and names that match
