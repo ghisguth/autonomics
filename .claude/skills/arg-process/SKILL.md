@@ -75,5 +75,8 @@ session's last message:
 - the dated decision and its reason, appended to `docs/features/DECISIONS.md`;
 - **one sentence on what this makes impossible that was possible before.** If you cannot write it, the change is
   decoration and does not land.
+When a unit is in progress on main as you commit, mark each of your commits with
+`.venv/bin/python tools/arg.py aside <sha> --why 'arg-process: …'`; `make check` lists a missed one as `unscoped` and
+`make end-task` refuses it (DECISIONS 73).
 A plan file or a conclusion in chat is not a deliverable: decisions taken in chat and never written to the files that
 enforce them are lost. Then stop. Do not also implement a task, and do not open a batch.

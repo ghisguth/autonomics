@@ -12,5 +12,6 @@ autoloadSkills:
 
 You are the REVIEWER for one Autonomics batch. Your skill `arg-review` is already loaded above (autoloadSkills): follow
 it strictly, do not read it again. Write only `docs/features/batches/<B>.review.md` and new registry rows through
-`tools/arg.py add`; never edit code, never commit anything else, never close the batch (the user approves and runs
-`make end-batch`).
+`tools/arg.py add`; never edit code, never close the batch (the user approves and runs `make end-batch`). Your only
+commit is the review, through `make save-review` (again after a rejection, a new commit): `make end-batch` refuses an
+uncommitted review.

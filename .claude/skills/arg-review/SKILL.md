@@ -1,19 +1,27 @@
 ---
 name: arg-review
-description: Batch boundary review for Autonomics. Writes the batch facts down first, then reads the whole batch (commits, reports, falsifier rounds, registry), files findings as tasks, proposes the next batch and gives the milestone verdict CONTINUE / MILESTONE-DONE / ASK. Spawned by /arg-orchestrate at the end of a batch, or run by the user. Writes only its review file and new registry rows.
+description: Batch boundary review for Autonomics. Writes the batch facts down first, then reads the whole batch (commits, reports, falsifier rounds, registry), files findings as tasks, proposes the next batch and gives the milestone verdict CONTINUE / MILESTONE-DONE / ASK. Spawned by /arg-orchestrate at the end of a batch, or run by the user. Writes only its review file (committed with make save-review) and new registry rows.
 ---
 
 # arg-review: what the batch did, what runs next
 
 You review ONE finished batch and plan the next one. You do not write code, briefs or reports, and you do not close
 the batch: the user approves your proposal and runs `make end-batch REVIEW=<your file>`. Your one output file is
-`docs/features/batches/<B>.review.md`; the only other thing you write is new task rows through `tools/arg.py add`.
+`docs/features/batches/<B>.review.md`, which you commit with `make save-review` (§7); the only other thing you write is
+new task rows through `tools/arg.py add`.
 
 ## 1. The facts, first (≤10 minutes, written before you read anything else)
-Run `.venv/bin/python tools/arg.py batch-facts <B>` and `make status-short`. Write section 1 of the review from them:
-tasks done / blocked / failed, falsifier rounds and NO-GOs per task, the milestone's exit line and which of its tasks
-are still open, days the batch took. Do not edit section 1 afterwards: it is the record that the later reading cannot
-bend (re-wrapping its lines with `tools/check.py wrap` is not an edit).
+Write the title and header lines of the review file, then run
+`.venv/bin/python tools/arg.py batch-facts <B> --write docs/features/batches/<B>.review.md`. It writes section 1, a
+hashed block of what the records say:
+- tasks done / blocked / failed, and falsifier rounds, NO-GOs and rejections per task;
+- the wall clock, the milestone's exit text and its tasks still open;
+- the check-batch pass and its log's verdict;
+- the models, from the OMP `model_change` records and the Claude Code messages of sessions in the batch window;
+- production's `/api/status` commit, read through `deploy/site.local.env`.
+Add nothing to section 1 and never edit it: `make save-review` and `make end-batch` refuse a section 1 that is not
+that block, unchanged (DECISIONS 74). A claim about the model, the harness or production anywhere else in the review
+cites the block or the output of a command you ran, never memory.
 
 ## 2. Read the batch
 - `git log --oneline <batch base>..HEAD` and `git diff --stat <batch base>..HEAD`; open the diff of every work commit.
@@ -47,6 +55,9 @@ Propose 4–8 tasks (cap `caps.batchTasks`) for the next batch, in dependency or
 - an `M4` backlog task only with one line of why it must come now (`tools/arg.py promote` happens at `start-batch`).
 Split a task that is too big for one implementer run (its brief would touch more than four files outside tests) by
 proposing replacement rows. Each proposed task gets one line: why now, what it unblocks.
+Then run `make order TASKS=<the proposal>`: it prints `lane pairs: <free> free of <all> (<n> without a brief Scope)`
+and why each other pair cannot run side by side (a clash on a file, one waits on the other). With `caps.lanes` above 1
+and few free pairs, reorder or swap rows so lanes can work together, or say in §6 why not (DECISIONS 75).
 
 ## 5. Verdict
 - **CONTINUE**: the milestone's exit is not met; the proposal moves toward it.
@@ -62,7 +73,8 @@ the rows that would reach it.
 # <B> review — <milestone id> <name> — <CONTINUE | MILESTONE-DONE | ASK>
 reviewed <YYYY-MM-DD> · base <sha> · head <sha>
 
-## 1. Facts (written first, not edited after)
+## 1. Facts (written by tools/arg.py batch-facts --write; never edited)
+<the block batch-facts writes>
 ## 2. What went right
 - <each bullet cites a sha or task id>
 ## 3. What went wrong
@@ -72,10 +84,18 @@ reviewed <YYYY-MM-DD> · base <sha> · head <sha>
 | New task | Tier | Fixes | Why |
 ## 6. Proposed next batch
 proposal: [<ID>, <ID>, ...]
+lane pairs: <the line make order TASKS=<the proposal> prints>
 | # | Task | Tier | Why now |
 ## 7. Verdict
 <one paragraph; for MILESTONE-DONE each exit condition with its evidence; for ASK the question>
 ```
-The `proposal:` line is machine-read by `make end-batch` and `make start-batch`. Lines stay within 120 columns, as
-`make end-batch` lints them: hand back only after `.venv/bin/python tools/check.py wrap <the review>` ends GREEN, in
-at most 10 lines: the verdict, the proposal, the review path.
+The `proposal:` line is machine-read by `make end-batch` and `make start-batch`; the `lane pairs:` line must equal
+what `make order TASKS=…` prints. Lines stay within 120 columns: `.venv/bin/python tools/check.py wrap <the review>`
+fixes width (run it before `--write`, or rewrite section 1 after it).
+
+## 7. Save it
+`make save-review B=<B> REVIEW=docs/features/batches/<B>.review.md` runs every check `make end-batch` runs on the file
+(section 1's block, the proposal, the `lane pairs:` line, the workflow-file rules) and commits only that file as
+`batch(<B>): review` (DECISIONS 76). If the owner rejects the review, edit it and save again: a new commit, never an
+amend. `make end-batch` refuses a review that is untracked or has uncommitted changes. Hand back only after the save,
+in at most 10 lines: the verdict, the proposal, the review path and its commit.

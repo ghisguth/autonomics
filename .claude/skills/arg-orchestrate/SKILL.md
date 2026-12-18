@@ -181,7 +181,8 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    or the known flake's), or `env: <cause>` for a deploy or smoke step only; `make end-task`/`end-batch` refuse
    otherwise.
 2. Spawn one `arg-review` subagent with `<repo>` and the batch id. It writes `docs/features/batches/<B>.review.md`
-   (findings filed as tasks, the proposed next batch, the verdict).
+   (findings filed as tasks, the proposed next batch, the verdict) and commits it with `make save-review`; a review
+   it handed back untracked is not done (`make end-batch` refuses it).
 3. The review filed the defects it found in this batch's tasks into this batch (`make status-short` shows them
    ready): run them like any other (sections 1 and 2), then `make check-batch` again (step 1). The review is not run
    again; each fix has its own falsifier. A row blocked as a fix of a fix is the user's question: list it under

@@ -732,3 +732,159 @@ allows writing the verdict file through a heredoc redirection).
 
     Now impossible: an OMP falsifier that started a gate in the background being refused the tool that collects it,
     and so pushed into a forbidden `sleep` loop.
+
+## Seven B014 process defects (2026-12-18, arg-process)
+The owner asked: "Analyze performance and any issues with process which we didn't fix yet. We fixed "wait" in
+falsifier. Any other issues like this." The architect's analysis of the B013 and B014 Oh My Pi sessions named six
+defects. The owner had all six fixed now, not filed as rows, and added a seventh. Not a cool-down case: the failures
+happened in the OMP sessions, and the owner set the scope in this one.
+
+70. **A re-check on OMP is a new falsifier session** (2026-12-18). AGENTS.md said re-checks "resume the same falsifier
+    … never a cold one". OMP's `task` tool has no resume parameter, so the rule could not be met there. Every
+    re-check was a new session file: 22 of 22 in B013 and 21 of 21 in B014. They were also cheaper than round 1,
+    15.7 against 20.3 minutes, and about 5k against 12.8k first-request tokens.
+
+    What changed: re-checks continue the same verdict file. Claude Code and Antigravity resume the falsifier. On
+    OMP a re-check starts a new falsifier, which reads `falsifier.md` first. The rule's text in AGENTS.md, arg-falsify
+    (description and §7), arg-implement §5, the three falsify definitions and the README now say so.
+
+    Rule retired: "never a cold one".
+
+    Red proof: none. This is prose, and no check reads it.
+
+    Now impossible: a rule that every OMP run breaks by construction, which taught the agents that the rules bend.
+
+71. **A piped verdict command is blocked on OMP and Claude Code** (2026-12-18). Every role piped verdict commands
+    despite AGENTS.md. B014 piped `dotnet test … | tail` 561 times, `make check | tail` 87 times and unittest 75
+    times; B013 piped `dotnet test` 909 times and `make check` 167 times. A pipe reports the last command's status,
+    so `make check | tail` exits 0 on a red gate.
+
+    What changed: `tools/pipe_guard.py` blocks a pipeline when a stage other than the last is a verdict command,
+    unless `set -o pipefail` came first. The verdict commands are:
+    - make check, check-task, check-batch, land, end-task, e2e, visual and test*;
+    - `dotnet test`, and `dotnet format --verify-no-changes`;
+    - `python -m unittest`, `tools/check.py`, vitest and `npm test`.
+
+    Its reason gives the unpiped form, a redirect to a log plus `echo "exit $?"`. The callers:
+    - `.omp/extensions/pipe-guard.ts`, for every OMP agent;
+    - a Claude Code PreToolUse hook on `"$CLAUDE_PROJECT_DIR"/tools/pipe_guard.py`, which works in lanes and from
+      any working directory.
+
+    Both fail open when python is missing or the input cannot be read: the guard is advice, not a boundary. The hook
+    applies to every Claude Code session in this repository, the architect's and the owner's included, not just the
+    agents. Antigravity has no tool-call hook (#69), so its AGENTS.md line stays the rule there.
+
+    Rule retired: arg-brief's known trap "A piped verdict command … never pipe". The AGENTS.md line now names the
+    guard.
+
+    Red proof: `test_pipe_guard`'s block tests fail at BASE (no guard). The settings test runs the hook from `/` and
+    with no python3 on PATH (exit 0).
+
+    Now impossible on OMP and Claude Code: reading a red gate as green through a pipe.
+
+72. **The falsifier's worktree is made by `tools/arg.py scratch`; the guard judges a link where it lives**
+    (2026-12-18). B014 had 98 guard blocks in 37 falsifier sessions. The skill told the falsifier to
+    `ln -s` main's node_modules into `falsify-<ID>`. Once that link existed, the guard realpath'd every operand, so
+    removing or replacing the link itself counted as a change to main. FixGroupB, FalsM459 and FalsM233 were blocked.
+    FixM458 lost its vitest rerun, and FalsM459 moved its SPA work to a sibling worktree.
+
+    What changed:
+    - `tools/arg.py scratch <ID> [--at <sha>]` (`make scratch`) makes `falsify-<unit>`, or moves it to the sha. The
+      default is the lane's HEAD, else main's. It links main's `.venv` and `node_modules` with `link_shared_dirs`,
+      which now replaces a link that points anywhere else. It refuses over a left mutation and prints `W=`.
+    - The guard judges the operands of rm, unlink and rmdir, mv's sources, and ln with `-n`/`-T` where the symlink
+      lives.
+    - A trailing slash, `cp` into the link, `ln` without `-n` and redirections are still judged at the target.
+
+    Rule retired: arg-falsify §1's `git worktree add` + `ln -s` recipe.
+
+    Red proof: `LinkTest`'s allow cases and `ScratchTest` fail at BASE. The through-the-link cases pass at both, as
+    pins.
+
+    Now impossible: a falsifier without node_modules or .venv in its worktree, or blocked from repairing its own link.
+
+73. **A commit outside the unit's Scope is set aside or owned before end-task records it** (2026-12-18). 9bfccd2, an
+    architect tools commit on main while M5.30 worked there, was recorded in M5.30's `commits` and `falsifierGoSha`.
+    end-task's coverage gate then forced falsifier round 3 on its branches.
+    - `make land` already takes BASE at main's pre-land HEAD, so main's commits from before a land never counted.
+    - The gaps were lanes 1, where the task works on main, and the landing window before end-task.
+
+    What changed:
+    - `tools/arg.py aside <sha>… [--own] --why` writes marks to the main worktree's `arg/aside`.
+    - `task_commits` and coverage (branch lines, baselines) leave aside commits out. `--own` keeps a commit as the
+      unit's.
+    - So that this does not rely on memory, `check.unscoped_commits` lists each commit since BASE that touches
+      nothing in the unit's Scope (or a shared file) and is not marked. The unit's `task(<ID>)` commits and
+      inert-only commits are exempt.
+    - `make check` shows the list as INFO `unscoped`. `make end-task` refuses, naming each sha with both fixes.
+    - arg-process §6 tells its sessions to aside their own commits.
+
+    Red proof: `AsideTest`, the 9bfccd2 shape, fails at BASE: end-task recorded the foreign commit, and coverage asked
+    for an experiment on its branch. The lane test pins commits that arrive before and during the landing.
+
+    Now impossible: another session's commit recorded as a task's work, or judged by its falsifier, without anyone
+    saying so.
+
+74. **The review's facts come from records** (2026-12-18). B014.review.md wrote three facts from memory: "the same
+    model as Swift's B013", "local Ollama", and "No production deploy happened". The OMP `model_change` records said
+    ThinkingCap Q8_0 (B013 ran Swift), and production's `/api/status` reported 4c1f6e2, a commit of B014.
+
+    What changed: `tools/review_facts.py` and `batch-facts` add three lines.
+    - `check-batch:` the pass stamp and the log's verdict.
+    - `models:` from the OMP `model_change` records and the Claude Code messages of sessions started in the batch
+      window. The provider prefix, a host name, is dropped.
+    - `production:` production's `/api/status` commit and where it stands against the batch. The host is the
+      effective value the deploy scripts use (`site_value`, the gitignored `deploy/site.local.env` winning). With no
+      override the line says `no site.local.env`, and the host is never printed.
+
+    The milestone exit and its open tasks were already printed, so §1 loses nothing it held. `batch-facts --write`
+    puts the facts into the review as section 1, between markers with a sha256. `save-review` and `end-batch` refuse a
+    section 1 that is anything else, and a claim elsewhere cites the block or a command.
+
+    Rule retired: arg-review §1's "Write section 1 of the review from them", where the reviewer copied the facts by
+    hand.
+
+    Red proof: `test_review_facts` covers the override host fetched (not `autonomics.example`), no fetch without the
+    override, and an edited or an added fact refused. All of them fail at BASE.
+
+    Now impossible: a model, a production state or any other fact in section 1 that no record shows.
+
+75. **The proposal states its lane pairs** (2026-12-18). Two B014 implementers ran together only 14.7% of the batch.
+    The proposed rows shared SettingsValidator, SettingsDto and the settings files, and the proposal never ran an
+    order or overlap tool.
+
+    What changed: `tools/arg.py order --tasks IDS` (`make order TASKS=…`) and `make start-batch` print
+    `lane pairs: <free> free of <all> (<n> without a brief Scope)`, plus why each other pair cannot pair. A pair is
+    free when neither waits on the other and both brief Scopes exist and do not clash. arg-review copies the line under
+    `proposal:` and reorders or swaps rows when few are free. `save-review` and `end-batch` refuse a missing or
+    different line.
+
+    A brief written after the review changes the count, so the review is saved again: one more commit, and the reason
+    the line is re-read at end-batch.
+
+    Red proof: `LanePairsTest` gives 0 free for two rows sharing SettingsValidator and 1 free for disjoint rows.
+    `SaveReviewTest` refuses a wrong line.
+
+    Now impossible: a proposal accepted without anyone seeing how many of its rows can run side by side.
+
+76. **The reviewer commits the review** (2026-12-18). The owner: "after review, review artifact is left uncommitted.
+    It should be committed by review agent. And then if I reject it, updated, but it should not be untracked in repo
+    after review." B014.review.md sat untracked in the tree.
+
+    What changed: `tools/arg.py save-review <B> <file>` (`make save-review`) runs every check `end-batch` runs on the
+    file, then commits only that file as `batch(<B>): review`:
+    - section 1's block;
+    - the proposal ids;
+    - the `lane pairs:` line;
+    - the workflow-file lint.
+
+    It runs again after a rejection, as a new commit, never an amend, and refuses with "nothing to save" when nothing
+    changed. `end-batch` refuses an untracked or changed review and commits only the registry. arg-review §7 ends with
+    the save, as do the three review definitions, and arg-orchestrate counts an unsaved review as not done.
+
+    Rule retired: none. The reviewer's "never commit" becomes "your only commit is the review".
+
+    Red proof: `SaveReviewTest` shows end-batch refusing an untracked review, a clean `git status` after save-review
+    and end-batch, and a second save landing on top of the first. All of it fails at BASE.
+
+    Now impossible: a batch review left untracked after the review, or closed from text that is not in git.

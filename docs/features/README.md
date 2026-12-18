@@ -22,8 +22,8 @@ check levels, falsifier contract) with LetUsCook's checked-in registry, briefs, 
 | Orchestrator | `arg-orchestrate` | main session, in the main checkout | registry, hand-backs | fix rows and fix briefs; lands lanes | code, commits of its own |
 | Architect | `arg-brief` | Opus subagent | the task row, the code | one brief | implements |
 | Implementer | `arg-implement` | Sonnet subagent, in its lane worktree above `caps.lanes` 1 | its brief + named files | code, tests, commits, report | reviews itself |
-| Falsifier | `arg-falsify` | Opus subagent, spawned and resumed by the implementer | brief, diff, claim | `falsifier.md` rounds | fixes, commits |
-| Reviewer | `arg-review` | Opus subagent at the batch end | the whole batch | review file, new rows | closes the batch |
+| Falsifier | `arg-falsify` | Opus subagent, spawned by the implementer; resumed for a re-check, on OMP a new session reading `falsifier.md` | brief, diff, claim | `falsifier.md` rounds | fixes, commits |
+| Reviewer | `arg-review` | Opus subagent at the batch end | the whole batch | review file (committed by `make save-review`), new rows | closes the batch |
 | Process owner | `arg-process` | the user's Opus session, plan mode | skills, checks | workflow changes | changes in the session of the failure |
 
 The same skills run on Claude Code (`.claude/agents/`), Antigravity (`.agents/agents/`) and Oh My Pi (`.omp/agents/`).
@@ -38,13 +38,14 @@ isolation): a lane is the worktree `tools/arg.py` makes.
         │                    │ arg-brief (T2 without a brief) → docs/features/briefs/<ID>.md │
         │                    │ make start-task ID=<ID>          (task(<ID>): started)       │
         │                    │ red first → implement → make check → commit                  │
-        │                    │ falsifier: TASK (T1) or CODE+TASK (T2), resumed until GO     │
+        │                    │ falsifier: TASK (T1) or CODE+TASK (T2), re-checked until GO  │
         │                    │ tools/check.py stamp → make check-task                       │
         │                    │ report → make end-task ID=<ID>   (task(<ID>): done)          │
         │                    └──────────────────────────────────────────────────────────────┘
         │                                       │
         └── arg-review ◀── make check-batch (local deploy + e2e) ◀──┘
                  │    a defect in a task of this batch: add --fixes <ID> joins the batch → run it → check-batch
+                 ├──▶ make save-review B=<B> REVIEW=…  (batch(<B>): review; again after a rejection)
                  └──▶ make end-batch REVIEW=…  (batch(<B>): closed; milestone closed on MILESTONE-DONE)
                       make deploy-prod (user's go-ahead; needs check-batch.pass)
 ```
@@ -106,19 +107,24 @@ The B002 pilot rule is retired (decision 29).
 | `make todo` | the TODO panel as one OMP `todo` init call from the open batch (`ARGS=--plain`: Claude Code) |
 | `make next` | the next step with `[x]` per stage done and `<- YOU ARE HERE`, and the exact command |
 | `make order` | open tasks in dependency order, `batch.tasks` first (as `make next`), batch position, fix groups |
+| `make order TASKS=M1.1,M1.2` | the lane forecast of a proposed set: `lane pairs: <free> free of <all>` and why each other pair clashes; the review copies the line |
 | `make show ID=M1.4` | one task row |
 | `make brief ID=M1.4` / `make report ID=M1.4` | the brief or report through mdcat (`ARGS=--cat`: plain text) |
 | `make status ARGS=--color` | every read target takes `ARGS`: `--color[=always\|never\|auto]`, `--no-color` |
 | `make start-batch [IDS=M1.1,M1.2]` | open a batch (from the approved review proposal, or the given ids) |
 | `make start-task ID=…` / `make end-task ID=…` | start and finish a task (a fix group: `ID=M1.7,M1.8`) |
 | `make land ID=…` | `caps.lanes` > 1: rebase the lane onto main, re-stamp or exit 3 NEW ROUND, fast-forward main |
+| `make scratch ID=… [AT=<sha>]` | the falsifier's worktree `falsify-<ID>` at a commit, main's `.venv` and `node_modules` linked in; prints `W=` |
+| `.venv/bin/python tools/arg.py aside <sha> --why …` | a commit on main that is not the in-progress unit's (`--own`: its work outside its Scope); `make end-task` refuses an unmarked commit outside the Scope |
 | `.venv/bin/python tools/arg.py relane ID --why …` | a fresh lane at main's HEAD for a refused unit; the old branch stays as `lane-old/<ID>-<n>` |
 | `make set-cap LANES=1\|2\|3` | change `caps.lanes` (or `CAP=batchTasks VALUE=6`, `CAP=openFixes`, `CAP=bundleItems`); commits the registry |
 | `make check` / `make check-task` / `make check-batch` | the three gates; `make check` runs the new Python and new C# tests at BASE too; a RED gate run keeps its report, and an unchanged rerun that goes GREEN needs a `## Gate reruns` line naming a registry id (or `env:` when every failed check is an infrastructure step: `deploy` or `smoke`) |
 | `.venv/bin/python tools/check.py verdict --task <ID>` | read-only: the newest falsifier round's verdict lines pass and the file lints as `make end-task` will; `stamp` refuses a file that fails it |
 | `.venv/bin/python tools/check.py wrap <files>` | splits in place the Markdown lines the width rule flags, then lints the files; headings, tables and fences stay |
 | `make visual` / `make visual-accept` | visual baselines: run by `check-task` when the SPA changed and always by `check-batch` (the `visual` lock); an intended change is accepted in its own commit and listed under `## Visual baselines` in the report (`docs/features/visual-testing.md`) |
-| `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict |
+| `.venv/bin/python tools/arg.py batch-facts <B> [--write <review>]` | the batch facts from the registry, the check-batch gate, the session logs' models and production's `/api/status`; `--write` makes them the review's hashed section 1 |
+| `make save-review B=<B> REVIEW=…` | check the review as `make end-batch` will and commit only it (`batch(<B>): review`); again after a rejection |
+| `make end-batch REVIEW=docs/features/batches/<B>.review.md` | close the batch with the review's verdict; refuses an uncommitted review |
 | `.venv/bin/python tools/arg.py add …` | a new task row (`--milestone --title --tier --kind [--depends] [--notes] [--fixes <ID\|none>] [--user-word QUOTE]`) |
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
 | `make batch-move IDS=M1.3 NEXT=1` / `BEFORE=M1.2` | change the run order of not-started tasks already in the batch |
@@ -135,7 +141,8 @@ The B002 pilot rule is retired (decision 29).
 3. Run `/arg-orchestrate` in a main session (Claude Code, Antigravity or `omp`). It runs the batch to the end, runs
    `make check-batch`, spawns `arg-review`, and prints the batch report. On Oh My Pi start the session with
    `omp --thinking high` and send `/skill:arg-orchestrate`: the flag outranks the `:xhigh` of a user-level model role.
-4. Read the review, approve, `make end-batch REVIEW=…`; deploy to prodserver with `make deploy-prod` when you want.
+4. Read the review (the reviewer committed it); reject it and it is edited and saved again, or approve and run
+   `make end-batch REVIEW=…`; deploy to prodserver with `make deploy-prod` when you want.
 5. Workflow wrong? Open an Opus session in plan mode with `/arg-process` — not in the session where it went wrong.
 
 ## 6. Session hygiene

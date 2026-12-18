@@ -1,6 +1,6 @@
 ---
 name: arg-falsify
-description: Falsifier for one Autonomics task. CODE and TASK passes that try to BREAK the implementer's claim before make check-task; appends a round with the experiment it ran to docs/features/runs/<ID>/falsifier.md. Input is a brief, a diff and a claim, bounded on purpose. Resumed (not re-spawned) for re-checks.
+description: Falsifier for one Autonomics task. CODE and TASK passes that try to BREAK the implementer's claim before make check-task; appends a round with the experiment it ran to docs/features/runs/<ID>/falsifier.md. Input is a brief, a diff and a claim, bounded on purpose. Re-checks continue the same verdict file: resumed here, a new session on OMP.
 model: opus
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---

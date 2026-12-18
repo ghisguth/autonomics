@@ -136,8 +136,8 @@ has its own; `make land` moves it). Diffs below are against it. Do not spawn the
    - OMP: the `task` tool with `{ context, tasks: [{ agent: "arg-falsify", name, task }] }`: `context` names the
      task id, `<repo>` and `<tree>`; the agent goes in the `tasks[]` entry, never top-level; exactly one entry, never
      batched with anything else.
-5. **Re-check rounds resume the same falsifier**, so it keeps its context: give it only the fix commits
-   (`git diff <sha it reviewed>..HEAD`) and what each fixes.
+5. **Re-check rounds continue the same verdict file**: resume the falsifier where the harness can, so it keeps its
+   context; give it only the fix commits (`git diff <sha it reviewed>..HEAD`) and what each fixes.
    - Claude Code: `SendMessage(to=<id in "$F">, ...)` (a finished agent resumes from its transcript; SendMessage may
      be a deferred tool: load it with `ToolSearch("select:SendMessage")` first).
    - Antigravity: `send_message` to the `conversationId` in `"$F"`.

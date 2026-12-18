@@ -76,8 +76,9 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
 - To look at an old commit use `git worktree add /tmp/autonomics/<checkout>/worktrees/<name> <rev>` and remove it
   after; never `git checkout <rev>` over work in this tree. A failure is "pre-existing" only if you reproduced it there.
 - macOS: BSD grep has no `-P` (a `-P` check always reports clean); the shell is zsh, which does not word-split
-  unquoted variables, so a check script that relies on splitting is a `#!/bin/bash` file. Never pipe a command whose
-  exit status is the verdict (`dotnet format --verify-no-changes`, test runners).
+  unquoted variables, so a check script that relies on splitting is a `#!/bin/bash` file. A verdict command (a gate,
+  a test runner, `dotnet format --verify-no-changes`) is never piped: on OMP and Claude Code `tools/pipe_guard.py`
+  blocks it and names the unpiped form; on Antigravity, which has no hook, this line is the rule.
 
 ## Invariants
 - **dbmate owns all DDL** (`db/migrations`, `db/blobs/migrations`); EF Core maps existing tables and never migrates.
@@ -103,7 +104,8 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
 - **Loop**: `arg-review` proposes a batch → the user approves → `make start-batch` → `/arg-orchestrate` runs each task:
   brief (`arg-brief`), `make start-task ID=…`, implement, falsifier until GO, `make check-task`, report,
   `make end-task ID=…` → `make check-batch` → `arg-review` (a defect in a task of the batch: `add --fixes <ID>` joins
-  the batch, then run it and `make check-batch` again) → `make end-batch REVIEW=…`.
+  the batch, then run it and `make check-batch` again), which commits its review with `make save-review` →
+  `make end-batch REVIEW=…`.
 - **Lanes**: up to `caps.lanes` tasks in flight (1 to 3, set by the user with `make set-cap LANES=…`). Above 1,
   `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
   implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back
@@ -115,8 +117,11 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   multi-file logic: CODE + TASK passes. The tier is checked by the gates, never taken lower than given.
 - **Falsifier before the expensive gate**: the implementer commits, gets CODE/TASK GO, stamps it
   (`tools/check.py stamp --task <ID>`), then runs `make check-task`. Code changed after the stamp inside the Scope
-  (or a shared file; with no Scope, any code) needs a new round. Re-checks resume the same falsifier (its verdict file
-  `docs/features/runs/<ID>/falsifier.md` keeps every round), never a cold one. The stamp reads only the newest
+  (or a shared file; with no Scope, any code) needs a new round. Re-checks continue the same verdict file
+  `docs/features/runs/<ID>/falsifier.md` (every round): Claude Code and Antigravity resume the falsifier, OMP (no
+  resume) starts a new one that reads that file first. Its scratch worktree comes from `tools/arg.py scratch <ID>`.
+  A commit on main during a unit that is not its work: `tools/arg.py aside <sha> --why …` (end-task refuses an
+  unmarked commit outside the unit's Scope). The stamp reads only the newest
   `## Round <n>`: `**CODE:** GO` (T2), `**TASK:** GO` (a fix group: one `**TASK (<ID>):**` line per item) and an
   `**Experiment:**` line and an `### Experiments` table with no escaped row on the task's own claim, never its sha:
   stamp only a fresh round that names HEAD, so after a fix or a `NEW ROUND` an

@@ -93,7 +93,6 @@ unchanged | changes: <what and why>
 
 ## Known traps (this project's inheritance; put the relevant ones in every brief)
 - macOS BSD grep has no `-P`: a gate written with `grep -P` exits 2 and reports clean on every input. Use `-E`.
-- A piped verdict command (`dotnet format --verify-no-changes | tail`) reports the last command's status: never pipe.
 - zsh does not word-split unquoted `$var`: a script that needs splitting is a `#!/bin/bash` file run with `bash`.
 - C# test files indented with spaces break the build (IDE0055): tabs everywhere, test projects included.
 - An inline `Version=` on a `PackageReference` fails restore (central package management); a new project not listed in
