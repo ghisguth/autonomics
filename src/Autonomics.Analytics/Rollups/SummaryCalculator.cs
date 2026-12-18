@@ -14,8 +14,9 @@ public static class SummaryCalculator
 	/// <param name="to">The last day.</param>
 	/// <param name="wellness">The <c>daily_wellness</c> rows.</param>
 	/// <param name="activities">The activities.</param>
+	/// <param name="calendar">The training block calendar, or <see langword="null"/> for no calendar context.</param>
 	/// <returns>The summary.</returns>
-	public static SummaryResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities)
+	public static SummaryResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, TrainingCalendarSettings? calendar = null)
 	{
 		ArgumentNullException.ThrowIfNull(wellness);
 		ArgumentNullException.ThrowIfNull(activities);
@@ -39,6 +40,7 @@ public static class SummaryCalculator
 			StrengthSessions = training.StrengthSessions,
 			SwimSessions = training.SwimSessions,
 			TotalLoad = training.TotalLoad,
+			TrainingCalendar = TrainingCalendar.Resolve(calendar, to),
 		};
 	}
 

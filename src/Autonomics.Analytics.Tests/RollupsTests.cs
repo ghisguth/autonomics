@@ -522,6 +522,34 @@ public sealed class RollupsTests
 	}
 
 	[Fact]
+	public void SummaryShouldResolveTheTrainingCalendarOnTheRangeEnd()
+	{
+		// Arrange: the block starts 21 days before Monday, so the range end (Monday + 6) is week 4, a deload week
+		var retest = Monday.AddDays(20);
+		var calendar = new TrainingCalendarSettings { Blocks = [new TrainingBlockSetting { Name = "Spring base", StartDate = Monday.AddDays(-21), EndDate = Monday.AddDays(20), RetestDate = retest }] };
+
+		// Act
+		var summary = SummaryCalculator.Calculate(Monday, Monday.AddDays(6), [], [], calendar);
+
+		// Assert
+		summary.TrainingCalendar.ShouldNotBeNull();
+		(summary.TrainingCalendar.BlockName, summary.TrainingCalendar.WeekNumber, summary.TrainingCalendar.WeekType, summary.TrainingCalendar.RetestDate, summary.TrainingCalendar.DaysUntilRetest).ShouldBe(("Spring base", 4, TrainingWeekType.Deload, retest, 14));
+	}
+
+	[Fact]
+	public void SummaryShouldCarryNoTrainingCalendarWhenNoBlockCoversTheRangeEnd()
+	{
+		// Arrange
+		var calendar = new TrainingCalendarSettings { Blocks = [new TrainingBlockSetting { Name = "Later", StartDate = Monday.AddDays(30), EndDate = Monday.AddDays(60) }] };
+
+		// Act
+		var summary = SummaryCalculator.Calculate(Monday, Monday.AddDays(2), [new WellnessDay { Date = Monday }], [], calendar);
+
+		// Assert
+		summary.TrainingCalendar.ShouldBeNull();
+	}
+
+	[Fact]
 	public void WeeklyShouldFillTheDigestWeekStartAndTheDigest()
 	{
 		// Arrange: four full weeks, four wellness days each; the last week's HRV is 20 % above the others

@@ -12,7 +12,8 @@ namespace Autonomics.Analytics;
 /// on the judged day, inclusive; the baseline window ends <see cref="ThrottleSettings.BaselineGapDays"/> days before it, so a recent
 /// trough cannot pull its own baseline down. The short-sleep and the HRV-falling signals never vote and never turn a day red; they
 /// hold the intervals of a Green day's directive. A day without a row or a null cell is skipped, never read as 0. A day carrying a
-/// tag in <see cref="ThrottleSettings.BaselineExcludedTags"/> leaves the two baseline windows; every other window keeps it.
+/// tag in <see cref="ThrottleSettings.BaselineExcludedTags"/> leaves the two baseline windows; every other window keeps it. A
+/// <c>deload</c> week of the training block calendar replaces the directive's strength guidance with 2 sets at 3–4 RIR.
 /// </summary>
 public sealed class ReadinessThrottle
 {
@@ -20,19 +21,29 @@ public sealed class ReadinessThrottle
 	private const string GreenStrengthClause = "Threshold and 100% strength cleared";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
 
+	// A deload week replaces the strength-volume clause with the deload set guidance (Decision D2, Option A); it never
+	// contradicts the 100%-strength text, and it composes with the Green day's hold-intervals reasons.
+	private const string DeloadClause = "deload week (2 sets, 3–4 RIR)";
+	private const string GreenDeloadClearedDirective = "Z4/Z5 work cleared; " + DeloadClause + ".";
+	private const string GreenDeloadStrengthClause = "Threshold cleared";
+	private const string RedDeloadDirective = "Z1/Z2 cardio only; " + DeloadClause + ".";
+
 	/// <summary>A standard deviation needs two values, whatever the configured minimum says.</summary>
 	private const int LeastBaselineValues = 2;
 
 	private static readonly string[] LowStatuses = ["LOW", "UNBALANCED", "POOR"];
 
 	private readonly ThrottleSettings _settings;
+	private readonly TrainingCalendarSettings? _calendar;
 
 	/// <summary>Initializes a new instance of the <see cref="ReadinessThrottle"/> class.</summary>
 	/// <param name="settings">The throttle configuration.</param>
-	public ReadinessThrottle(ThrottleSettings settings)
+	/// <param name="calendar">The training block calendar, or <see langword="null"/> for no calendar context; a <c>deload</c> week softens the strength guidance.</param>
+	public ReadinessThrottle(ThrottleSettings settings, TrainingCalendarSettings? calendar = null)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		_settings = settings;
+		_calendar = calendar;
 	}
 
 	/// <summary>Evaluates every calendar day of an inclusive range.</summary>
@@ -74,7 +85,7 @@ public sealed class ReadinessThrottle
 				pointer++;
 			}
 
-			result.Add(EvaluateDay(byDate, baselineByDate, date, pointer > 0 ? overnightDates[pointer - 1] : null));
+			result.Add(EvaluateDay(byDate, baselineByDate, date, pointer > 0 ? overnightDates[pointer - 1] : null, TrainingCalendar.Resolve(_calendar, date)));
 		}
 
 		return result;
@@ -113,7 +124,7 @@ public sealed class ReadinessThrottle
 
 	private static ThrottleVerdict Judge(bool evaluable, bool fired) => fired ? ThrottleVerdict.Fired : evaluable ? ThrottleVerdict.Clear : ThrottleVerdict.NoData;
 
-	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, DateOnly date, DateOnly? latestOvernightDate)
+	private ThrottleDayDto EvaluateDay(Dictionary<DateOnly, ThrottleDay> byDate, Dictionary<DateOnly, ThrottleDay> baselineByDate, DateOnly date, DateOnly? latestOvernightDate, TrainingCalendarDayDto? calendarDay)
 	{
 		var hrv = Hrv(byDate, baselineByDate, date);
 		var sleep = Floor(byDate, baselineByDate, date, d => d.SleepScore, _settings.SleepAverageDays, _settings.SleepFloorPercentile, falling: false);
@@ -127,22 +138,24 @@ public sealed class ReadinessThrottle
 			: hrv.Verdict == ThrottleVerdict.Fired || (sleep.Verdict == ThrottleVerdict.Fired && readiness.Verdict == ThrottleVerdict.Fired)
 				? ThrottleCondition.Red
 				: ThrottleCondition.Green;
+		var deload = calendarDay is { WeekType: TrainingWeekType.Deload };
 		var directive = condition switch
 		{
-			ThrottleCondition.Green => GreenDirective(hrv, hrvFalling, shortSleep),
-			ThrottleCondition.Red => RedDirective,
+			ThrottleCondition.Green => GreenDirective(hrv, hrvFalling, shortSleep, deload),
+			ThrottleCondition.Red => deload ? RedDeloadDirective : RedDirective,
 			ThrottleCondition.Unknown => null,
 			_ => null,
 		};
 
-		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep, HrvFalling = hrvFalling, LatestOvernightDate = latestOvernightDate };
+		return new ThrottleDayDto { Date = date, Condition = condition, Directive = directive, Hrv = hrv, Sleep = sleep, Readiness = readiness, ShortSleep = shortSleep, HrvFalling = hrvFalling, LatestOvernightDate = latestOvernightDate, TrainingCalendar = calendarDay };
 	}
 
 	/// <summary>
 	/// The Green directive, built from clauses: the strength clause, then one hold-intervals clause listing the fired
-	/// reasons in a fixed order (short sleep, HRV falling, the optional interval floor), or the cleared text when none fired.
+	/// reasons in a fixed order (short sleep, HRV falling, the optional interval floor), or the cleared text when none
+	/// fired. A deload week replaces the strength clause with the deload set guidance.
 	/// </summary>
-	private string GreenDirective(ThrottleSignalDto hrv, ThrottleHrvFallingDto hrvFalling, ThrottleShortSleepDto shortSleep)
+	private string GreenDirective(ThrottleSignalDto hrv, ThrottleHrvFallingDto hrvFalling, ThrottleShortSleepDto shortSleep, bool deload)
 	{
 		var holds = new List<string>();
 		if (shortSleep.Verdict == ThrottleVerdict.Fired)
@@ -160,7 +173,13 @@ public sealed class ReadinessThrottle
 			holds.Add("HRV below interval floor");
 		}
 
-		return holds.Count == 0 ? GreenClearedDirective : $"{GreenStrengthClause}; hold intervals ({string.Join(", ", holds)}).";
+		if (holds.Count == 0)
+		{
+			return deload ? GreenDeloadClearedDirective : GreenClearedDirective;
+		}
+
+		var reasons = string.Join(", ", holds);
+		return deload ? $"{GreenDeloadStrengthClause}, hold intervals ({reasons}); {DeloadClause}." : $"{GreenStrengthClause}; hold intervals ({reasons}).";
 	}
 
 	/// <summary>

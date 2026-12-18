@@ -15,6 +15,9 @@ public sealed class ReadinessThrottleTests
 	private const string GreenAllDirective = "Threshold and 100% strength cleared; hold intervals (short sleep, HRV falling, HRV below interval floor).";
 	private const string GreenFloorDirective = "Threshold and 100% strength cleared; hold intervals (HRV below interval floor).";
 	private const string RedDirective = "Z1/Z2 cardio only, about 30% fewer working sets (3 to 2) at the same working weights.";
+	private const string GreenDeloadDirective = "Z4/Z5 work cleared; deload week (2 sets, 3–4 RIR).";
+	private const string GreenShortSleepDeloadDirective = "Threshold cleared, hold intervals (short sleep); deload week (2 sets, 3–4 RIR).";
+	private const string RedDeloadDirective = "Z1/Z2 cardio only; deload week (2 sets, 3–4 RIR).";
 
 	private static readonly DateOnly Today = new(2026, 3, 10);
 
@@ -903,14 +906,114 @@ public sealed class ReadinessThrottleTests
 		day.Sleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
 	}
 
+	[Fact]
+	public void DeloadWeekShouldReplaceTheGreenStrengthGuidance()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(), calendar: DeloadCalendar(Today.AddDays(3)));
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenDeloadDirective);
+		day.TrainingCalendar.ShouldNotBeNull();
+		(day.TrainingCalendar.BlockName, day.TrainingCalendar.WeekNumber, day.TrainingCalendar.WeekType, day.TrainingCalendar.DaysUntilRetest).ShouldBe(("Base block", 4, TrainingWeekType.Deload, 3));
+	}
+
+	[Fact]
+	public void DeloadWeekShouldKeepTheHoldReasonsAlongsideTheDeloadGuidance()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat, sleepS: [25200, 16200]);
+
+		// Act
+		var day = Evaluate(days, Settings(), calendar: DeloadCalendar());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Green);
+		day.Directive.ShouldBe(GreenShortSleepDeloadDirective);
+		day.ShortSleep.Verdict.ShouldBe(ThrottleVerdict.Fired);
+	}
+
+	[Fact]
+	public void DeloadWeekShouldSoftenTheRedDirective()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Dip, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(), calendar: DeloadCalendar());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Red);
+		day.Directive.ShouldBe(RedDeloadDirective);
+	}
+
+	[Fact]
+	public void NonDeloadWeekShouldKeepTheDirectivesVerbatimAndCarryTheCalendar()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat);
+
+		// Act
+		var day = Evaluate(days, Settings(), calendar: BuildCalendar());
+
+		// Assert
+		day.Directive.ShouldBe(GreenDirective);
+		day.TrainingCalendar.ShouldNotBeNull();
+		(day.TrainingCalendar.WeekNumber, day.TrainingCalendar.WeekType).ShouldBe((1, TrainingWeekType.Build));
+	}
+
+	[Fact]
+	public void DayOutsideEveryBlockShouldKeepTheDirectivesAndCarryNoCalendar()
+	{
+		// Arrange
+		var days = Series(Today, hrv: Flat, sleep: Flat, readiness: Flat);
+		var future = new TrainingCalendarSettings { Blocks = [new TrainingBlockSetting { Name = "Later", StartDate = Today.AddDays(30), EndDate = Today.AddDays(60) }] };
+
+		// Act
+		var day = Evaluate(days, Settings(), calendar: future);
+
+		// Assert
+		day.Directive.ShouldBe(GreenDirective);
+		day.TrainingCalendar.ShouldBeNull();
+	}
+
+	[Fact]
+	public void UnknownDayShouldStayNullOnADeloadWeekButCarryTheCalendar()
+	{
+		// Act
+		var day = Evaluate([], Settings(), calendar: DeloadCalendar());
+
+		// Assert
+		day.Condition.ShouldBe(ThrottleCondition.Unknown);
+		day.Directive.ShouldBeNull();
+		day.TrainingCalendar.ShouldNotBeNull();
+		day.TrainingCalendar.WeekType.ShouldBe(TrainingWeekType.Deload);
+	}
+
 	private static void Near(double? actual, double expected)
 	{
 		actual.ShouldNotBeNull();
 		actual.Value.ShouldBe(expected, 1e-9);
 	}
 
-	private static ThrottleDayDto Evaluate(IEnumerable<ThrottleDay> days, ThrottleSettings settings, IEnumerable<DayTagsDto>? dayTags = null) =>
-		new ReadinessThrottle(settings).Evaluate(days, dayTags ?? [], Today, Today).Single();
+	private static ThrottleDayDto Evaluate(IEnumerable<ThrottleDay> days, ThrottleSettings settings, IEnumerable<DayTagsDto>? dayTags = null, TrainingCalendarSettings? calendar = null) =>
+		new ReadinessThrottle(settings, calendar).Evaluate(days, dayTags ?? [], Today, Today).Single();
+
+	/// <summary>A block whose week 4 (the default wave's deload week) is <see cref="Today"/>.</summary>
+	private static TrainingCalendarSettings DeloadCalendar(DateOnly? retest = null) => new()
+	{
+		Blocks = [new TrainingBlockSetting { Name = "Base block", StartDate = Today.AddDays(-21), EndDate = Today.AddDays(13), RetestDate = retest }],
+	};
+
+	/// <summary>A block that starts on <see cref="Today"/>, so today is week 1 (a build week).</summary>
+	private static TrainingCalendarSettings BuildCalendar() => new()
+	{
+		Blocks = [new TrainingBlockSetting { Name = "Base block", StartDate = Today, EndDate = Today.AddDays(55) }],
+	};
 
 	private static ThrottleSettings Settings(
 		int baselineDays = 5,
