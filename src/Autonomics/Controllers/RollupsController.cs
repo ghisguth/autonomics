@@ -62,7 +62,10 @@ public sealed class RollupsController : ControllerBase
 
 		var wellness = await _store.GetWellnessAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
 		var activities = await _store.GetActivitiesAsync(range.From, range.To, cancellationToken).ConfigureAwait(false);
-		return Ok(SummaryCalculator.Calculate(range.From, range.To, wellness, activities));
+		var settings = _settings is null ? null : await _settings.GetAsync(cancellationToken).ConfigureAwait(false);
+
+		// The block calendar is graded on read: the summary shows where the range's last day sits in the user's plan.
+		return Ok(SummaryCalculator.Calculate(range.From, range.To, wellness, activities, settings?.TrainingCalendar));
 	}
 
 	/// <summary>Returns the Monday-Sunday rollups of every week that overlaps an inclusive range, clipped to it, with the weekly digest of the latest full week.</summary>

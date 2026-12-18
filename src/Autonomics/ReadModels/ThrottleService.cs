@@ -37,7 +37,8 @@ public sealed class ThrottleService
 	/// <returns>One entry per day, ascending.</returns>
 	public async Task<IReadOnlyList<ThrottleDayDto>> GetAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
 	{
-		var settings = (await _settingsStore.GetAsync(cancellationToken).ConfigureAwait(false)).Throttle;
+		var allSettings = await _settingsStore.GetAsync(cancellationToken).ConfigureAwait(false);
+		var settings = allSettings.Throttle;
 
 		// The first day's baseline window ends baselineGapDays days before it and spans baselineDays, so the read reaches back
 		// baselineDays + baselineGapDays; the previous-day readiness average ends a day earlier still inside it, and baselineDays
@@ -54,6 +55,6 @@ public sealed class ThrottleService
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 		var dayTags = settings.BaselineExcludedTags.Count == 0 ? [] : await _dayTags.GetAsync(first, to, cancellationToken).ConfigureAwait(false);
-		return new ReadinessThrottle(settings).Evaluate(days, dayTags, from, to);
+		return new ReadinessThrottle(settings, allSettings.TrainingCalendar).Evaluate(days, dayTags, from, to);
 	}
 }

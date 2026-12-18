@@ -284,6 +284,96 @@ public sealed class SettingsValidatorTests
 		bounds.ShouldBeEmpty();
 	}
 
+	[Theory]
+	[InlineData("", "Must not be empty.")]
+	[InlineData("   ", "Must not be empty.")]
+	[InlineData(null, "Must be at most 80 characters.")]
+	public void ValidateShouldRejectABlockWithAnEmptyOrOverlongName(string? name, string message)
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(name: name ?? new string('x', 81)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[0].name"]);
+		errors["trainingCalendar.blocks[0].name"].ShouldBe([message]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectAReversedBlockRangeAndADateOutsideTheBounds()
+	{
+		// Act
+		var reversed = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(start: new DateOnly(2026, 4, 1), end: new DateOnly(2026, 3, 2)))));
+		var tooEarly = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(start: new DateOnly(1899, 3, 2)))));
+		var badRetest = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(retest: new DateOnly(2201, 1, 1)))));
+
+		// Assert
+		reversed["trainingCalendar.blocks[0].endDate"].ShouldBe(["Must not be before startDate."]);
+		tooEarly["trainingCalendar.blocks[0].startDate"].ShouldBe(["Must be between 1900 and 2200."]);
+		badRetest["trainingCalendar.blocks[0].retestDate"].ShouldBe(["Must be between 1900 and 2200."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectOverlappingBlocks()
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(start: new DateOnly(2026, 3, 2), end: new DateOnly(2026, 3, 31)), Block(name: "Second", start: new DateOnly(2026, 3, 15), end: new DateOnly(2026, 4, 11)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[1].startDate"]);
+		errors["trainingCalendar.blocks[1].startDate"].ShouldBe(["Must not overlap an earlier block."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectAnEmptyOversizedOrUnknownWave()
+	{
+		// Act
+		var empty = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(wave: []))));
+		var oversized = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(wave: [.. Enumerable.Repeat(TrainingWeekType.Build, 53)]))));
+		var unknown = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(wave: [(TrainingWeekType)99]))));
+
+		// Assert
+		empty["trainingCalendar.blocks[0].waveWeeks"].ShouldBe(["Give at least one week type or none."]);
+		oversized["trainingCalendar.blocks[0].waveWeeks"].ShouldBe(["Must have at most 52 entries."]);
+		unknown["trainingCalendar.blocks[0].waveWeeks"].ShouldBe(["Is not a known week type."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectARetestDateOutsideItsBlock()
+	{
+		// Act
+		var before = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(retest: new DateOnly(2026, 3, 1)))));
+		var after = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(retest: new DateOnly(2026, 4, 27)))));
+
+		// Assert
+		before["trainingCalendar.blocks[0].retestDate"].ShouldBe(["Must lie inside the block."]);
+		after["trainingCalendar.blocks[0].retestDate"].ShouldBe(["Must lie inside the block."]);
+	}
+
+	[Fact]
+	public void ValidateShouldRejectANullBlock()
+	{
+		// Act
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar([null!])));
+
+		// Assert
+		errors["trainingCalendar.blocks[0]"].ShouldBe(["Must not be null."]);
+	}
+
+	// passes-at-base: an empty calendar section was and stays valid; this locks the accepted shapes of the new section
+	[Fact]
+	public void ValidateShouldAcceptAValidCalendarWithDefaultCustomOrAdjacentBlocks()
+	{
+		// Act
+		var empty = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar()));
+		var custom = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(retest: new DateOnly(2026, 4, 12), wave: [TrainingWeekType.Deload, TrainingWeekType.Test]))));
+		var adjacent = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(Block(end: new DateOnly(2026, 3, 31)), Block(name: "Second", start: new DateOnly(2026, 4, 1)))));
+
+		// Assert
+		empty.ShouldBeEmpty();
+		custom.ShouldBeEmpty();
+		adjacent.ShouldBeEmpty();
+	}
+
 	private static StrengthExerciseSetting Exercise(string name, int minReps, int maxReps, decimal? incrementKg = null) => new()
 	{
 		Exercise = name,
@@ -297,10 +387,25 @@ public sealed class SettingsValidatorTests
 		Exercises = exercises,
 	};
 
-	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null, StrengthSettings? strength = null) => new()
+	private static TrainingBlockSetting Block(string? name = null, DateOnly? start = null, DateOnly? end = null, DateOnly? retest = null, IReadOnlyList<TrainingWeekType>? wave = null) => new()
+	{
+		Name = name ?? "Base",
+		StartDate = start ?? new DateOnly(2026, 3, 2),
+		EndDate = end ?? new DateOnly(2026, 4, 26),
+		RetestDate = retest,
+		WaveWeeks = wave,
+	};
+
+	private static TrainingCalendarSettings Calendar(params TrainingBlockSetting[] blocks) => new()
+	{
+		Blocks = blocks,
+	};
+
+	private static SettingsDto Settings(double? min, double? max, double? floor, RunClassificationSettings? runClassification = null, StrengthSettings? strength = null, TrainingCalendarSettings? trainingCalendar = null) => new()
 	{
 		Targets = new TargetSettings { WeightMinKg = min, WeightMaxKg = max, LeanMassFloorKg = floor },
 		RunClassification = runClassification ?? new RunClassificationSettings(),
 		Strength = strength ?? new StrengthSettings(),
+		TrainingCalendar = trainingCalendar ?? new TrainingCalendarSettings(),
 	};
 }

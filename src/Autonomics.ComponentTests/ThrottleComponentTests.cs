@@ -70,6 +70,31 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	}
 
 	[Fact]
+	public async Task GetThrottleShouldSoftenTheDirectivesStrengthGuidanceOnADeloadWeekAsync()
+	{
+		// Arrange: the block starting 2026-02-17 makes 2026-03-10 its week 4, a deload week
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		await StoreNoGapAsync(factory);
+		await RollupSeed.AddWellnessAsync(factory, Steady(30));
+		await SeedCalendarAsync(factory, new DateOnly(2026, 2, 17), new DateOnly(2026, 4, 12), new DateOnly(2026, 4, 5));
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?date=2026-03-10", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = await ReadAsync(response);
+		json["directive"]!.GetValue<string>().ShouldBe("Z4/Z5 work cleared; deload week (2 sets, 3–4 RIR).");
+		var calendar = json["trainingCalendar"]!;
+		calendar["blockName"]!.GetValue<string>().ShouldBe("Deload block");
+		calendar["weekNumber"]!.GetValue<int>().ShouldBe(4);
+		calendar["weekType"]!.GetValue<string>().ShouldBe("deload");
+		calendar["daysUntilRetest"]!.GetValue<int>().ShouldBe(26);
+	}
+
+	[Fact]
 	public async Task GetThrottleShouldReadFarEnoughBackForTheHrvFallingAverageAsync()
 	{
 		// Arrange: baselineDays 7 with no gap reaches back only 7 days, but the falling rule's previous average ends
@@ -360,6 +385,16 @@ public sealed class ThrottleComponentTests(PostgresFixture postgres)
 	/// <summary>Stores the defaults with the baseline gap at 0, so these tests keep today's rule of a baseline ending on the judged day.</summary>
 	private static Task StoreNoGapAsync(AutonomicsWebApplicationFactory factory) =>
 		StoreThrottleAsync(factory, new ThrottleSettings { BaselineGapDays = 0 });
+
+	/// <summary>Stores a single block over the settings, keeping everything else that is stored.</summary>
+	private static async Task SeedCalendarAsync(AutonomicsWebApplicationFactory factory, DateOnly start, DateOnly end, DateOnly? retest)
+	{
+		var store = factory.Services.GetRequiredService<ISettingsStore>();
+		var current = await store.GetAsync(TestContext.Current.CancellationToken);
+		var calendar = new TrainingCalendarSettings { Blocks = [new TrainingBlockSetting { Name = "Deload block", StartDate = start, EndDate = end, RetestDate = retest }] };
+		var replacement = new SettingsDto { Throttle = current.Throttle, RunClassification = current.RunClassification, Targets = current.Targets, Strength = current.Strength, TrainingCalendar = calendar };
+		await store.ReplaceAsync(replacement, TestContext.Current.CancellationToken);
+	}
 
 	/// <summary>Consecutive days ending on <see cref="Last"/>, every cell flat: HRV 60 (BALANCED), sleep 70, readiness 80.</summary>
 	private static DailyWellnessEntity[] Steady(int count) =>

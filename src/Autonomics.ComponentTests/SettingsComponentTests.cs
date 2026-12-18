@@ -86,6 +86,60 @@ public sealed class SettingsComponentTests(PostgresFixture postgres)
 		targets["leanMassFloorKg"].ShouldBeNull();
 		json.ContainsKey("updatedAt").ShouldBeTrue();
 		json["updatedAt"].ShouldBeNull();
+		json["trainingCalendar"]!["blocks"]!.AsArray().ShouldBeEmpty();
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldRoundTripTheTrainingCalendarAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["trainingCalendar"] = new JsonObject
+		{
+			["blocks"] = new JsonArray(
+				new JsonObject { ["name"] = "Spring base", ["startDate"] = "2026-03-02", ["endDate"] = "2026-04-26", ["retestDate"] = "2026-04-12", ["waveWeeks"] = new JsonArray("build", "deload") }),
+		};
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+		using var get = await client.GetAsync(new Uri(SettingsPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.OK);
+		get.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var stored = (await ReadAsync(put))["trainingCalendar"]!;
+		var block = stored["blocks"]!.AsArray().Single()!;
+		block["name"]!.GetValue<string>().ShouldBe("Spring base");
+		block["retestDate"]!.GetValue<string>().ShouldBe("2026-04-12");
+		block["waveWeeks"]!.AsArray().Select(w => w!.GetValue<string>()).ShouldBe(["build", "deload"]);
+		(await ReadAsync(get))["trainingCalendar"]!.ToJsonString().ShouldBe(stored.ToJsonString());
+	}
+
+	[Fact]
+	public async Task PutSettingsShouldRejectOverlappingBlocksNamingTheFieldAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var body = ValidSettings();
+		body["trainingCalendar"] = new JsonObject
+		{
+			["blocks"] = new JsonArray(
+				new JsonObject { ["name"] = "First", ["startDate"] = "2026-03-02", ["endDate"] = "2026-03-31" },
+				new JsonObject { ["name"] = "Second", ["startDate"] = "2026-03-15", ["endDate"] = "2026-04-11" }),
+		};
+
+		// Act
+		using var put = await SendPutAsync(client, SettingsPath, body);
+
+		// Assert
+		put.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		var errors = (await ReadAsync(put))["errors"]!.AsObject();
+		errors.ContainsKey("trainingCalendar.blocks[1].startDate").ShouldBeTrue();
 	}
 
 	[Fact]

@@ -1,10 +1,13 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
+using Autonomics.Models;
+using Autonomics.Storage;
 using Autonomics.Storage.Entities;
 using Autonomics.Testing;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -17,6 +20,48 @@ public sealed class SummaryComponentTests(PostgresFixture postgres)
 	private const string Path = "/autonomics/api/summary";
 
 	private static readonly DateOnly Monday = new(2026, 12, 7);
+
+	[Fact]
+	public async Task GetSummaryShouldCarryTheTrainingCalendarWeekOfTheRangeEndAsync()
+	{
+		// Arrange: the block starting 2026-11-16 makes 2026-12-13 its week 4, a deload week
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+		var store = factory.Services.GetRequiredService<ISettingsStore>();
+		var plan = new TrainingCalendarSettings { Blocks = [new TrainingBlockSetting { Name = "Spring base", StartDate = new DateOnly(2026, 11, 16), EndDate = new DateOnly(2027, 1, 10), RetestDate = new DateOnly(2026, 12, 27) }] };
+		await store.ReplaceAsync(new SettingsDto { TrainingCalendar = plan }, TestContext.Current.CancellationToken);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-13", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		var calendar = json["trainingCalendar"]!;
+		calendar["blockName"]!.GetValue<string>().ShouldBe("Spring base");
+		calendar["weekNumber"]!.GetValue<int>().ShouldBe(4);
+		calendar["weekType"]!.GetValue<string>().ShouldBe("deload");
+		calendar["retestDate"]!.GetValue<string>().ShouldBe("2026-12-27");
+		calendar["daysUntilRetest"]!.GetValue<int>().ShouldBe(14);
+	}
+
+	[Fact]
+	public async Task GetSummaryShouldCarryNoTrainingCalendarWhenNoBlockCoversTheRangeAsync()
+	{
+		// Arrange
+		var connection = await postgres.CreateDatabaseAsync();
+		await using var factory = new AutonomicsWebApplicationFactory(connection);
+		using var client = CreateClient(factory);
+
+		// Act
+		using var response = await client.GetAsync(new Uri($"{Path}?from=2026-12-07&to=2026-12-09", UriKind.Relative), TestContext.Current.CancellationToken);
+
+		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+		json["trainingCalendar"].ShouldBeNull();
+	}
 
 	[Fact]
 	public async Task GetSummaryShouldCoverTheRangeInclusiveAtBothEndsAsync()

@@ -37,6 +37,10 @@ internal static class SettingsValidator
 	private const int MinStrengthReps = 1;
 	private const int MaxStrengthReps = 100;
 	private const decimal MaxStrengthIncrementKg = 100m;
+	private const int MaxBlockNameLength = 80;
+	private const int MaxWaveWeekCount = 52;
+	private const int FirstYear = 1900;
+	private const int LastYear = 2200;
 
 	/// <summary>How long a rule's <c>namePattern</c> may take to match before it counts as broken.</summary>
 	private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
@@ -49,6 +53,8 @@ internal static class SettingsValidator
 		ValidateTargets(settings.Targets, errors);
 
 		ValidateStrength(settings.Strength, errors);
+
+		ValidateTrainingCalendar(settings.TrainingCalendar, errors);
 
 		var rules = settings.RunClassification.Rules;
 		var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -183,6 +189,94 @@ internal static class SettingsValidator
 			}
 		}
 	}
+
+	private static void ValidateTrainingCalendar(TrainingCalendarSettings calendar, Errors errors)
+	{
+		var blocks = calendar.Blocks;
+		for (var i = 0; i < blocks.Count; i++)
+		{
+			var block = blocks[i];
+			var path = $"trainingCalendar.blocks[{i}]";
+			if (block is null)
+			{
+				errors.Add(path, "Must not be null.");
+				continue;
+			}
+
+			if (string.IsNullOrWhiteSpace(block.Name))
+			{
+				errors.Add($"{path}.name", "Must not be empty.");
+			}
+			else if (block.Name.Trim().Length > MaxBlockNameLength)
+			{
+				errors.Add($"{path}.name", $"Must be at most {MaxBlockNameLength} characters.");
+			}
+
+			CheckBlockYear(block.StartDate, $"{path}.startDate", errors);
+			CheckBlockYear(block.EndDate, $"{path}.endDate", errors);
+
+			// A refused date is not compared against the others, so one bad value never hides another.
+			if (InBounds(block.StartDate) && InBounds(block.EndDate) && block.EndDate < block.StartDate)
+			{
+				errors.Add($"{path}.endDate", "Must not be before startDate.");
+			}
+
+			if (block.RetestDate is { } retest)
+			{
+				if (!InBounds(retest))
+				{
+					errors.Add($"{path}.retestDate", $"Must be between {FirstYear} and {LastYear}.");
+				}
+				else if (retest < block.StartDate || retest > block.EndDate)
+				{
+					errors.Add($"{path}.retestDate", "Must lie inside the block.");
+				}
+			}
+
+			// Binding refuses an unknown name, so the guard is for a week constructed in code outside the enum.
+			var wave = block.WaveWeeks;
+			if (wave is { Count: 0 })
+			{
+				errors.Add($"{path}.waveWeeks", "Give at least one week type or none.");
+			}
+			else if (wave is { Count: > MaxWaveWeekCount })
+			{
+				errors.Add($"{path}.waveWeeks", $"Must have at most {MaxWaveWeekCount} entries.");
+			}
+			else if (wave is not null && wave.Any(week => !Enum.IsDefined(week)))
+			{
+				errors.Add($"{path}.waveWeeks", "Is not a known week type.");
+			}
+		}
+
+		// Overlap is judged between the blocks whose range is whole; a refused range never overlaps.
+		var ranged = blocks.Select((block, i) => (Index: i, Block: block))
+			.Where(entry => entry.Block is not null && InBounds(entry.Block.StartDate) && InBounds(entry.Block.EndDate) && entry.Block.EndDate >= entry.Block.StartDate)
+			.OrderBy(entry => entry.Block!.StartDate)
+			.ToList();
+		DateOnly latestEnd = default;
+		var first = true;
+		foreach (var (index, block) in ranged)
+		{
+			if (!first && block.StartDate <= latestEnd)
+			{
+				errors.Add($"trainingCalendar.blocks[{index}].startDate", "Must not overlap an earlier block.");
+			}
+
+			latestEnd = latestEnd < block.EndDate ? block.EndDate : latestEnd;
+			first = false;
+		}
+	}
+
+	private static void CheckBlockYear(DateOnly date, string field, Errors errors)
+	{
+		if (!InBounds(date))
+		{
+			errors.Add(field, $"Must be between {FirstYear} and {LastYear}.");
+		}
+	}
+
+	private static bool InBounds(DateOnly date) => date.Year is >= FirstYear and <= LastYear;
 
 	private static void ValidateThrottle(ThrottleSettings throttle, Errors errors)
 	{
