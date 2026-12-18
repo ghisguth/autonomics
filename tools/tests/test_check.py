@@ -1029,6 +1029,16 @@ tasks:
         found = check.check_report(self.repo, ["M1.1", "M1.2"])
         self.assertEqual(names(found), [], found)
 
+    def test_unit_start_commit_requires_exact_subject_and_ancestor(self):
+        self.write("docs/features/registry.yaml", self.GROUP_REGISTRY)
+        self.commit('Revert "task(M1.1,M1.2): started"')
+        self.assertIsNone(check.unit_start_commit(self.repo, ["M1.1", "M1.2"], self.head()))
+        early_base = self.head()
+        sh(self.repo, "commit", "-q", "--allow-empty", "-m", "task(M1.1,M1.2): started")
+        start_sha = self.head()
+        self.assertIsNone(check.unit_start_commit(self.repo, ["M1.1", "M1.2"], early_base))
+        self.assertEqual(check.unit_start_commit(self.repo, ["M1.1", "M1.2"], start_sha), start_sha)
+
 
 class FalsifierTest(RepoCase):
     def setUp(self):
