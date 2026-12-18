@@ -8105,7 +8105,7 @@ tasks:
     updated_at; the doc names three'
   tier: T0
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B014 review: docs/infra/DATA.md:97-98 lists throttle/run_classification/targets/updated_at, but tools/Autonomics.Seeder/Seeding/AppSettingsTable.cs:29
     enforces five sections + updated_at (M4.62 added strength, M4.64 training_calendar); M4.62 report Found-not-fixed
@@ -8115,6 +8115,9 @@ tasks:
   startedAt: 2026-12-18T06:50-08:00
   brief: docs/features/briefs/M6.115.md
   group: M6.115,M6.117
+  doneAt: 2026-12-18T07:49-08:00
+  report: docs/features/reports/M6.115.md
+  commits: [3ceb88e2]
 - id: M6.116
   milestone: M6
   title: 'Runs: the Z4 flag rounds a measured 5.04 min to "Z4 5 min (limit 5)" — flagged but reads compliant'
@@ -8135,7 +8138,7 @@ tasks:
     "of 11"'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B014 review: M4.56 falsifier round 1 observation; the caption composes from group.sessions.length while verdictSummary
     and the exclusion note use the eligible count; the composition predates M4.56 but the flagged-vs-eligible divergence
@@ -8145,6 +8148,10 @@ tasks:
   startedAt: 2026-12-18T06:50-08:00
   brief: docs/features/briefs/M6.117.md
   group: M6.115,M6.117
+  doneAt: 2026-12-18T07:49-08:00
+  report: docs/features/reports/M6.117.md
+  commits: [3ceb88e2]
+  falsifierGoSha: 3ceb88e2
 - id: M3.45
   milestone: M3
   title: 'check.py quick: a detached worktree resolves every in-progress task report for visual-baselines, so a falsifier
