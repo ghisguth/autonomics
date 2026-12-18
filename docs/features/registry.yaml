@@ -7781,7 +7781,7 @@ tasks:
     last session''s sets)'
   tier: T2
   kind: feature
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Source: the user''s training plan, 2026-12-16 (ideas the architect proposed; the user chose this one). The plan''s
     rule: add load when the top of the rep range is hit on every working set at <=1 RIR; hold when reps land mid-range;
@@ -7791,6 +7791,8 @@ tasks:
     shows. Warm-up sets (well under the working weight) are not working sets: the brief defines the rule. The Strength
     page shows the advice per exercise with the sets it read.'
   batch: B014
+  startedAt: 2026-12-18T00:41-08:00
+  brief: docs/features/briefs/M4.62.md
 - id: M4.63
   milestone: M4
   title: 'Runs: heart-rate source checks (intervals and threshold on the wrist sensor flagged; cadence-lock samples leave
