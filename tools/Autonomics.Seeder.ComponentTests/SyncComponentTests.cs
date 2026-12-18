@@ -283,17 +283,29 @@ public sealed partial class SyncComponentTests(PostgresFixture postgres) : IDisp
 		var main = await postgres.CreateDatabaseAsync();
 		(await SeedRun.ExecuteAsync(main, _archive.Root, _time)).ExitCode.ShouldBe(0);
 		await TestSql.ExecuteAsync(main, "update garmin_activity_raw set source = 'mock' where activity_id = 42");
-		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z'), (43, 'sprint', '2026-03-02T09:00:00Z')");
+		await TestSql.ExecuteAsync(main, "insert into activity_workout_overrides (activity_id, workout_type, updated_at) values (42, 'threshold', '2026-03-01T08:30:00.123456Z'), (43, 'sprint', '2026-03-02T09:00:00Z'), (44, 'baseRecovery', '2026-03-03T09:00:00Z')");
 		var target = NewTarget();
 
-		// Act
+		// Act: the first sync writes the real activity's override and the one on an activity the raw table no longer holds (44 has no raw row, so it is never mock); the mock activity's is skipped.
 		var run = await SyncAsync("sync", main, target);
 
-		// Assert: the mock activity's override is skipped in the counts and gets no file; the real activity's does.
+		// Assert: the mock activity's override is skipped in the counts and gets no file.
 		run.ExitCode.ShouldBe(0, run.Output);
-		run.Row("activity_workout_overrides").ShouldBe([1, 1, 0, 0]);
+		run.Row("activity_workout_overrides").ShouldBe([2, 2, 0, 0]);
 		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "42.json")).ShouldBeFalse();
 		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "43.json")).ShouldBeTrue();
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "44.json")).ShouldBeTrue();
+
+		// Act: 43 turns mock after its file was written, so the held-file rule no longer holds it (44 keeps the table off the empty-table refusal).
+		await TestSql.ExecuteAsync(main, "update garmin_activity_raw set source = 'mock' where activity_id = 43");
+		var again = await SyncAsync("sync", main, target);
+
+		// Assert: the stale file of the now-mock activity is removed, the mock activity's still has none, and 44's stays.
+		again.ExitCode.ShouldBe(0, again.Output);
+		again.Row("activity_workout_overrides").ShouldBe([1, 0, 1, 1]);
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "43.json")).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "42.json")).ShouldBeFalse();
+		File.Exists(Path.Combine(target, "settings", "activity_workout_overrides", "44.json")).ShouldBeTrue();
 	}
 
 	[Fact]

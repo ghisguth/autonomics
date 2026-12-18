@@ -263,6 +263,7 @@ public sealed class SettingsComponentTests(PostgresFixture postgres) : IDisposab
 	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": 5}""")]
 	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00.123456Z", "workout_type": "bogus"}""")]
 	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-03-01T08:30:00", "workout_type": "threshold"}""")]
+	[InlineData("settings/activity_workout_overrides/42.json", """{"updated_at": "2026-02-30T00:00:00Z", "workout_type": "threshold"}""")]
 	[InlineData("settings/activity_workout_overrides/latest.json", """{}""")]
 	public async Task SeedShouldRefuseAnInvalidSettingsFileNamingItAndWriteNothingAsync(string badFile, string content)
 	{
