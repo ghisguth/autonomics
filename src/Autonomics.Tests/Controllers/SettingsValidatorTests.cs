@@ -359,6 +359,21 @@ public sealed class SettingsValidatorTests
 		errors["trainingCalendar.blocks[0]"].ShouldBe(["Must not be null."]);
 	}
 
+	[Fact]
+	public void ValidateShouldRejectABlockContainedInAnEarlierLongerBlock()
+	{
+		// Act: the middle and last blocks sit inside the first block's year, and the sweep's running end must not shrink
+		var errors = SettingsValidator.Validate(Settings(null, null, null, null, null, Calendar(
+			Block(start: new DateOnly(2026, 1, 1), end: new DateOnly(2026, 12, 31)),
+			Block(name: "Short block", start: new DateOnly(2026, 2, 1), end: new DateOnly(2026, 2, 28)),
+			Block(name: "Inside", start: new DateOnly(2026, 11, 1), end: new DateOnly(2026, 11, 30)))));
+
+		// Assert
+		errors.Keys.ShouldBe(["trainingCalendar.blocks[1].startDate", "trainingCalendar.blocks[2].startDate"]);
+		errors["trainingCalendar.blocks[1].startDate"].ShouldBe(["Must not overlap an earlier block."]);
+		errors["trainingCalendar.blocks[2].startDate"].ShouldBe(["Must not overlap an earlier block."]);
+	}
+
 	// passes-at-base: an empty calendar section was and stays valid; this locks the accepted shapes of the new section
 	[Fact]
 	public void ValidateShouldAcceptAValidCalendarWithDefaultCustomOrAdjacentBlocks()
