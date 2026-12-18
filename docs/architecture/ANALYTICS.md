@@ -261,6 +261,15 @@ the trimmed activity name (`Strength` when empty): session tonnage and an exerci
   stored `plannedStrengthSessionsPerWeek` (default 3), `plannedSessions` the range's days / 7 times it (1 decimal) and
   `compliancePercent` done over planned times 100 (1 decimal) — `0` for a range without a session, `null` only when
   nothing is planned.
+- **Double-progression advice** (M4.62, against `app_settings.strength`): for each configured exercise, the latest
+  session of the range whose FIT sets carry it (the names meet case-insensitively: the matrix shows the projected words
+  of the Garmin constant, the FIT the SDK's), read through the zip the controller decodes for that session alone. Sets
+  with no reps are ignored; on a weighted exercise (a positive `weight_kg` exists) a warm-up is a set below 80 % of
+  the session's top working weight or without a weight, and on a bodyweight exercise every set with reps is working.
+  Every working set at the top of the range is `addLoad`, every one two reps over it `tooLight`, else `hold` (the
+  watch records no RIR, so the ≤1 RIR check stays the user's and the advice says so). `suggestedWeightKg` is the top
+  plus one increment (`addLoad`) or two (`tooLight`), `null` for `hold`, a bodyweight exercise or no increment. The
+  advice is `null` when the exercise is unconfigured, its session has no readable FIT zip or no working set remains.
 - **Outliers**, per `(routine, exercise)` over the requested range only (storing a flag would make scoped reprocessing
   non-deterministic, and over years a real progression would sit far from the all-time median): with `n >= 3` weighted
   cells, a cell is an `outlier` when `|x - median| > max(3 * MAD, 0.35 * median)`, `MAD = median(|v - median|)`. The

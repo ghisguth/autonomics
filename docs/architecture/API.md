@@ -126,7 +126,7 @@ shows the failure instead.
 | GET | `/api/summary?from=&to=` | exists: executive key numbers for a range (`SummaryResponse`) |
 | GET | `/api/weekly?from=&to=` | exists: weekly rollups, Monday weeks, the weekly digest (`WeeklyResponse`) |
 | GET | `/api/runs/comparisons?from=&to=` | exists: like-for-like tables per workout type, long Z2 per route (`RunComparisonsResponse`) |
-| GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas (`StrengthResponse`) |
+| GET | `/api/strength?from=&to=` | exists: per-routine sessions and exercise max-weight matrix with deltas and, for the configured exercises, the double-progression advice read from the latest session's FIT sets (`StrengthResponse`) |
 | GET | `/api/activities?from=&to=` | exists: every activity of the range with its detail (`ActivitiesResponse`) |
 | GET | `/api/activities/{activityId}` | exists: one activity with its zones, matched rule and strength sets (`ActivityDetailDto`) |
 | PUT | `/api/activities/{activityId}/workout-type` | exists: sets or clears the run's manual workout type (`WorkoutTypeOverrideRequest` in, `ActivityDetailDto` out) |
@@ -135,7 +135,7 @@ shows the failure instead.
 | GET | `/api/body/last?kind=` | exists: the most recent reading date of one kind (`BodyLastDto`), `null` when the kind has none |
 | GET | `/api/body/goal?date=` | exists: the cut tracker verdict as of a date (`BodyGoalDto`) |
 | GET | `/api/export/markdown?from=&to=` | exists: the range as one Markdown report for an agent chat (`text/markdown`) |
-| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, long-run route rules, targets (`SettingsDto`) |
+| GET, PUT | `/api/settings` | exists: throttle options, run classification rules, long-run route rules, targets and the strength rep ranges (`SettingsDto`) |
 | GET, POST | `/api/settings/hr-zones` | exists: profile history, newest first (`HrZoneProfileDto[]`); POST (`NewHrZoneProfile`) inserts one at any free date |
 | PUT | `/api/settings/hr-zones/{validFrom}` | exists: replaces that profile in place, keeping its `id` (`NewHrZoneProfile` in, `HrZoneProfileDto` out) |
 | DELETE | `/api/settings/hr-zones/{validFrom}` | exists: deletes that profile (`204`); the activities that pointed at it are kept with no profile |
@@ -192,7 +192,7 @@ shows the failure instead.
   (the throttle keys of ANALYTICS.md §8, the 8 default run-classification rules of ANALYTICS.md §4, no long-run routes,
   targets `null`), and
   `updatedAt` is `null` until the first `PUT`.
-- `PUT /api/settings` replaces all three sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
+- `PUT /api/settings` replaces all four sections in full and ignores `updatedAt`; `200` with the stored settings. `400`
   (`application/problem+json`, field errors) for: `minimumSignals` outside 1 to 3; `baselineDays` outside 7 to 365;
   `baselineGapDays` outside 0 to 365; `minimumBaselineDays` outside 2 to `baselineDays`; `hrvAverageDays`,
   `hrvStatusDays`, `sleepAverageDays` or `readinessAverageDays` outside 1 to `baselineDays`; `hrvStatusMinimumDays`
@@ -208,7 +208,9 @@ shows the failure instead.
   a minimum above its maximum (distance, duration, elevation gain), a `zone` outside 1 to 5, or `zone` and `minZoneS`
   not given together, an unknown `workoutType` or a null rule. A route rule (`runClassification.routes[i]`) with an
   empty or repeated `name`, a `namePattern` that does not compile, or `minElevationGainM` above `maxElevationGainM` is
-  a `400` too.
+  a `400` too. An exercise (`strength.exercises[i]`) with an empty or repeated (case-insensitive) `exercise`, a
+  `minReps` or `maxReps` outside 1 to 100, `minReps` above `maxReps` or an `incrementKg` outside null or 0 to 100 is a
+  `400` too; saving the strength section never reprocesses the activities.
 - `POST /api/settings/hr-zones` takes `validFrom`, `method`, `maxHrBpm`, `restingHrBpm`, an optional `note` and either
   all five floors or none. Without floors `percentMax` gives round(max x 0.5, 0.6, 0.7, 0.8, 0.9) and `hrr` the same
   fractions of the reserve above `restingHrBpm` (midpoints round away from zero); `garmin` needs all five. `201` with
