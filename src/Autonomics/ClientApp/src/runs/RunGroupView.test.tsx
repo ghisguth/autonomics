@@ -223,6 +223,16 @@ describe("RunGroupView verdict header deltas", () => {
 		expect(screen.getByText("first 2 vs last 2 of 4")).toBeInTheDocument();
 		expect(screen.getByText("Sep 5–12 → Oct 17–24")).toBeInTheDocument();
 	});
+	it("counts the eligible sessions in the deltas caption when a session is flagged", () => {
+		render(
+			<RunGroupView
+				onOpenActivity={vi.fn()}
+				group={group({ sessions: [session({ activityId: 1001, z2ComplianceFlag: "planned Z2, avg HR 138 bpm (limit 130)" }), session({ activityId: 1002 }), session({ activityId: 1003 }), session({ activityId: 1004 })] })}
+			/>,
+		);
+
+		expect(screen.getByText("first 2 vs last 2 of 3")).toBeInTheDocument();
+	});
 
 	it.each([
 		["peak" as const, ["Fastest 1 km", "Max HR"], ["Fastest 5 km", "Avg pace", "Avg HR", "Respiration", "Avg power", "W/bpm", "Z4 time", "Load"], "More deltas (8)"],
