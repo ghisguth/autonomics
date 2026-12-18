@@ -6200,7 +6200,7 @@ tasks:
   milestone: M3
   title: 'Brief Scope Touch lists and red recipes keep missing toolchain-forced files: SA1402, react-refresh, test mock
     maps, IDE0052'
-  tier: T1
+  tier: T2
   kind: process
   status: ready
   depends_on: []
