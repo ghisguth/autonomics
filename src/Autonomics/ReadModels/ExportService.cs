@@ -67,6 +67,7 @@ public sealed class ExportService
 		var runs = await _runs.GetRunsAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var sessions = await _strength.GetSessionsAsync(from, to, cancellationToken).ConfigureAwait(false);
 		var everyActivity = await _activities.GetActivitiesAsync(from, to, cancellationToken).ConfigureAwait(false);
+		var classification = (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification;
 		return new ExportData(
 			from,
 			to,
@@ -74,10 +75,10 @@ public sealed class ExportService
 			throttleToday,
 			throttleDays,
 			SummaryCalculator.Calculate(from, to, wellness, activities),
-			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs),
+			WeeklyRollups.Calculate(from, to, wellness, activities, bodyReadings, runs, classification),
 			days,
 			body,
-			RunComparisons.Calculate(from, to, runs, (await _settings.GetAsync(cancellationToken).ConfigureAwait(false)).RunClassification),
+			RunComparisons.Calculate(from, to, runs, classification),
 			StrengthProgression.Calculate(from, to, sessions),
 			ActivityList.Calculate(from, to, everyActivity));
 	}

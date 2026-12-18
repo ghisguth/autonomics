@@ -71,8 +71,9 @@ public static class WeeklyRollups
 	/// <param name="activities">The activities.</param>
 	/// <param name="body">The body readings.</param>
 	/// <param name="runs">The runs of the range; their <c>longZ2</c> group feeds the digest.</param>
+	/// <param name="settings">The run-classification settings whose route rules split the long runs; the defaults when null.</param>
 	/// <returns>The weekly rollups with the digest.</returns>
-	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body, IEnumerable<RunFacts> runs)
+	public static WeeklyResponse Calculate(DateOnly from, DateOnly to, IEnumerable<WellnessDay> wellness, IEnumerable<ActivityFacts> activities, IEnumerable<BodyReading> body, IEnumerable<RunFacts> runs, RunClassificationSettings? settings = null)
 	{
 		ArgumentNullException.ThrowIfNull(wellness);
 		ArgumentNullException.ThrowIfNull(activities);
@@ -107,13 +108,13 @@ public static class WeeklyRollups
 			}
 		}
 
-		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, LongZ2Sessions(from, to, runs));
+		var (digestWeekStart, digest) = WeeklyDigest.Calculate(weeks, LongZ2Sessions(from, to, runs, settings));
 		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest, Review = WeeklyReview.Calculate(weeks, nightlySleep) };
 	}
 
 	// Every long Z2 group pools into the digest (M4.67): the digest compares routes together, so a split must drop no run.
-	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs) =>
-		[.. RunComparisons.Calculate(from, to, runs).Groups.Where(g => g.WorkoutType == WorkoutType.LongZ2).SelectMany(g => g.Sessions)];
+	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs, RunClassificationSettings? settings) =>
+		[.. RunComparisons.Calculate(from, to, runs, settings).Groups.Where(g => g.WorkoutType == WorkoutType.LongZ2).SelectMany(g => g.Sessions)];
 
 	/// <summary>The nightly sleep of a week: its <c>SleepS</c> sum over the nights that have sleep, over the count of those nights (never over <c>DaysWithData</c>); null when no night has sleep. Unrounded; the review rounds it.</summary>
 	private static decimal? NightlySleep(List<WellnessDay> days)

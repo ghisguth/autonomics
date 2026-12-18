@@ -13,6 +13,49 @@ public sealed class RollupsTests
 	private static readonly DateOnly Monday = new(2026, 12, 7);
 	private static readonly int[] MidpointValues = [0, 0, 0, 1];
 
+	[Fact]
+	public void DigestShouldPoolTheLongZ2SessionsOfEveryRoute()
+	{
+		static RunFacts LongZ2(DateOnly date, string name, int avgHrBpm) => new()
+		{
+			ActivityId = date.DayNumber,
+			StartTimeLocal = date.ToDateTime(new TimeOnly(7, 0)),
+			Date = date,
+			WorkoutType = "longZ2",
+			HrSource = "strap",
+			DistanceM = 18000m,
+			AvgSpeedMps = 3.0303m,
+			AvgHrBpm = avgHrBpm,
+			Name = name,
+		};
+
+		// Arrange: the baseline week holds one river run and two hill runs, the digest week one of each; two baseline weeks exist.
+		var runs = new[]
+		{
+			LongZ2(new DateOnly(2026, 11, 3), "River bend tuesday", 130),
+			LongZ2(new DateOnly(2026, 11, 4), "Hill climb wednesday", 130),
+			LongZ2(new DateOnly(2026, 11, 5), "hill loop thursday", 130),
+			LongZ2(new DateOnly(2026, 11, 17), "River bend tuesday again", 120),
+			LongZ2(new DateOnly(2026, 11, 18), "Hill climb wednesday again", 120),
+		};
+		var settings = new RunClassificationSettings
+		{
+			Routes =
+			[
+				new() { Name = "River bend", NamePattern = @"(?i)\briver\b" },
+				new() { Name = "Hills", NamePattern = @"(?i)\bhill\b" },
+			],
+		};
+
+		var wellness = new[] { new WellnessDay { Date = new DateOnly(2026, 11, 2), Steps = 7 }, new WellnessDay { Date = new DateOnly(2026, 11, 9), Steps = 7 }, new WellnessDay { Date = new DateOnly(2026, 11, 16), Steps = 7 } };
+
+		// Act
+		var result = WeeklyRollups.Calculate(new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 22), wellness, [], [], runs, settings);
+
+		// Assert: one route alone would leave a single baseline run, and the digest stays silent.
+		result.Digest.ShouldContain(observation => observation.Topic == DigestTopic.LongRun);
+	}
+
 	[Theory]
 	[InlineData("2026-12-07")]
 	[InlineData("2026-12-08")]
