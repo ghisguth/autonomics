@@ -7115,7 +7115,7 @@ tasks:
     folders'
   tier: T2
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-15 (open-source prep, PUBLIC-EXPORT.md ''Before the export'' 3). The public copy drops docs/features/registry.yaml
     and docs/features/{briefs,reports,runs,batches}/ from every commit (filter-repo, M5.35). tools/arg.py, tools/check.py
@@ -7127,6 +7127,10 @@ tasks:
   startedAt: 2026-12-18T11:53-08:00
   brief: docs/features/briefs/M5.31.md
   rejections: {tests: 2}
+  doneAt: 2026-12-18T12:17-08:00
+  report: docs/features/reports/M5.31.md
+  commits: [9f837b93, 6f4bbba3, 0617006d, 4685494f]
+  falsifierGoSha: 4685494f
 - id: M5.32
   milestone: M5
   title: 'Open source: remove the POC parity tooling (tools/poc_parity.py, its yaml, tests, fixture, golden and Makefile
