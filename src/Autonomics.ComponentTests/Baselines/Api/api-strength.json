@@ -110,7 +110,8 @@
           ],
           "firstThirdKg": 100,
           "lastThirdKg": 105,
-          "deltaKg": 5
+          "deltaKg": 5,
+          "advice": null
         },
         {
           "exercise": "Weighted Leg Curl",
@@ -154,7 +155,8 @@
           ],
           "firstThirdKg": 30,
           "lastThirdKg": 30,
-          "deltaKg": 0
+          "deltaKg": 0,
+          "advice": null
         }
       ]
     },
@@ -191,7 +193,8 @@
           ],
           "firstThirdKg": null,
           "lastThirdKg": null,
-          "deltaKg": null
+          "deltaKg": null,
+          "advice": null
         },
         {
           "exercise": "Weighted Leg Curl",
@@ -208,7 +211,8 @@
           ],
           "firstThirdKg": null,
           "lastThirdKg": null,
-          "deltaKg": null
+          "deltaKg": null,
+          "advice": null
         },
         {
           "exercise": "Weighted Leg Extensions",
@@ -225,7 +229,8 @@
           ],
           "firstThirdKg": null,
           "lastThirdKg": null,
-          "deltaKg": null
+          "deltaKg": null,
+          "advice": null
         }
       ]
     }

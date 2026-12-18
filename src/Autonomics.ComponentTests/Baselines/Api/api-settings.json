@@ -159,5 +159,8 @@
     "plannedStrengthSessionsMin": 2,
     "plannedStrengthSessionsPerWeek": 3
   },
+  "strength": {
+    "exercises": []
+  },
   "updatedAt": null
 }

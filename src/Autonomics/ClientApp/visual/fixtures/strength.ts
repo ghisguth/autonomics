@@ -1,4 +1,4 @@
-import type { StrengthCellDto, StrengthExerciseDto, StrengthResponse, StrengthRoutineDto, StrengthSessionDto } from "../../src/api/types";
+import type { StrengthAdviceDto, StrengthCellDto, StrengthExerciseDto, StrengthResponse, StrengthRoutineDto, StrengthSessionDto } from "../../src/api/types";
 import { rangeDays, weekdayOf } from "./calendar";
 import { round, seededRandom } from "./random";
 import { mean, sum } from "./stats";
@@ -89,13 +89,43 @@ function buildRoutine(plan: RoutinePlan, firstActivityId: number): StrengthRouti
 		});
 	});
 
+	const last = sessions[sessions.length - 1];
+	const advice = (verdict: StrengthAdviceDto["verdict"], minReps: number, maxReps: number, incrementKg: number | null, suggestedWeightKg: number | null, reps: number, weightKg: number | null, warmupSetsIgnored: number): StrengthAdviceDto => ({
+		verdict,
+		minReps,
+		maxReps,
+		incrementKg,
+		suggestedWeightKg,
+		sessionActivityId: last.activityId,
+		sessionDate: last.date,
+		workingSets: [
+			{ reps, weightKg },
+			{ reps, weightKg },
+			{ reps, weightKg },
+		],
+		warmupSetsIgnored,
+	});
+	const topOf = (name: string): number | null => {
+		const row = cells.get(name) ?? [];
+		return row[row.length - 1]?.maxWeightKg ?? null;
+	};
+
 	const exercises: StrengthExerciseDto[] = plan.exercises.map((exercise) => {
 		const row = cells.get(exercise.name) ?? [];
 		const weights = row.map((cell) => cell.maxWeightKg);
 		const third = Math.max(1, Math.floor(weights.length / 3));
 		const firstThirdKg = mean(weights.slice(0, third), 1);
 		const lastThirdKg = mean(weights.slice(-third), 1);
-		return { exercise: exercise.name, cells: row, firstThirdKg, lastThirdKg, deltaKg: firstThirdKg === null || lastThirdKg === null ? null : round(lastThirdKg - firstThirdKg, 1), advice: null };
+		const top = topOf(exercise.name);
+		const verdictAdvice =
+			exercise.name === "Goblet Squat" && top !== null
+				? advice("addLoad", 8, 12, 2.5, round(top + 2.5, 1), 12, top, 1)
+				: exercise.name === "Pull Up"
+					? advice("hold", 6, 10, null, null, 8, null, 0)
+					: exercise.name === "Bench Press" && top !== null
+						? advice("tooLight", 6, 10, 2.5, round(top + 5, 1), 12, top, 0)
+						: null;
+		return { exercise: exercise.name, cells: row, firstThirdKg, lastThirdKg, deltaKg: firstThirdKg === null || lastThirdKg === null ? null : round(lastThirdKg - firstThirdKg, 1), advice: verdictAdvice };
 	});
 
 	return { routine: plan.routine, sessions, exercises };
