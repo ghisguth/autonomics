@@ -8253,7 +8253,7 @@ tasks:
   title: 'Seeder: archive and restore day_tags (user input with no raw source), as M4.72 does for activity_workout_overrides'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M4.72]
   notes: 'Architect 2026-12-18, found while briefing M4.72: day_tags is user input with no raw source and the Seeder does
     not round-trip it (docs/architecture/DATA-MODEL.md ''Not round-tripped by db-sync/db-seed yet (Later item 4)''). A
@@ -8265,3 +8265,7 @@ tasks:
   startedAt: 2026-12-18T11:53-08:00
   brief: docs/features/briefs/M4.73.md
   rejections: {tests: 1}
+  doneAt: 2026-12-18T12:23-08:00
+  report: docs/features/reports/M4.73.md
+  commits: [625bf98a, f8de7ee2, 37b9e9ef, ac6d593a, b0ced258]
+  falsifierGoSha: b0ced258
