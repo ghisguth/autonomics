@@ -8019,13 +8019,15 @@ tasks:
   title: 'Classifier: pin RunClassifier zone bounds (zone 1 and zone last are untested)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Falsifier M4.67 round 1 E16 (outside the change): RunClassifier.cs:104 (zone >= 1 && zone <= zones.Count) —
     both bounds untested; the only zone test uses zone 4 of 5, so both mutations stay 73/73 green. Logic is pre-existing,
     relocated verbatim by M4.67. Add zone-1 and zone-last cases to RunClassifierTests so the bounds are pinned.'
   fixes: M4.67
   batch: B014
+  startedAt: 2026-12-18T01:27-08:00
+  brief: docs/features/briefs/M4.70.md
 - id: M4.71
   milestone: M4
   title: 'env: ClientApp node_modules/.bin was empty; npm ci repaired it (workstation-local)'
