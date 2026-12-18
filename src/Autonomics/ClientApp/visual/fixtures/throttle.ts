@@ -54,6 +54,7 @@ function buildHistory(): ThrottleDayDto[] {
 				shortSleep: { verdict: "noData", shortestSleepS: null, nightsInWindow: 0 },
 				hrvFalling: { verdict: "noData", previousValue: null, dropThreshold: null, lastNightMs: null },
 				latestOvernightDate: date,
+				trainingCalendar: null,
 			});
 			continue;
 		}
@@ -79,6 +80,7 @@ function buildHistory(): ThrottleDayDto[] {
 			shortSleep,
 			hrvFalling,
 			latestOvernightDate: date,
+			trainingCalendar: null,
 		});
 	}
 

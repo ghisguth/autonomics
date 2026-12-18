@@ -203,6 +203,7 @@ export interface ThrottleDayDto {
 	shortSleep: ThrottleShortSleepDto;
 	hrvFalling: ThrottleHrvFallingDto;
 	latestOvernightDate: string | null;
+	trainingCalendar: TrainingCalendarDayDto | null;
 }
 
 export interface RunClassificationRule {
@@ -258,11 +259,35 @@ export interface StrengthSettings {
 	exercises: StrengthExerciseSetting[];
 }
 
+export const TRAINING_WEEK_TYPES = ["build", "deload", "push", "test"] as const;
+export type TrainingWeekType = (typeof TRAINING_WEEK_TYPES)[number];
+
+export interface TrainingBlockSetting {
+	name: string;
+	startDate: string;
+	endDate: string;
+	retestDate: string | null;
+	waveWeeks: TrainingWeekType[] | null;
+}
+
+export interface TrainingCalendarDayDto {
+	blockName: string;
+	weekNumber: number;
+	weekType: TrainingWeekType;
+	retestDate: string | null;
+	daysUntilRetest: number | null;
+}
+
+export interface TrainingCalendarSettings {
+	blocks: TrainingBlockSetting[];
+}
+
 export interface SettingsDto {
 	throttle: ThrottleSettings;
 	runClassification: RunClassificationSettings;
 	targets: TargetSettings;
 	strength: StrengthSettings;
+	trainingCalendar: TrainingCalendarSettings;
 	updatedAt: string | null;
 }
 
@@ -346,6 +371,7 @@ export interface SummaryResponse {
 	strengthSessions: number;
 	swimSessions: number;
 	totalLoad: number;
+	trainingCalendar: TrainingCalendarDayDto | null;
 }
 
 export interface WeeklyWellnessDto {

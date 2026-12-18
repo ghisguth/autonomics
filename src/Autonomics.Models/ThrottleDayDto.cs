@@ -31,4 +31,7 @@ public sealed class ThrottleDayDto
 
 	/// <summary>Gets the latest date on or before <see cref="Date"/> that has an overnight value; <see langword="null"/> when the fetched range has none.</summary>
 	public DateOnly? LatestOvernightDate { get; init; }
+
+	/// <summary>Gets where <see cref="Date"/> sits in the training block calendar, or <see langword="null"/> when no block covers it; a <c>deload</c> week softens the directive's strength guidance.</summary>
+	public TrainingCalendarDayDto? TrainingCalendar { get; init; }
 }

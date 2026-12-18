@@ -53,5 +53,8 @@ export const settings: SettingsDto = {
 			{ exercise: "Pull Up", minReps: 6, maxReps: 10, incrementKg: null },
 		],
 	},
+	trainingCalendar: {
+		blocks: [],
+	},
 	updatedAt: "2026-10-01T09:00:00Z",
 };

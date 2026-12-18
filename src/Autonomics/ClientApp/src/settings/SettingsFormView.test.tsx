@@ -10,6 +10,7 @@ const values = toValues({
 	runClassification: { cadenceLockHrBpm: 162, cadenceLockPaceSPerKm: 390, z2MaxAvgHrBpm: 130, z2MaxZ4Min: 5, rules: [], routes: [] },
 	targets: { weightMinKg: null, weightMaxKg: null, leanMassFloorKg: null, plannedQualityRunsPerWeek: 1, plannedLongRunsPerWeek: 1, plannedStrengthSessionsMin: 2, plannedStrengthSessionsPerWeek: 3 },
 	strength: { exercises: [] },
+	trainingCalendar: { blocks: [] },
 	updatedAt: null,
 });
 

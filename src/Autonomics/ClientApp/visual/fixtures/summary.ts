@@ -65,6 +65,7 @@ export const summary: SummaryResponse = (() => {
 		strengthSessions: training.strengthSessions,
 		swimSessions: training.swimSessions,
 		totalLoad: training.totalLoad,
+		trainingCalendar: null,
 	};
 })();
 
@@ -86,6 +87,7 @@ export const summaryEmpty: SummaryResponse = {
 	strengthSessions: 0,
 	swimSessions: 0,
 	totalLoad: 0,
+	trainingCalendar: null,
 };
 
 const noWellness: WeeklyWellnessDto = {

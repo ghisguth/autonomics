@@ -18,6 +18,7 @@ export const summary: SummaryResponse = {
 	strengthSessions: 18,
 	swimSessions: 4,
 	totalLoad: 9120.5,
+	trainingCalendar: null,
 };
 
 /** Nothing recorded: every average is null, every count is a real zero. */

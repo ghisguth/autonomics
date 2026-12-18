@@ -35,6 +35,7 @@
     "SyncTrigger": ["schedule", "manual", "catchUp", "backfill"],
     "ThrottleCondition": ["unknown", "green", "red"],
     "ThrottleVerdict": ["fired", "clear", "noData"],
+    "TrainingWeekType": ["build", "deload", "push", "test"],
     "Vo2PhaseKind": ["improvement", "decline", "plateau"],
     "WeeklyReviewMetric": ["totalLoad", "runDistanceKm", "strengthSessions", "hrvLastNightMs", "sleepS", "weightKg"],
     "WeightBandPosition": ["unknown", "below", "inBand", "above"],
@@ -413,6 +414,7 @@
       "runClassification": "RunClassificationSettings",
       "targets": "TargetSettings",
       "strength": "StrengthSettings",
+      "trainingCalendar": "TrainingCalendarSettings",
       "updatedAt": "string | null"
     },
     "StatusResponse": {
@@ -516,7 +518,8 @@
       "runTimeS": "number",
       "strengthSessions": "number",
       "swimSessions": "number",
-      "totalLoad": "number"
+      "totalLoad": "number",
+      "trainingCalendar": "TrainingCalendarDayDto | null"
     },
     "SyncBackfillRequest": {
       "from": "string"
@@ -567,7 +570,8 @@
       "readiness": "ThrottleSignalDto",
       "shortSleep": "ThrottleShortSleepDto",
       "hrvFalling": "ThrottleHrvFallingDto",
-      "latestOvernightDate": "string | null"
+      "latestOvernightDate": "string | null",
+      "trainingCalendar": "TrainingCalendarDayDto | null"
     },
     "ThrottleHrvFallingDto": {
       "verdict": "ThrottleVerdict",
@@ -608,6 +612,23 @@
       "baselineCount": "number",
       "previousValue": "number | null",
       "lowStatusDays": "number | null"
+    },
+    "TrainingBlockSetting": {
+      "name": "string",
+      "startDate": "string",
+      "endDate": "string",
+      "retestDate": "string | null",
+      "waveWeeks": "TrainingWeekType[] | null"
+    },
+    "TrainingCalendarDayDto": {
+      "blockName": "string",
+      "weekNumber": "number",
+      "weekType": "TrainingWeekType",
+      "retestDate": "string | null",
+      "daysUntilRetest": "number | null"
+    },
+    "TrainingCalendarSettings": {
+      "blocks": "TrainingBlockSetting[]"
     },
     "Vo2PhaseDto": {
       "kind": "Vo2PhaseKind",

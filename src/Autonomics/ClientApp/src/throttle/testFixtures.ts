@@ -45,6 +45,7 @@ export const greenDay: ThrottleDayDto = {
 	shortSleep: shortSleep("clear", { shortestSleepS: 23400, nightsInWindow: 2 }),
 	hrvFalling: hrvFalling("clear", { previousValue: 55, dropThreshold: 3.4, lastNightMs: 50.1 }),
 	latestOvernightDate: "2026-10-15",
+	trainingCalendar: null,
 };
 
 /** Red because HRV fired alone; the sleep and readiness values are above nothing that fired. */
@@ -58,6 +59,7 @@ export const redDay: ThrottleDayDto = {
 	shortSleep: shortSleep("clear", { shortestSleepS: 22800, nightsInWindow: 2 }),
 	hrvFalling: hrvFalling("clear", { previousValue: 48.2, dropThreshold: 3.1, lastNightMs: 38.9 }),
 	latestOvernightDate: "2026-10-16",
+	trainingCalendar: null,
 };
 
 /** Nothing to judge: every signal without data. */
@@ -71,4 +73,5 @@ export const unknownDay: ThrottleDayDto = {
 	shortSleep: shortSleep("noData"),
 	hrvFalling: hrvFalling("noData"),
 	latestOvernightDate: "2026-10-17",
+	trainingCalendar: null,
 };

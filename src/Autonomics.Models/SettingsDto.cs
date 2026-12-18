@@ -17,6 +17,9 @@ public sealed class SettingsDto
 	/// <summary>Gets the strength progression advisor's per-exercise rep ranges.</summary>
 	public StrengthSettings Strength { get; init; } = new();
 
+	/// <summary>Gets the training block calendar: the blocks, their waves and the re-test dates.</summary>
+	public TrainingCalendarSettings TrainingCalendar { get; init; } = new();
+
 	/// <summary>Gets when the settings were last replaced, or <see langword="null"/> before the first PUT; ignored on PUT.</summary>
 	public DateTimeOffset? UpdatedAt { get; init; }
 }

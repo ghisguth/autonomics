@@ -52,4 +52,7 @@ public sealed class SummaryResponse
 
 	/// <summary>Gets the training load over all activities of the range (1 decimal).</summary>
 	public required decimal TotalLoad { get; init; }
+
+	/// <summary>Gets where <see cref="To"/> sits in the training block calendar, or <see langword="null"/> when no block covers it.</summary>
+	public TrainingCalendarDayDto? TrainingCalendar { get; init; }
 }
