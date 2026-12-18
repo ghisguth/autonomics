@@ -199,7 +199,8 @@ batches:
   milestone: M2
   status: open
   base: bc64b59ba573303470c8d8d5c81edf8d654210df
-  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70]
+  tasks: [M2.33, M6.50, M4.63, M4.56, M4.46, M4.59, M4.60, M4.67, M4.62, M4.58, M4.64, M4.66, M5.30, M4.68, M4.69, M4.70,
+    M5.36]
   openedAt: 2026-12-17T08:57-08:00
 tasks:
 - id: M0.1
@@ -8023,3 +8024,24 @@ tasks:
     and GREEN on the rerun with no repo change: the local ClientApp node_modules had an empty .bin (broken/partial install
     on this workstation, not repo code). Repaired with npm ci; kept as the registry id the Gate reruns line cites. No
     repo file involved.'
+- id: M5.36
+  milestone: M5
+  title: 'Deploy tests: every skaffold profile string the scripts pass for production resolves offline; the db-seed TARGET=prod
+    plan test runs in a throwaway tree'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Item 1: deploy.sh passed prod,prod-local,verify to skaffold-verify.yaml, which has no prod-local profile; make
+    deploy-prod failed before building the e2e image (fixed on main in 051e5f6, outside the batch, so the owner could
+    deploy). No gate ran it: agents never deploy production, and the fake skaffold in test_manifests records -p strings
+    without checking them. Add a test that collects every -p string deploy.sh, e2e.sh and migrate.sh pass for the prod
+    and local contexts (the existing fake-skaffold capture) and asserts each profile name is defined in the skaffold config
+    that string activates (parse deploy/skaffold-*.yaml and the root skaffold.yaml with PyYAML; no skaffold binary, no
+    cluster). Red proof: revert 051e5f6''s VERIFY_PROFILE line and the test fails naming prod-local. Item 2: DatabaseSecretTests.test_data_targets_and_dev_server_take_pgpassword_from_the_secret
+    (test_manifests.py:1803) runs make -n in the real checkout but expects deploy/site.env''s neutral AUTONOMICS_PROD_CONTEXT,
+    so it fails whenever the owner''s gitignored deploy/site.local.env exists (it does now on main: check-batch runs the
+    Python suite and will go red). Run it in the throwaway tree like _plan (test_manifests.py:1709) with and without an
+    override, expecting the override to win. Tests must never read the owner''s site.local.env.'
+  fixes: M5.30
+  batch: B014
