@@ -498,7 +498,7 @@ describe("RunGroupView session table", () => {
 });
 
 describe("RunGroupView Z4 hint", () => {
-	it("points to Settings when the group has heart rate but no Z4 minutes", () => {
+	it("points to Settings when the group has heart rate but zero Z4 minutes", () => {
 		renderWithProviders(<RunGroupView onOpenActivity={vi.fn()} group={group({ sessions: [session({ activityId: 1, z4Min: null }), session({ activityId: 2, z4Min: null, hrSource: "optical" })], deltas: null })} />);
 
 		const link = screen.getByRole("link", { name: "Settings" });
