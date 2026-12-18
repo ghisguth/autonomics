@@ -111,8 +111,9 @@ public static class WeeklyRollups
 		return new WeeklyResponse { From = from, To = to, Weeks = weeks, DigestWeekStart = digestWeekStart, Digest = digest, Review = WeeklyReview.Calculate(weeks, nightlySleep) };
 	}
 
+	// Every long Z2 group pools into the digest (M4.67): the digest compares routes together, so a split must drop no run.
 	private static IReadOnlyList<RunComparisonSessionDto> LongZ2Sessions(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs) =>
-		RunComparisons.Calculate(from, to, runs).Groups.FirstOrDefault(g => g.WorkoutType == WorkoutType.LongZ2)?.Sessions ?? [];
+		[.. RunComparisons.Calculate(from, to, runs).Groups.Where(g => g.WorkoutType == WorkoutType.LongZ2).SelectMany(g => g.Sessions)];
 
 	/// <summary>The nightly sleep of a week: its <c>SleepS</c> sum over the nights that have sleep, over the count of those nights (never over <c>DaysWithData</c>); null when no night has sleep. Unrounded; the review rounds it.</summary>
 	private static decimal? NightlySleep(List<WellnessDay> days)

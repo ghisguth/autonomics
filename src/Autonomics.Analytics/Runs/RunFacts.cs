@@ -2,7 +2,7 @@ using System;
 
 namespace Autonomics.Analytics.Runs;
 
-/// <summary>The <c>activities</c> values a like-for-like comparison reads for one run. The activity name is deliberately absent.</summary>
+/// <summary>The <c>activities</c> values a like-for-like comparison reads for one run. The activity name is read only to match the route rules on read; it never leaves the comparison.</summary>
 public sealed class RunFacts
 {
 	/// <summary>Gets the Garmin activity id.</summary>
@@ -22,6 +22,12 @@ public sealed class RunFacts
 
 	/// <summary>Gets the name of the rule that gave the workout type.</summary>
 	public string? WorkoutRule { get; init; }
+
+	/// <summary>Gets the Garmin activity name; matched against the route rules on read and never exposed.</summary>
+	public string? Name { get; init; }
+
+	/// <summary>Gets the total elevation gain in metres; <see langword="null"/> without a FIT file.</summary>
+	public decimal? ElevationGainM { get; init; }
 
 	/// <summary>Gets where the heart rate came from: <c>strap</c>, <c>optical</c> or <c>unknown</c>.</summary>
 	public required string HrSource { get; init; }

@@ -23,7 +23,11 @@ public static class RunComparisons
 	/// <param name="to">The last day.</param>
 	/// <param name="runs">The runs.</param>
 	/// <param name="settings">The run-classification settings that grade planned-Z2 compliance; the defaults when null.</param>
-	/// <returns>The groups of the workout types that have at least one run, in <see cref="WorkoutType"/> order.</returns>
+	/// <returns>
+	/// The groups of the workout types that have at least one run, in <see cref="WorkoutType"/> order. Long Z2 runs split per
+	/// route (M4.67): the unrouted group first, then one group per route rule that has runs, in rule order; each route compares
+	/// only with itself and its own elevation band.
+	/// </returns>
 	public static RunComparisonsResponse Calculate(DateOnly from, DateOnly to, IEnumerable<RunFacts> runs, RunClassificationSettings? settings = null)
 	{
 		ArgumentNullException.ThrowIfNull(runs);
@@ -33,9 +37,9 @@ public static class RunComparisons
 			.Select(r => (Type: ParseType(r.WorkoutType!), Run: r))
 			.ToList();
 		var groups = Enum.GetValues<WorkoutType>()
-			.Select(type => (Type: type, Runs: typed.Where(t => t.Type == type).Select(t => t.Run).OrderBy(r => r.StartTimeLocal).ThenBy(r => r.ActivityId).ToList()))
+			.SelectMany(type => RouteSplit(type, [.. typed.Where(t => t.Type == type).Select(t => t.Run).OrderBy(r => r.StartTimeLocal).ThenBy(r => r.ActivityId)], classification))
 			.Where(g => g.Runs.Count > 0)
-			.Select(g => Group(g.Type, g.Runs, classification))
+			.Select(g => Group(g.Type, g.Route, g.Runs, classification))
 			.ToList();
 		return new RunComparisonsResponse { From = from, To = to, TotalRuns = typed.Count, Groups = groups };
 	}
@@ -51,6 +55,51 @@ public static class RunComparisons
 	public static RunComparisonVerdict Judge(RunComparisonBasis basis, decimal? avgPaceSPerKm, decimal? fastest1kS, decimal? avgHrBpm, decimal? maxHrBpm, decimal? avgRespiration) =>
 		basis == RunComparisonBasis.Peak ? JudgePeak(fastest1kS, maxHrBpm) : basis == RunComparisonBasis.HeartRate ? RunComparisonVerdict.InsufficientData : JudgeSteadyState(avgPaceSPerKm, avgHrBpm, avgRespiration);
 
+	/// <summary>Splits the runs of one type into the groups it compares: every type but long Z2 in a single unrouted group.</summary>
+	/// <param name="type">The workout type.</param>
+	/// <param name="runs">The runs of the type, oldest first.</param>
+	/// <param name="settings">The run-classification settings that hold the route rules.</param>
+	/// <returns>The unrouted group first, then one group per route rule that has runs, in rule order.</returns>
+	private static IEnumerable<(WorkoutType Type, string? Route, List<RunFacts> Runs)> RouteSplit(WorkoutType type, List<RunFacts> runs, RunClassificationSettings settings)
+	{
+		if (type != WorkoutType.LongZ2 || settings.Routes.Count == 0)
+		{
+			yield return (type, null, runs);
+			yield break;
+		}
+
+		var routes = settings.Routes;
+		var matched = new List<RunFacts>[routes.Count];
+		var unmatched = new List<RunFacts>();
+		foreach (var run in runs)
+		{
+			var rule = -1;
+			for (var i = 0; i < routes.Count; i++)
+			{
+				if (RunClassifier.NameMatches(run.Name, routes[i].NamePattern) && RunClassifier.InRange(run.ElevationGainM, routes[i].MinElevationGainM, routes[i].MaxElevationGainM))
+				{
+					rule = i;
+					break;
+				}
+			}
+
+			if (rule < 0)
+			{
+				unmatched.Add(run);
+			}
+			else
+			{
+				(matched[rule] ??= []).Add(run);
+			}
+		}
+
+		yield return (type, null, unmatched);
+		for (var i = 0; i < routes.Count; i++)
+		{
+			yield return (type, routes[i].Name, matched[i] ?? []);
+		}
+	}
+
 	private static WorkoutType ParseType(string text) =>
 		Enum.GetValues<WorkoutType>().Cast<WorkoutType?>().FirstOrDefault(t => string.Equals(RunClassifier.WireName(t!.Value), text, StringComparison.Ordinal))
 		?? throw new InvalidOperationException($"Unknown activities.workout_type value '{text}'.");
@@ -60,7 +109,7 @@ public static class RunComparisons
 	// The stored wire name, before parsing: the flag is about the session's heart rate source, not its comparison group.
 	private static bool IsHardWorkout(string? workoutType) => workoutType is "intervals" or "threshold" or "vo2max";
 
-	private static RunWorkoutGroupDto Group(WorkoutType type, List<RunFacts> runs, RunClassificationSettings classification)
+	private static RunWorkoutGroupDto Group(WorkoutType type, string? route, List<RunFacts> runs, RunClassificationSettings classification)
 	{
 		// The treadmill's pace comes from the foot pod: the group is compared on heart rate alone and never gets a verdict.
 		var basis = type == WorkoutType.Treadmill ? RunComparisonBasis.HeartRate : IsHard(type) ? RunComparisonBasis.Peak : RunComparisonBasis.SteadyState;
@@ -72,7 +121,7 @@ public static class RunComparisons
 			: runs;
 		if (eligible.Count < MinimumSessions)
 		{
-			return new RunWorkoutGroupDto { WorkoutType = type, Basis = basis, Sessions = sessions, Verdict = RunComparisonVerdict.InsufficientData };
+			return new RunWorkoutGroupDto { WorkoutType = type, Route = route, Basis = basis, Sessions = sessions, Verdict = RunComparisonVerdict.InsufficientData };
 		}
 
 		var window = Math.Max(3, eligible.Count / 3);
@@ -83,6 +132,7 @@ public static class RunComparisons
 		return new RunWorkoutGroupDto
 		{
 			WorkoutType = type,
+			Route = route,
 			Basis = basis,
 			Sessions = sessions,
 			Deltas = exact.Round(window, first, last, basis == RunComparisonBasis.HeartRate),

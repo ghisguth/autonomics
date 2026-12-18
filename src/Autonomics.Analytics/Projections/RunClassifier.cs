@@ -55,18 +55,10 @@ public static class RunClassifier
 	/// <returns>The name, e.g. <c>longZ2</c>.</returns>
 	public static string WireName(WorkoutType type) => JsonSerializer.SerializeToElement(type).GetString()!;
 
-	private static bool Matches(RunClassificationRule rule, RunFacts facts) =>
-		(rule.TypeKeys.Count == 0 || (facts.TypeKey is not null && rule.TypeKeys.Contains(facts.TypeKey)))
-		&& InRange(facts.DistanceM, rule.MinDistanceM, rule.MaxDistanceM)
-		&& InRange(facts.DurationS, rule.MinDurationS, rule.MaxDurationS)
-		&& InRange(ElevationPerKilometer(facts), rule.MinElevationGainMPerKm, rule.MaxElevationGainMPerKm)
-		&& InZone(facts, rule)
-		&& (rule.StructuredWorkout is not { } structured || structured == facts.StructuredWorkout)
-		&& NameMatches(facts.Name, rule.NamePattern);
-
 	// A null value fails a predicate that needs it; it is never read as 0.
 	// Bounds are compared as doubles: the settings validator accepts any double, and a bound beyond decimal's range must not throw.
-	private static bool InRange(decimal? value, double? min, double? max)
+	// Internal: the route rules of a comparison match on the same inclusive bands (M4.67).
+	internal static bool InRange(decimal? value, double? min, double? max)
 	{
 		if (min is null && max is null)
 		{
@@ -76,15 +68,8 @@ public static class RunClassifier
 		return value is { } number && (min is not { } low || (double)number >= low) && (max is not { } high || (double)number <= high);
 	}
 
-	private static decimal? ElevationPerKilometer(RunFacts facts) =>
-		facts.ElevationGainM is { } gain && facts.DistanceM is > 0 and var distance ? gain / (distance / MetersPerKilometer) : null;
-
-	private static bool InZone(RunFacts facts, RunClassificationRule rule) =>
-		rule.Zone is not { } zone
-		|| rule.MinZoneS is not { } minSeconds
-		|| (facts.Zones is { } zones && zone >= 1 && zone <= zones.Count && zones[zone - 1] is { } seconds && seconds >= minSeconds);
-
-	private static bool NameMatches(string? name, string? pattern)
+	// Internal: the route rules of a comparison match on the same pattern semantics (M4.67).
+	internal static bool NameMatches(string? name, string? pattern)
 	{
 		if (pattern is null)
 		{
@@ -100,4 +85,21 @@ public static class RunClassifier
 			return false;
 		}
 	}
+
+	private static bool Matches(RunClassificationRule rule, RunFacts facts) =>
+		(rule.TypeKeys.Count == 0 || (facts.TypeKey is not null && rule.TypeKeys.Contains(facts.TypeKey)))
+		&& InRange(facts.DistanceM, rule.MinDistanceM, rule.MaxDistanceM)
+		&& InRange(facts.DurationS, rule.MinDurationS, rule.MaxDurationS)
+		&& InRange(ElevationPerKilometer(facts), rule.MinElevationGainMPerKm, rule.MaxElevationGainMPerKm)
+		&& InZone(facts, rule)
+		&& (rule.StructuredWorkout is not { } structured || structured == facts.StructuredWorkout)
+		&& NameMatches(facts.Name, rule.NamePattern);
+
+	private static decimal? ElevationPerKilometer(RunFacts facts) =>
+		facts.ElevationGainM is { } gain && facts.DistanceM is > 0 and var distance ? gain / (distance / MetersPerKilometer) : null;
+
+	private static bool InZone(RunFacts facts, RunClassificationRule rule) =>
+		rule.Zone is not { } zone
+		|| rule.MinZoneS is not { } minSeconds
+		|| (facts.Zones is { } zones && zone >= 1 && zone <= zones.Count && zones[zone - 1] is { } seconds && seconds >= minSeconds);
 }

@@ -12,6 +12,82 @@ public sealed class RunComparisonsTests
 	private static readonly DateOnly Start = new(2026, 11, 1);
 	private static readonly DateOnly End = new(2026, 11, 30);
 
+	/// <summary>Two long-run route rules: a flat river loop and a hill loop banded at 100 m and up; a 200 bpm ceiling keeps every run compliant.</summary>
+	private static readonly RunClassificationSettings Routes = new()
+	{
+		Z2MaxAvgHrBpm = 200,
+		Routes =
+		[
+			new() { Name = "River loop", NamePattern = @"(?i)\briver\b", MinElevationGainM = 0, MaxElevationGainM = 50 },
+			new() { Name = "Hill loop", NamePattern = @"(?i)\bhill\b", MinElevationGainM = 100 },
+		],
+	};
+
+	[Fact]
+	public void CalculateShouldCompareLongZ2RunsOnAMatchedRouteOnlyWithTheSameRouteAndBand()
+	{
+		// Arrange: six river runs whose average HR climbs 2 bpm each, six flat hill runs, and two runs no rule matches.
+		var runs = Enumerable.Range(0, 6).Select(i => Run(10 + i, "longZ2", day: i + 1, name: "River morning", elevationGainM: 30m, avgSpeedMps: 3.0303m, avgHrBpm: 120 + (2 * i)))
+			.Concat(Enumerable.Range(0, 6).Select(i => Run(20 + i, "longZ2", day: 8 + i, name: "Hill climb", elevationGainM: 250m, avgSpeedMps: 3.0303m, avgHrBpm: 150)))
+			.Concat([Run(30, "longZ2", day: 20, name: "Morning jog", elevationGainM: 10m, avgSpeedMps: 3.0303m, avgHrBpm: 125), Run(31, "longZ2", day: 21, name: "Morning jog", elevationGainM: 10m, avgSpeedMps: 3.0303m, avgHrBpm: 125)])
+			.ToArray();
+
+		// Act
+		var groups = Calculate(Routes, runs).Groups;
+
+		// Assert: the unrouted group comes first, then one group per route rule that has runs; each compares with itself only.
+		groups.Select(g => g.Route).ShouldBe([null, "River loop", "Hill loop"]);
+		groups.Select(g => g.Sessions.Count).ShouldBe([2, 6, 6]);
+		groups[0].Deltas.ShouldBeNull();
+		groups[0].Verdict.ShouldBe(RunComparisonVerdict.InsufficientData);
+		groups[1].Deltas!.AvgHrBpm.ShouldBe(6m);
+		groups[1].Verdict.ShouldBe(RunComparisonVerdict.Regressing);
+		groups[2].Deltas!.AvgHrBpm.ShouldBe(0m);
+		groups[2].Verdict.ShouldBe(RunComparisonVerdict.Mixed);
+	}
+
+	[Fact]
+	public void CalculateShouldMatchRouteRulesInOrderWithInclusiveBandsAndAFailedBandLeavingTheRunUnrouted()
+	{
+		// Arrange: two rules with the same pattern; the first carries a 100–200 m band.
+		var settings = new RunClassificationSettings
+		{
+			Routes =
+			[
+				new() { Name = "First", NamePattern = @"(?i)\bloop\b", MinElevationGainM = 100, MaxElevationGainM = 200 },
+				new() { Name = "Second", NamePattern = @"(?i)\bloop\b" },
+			],
+		};
+		var runs = new[]
+		{
+			Run(1, "longZ2", day: 1, name: "Loop one", elevationGainM: 100m),
+			Run(2, "longZ2", day: 2, name: "Loop two", elevationGainM: 200m),
+			Run(3, "longZ2", day: 3, name: "Loop three", elevationGainM: 201m),
+			Run(4, "longZ2", day: 4, name: "Loop four"),
+			Run(5, "longZ2", day: 5),
+			Run(6, "longZ2", day: 6, name: "Plain jog", elevationGainM: 50m),
+		};
+
+		// Act
+		var groups = Calculate(settings, runs).Groups;
+
+		// Assert: the band edges are inclusive, a null gain or a null name fails a rule, first match wins.
+		groups.Select(g => g.Route).ShouldBe([null, "First", "Second"]);
+		groups[0].Sessions.Select(s => s.ActivityId).ShouldBe([5L, 6L]);
+		groups[1].Sessions.Select(s => s.ActivityId).ShouldBe([1L, 2L]);
+		groups[2].Sessions.Select(s => s.ActivityId).ShouldBe([3L, 4L]);
+	}
+
+	[Fact]
+	public void CalculateShouldNotRouteRunsOfOtherTypes() // passes-at-base: only longZ2 runs ever split, whatever the routes
+	{
+		// Arrange / Act
+		var group = Calculate(Routes, Run(1, "threshold", name: "River morning", elevationGainM: 30m)).Groups.ShouldHaveSingleItem();
+
+		// Assert
+		group.Route.ShouldBeNull();
+	}
+
 	[Theory]
 	[InlineData("threshold", RunComparisonBasis.Peak)]
 	[InlineData("intervals", RunComparisonBasis.Peak)]
@@ -739,7 +815,9 @@ public sealed class RunComparisonsTests
 		decimal? decouplingPercent = null,
 		decimal? trainingLoad = null,
 		string hrSource = "strap",
-		int? cadenceLockExcludedS = null) => new()
+		int? cadenceLockExcludedS = null,
+		string? name = null,
+		decimal? elevationGainM = null) => new()
 		{
 			ActivityId = id,
 			StartTimeLocal = Start.AddDays(day - 1).ToDateTime(new TimeOnly(7, 30)),
@@ -747,6 +825,8 @@ public sealed class RunComparisonsTests
 			TypeKey = "running",
 			WorkoutType = workoutType,
 			WorkoutRule = workoutType is null ? null : "Long run",
+			Name = name,
+			ElevationGainM = elevationGainM,
 			HrSource = hrSource,
 			DistanceM = distanceM,
 			DurationS = durationS,
