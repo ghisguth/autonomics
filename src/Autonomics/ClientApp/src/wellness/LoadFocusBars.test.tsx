@@ -83,19 +83,18 @@ describe("LoadFocusBars", () => {
 		const rows = screen.getAllByRole("img");
 		expect(rows).toHaveLength(3);
 		const grid = rows[0].parentElement as HTMLElement;
-		expect(grid).toHaveClass("grid", "gap-4", "lg:grid-cols-3");
+		expect(grid).toHaveClass("@container", "grid", "gap-4", "lg:grid-cols-3");
 		for (const row of rows) {
 			expect(row.parentElement).toBe(grid);
-			expect(row).toHaveClass("flex-col");
-			const [label, barLine] = Array.from(row.children) as [HTMLElement, HTMLElement];
+			expect(row).toHaveClass("flex", "items-center", "@max-[18rem]:flex-col", "@max-[18rem]:items-stretch");
+			expect(row).not.toHaveClass("flex-col");
+			expect(row.children).toHaveLength(3);
+			const [label, track, value] = Array.from(row.children) as [HTMLElement, HTMLElement, HTMLElement];
 			expect(label.tagName).toBe("SPAN");
-			expect(label).not.toHaveClass("w-20");
-			expect(barLine).toHaveClass("flex");
-			expect(barLine.children).toHaveLength(2);
-			const [track, value] = Array.from(barLine.children) as [HTMLElement, HTMLElement];
+			expect(label).toHaveClass("w-24", "shrink-0", "text-secondary");
 			expect(track).toHaveAttribute("data-track");
-			expect(track).toHaveClass("flex-1", "min-w-0");
-			expect(value).toHaveClass("tabular-nums", "text-right");
+			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[18rem]:flex-none");
+			expect(value).toHaveClass("w-10", "shrink-0", "tabular-nums", "text-right");
 		}
 
 		const legend = screen.getByText("Optimal range");

@@ -228,7 +228,7 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 						return (
 							<>
 								{focus.feedback === null ? null : <p className="text-base font-semibold">{loadBalanceFeedbackLabel(focus.feedback)}</p>}
-								<div className="flex flex-col gap-2">
+								<div className="@container flex flex-col gap-2">
 									{focus.bars.map((bar) => (
 										<LoadFocusRow key={bar.label} label={bar.label} value={bar.value} target={bar.target} scale={bar.scale} fill={bar.fill} />
 									))}

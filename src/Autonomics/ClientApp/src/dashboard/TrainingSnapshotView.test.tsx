@@ -286,23 +286,25 @@ describe("TrainingSnapshotView", () => {
 		).toEqual(["Full Body A · 18 sets"]);
 	});
 
-	it("stacks each load focus label above a full-width track and shows the optimal range legend", () => {
+	it("puts each load focus row on one line inside a container wrapper and shows the optimal range legend", () => {
 		const { rerender } = view();
 
 		const focus = tile("Load focus");
 		const bars = within(focus).getAllByRole("img");
 		expect(bars).toHaveLength(3);
+		const wrapper = bars[0].parentElement as HTMLElement;
+		expect(wrapper).toHaveClass("@container");
 		for (const bar of bars) {
-			expect(bar).toHaveClass("flex-col");
-			const [label, barLine] = Array.from(bar.children) as [HTMLElement, HTMLElement];
+			expect(bar.parentElement).toBe(wrapper);
+			expect(bar).toHaveClass("flex", "items-center", "@max-[18rem]:flex-col", "@max-[18rem]:items-stretch");
+			expect(bar).not.toHaveClass("flex-col");
+			expect(bar.children).toHaveLength(3);
+			const [label, track, value] = Array.from(bar.children) as [HTMLElement, HTMLElement, HTMLElement];
 			expect(label.tagName).toBe("SPAN");
-			expect(label).not.toHaveClass("w-24");
-			expect(barLine).toHaveClass("flex");
-			expect(barLine.children).toHaveLength(2);
-			const [track, value] = Array.from(barLine.children) as [HTMLElement, HTMLElement];
+			expect(label).toHaveClass("w-24", "shrink-0", "text-secondary");
 			expect(track).toHaveAttribute("data-track");
-			expect(track).toHaveClass("flex-1", "min-w-0");
-			expect(value).toHaveClass("tabular-nums", "text-right");
+			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[18rem]:flex-none");
+			expect(value).toHaveClass("w-10", "shrink-0", "tabular-nums", "text-right");
 		}
 		expect(within(focus).getByText("Optimal range")).toBeInTheDocument();
 

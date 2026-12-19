@@ -31,22 +31,22 @@ function rowsOf(days: readonly DailyWellnessDto[]): FocusSummary | null {
 	return rows.length === candidates.length ? { date: latest.date, feedback: latest.loadBalanceFeedback, rows } : null;
 }
 
-/** One load-focus category row: the label sits above a full-width track paired with its tabular, right-aligned value. */
+/** One load-focus category row: label, track and value sit on one line, stacking only inside a container narrower than 18rem. */
 export function LoadFocusRow({ label, value, target, scale, fill }: { readonly label: string; readonly value: number; readonly target: { readonly min: number; readonly max: number } | null; readonly scale: number; readonly fill: string }) {
 	const percent = (n: number) => `${(n / scale) * 100}%`;
 	const targetLabel = target === null ? "no target" : `target ${formatWhole(target.min)} to ${formatWhole(target.max)}`;
 	return (
-		<div role="img" aria-label={`${label} ${formatWhole(value)}, ${targetLabel}`} className="flex flex-col gap-0.5 text-xs">
-			<span aria-hidden className="text-secondary">
+		<div role="img" aria-label={`${label} ${formatWhole(value)}, ${targetLabel}`} className="flex items-center gap-2 text-xs @max-[18rem]:flex-col @max-[18rem]:items-stretch @max-[18rem]:gap-0.5">
+			<span aria-hidden className="text-secondary w-24 shrink-0 @max-[18rem]:w-auto">
 				{label}
 			</span>
-			<div aria-hidden className="flex items-center gap-2">
-				<span data-track className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm">
-					<span data-fill className={`${fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(value) }} />
-					{target === null ? null : <span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(target.min), width: percent(target.max - target.min) }} />}
-				</span>
-				<span className="text-secondary w-9 shrink-0 text-right whitespace-nowrap tabular-nums">{formatWhole(value)}</span>
-			</div>
+			<span aria-hidden data-track className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm @max-[18rem]:flex-none">
+				<span data-fill className={`${fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(value) }} />
+				{target === null ? null : <span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(target.min), width: percent(target.max - target.min) }} />}
+			</span>
+			<span aria-hidden className="text-secondary w-10 shrink-0 text-right whitespace-nowrap tabular-nums @max-[18rem]:w-auto">
+				{formatWhole(value)}
+			</span>
 		</div>
 	);
 }
@@ -78,7 +78,7 @@ export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 				</div>
 				<p className="text-base font-semibold">{loadBalanceFeedbackLabel(focus.feedback)}</p>
 			</div>
-			<div className="grid gap-4 lg:grid-cols-3">
+			<div className="@container grid gap-4 lg:grid-cols-3">
 				{focus.rows.map((row) => (
 					<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
 				))}
