@@ -39,7 +39,7 @@ if [ -n "${from}" ]; then
 		echo "REFUSED: ${sums} is missing or has no entry for ${base}; use a copy pulled as in docs/infra/BACKUP-RESTORE.md." >&2
 		exit 2
 	fi
-	# A name that cannot collide with prodserver's own dumps (<db>-<STAMP>.dump).
+	# A name that cannot collide with the production host's own dumps (<db>-<STAMP>.dump).
 	stage="restore-from-$$-${base}"
 	dump="${stage}"
 fi

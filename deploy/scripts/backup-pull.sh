@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The behaviour behind `make backup-pull` (docs/infra/BACKUP-RESTORE.md, "Off-host copy"): copy the newest complete
-# dump pair off prodserver onto this machine, verify it, prune old copies. Manual only: nothing calls this on a schedule.
+# dump pair off the production host onto this machine, verify it, prune old copies. Manual only: nothing calls this on a schedule.
 # Usage: [BACKUP_PULL_DIR=<abs dir>] [BACKUP_PULL_KEEP=<n>] backup-pull.sh <kube-context>
 # The dumps are root-owned (mode 600), so they are read through a temporary postgres:17 pod with the backup folder
 # mounted read-only. A copy is verified by size, sha256 and `pg_restore --list` before it gets its final name.
