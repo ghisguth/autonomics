@@ -227,12 +227,17 @@ describe("TrainingSnapshotView", () => {
 		expect(within(week).getByRole("link", { name: "All strength" })).toHaveAttribute("href", "/strength?range=30d");
 	});
 
-	it("names the day instead of Today when the range does not end today, and counts 0 sessions when no strength was logged", () => {
-		view({ today: "2026-11-18", strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } } });
+	it("names the day instead of Today when the range does not end today, includes the range end in the steps window, and counts 0 sessions when no strength was logged", () => {
+		view({
+			today: "2026-11-18",
+			wellness: wellnessOf([{ ...full, date: "2026-11-12", steps: 10000, stepGoal: 9000 }]),
+			strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } },
+		});
 
 		const week = tile("Last 7 days");
 		expect(within(week).getByText("Thu, Nov 12")).toBeInTheDocument();
 		expect(within(week).queryByText("Today")).not.toBeInTheDocument();
+		expect(within(week).getByText("Steps · Nov 6–12")).toBeInTheDocument();
 		expect(within(week).getByText("0 sessions")).toBeInTheDocument();
 		expect(
 			within(week)
@@ -270,6 +275,15 @@ describe("TrainingSnapshotView", () => {
 		expect(within(tile("Load focus")).getAllByText("Loading…")).toHaveLength(1);
 		expect(within(tile("Acute:chronic")).getAllByText("Loading…")).toHaveLength(1);
 		expect(within(tile("Last 7 days")).getAllByText("Loading…")).toHaveLength(1);
+	});
+
+	it("shows loading in the steps section while runs and strength keep standing when only wellness is pending", () => {
+		view({ wellness: { state: "pending" } });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(week).getByText("2 runs · 13.4 km")).toBeInTheDocument();
+		expect(within(week).getByText("2 sessions · 30 sets")).toBeInTheDocument();
 	});
 
 	it("shows a wellness error in its three tiles and the steps section of Last 7 days, as alerts", () => {
