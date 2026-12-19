@@ -1031,6 +1031,7 @@ tasks:
   startedAt: 2026-12-19T08:56-08:00
   brief: docs/features/briefs/M2.11.md
   batch: B015
+  rejections: {work: 1}
 - id: M3.1
   milestone: M3
   title: Strictness profile full and C# new-tests-fail-at-base
