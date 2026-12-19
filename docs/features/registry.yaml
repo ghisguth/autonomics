@@ -8400,7 +8400,7 @@ tasks:
     the visual tests (make visual) and a gitleaks scan with the seven known false positives allowed'
   tier: T1
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-18. The owner pushed the rehearsal export to the private GitHub repository; Actions was disabled
     at push time and ci.yml has only push and pull_request triggers, so a run cannot be started by hand. (1) Add workflow_dispatch
@@ -8426,6 +8426,8 @@ tasks:
     visual) and a gitleaks scan with the seven known false positives in .gitleaksignore'': First GitHub Actions run failed
     installing SDK 11.0.0 (2026-12-18)'
   batch: B015
+  startedAt: 2026-12-19T07:58-08:00
+  brief: docs/features/briefs/M5.38.md
 - id: M5.39
   milestone: M5
   title: README screenshots refreshed from the production app after B015's deploy (Load focus full width, offline banner
