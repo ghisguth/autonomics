@@ -13,7 +13,7 @@ On 2026-12-18 the owner refined the scope:
 - keep the history of code commits;
 - keep briefs, reports, run logs, batch reviews and the workflow itself, sanitized with replacements applied;
 - keep the public tree at HEAD matching today's tree (only files already gone at HEAD are dropped);
-- replace the production machine name with the code name `prod-server`.
+- replace the production machine name with the code name `prodserver`.
 
 ## What the history holds today
 A scan of every blob and every commit message (2026-12-15, 2,684 commits) found:
@@ -31,7 +31,7 @@ A scan of every blob and every commit message (2026-12-15, 2,684 commits) found:
 - `strip_blobs`: the three early revisions of the sample zips: blobs `4d5f72d5b0a82e3bf57824163350e033d979e272`,
   `5c8dc4cad59ccca4190b526352b25fada307c8be` and `07538088e9d426839d5bac509aa1639bf360acf6`.
 - `allowed_email_domains`: `postgres.autonomics` and `host.docker.internal` (connection-URL hosts).
-- `rename_words`: maps the production machine name to `prod-server` (whole-word rules for title, lower and upper
+- `rename_words`: maps the production machine name to `prodserver` (whole-word rules for title, lower and upper
   spellings, applied after site-value literals so host rules replace first).
 
 Replacements built at run time (never committed):
