@@ -1,5 +1,5 @@
-# Allow only the verified generic-api-key false positives (exact file + line regexes) so SHA-rewritten public exports
-# and main both scan clean without muting any other line in those files.
+# Allow only the verified generic-api-key false positives (exact file + anchored secret value) so SHA-rewritten public
+# exports and main both scan clean without muting any other value, even on the same line.
 
 [extend]
 useDefault = true
@@ -8,43 +8,43 @@ useDefault = true
 description = "Settings field key z2MaxAvgHrBpm is a form identifier, not a credential"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
+regexTarget = "secret"
 paths = ['''^src/Autonomics/ClientApp/src/settings/fields\.ts$''']
-regexes = ['''\bkey:\s*"z2MaxAvgHrBpm"''']
+regexes = ['''^z2MaxAvgHrBpm$''']
 
 [[allowlists]]
 description = "Wellness metric column keys spo2AvgPercent and spo2SleepAvgPercent are identifiers, not credentials"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
+regexTarget = "secret"
 paths = ['''^src/Autonomics/ClientApp/src/wellness/wellnessFamilies\.ts$''']
-regexes = ['''\bkey:\s*"spo2(?:Sleep)?AvgPercent"''']
+regexes = ['''^spo2(?:Sleep)?AvgPercent$''']
 
 [[allowlists]]
 description = "Component test constant asserts ProblemDetails never leaks an internal detail string"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
+regexTarget = "secret"
 paths = ['''^src/Autonomics\.ComponentTests/ProblemDetailsComponentTests\.cs$''']
-regexes = ['''private const string Secret = "secret-internal-detail-4711";''']
+regexes = ['''^secret-internal-detail-4711$''']
 
 [[allowlists]]
 description = "Scrubbed Garmin sample device catalog applicationKey is a public watch model identifier"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
+regexTarget = "secret"
 paths = ['''^resources/samples/garmin/metrics/devices\.json$''']
-regexes = ['''"applicationKey":\s*"fenix7xProSapphireSolar"''']
+regexes = ['''^fenix7xProSapphireSolar$''']
 
 [[allowlists]]
-description = "M5.38 brief quotes the exact five false-positive lines above when documenting this allowlist"
+description = "M5.38 brief quotes the exact five false-positive values above when documenting this allowlist"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
+regexTarget = "secret"
 paths = ['''^docs/features/briefs/M5\.38\.md$''']
 regexes = [
-  '''`key: "z2MaxAvgHrBpm"`''',
-  '''`key: "spo2(?:Sleep)?AvgPercent"`''',
-  '''`private const string Secret = "secret-internal-detail-4711";`''',
-  '''`"applicationKey": "fenix7xProSapphireSolar"`''',
+  '''^z2MaxAvgHrBpm$''',
+  '''^spo2(?:Sleep)?AvgPercent$''',
+  '''^secret-internal-detail-4711$''',
+  '''^fenix7xProSapphireSolar$''',
 ]

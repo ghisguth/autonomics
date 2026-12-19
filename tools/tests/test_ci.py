@@ -93,9 +93,12 @@ class CiWorkflowTests(unittest.TestCase):
             with self.subTest(description=entry.get("description")):
                 self.assertEqual("AND", entry.get("condition"))
                 self.assertEqual(["generic-api-key"], entry.get("targetRules"))
-                self.assertEqual("line", entry.get("regexTarget"))
+                self.assertEqual("secret", entry.get("regexTarget"))
                 self.assertTrue(entry.get("paths"))
-                self.assertTrue(entry.get("regexes"))
+                regexes = entry.get("regexes")
+                self.assertTrue(regexes)
+                for pattern in regexes:
+                    self.assertTrue(pattern.startswith("^") and pattern.endswith("$"), pattern)
 
 
 if __name__ == "__main__":
