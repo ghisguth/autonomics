@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8313,4 +8313,39 @@ tasks:
     then reports 0.1.0+<sha>. Update docs that quote 1.0.0+<sha> (docs/infra/DEPLOY.md ''version is then 1.0.0+<sha>'',
     src/Autonomics/AppVersion.cs doc comment) and any test or golden that pins 1.0.0. CHANGELOG.md has one entry, 0.1.0
     (unreleased until the public push), instead of 1.0.0.'
+  batch: B015
+- id: M4.74
+  milestone: M4
+  title: 'Offline support on iPhone Safari: the SPA and its last data load with no connection (service worker + persisted
+    query cache, offline banner with the data''s time, server actions disabled), Add to Home Screen; online behaviour
+    unchanged'
+  tier: T2
+  kind: feature
+  status: ready
+  depends_on: []
+  notes: 'The owner, 2026-12-18: "Support offline. Since it is local server, and I check it in the morning when at home,
+    can you ensure safari (iPhone''s browser) works fine while offline. Can we make it work without connection? And when
+    at home, work as normal?"; into B015 on the owner''s word. Architect 2026-12-18: the owner confirmed the iPhone opens
+    https://<prod host>/autonomics/ with no certificate warning (the private root CA is installed and trusted), so Safari
+    will register a service worker. Decided design: (1) App shell offline: a service worker scoped /autonomics/ precaches
+    the Vite build (vite-plugin-pwa with Workbox generateSW, autoUpdate; navigateFallback index.html, never for /autonomics/api/;
+    no caching of non-GET requests); no service worker in the dev server, vitest or the visual harness. (2) Data offline:
+    the TanStack Query cache persisted to IndexedDB (persistQueryClient with an async storage persister), maxAge 30 days,
+    buster = the app version from /api/status so a deploy with a new wire contract drops old data; online it fetches exactly
+    as today, offline the last data is served. (3) Warm cache: when online, after the first page renders, prefetch each
+    page''s default range (name the exact query keys: Dashboard/Summary, Throttle, Wellness, Runs, Strength, Body, Hypotheses,
+    Settings read) so every page works offline even if not opened that morning; one pass, no polling. (4) UI: an offline
+    banner ''Offline · data from <time of the oldest shown fetch>'' in the design tokens; actions that need the server
+    (Sync now, Garmin login, settings saves, workout-type override, reprocess) disabled with ''needs the home network'';
+    no error toasts for refetches that fail while offline. (5) iOS: web app manifest (name Autonomics, start_url and scope
+    /autonomics/, display standalone, theme colours from the tokens), apple-touch-icon 180 px and icons 192/512 from a
+    simple generated mark (no personal data), apple-mobile-web-app meta; README section ''Use on iPhone'': add to Home
+    Screen (home-screen web apps keep their storage; Safari can clear site data after 7 days without visits). (6) Server:
+    Cache-Control no-cache on index.html, sw.js and the manifest, immutable on hashed assets; correct content types; pin
+    with a component test. (7) Tests: vitest for persistence (online fetch, offline served from cache with its time, version
+    buster drops old data), the banner and the disabled actions; a Playwright offline scenario (setOffline after load)
+    with a visual shot of the banner. (8) New npm packages change package.json and package-lock.json: the unit runs alone
+    (lanes manifest rule); licences must be MIT or Apache. (9) After the deploy, the owner checks on the phone: load at
+    home, airplane mode, open from the Home Screen, every page shows data with the banner; back home, the banner goes
+    and data refreshes.'
   batch: B015
