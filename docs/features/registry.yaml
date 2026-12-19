@@ -8418,7 +8418,7 @@ tasks:
   tier: T1
   kind: docs
   status: ready
-  depends_on: [M4.74]
+  depends_on: [M4.74, M6.118]
   notes: 'Architect 2026-12-18, the owner''s word: "screenshots in docs old, can you add task to update screenshots?".
     The README images (docs/images/dashboard-light.png, dashboard-dark.png, dashboard-phone-dark.png, hypotheses.png,
     runs.png, wellness-recovery.png, wellness-vo2.png) date from f094509 (2026-12-15), before B014/B015 changed the Dashboard
@@ -8428,4 +8428,4 @@ tasks:
     browser against the production URL only with the owner''s go-ahead in that session. No URL bar, host name, e-mail,
     name or GPS map in any image; strip PNG metadata; make check''s images check must pass and the falsifier must name
     each image it opened. Replace the files in place (same names) so README needs no edit unless a view changed. [2026-12-18
-    depends] added M4.74; removed -'
+    depends] added M4.74; removed - [2026-12-18 depends] added M6.118; removed -'
