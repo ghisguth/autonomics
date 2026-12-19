@@ -8409,7 +8409,15 @@ tasks:
     applicationKey (a Garmin product id). Fingerprints are commit:path:rule:line from the private repo history; the export
     rewrites commit ids, so record them for the EXPORTED history (run gitleaks on the rehearsal export to get them) or
     use path+rule allowlist entries in .gitleaks.toml instead; decide and prove a clean scan on a fresh export. No secrets,
-    no publish, no artifact upload.'
+    no publish, no artifact upload. [2026-12-18 note] Architect 2026-12-18, first GitHub run on the private repo failed
+    in 12 s: (a) actions/setup-dotnet@v4 got the unknown input ''global-file'' (warning; the input is ''global-json-file''),
+    and (b) it then tried to download SDK 11.0.0 from global.json and got 404: no SDK is numbered 11.0.0 (SDKs are 11.0.100,
+    11.0.101, ...; the owner''s Mac has 11.0.101, which global.json''s rollForward latestMinor accepts locally). Fix in
+    .github/workflows/ci.yml: setup-dotnet with dotnet-version: ''11.0.x'' (the latest 11.0 SDK, which global.json''s
+    11.0.0 + latestMinor accepts); do not change global.json. Also check setup-node and setup-python inputs against their
+    actions'' docs. The run after the fix must get past make bootstrap, make build, make test (Testcontainers on the runner''s
+    Docker), make test-py and make test-client; report each step''s result from the private repo''s Actions run (the owner
+    pushes a fresh export there).'
   batch: B015
 - id: M5.39
   milestone: M5
