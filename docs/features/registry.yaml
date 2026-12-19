@@ -8596,7 +8596,7 @@ tasks:
     side by side from lg, stacked below; no caption floating beside the bars'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshot of Wellness/Load balance after M6.119. src/Autonomics/ClientApp/src/wellness/WellnessView.tsx:303-307
     puts the caption (loadFocusCaption) and LoadFocusBars in one flex-wrap items-center row; since M6.118 stacked the
@@ -8615,6 +8615,10 @@ tasks:
   startedAt: 2026-12-19T14:38-08:00
   brief: docs/features/briefs/M6.121.md
   rejections: {tests: 1}
+  doneAt: 2026-12-19T15:05-08:00
+  report: docs/features/reports/M6.121.md
+  commits: [32f4a7b8, 89d1cd26, 31e923f8, 454f09fd]
+  falsifierGoSha: 454f09fd
 - id: M6.122
   milestone: M6
   title: 'Layout restore: Dashboard snapshot back to a 2-column grid of four tiles (steps inside Last 7 days), compact
