@@ -36,7 +36,25 @@ function getHttpsConfig() {
 
 const proxied = ["api", "health", "healthz", "readyz", "livez", "swagger", "openapi"];
 
-/** Fails the build if Workbox skipped `index.html` or any built file under `assets/` (for example over `maximumFileSizeToCacheInBytes`). */
+/** Finds expected files missing from a service worker precache manifest and any URL listed more than once. */
+export function findPrecacheIssues(sw: string, expected: readonly string[]): { missing: string[]; duplicates: string[] } {
+	const counts = new Map<string, number>();
+	for (const match of sw.matchAll(/\burl:"([^"]+)"/g)) {
+		counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+	}
+	for (const match of sw.matchAll(/\burl:'([^']+)'/g)) {
+		counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+	}
+
+	const missing = expected.filter((file) => !counts.has(file));
+	const duplicates = [...counts.entries()]
+		.filter(([, count]) => count > 1)
+		.map(([url]) => url)
+		.sort();
+	return { missing, duplicates };
+}
+
+/** Fails the build if Workbox skipped `index.html` or any built file under `assets/` (for example over `maximumFileSizeToCacheInBytes`), or listed any URL more than once. */
 function verifyPrecacheCompleteness() {
 	let outDir = "dist";
 	return {
@@ -56,14 +74,6 @@ function verifyPrecacheCompleteness() {
 				}
 
 				const sw = fs.readFileSync(swPath, "utf8");
-				const urls = new Set<string>();
-				for (const match of sw.matchAll(/\burl:"([^"]+)"/g)) {
-					urls.add(match[1]);
-				}
-				for (const match of sw.matchAll(/\burl:'([^']+)'/g)) {
-					urls.add(match[1]);
-				}
-
 				const expected = ["index.html"];
 				const assetsDir = path.join(dist, "assets");
 				const walk = (dir: string) => {
@@ -80,9 +90,16 @@ function verifyPrecacheCompleteness() {
 					walk(assetsDir);
 				}
 
-				const missing = expected.filter((file) => !urls.has(file));
+				const { missing, duplicates } = findPrecacheIssues(sw, expected);
+				const problems: string[] = [];
 				if (missing.length > 0) {
-					throw new Error(`Precache check failed: missing from sw.js: ${missing.join(", ")}`);
+					problems.push(`missing from sw.js: ${missing.join(", ")}`);
+				}
+				if (duplicates.length > 0) {
+					problems.push(`duplicate entries in sw.js: ${duplicates.join(", ")}`);
+				}
+				if (problems.length > 0) {
+					throw new Error(`Precache check failed: ${problems.join("; ")}`);
 				}
 			},
 		},
@@ -102,6 +119,7 @@ export default defineConfig(({ command, mode }) => {
 							registerType: "autoUpdate",
 							injectRegister: null,
 							strategies: "generateSW",
+							includeManifestIcons: false,
 							devOptions: { enabled: false },
 							manifest: {
 								name: "Autonomics",
@@ -117,7 +135,8 @@ export default defineConfig(({ command, mode }) => {
 								],
 							},
 							workbox: {
-								globPatterns: ["**/*.{js,css,html,png,svg,woff2,ico,webmanifest}"],
+								// `manifest.webmanifest` is added by vite-plugin-pwa's configureStaticAssets; excluding it here avoids duplicate precache entries.
+								globPatterns: ["**/*.{js,css,html,png,svg,woff2,ico}"],
 								// Above the largest built asset so Workbox never skips a bundle silently (checked by verifyPrecacheCompleteness).
 								maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 								navigateFallback: "index.html",
@@ -155,13 +174,30 @@ export default defineConfig(({ command, mode }) => {
 		},
 		test: {
 			globals: true,
-			// `visual/*.spec.ts` are Playwright specs (make visual); vitest only runs the `*.test.ts` files.
-			exclude: [...configDefaults.exclude, "visual/**/*.spec.ts"],
-			environment: "jsdom",
-			setupFiles: "./src/test/setup.ts",
 			css: true,
 			// Vitest does not derive import.meta.env.BASE_URL from `base`; pin it so tests see the production path.
 			env: { BASE_URL: "/autonomics/" },
+			projects: [
+				{
+					extends: true,
+					test: {
+						name: "client",
+						// `visual/*.spec.ts` are Playwright specs (make visual); `verifyPrecache.test.ts` imports vite.config.ts and runs under Node.
+						exclude: [...configDefaults.exclude, "visual/**/*.spec.ts", "verifyPrecache.test.ts"],
+						environment: "jsdom",
+						setupFiles: "./src/test/setup.ts",
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "build",
+						include: ["verifyPrecache.test.ts"],
+						environment: "node",
+						setupFiles: [],
+					},
+				},
+			],
 		},
 	};
 });
