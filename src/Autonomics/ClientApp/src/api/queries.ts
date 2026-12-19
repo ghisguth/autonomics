@@ -103,7 +103,7 @@ export const bodyGoalQuery = (date: string) => queryOptions({ queryKey: queryKey
 
 export const hypothesesQuery = () => queryOptions({ queryKey: queryKeys.hypotheses(), queryFn: ({ signal }) => fetchHypotheses(signal) });
 
-/** One client per app (and per test): no refetch on focus; `retry` is off in tests. */
+/** One client per app (and per test): no refetch on focus; `retry` is off in tests. `gcTime` is `Infinity` so persisted entries never hit the 32-bit `setTimeout` cap; 30-day expiry is enforced on restore via `maxAge`. */
 export function createQueryClient(retry: boolean | number = 1): QueryClient {
-	return new QueryClient({ defaultOptions: { queries: { retry, refetchOnWindowFocus: false, staleTime: 30_000 } } });
+	return new QueryClient({ defaultOptions: { queries: { retry, refetchOnWindowFocus: false, staleTime: 30_000, gcTime: Infinity } } });
 }
