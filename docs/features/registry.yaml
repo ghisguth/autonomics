@@ -8603,7 +8603,7 @@ tasks:
   tier: T2
   kind: fix
   status: ready
-  depends_on: []
+  depends_on: [M6.120, M6.121]
   notes: 'Architect 2026-12-19 from a read-only review of production (build 8b039ec6) at 390, 768, 1024, 1280 and 1440
     px and the owner screenshots (README dashboard-light.png of 2026-12-15 vs today). Causes: 124ef90 (steps tile, xl:grid-cols-5
     and a spanning fifth tile), 593476d (M6.118 stacked Load focus rows), 430dbec (M6.119 sm:max-w-sm cap), 52de968 (M6.89
@@ -8613,6 +8613,6 @@ tasks:
     restore: header in two rows (range controls on the tabs row), Dashboard snapshot back to a 2-column grid of four tiles
     (steps inside Last 7 days), compact one-line Load focus rows, Wellness Load focus card; replaces M6.120 and M6.121'':
     M6.120 and M6.121 are READY-TO-LAND with baselines that fix the header and the Wellness card; land them, this row
-    covers the rest'
+    covers the rest [2026-12-19 depends] added M6.120, M6.121; removed -'
   fixes: M6.118
   batch: B015
