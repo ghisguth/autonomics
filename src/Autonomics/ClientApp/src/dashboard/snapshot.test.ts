@@ -3,7 +3,7 @@ import { emptyDay } from "../wellness/testFixtures";
 import type { DailyWellnessDto, Vo2TrendDto } from "../api/types";
 import { group as runGroup, session as runSession } from "../runs/testFixtures";
 import { routine, session as strengthSession } from "../strength/testFixtures";
-import { acuteSnapshot, activitiesOn, loadBarScale, loadFocus, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadFocus, loadFocusScale, runsInWindow, SNAPSHOT_METRICS, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot } from "./snapshot";
 
 const day = (date: string, overrides: Partial<DailyWellnessDto> = {}): DailyWellnessDto => ({ ...emptyDay(date), ...overrides });
 
@@ -101,11 +101,22 @@ describe("vo2Snapshot", () => {
 });
 
 describe("load bars", () => {
-	it("scales each bar to 1.15 times its larger end, value or target maximum", () => {
-		expect(loadBarScale(100, 200)).toBeCloseTo(230);
-		expect(loadBarScale(300, 200)).toBeCloseTo(345);
-		expect(loadBarScale(300, null)).toBeCloseTo(345);
-		expect(loadBarScale(0, null)).toBe(1);
+	it("scales a day's bars to 1.1 times the largest value or target maximum, returning 1 when not positive", () => {
+		expect(
+			loadFocusScale([
+				{ value: 100, targetMax: 200 },
+				{ value: 300, targetMax: null },
+			]),
+		).toBeCloseTo(330);
+		expect(
+			loadFocusScale([
+				{ value: 100, targetMax: 400 },
+				{ value: 300, targetMax: 200 },
+			]),
+		).toBeCloseTo(440);
+		expect(loadFocusScale([{ value: 0, targetMax: null }])).toBe(1);
+		expect(loadFocusScale([{ value: -5, targetMax: -1 }])).toBe(1);
+		expect(loadFocusScale([])).toBe(1);
 	});
 
 	it("reads the feedback of the latest day that has one and the bars of the latest day that has a load", () => {
@@ -134,7 +145,7 @@ describe("load bars", () => {
 		]);
 	});
 
-	it("keeps a bar without a target maximum scaled to its value, each bar in its category colour", () => {
+	it("uses one shared scale of 1.1 times the largest value or target maximum, with missing target maxes contributing 0", () => {
 		const focus = loadFocus([
 			day("2026-11-14", {
 				loadBalanceFeedback: "BALANCED",
@@ -155,7 +166,26 @@ describe("load bars", () => {
 			["High aerobic", "bg-chart-3"],
 			["Low aerobic", "bg-chart-2"],
 		]);
-		expect(focus?.bars[2].scale).toBeCloseTo(1.15 * 280);
+		for (const bar of focus!.bars) {
+			expect(bar.scale).toBeCloseTo(1.1 * 280);
+		}
+	});
+
+	// passes-at-base: guards the scale fallback of 1 when all values and targets are zero or missing
+	it("returns a scale of 1 when every value and target maximum is zero or missing", () => {
+		const focus = loadFocus([
+			day("2026-11-14", {
+				loadBalanceFeedback: "BALANCED",
+				loadAerobicLow: 0,
+				loadAerobicHigh: null,
+				loadAnaerobic: null,
+				loadAerobicLowTargetMin: 0,
+				loadAerobicLowTargetMax: 0,
+			}),
+		]);
+
+		expect(focus?.bars).toHaveLength(1);
+		expect(focus?.bars[0].scale).toBe(1);
 	});
 
 	it("is nothing without a feedback and without a load", () => {

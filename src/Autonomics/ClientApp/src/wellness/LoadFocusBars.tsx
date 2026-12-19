@@ -1,4 +1,5 @@
 import type { DailyWellnessDto } from "../api/types";
+import { loadFocusScale } from "../dashboard/snapshot";
 import { formatWhole } from "../format/number";
 import { loadCategories } from "./loadCategories";
 
@@ -9,9 +10,6 @@ interface Row {
 	readonly max: number;
 	readonly fill: string;
 }
-
-/** The scale ends 10 % above the largest number, so no fill or target touches the end of the track. */
-const HEADROOM = 1.1;
 
 /** The three load rows of the latest day that has a load focus, or `null` when that day lacks any value or target. */
 function rowsOf(days: readonly DailyWellnessDto[]): Row[] | null {
@@ -62,9 +60,9 @@ export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 		return null;
 	}
 
-	const scale = HEADROOM * Math.max(...rows.flatMap((row) => [row.value, row.max]));
+	const scale = loadFocusScale(rows.map((row) => ({ value: row.value, targetMax: row.max })));
 	return (
-		<div className="flex w-full flex-col gap-2 text-xs">
+		<div className="flex w-full flex-col gap-2 text-xs sm:max-w-sm">
 			{rows.map((row) => (
 				<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
 			))}

@@ -106,10 +106,13 @@ export interface LoadBar {
 	readonly fill: string;
 }
 
-/** Each bar has its own scale: 1.15 times the larger of its value and its target maximum, so neither touches the end of the track. */
-export function loadBarScale(value: number, targetMax: number | null): number {
-	const scale = 1.15 * Math.max(value, targetMax ?? 0);
-	return scale > 0 ? scale : 1;
+/** The scale ends 10 % above the largest number, so no fill or target touches the end of the track. */
+const LOAD_FOCUS_HEADROOM = 1.1;
+
+/** Shared scale for a day's load-focus bars: 10 % above the largest value or target maximum (missing maxes count as 0), or `1` when none is positive. */
+export function loadFocusScale(entries: readonly { readonly value: number; readonly targetMax: number | null }[]): number {
+	const largest = entries.length === 0 ? 0 : Math.max(...entries.flatMap((entry) => [entry.value, entry.targetMax ?? 0]));
+	return largest > 0 ? LOAD_FOCUS_HEADROOM * largest : 1;
 }
 
 export interface LoadFocus {
@@ -118,15 +121,6 @@ export interface LoadFocus {
 	/** The day of the bars. */
 	readonly date: string | null;
 	readonly bars: readonly LoadBar[];
-}
-
-function barOf(category: (typeof loadCategories)[number], value: number | null, min: number | null, max: number | null): LoadBar[] {
-	if (value === null) {
-		return [];
-	}
-
-	const target = min === null || max === null ? null : { min, max };
-	return [{ label: category.label, value, target, scale: loadBarScale(value, target?.max ?? null), fill: category.fill }];
 }
 
 /** The feedback of the latest day that has one and the three bars of the latest day that has a load; `null` when there is neither. */
@@ -138,7 +132,21 @@ export function loadFocus(days: readonly DailyWellnessDto[]): LoadFocus | null {
 	}
 
 	const row = loaded?.found;
-	const bars = row === undefined ? [] : loadCategories.flatMap((c) => barOf(c, row[c.value], row[c.min], row[c.max]));
+	const entries =
+		row === undefined
+			? []
+			: loadCategories.flatMap((c) => {
+					const value = row[c.value];
+					if (value === null) {
+						return [];
+					}
+
+					const min = row[c.min];
+					const max = row[c.max];
+					return [{ category: c, value, target: min === null || max === null ? null : { min, max } }];
+				});
+	const scale = loadFocusScale(entries.map((entry) => ({ value: entry.value, targetMax: entry.target?.max ?? null })));
+	const bars: LoadBar[] = entries.map(({ category, value, target }) => ({ label: category.label, value, target, scale, fill: category.fill }));
 	return { feedback: feedback?.found ?? null, date: row?.date ?? null, bars };
 }
 

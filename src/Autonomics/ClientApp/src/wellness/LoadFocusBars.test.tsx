@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { loadFocus } from "../dashboard/snapshot";
 import { LoadFocusBars } from "./LoadFocusBars";
 import { emptyDay } from "./testFixtures";
 
@@ -67,11 +68,11 @@ describe("LoadFocusBars", () => {
 		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
 	});
 
-	it("stacks each label above a full-width track and right-aligned tabular value without sm:w-72", () => {
+	it("stacks each label above a full-width track capped at sm:max-w-sm and right-aligned tabular value without sm:w-72", () => {
 		const { container } = render(<LoadFocusBars days={[day]} />);
 
 		const root = container.firstElementChild as HTMLElement;
-		expect(root).toHaveClass("w-full");
+		expect(root).toHaveClass("w-full", "sm:max-w-sm");
 		expect(root).not.toHaveClass("sm:w-72");
 
 		const rows = screen.getAllByRole("img");
@@ -90,5 +91,21 @@ describe("LoadFocusBars", () => {
 		}
 
 		expect(screen.getByText("Optimal range")).toBeInTheDocument();
+	});
+
+	it("renders identical fill and target percentages to the dashboard loadFocus bars for the same day", () => {
+		const focus = loadFocus([day]);
+		expect(focus).not.toBeNull();
+		render(<LoadFocusBars days={[day]} />);
+
+		for (const bar of focus!.bars) {
+			expect(bar.target).not.toBeNull();
+			const row = screen.getByRole("img", { name: `${bar.label} ${bar.value}, target ${bar.target!.min} to ${bar.target!.max}` });
+			const fill = row.querySelector("[data-fill]") as HTMLElement;
+			const target = row.querySelector("[data-target]") as HTMLElement;
+			expect((bar.value / bar.scale) * 100).toBeCloseTo(Number.parseFloat(fill.style.width), 3);
+			expect((bar.target!.min / bar.scale) * 100).toBeCloseTo(Number.parseFloat(target.style.left), 3);
+			expect(((bar.target!.max - bar.target!.min) / bar.scale) * 100).toBeCloseTo(Number.parseFloat(target.style.width), 3);
+		}
 	});
 });
