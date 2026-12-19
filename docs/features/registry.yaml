@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8452,3 +8452,21 @@ tasks:
     name or GPS map in any image; strip PNG metadata; make check''s images check must pass and the falsifier must name
     each image it opened. Replace the files in place (same names) so README needs no edit unless a view changed. [2026-12-18
     depends] added M4.74; removed - [2026-12-18 depends] added M6.118; removed -'
+- id: M4.75
+  milestone: M4
+  title: 'Offline: no warm-cache prefetch before reachability is known on a cold start away from home, no 60 s re-check
+    while the phone itself is offline, no duplicate precache entries'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19 from M4.74''s report (''Found, not fixed''; the owner''s rule: a defect in a finished task
+    is fixed in the open batch). (1) On a cold start away from home with a persisted status, OfflineWarmup calls prefetchDefaults
+    before the first /api/status failure flips onlineManager offline: up to 15 GETs each wait the 5 s timeout on cellular.
+    Warm up only after a successful /api/status in this page load. Red proof: a test where /api/status rejects first sees
+    zero prefetch requests. (2) syncRecheckTimer() in useOnlineStatus.ts schedules the 60 s re-check while navigator.onLine
+    === false: skip it until an online event. (3) dist/sw.js lists icon-192.png, icon-512.png and manifest.webmanifest
+    twice in the precache array: deduplicate (includeAssets vs globPatterns) and extend verifyPrecacheCompleteness to
+    fail on duplicates.'
+  fixes: M4.74
+  batch: B015
