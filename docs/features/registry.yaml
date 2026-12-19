@@ -8302,7 +8302,7 @@ tasks:
     ClientApp package.json), linked from README'
   tier: T1
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-18, open-source prep: the repository has no CHANGELOG or release notes. Write CHANGELOG.md
     in Keep a Changelog form with one entry, 1.0.0 (unreleased until the public push): the features by area, from docs/ROADMAP.md
@@ -8319,6 +8319,8 @@ tasks:
     src/Autonomics/AppVersion.cs doc comment) and any test or golden that pins 1.0.0. CHANGELOG.md has one entry, 0.1.0
     (unreleased until the public push), instead of 1.0.0.'
   batch: B015
+  startedAt: 2026-12-18T21:48-08:00
+  brief: docs/features/briefs/M5.37.md
 - id: M4.74
   milestone: M4
   title: 'Offline support on iPhone Safari: the SPA and its last data load with no connection (service worker + persisted
