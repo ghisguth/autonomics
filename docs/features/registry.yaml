@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8517,3 +8517,23 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T10:48-08:00
   brief: docs/features/briefs/M5.40.md
+- id: M6.119
+  milestone: M6
+  title: 'Load focus: the Dashboard card draws its three bars on one shared scale (as Garmin Connect and the Wellness
+    page do); the Wellness load balance block is capped in width, not page-wide'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19 from the owner screenshots (Dashboard card, Garmin Connect card, Wellness/Load balance).
+    [item 1] dashboard/snapshot.ts:110-130 loadBarScale gives each bar its own scale (1.15 x max(value, targetMax)), so
+    on 2026-12-19 the anaerobic target 133-400 fills 29-87 % of its track while the high aerobic target 440-840 fills
+    only 41-78 %: the anaerobic range looks larger than the others. Garmin Connect and wellness/LoadFocusBars.tsx (HEADROOM
+    1.1 x the largest value or target max of the three) use one scale; the measured targets match Garmin exactly. Fix:
+    the card uses the same shared scale as LoadFocusBars (one function for both), a test locks that the same day gives
+    the same percentages on both pages. [item 2] 593476d dropped sm:w-72 from LoadFocusBars, so on Wellness/Load balance
+    the three tracks span the whole page (about 1800 px). Keep the M6.118 stacked rows but cap the Wellness block at sm:max-w-sm
+    (left-aligned); the Dashboard card keeps the card width. Visual baselines for both pages updated and listed in the
+    report. [2026-12-19 note] joined B015 on the user''s word: I''d rather not close batch before fixing load balance'
+  fixes: M6.118
+  batch: B015
