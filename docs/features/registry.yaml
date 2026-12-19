@@ -8287,8 +8287,8 @@ tasks:
   falsifierGoSha: b0ced258
 - id: M5.37
   milestone: M5
-  title: 'Open source: CHANGELOG.md with the v1.0.0 release notes (what the app does, per milestone M0-M3, the known limits),
-    linked from README'
+  title: 'Open source: version 0.1.0 — CHANGELOG.md with the v0.1.0 release notes, the version set to 0.1.0 (Directory.Build.props,
+    ClientApp package.json), linked from README'
   tier: T0
   kind: docs
   status: ready
@@ -8298,5 +8298,7 @@ tasks:
     and docs/PROJECT.md (sync and reprocess, report pages, Readiness Throttle, run comparisons, strength, body, hypotheses,
     settings, seeder, deploy), the known limits (single user, LAN only, Garmin FIT SDK restored under Garmin''s terms
     per THIRD-PARTY-NOTICES.md), and nothing personal: no readings, hosts or dates of the owner''s runs. Link it from
-    README. Docs only.'
+    README. Docs only. [2026-12-18 retitle] was ''Open source: CHANGELOG.md with the v1.0.0 release notes (what the app
+    does, per milestone M0-M3, the known limits), linked from README'': The owner, 2026-12-18: "we start with version
+    v0.1.0, not v1.0.0"'
   batch: B015
