@@ -8428,6 +8428,7 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T07:58-08:00
   brief: docs/features/briefs/M5.38.md
+  rejections: {work: 1}
 - id: M5.39
   milestone: M5
   title: README screenshots refreshed from the production app after B015's deploy (Load focus full width, offline banner
