@@ -72,7 +72,8 @@ committed and need nothing.
 3. Review the `verify` output (it masks any matched value and must exit 0 with 0 findings) and inspect every image
    listed by `make public-export-plan`.
 4. Owner checks in the exported directory:
-   - run `gitleaks detect --source <dir> --log-opts=--all` (must report no finding);
+   - run `gitleaks detect --source <dir> --log-opts=--all` with gitleaks `8.30.1` (matching `GITLEAKS_VERSION` in
+     `.github/workflows/ci.yml`; must report no finding);
    - run `make compose-up MOCK=1` in `<dir>` and confirm the app starts cleanly;
    - look through the README images and any non-baseline images listed by `make public-export-plan`.
 5. **Private GitHub CI dry run** (before anything is public):

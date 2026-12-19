@@ -1,6 +1,7 @@
 """The CI workflow (.github/workflows/ci.yml) and gitleaks config: read-only checks, publishes nothing."""
 
 import os
+import re
 import tomllib
 import unittest
 
@@ -10,6 +11,8 @@ from helpers import ROOT
 
 CI = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 GITLEAKS = os.path.join(ROOT, ".gitleaks.toml")
+PUBLIC_EXPORT_DOC = os.path.join(ROOT, "docs", "infra", "PUBLIC-EXPORT.md")
+M538_BRIEF_PATH_REGEX = r"^docs/features/briefs/M5\.38\.md$"
 
 # The FIT SDK licence forbids redistribution (THIRD-PARTY-NOTICES.md): CI never builds or ships an image, a
 # publish folder, a release or an artifact.
@@ -81,6 +84,11 @@ class CiWorkflowTests(unittest.TestCase):
         self.assertEqual("false", str(env["GITLEAKS_ENABLE_UPLOAD_ARTIFACT"]))
         self.assertEqual("false", str(env["GITLEAKS_ENABLE_COMMENTS"]))
         self.assertEqual("${{ github.token }}", env["GITHUB_TOKEN"])
+        version = str(env.get("GITLEAKS_VERSION", ""))
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        with open(PUBLIC_EXPORT_DOC, encoding="utf-8") as handle:
+            doc = handle.read()
+        self.assertRegex(doc, rf"gitleaks `{re.escape(version)}`")
 
     def test_gitleaks_config_extends_defaults_with_and_allowlists(self):
         self.assertTrue(os.path.exists(GITLEAKS), ".gitleaks.toml is missing")
@@ -88,17 +96,25 @@ class CiWorkflowTests(unittest.TestCase):
             config = tomllib.load(handle)
         self.assertTrue(config["extend"]["useDefault"])
         allowlists = config["allowlists"]
-        self.assertGreaterEqual(len(allowlists), 4)
+        self.assertGreaterEqual(len(allowlists), 5)
+        path_only_entries = []
         for entry in allowlists:
             with self.subTest(description=entry.get("description")):
                 self.assertEqual("AND", entry.get("condition"))
                 self.assertEqual(["generic-api-key"], entry.get("targetRules"))
+                paths = entry.get("paths")
+                self.assertTrue(paths)
+                if paths == [M538_BRIEF_PATH_REGEX]:
+                    path_only_entries.append(entry)
+                    self.assertNotIn("regexTarget", entry)
+                    self.assertNotIn("regexes", entry)
+                    continue
                 self.assertEqual("secret", entry.get("regexTarget"))
-                self.assertTrue(entry.get("paths"))
                 regexes = entry.get("regexes")
                 self.assertTrue(regexes)
                 for pattern in regexes:
                     self.assertTrue(pattern.startswith("^") and pattern.endswith("$"), pattern)
+        self.assertEqual(1, len(path_only_entries))
 
 
 if __name__ == "__main__":

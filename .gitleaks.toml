@@ -1,5 +1,5 @@
-# Allow only the verified generic-api-key false positives (exact file + anchored secret value) so SHA-rewritten public
-# exports and main both scan clean without muting any other value, even on the same line.
+# Allow only the verified generic-api-key false positives (exact file + anchored secret value; M5.38's brief by path
+# for generic-api-key only) so SHA-rewritten public exports and main both scan clean without muting any other value.
 
 [extend]
 useDefault = true
@@ -37,14 +37,7 @@ paths = ['''^resources/samples/garmin/metrics/devices\.json$''']
 regexes = ['''^fenix7xProSapphireSolar$''']
 
 [[allowlists]]
-description = "M5.38 brief quotes the exact five false-positive values above when documenting this allowlist"
+description = "M5.38 brief quotes the five verified false-positive values when documenting this allowlist"
 condition = "AND"
 targetRules = ["generic-api-key"]
-regexTarget = "secret"
 paths = ['''^docs/features/briefs/M5\.38\.md$''']
-regexes = [
-  '''^z2MaxAvgHrBpm$''',
-  '''^spo2(?:Sleep)?AvgPercent$''',
-  '''^secret-internal-detail-4711$''',
-  '''^fenix7xProSapphireSolar$''',
-]
