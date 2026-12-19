@@ -7191,7 +7191,7 @@ tasks:
     HEAD, and rehearses the export'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: [M5.30, M5.31, M5.32, M5.33, M5.34]
   notes: 'Architect 2026-12-15. The user''s word: keep the history in the public repository, do not squash it to one commit;
     the author identity stays. Plan: docs/infra/PUBLIC-EXPORT.md (c69ae46). Brief: docs/features/briefs/M5.35.md (detailed,
@@ -7206,6 +7206,10 @@ tasks:
   startedAt: 2026-12-18T21:00-08:00
   brief: docs/features/briefs/M5.35.md
   rejections: {tests: 1}
+  doneAt: 2026-12-18T21:48-08:00
+  report: docs/features/reports/M5.35.md
+  commits: [822fede8, 6a7cc890, 2a579705, dbc75d3c, f37fadfa, becd36c0, 550bce51, c6fa6a95, d392fd53, f2bb9cf5, 93b5aba8]
+  falsifierGoSha: 8a0dafa7
 - id: M6.91
   milestone: M6
   title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
