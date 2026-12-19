@@ -9,8 +9,9 @@ import { addDays, rangeSearch, type DateRange } from "../dateRange/range";
 import { acwrStatusLabel, acwrStatusTone, loadBalanceFeedbackLabel } from "../format/labels";
 import { formatDecimal, formatGrouped, formatKm, formatWhole, plural } from "../format/number";
 import { formatDayRange, formatLocalDay } from "../format/time";
+import { LoadFocusRow, OptimalRangeLegend } from "../wellness/LoadFocusBars";
 import { phaseBands } from "../wellness/phaseBands";
-import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot, WELLNESS_DAYS, type LoadBar, type StepsCompliance } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot, WELLNESS_DAYS, type StepsCompliance } from "./snapshot";
 
 /** A read as the tiles see it: the container maps its query to this, so the view needs no query client. */
 export type Remote<T> = { readonly state: "pending" } | { readonly state: "error"; readonly message: string } | { readonly state: "ready"; readonly data: T };
@@ -103,26 +104,6 @@ function WellnessTile({
 
 function Hero({ children }: { children: ReactNode }) {
 	return <p className="text-2xl font-semibold whitespace-nowrap tabular-nums">{children}</p>;
-}
-
-function LoadRow({ bar }: { bar: LoadBar }) {
-	const percent = (value: number) => `${(value / bar.scale) * 100}%`;
-	const fill = bar.fill;
-	const target = bar.target === null ? "no target" : `target ${formatWhole(bar.target.min)} to ${formatWhole(bar.target.max)}`;
-	return (
-		<div role="img" aria-label={`${bar.label} ${formatWhole(bar.value)}, ${target}`} className="flex items-center gap-2 text-xs">
-			<span aria-hidden className="text-secondary w-24 shrink-0 whitespace-nowrap">
-				{bar.label}
-			</span>
-			<span aria-hidden className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm">
-				<span data-fill className={`${fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(bar.value) }} />
-				{bar.target === null ? null : <span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(bar.target.min), width: percent(bar.target.max - bar.target.min) }} />}
-			</span>
-			<span aria-hidden className="text-secondary w-9 shrink-0 text-right whitespace-nowrap tabular-nums">
-				{formatWhole(bar.value)}
-			</span>
-		</div>
-	);
 }
 
 function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" | "today" | "search" | "runs" | "strength">) {
@@ -247,10 +228,11 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 						return (
 							<>
 								{focus.feedback === null ? null : <p className="text-base font-semibold">{loadBalanceFeedbackLabel(focus.feedback)}</p>}
-								<div className="flex flex-col gap-1.5">
+								<div className="flex flex-col gap-2">
 									{focus.bars.map((bar) => (
-										<LoadRow key={bar.label} bar={bar} />
+										<LoadFocusRow key={bar.label} label={bar.label} value={bar.value} target={bar.target} scale={bar.scale} fill={bar.fill} />
 									))}
+									{focus.bars.some((bar) => bar.target !== null) ? <OptimalRangeLegend /> : null}
 								</div>
 							</>
 						);

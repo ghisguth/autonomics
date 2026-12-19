@@ -66,4 +66,29 @@ describe("LoadFocusBars", () => {
 		const fill = screen.getByRole("img", { name: "Low aerobic 100, target 300 to 2000" }).querySelector("[data-fill]") as HTMLElement;
 		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
 	});
+
+	it("stacks each label above a full-width track and right-aligned tabular value without sm:w-72", () => {
+		const { container } = render(<LoadFocusBars days={[day]} />);
+
+		const root = container.firstElementChild as HTMLElement;
+		expect(root).toHaveClass("w-full");
+		expect(root).not.toHaveClass("sm:w-72");
+
+		const rows = screen.getAllByRole("img");
+		expect(rows).toHaveLength(3);
+		for (const row of rows) {
+			expect(row).toHaveClass("flex-col");
+			const [label, barLine] = Array.from(row.children) as [HTMLElement, HTMLElement];
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveClass("w-20");
+			expect(barLine).toHaveClass("flex");
+			expect(barLine.children).toHaveLength(2);
+			const [track, value] = Array.from(barLine.children) as [HTMLElement, HTMLElement];
+			expect(track).toHaveAttribute("data-track");
+			expect(track).toHaveClass("flex-1", "min-w-0");
+			expect(value).toHaveClass("tabular-nums", "text-right");
+		}
+
+		expect(screen.getByText("Optimal range")).toBeInTheDocument();
+	});
 });

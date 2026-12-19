@@ -285,4 +285,41 @@ describe("TrainingSnapshotView", () => {
 				.map((item) => item.textContent),
 		).toEqual(["Full Body A · 18 sets"]);
 	});
+
+	it("stacks each load focus label above a full-width track and shows the optimal range legend", () => {
+		const { rerender } = view();
+
+		const focus = tile("Load focus");
+		const bars = within(focus).getAllByRole("img");
+		expect(bars).toHaveLength(3);
+		for (const bar of bars) {
+			expect(bar).toHaveClass("flex-col");
+			const [label, barLine] = Array.from(bar.children) as [HTMLElement, HTMLElement];
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveClass("w-24");
+			expect(barLine).toHaveClass("flex");
+			expect(barLine.children).toHaveLength(2);
+			const [track, value] = Array.from(barLine.children) as [HTMLElement, HTMLElement];
+			expect(track).toHaveAttribute("data-track");
+			expect(track).toHaveClass("flex-1", "min-w-0");
+			expect(value).toHaveClass("tabular-nums", "text-right");
+		}
+		expect(within(focus).getByText("Optimal range")).toBeInTheDocument();
+
+		const noTargets: DailyWellnessDto = {
+			...full,
+			loadAerobicLowTargetMin: null,
+			loadAerobicLowTargetMax: null,
+			loadAerobicHighTargetMin: null,
+			loadAerobicHighTargetMax: null,
+			loadAnaerobicTargetMin: null,
+			loadAnaerobicTargetMax: null,
+		};
+		rerender(
+			<MemoryRouter>
+				<TrainingSnapshotView range={range} today="2026-11-12" search="" wellness={wellnessOf([noTargets])} runs={runs} strength={strength} />
+			</MemoryRouter>,
+		);
+		expect(within(tile("Load focus")).queryByText("Optimal range")).not.toBeInTheDocument();
+	});
 });

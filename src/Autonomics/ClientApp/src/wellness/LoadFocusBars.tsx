@@ -25,7 +25,37 @@ function rowsOf(days: readonly DailyWellnessDto[]): Row[] | null {
 	return rows.length === candidates.length ? rows : null;
 }
 
-/** A small summary of the load balance: per row a track, the value as a fill in the category's colour and the target as a dashed outline. Not drawn without a full day. */
+/** One load-focus category row: the label sits above a full-width track paired with its tabular, right-aligned value. */
+export function LoadFocusRow({ label, value, target, scale, fill }: { readonly label: string; readonly value: number; readonly target: { readonly min: number; readonly max: number } | null; readonly scale: number; readonly fill: string }) {
+	const percent = (n: number) => `${(n / scale) * 100}%`;
+	const targetLabel = target === null ? "no target" : `target ${formatWhole(target.min)} to ${formatWhole(target.max)}`;
+	return (
+		<div role="img" aria-label={`${label} ${formatWhole(value)}, ${targetLabel}`} className="flex flex-col gap-0.5 text-xs">
+			<span aria-hidden className="text-secondary">
+				{label}
+			</span>
+			<div aria-hidden className="flex items-center gap-2">
+				<span data-track className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm">
+					<span data-fill className={`${fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(value) }} />
+					{target === null ? null : <span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(target.min), width: percent(target.max - target.min) }} />}
+				</span>
+				<span className="text-secondary w-9 shrink-0 text-right whitespace-nowrap tabular-nums">{formatWhole(value)}</span>
+			</div>
+		</div>
+	);
+}
+
+/** Compact legend matching the dashed optimal-range outline on each load-focus track. */
+export function OptimalRangeLegend() {
+	return (
+		<div className="text-muted flex items-center gap-1.5 text-xs">
+			<span aria-hidden className="border-muted inline-block h-2.5 w-3.5 rounded-sm border border-dashed" />
+			<span>Optimal range</span>
+		</div>
+	);
+}
+
+/** A small summary of the load balance: per row a label above a full-width track, the value as a fill in the category's colour and the target as a dashed outline. Not drawn without a full day. */
 export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 	const rows = rowsOf(days);
 	if (rows === null) {
@@ -33,23 +63,12 @@ export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 	}
 
 	const scale = HEADROOM * Math.max(...rows.flatMap((row) => [row.value, row.max]));
-	const percent = (value: number) => `${(value / scale) * 100}%`;
 	return (
-		<div className="flex w-full flex-col gap-1.5 text-xs sm:w-72">
+		<div className="flex w-full flex-col gap-2 text-xs">
 			{rows.map((row) => (
-				<div key={row.label} role="img" aria-label={`${row.label} ${formatWhole(row.value)}, target ${formatWhole(row.min)} to ${formatWhole(row.max)}`} className="flex items-center gap-2">
-					<span aria-hidden className="text-secondary w-20 shrink-0">
-						{row.label}
-					</span>
-					<span aria-hidden className="bg-hairline relative h-3 flex-1 rounded-sm">
-						<span data-fill className={`${row.fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(row.value) }} />
-						<span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(row.min), width: percent(row.max - row.min) }} />
-					</span>
-					<span aria-hidden className="text-secondary w-9 shrink-0 text-right tabular-nums">
-						{formatWhole(row.value)}
-					</span>
-				</div>
+				<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
 			))}
+			<OptimalRangeLegend />
 		</div>
 	);
 }
