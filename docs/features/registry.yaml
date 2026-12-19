@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119, M6.120]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8544,3 +8544,22 @@ tasks:
   startedAt: 2026-12-19T14:17-08:00
   brief: docs/features/briefs/M6.119.md
   rejections: {tests: 1}
+- id: M6.120
+  milestone: M6
+  title: 'Header: the range controls sit on the tabs row, right-aligned, whenever the tabs and the controls fit; they
+    wrap to a row of their own only when they do not (no tab ever clipped)'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19 from the owner screenshots (README dashboard-light.png of 2026-12-15 vs production 2026-12-19
+    at about 1000 css px). 52de968 (M6.89) moved RangePicker out of the tabs row into its own always-on row from sm up
+    (src/Autonomics/ClientApp/src/shell/AppShell.tsx:39-63), so even with room to spare the picker sits alone under the
+    tabs, left-aligned, and the header grows a third row. M6.89 asked for the own row only when both do not fit. Fix:
+    one row holding the nav at its natural width (never shrunk, so no tab is clipped) and the RangePicker pushed right
+    (ml-auto), with flex-wrap so the picker moves below only when the row is too narrow; under sm the phone layout stays
+    as it is. Keep the M6.89 guarantee: a vitest test on the layout classes (nav does not shrink, the row wraps, picker
+    right-aligned), font-independent. Visual baselines: the Dashboard at 1280 (picker inline) and at a desktop width where
+    it wraps, listed in the report. The README screenshots (M5.39) are taken after this ships.'
+  fixes: M6.89
+  batch: B015
