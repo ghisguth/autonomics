@@ -80,6 +80,9 @@ describe("AppShell", () => {
 		expect(navRow).not.toHaveClass("sm:flex-nowrap");
 		expect(navWrapper).toHaveClass("w-full", "min-w-0", "flex-none", "sm:w-auto", "sm:max-w-full", "sm:shrink-0");
 		expect(navWrapper).not.toHaveClass("sm:flex-1");
+		expect(nav).toHaveClass("gap-1", "sm:gap-0");
+		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveClass("px-3", "sm:px-2.5", "border-brand");
+		expect(screen.getByRole("link", { name: "Settings" })).toHaveClass("px-3", "sm:px-2.5", "border-transparent");
 		expect(navRow).toContainElement(group);
 		const pickerWrapper = group.parentElement;
 		expect(pickerWrapper).not.toBe(navRow);
