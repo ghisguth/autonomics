@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OFFLINE_TITLE, reportServerReachable, reportServerUnreachable } from "../offline/useOnlineStatus";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ExportMenu } from "./ExportMenu";
 
@@ -296,5 +297,21 @@ describe("ExportMenu", () => {
 
 		expect(await screen.findByText("Export failed: No database is configured.")).toBeInTheDocument();
 		expect(URL.createObjectURL).not.toHaveBeenCalled();
+	});
+
+	it("disables the trigger with the offline title when the server cannot be reached", () => {
+		renderWithProviders(<ExportMenu />, url);
+
+		act(() => {
+			reportServerUnreachable();
+		});
+
+		const trigger = screen.getByRole("button", { name: "Export as Markdown" });
+		expect(trigger).toBeDisabled();
+		expect(trigger).toHaveAttribute("title", OFFLINE_TITLE);
+
+		act(() => {
+			reportServerReachable();
+		});
 	});
 });

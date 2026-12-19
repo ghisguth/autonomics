@@ -132,4 +132,25 @@ describe("useOnlineStatus (server reachability)", () => {
 		});
 		expect(result.current).toBe(true);
 	});
+
+	it("handles navigator.onLine false, offline events, and non-OK probe responses without flipping online", async () => {
+		const { result } = renderHook(() => useOnlineStatus());
+
+		await act(async () => {
+			Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+			window.dispatchEvent(new Event("offline"));
+		});
+		expect(result.current).toBe(false);
+		expect(onlineManager.isOnline()).toBe(false);
+
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 503 }));
+		await act(async () => {
+			Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+			window.dispatchEvent(new Event("online"));
+			await Promise.resolve();
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(result.current).toBe(false);
+		expect(onlineManager.isOnline()).toBe(false);
+	});
 });

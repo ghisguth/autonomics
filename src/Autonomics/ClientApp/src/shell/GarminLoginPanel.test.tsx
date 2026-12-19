@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import { GarminLoginPanel, type GarminLoginPanelProps } from "./GarminLoginPanel";
 
 function renderPanel(overrides: Partial<GarminLoginPanelProps> = {}) {
@@ -63,5 +64,19 @@ describe("GarminLoginPanel", () => {
 		expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
 		await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
 		expect(props.onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables both password and MFA submit buttons with the offline title when offline", () => {
+		const { rerender } = render(<GarminLoginPanel step="password" pending={false} offline error={null} secondsLeft={null} onSubmitPassword={vi.fn()} onSubmitCode={vi.fn()} onClose={vi.fn()} />);
+
+		const loginButton = screen.getByRole("button", { name: "Log in" });
+		expect(loginButton).toBeDisabled();
+		expect(loginButton).toHaveAttribute("title", OFFLINE_TITLE);
+
+		rerender(<GarminLoginPanel step="mfa" pending={false} offline error={null} secondsLeft={60} onSubmitPassword={vi.fn()} onSubmitCode={vi.fn()} onClose={vi.fn()} />);
+
+		const verifyButton = screen.getByRole("button", { name: "Verify" });
+		expect(verifyButton).toBeDisabled();
+		expect(verifyButton).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 });
