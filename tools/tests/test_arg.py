@@ -296,7 +296,7 @@ GOLDEN = {
          "depends_on": ["M0.2"]},
         {"id": "M0.4", "milestone": "M0", "title": "Typo in the README", "tier": "T1", "kind": "fix",
          "status": "ready", "depends_on": ["M0.2", "M0.3"]},
-        {"id": "M0.5", "milestone": "M0", "title": "Restore check on prodserver", "tier": "T0", "kind": "docs",
+        {"id": "M0.5", "milestone": "M0", "title": "Restore check on the server", "tier": "T0", "kind": "docs",
          "status": "blocked", "depends_on": [], "notes": "waiting for the user's go-ahead"},
         {"id": "M1.1", "milestone": "M1", "title": "Weekly rollup", "tier": "T2", "kind": "feature",
          "status": "ready", "depends_on": ["M0.3"]},

@@ -912,7 +912,7 @@ class DbRestoreScriptTests(unittest.TestCase):
 
 
 class BackupPullScriptTests(unittest.TestCase):
-    """deploy/scripts/backup-pull.sh: copies the newest complete dump pair off prodserver, verified, and prunes the folder."""
+    """deploy/scripts/backup-pull.sh: copies the newest complete dump pair off the production host and prunes."""
 
     SCRIPT = os.path.join(ROOT, "deploy", "scripts", "backup-pull.sh")
     KUBECTL = (
@@ -923,11 +923,11 @@ class BackupPullScriptTests(unittest.TestCase):
         'name="$(basename "$last")"\n'
         'case "$1" in\n'
         'printenv) echo "autonomics autonomics-blobs";;\n'
-        'ls) ls -1 "$PRODSERVER";;\n'
-        'stat) wc -c < "$PRODSERVER/$name" | tr -d " ";;\n'
-        'sha256sum) (cd "$PRODSERVER" && shasum -a 256 "$name");;\n'
+        'ls) ls -1 "$REMOTE";;\n'
+        'stat) wc -c < "$REMOTE/$name" | tr -d " ";;\n'
+        'sha256sum) (cd "$REMOTE" && shasum -a 256 "$name");;\n'
         'cat) case "${CORRUPT:-}" in\n'
-        '  flip) tr a z < "$PRODSERVER/$name";; short) head -c 3 "$PRODSERVER/$name";; *) cat "$PRODSERVER/$name";; esac;;\n'
+        '  flip) tr a z < "$REMOTE/$name";; short) head -c 3 "$REMOTE/$name";; *) cat "$REMOTE/$name";; esac;;\n'
         'esac\n'
     )
     DOCKER = (
@@ -940,11 +940,11 @@ class BackupPullScriptTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.bin = os.path.join(self.tmp.name, "bin")
-        self.prodserver = os.path.join(self.tmp.name, "prodserver")
+        self.remote = os.path.join(self.tmp.name, "remote")
         self.dest = os.path.join(self.tmp.name, "mac", "autonomics")
         self.calls = os.path.join(self.tmp.name, "calls.log")
         os.makedirs(self.bin)
-        os.makedirs(self.prodserver)
+        os.makedirs(self.remote)
         for name, body in (("kubectl", self.KUBECTL), ("docker", self.DOCKER)):
             path = os.path.join(self.bin, name)
             with open(path, "w", encoding="utf-8") as handle:
@@ -955,12 +955,12 @@ class BackupPullScriptTests(unittest.TestCase):
             self._dump("autonomics-blobs", stamp)
 
     def _dump(self, database, stamp, suffix=".dump"):
-        with open(os.path.join(self.prodserver, f"{database}-{stamp}{suffix}"), "w", encoding="utf-8") as handle:
+        with open(os.path.join(self.remote, f"{database}-{stamp}{suffix}"), "w", encoding="utf-8") as handle:
             handle.write(f"abcdef {database} {stamp}\n")
 
     def _run(self, dest=None, **extra):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], AUT_LOCK_prod="1", CALLS=self.calls,
-                   PRODSERVER=self.prodserver, BACKUP_PULL_DIR=self.dest if dest is None else dest)
+                   REMOTE=self.remote, BACKUP_PULL_DIR=self.dest if dest is None else dest)
         env.update(extra)
         return subprocess.run(["bash", self.SCRIPT, "ctx"], env=env, capture_output=True, text=True, check=False)
 

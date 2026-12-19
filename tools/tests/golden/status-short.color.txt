@@ -9,7 +9,7 @@
                            [36mtools/arg.py[0m ([35mF-12[0m)  [1;31mrejected x2[0m
       [36mready       [0m [1;3;33mM0.3   [0m Blob store  [after [1;33mM0.2[0m]
       [36mready       [0m [1;3;33mM0.4   [0m Typo in the README  [after [1;33mM0.2[0m, [1;33mM0.3[0m]
-      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on prodserver
+      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on the server
       [36mready       [0m [1;3;33mM1.1   [0m Weekly rollup  [after [1;33mM0.3[0m]
 
 [1;35mscorecard B001[0m
@@ -27,7 +27,7 @@
                            [36mtools/arg.py[0m ([35mF-12[0m)  [1;31mrejected x2[0m
       [36mready       [0m [1;3;33mM0.3   [0m Blob store  [after [1;33mM0.2[0m]
       [36mready       [0m [1;3;33mM0.4   [0m Typo in the README  [after [1;33mM0.2[0m, [1;33mM0.3[0m]
-      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on prodserver
+      [31mblocked     [0m [1;3;33mM0.5   [0m Restore check on the server
 [31m[ ][0m [1mM1[0m  Analytics
       [36mready x1[0m
 

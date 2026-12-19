@@ -94,7 +94,7 @@ class PublicExportTest(RepoCase):
             "strip_blobs": strip_blobs if strip_blobs is not None else [],
             "allowed_email_domains": (allowed_email_domains if allowed_email_domains is not None
                                       else ["postgres.autonomics", "host.docker.internal"]),
-            "rename_words": rename_words if rename_words is not None else {WORD_TITLE: "prod-server"},
+            "rename_words": rename_words if rename_words is not None else {WORD_TITLE: "prodserver"},
         }
         with open(self.config_path, "w", encoding="utf-8") as f:
             yaml.safe_dump(data, f, sort_keys=False)
@@ -189,7 +189,7 @@ class PublicExportTest(RepoCase):
             "host=autonomics.example and autonomics.example\n"
             "tls=default\n"
             "secret=<redacted>\n"
-            "words=prod-server prod-server PROD-SERVER\n"
+            "words=prodserver prodserver PRODSERVER\n"
             "safe=" + PROSE_SAFE + "\n"
             "keep=line unchanged: 123\n"
         )
@@ -212,7 +212,7 @@ class PublicExportTest(RepoCase):
         code, out, err = self.run_cli("export", "--to", target, "--source", self.repo, "--config", self.config_path)
         self.assertEqual(code, 0, out + err)
         self.assertEqual(sh(target, "show", "main:host.txt"),
-                         "url=https://autonomics.example/autonomics and box=prod-server\n")
+                         "url=https://autonomics.example/autonomics and box=prodserver\n")
 
     def test_c_strip_blob_keeps_later_revision(self):
         """(c) Listed blob id disappears from history while the file's later revision remains."""
@@ -242,7 +242,7 @@ class PublicExportTest(RepoCase):
         self.assertNotIn(FAKE_REGISTRY, msg)
         self.assertNotIn(WORD_TITLE, msg)
         self.assertIn("registry.example", msg)
-        self.assertIn("prod-server", msg)
+        self.assertIn("prodserver", msg)
 
     def test_e_export_is_deterministic_and_rules_sorted(self):
         """(e) Two exports of the same source produce identical main SHAs and sorted rule lists."""

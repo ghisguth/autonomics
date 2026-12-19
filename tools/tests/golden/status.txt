@@ -7,7 +7,7 @@ Autonomics   batch B001 (M0) · 2/6 settled · base 50e700cd
                            tools/arg.py (F-12)  rejected x2
       ready        M0.3    Blob store  [after M0.2]
       ready        M0.4    Typo in the README  [after M0.2, M0.3]
-      blocked      M0.5    Restore check on prodserver
+      blocked      M0.5    Restore check on the server
       ready        M1.1    Weekly rollup  [after M0.3]
 
 scorecard B001
@@ -23,7 +23,7 @@ scorecard B001
                            tools/arg.py (F-12)  rejected x2
       ready        M0.3    Blob store  [after M0.2]
       ready        M0.4    Typo in the README  [after M0.2, M0.3]
-      blocked      M0.5    Restore check on prodserver
+      blocked      M0.5    Restore check on the server
 [ ] M1  Analytics
       ready        M1.1    Weekly rollup  [after M0.3]
 [ ] POOL M4  Backlog

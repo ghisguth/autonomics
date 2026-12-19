@@ -416,10 +416,14 @@ class StackTests(unittest.TestCase):
         text = read("deploy", "manifests", "storage", "postgres-deployment-local.yaml")
         self.assertEqual(re.search(r"image:\s*(\S+)", text).group(1), self.services["postgres"]["image"])
 
-    def test_no_compose_file_names_an_omen_image(self):
+    # passes-at-base: keeps the compose private-registry image check without naming the production host
+    def test_no_compose_file_names_the_private_registry_image(self):
+        match = re.search(r"^AUTONOMICS_REGISTRY=(.+)$", read("deploy", "site.env"), re.MULTILINE)
+        self.assertIsNotNone(match)
+        registry = match.group(1).strip()
         for name in compose_files():
             for service in load_yaml(name)["services"].values():
-                self.assertNotIn("prodserver.", service.get("image", ""), name)
+                self.assertNotIn(registry, service.get("image", ""), name)
 
     def test_built_services_use_the_skaffold_contexts_and_dockerfiles(self):
         expected = {
