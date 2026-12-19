@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -1030,6 +1030,7 @@ tasks:
     is open; the agent runs only read-only checks.'
   startedAt: 2026-12-10T14:55-08:00
   brief: docs/features/briefs/M2.11.md
+  batch: B015
 - id: M3.1
   milestone: M3
   title: Strictness profile full and C# new-tests-fail-at-base
