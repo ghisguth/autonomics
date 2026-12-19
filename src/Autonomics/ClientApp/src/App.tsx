@@ -42,19 +42,19 @@ function PageFor({ route }: { route: AppRoute }) {
 	}
 }
 
-/** Runs one prefetch pass across every page's default range once `TimeZoneGate` has resolved `status.today`. */
+/** Runs one prefetch pass across every page's default range once a live `/api/status` succeeds after mount. */
 function OfflineWarmup({ queryClient, children }: { queryClient: QueryClient; children: ReactNode }) {
-	const { data: status } = useQuery(statusQuery());
+	const { data: status, isFetchedAfterMount, isSuccess } = useQuery(statusQuery());
 	const warmed = useRef(false);
 
 	useEffect(() => {
-		if (!status?.today || warmed.current) {
+		if (!isFetchedAfterMount || !isSuccess || !status?.today || warmed.current) {
 			return;
 		}
 
 		warmed.current = true;
 		void prefetchDefaults(queryClient, status.today);
-	}, [queryClient, status?.today]);
+	}, [queryClient, isFetchedAfterMount, isSuccess, status?.today]);
 
 	return <>{children}</>;
 }
