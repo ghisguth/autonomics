@@ -7191,7 +7191,7 @@ tasks:
     HEAD, and rehearses the export'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: [M5.30, M5.31, M5.32, M5.33, M5.34]
   notes: 'Architect 2026-12-15. The user''s word: keep the history in the public repository, do not squash it to one commit;
     the author identity stays. Plan: docs/infra/PUBLIC-EXPORT.md (c69ae46). Brief: docs/features/briefs/M5.35.md (detailed,
@@ -7199,6 +7199,8 @@ tasks:
     rewrites a fresh clone''s history with git filter-repo (records dropped, identifiers replaced, old sample blobs stripped),
     verifies it and rehearses the export'': The 2026-12-18 brief amendment keeps every record (the owner''s requirements)'
   batch: B015
+  startedAt: 2026-12-18T21:00-08:00
+  brief: docs/features/briefs/M5.35.md
 - id: M6.91
   milestone: M6
   title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
