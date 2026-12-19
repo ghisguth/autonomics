@@ -36,15 +36,15 @@ export function LoadFocusRow({ label, value, target, scale, fill }: { readonly l
 	const percent = (n: number) => `${(n / scale) * 100}%`;
 	const targetLabel = target === null ? "no target" : `target ${formatWhole(target.min)} to ${formatWhole(target.max)}`;
 	return (
-		<div role="img" aria-label={`${label} ${formatWhole(value)}, ${targetLabel}`} className="flex items-center gap-2 text-xs @max-[18rem]:flex-col @max-[18rem]:items-stretch @max-[18rem]:gap-0.5">
-			<span aria-hidden className="text-secondary w-24 shrink-0 @max-[18rem]:w-auto">
+		<div role="img" aria-label={`${label} ${formatWhole(value)}, ${targetLabel}`} className="flex items-center gap-2 text-xs @max-[12rem]:flex-col @max-[12rem]:items-stretch @max-[12rem]:gap-0.5">
+			<span aria-hidden className="text-secondary w-20 shrink-0 @max-[12rem]:w-auto">
 				{label}
 			</span>
-			<span aria-hidden data-track className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm @max-[18rem]:flex-none">
+			<span aria-hidden data-track className="bg-hairline relative h-3 min-w-0 flex-1 rounded-sm @max-[12rem]:flex-none">
 				<span data-fill className={`${fill} absolute inset-y-0 left-0 rounded-sm`} style={{ width: percent(value) }} />
 				{target === null ? null : <span data-target className="border-muted absolute -inset-y-0.5 rounded-sm border border-dashed" style={{ left: percent(target.min), width: percent(target.max - target.min) }} />}
 			</span>
-			<span aria-hidden className="text-secondary w-10 shrink-0 text-right whitespace-nowrap tabular-nums @max-[18rem]:w-auto">
+			<span aria-hidden className="text-secondary w-8 shrink-0 text-right whitespace-nowrap tabular-nums @max-[12rem]:w-auto">
 				{formatWhole(value)}
 			</span>
 		</div>

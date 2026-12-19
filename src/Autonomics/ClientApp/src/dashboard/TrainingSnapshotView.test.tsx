@@ -82,8 +82,7 @@ describe("TrainingSnapshotView", () => {
 				.map((heading) => heading.textContent),
 		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]);
 		const grid = screen.getByTestId("snapshot-grid").className.split(" ");
-		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2"]));
-		expect(grid.some((token) => token.startsWith("xl:grid-cols-"))).toBe(false);
+		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-4"]));
 		expect(tile("Last 7 days").className).not.toContain("sm:col-span-2");
 		for (const name of ["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]) {
 			expect(tile(name).querySelector(".flex-1")).not.toBeNull();
@@ -233,15 +232,15 @@ describe("TrainingSnapshotView", () => {
 		expect(wrapper).toHaveClass("@container");
 		for (const bar of bars) {
 			expect(bar.parentElement).toBe(wrapper);
-			expect(bar).toHaveClass("flex", "items-center", "@max-[18rem]:flex-col", "@max-[18rem]:items-stretch");
+			expect(bar).toHaveClass("flex", "items-center", "@max-[12rem]:flex-col", "@max-[12rem]:items-stretch");
 			expect(bar).not.toHaveClass("flex-col");
 			expect(bar.children).toHaveLength(3);
 			const [label, track, value] = Array.from(bar.children) as [HTMLElement, HTMLElement, HTMLElement];
 			expect(label.tagName).toBe("SPAN");
-			expect(label).toHaveClass("w-24", "shrink-0", "text-secondary");
+			expect(label).toHaveClass("w-20", "shrink-0", "text-secondary");
 			expect(track).toHaveAttribute("data-track");
-			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[18rem]:flex-none");
-			expect(value).toHaveClass("w-10", "shrink-0", "tabular-nums", "text-right");
+			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[12rem]:flex-none");
+			expect(value).toHaveClass("w-8", "shrink-0", "tabular-nums", "text-right");
 		}
 		expect(within(focus).getByText("Optimal range")).toBeInTheDocument();
 

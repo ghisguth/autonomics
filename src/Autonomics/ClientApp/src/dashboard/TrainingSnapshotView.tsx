@@ -186,7 +186,7 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 			<h2 id="training-snapshot" className="text-muted text-sm font-medium">
 				Training snapshot
 			</h2>
-			<div data-testid="snapshot-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div data-testid="snapshot-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<WellnessTile title="VO2 max" wellness={wellness} empty={`No VO2 max ${lastDays}`} link={{ to: href("/wellness", search, "vo2"), label: "VO2 max trend" }}>
 					{(days, response) => {
 						const vo2 = vo2Snapshot(days, response.vo2Trend);

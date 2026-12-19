@@ -87,15 +87,15 @@ describe("LoadFocusBars", () => {
 		expect(root).toHaveClass("grid", "md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]");
 		for (const row of rows) {
 			expect(row.parentElement).toBe(grid);
-			expect(row).toHaveClass("flex", "items-center", "@max-[18rem]:flex-col", "@max-[18rem]:items-stretch");
+			expect(row).toHaveClass("flex", "items-center", "@max-[12rem]:flex-col", "@max-[12rem]:items-stretch");
 			expect(row).not.toHaveClass("flex-col");
 			expect(row.children).toHaveLength(3);
 			const [label, track, value] = Array.from(row.children) as [HTMLElement, HTMLElement, HTMLElement];
 			expect(label.tagName).toBe("SPAN");
-			expect(label).toHaveClass("w-24", "shrink-0", "text-secondary");
+			expect(label).toHaveClass("w-20", "shrink-0", "text-secondary");
 			expect(track).toHaveAttribute("data-track");
-			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[18rem]:flex-none");
-			expect(value).toHaveClass("w-10", "shrink-0", "tabular-nums", "text-right");
+			expect(track).toHaveClass("h-3", "min-w-0", "flex-1", "@max-[12rem]:flex-none");
+			expect(value).toHaveClass("w-8", "shrink-0", "tabular-nums", "text-right");
 		}
 
 		const legend = screen.getByText("Optimal range");
