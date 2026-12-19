@@ -1,5 +1,7 @@
-"""The CI workflow (.github/workflows/ci.yml): builds and tests on push and pull request, publishes nothing."""
+"""The CI workflow (.github/workflows/ci.yml) and gitleaks config: read-only checks, publishes nothing."""
+
 import os
+import tomllib
 import unittest
 
 import yaml
@@ -7,6 +9,7 @@ import yaml
 from helpers import ROOT
 
 CI = os.path.join(ROOT, ".github", "workflows", "ci.yml")
+GITLEAKS = os.path.join(ROOT, ".gitleaks.toml")
 
 # The FIT SDK licence forbids redistribution (THIRD-PARTY-NOTICES.md): CI never builds or ships an image, a
 # publish folder, a release or an artifact.
@@ -14,7 +17,7 @@ FORBIDDEN_STEP_WORDS = ("secrets", "upload-artifact", "docker", "publish", "rele
 
 
 class CiWorkflowTests(unittest.TestCase):
-    """The workflow runs the five make targets on ubuntu-latest with read-only permissions and no secrets."""
+    """The workflow runs build/test, visual and gitleaks on ubuntu-latest with read-only permissions and no secrets."""
 
     def setUp(self):
         self.assertTrue(os.path.exists(CI), ".github/workflows/ci.yml is missing")
@@ -22,14 +25,13 @@ class CiWorkflowTests(unittest.TestCase):
             self.raw = handle.read()
         self.config = yaml.safe_load(self.raw)
 
-    def steps(self):
-        job = next(iter(self.config["jobs"].values()))
-        return job["steps"]
+    def steps(self, job_name="build-and-test"):
+        return self.config["jobs"][job_name]["steps"]
 
-    def test_runs_on_push_and_pull_request_with_read_only_permissions(self):
+    def test_runs_on_push_pull_request_and_workflow_dispatch_with_read_only_permissions(self):
         # PyYAML reads the bare `on:` key as True.
         triggers = self.config.get("on", self.config.get(True))
-        self.assertEqual({"push": None, "pull_request": None}, triggers)
+        self.assertEqual({"push": None, "pull_request": None, "workflow_dispatch": None}, triggers)
         self.assertEqual({"contents": "read"}, self.config["permissions"])
 
     def test_every_job_runs_on_ubuntu_latest(self):
@@ -38,16 +40,20 @@ class CiWorkflowTests(unittest.TestCase):
                 self.assertEqual("ubuntu-latest", job["runs-on"])
 
     def test_no_step_uses_secrets_or_publishes_anything(self):
-        for step in self.steps():
-            text = " ".join(str(step.get(key, "")) for key in ("uses", "run", "with")).lower()
-            for word in FORBIDDEN_STEP_WORDS:
-                self.assertNotIn(word, text, f"step {step.get('uses') or step.get('run')!r} holds {word!r}")
+        for job_name, job in self.config["jobs"].items():
+            for step in job["steps"]:
+                text = " ".join(str(step.get(key, "")) for key in ("uses", "run", "with")).lower()
+                for word in FORBIDDEN_STEP_WORDS:
+                    with self.subTest(job=job_name, word=word):
+                        self.assertNotIn(word, text, f"step {step.get('uses') or step.get('run')!r} holds {word!r}")
         self.assertNotIn("secrets", self.raw.lower())
 
-    def test_toolchains_come_from_the_pinned_files(self):
+    def test_toolchains_use_pinned_versions_without_global_file(self):
         withs = [step.get("with") or {} for step in self.steps()]
-        dotnet = next(w for w in withs if "global-file" in w)
-        self.assertEqual("global.json", dotnet["global-file"])
+        for entry in withs:
+            self.assertNotIn("global-file", entry)
+        dotnet = next(w for w in withs if "dotnet-version" in w)
+        self.assertEqual("11.0.x", str(dotnet["dotnet-version"]))
         self.assertTrue(os.path.exists(os.path.join(ROOT, "global.json")))
         node = next(w for w in withs if "node-version" in w)
         self.assertEqual("22", str(node["node-version"]))
@@ -59,6 +65,37 @@ class CiWorkflowTests(unittest.TestCase):
         for target in ("bootstrap", "build", "test", "test-py", "test-client"):
             with self.subTest(target=target):
                 self.assertIn(f"make {target}", runs)
+
+    def test_visual_job_runs_make_visual_without_uploads(self):
+        steps = self.steps("visual")
+        runs = [step.get("run", "") for step in steps]
+        self.assertIn("make visual", runs)
+        self.assertIn("npm ci", runs)
+
+    def test_gitleaks_job_scans_full_history_without_artifact_upload(self):
+        steps = self.steps("gitleaks")
+        checkout = next(step for step in steps if step.get("uses") == "actions/checkout@v4")
+        self.assertEqual(0, checkout["with"]["fetch-depth"])
+        scan = next(step for step in steps if step.get("uses") == "gitleaks/gitleaks-action@v3")
+        env = scan["env"]
+        self.assertEqual("false", str(env["GITLEAKS_ENABLE_UPLOAD_ARTIFACT"]))
+        self.assertEqual("false", str(env["GITLEAKS_ENABLE_COMMENTS"]))
+        self.assertEqual("${{ github.token }}", env["GITHUB_TOKEN"])
+
+    def test_gitleaks_config_extends_defaults_with_and_allowlists(self):
+        self.assertTrue(os.path.exists(GITLEAKS), ".gitleaks.toml is missing")
+        with open(GITLEAKS, "rb") as handle:
+            config = tomllib.load(handle)
+        self.assertTrue(config["extend"]["useDefault"])
+        allowlists = config["allowlists"]
+        self.assertGreaterEqual(len(allowlists), 4)
+        for entry in allowlists:
+            with self.subTest(description=entry.get("description")):
+                self.assertEqual("AND", entry.get("condition"))
+                self.assertEqual(["generic-api-key"], entry.get("targetRules"))
+                self.assertEqual("line", entry.get("regexTarget"))
+                self.assertTrue(entry.get("paths"))
+                self.assertTrue(entry.get("regexes"))
 
 
 if __name__ == "__main__":

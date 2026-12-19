@@ -1,11 +1,12 @@
 name: CI
 
-# Builds and tests the tree on every push and pull request. It ships nothing: no image build or push, no publish
-# folder, no release, no artifact upload — the FIT SDK licence forbids redistribution (THIRD-PARTY-NOTICES.md), so
-# whoever runs the app restores the package under Garmin's own terms.
+# Builds and tests the tree on every push, pull request and manual run. It ships nothing: no image build or push, no
+# publish folder, no release, no artifact upload — the FIT SDK licence forbids redistribution
+# (THIRD-PARTY-NOTICES.md), so whoever runs the app restores the package under Garmin's own terms.
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          global-file: global.json
+          dotnet-version: "11.0.x"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -30,3 +31,26 @@ jobs:
       - run: make test
       - run: make test-py
       - run: make test-client
+
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: src/Autonomics/ClientApp
+      - run: make visual
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_ENABLE_COMMENTS: "false"
