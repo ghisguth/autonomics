@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8279,3 +8279,18 @@ tasks:
   report: docs/features/reports/M4.73.md
   commits: [625bf98a, f8de7ee2, 37b9e9ef, ac6d593a, b0ced258]
   falsifierGoSha: b0ced258
+- id: M5.37
+  milestone: M5
+  title: 'Open source: CHANGELOG.md with the v1.0.0 release notes (what the app does, per milestone M0-M3, the known limits),
+    linked from README'
+  tier: T0
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-18, open-source prep: the repository has no CHANGELOG or release notes. Write CHANGELOG.md
+    in Keep a Changelog form with one entry, 1.0.0 (unreleased until the public push): the features by area, from docs/ROADMAP.md
+    and docs/PROJECT.md (sync and reprocess, report pages, Readiness Throttle, run comparisons, strength, body, hypotheses,
+    settings, seeder, deploy), the known limits (single user, LAN only, Garmin FIT SDK restored under Garmin''s terms
+    per THIRD-PARTY-NOTICES.md), and nothing personal: no readings, hosts or dates of the owner''s runs. Link it from
+    README. Docs only.'
+  batch: B015
