@@ -444,13 +444,13 @@ class PublicExportTest(RepoCase):
         """read_objects_batch handles stdin larger than the OS pipe buffer without deadlocking."""
         import subprocess
         import sys
-        self.write("tiny.txt", "hello\n")
+        self.write("tiny.txt", "x" * 200 + "\n")
         self.commit("docs: tiny")
         sha = sh(self.repo, "rev-parse", "HEAD:tiny.txt").strip()
         script = (
             "import sys; sys.path.insert(0, %r); import public_export; "
-            "rows = list(public_export.read_objects_batch(%r, [%r] * 2500)); "
-            "assert len(rows) == 2500 and rows[0][1] == b'hello\\n'"
+            "rows = list(public_export.read_objects_batch(%r, [%r] * 4000)); "
+            "assert len(rows) == 4000 and len(rows[0][1]) == 201"
         ) % (os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), self.repo, sha)
         proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=10)
         self.assertEqual(proc.returncode, 0, proc.stderr)
