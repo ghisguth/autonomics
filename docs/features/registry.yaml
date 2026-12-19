@@ -1027,7 +1027,10 @@ tasks:
     one with no projector change between, so identical before/after hashes are exactly the determinism check the M2 exit
     asks for. [2026-12-18 ready] The owner, 2026-12-18: "Also pull in M2.11 into the batch, so we will complete batch
     tomorrow". It stays owner-gated: start it only after the owner says the day-9 re-auth is done and the port-forward
-    is open; the agent runs only read-only checks.'
+    is open; the agent runs only read-only checks. [2026-12-19 note] Owner 2026-12-19 waived the 7 manual Sync now runs
+    in Dec 11-17 (#29, #32 CoolingDown, #43, #51, #64, #73, #86; plus #105 on Dec 18): none filled a missed sync (70/70
+    scheduled ticks fired; #31 recovered on #33, tracked by M2.25). Close M2.11 on this week and list those runs in the
+    report.'
   startedAt: 2026-12-19T08:56-08:00
   brief: docs/features/briefs/M2.11.md
   batch: B015
