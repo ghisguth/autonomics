@@ -8289,7 +8289,7 @@ tasks:
   milestone: M5
   title: 'Open source: version 0.1.0 — CHANGELOG.md with the v0.1.0 release notes, the version set to 0.1.0 (Directory.Build.props,
     ClientApp package.json), linked from README'
-  tier: T0
+  tier: T1
   kind: docs
   status: ready
   depends_on: []
