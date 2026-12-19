@@ -8625,7 +8625,7 @@ tasks:
     one-line Load focus rows on Dashboard and Wellness, sparklines and tiles that fill; builds on M6.120 and M6.121'
   tier: T2
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: [M6.120, M6.121]
   notes: 'Architect 2026-12-19 from a read-only review of production (build 8b039ec6) at 390, 768, 1024, 1280 and 1440
     px and the owner screenshots (README dashboard-light.png of 2026-12-15 vs today). Causes: 124ef90 (steps tile, xl:grid-cols-5
@@ -8639,3 +8639,5 @@ tasks:
     covers the rest [2026-12-19 depends] added M6.120, M6.121; removed -'
   fixes: M6.118
   batch: B015
+  startedAt: 2026-12-19T15:05-08:00
+  brief: docs/features/briefs/M6.122.md
