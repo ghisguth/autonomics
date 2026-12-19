@@ -14,7 +14,7 @@ internal static partial class AppVersion
 	public static string? Commit { get; } = CommitOf(Current);
 
 	/// <summary>Returns the build metadata after <c>+</c> when it is exactly 40 lowercase hex characters (a Git sha), else <see langword="null"/>.</summary>
-	/// <param name="informationalVersion">The informational version, for example <c>1.0.0+&lt;sha&gt;</c>.</param>
+	/// <param name="informationalVersion">The informational version, for example <c>0.1.0+&lt;sha&gt;</c>.</param>
 	/// <returns>The sha, or <see langword="null"/>.</returns>
 	internal static string? CommitOf(string informationalVersion)
 	{
