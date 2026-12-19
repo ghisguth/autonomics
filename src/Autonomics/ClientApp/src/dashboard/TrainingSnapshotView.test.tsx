@@ -250,7 +250,27 @@ describe("TrainingSnapshotView", () => {
 		const data = strength.state === "ready" ? strength.data : ({} as StrengthResponse);
 		view({ strength: { state: "ready", data: { ...data, routines: [routine({ sessions: [strengthSession({ date: "2026-11-12", sets: null })] })] } } });
 
-		expect(within(tile("Last 7 days")).getByTitle("No sets recorded")).toHaveTextContent("—");
+		const week = tile("Last 7 days");
+		expect(within(week).getByTitle("No sets recorded")).toHaveTextContent("—");
+		expect(
+			within(week)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual(["Threshold · 8.4 km", "Full Body A"]);
+	});
+
+	it("says Nothing logged on the range end when the last 7 days have activities only on earlier days", () => {
+		const runData = runs.state === "ready" ? runs.data : ({} as RunComparisonsResponse);
+		const strengthData = strength.state === "ready" ? strength.data : ({} as StrengthResponse);
+		view({
+			runs: { state: "ready", data: { ...runData, groups: [runGroup({ sessions: [runSession({ activityId: 1, date: "2026-11-08", distanceKm: 5 })] })] } },
+			strength: { state: "ready", data: { ...strengthData, routines: [routine({ sessions: [strengthSession({ activityId: 5, date: "2026-11-09", sets: 12 })] })] } },
+		});
+
+		const week = tile("Last 7 days");
+		expect(within(week).getByText("1 run · 5.0 km")).toBeInTheDocument();
+		expect(within(week).getByText("1 session · 12 sets")).toBeInTheDocument();
+		expect(within(week).getByText("Nothing logged")).toBeInTheDocument();
 	});
 
 	it("shows each empty state beside the filled tile it replaces", () => {
