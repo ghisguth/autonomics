@@ -8300,5 +8300,11 @@ tasks:
     per THIRD-PARTY-NOTICES.md), and nothing personal: no readings, hosts or dates of the owner''s runs. Link it from
     README. Docs only. [2026-12-18 retitle] was ''Open source: CHANGELOG.md with the v1.0.0 release notes (what the app
     does, per milestone M0-M3, the known limits), linked from README'': The owner, 2026-12-18: "we start with version
-    v0.1.0, not v1.0.0"'
+    v0.1.0, not v1.0.0" [2026-12-18 note] Architect 2026-12-18, the owner''s word: "we start with version v0.1.0, not
+    v1.0.0". The app reports 1.0.0+<sha> today only because no Version is set (the .NET SDK default; src/Autonomics/AppVersion.cs
+    reads AssemblyInformationalVersion). Set <VersionPrefix>0.1.0</VersionPrefix> in Directory.Build.props (every project)
+    and "version": "0.1.0" in src/Autonomics/ClientApp/package.json (and its package-lock.json root entries); /api/status
+    then reports 0.1.0+<sha>. Update docs that quote 1.0.0+<sha> (docs/infra/DEPLOY.md ''version is then 1.0.0+<sha>'',
+    src/Autonomics/AppVersion.cs doc comment) and any test or golden that pins 1.0.0. CHANGELOG.md has one entry, 0.1.0
+    (unreleased until the public push), instead of 1.0.0.'
   batch: B015
