@@ -96,3 +96,14 @@
 body {
 	@apply bg-background text-primary antialiased;
 }
+
+/* One select chevron in every browser: Chrome draws its native arrow against the right border, Safari leaves room.
+   Unlayered on purpose, so its right padding wins over a utility such as px-2. */
+select:not([multiple]) {
+	appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8f98' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	background-position: right 0.5rem center;
+	background-repeat: no-repeat;
+	background-size: 1rem;
+	padding-right: 2rem;
+}
