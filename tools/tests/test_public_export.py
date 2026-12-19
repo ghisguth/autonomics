@@ -408,7 +408,7 @@ class PublicExportTest(RepoCase):
         self.write("dropped/only.txt", "gone\n")
         self.commit("docs: dropped only")
         self.write_bytes("docs/shot.png", make_png())
-        self.write_bytes(check.BASELINES + "base.png", make_png())
+        self.write_bytes(check.BASELINES + "base.png", make_png([(b"tEXt", b"k\x00baseline")]))
         self.commit("docs: images")
 
         code, out, err = self.run_cli("plan", "--source", self.repo, "--config", self.config_path)
