@@ -2,11 +2,18 @@
 
 This repository stays private and is never rewritten. The public repository is a **filtered copy with history**: a
 fresh clone of this one, rewritten once with `git filter-repo` so every commit keeps its date, author and message but
-no commit carries a record of the owner's data, cluster or workflow runs. The same filter, run again later on a fresh
-clone, gives the same commit ids, so new work reaches the public repository as an ordinary fast-forward push.
+no commit carries an identifier of the owner or this site. The same filter, run again later on a fresh clone, gives
+the same commit ids, so new work reaches the public repository as an ordinary fast-forward push.
 
 The owner chose this over a one-commit export on 2026-12-15: the history is part of the project. The author name and
 address on every commit stay as they are (the owner's choice).
+
+On 2026-12-18 the owner refined the scope:
+- no PII anywhere in history;
+- keep the history of code commits;
+- keep briefs, reports, run logs, batch reviews and the workflow itself, sanitized with replacements applied;
+- keep the public tree at HEAD matching today's tree (only files already gone at HEAD are dropped);
+- replace the production machine name with the code name `prod-server`.
 
 ## What the history holds today
 A scan of every blob and every commit message (2026-12-15, 2,684 commits) found:
@@ -14,89 +21,81 @@ A scan of every blob and every commit message (2026-12-15, 2,684 commits) found:
 - **An elevation trace** of one real run in the first two revisions of
   `resources/samples/garmin/activities/90000000010.zip` (fixed at HEAD by M5.8, still in history).
 - **This site's names** (registry, kube context, production hosts, the TLS source namespace) in about 50 files.
-- **Real health metrics and production details** in the workflow records: briefs, reports, falsifier runs and batch
-  reviews quote readings, sync runs and the production week.
 - Nothing else: no token or key, no GPS field, no Garmin profile id or name except the scrubbed samples, no personal
   data in any commit message.
 
-## Leave out of every commit
-- `docs/features/briefs/`, `docs/features/reports/`, `docs/features/runs/`, `docs/features/batches/` and
-  `docs/features/registry.yaml`: the dated records of the owner's data, cluster and runs. The workflow itself stays:
-  the skills and agent definitions (`.claude/`, `.agents/`, `.omp/`), `AGENTS.md`, `tools/arg.py`, `tools/check.py`,
-  `docs/features/README.md`, `DECISIONS.md`, `templates/` and `visual-testing.md`.
-- `docs/ideas/`: the original blueprint, kept verbatim, names the owner's machines.
-- `docs/infra/PUBLIC-EXPORT.md`: this file.
-- `tools/poc_parity.py`, `tools/poc_parity.yaml`, `tools/tests/test_poc_parity.py`,
-  `tools/tests/fixtures/poc-report.md` and `tools/tests/golden/poc-parity.txt`: migration tools for the private
-  proof of concept.
-- The three early revisions of the sample zips: blobs `4d5f72d5b0a82e3bf57824163350e033d979e272`,
+## Inputs (`tools/public_export.yaml`)
+`tools/public_export.yaml` holds only non-secret configuration:
+- `drop_paths`: paths already gone at HEAD (`tools/poc_parity.py`, `tools/poc_parity.yaml`,
+  `tools/tests/test_poc_parity.py`, `tools/tests/fixtures/poc-report.md`, `tools/tests/golden/poc-parity.txt`).
+- `strip_blobs`: the three early revisions of the sample zips: blobs `4d5f72d5b0a82e3bf57824163350e033d979e272`,
   `5c8dc4cad59ccca4190b526352b25fada307c8be` and `07538088e9d426839d5bac509aa1639bf360acf6`.
-- Built container images, publish folders and release binaries, anywhere: the Garmin FIT SDK licence forbids
-  redistribution, see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). Publish source only.
+- `allowed_email_domains`: `postgres.autonomics` and `host.docker.internal` (connection-URL hosts).
+- `rename_words`: maps the production machine name to `prod-server` (whole-word rules for title, lower and upper
+  spellings, applied after site-value literals so host rules replace first).
 
-Gitignored files (`data/`, `.env`, `resources/redact.json`, build output) were never committed and need nothing.
+Replacements built at run time (never committed):
+1. every `AUTONOMICS_*` value in `deploy/site.local.env` that differs from `deploy/site.env`, plus each host in
+   `AUTONOMICS_PROD_HOST_RULE` mapped to the first tracked host (literal rules, longest first);
+2. the owner's home directory mapped to `~` (literal rule);
+3. every `[pattern, replacement]` rule in `resources/redact.json` (regex rules, in file order);
+4. `rename_words` from `tools/public_export.yaml` (whole-word regex rules, in sorted key order).
+
+Built container images, publish folders and release binaries are never exported: the Garmin FIT SDK licence forbids
+redistribution, see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). Publish source only.
+
+Gitignored files (`data/`, `.env`, `resources/redact.json`, `deploy/site.local.env`, build output) were never
+committed and need nothing.
 
 ## Before the export (in this repository)
-1. Close the open work: B013's fix rows, M2.11's live week and M2.32's reprocess, so the first public commit is a
+1. Close the open work (M2's live week and reprocess before publishing publicly), so the first public commit is a
    reviewed one.
-2. Write `resources/redact.json` (gitignored): the owner's name, home path, the production host names and any other
-   identifier. Today the file does not exist, so `make check` has no redaction rules at all.
-3. Make the tree public-ready at HEAD, as normal tasks: `deploy/site.env` holds the neutral values of
-   `deploy/site.example.env` (this site's values move to a gitignored override), the Makefile's workflow targets work
-   with an empty `docs/features/registry.yaml`, the POC parity tools and their Makefile targets are gone, and README's
-   Development section no longer links the left-out records.
-4. Add what a public repository needs: `SECURITY.md` (LAN only, how to report a problem privately),
-   `CONTRIBUTING.md` (a one-person project: issues welcome, pull requests by agreement) and a CI workflow that runs
-   `make build`, `make test`, `make test-py` and `make test-client` and publishes nothing.
+2. Ensure `resources/redact.json` (gitignored) lists the owner's name, home path, production host names and any other
+   identifier.
+3. Ensure `deploy/site.local.env` (gitignored) holds this site's values while `deploy/site.env` keeps the neutral
+   RFC 2606 defaults.
+4. Run `make bootstrap` so `.venv/bin/git-filter-repo` is installed.
+5. Run `make public-export-plan` to inspect the drop paths, stripped blob ids, replacement rule count, dropped-only
+   commit count and the list of non-baseline PNG/JPEG blobs to review by eye.
 
 ## Export steps
-1. Install the tools: `brew install git-filter-repo gitleaks`.
-2. Write the replacements file outside the repository (it names the owner's identifiers), for example
-   `data/public-export/replacements.txt`, one rule per line:
-
-   ```text
-   literal:<home path>==>~
-   literal:<production host>==>autonomics.example
-   literal:<registry host>==>registry.example
-   literal:<production kube context>==>production
-   literal:<TLS source namespace>==>default
-   ```
-   Fill each value from `deploy/site.env` and `resources/redact.json`. Get the list right the first time: a rule
-   added later changes old commits and forces a rewrite of the public repository.
-3. Clone and filter, never in this checkout:
+1. Ensure `resources/redact.json` and `deploy/site.local.env` exist in this checkout.
+2. Export into an empty or new directory outside this checkout:
 
    ```bash
-   EXPORT=../autonomics-public R=data/public-export
-   git clone --no-local --single-branch --branch main . "$EXPORT" && cd "$EXPORT"
-   git filter-repo --invert-paths \
-     --path docs/features/briefs/ --path docs/features/reports/ --path docs/features/runs/ \
-     --path docs/features/batches/ --path docs/features/registry.yaml --path docs/ideas/ \
-     --path docs/infra/PUBLIC-EXPORT.md --path tools/poc_parity.py --path tools/poc_parity.yaml \
-     --path tools/tests/test_poc_parity.py --path tools/tests/fixtures/poc-report.md \
-     --path tools/tests/golden/poc-parity.txt \
-     --strip-blobs-with-ids "../Autonomics/$R/strip-blobs.txt" \
-     --replace-text "../Autonomics/$R/replacements.txt" --replace-message "../Autonomics/$R/replacements.txt"
+   make public-export TO=/private/tmp/autonomics/public-export/rehearsal
    ```
-   `strip-blobs.txt` lists the three blob ids above, one per line. Commits left empty (`task(…)` and `batch(…)`
-   commits) are dropped; every other commit keeps its date, author and message.
-4. Add the empty registry as the first new commit on top: `docs/features/registry.yaml` with no tasks and no batches.
-5. Check the result:
-   - every blob and message again for the home path, the host names, `@` addresses other than the author line, GPS
-     fields and the redaction patterns (`git log -p --all | grep -E …`): no hit;
-   - `gitleaks detect --source . --log-opts=--all`: no finding;
-   - `git log --format='%an <%ae>' | sort -u` prints the one expected identity;
-   - `make bootstrap`, `make build`, `make test`, `make test-py`, `make test-client` pass, and
-     `make compose-up MOCK=1` starts the app from the clone.
-6. Create the public repository and push `main` only, no tags from this repository, no image or binary.
+
+   This clones `main` alone into `TO`, runs `git filter-repo` inside `TO` (never in this checkout), removes `origin`
+   from `TO`, and runs `tools/public_export.py verify TO --source .` to check every blob, PNG text/eXIf chunk, commit
+   message, history structure and HEAD parity against this repository's `main`.
+3. Review the `verify` output (it masks any matched value and must exit 0 with 0 findings) and inspect every image
+   listed by `make public-export-plan`.
+4. Owner checks in the exported directory:
+   - run `gitleaks detect --source <dir> --log-opts=--all` (must report no finding);
+   - run `make compose-up MOCK=1` in `<dir>` and confirm the app starts cleanly;
+   - look through the README images and any non-baseline images listed by `make public-export-plan`.
+5. **Private GitHub CI dry run** (before anything is public):
+   - create a new **private** GitHub repository;
+   - in the rehearsal directory (never this checkout), add that private repository as a remote and push `main` only;
+   - watch `.github/workflows/ci.yml` run to completion; file a fix row for any red check.
+6. Create the **public** GitHub repository and push `main` only from the verified export, with no tags from this
+   repository, no image and no binary.
 
 ## Later releases
-Run the same steps on a fresh clone with the same three inputs (paths, blob list, replacements). The rewritten
-commits come out identical, so the new ones push as a fast-forward. If a push is refused as non-fast-forward, an input
-changed: find it before forcing anything.
+Run the same command on a fresh directory:
+
+```bash
+make public-export TO=<new export dir>
+```
+
+Because the inputs (drop paths, strip blobs, replacements) and rule ordering are deterministic, the rewritten commits
+come out identical, so new commits push as a fast-forward. If a push is refused as non-fast-forward, an input changed:
+find what changed before forcing anything.
 
 ## Known gaps
 - The k3s route on the target cluster needs Traefik with its CRDs and the site settings in `deploy/site.env` (see
   DEPLOY.md, Prerequisites). The production TLS secret is never part of the export: `make prod-tls-copy` copies it at
   deploy time from the namespace and name in `deploy/site.env` into `autonomics` as `tls`.
-- Commit messages name registry ids (`M4.2`, `B013`) whose briefs are not public, and `DECISIONS.md` links some
-  reports. Both stay: they are history, and the links are dead only in the public copy.
+- Commit messages name registry ids (`M4.2`, `B013`) and `DECISIONS.md` links some records; those records now stay in
+  the public copy (sanitized with replacements applied).
