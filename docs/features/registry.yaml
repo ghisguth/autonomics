@@ -8473,7 +8473,13 @@ tasks:
     it opened), check-task, report, end-task; then make check-batch again (docs/images is not inert, the marker must cover
     HEAD), then end-batch. [2026-12-19 retitle] was ''README screenshots refreshed from the production app after B015''s
     deploy (Load focus full width, offline banner absent online, version 0.1.0), same set and sizes, no identifier in
-    any image'': Owner 2026-12-19: the 4th image is too small and the lone phone row looks bad; six cells instead of five'
+    any image'': Owner 2026-12-19: the 4th image is too small and the lone phone row looks bad; six cells instead of five
+    [2026-12-19 note] Architect 2026-12-19: cause of the uneven gallery: wellness-vo2.png was taken at 1280 wide (others
+    815-987), so at width=400 it renders at a smaller scale, and the cells have different aspect ratios. Fix: every desktop
+    gallery shot at an 830 px window clipped to 830x1000 from the top; the phone shots at 390x844, deviceScaleFactor 2,
+    viewport only (not full page); new file docs/images/dashboard-phone-light.png. README table: rows Hypotheses|Runs,
+    Wellness HRV|Wellness VO2, phone light|phone dark (each phone img width=250, cells align=center). Capture with Chrome
+    on macOS, GET only, same views every time (a script, not by hand). The falsifier names all eight images it opened.'
   batch: B015
 - id: M4.75
   milestone: M4
