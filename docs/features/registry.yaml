@@ -210,7 +210,8 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119, M6.120]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119, M6.120,
+    M6.121]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8569,3 +8570,25 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T14:36-08:00
   brief: docs/features/briefs/M6.120.md
+- id: M6.121
+  milestone: M6
+  title: 'Wellness / Load balance: Load focus is a card like the chart cards (title, day, feedback line), its three bars
+    side by side from lg, stacked below; no caption floating beside the bars'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19 from the owner screenshot of Wellness/Load balance after M6.119. src/Autonomics/ClientApp/src/wellness/WellnessView.tsx:303-307
+    puts the caption (loadFocusCaption) and LoadFocusBars in one flex-wrap items-center row; since M6.118 stacked the
+    rows and M6.119 capped them at sm:max-w-sm, the caption floats vertically centred beside a narrow three-row block
+    and the right half of the page is empty. Decided design: (1) a card with the chart cards frame (border, radius, padding,
+    surface), full width above the chart grid; (2) its header as the chart cards header: "Load focus" left, the day (e.g.
+    "Sat, Dec 19") right in the headline style; (3) the feedback label (e.g. "Anaerobic shortage") as a semibold line
+    under it, as on the Dashboard card; (4) the three category rows (label above track, value after the track, shared
+    scale from M6.119) in a 3-column grid from lg (gap as the chart grid), stacked one per line below lg; (5) the Optimal
+    range legend under them. Drop the sm:max-w-sm cap inside the card; the Dashboard card is unchanged. The caption text
+    moves into the card (no duplicate line). Vitest pins the card structure (title, day, feedback, three rows, legend);
+    visual baselines for Wellness load at desktop and phone, listed in the report. [2026-12-19 note] joined B015 on the
+    user''s word: this looks like crap too. why label is vcenter aligned??? Can you make this page look good????'
+  fixes: M6.119
+  batch: B015
