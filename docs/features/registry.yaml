@@ -8495,7 +8495,7 @@ tasks:
     brief at the CI''s gitleaks version, the same gitleaks version locally and in CI'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-19. The owner pushed a fresh export (make public-export, verify clean, 3453 commits) to the
     private repository; its Actions run failed in two jobs. (1) make test-py: 20 failures in tools/tests/test_manifests.py
@@ -8517,6 +8517,10 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T10:48-08:00
   brief: docs/features/briefs/M5.40.md
+  doneAt: 2026-12-19T14:17-08:00
+  report: docs/features/reports/M5.40.md
+  commits: [5600f1bd, 8b18818c]
+  falsifierGoSha: 5e133989
 - id: M6.119
   milestone: M6
   title: 'Load focus: the Dashboard card draws its three bars on one shared scale (as Garmin Connect and the Wellness
