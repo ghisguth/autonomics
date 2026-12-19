@@ -7187,7 +7187,7 @@ tasks:
 - id: M5.35
   milestone: M5
   title: 'Open source: tools/public_export.py rewrites a fresh clone''s history with git filter-repo (every record kept,
-    identifiers replaced, prodserver renamed prod-server, old sample blobs stripped), verifies it blob by blob and against today''s
+    identifiers replaced, prodserver renamed prodserver, old sample blobs stripped), verifies it blob by blob and against today''s
     HEAD, and rehearses the export'
   tier: T2
   kind: infra
@@ -7197,7 +7197,11 @@ tasks:
     the author identity stays. Plan: docs/infra/PUBLIC-EXPORT.md (c69ae46). Brief: docs/features/briefs/M5.35.md (detailed,
     written by the architect). [2026-12-18 depends] added -; removed M2.32 [2026-12-18 retitle] was ''Open source: tools/public_export.py
     rewrites a fresh clone''s history with git filter-repo (records dropped, identifiers replaced, old sample blobs stripped),
-    verifies it and rehearses the export'': The 2026-12-18 brief amendment keeps every record (the owner''s requirements)'
+    verifies it and rehearses the export'': The 2026-12-18 brief amendment keeps every record (the owner''s requirements)
+    [2026-12-18 retitle] was ''Open source: tools/public_export.py rewrites a fresh clone''s history with git filter-repo
+    (every record kept, identifiers replaced, prodserver renamed prod-server, old sample blobs stripped), verifies it blob by
+    blob and against today''s HEAD, and rehearses the export'': Brief Amendment 2 (87bc74f): the code name is prodserver,
+    a valid identifier'
   batch: B015
   startedAt: 2026-12-18T21:00-08:00
   brief: docs/features/briefs/M5.35.md
