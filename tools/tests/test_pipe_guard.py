@@ -96,7 +96,9 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.run_main(json.dumps({"tool": "read", "input": {}}), [])[0], 0)
 
     def test_the_settings_hook_runs_from_any_directory(self):
-        settings = json.load(open(os.path.join(os.path.dirname(TOOLS), ".claude", "settings.json"), encoding="utf-8"))
+        settings_path = os.path.join(os.path.dirname(TOOLS), ".claude", "settings.json")
+        with open(settings_path, encoding="utf-8") as handle:
+            settings = json.load(handle)
         hooks = [h["command"] for entry in settings["hooks"]["PreToolUse"] for h in entry["hooks"]]
         command = next(h for h in hooks if "pipe_guard.py" in h)
         self.assertIn('"$CLAUDE_PROJECT_DIR"/tools/pipe_guard.py', command)

@@ -826,8 +826,10 @@ class DbRestoreScriptTests(unittest.TestCase):
                               stderr=subprocess.DEVNULL, start_new_session=True) as proc:
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
-                if os.path.exists(self.calls) and "exec -i" in open(self.calls, encoding="utf-8").read():
-                    break
+                if os.path.exists(self.calls):
+                    with open(self.calls, encoding="utf-8") as handle:
+                        if "exec -i" in handle.read():
+                            break
                 time.sleep(0.1)
             os.killpg(proc.pid, signal.SIGTERM)
             proc.wait(timeout=30)
@@ -1332,7 +1334,9 @@ class SiteMakefileTests(unittest.TestCase):
                          "AUTONOMICS_PROD_TLS_NAMESPACE=tls-source-test\nAUTONOMICS_PROD_TLS_SECRET=cert-test\n")
 
     def _make(self, *targets):
-        return subprocess.run(["make", "-n", *targets], cwd=self.tmp.name, capture_output=True, text=True, check=False)
+        env = {key: value for key, value in os.environ.items() if key not in ("MAKELEVEL", "MAKEFLAGS")}
+        return subprocess.run(["make", "--no-print-directory", "-n", *targets], cwd=self.tmp.name, env=env,
+                              capture_output=True, text=True, check=False)
 
     def test_makefile_includes_the_local_file_after_the_site_file(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
