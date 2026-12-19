@@ -8333,7 +8333,7 @@ tasks:
     unchanged'
   tier: T2
   kind: feature
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'The owner, 2026-12-18: "Support offline. Since it is local server, and I check it in the morning when at home,
     can you ensure safari (iPhone''s browser) works fine while offline. Can we make it work without connection? And when
@@ -8364,6 +8364,10 @@ tasks:
   startedAt: 2026-12-18T23:24-08:00
   brief: docs/features/briefs/M4.74.md
   rejections: {tests: 2}
+  doneAt: 2026-12-19T00:03-08:00
+  report: docs/features/reports/M4.74.md
+  commits: [aca76192, 8a7f2af8, 5fa4fe16, f7f6b975, a8c7cc53, 44130a4b, 50599a11, f80eb25c, fd94497a, 4b8c6ddb, 69be93d1]
+  falsifierGoSha: 69be93d1
 - id: M6.118
   milestone: M6
   title: 'Load focus bars use the card''s full width: label (and value) on their own line, the track spanning the card
