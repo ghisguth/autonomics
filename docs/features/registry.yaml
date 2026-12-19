@@ -8527,7 +8527,7 @@ tasks:
     page do); the Wellness load balance block is capped in width, not page-wide'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshots (Dashboard card, Garmin Connect card, Wellness/Load balance).
     [item 1] dashboard/snapshot.ts:110-130 loadBarScale gives each bar its own scale (1.15 x max(value, targetMax)), so
@@ -8541,3 +8541,5 @@ tasks:
     report. [2026-12-19 note] joined B015 on the user''s word: I''d rather not close batch before fixing load balance'
   fixes: M6.118
   batch: B015
+  startedAt: 2026-12-19T14:17-08:00
+  brief: docs/features/briefs/M6.119.md
