@@ -8471,7 +8471,7 @@ tasks:
     while the phone itself is offline, no duplicate precache entries'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-19 from M4.74''s report (''Found, not fixed''; the owner''s rule: a defect in a finished task
     is fixed in the open batch). (1) On a cold start away from home with a persisted status, OfflineWarmup calls prefetchDefaults
@@ -8485,6 +8485,10 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T10:37-08:00
   brief: docs/features/briefs/M4.75.md
+  doneAt: 2026-12-19T10:47-08:00
+  report: docs/features/reports/M4.75.md
+  commits: [7dfb8e10, 913ca44a, b564c5e7]
+  falsifierGoSha: b564c5e7
 - id: M5.40
   milestone: M5
   title: 'CI green on GitHub: make''s directory messages in the site Makefile tests, gitleaks findings on M5.38''s own
