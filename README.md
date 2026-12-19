@@ -75,6 +75,21 @@ The screenshots show the author's own data.
   scheduled syncs stop when the sign-in expires, until you log in again.
 - Garmin's terms of use may restrict automated access. Use it with your own account and at your own risk.
 
+## Use on iPhone
+Autonomics works away from the home network on iPhone Safari (including on cellular when the home server cannot be
+reached): a service worker caches the app shell and IndexedDB caches the latest fetched data.
+
+1. While connected to your home network, open `https://<host>/autonomics/` in Safari.
+2. Tap **Share → Add to Home Screen** and open Autonomics from the Home Screen icon. Home-screen web apps keep their
+   own persistent storage; regular Safari tabs may clear site data after 7 days without a visit.
+3. Wait a few seconds after the dashboard loads so each page's default 90-day range is cached in the background.
+4. To check offline mode: switch to cellular (Wi-Fi off) or Airplane Mode and open Autonomics from the Home Screen.
+   The cached pages load with an **Offline · data from …** banner and server actions (Sync now, Garmin login,
+   uploads, exports, settings saves, workout-type overrides, day tags, and reprocess) disabled with
+   **"needs the home network"**.
+5. Back on the home network, the app automatically re-checks reachability (when opened, focused, or at most once per
+   minute while visible), hides the banner, and refreshes your data.
+
 ## Quick start
 You need Docker with Compose v2 and `make`.
 
