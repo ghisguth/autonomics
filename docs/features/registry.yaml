@@ -8576,7 +8576,7 @@ tasks:
     side by side from lg, stacked below; no caption floating beside the bars'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshot of Wellness/Load balance after M6.119. src/Autonomics/ClientApp/src/wellness/WellnessView.tsx:303-307
     puts the caption (loadFocusCaption) and LoadFocusBars in one flex-wrap items-center row; since M6.118 stacked the
@@ -8592,3 +8592,5 @@ tasks:
     user''s word: this looks like crap too. why label is vcenter aligned??? Can you make this page look good????'
   fixes: M6.119
   batch: B015
+  startedAt: 2026-12-19T14:38-08:00
+  brief: docs/features/briefs/M6.121.md
