@@ -113,12 +113,18 @@ async function fetchGet(url: string, callerSignal?: AbortSignal): Promise<Respon
 
 	const controller = new AbortController();
 	let timedOut = false;
-	const onCallerAbort = () => controller.abort(callerSignal?.reason);
-	callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
-
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let onCallerAbort = () => {};
+
 	const timeoutError = new DOMException("The operation timed out.", "TimeoutError");
-	const timeoutPromise = new Promise<never>((_, reject) => {
+	const cancelPromise = new Promise<never>((_, reject) => {
+		onCallerAbort = () => {
+			clearTimeout(timer);
+			const reason: unknown = callerSignal?.reason ?? new DOMException("The operation was aborted.", "AbortError");
+			controller.abort(reason);
+			reject(reason instanceof Error ? reason : new DOMException("The operation was aborted.", "AbortError"));
+		};
+		callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
 		timer = setTimeout(() => {
 			timedOut = true;
 			controller.abort(timeoutError);
@@ -128,9 +134,9 @@ async function fetchGet(url: string, callerSignal?: AbortSignal): Promise<Respon
 
 	try {
 		const fetchPromise = fetch(url, { signal: controller.signal });
-		// Prevent unhandled rejection if the timeout wins the race and fetch rejects later.
+		// Prevent unhandled rejection if the timeout or caller abort wins the race and fetch rejects later.
 		fetchPromise.catch(() => {});
-		const response = await Promise.race([fetchPromise, timeoutPromise]);
+		const response = await Promise.race([fetchPromise, cancelPromise]);
 		if (response.ok) {
 			reportServerReachable();
 		}

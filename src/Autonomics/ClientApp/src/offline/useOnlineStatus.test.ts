@@ -73,6 +73,24 @@ describe("useOnlineStatus (server reachability)", () => {
 		expect(onlineManager.isOnline()).toBe(false);
 	});
 
+	it("does not mark the server offline when a caller aborts a hung GET before the 5 s timeout", async () => {
+		vi.useFakeTimers();
+		const { result } = renderHook(() => useOnlineStatus());
+		vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+		const caller = new AbortController();
+
+		const pending = fetchStatus(caller.signal);
+		const rejection = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+		caller.abort();
+		await rejection;
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(API_GET_TIMEOUT_MS + 1000);
+		});
+
+		expect(result.current).toBe(true);
+		expect(onlineManager.isOnline()).toBe(true);
+	});
+
 	it("re-checks on visibilitychange when visible and skips re-checks while hidden", async () => {
 		const { result } = renderHook(() => useOnlineStatus());
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Network down"));
