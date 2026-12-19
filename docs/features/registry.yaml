@@ -8527,7 +8527,7 @@ tasks:
     page do); the Wellness load balance block is capped in width, not page-wide'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshots (Dashboard card, Garmin Connect card, Wellness/Load balance).
     [item 1] dashboard/snapshot.ts:110-130 loadBarScale gives each bar its own scale (1.15 x max(value, targetMax)), so
@@ -8544,6 +8544,10 @@ tasks:
   startedAt: 2026-12-19T14:17-08:00
   brief: docs/features/briefs/M6.119.md
   rejections: {tests: 1}
+  doneAt: 2026-12-19T14:32-08:00
+  report: docs/features/reports/M6.119.md
+  commits: [430dbec2, e8634517, 29ba6efc]
+  falsifierGoSha: 29ba6efc
 - id: M6.120
   milestone: M6
   title: 'Header: the range controls sit on the tabs row, right-aligned, whenever the tabs and the controls fit; they
