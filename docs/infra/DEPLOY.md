@@ -154,5 +154,5 @@ The status response names the commit the image was built from (`deploy.sh` passe
 curl -sk https://localhost/autonomics/api/status | jq -r .commit
 git rev-parse HEAD
 ```
-`version` is then `1.0.0+<sha>`; Settings, System status shows the first 12 characters. A build without a
+`version` is then `0.1.0+<sha>`; Settings, System status shows the first 12 characters. A build without a
 revision reports `"commit": null`.
