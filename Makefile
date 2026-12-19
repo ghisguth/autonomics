@@ -51,7 +51,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: compose-up compose-down compose-seed compose-proof compose-backup compose-restore
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
 .PHONY: api-token-secret-update-prod garmin-secret-upload garmin-secret-upload-prod garmin-secret-update
-.PHONY: garmin-secret-update-prod garmin-probe garmin-backfill
+.PHONY: garmin-secret-update-prod garmin-probe garmin-backfill public-export-plan public-export
 
 help: ## Show this help
 	@awk '\
@@ -495,3 +495,12 @@ else \
 	echo "✅ garmin-identity written on $(1)."; \
 fi
 endef
+
+##@ 🌐 Public export (docs/infra/PUBLIC-EXPORT.md; never runs git filter-repo in this checkout)
+public-export-plan: ## Show the export's drop paths, stripped blobs, rule count, dropped-only commits and images to review
+	@$(PYTHON) tools/public_export.py plan
+
+public-export: ## Clone main into TO, rewrite history with git-filter-repo, remove origin and verify blob by blob against HEAD
+##  TO=<empty or new directory outside this checkout>
+	$(if $(TO),,$(error TO=<dir> is required))
+	@$(PYTHON) tools/public_export.py export --to '$(TO)'
