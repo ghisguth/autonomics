@@ -1,0 +1,10 @@
+ id | trigger  |  status   | auth_status |     started_pt      | window_from | window_to  | daily_upserts | req |                error                 
+----+----------+-----------+-------------+---------------------+-------------+------------+---------------+-----+--------------------------------------
+ 30 | schedule | succeeded | Connected   | 2026-12-11 12:00:00 | 2026-12-10  | 2026-12-11 |            38 | 46  | 
+ 31 | schedule | failed    | Connected   | 2026-12-11 15:00:01 | 2026-12-10  | 2026-12-11 |            14 | 20  | Blocked at stats_and_body 2026-12-11
+ 32 | manual   | skipped   |             | 2026-12-11 15:22:10 |             |            |             0 |     | CoolingDown
+ 33 | schedule | succeeded | Connected   | 2026-12-11 17:00:01 | 2026-12-10  | 2026-12-11 |            38 | 46  | 
+ 34 | schedule | succeeded | Connected   | 2026-12-11 19:00:00 | 2026-12-10  | 2026-12-11 |            38 | 46  | 
+ 35 | schedule | succeeded | Connected   | 2026-12-11 21:00:00 | 2026-12-10  | 2026-12-11 |            38 | 46  | 
+(6 rows)
+

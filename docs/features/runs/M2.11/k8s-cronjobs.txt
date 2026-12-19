@@ -1,0 +1,11 @@
+NAME                                SCHEDULE                      TIMEZONE              SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/garmin-sync-day       0 9,12,15,17,19,21,23 * * *   America/Los_Angeles   False     0        102s            10d
+cronjob.batch/garmin-sync-morning   30 5,6,7 * * *                America/Los_Angeles   False     0        91m             10d
+
+NAME                                     STATUS     COMPLETIONS   DURATION   AGE
+job.batch/garmin-sync-day-29960940       Complete   1/1           3s         12h
+job.batch/garmin-sync-day-29961060       Complete   1/1           3s         10h
+job.batch/garmin-sync-day-29961660       Complete   1/1           3s         102s
+job.batch/garmin-sync-morning-29961450   Complete   1/1           3s         3h31m
+job.batch/garmin-sync-morning-29961510   Complete   1/1           3s         151m
+job.batch/garmin-sync-morning-29961570   Complete   1/1           3s         91m

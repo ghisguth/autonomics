@@ -1,0 +1,7 @@
+timestamp_utc: 2026-12-19T17:05:40Z
+api_status: {"application":"Autonomics","version":"0.1.0+8b039ec6155876733f7e4ffc84ee8a253843287e","commit":"8b039ec6155876733f7e4ffc84ee8a253843287e","environment":"Production","serverTimeUtc":"2026-12-19T17:05:40.9348941+00:00","database":"reachable","blobDatabase":"reachable","timeZone":"America/Los_Angeles","today":"2026-12-19","nextScheduledSyncAt":"2026-12-19T20:00:00+00:00"}
+garmin_auth_status: {"status":"connected","updatedAt":"2026-12-19T16:54:56.002889+00:00","lastError":null}
+daily_wellness|3469|1bc244325e71da7b80570dd83aea5836|2
+body_measurements|759|a9a11b110ce2cb4ef54b487e411b1db7|1
+activities|1510|6cdb191700912a026e4fa3ca346d0d9a|1
+strength_sets|1275|57fd905f87ecd634034ae7b03ed5336f|1

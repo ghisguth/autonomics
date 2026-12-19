@@ -1,0 +1,7 @@
+ id  | trigger  | status  | auth_status | counts | req 
+-----+----------+---------+-------------+--------+-----
+ 113 | schedule | skipped | Expired     | {}     | 
+ 114 | schedule | skipped | Expired     | {}     | 
+ 115 | schedule | skipped | Expired     | {}     | 
+(3 rows)
+
