@@ -8391,8 +8391,8 @@ tasks:
   falsifierGoSha: b3477e07
 - id: M5.38
   milestone: M5
-  title: 'CI: manual runs (workflow_dispatch), the visual tests (make visual) and a gitleaks scan with the seven known
-    false positives in .gitleaksignore'
+  title: 'CI: fix the .NET SDK install (dotnet-version 11.0.x; the bad ''global-file'' input), manual runs (workflow_dispatch),
+    the visual tests (make visual) and a gitleaks scan with the seven known false positives allowed'
   tier: T1
   kind: infra
   status: ready
@@ -8417,7 +8417,9 @@ tasks:
     11.0.0 + latestMinor accepts); do not change global.json. Also check setup-node and setup-python inputs against their
     actions'' docs. The run after the fix must get past make bootstrap, make build, make test (Testcontainers on the runner''s
     Docker), make test-py and make test-client; report each step''s result from the private repo''s Actions run (the owner
-    pushes a fresh export there).'
+    pushes a fresh export there). [2026-12-18 retitle] was ''CI: manual runs (workflow_dispatch), the visual tests (make
+    visual) and a gitleaks scan with the seven known false positives in .gitleaksignore'': First GitHub Actions run failed
+    installing SDK 11.0.0 (2026-12-18)'
   batch: B015
 - id: M5.39
   milestone: M5
