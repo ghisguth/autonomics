@@ -8598,9 +8598,8 @@ tasks:
   rejections: {tests: 1}
 - id: M6.122
   milestone: M6
-  title: 'Layout restore: header in two rows (range controls on the tabs row), Dashboard snapshot back to a 2-column grid
-    of four tiles (steps inside Last 7 days), compact one-line Load focus rows, Wellness Load focus card; replaces M6.120
-    and M6.121'
+  title: 'Layout restore: Dashboard snapshot back to a 2-column grid of four tiles (steps inside Last 7 days), compact
+    one-line Load focus rows on Dashboard and Wellness, sparklines and tiles that fill; builds on M6.120 and M6.121'
   tier: T2
   kind: fix
   status: ready
@@ -8610,6 +8609,10 @@ tasks:
     and a spanning fifth tile), 593476d (M6.118 stacked Load focus rows), 430dbec (M6.119 sm:max-w-sm cap), 52de968 (M6.89
     range controls always on their own row). Brief: docs/features/briefs/M6.122.md (architect). M6.120 and M6.121 are
     cancelled into this row. [2026-12-19 note] joined B015 on the user''s word: How the fuck did it happen. We have beautiful
-    page. And now it is bad. file one (one fucken task!) task to fix all issues like this'
+    page. And now it is bad. file one (one fucken task!) task to fix all issues like this [2026-12-19 retitle] was ''Layout
+    restore: header in two rows (range controls on the tabs row), Dashboard snapshot back to a 2-column grid of four tiles
+    (steps inside Last 7 days), compact one-line Load focus rows, Wellness Load focus card; replaces M6.120 and M6.121'':
+    M6.120 and M6.121 are READY-TO-LAND with baselines that fix the header and the Wellness card; land them, this row
+    covers the rest'
   fixes: M6.118
   batch: B015
