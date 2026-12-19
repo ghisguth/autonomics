@@ -8469,7 +8469,7 @@ tasks:
   milestone: M4
   title: 'Offline: no warm-cache prefetch before reachability is known on a cold start away from home, no 60 s re-check
     while the phone itself is offline, no duplicate precache entries'
-  tier: T1
+  tier: T2
   kind: fix
   status: ready
   depends_on: []
