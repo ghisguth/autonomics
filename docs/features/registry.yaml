@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8388,3 +8388,25 @@ tasks:
   report: docs/features/reports/M6.118.md
   commits: [593476d2, b3477e07]
   falsifierGoSha: b3477e07
+- id: M5.38
+  milestone: M5
+  title: 'CI: manual runs (workflow_dispatch), the visual tests (make visual) and a gitleaks scan with the seven known
+    false positives in .gitleaksignore'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-18. The owner pushed the rehearsal export to the private GitHub repository; Actions was disabled
+    at push time and ci.yml has only push and pull_request triggers, so a run cannot be started by hand. (1) Add workflow_dispatch
+    to .github/workflows/ci.yml. (2) Add a job (or steps) running make visual on ubuntu-latest: the baselines come from
+    the pinned Playwright container (src/Autonomics/ClientApp/visual/run.sh), which needs Docker (preinstalled on the
+    runner); on failure upload nothing (the workflow publishes nothing), print the diff summary. (3) Add a gitleaks scan
+    of the full history (gitleaks/gitleaks-action or the pinned binary, read-only, no token needed beyond GITHUB_TOKEN
+    for a public repo) with .gitleaksignore listing the fingerprints of the 7 known false positives found 2026-12-18 on
+    the export: settings/fields.ts z2MaxAvgHrBpm key, wellnessFamilies.ts spo2AvgPercent/spo2SleepAvgPercent keys (two
+    commits, four lines), ProblemDetailsComponentTests.cs fake Secret constant, resources/samples/garmin/metrics/devices.json
+    applicationKey (a Garmin product id). Fingerprints are commit:path:rule:line from the private repo history; the export
+    rewrites commit ids, so record them for the EXPORTED history (run gitleaks on the rehearsal export to get them) or
+    use path+rule allowlist entries in .gitleaks.toml instead; decide and prove a clean scan on a fresh export. No secrets,
+    no publish, no artifact upload.'
+  batch: B015
