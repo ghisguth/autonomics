@@ -60,10 +60,12 @@ describe("AppShell", () => {
 	it("shows the range button on the dashboard and not on Settings", () => {
 		const view = renderWithProviders(<AppShell />, "/");
 		expect(screen.getByRole("button", { name: /^Change date range/ })).toBeInTheDocument();
+		expect(screen.getByRole("group", { name: "Range" })).toBeInTheDocument();
 
 		view.unmount();
 		renderWithProviders(<AppShell />, "/settings");
 		expect(screen.queryByRole("button", { name: /^Change date range/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Range" })).not.toBeInTheDocument();
 	});
 
 	// Class only, like the test above: the row structure is the proof, no font metrics or layout measurement.
