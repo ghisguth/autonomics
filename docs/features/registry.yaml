@@ -8366,7 +8366,7 @@ tasks:
     below, as in Garmin Connect; no crippled tracks in narrow cards'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-18 from the owner''s screenshots (Dashboard ''Load focus'' card and Garmin Connect''s Load
     Focus card). src/Autonomics/ClientApp/src/wellness/LoadFocusBars.tsx:38-49 lays each row out as label (w-20) + track
@@ -8380,3 +8380,5 @@ tasks:
     in the report; LoadFocusBars tests keep their assertions on fill and target widths.'
   fixes: M6.33
   batch: B015
+  startedAt: 2026-12-18T23:14-08:00
+  brief: docs/features/briefs/M6.118.md
