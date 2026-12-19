@@ -161,10 +161,10 @@ describe("load bars", () => {
 			}),
 		]);
 
-		expect(focus?.bars.map((bar) => [bar.label, bar.fill])).toEqual([
-			["Anaerobic", "bg-chart-4"],
-			["High aerobic", "bg-chart-3"],
-			["Low aerobic", "bg-chart-2"],
+		expect(focus?.bars.map((bar) => [bar.label, bar.target, bar.fill])).toEqual([
+			["Anaerobic", { min: 20, max: 25 }, "bg-chart-4"],
+			["High aerobic", null, "bg-chart-3"],
+			["Low aerobic", { min: 140, max: 280 }, "bg-chart-2"],
 		]);
 		for (const bar of focus!.bars) {
 			expect(bar.scale).toBeCloseTo(1.1 * 280);
@@ -186,6 +186,15 @@ describe("load bars", () => {
 
 		expect(focus?.bars).toHaveLength(1);
 		expect(focus?.bars[0].scale).toBe(1);
+	});
+
+	// passes-at-base: guards feedback-only days producing no bars and a null date
+	it("returns feedback with empty bars and null date when no day has load values", () => {
+		expect(loadFocus([day("2026-11-14", { loadBalanceFeedback: "BALANCED" })])).toEqual({
+			feedback: "BALANCED",
+			date: null,
+			bars: [],
+		});
 	});
 
 	it("is nothing without a feedback and without a load", () => {
