@@ -7205,6 +7205,7 @@ tasks:
   batch: B015
   startedAt: 2026-12-18T21:00-08:00
   brief: docs/features/briefs/M5.35.md
+  rejections: {tests: 1}
 - id: M6.91
   milestone: M6
   title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
