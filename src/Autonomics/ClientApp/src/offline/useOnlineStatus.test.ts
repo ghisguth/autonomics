@@ -86,6 +86,8 @@ describe("useOnlineStatus (server reachability)", () => {
 		fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
 		await act(async () => {
 			document.dispatchEvent(new Event("visibilitychange"));
+			window.dispatchEvent(new Event("focus"));
+			window.dispatchEvent(new Event("online"));
 			await Promise.resolve();
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
