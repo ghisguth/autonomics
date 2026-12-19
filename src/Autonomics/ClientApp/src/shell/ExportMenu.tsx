@@ -3,6 +3,7 @@ import { Copy, Download, FileDown } from "lucide-react";
 import { useState } from "react";
 import { describeError, exportFileName, fetchMarkdownExport } from "../api/client";
 import { useDateRange } from "../dateRange/useDateRange";
+import { OFFLINE_TITLE, useOnlineStatus } from "../offline/useOnlineStatus";
 
 interface Outcome {
 	readonly text: string;
@@ -81,6 +82,7 @@ const itemClass = "text-primary data-[highlighted]:bg-surface-muted data-[disabl
 
 /** "Export as Markdown": the current range as a Markdown report for an agent chat, downloaded or copied. */
 export function ExportMenu() {
+	const online = useOnlineStatus();
 	const { from, to } = useDateRange();
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [pending, setPending] = useState(false);
@@ -122,8 +124,8 @@ export function ExportMenu() {
 					<button
 						type="button"
 						aria-label="Export as Markdown"
-						disabled={pending}
-						title="Export as Markdown"
+						disabled={!online || pending}
+						title={online ? "Export as Markdown" : OFFLINE_TITLE}
 						className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:opacity-50 sm:h-9 sm:w-9"
 					>
 						<Download className="h-4 w-4" aria-hidden />

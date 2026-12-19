@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
 import type { FitIndexUploadResponse } from "../api/types";
+import { OFFLINE_TITLE, reportServerReachable, reportServerUnreachable } from "../offline/useOnlineStatus";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { FitIndexUpload } from "./FitIndexUpload";
 
@@ -13,7 +14,10 @@ function csv() {
 }
 
 describe("FitIndexUpload", () => {
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		reportServerReachable();
+		vi.restoreAllMocks();
+	});
 
 	it("offers a hidden CSV input behind the upload button", () => {
 		renderWithProviders(<FitIndexUpload />);
@@ -91,5 +95,14 @@ describe("FitIndexUpload", () => {
 
 		await userEvent.upload(input, csv());
 		expect(await screen.findByText("Upload failed: HTTP 502")).toBeInTheDocument();
+	});
+
+	it("is disabled with the offline title when the server cannot be reached", () => {
+		reportServerUnreachable();
+		renderWithProviders(<FitIndexUpload />);
+
+		const button = screen.getByRole("button", { name: "Upload FitIndex CSV" });
+		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 });

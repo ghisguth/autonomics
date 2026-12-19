@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ApiError, appendHrZoneProfile, deleteHrZoneProfile, describeError, REPROCESS_INTEGRITY_PROBLEM, replaceHrZoneProfile } from "../api/client";
 import type { HrZoneProfileDto, NewHrZoneProfile } from "../api/types";
 import { hrZonesQuery, invalidateActivityQueries, queryKeys } from "../api/queries";
+import { useOnlineStatus } from "../offline/useOnlineStatus";
 import type { FieldErrors } from "./form";
 import { emptyHrZoneValues, splitHrZoneProblem, toNewProfile, toValues, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
 import { HrZonesSectionView, type DeleteNotice } from "./HrZonesSectionView";
@@ -16,6 +17,7 @@ interface Save {
 
 /** Loads the zone profile history, adds a profile at any free date, replaces one or deletes one after an inline confirm; the server reprocesses the activities the written or deleted profile covers. */
 export function HrZonesSection() {
+	const online = useOnlineStatus();
 	const queryClient = useQueryClient();
 	const profiles = useQuery(hrZonesQuery());
 	const [values, setValues] = useState<HrZoneValues>(emptyHrZoneValues);
@@ -131,6 +133,7 @@ export function HrZonesSection() {
 			errors={errors}
 			formError={formError}
 			saving={save.isPending}
+			offline={!online}
 			editing={editing}
 			saved={saved}
 			confirmingDelete={confirmingDelete}

@@ -3,6 +3,7 @@ import { CircleX, Info, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { garminAuthQuery } from "../api/queries";
 import type { GarminAuthStatusResponse } from "../api/types";
+import { OFFLINE_TITLE, useOnlineStatus } from "../offline/useOnlineStatus";
 import { GarminLoginOverlay } from "./GarminLoginOverlay";
 
 /** Why a login failed, by the failure name the API stores; an unknown name is shown as is. */
@@ -49,11 +50,13 @@ function lookOf(auth: GarminAuthStatusResponse): Look | null {
 interface ReauthBannerViewProps {
 	/** The connection state, or `undefined` while it is loading or could not be read. */
 	auth: GarminAuthStatusResponse | undefined;
+	/** Disables the login button while the server cannot be reached. */
+	offline?: boolean;
 	onLogin: () => void;
 }
 
 /** A full-width row that says the Garmin session needs the user, with a Log in button where logging in can help. Nothing while connected. */
-export function ReauthBannerView({ auth, onLogin }: ReauthBannerViewProps) {
+export function ReauthBannerView({ auth, offline = false, onLogin }: ReauthBannerViewProps) {
 	const look = auth ? lookOf(auth) : null;
 	if (!look) {
 		return null;
@@ -66,7 +69,13 @@ export function ReauthBannerView({ auth, onLogin }: ReauthBannerViewProps) {
 				<Icon className={`h-4 w-4 shrink-0 ${look.tone}`} aria-hidden />
 				<span className="text-secondary mr-auto">{look.text}</span>
 				{look.login && (
-					<button type="button" className="bg-brand text-background focus-visible:outline-brand inline-flex h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:outline-2 sm:h-9" onClick={onLogin}>
+					<button
+						type="button"
+						disabled={offline}
+						title={offline ? OFFLINE_TITLE : undefined}
+						className="bg-brand text-background focus-visible:outline-brand inline-flex h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9"
+						onClick={onLogin}
+					>
 						{look.action ?? "Log in"}
 					</button>
 				)}
@@ -77,11 +86,12 @@ export function ReauthBannerView({ auth, onLogin }: ReauthBannerViewProps) {
 
 /** Reads the Garmin connection state (re-read every minute) and opens the login dialog; the dialog outlives the banner, so it can show "connected". */
 export function ReauthBanner() {
+	const online = useOnlineStatus();
 	const { data } = useQuery(garminAuthQuery());
 	const [open, setOpen] = useState(false);
 	return (
 		<>
-			<ReauthBannerView auth={data} onLogin={() => setOpen(true)} />
+			<ReauthBannerView auth={data} offline={!online} onLogin={() => setOpen(true)} />
 			<GarminLoginOverlay open={open} onOpenChange={setOpen} />
 		</>
 	);

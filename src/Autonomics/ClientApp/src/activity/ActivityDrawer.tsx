@@ -6,6 +6,7 @@ import { activityDetailQuery, invalidateActivityQueries, queryKeys } from "../ap
 import type { ActivityKind, WorkoutType } from "../api/types";
 import { Sheet, SheetTitle } from "../components/Sheet";
 import { formatLocalDay } from "../format/time";
+import { useOnlineStatus } from "../offline/useOnlineStatus";
 import { ActivityDrawerView } from "./ActivityDrawerView";
 
 /** The URL parameter that opens the drawer; only a run of digits is an id. */
@@ -31,6 +32,7 @@ export function withoutActivity(params: URLSearchParams): URLSearchParams {
 
 /** The activity detail drawer: a bottom sheet below `sm`, a right panel from `sm`, open by `activity=<id>`; closing pops the history entry when the drawer was opened in the app (the pages set `location.state` `{ activityOpened: true }`), so Back lands on the entry before the open, and replaces otherwise, so a deep link does not strand Back. */
 export function ActivityDrawer() {
+	const online = useOnlineStatus();
 	const [params, setParams] = useSearchParams();
 	const location = useLocation();
 	const navigate = useNavigate();
@@ -76,7 +78,7 @@ export function ActivityDrawer() {
 								{describeError(saveOverride.error)}
 							</p>
 						)}
-						<ActivityDrawerView detail={detail.data} onWorkoutTypeChange={(workoutType) => saveOverride.mutate(workoutType)} saving={saveOverride.isPending} />
+						<ActivityDrawerView detail={detail.data} onWorkoutTypeChange={(workoutType) => saveOverride.mutate(workoutType)} saving={saveOverride.isPending} offline={!online} />
 					</>
 				)}
 			</Sheet>

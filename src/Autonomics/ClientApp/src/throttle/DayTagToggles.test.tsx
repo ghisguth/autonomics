@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import { DayTagToggles } from "./DayTagToggles";
 import { toggleTag } from "./dayTags";
 
@@ -64,5 +65,17 @@ describe("DayTagToggles", () => {
 		expect(toggleTag(["travel"], "illness")).toEqual(["illness", "travel"]);
 		expect(toggleTag(["illness", "travel"], "travel")).toEqual(["illness"]);
 		expect(toggleTag(["fast"], "fast")).toEqual([]);
+	});
+
+	it("marks chips aria-disabled with the offline title when offline", async () => {
+		const onToggle = vi.fn();
+		render(<DayTagToggles date="2026-10-15" tags={[]} disabled={false} offline error={null} onToggle={onToggle} />);
+
+		for (const button of chips(screen.getByRole("group", { name: "Tags for Thu, Oct 15" }))) {
+			expect(button).toHaveAttribute("aria-disabled", "true");
+			expect(button).toHaveAttribute("title", OFFLINE_TITLE);
+		}
+		await userEvent.click(screen.getByRole("button", { name: "Travel" }));
+		expect(onToggle).not.toHaveBeenCalled();
 	});
 });

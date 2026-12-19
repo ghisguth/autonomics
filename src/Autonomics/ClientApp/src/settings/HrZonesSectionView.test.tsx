@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import type { HrZoneProfileDto } from "../api/types";
 import { emptyHrZoneValues } from "./hrZones";
 import { HrZonesSectionView, type HrZonesSectionViewProps } from "./HrZonesSectionView";
@@ -172,5 +173,21 @@ describe("HrZonesSectionView", () => {
 		expect(alert).toHaveTextContent("Delete failed: No profile has validFrom 2026-06-01.");
 		expect(alert).toHaveFocus();
 		expect(screen.getByText(/activities have no HR zones until a profile is added and activities are reprocessed/)).toBeInTheDocument();
+	});
+
+	it("disables Add, Save, Delete, and Confirm delete buttons with the offline title when offline", () => {
+		const { rerender } = render(<HrZonesSectionView {...props({ profiles: [profile], offline: true })} />);
+
+		expect(screen.getByRole("button", { name: "Add profile" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Add profile" })).toHaveAttribute("title", OFFLINE_TITLE);
+		expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Delete 2026-06-01" })).toHaveAttribute("title", OFFLINE_TITLE);
+
+		rerender(<HrZonesSectionView {...props({ profiles: [profile], offline: true, editing: "2026-06-01", confirmingDelete: "2026-06-01" })} />);
+
+		expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Save changes" })).toHaveAttribute("title", OFFLINE_TITLE);
+		expect(screen.getByRole("button", { name: "Confirm delete 2026-06-01" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Confirm delete 2026-06-01" })).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 });

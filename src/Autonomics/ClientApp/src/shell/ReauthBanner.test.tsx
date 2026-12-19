@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GarminAuthStatusResponse } from "../api/types";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ReauthBanner, ReauthBannerView } from "./ReauthBanner";
 import { answerByPath, authStatus, json } from "./testFixtures";
@@ -78,6 +79,14 @@ describe("ReauthBannerView", () => {
 		expect(within(region).getByText(text)).toBeInTheDocument();
 		expect(within(region).getByRole("button", { name: "Log in" })).toBeInTheDocument();
 		expect(region.querySelector("svg")).toHaveClass("text-bad");
+	});
+
+	it("disables the login button with the offline title when offline", () => {
+		renderWithProviders(<ReauthBannerView auth={authStatus({ status: "expired" })} offline onLogin={vi.fn()} />);
+
+		const button = screen.getByRole("button", { name: "Log in" });
+		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 });
 

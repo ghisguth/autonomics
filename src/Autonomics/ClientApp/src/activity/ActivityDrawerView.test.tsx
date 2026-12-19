@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import type { ActivityDetailDto } from "../api/types";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { ActivityDrawerView } from "./ActivityDrawerView";
@@ -210,6 +211,17 @@ describe("ActivityDrawerView", () => {
 		expect(screen.getByRole("combobox", { name: "Workout type" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Reset to automatic" })).toBeDisabled();
 		expect(changed).not.toHaveBeenCalled();
+	});
+
+	it("disables workout type override controls with the offline title when offline", () => {
+		renderWithProviders(<ActivityDrawerView detail={{ ...runDetail, workoutTypeOverridden: true }} onWorkoutTypeChange={vi.fn()} saving={false} offline />);
+
+		const select = screen.getByRole("combobox", { name: "Workout type" });
+		const reset = screen.getByRole("button", { name: "Reset to automatic" });
+		expect(select).toBeDisabled();
+		expect(select).toHaveAttribute("title", OFFLINE_TITLE);
+		expect(reset).toBeDisabled();
+		expect(reset).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 
 	// passes-at-base: a non-run stays read-only, whatever the detail carries.

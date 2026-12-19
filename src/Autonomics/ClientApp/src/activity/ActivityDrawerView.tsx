@@ -8,6 +8,7 @@ import { Value } from "../components/Value";
 import { formatDecimal, formatGrouped, formatKm, formatWhole } from "../format/number";
 import { hrSourceLabel } from "../format/labels";
 import { formatClock, formatPace } from "../format/time";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import { workoutLabels } from "../runs/verdicts";
 
 const notRecorded = "Not recorded";
@@ -32,16 +33,18 @@ function workoutTypeLabel(workoutType: string): string {
 }
 
 /** The workout type cell: text for every kind, and for a run with a known type the override select plus, when the stored type is a manual override, the reset button. */
-function WorkoutTypeCell({ detail, onWorkoutTypeChange, saving }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean }) {
+function WorkoutTypeCell({ detail, onWorkoutTypeChange, saving, offline = false }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean; offline?: boolean }) {
 	const workoutType = detail.activity.workoutType ?? "";
 	const known = WORKOUT_TYPES.find((candidate) => candidate === workoutType);
 	if (detail.activity.kind !== "run" || known === undefined) {
 		return <>{workoutTypeLabel(workoutType)}</>;
 	}
 
+	const disabled = saving === true || offline;
+	const offlineTitle = offline ? OFFLINE_TITLE : undefined;
 	return (
 		<span className="inline-flex items-center justify-end gap-2">
-			<select aria-label="Workout type" className={control} value={known} disabled={saving === true || onWorkoutTypeChange === undefined} onChange={(event) => onWorkoutTypeChange?.(event.target.value as WorkoutType)}>
+			<select aria-label="Workout type" className={control} value={known} disabled={disabled || onWorkoutTypeChange === undefined} title={offlineTitle} onChange={(event) => onWorkoutTypeChange?.(event.target.value as WorkoutType)}>
 				{WORKOUT_TYPES.map((type) => (
 					<option key={type} value={type}>
 						{workoutLabels[type]}
@@ -49,7 +52,7 @@ function WorkoutTypeCell({ detail, onWorkoutTypeChange, saving }: { detail: Acti
 				))}
 			</select>
 			{detail.workoutTypeOverridden && onWorkoutTypeChange !== undefined && (
-				<button type="button" className={`${actionLink} disabled:opacity-50`} disabled={saving === true} onClick={() => onWorkoutTypeChange(null)}>
+				<button type="button" className={`${actionLink} disabled:opacity-50`} disabled={disabled} title={offlineTitle} onClick={() => onWorkoutTypeChange(null)}>
 					Reset to automatic
 				</button>
 			)}
@@ -58,7 +61,7 @@ function WorkoutTypeCell({ detail, onWorkoutTypeChange, saving }: { detail: Acti
 }
 
 /** The stored stats of the activity: its kind's rows (a run reads Distance, Duration, Avg pace, Elevation and a swim its Distance), then the rows every kind shares (Duration first for the kinds without a run block), then the workout type and the rule. */
-function StatList({ detail, onWorkoutTypeChange, saving }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean }) {
+function StatList({ detail, onWorkoutTypeChange, saving, offline }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean; offline?: boolean }) {
 	const { activity } = detail;
 	const durationRow = <Row label="Duration" value={<Value value={activity.durationS} format={formatClock} missing={notRecorded} />} />;
 	return (
@@ -85,7 +88,7 @@ function StatList({ detail, onWorkoutTypeChange, saving }: { detail: ActivityDet
 			<Row label="Anaerobic TE" value={<Value value={activity.anaerobicTe} format={formatDecimal} missing={notRecorded} />} />
 			<Row label="Load" value={<Value value={activity.trainingLoad} format={formatDecimal} missing={notRecorded} />} />
 			<Row label="HR source" value={hrSourceLabel(activity.hrSource)} />
-			{activity.workoutType !== null && <Row label="Workout type" value={<WorkoutTypeCell detail={detail} onWorkoutTypeChange={onWorkoutTypeChange} saving={saving} />} />}
+			{activity.workoutType !== null && <Row label="Workout type" value={<WorkoutTypeCell detail={detail} onWorkoutTypeChange={onWorkoutTypeChange} saving={saving} offline={offline} />} />}
 			<Row label="Rule" value={detail.workoutRule ?? "No rule matched"} />
 		</dl>
 	);
@@ -194,10 +197,10 @@ function StrengthSets({ detail }: { detail: ActivityDetailDto }) {
 }
 
 /** The drawer body: the stored stats, the matched rule, the zone table against the profile in force and, for strength, the working sets. A run's workout type is editable when `onWorkoutTypeChange` is given. */
-export function ActivityDrawerView({ detail, onWorkoutTypeChange, saving }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean }) {
+export function ActivityDrawerView({ detail, onWorkoutTypeChange, saving, offline = false }: { detail: ActivityDetailDto; onWorkoutTypeChange?: (workoutType: WorkoutType | null) => void; saving?: boolean; offline?: boolean }) {
 	return (
 		<div className="flex flex-col gap-4">
-			<StatList detail={detail} onWorkoutTypeChange={onWorkoutTypeChange} saving={saving} />
+			<StatList detail={detail} onWorkoutTypeChange={onWorkoutTypeChange} saving={saving} offline={offline} />
 			<ZoneSection detail={detail} />
 			{detail.activity.kind === "strength" && <StrengthSets detail={detail} />}
 		</div>

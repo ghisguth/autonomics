@@ -7,6 +7,7 @@ import type { DayTag } from "../api/types";
 import { actionLink } from "../components/linkStyles";
 import { useDateRange } from "../dateRange/useDateRange";
 import { formatLocalDay } from "../format/time";
+import { useOnlineStatus } from "../offline/useOnlineStatus";
 import { DayTagToggles } from "./DayTagToggles";
 import { toggleTag } from "./dayTags";
 import { ThrottleCardView } from "./ThrottleCardView";
@@ -18,6 +19,7 @@ const stepButton =
 
 /** The throttle history over the date range in the URL; a tapped day previews its card above the strip. */
 export function ThrottleStrip() {
+	const online = useOnlineStatus();
 	const { from, to } = useDateRange();
 	const history = useQuery(throttleHistoryQuery(from, to));
 	const settings = useQuery(settingsQuery());
@@ -67,7 +69,8 @@ export function ThrottleStrip() {
 					<DayTagToggles
 						date={selected.date}
 						tags={tagsOf(selected.date)}
-						disabled={dayTags.isPending || dayTags.isError || save.isPending}
+						disabled={dayTags.isPending || dayTags.isError || save.isPending || !online}
+						offline={!online}
 						error={tagError}
 						onToggle={(tag) => save.mutate({ date: selected.date, tags: toggleTag(tagsOf(selected.date), tag) })}
 					/>

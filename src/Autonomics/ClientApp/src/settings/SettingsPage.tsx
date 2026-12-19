@@ -14,6 +14,7 @@ import { rulesPristine, toRuleDrafts, toRules, type RuleDraft } from "./rules";
 import { strengthPristine, toStrengthDrafts, toStrengthExercises, type StrengthDraft } from "./strength";
 import { calendarPristine, toCalendarBlocks, toCalendarDrafts, type CalendarDraft } from "./trainingCalendar";
 import { ServiceInfo } from "../shell/ServiceInfo";
+import { useOnlineStatus } from "../offline/useOnlineStatus";
 import { SaveBar } from "./SaveBar";
 import { SETTINGS_FORM_ID, SettingsFormView } from "./SettingsFormView";
 
@@ -25,6 +26,7 @@ interface SaveRequest {
 
 /** `/settings`: loads the settings, keeps the draft, and saves throttle, targets, the run rules and the long-run routes with one PUT. */
 export function SettingsPage() {
+	const online = useOnlineStatus();
 	const queryClient = useQueryClient();
 	const settings = useQuery(settingsQuery());
 	const [draft, setDraft] = useState<FormValues | null>(null);
@@ -218,7 +220,7 @@ export function SettingsPage() {
 			<HrZonesSection />
 			<ReprocessSection />
 			<ServiceInfo />
-			{(!pristine || save.isPending) && <SaveBar saving={save.isPending} error={formError} formId={SETTINGS_FORM_ID} onDiscard={discard} />}
+			{(!pristine || save.isPending) && <SaveBar saving={save.isPending} offline={!online} error={formError} formId={SETTINGS_FORM_ID} onDiscard={discard} />}
 		</section>
 	);
 }

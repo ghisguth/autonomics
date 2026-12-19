@@ -1,6 +1,7 @@
 import { Check, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { useEffect, useRef, type FormEvent } from "react";
 import { HR_ZONE_METHODS, type HrZoneMethod, type HrZoneProfileDto } from "../api/types";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import type { FieldErrors } from "./form";
 import { SettingsCard } from "./SettingsCard";
 import { floorIds, methodLabels, type HrZoneFieldId, type HrZoneValues } from "./hrZones";
@@ -11,6 +12,8 @@ export interface HrZonesSectionViewProps {
 	errors: FieldErrors;
 	formError: string | null;
 	saving: boolean;
+	/** Disables Add/Save/Delete/Confirm delete buttons while the server cannot be reached. */
+	offline?: boolean;
 	/** The `validFrom` of the profile being replaced, or null in Add mode. */
 	editing: string | null;
 	/** The last save went through and the server reprocessed the activities it covers. */
@@ -99,6 +102,7 @@ export function HrZonesSectionView({
 	errors,
 	formError,
 	saving,
+	offline = false,
 	editing,
 	saved,
 	confirmingDelete,
@@ -125,6 +129,7 @@ export function HrZonesSectionView({
 	);
 	const methodError = errors.method;
 	const busy = saving || deleting !== null;
+	const offlineTitle = offline ? OFFLINE_TITLE : undefined;
 
 	return (
 		<SettingsCard as="section" title="Heart rate zones">
@@ -173,7 +178,15 @@ export function HrZonesSectionView({
 										<td className="px-3 py-2 text-right">
 											<div className="inline-flex gap-2">
 												{confirming ? (
-													<button key="confirm" type="button" aria-label={`Confirm delete ${profile.validFrom}`} disabled={busy} onClick={() => onConfirmDelete(profile.validFrom)} className={confirmButton}>
+													<button
+														key="confirm"
+														type="button"
+														aria-label={`Confirm delete ${profile.validFrom}`}
+														disabled={busy || offline}
+														title={offlineTitle}
+														onClick={() => onConfirmDelete(profile.validFrom)}
+														className={confirmButton}
+													>
 														<Trash2 aria-hidden className="size-4" />
 														{deleting === profile.validFrom ? "Deleting…" : "Confirm delete"}
 													</button>
@@ -187,7 +200,8 @@ export function HrZonesSectionView({
 													key="toggle"
 													type="button"
 													aria-label={confirming ? `Cancel deleting ${profile.validFrom}` : `Delete ${profile.validFrom}`}
-													disabled={busy || editing === profile.validFrom}
+													disabled={confirming ? busy : busy || offline || editing === profile.validFrom}
+													title={confirming ? undefined : offlineTitle}
 													onClick={() => (confirming ? onCancelDelete() : onAskDelete(profile.validFrom))}
 													className={rowButton}
 												>
@@ -249,7 +263,12 @@ export function HrZonesSectionView({
 				<p className="text-muted text-xs">Floors are required for Garmin zones; otherwise leave all five blank to derive them, or give all five to override.</p>
 				{input("note", "Note", "text")}
 				<div className="flex flex-wrap items-center gap-4">
-					<button type="submit" disabled={saving || deleting !== null} className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">
+					<button
+						type="submit"
+						disabled={saving || deleting !== null || offline}
+						title={offlineTitle}
+						className="bg-brand text-background inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+					>
 						{editing === null ? <Plus aria-hidden className="size-4" /> : <Save aria-hidden className="size-4" />}
 						{saving ? (editing === null ? "Adding…" : "Saving…") : editing === null ? "Add profile" : "Save changes"}
 					</button>

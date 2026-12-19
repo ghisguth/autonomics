@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { uploadFitIndexCsv } from "../api/client";
 import { bodyResources } from "../api/queries";
 import type { FitIndexUploadResponse } from "../api/types";
+import { OFFLINE_TITLE, useOnlineStatus } from "../offline/useOnlineStatus";
 
 /** What the status region says about a finished upload; never the local file name. */
 function uploadSummary(response: FitIndexUploadResponse): string {
@@ -13,6 +14,7 @@ function uploadSummary(response: FitIndexUploadResponse): string {
 
 /** The "Upload FitIndex CSV" button, its hidden file input and a status region with the outcome. */
 export function FitIndexUpload() {
+	const online = useOnlineStatus();
 	const queryClient = useQueryClient();
 	const input = useRef<HTMLInputElement>(null);
 	const upload = useMutation({
@@ -26,8 +28,8 @@ export function FitIndexUpload() {
 			<button
 				type="button"
 				aria-label="Upload FitIndex CSV"
-				title="Upload FitIndex CSV"
-				disabled={upload.isPending}
+				title={online ? "Upload FitIndex CSV" : OFFLINE_TITLE}
+				disabled={!online || upload.isPending}
 				className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:opacity-50 sm:h-9 sm:w-9"
 				onClick={() => input.current?.click()}
 			>

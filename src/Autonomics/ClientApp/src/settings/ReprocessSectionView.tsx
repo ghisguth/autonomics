@@ -1,15 +1,18 @@
 import { Check, RefreshCw } from "lucide-react";
+import { OFFLINE_TITLE } from "../offline/useOnlineStatus";
 import { SettingsCard } from "./SettingsCard";
 
 export interface ReprocessSectionViewProps {
 	running: boolean;
+	/** Disables the reprocess button while the server cannot be reached. */
+	offline?: boolean;
 	activityRows: number | null;
 	error: string | null;
 	onRun: () => void;
 }
 
 /** The manual recovery action: rebuilds the activity projections from the raw payloads after a failed reprocess or a raw-data change made outside the app. */
-export function ReprocessSectionView({ running, activityRows, error, onRun }: ReprocessSectionViewProps) {
+export function ReprocessSectionView({ running, offline = false, activityRows, error, onRun }: ReprocessSectionViewProps) {
 	return (
 		<SettingsCard
 			as="section"
@@ -19,7 +22,8 @@ export function ReprocessSectionView({ running, activityRows, error, onRun }: Re
 			<div className="flex flex-wrap items-center gap-4">
 				<button
 					type="button"
-					disabled={running}
+					disabled={running || offline}
+					title={offline ? OFFLINE_TITLE : undefined}
 					onClick={onRun}
 					className="border-hairline-strong bg-surface text-primary inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
 				>

@@ -1,3 +1,4 @@
+import { API_GET_TIMEOUT_MS, reportServerReachable, reportServerUnreachable } from "../offline/useOnlineStatus";
 import type {
 	ActivityDetailDto,
 	BodyGoalDto,
@@ -101,9 +102,55 @@ async function readJson<T>(response: Response): Promise<T> {
 	return (await response.json()) as T;
 }
 
+function isNetworkError(error: unknown): boolean {
+	return error instanceof TypeError || (error instanceof Error && error.name === "TimeoutError");
+}
+
+async function fetchGet(url: string, callerSignal?: AbortSignal): Promise<Response> {
+	if (callerSignal?.aborted) {
+		throw callerSignal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+	}
+
+	const controller = new AbortController();
+	let timedOut = false;
+	const onCallerAbort = () => controller.abort(callerSignal?.reason);
+	callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeoutError = new DOMException("The operation timed out.", "TimeoutError");
+	const timeoutPromise = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			timedOut = true;
+			controller.abort(timeoutError);
+			reject(timeoutError);
+		}, API_GET_TIMEOUT_MS);
+	});
+
+	try {
+		const fetchPromise = fetch(url, { signal: controller.signal });
+		// Prevent unhandled rejection if the timeout wins the race and fetch rejects later.
+		fetchPromise.catch(() => {});
+		const response = await Promise.race([fetchPromise, timeoutPromise]);
+		if (response.ok) {
+			reportServerReachable();
+		}
+
+		return response;
+	} catch (error) {
+		if (timedOut || (!callerSignal?.aborted && isNetworkError(error))) {
+			reportServerUnreachable();
+		}
+
+		throw error;
+	} finally {
+		clearTimeout(timer);
+		callerSignal?.removeEventListener("abort", onCallerAbort);
+	}
+}
+
 /** `GET /api/<path>` with an optional query, as typed JSON. Non-2xx answers throw an {@link ApiError}. */
 export async function getJson<T>(path: string, query?: ApiQuery, signal?: AbortSignal): Promise<T> {
-	return readJson<T>(await fetch(withQuery(path, query), { signal }));
+	return readJson<T>(await fetchGet(withQuery(path, query), signal));
 }
 
 /** `PUT /api/<path>` with a JSON body, as typed JSON. Non-2xx answers throw an {@link ApiError}. */
@@ -290,7 +337,7 @@ export function exportFileName(from: string, to: string): string {
 
 /** Fetches `GET /api/export/markdown?from=&to=`: the range as one Markdown report. Non-2xx answers throw an {@link ApiError}. */
 export async function fetchMarkdownExport(from: string, to: string, signal?: AbortSignal): Promise<string> {
-	const response = await fetch(withQuery("export/markdown", { from, to }), { signal });
+	const response = await fetchGet(withQuery("export/markdown", { from, to }), signal);
 	if (!response.ok) {
 		throw await toApiError(response);
 	}

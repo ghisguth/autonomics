@@ -1,9 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
 import type { GarminAuthStatusResponse, SyncRunDto } from "../api/types";
+import { OFFLINE_TITLE, reportServerReachable, reportServerUnreachable } from "../offline/useOnlineStatus";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { SyncNowButton } from "./SyncNowButton";
 import { answerByPath, authStatus, json, problem, syncRun } from "./testFixtures";
@@ -31,7 +32,10 @@ function mount({ auth = authStatus(), runs = [syncRun()], start = () => json(syn
 const button = () => screen.getByRole("button", { name: "Sync now" });
 
 describe("SyncNowButton", () => {
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		reportServerReachable();
+		vi.restoreAllMocks();
+	});
 
 	// Class only: jsdom has no layout; the browser evidence of M1.37 is the proof.
 	it("keeps the empty status region mounted and gives a message its own line below sm", () => {
@@ -122,5 +126,17 @@ describe("SyncNowButton", () => {
 		await userEvent.setup().click(button());
 
 		expect(await screen.findByRole("status")).toHaveTextContent("Sync failed to start: No database is configured.");
+	});
+
+	it("is disabled with the offline title when the server cannot be reached", async () => {
+		mount();
+		await vi.waitFor(() => expect(button()).toBeEnabled());
+
+		act(() => {
+			reportServerUnreachable();
+		});
+
+		await vi.waitFor(() => expect(button()).toBeDisabled());
+		expect(button()).toHaveAttribute("title", OFFLINE_TITLE);
 	});
 });

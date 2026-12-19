@@ -154,7 +154,7 @@ function SyncDetails({ run, now, timeZone, nextScheduledSyncAt, skippedAttempt }
 
 /** The last sync as an icon, a token colour, its age and, in the tooltip, the exact instant (and the error of a failed run). */
 export function StatusBarView({ latestRun, error, now, timeZone, nextScheduledSyncAt, skippedAttempt = null }: StatusBarViewProps) {
-	if (error) {
+	if (error && !latestRun) {
 		return <Pill icon={CircleAlert} tone="text-caution" text="Sync status unavailable" title={error.message} />;
 	}
 

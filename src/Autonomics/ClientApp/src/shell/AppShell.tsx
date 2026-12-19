@@ -7,6 +7,7 @@ import { routes } from "./routes";
 import { ExportMenu } from "./ExportMenu";
 import { FitIndexUpload } from "./FitIndexUpload";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { OfflineBanner } from "./OfflineBanner";
 import { ReauthBanner } from "./ReauthBanner";
 import { StatusBar } from "./StatusBar";
 import { SyncNowButton } from "./SyncNowButton";
@@ -33,6 +34,7 @@ export function AppShell() {
 					<ExportMenu />
 					<ThemeToggle />
 				</div>
+				<OfflineBanner />
 				<ReauthBanner />
 				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:flex-nowrap">
 					<div className="relative w-full min-w-0 flex-none sm:flex-1">

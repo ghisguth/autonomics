@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { describeError, startSync, type StartSyncResult } from "../api/client";
 import { garminAuthQuery, syncRunsQuery } from "../api/queries";
+import { OFFLINE_TITLE, useOnlineStatus } from "../offline/useOnlineStatus";
 import { describeSyncError } from "./syncError";
 
 /** Why a run was skipped, from the error the API records on it. */
@@ -27,6 +28,7 @@ function startedMessage({ run, alreadyRunning }: StartSyncResult): string {
 
 /** The "Sync now" button and a status region with the outcome of the last click. */
 export function SyncNowButton() {
+	const online = useOnlineStatus();
 	const queryClient = useQueryClient();
 	const { data: auth } = useQuery(garminAuthQuery());
 	const { data: runs } = useQuery(syncRunsQuery(1));
@@ -36,7 +38,7 @@ export function SyncNowButton() {
 	});
 	const connected = auth?.status === "connected";
 	const running = runs?.[0]?.status === "running";
-	const title = !connected ? "Log in to Garmin to sync" : running ? "A sync is running" : "Sync now";
+	const title = !online ? OFFLINE_TITLE : !connected ? "Log in to Garmin to sync" : running ? "A sync is running" : "Sync now";
 	const message = start.isError ? `Sync failed to start: ${describeError(start.error)}` : start.isSuccess ? startedMessage(start.data) : "";
 
 	return (
@@ -45,7 +47,7 @@ export function SyncNowButton() {
 				type="button"
 				aria-label="Sync now"
 				title={title}
-				disabled={!connected || running || start.isPending}
+				disabled={!online || !connected || running || start.isPending}
 				className="text-muted hover:text-primary hover:bg-surface-muted focus-visible:outline-brand inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:opacity-50 sm:h-9 sm:w-9"
 				onClick={() => start.mutate()}
 			>

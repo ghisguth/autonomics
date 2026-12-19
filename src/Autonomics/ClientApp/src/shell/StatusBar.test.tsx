@@ -136,6 +136,13 @@ describe("StatusBarView", () => {
 		expect(screen.queryByText("No sync yet")).not.toBeInTheDocument();
 	});
 
+	it("keeps showing a cached run when a refetch fails", () => {
+		renderWithProviders(<StatusBarView latestRun={run({})} error={new Error("Failed to fetch")} now={now} timeZone={TEST_TIME_ZONE} nextScheduledSyncAt={nextScheduledSyncAt} />);
+
+		expect(screen.getByText("Synced · 2 h ago")).toBeInTheDocument();
+		expect(screen.queryByText("Sync status unavailable")).not.toBeInTheDocument();
+	});
+
 	const nextScheduledSyncAt = "2026-12-09T17:00:00Z";
 
 	function render(latestRun: SyncRunDto | null) {

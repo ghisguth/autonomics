@@ -6,6 +6,7 @@ import { loginGarmin, verifyGarminMfa } from "../api/client";
 import { queryKeys } from "../api/queries";
 import type { GarminLoginResponse } from "../api/types";
 import { overlayClass } from "../components/Sheet";
+import { useOnlineStatus } from "../offline/useOnlineStatus";
 import { GarminLoginPanel } from "./GarminLoginPanel";
 import { loginFailureMessage, MFA_EXPIRED_MESSAGE, secondsUntil, type LoginStep } from "./garminLogin";
 
@@ -21,6 +22,7 @@ const TICK_MS = 1000;
  * (never `useMutation`, whose cache keeps its variables); the challenge id lives only in this component's state.
  */
 function LoginFlow({ onClose }: { onClose: () => void }) {
+	const online = useOnlineStatus();
 	const queryClient = useQueryClient();
 	const [step, setStep] = useState<LoginStep>("password");
 	const [pending, setPending] = useState(false);
@@ -90,6 +92,7 @@ function LoginFlow({ onClose }: { onClose: () => void }) {
 		<GarminLoginPanel
 			step={step}
 			pending={pending}
+			offline={!online}
 			error={error}
 			secondsLeft={secondsLeft}
 			onSubmitPassword={(password) => void attempt(() => loginGarmin(password))}
