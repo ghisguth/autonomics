@@ -8400,7 +8400,7 @@ tasks:
     the visual tests (make visual) and a gitleaks scan with the seven known false positives allowed'
   tier: T1
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-18. The owner pushed the rehearsal export to the private GitHub repository; Actions was disabled
     at push time and ci.yml has only push and pull_request triggers, so a run cannot be started by hand. (1) Add workflow_dispatch
@@ -8429,6 +8429,10 @@ tasks:
   startedAt: 2026-12-19T07:58-08:00
   brief: docs/features/briefs/M5.38.md
   rejections: {work: 1}
+  doneAt: 2026-12-19T08:10-08:00
+  report: docs/features/reports/M5.38.md
+  commits: [1d02cdcd, d085079e]
+  falsifierGoSha: d085079e
 - id: M5.39
   milestone: M5
   title: README screenshots refreshed from the production app after B015's deploy (Load focus full width, offline banner
