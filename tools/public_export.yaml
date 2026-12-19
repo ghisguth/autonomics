@@ -1,0 +1,18 @@
+# Public export inputs (docs/infra/PUBLIC-EXPORT.md; tools/public_export.py).
+# Nothing secret or personal lives here: the real redaction patterns and site values come from the gitignored
+# resources/redact.json and deploy/site.local.env at run time.
+drop_paths:
+  - tools/poc_parity.py
+  - tools/poc_parity.yaml
+  - tools/tests/test_poc_parity.py
+  - tools/tests/fixtures/poc-report.md
+  - tools/tests/golden/poc-parity.txt
+strip_blobs:
+  - 4d5f72d5b0a82e3bf57824163350e033d979e272
+  - 5c8dc4cad59ccca4190b526352b25fada307c8be
+  - 07538088e9d426839d5bac509aa1639bf360acf6
+allowed_email_domains:
+  - postgres.autonomics
+  - host.docker.internal
+rename_words:
+  prodserver: prod-server
