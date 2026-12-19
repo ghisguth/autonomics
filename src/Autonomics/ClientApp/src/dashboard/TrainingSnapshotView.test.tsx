@@ -104,7 +104,7 @@ describe("TrainingSnapshotView", () => {
 		expect(trendLink).not.toHaveClass("text-brand");
 		expect(trendLink.querySelector("svg")).not.toBeNull();
 		expect(vo2.querySelector("svg path[data-line]")).not.toBeNull();
-		expect(vo2.querySelector("svg")).toHaveClass("h-14");
+		expect(vo2.querySelector("svg")).toHaveClass("h-16");
 	});
 
 	it("does not say as of when the latest value is on the range end", () => {
@@ -133,7 +133,7 @@ describe("TrainingSnapshotView", () => {
 		expect(within(acute).getByText("ACWR 0.89")).toBeInTheDocument();
 		expect(within(acute).getByText("Optimal").className).toContain("bg-good-subtle");
 		expect(acute.querySelector("path[data-range]")).not.toBeNull();
-		expect(acute.querySelector("svg")).toHaveClass("h-14");
+		expect(acute.querySelector("svg")).toHaveClass("h-16");
 		expect(within(acute).getByRole("link", { name: "Acute load" })).toHaveAttribute("href", "/wellness?range=30d&family=load");
 	});
 

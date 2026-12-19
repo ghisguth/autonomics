@@ -463,7 +463,7 @@ describe("WellnessView", () => {
 		expect(card.getByText("Anaerobic shortage")).toHaveClass("text-base", "font-semibold");
 		const rows = card.getAllByRole("img");
 		expect(rows).toHaveLength(3);
-		expect(rows[0].parentElement).toHaveClass("grid", "gap-4", "lg:grid-cols-3");
+		expect(rows[0].parentElement).toHaveClass("@container", "flex", "flex-col", "gap-2");
 		expect(card.getByText("Optimal range")).toBeInTheDocument();
 		expect(screen.queryByText(/^Load focus,/)).not.toBeInTheDocument();
 	});

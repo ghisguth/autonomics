@@ -68,7 +68,7 @@ describe("LoadFocusBars", () => {
 		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
 	});
 
-	it("renders a full-width card with header, formatted day, semibold feedback, 3-column grid from lg, and legend", () => {
+	it("renders a full-width card: header, day and semibold feedback on the left from md, the stacked rows and legend on the right", () => {
 		const { container } = render(<LoadFocusBars days={[day]} />);
 
 		const root = container.firstElementChild as HTMLElement;
@@ -83,7 +83,8 @@ describe("LoadFocusBars", () => {
 		const rows = screen.getAllByRole("img");
 		expect(rows).toHaveLength(3);
 		const grid = rows[0].parentElement as HTMLElement;
-		expect(grid).toHaveClass("@container", "grid", "gap-4", "lg:grid-cols-3");
+		expect(grid).toHaveClass("@container", "flex", "flex-col", "gap-2");
+		expect(root).toHaveClass("grid", "md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]");
 		for (const row of rows) {
 			expect(row.parentElement).toBe(grid);
 			expect(row).toHaveClass("flex", "items-center", "@max-[18rem]:flex-col", "@max-[18rem]:items-stretch");
@@ -99,8 +100,8 @@ describe("LoadFocusBars", () => {
 
 		const legend = screen.getByText("Optimal range");
 		expect(legend).toBeInTheDocument();
-		expect(grid).not.toContainElement(legend);
-		expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(grid).toContainElement(legend);
+		expect(rows[2].compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("renders identical fill and target percentages to the dashboard loadFocus bars for the same day", () => {

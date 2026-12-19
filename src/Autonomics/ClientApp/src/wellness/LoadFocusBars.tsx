@@ -70,20 +70,20 @@ export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 
 	const scale = loadFocusScale(focus.rows.map((row) => ({ value: row.value, targetMax: row.max })));
 	return (
-		<section aria-label="Load focus" className="border-hairline bg-surface flex w-full flex-col gap-3 rounded-lg border p-4">
+		<section aria-label="Load focus" className="border-hairline bg-surface grid w-full gap-4 rounded-lg border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-center md:gap-8">
 			<div className="flex flex-col gap-0.5">
-				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 md:flex-col md:items-start">
 					<h3 className="text-sm font-medium">Load focus</h3>
 					<p className="text-secondary text-sm tabular-nums">{formatLocalDay(focus.date)}</p>
 				</div>
-				<p className="text-base font-semibold">{loadBalanceFeedbackLabel(focus.feedback)}</p>
+				<p className="text-base font-semibold md:mt-1 md:text-lg">{loadBalanceFeedbackLabel(focus.feedback)}</p>
 			</div>
-			<div className="@container grid gap-4 lg:grid-cols-3">
+			<div className="@container flex flex-col gap-2">
 				{focus.rows.map((row) => (
 					<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
 				))}
+				<OptimalRangeLegend />
 			</div>
-			<OptimalRangeLegend />
 		</section>
 	);
 }
