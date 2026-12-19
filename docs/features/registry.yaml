@@ -211,7 +211,7 @@ batches:
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
   tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119, M6.120,
-    M6.121]
+    M6.121, M6.122]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8596,3 +8596,20 @@ tasks:
   startedAt: 2026-12-19T14:38-08:00
   brief: docs/features/briefs/M6.121.md
   rejections: {tests: 1}
+- id: M6.122
+  milestone: M6
+  title: 'Layout restore: header in two rows (range controls on the tabs row), Dashboard snapshot back to a 2-column grid
+    of four tiles (steps inside Last 7 days), compact one-line Load focus rows, Wellness Load focus card; replaces M6.120
+    and M6.121'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19 from a read-only review of production (build 8b039ec6) at 390, 768, 1024, 1280 and 1440
+    px and the owner screenshots (README dashboard-light.png of 2026-12-15 vs today). Causes: 124ef90 (steps tile, xl:grid-cols-5
+    and a spanning fifth tile), 593476d (M6.118 stacked Load focus rows), 430dbec (M6.119 sm:max-w-sm cap), 52de968 (M6.89
+    range controls always on their own row). Brief: docs/features/briefs/M6.122.md (architect). M6.120 and M6.121 are
+    cancelled into this row. [2026-12-19 note] joined B015 on the user''s word: How the fuck did it happen. We have beautiful
+    page. And now it is bad. file one (one fucken task!) task to fix all issues like this'
+  fixes: M6.118
+  batch: B015
