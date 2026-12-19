@@ -48,7 +48,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 # Npgsql probes for libgssapi_krb5 on its first connection and prints a raw "Cannot load library" line when it is
 # missing (harmless, but it reads like an error in the logs). LetUsCook's image also trusts a private root CA for
-# calls to prodserver.* services; Autonomics calls none, so that block is left out until it does.
+# calls to the production host's private services; Autonomics calls none, so that block is left out until it does.
 RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 ca-certificates && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
