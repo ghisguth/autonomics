@@ -8302,7 +8302,7 @@ tasks:
     ClientApp package.json), linked from README'
   tier: T1
   kind: docs
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-18, open-source prep: the repository has no CHANGELOG or release notes. Write CHANGELOG.md
     in Keep a Changelog form with one entry, 1.0.0 (unreleased until the public push): the features by area, from docs/ROADMAP.md
@@ -8321,6 +8321,10 @@ tasks:
   batch: B015
   startedAt: 2026-12-18T21:48-08:00
   brief: docs/features/briefs/M5.37.md
+  doneAt: 2026-12-18T21:58-08:00
+  report: docs/features/reports/M5.37.md
+  commits: [13725b8c, a96c07f8]
+  falsifierGoSha: a96c07f8
 - id: M4.74
   milestone: M4
   title: 'Offline support on iPhone Safari: the SPA and its last data load with no connection (service worker + persisted
