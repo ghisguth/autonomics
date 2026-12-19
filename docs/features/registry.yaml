@@ -8450,8 +8450,9 @@ tasks:
   falsifierGoSha: d085079e
 - id: M5.39
   milestone: M5
-  title: README screenshots refreshed from the production app after B015's deploy (Load focus full width, offline banner
-    absent online, version 0.1.0), same set and sizes, no identifier in any image
+  title: 'README screenshots refreshed from production after the B015 deploy: the hero dashboard (light/dark) and a gallery
+    of six equal cells (hypotheses, runs, wellness recovery, wellness VO2 at 830x1000; dashboard phone light and dark
+    at 390x844 @2x), README table updated, no identifier in any image'
   tier: T1
   kind: docs
   status: ready
@@ -8470,7 +8471,9 @@ tasks:
     after make deploy-prod (B015 incl. M6.120-M6.122). Order: check-batch, owner deploy-prod, start-task M5.39, owner
     drops the PNGs into docs/images/ (same names and sizes), orchestrator commits, falsifier TASK round (names each image
     it opened), check-task, report, end-task; then make check-batch again (docs/images is not inert, the marker must cover
-    HEAD), then end-batch.'
+    HEAD), then end-batch. [2026-12-19 retitle] was ''README screenshots refreshed from the production app after B015''s
+    deploy (Load focus full width, offline banner absent online, version 0.1.0), same set and sizes, no identifier in
+    any image'': Owner 2026-12-19: the 4th image is too small and the lone phone row looks bad; six cells instead of five'
   batch: B015
 - id: M4.75
   milestone: M4
