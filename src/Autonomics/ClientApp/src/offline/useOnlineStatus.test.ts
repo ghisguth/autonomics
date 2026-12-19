@@ -133,6 +133,13 @@ describe("useOnlineStatus (server reachability)", () => {
 		expect(result.current).toBe(true);
 	});
 
+	it("reports offline immediately when navigator.onLine is already false without an offline event", () => {
+		Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+		const { result } = renderHook(() => useOnlineStatus());
+
+		expect(result.current).toBe(false);
+	});
+
 	it("handles navigator.onLine false, offline events, and non-OK probe responses without flipping online", async () => {
 		const { result } = renderHook(() => useOnlineStatus());
 

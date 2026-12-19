@@ -75,7 +75,7 @@ describe("queryPersistence", () => {
 		await handle.ready;
 
 		writer.setQueryData(queryKeys.status(), makeStatus("1.0.0"));
-		await vi.waitFor(() => expect(storage.store.size).toBe(1));
+		await vi.waitFor(async () => expect((await persister.restoreClient())?.buster).toBe("1.0.0"));
 		handle.dispose();
 
 		vi.setSystemTime(Date.now() + QUERY_CACHE_MAX_AGE_MS + 1000);
