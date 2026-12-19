@@ -27,6 +27,7 @@ export default defineConfig({
 		colorScheme: "light",
 		reducedMotion: "reduce",
 		deviceScaleFactor: 1,
+		serviceWorkers: "block",
 	},
 	projects: [
 		{ name: "desktop-light", use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" } },

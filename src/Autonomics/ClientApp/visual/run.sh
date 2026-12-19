@@ -28,7 +28,7 @@ modules=$(cd "$client/node_modules" && pwd -P)
 mkdir -p "$out"
 out=$(cd "$out" && pwd -P)
 rm -rf "$out/results" "$out/report" "$out/produced.txt"
-(cd "$client" && npm run build -- --outDir "$out/dist" --emptyOutDir)
+(cd "$client" && VITE_DISABLE_SW=1 npm run build -- --outDir "$out/dist" --emptyOutDir)
 
 args=(npx playwright test -c visual/playwright.config.ts)
 mounts=(-v "$client:/app:ro" -v "$modules:/app/node_modules:ro" -v "$out:/out")
