@@ -100,6 +100,7 @@ describe("LoadFocusBars", () => {
 
 		const legend = screen.getByText("Optimal range");
 		expect(legend).toBeInTheDocument();
+		expect(grid).not.toContainElement(legend);
 		expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
