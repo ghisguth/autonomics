@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8348,4 +8348,24 @@ tasks:
     (lanes manifest rule); licences must be MIT or Apache. (9) After the deploy, the owner checks on the phone: load at
     home, airplane mode, open from the Home Screen, every page shows data with the banner; back home, the banner goes
     and data refreshes.'
+  batch: B015
+- id: M6.118
+  milestone: M6
+  title: 'Load focus bars use the card''s full width: label (and value) on their own line, the track spanning the card
+    below, as in Garmin Connect; no crippled tracks in narrow cards'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-18 from the owner''s screenshots (Dashboard ''Load focus'' card and Garmin Connect''s Load
+    Focus card). src/Autonomics/ClientApp/src/wellness/LoadFocusBars.tsx:38-49 lays each row out as label (w-20) + track
+    (flex-1) + value (w-9) and caps the block at sm:w-72, so in a narrow card (Dashboard TrainingSnapshotView) the track
+    shrinks to a stub while the card has room. Decided layout (the owner''s own edit of ''High aerobic''): per row, the
+    label on its own line, then the track spanning the full width with the value right after it (value kept tabular, right-aligned);
+    drop the sm:w-72 cap so the bars fill their container on every page (Dashboard card, Wellness load family, wherever
+    LoadFocusBars renders). Keep the scale with 10% headroom, the fill colours, the dashed optimal-range outline and each
+    row''s aria-label exactly; keep the ''Optimal range'' meaning (consider a small dashed-box legend as Garmin does,
+    optional). Accept the moved baselines (dashboard-*, wellness-load-*, any other page showing the bars) and list them
+    in the report; LoadFocusBars tests keep their assertions on fill and target widths.'
+  fixes: M6.33
   batch: B015
