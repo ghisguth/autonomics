@@ -156,3 +156,20 @@ git rev-parse HEAD
 ```
 `version` is then `0.1.0+<sha>`; Settings, System status shows the first 12 characters. A build without a
 revision reports `"commit": null`.
+
+## 6. Expiry drill
+To verify the expired-session banner and skipped CronJob ticks without waiting for a natural refresh-token expiry, run
+this UPDATE between scheduled ticks (for example 21:00–23:00 Pacific) after confirming no sync is `running` — an active
+run holds tokens in memory and could write `Connected` back over the update:
+
+```bash
+kubectl --context="$AUTONOMICS_PROD_CONTEXT" -n autonomics-storage exec deploy/postgres -- \
+  psql -U postgres -d autonomics -c "UPDATE garmin_auth_state SET status='Expired',
+  access_token=NULL, refresh_token=NULL, client_id=NULL, access_expires_at=NULL,
+  last_error='Rejected', updated_at=now() WHERE id=1"
+```
+
+This writes the exact row state a rejected token refresh writes (`GarminSessionService.cs`). Confirm the SPA shows
+the **Garmin session expired** banner and that scheduled ticks record `skipped` runs with `auth_status = 'Expired'`
+and `counts = {}` (zero Garmin requests). Then log in with MFA again: the app restores `Connected` and starts one
+`catch_up` run covering the missed window automatically (no manual reprocess is needed after normal re-auth).
