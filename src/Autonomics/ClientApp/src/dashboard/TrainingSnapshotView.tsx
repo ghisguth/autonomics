@@ -5,13 +5,13 @@ import type { DailyWellnessDto, RunComparisonsResponse, StrengthResponse, Wellne
 import { Sparkline } from "../components/charts/Sparkline";
 import { actionLink } from "../components/linkStyles";
 import { StatusChip } from "../components/StatusChip";
-import { addDays, rangeSearch, type DateRange } from "../dateRange/range";
+import { rangeSearch, type DateRange } from "../dateRange/range";
 import { acwrStatusLabel, acwrStatusTone, loadBalanceFeedbackLabel } from "../format/labels";
-import { formatDecimal, formatGrouped, formatKm, formatWhole, plural } from "../format/number";
+import { formatDecimal, formatKm, formatWhole, plural } from "../format/number";
 import { formatDayRange, formatLocalDay } from "../format/time";
 import { LoadFocusRow, OptimalRangeLegend } from "../wellness/LoadFocusBars";
 import { phaseBands } from "../wellness/phaseBands";
-import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, stepsCompliance, strengthInWindow, vo2Snapshot, WELLNESS_DAYS, type StepsCompliance } from "./snapshot";
+import { acuteSnapshot, activitiesOn, loadFocus, runsInWindow, snapshotWindows, strengthInWindow, vo2Snapshot, WELLNESS_DAYS } from "./snapshot";
 
 /** A read as the tiles see it: the container maps its query to this, so the view needs no query client. */
 export type Remote<T> = { readonly state: "pending" } | { readonly state: "error"; readonly message: string } | { readonly state: "ready"; readonly data: T };
@@ -103,39 +103,9 @@ function Hero({ children }: { children: ReactNode }) {
 	return <p className="text-2xl font-semibold whitespace-nowrap tabular-nums">{children}</p>;
 }
 
-function StepsSection({ wellness, stepsWindow }: { wellness: Remote<WellnessResponse>; stepsWindow: { from: string; to: string } }) {
-	if (wellness.state === "pending") {
-		return pending;
-	}
-
-	if (wellness.state === "error") {
-		return failed("Daily steps", wellness.message);
-	}
-
-	const compliance = stepsCompliance(wellness.data.days, stepsWindow);
-	if (compliance === null) {
-		return <p className="text-muted text-sm">No step goals in the last 7 days</p>;
-	}
-
-	return (
-		<>
-			<p className="text-muted text-xs whitespace-nowrap">Steps · {formatDayRange(stepsWindow.from, stepsWindow.to)}</p>
-			<p className="text-sm whitespace-nowrap tabular-nums">
-				{compliance.met} / {plural(compliance.judged, "day", "days")} met
-			</p>
-			<StepsStrip compliance={compliance} />
-			<p className="text-secondary text-xs whitespace-nowrap tabular-nums">
-				{formatGrouped(compliance.latest.steps, 0)} / {formatGrouped(compliance.latest.stepGoal, 0)} steps
-			</p>
-		</>
-	);
-}
-
-function WeekTile({ range, today, search, wellness, runs, strength }: Pick<Props, "range" | "today" | "search" | "wellness" | "runs" | "strength">) {
+function WeekTile({ range, today, search, runs, strength }: Pick<Props, "range" | "today" | "search" | "runs" | "strength">) {
 	const { week } = snapshotWindows(range);
-	// Today's steps are still counting, so the steps section judges the seven complete days before it when the range ends today.
-	const stepsWindow = range.to === today ? { from: addDays(range.to, -7), to: addDays(range.to, -1) } : week;
-	const allPending = wellness.state === "pending" && runs.state === "pending" && strength.state === "pending";
+	const allPending = runs.state === "pending" && strength.state === "pending";
 	const runCount = runs.state === "ready" ? runsInWindow(runs.data, week) : null;
 	const liftCount = strength.state === "ready" ? strengthInWindow(strength.data, week) : null;
 	const nothing = runCount !== null && liftCount !== null && runCount.count === 0 && liftCount.count === 0;
@@ -197,34 +167,18 @@ function WeekTile({ range, today, search, wellness, runs, strength }: Pick<Props
 								)}
 							</>
 						)}
-						<div className="border-hairline mt-2 flex flex-col gap-1 border-t pt-2">
-							<StepsSection wellness={wellness} stepsWindow={stepsWindow} />
-						</div>
 					</>
 				)}
 			</div>
 			<div className="mt-auto flex flex-wrap gap-x-4">
 				<TileLink to={href("/runs", search)}>All runs</TileLink>
 				<TileLink to={href("/strength", search)}>All strength</TileLink>
-				<TileLink to={href("/wellness", search, "activity")}>Steps trend</TileLink>
 			</div>
 		</Tile>
 	);
 }
 
-function StepsStrip({ compliance }: { compliance: StepsCompliance }) {
-	const label = (day: StepsCompliance["days"][number]) =>
-		`${formatLocalDay(day.date)}: ${day.steps === null ? "no steps" : `${formatGrouped(day.steps, 0)} steps`}${day.stepGoal === null ? ", no goal" : ` of ${formatGrouped(day.stepGoal, 0)} goal`}`;
-	return (
-		<div className="flex gap-1">
-			{compliance.days.map((day) => (
-				<span key={day.date} role="img" aria-label={label(day)} className={`${day.met === null ? "bg-hairline" : day.met ? "bg-good" : "bg-bad"} h-3 min-w-0 flex-1 rounded-sm`} />
-			))}
-		</div>
-	);
-}
-
-/** The Dashboard's four tiles under the throttle: what the form is (VO2 max), where the load sits, how it compares with the usual, and what the last week held including daily steps against each day's own Garmin goal. Props in, markup out. */
+/** The Dashboard's four tiles under the throttle: what the form is (VO2 max), where the load sits, how it compares with the usual, and what the last week held. Props in, markup out. */
 export function TrainingSnapshotView({ range, today, search, wellness, runs, strength }: Props) {
 	const windows = snapshotWindows(range);
 	return (
@@ -250,7 +204,7 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 									{vo2.date === range.to ? null : <span className="text-muted text-xs whitespace-nowrap">as of {formatLocalDay(vo2.date)}</span>}
 								</div>
 								{response.vo2Trend === null ? null : (
-									<Sparkline {...windows.wellness} height="h-14" points={response.vo2Trend.days.map((day) => ({ date: day.date, value: day.rollingMean }))} bands={phaseBands(response.vo2Trend.phases)} />
+									<Sparkline {...windows.wellness} height="h-16" points={response.vo2Trend.days.map((day) => ({ date: day.date, value: day.rollingMean }))} bands={phaseBands(response.vo2Trend.phases)} />
 								)}
 							</>
 						);
@@ -290,12 +244,12 @@ export function TrainingSnapshotView({ range, today, search, wellness, runs, str
 									{acute.acwr === null ? null : <span className="text-secondary text-sm whitespace-nowrap tabular-nums">ACWR {formatDecimal(acute.acwr, 2)}</span>}
 									{acute.status === null ? null : <StatusChip tone={acwrStatusTone(acute.status)}>{acwrStatusLabel(acute.status)}</StatusChip>}
 								</div>
-								<Sparkline {...windows.acute} height="h-14" points={days.map((day) => ({ date: day.date, value: day.acuteLoad, low: day.acuteLoadOptimalMin, high: day.acuteLoadOptimalMax }))} />
+								<Sparkline {...windows.acute} height="h-16" points={days.map((day) => ({ date: day.date, value: day.acuteLoad, low: day.acuteLoadOptimalMin, high: day.acuteLoadOptimalMax }))} />
 							</>
 						);
 					}}
 				</WellnessTile>
-				<WeekTile range={range} today={today} search={search} wellness={wellness} runs={runs} strength={strength} />
+				<WeekTile range={range} today={today} search={search} runs={runs} strength={strength} />
 			</div>
 		</section>
 	);

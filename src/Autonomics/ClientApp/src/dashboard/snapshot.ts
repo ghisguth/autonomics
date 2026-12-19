@@ -24,8 +24,6 @@ export const SNAPSHOT_METRICS = [
 	"acwrStatus",
 	"acuteLoadOptimalMin",
 	"acuteLoadOptimalMax",
-	"steps",
-	"stepGoal",
 ] as const satisfies readonly (keyof DailyWellnessDto)[];
 
 /** The wellness cache id of the Dashboard; a family id would share another page's entry and its metrics. */
@@ -165,53 +163,6 @@ export function acuteSnapshot(days: readonly DailyWellnessDto[]): AcuteSnapshot 
 }
 
 const inWindow = (date: string, span: DayWindow) => date >= span.from && date <= span.to;
-
-export interface StepsDay {
-	readonly date: string;
-	readonly steps: number | null;
-	readonly stepGoal: number | null;
-	/** `true` met, `false` missed, `null` unjudged: no steps, no goal, or a goal that is not positive. */
-	readonly met: boolean | null;
-}
-
-export interface StepsCompliance {
-	readonly met: number;
-	readonly judged: number;
-	/** Every day of the span in date order, judged or not. */
-	readonly days: readonly StepsDay[];
-	/** The latest judged day, with its two numbers: the steps and goal the tile's last line quotes. */
-	readonly latest: StepsDay & { readonly steps: number; readonly stepGoal: number };
-}
-
-/** Each day of the span against its own Garmin goal, never another day's; `null` when no day has a verdict. */
-export function stepsCompliance(days: readonly DailyWellnessDto[], span: DayWindow): StepsCompliance | null {
-	const judgements: StepsDay[] = days
-		.filter((day) => inWindow(day.date, span))
-		.sort((left, right) => (left.date < right.date ? -1 : 1))
-		.map(({ date, steps, stepGoal }) => ({ date, steps, stepGoal, met: steps !== null && stepGoal !== null && stepGoal > 0 ? steps >= stepGoal : null }));
-	let met = 0;
-	let judged = 0;
-	let latest: StepsCompliance["latest"] | null = null;
-	for (const day of judgements) {
-		if (day.met === null || day.steps === null || day.stepGoal === null) {
-			continue;
-		}
-
-		judged += 1;
-		if (day.met) {
-			met += 1;
-		}
-
-		// Date order above: the last judged day walked is the latest.
-		latest = { ...day, steps: day.steps, stepGoal: day.stepGoal };
-	}
-
-	if (latest === null) {
-		return null;
-	}
-
-	return { met, judged, days: judgements, latest };
-}
 
 /** The sum of the numbers that exist, or `null` when none does (a sum of nothing is no value, never 0). */
 function sumOf(values: readonly (number | null)[]): number | null {
