@@ -8466,7 +8466,11 @@ tasks:
     name or GPS map in any image; strip PNG metadata; make check''s images check must pass and the falsifier must name
     each image it opened. Replace the files in place (same names) so README needs no edit unless a view changed. [2026-12-18
     depends] added M4.74; removed - [2026-12-18 depends] added M6.118; removed - [2026-12-19 depends] added M6.122; removed
-    -'
+    - [2026-12-19 note] Owner 2026-12-19: pulled into B015; the owner captures the seven images by hand from production
+    after make deploy-prod (B015 incl. M6.120-M6.122). Order: check-batch, owner deploy-prod, start-task M5.39, owner
+    drops the PNGs into docs/images/ (same names and sizes), orchestrator commits, falsifier TASK round (names each image
+    it opened), check-task, report, end-task; then make check-batch again (docs/images is not inert, the marker must cover
+    HEAD), then end-batch.'
   batch: B015
 - id: M4.75
   milestone: M4
