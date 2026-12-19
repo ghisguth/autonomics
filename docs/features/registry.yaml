@@ -210,7 +210,7 @@ batches:
   milestone: M2
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
-  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75]
+  tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8469,4 +8469,30 @@ tasks:
     twice in the precache array: deduplicate (includeAssets vs globPatterns) and extend verifyPrecacheCompleteness to
     fail on duplicates.'
   fixes: M4.74
+  batch: B015
+- id: M5.40
+  milestone: M5
+  title: 'CI green on GitHub: make''s directory messages in the site Makefile tests, gitleaks findings on M5.38''s own
+    brief at the CI''s gitleaks version, the same gitleaks version locally and in CI'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-19. The owner pushed a fresh export (make public-export, verify clean, 3453 commits) to the
+    private repository; its Actions run failed in two jobs. (1) make test-py: 20 failures in tools/tests/test_manifests.py
+    SiteMakefileTests (test_production_targets_refuse_without_the_local_file per target, test_an_empty_context_stops_make_before_any_recipe,
+    test_prod_tls_copy_stops_without_its_site_keys): they assert empty stdout, but on the runner the inner make prints
+    ''make[1]: Entering directory ...'' / ''Leaving directory'' because it inherits MAKELEVEL/MAKEFLAGS from the outer
+    make test-py (GNU make 4.x on ubuntu; macOS make 3.81 locally does not). Run the inner make with --no-print-directory
+    and a clean MAKELEVEL/MAKEFLAGS in the test env (or assert on stderr content, not empty stdout). Red proof: run the
+    class under an outer make (MAKELEVEL=1) locally. Also close the two files the run reported as ResourceWarning (test_manifests.py:829,
+    test_pipe_guard.py:99). (2) gitleaks job (gitleaks/gitleaks-action@v3, gitleaks 8.24.3, scanning the pushed range
+    only) found 5 generic-api-key hits in docs/features/briefs/M5.38.md lines 30-37: the brief quotes the five false-positive
+    values, and M5.38''s anchored allowlist did not match how 8.24.3 extracts the secret on those prose lines (the local
+    scan, another gitleaks version, said clean). Pin one gitleaks version in CI and in the documented local command (docs/infra/PUBLIC-EXPORT.md),
+    allowlist docs/features/briefs/M5.38.md for generic-api-key by path (it quotes them on purpose), and prove the scan
+    clean with that exact version over the full history of a fresh export (not only the pushed range). (3) Report every
+    job''s result from the owner''s next push (build-and-test, visual, gitleaks); a further red job is an item here, not
+    a new row.'
+  fixes: M5.38
   batch: B015
