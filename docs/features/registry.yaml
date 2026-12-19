@@ -8641,3 +8641,4 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T15:05-08:00
   brief: docs/features/briefs/M6.122.md
+  rejections: {tests: 1}
