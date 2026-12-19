@@ -8554,7 +8554,7 @@ tasks:
     wrap to a row of their own only when they do not (no tab ever clipped)'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshots (README dashboard-light.png of 2026-12-15 vs production 2026-12-19
     at about 1000 css px). 52de968 (M6.89) moved RangePicker out of the tabs row into its own always-on row from sm up
@@ -8567,3 +8567,5 @@ tasks:
     it wraps, listed in the report. The README screenshots (M5.39) are taken after this ships.'
   fixes: M6.89
   batch: B015
+  startedAt: 2026-12-19T14:36-08:00
+  brief: docs/features/briefs/M6.120.md
