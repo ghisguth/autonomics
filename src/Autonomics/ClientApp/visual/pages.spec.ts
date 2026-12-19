@@ -46,3 +46,19 @@ for (const { name, url } of families) {
 		await expectShot(page, name);
 	});
 }
+
+// At a desktop width where tabs + range controls exceed the row, the picker wraps cleanly with no clipped tab.
+test("dashboard-wrapped", async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== "desktop-light", "the wrapped header is shot once in the light theme to keep the baselines few");
+	await page.setViewportSize({ width: 960, height: 800 });
+	await page.goto("/autonomics/");
+	await expectNoSidewaysScroll(page);
+	const nav = page.getByRole("navigation", { name: "Views" });
+	const range = page.getByRole("group", { name: "Range" });
+	const overflow = await nav.evaluate((el) => el.scrollWidth - el.clientWidth);
+	expect(overflow, "no tab is clipped at 960px").toBeLessThanOrEqual(0);
+	const navBox = await nav.boundingBox();
+	const rangeBox = await range.boundingBox();
+	expect(navBox && rangeBox && rangeBox.y >= navBox.y + navBox.height - 1, "range controls wrap below the nav row").toBe(true);
+	await expectShot(page, "dashboard-wrapped");
+});

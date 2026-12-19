@@ -67,18 +67,22 @@ describe("AppShell", () => {
 	});
 
 	// Class only, like the test above: the row structure is the proof, no font metrics or layout measurement.
-	it("renders the range controls in their own row below the nav so the nav keeps the full width", () => {
+	it("places the range controls inline on the tabs row and wraps without shrinking the nav", () => {
 		renderWithProviders(<AppShell />, "/");
 
 		const nav = screen.getByRole("navigation", { name: "Views" });
 		const group = screen.getByRole("group", { name: "Range" });
-		const navRow = nav.parentElement?.parentElement;
-		expect(navRow).toHaveClass("mx-auto", "max-w-6xl", "px-4");
-		expect(navRow).not.toContainElement(group);
-		const pickerRow = group.parentElement;
-		expect(pickerRow).not.toBe(navRow);
-		expect(pickerRow).toHaveClass("hidden", "sm:flex", "max-w-6xl");
-		expect(pickerRow?.previousElementSibling).toBe(navRow);
+		const navWrapper = nav.parentElement;
+		const navRow = navWrapper?.parentElement;
+		expect(navRow).toHaveClass("mx-auto", "max-w-6xl", "px-4", "flex-wrap");
+		expect(navRow).not.toHaveClass("sm:flex-nowrap");
+		expect(navWrapper).toHaveClass("w-full", "min-w-0", "flex-none", "sm:w-auto", "sm:max-w-full", "sm:shrink-0");
+		expect(navWrapper).not.toHaveClass("sm:flex-1");
+		expect(navRow).toContainElement(group);
+		const pickerWrapper = group.parentElement;
+		expect(pickerWrapper).not.toBe(navRow);
+		expect(pickerWrapper?.parentElement).toBe(navRow);
+		expect(pickerWrapper).toHaveClass("ml-auto", "hidden", "sm:block");
 	});
 
 	it("draws the focus ring on keyboard focus only, for the nav links and the header buttons", () => {

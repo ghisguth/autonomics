@@ -36,16 +36,16 @@ export function AppShell() {
 				</div>
 				<OfflineBanner />
 				<ReauthBanner />
-				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:flex-nowrap">
-					<div className="relative w-full min-w-0 flex-none sm:flex-1">
-						<nav ref={nav} aria-label="Views" className="flex w-full min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+				<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4">
+					<div className="relative w-full min-w-0 flex-none sm:w-auto sm:max-w-full sm:shrink-0">
+						<nav ref={nav} aria-label="Views" className="flex w-full min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto sm:gap-0 [&::-webkit-scrollbar]:hidden">
 							{routes.map((route) => (
 								<NavLink
 									key={route.path}
 									to={{ pathname: route.path, search: carried }}
 									end={route.path === "/"}
 									className={({ isActive }) =>
-										`focus-visible:outline-brand inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
+										`focus-visible:outline-brand inline-flex h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 sm:px-2.5 ${isActive ? "border-brand text-primary font-medium" : "text-muted hover:text-primary border-transparent"}`
 									}
 								>
 									{route.label}
@@ -54,12 +54,12 @@ export function AppShell() {
 						</nav>
 						{moreRight && <div aria-hidden="true" data-testid="nav-more" className="from-surface pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l to-transparent sm:hidden" />}
 					</div>
+					{showRange && (
+						<div className="ml-auto hidden sm:block">
+							<RangePicker />
+						</div>
+					)}
 				</div>
-				{showRange && (
-					<div className="mx-auto hidden max-w-6xl items-center px-4 sm:flex">
-						<RangePicker />
-					</div>
-				)}
 			</header>
 			{showRange && (
 				<div className="mx-auto w-full max-w-6xl px-4 sm:hidden">
