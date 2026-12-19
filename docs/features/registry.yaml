@@ -5326,7 +5326,7 @@ tasks:
     projectors); the user runs it, agents never touch prod'
   tier: T1
   kind: infra
-  status: in-progress
+  status: done
   depends_on: [M2.11]
   notes: 'B009 review fact carried by the user 2026-12-12. M6.9 (df74d4d) raised FitActivityScalars.Version 1 -> 2: rows
     projected before the deploy keep fit_version 1 and their old w_per_bpm (0 where FIT power was 0) until every FIT is
@@ -5349,6 +5349,10 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T10:28-08:00
   brief: docs/features/briefs/M2.32.md
+  doneAt: 2026-12-19T10:33-08:00
+  report: docs/features/reports/M2.32.md
+  commits: []
+  falsifierGoSha: 0ecc542b
 - id: M6.30
   milestone: M6
   title: ANALYTICS.md:104 still says ActivityProjector Version = 1; the code is Version = 2 since e4fb24f (M1.7)
