@@ -1,6 +1,8 @@
 import type { DailyWellnessDto } from "../api/types";
 import { loadFocusScale } from "../dashboard/snapshot";
+import { loadBalanceFeedbackLabel } from "../format/labels";
 import { formatWhole } from "../format/number";
+import { formatLocalDay } from "../format/time";
 import { loadCategories } from "./loadCategories";
 
 interface Row {
@@ -11,16 +13,22 @@ interface Row {
 	readonly fill: string;
 }
 
-/** The three load rows of the latest day that has a load focus, or `null` when that day lacks any value or target. */
-function rowsOf(days: readonly DailyWellnessDto[]): Row[] | null {
+interface FocusSummary {
+	readonly date: string;
+	readonly feedback: string;
+	readonly rows: Row[];
+}
+
+/** The three load rows, date, and feedback of the latest day that has a load focus, or `null` when that day lacks any value or target. */
+function rowsOf(days: readonly DailyWellnessDto[]): FocusSummary | null {
 	const latest = days.filter((day) => day.loadBalanceFeedback !== null).reduce<DailyWellnessDto | null>((best, day) => (best === null || day.date > best.date ? day : best), null);
-	if (latest === null) {
+	if (latest === null || latest.loadBalanceFeedback === null) {
 		return null;
 	}
 
 	const candidates = loadCategories.map((c) => ({ label: c.label, value: latest[c.value], min: latest[c.min], max: latest[c.max], fill: c.fill }));
 	const rows = candidates.flatMap((row) => (row.value === null || row.min === null || row.max === null ? [] : [{ ...row, value: row.value, min: row.min, max: row.max }]));
-	return rows.length === candidates.length ? rows : null;
+	return rows.length === candidates.length ? { date: latest.date, feedback: latest.loadBalanceFeedback, rows } : null;
 }
 
 /** One load-focus category row: the label sits above a full-width track paired with its tabular, right-aligned value. */
@@ -53,20 +61,29 @@ export function OptimalRangeLegend() {
 	);
 }
 
-/** A small summary of the load balance: per row a label above a full-width track, the value as a fill in the category's colour and the target as a dashed outline. Not drawn without a full day. */
+/** A full-width summary card of the latest day's load balance: header, feedback label, three category rows in a 3-column grid from `lg`, and optimal-range legend. Not drawn without a full day. */
 export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
-	const rows = rowsOf(days);
-	if (rows === null) {
+	const focus = rowsOf(days);
+	if (focus === null) {
 		return null;
 	}
 
-	const scale = loadFocusScale(rows.map((row) => ({ value: row.value, targetMax: row.max })));
+	const scale = loadFocusScale(focus.rows.map((row) => ({ value: row.value, targetMax: row.max })));
 	return (
-		<div className="flex w-full flex-col gap-2 text-xs sm:max-w-sm">
-			{rows.map((row) => (
-				<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
-			))}
+		<section aria-label="Load focus" className="border-hairline bg-surface flex w-full flex-col gap-3 rounded-lg border p-4">
+			<div className="flex flex-col gap-0.5">
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+					<h3 className="text-sm font-medium">Load focus</h3>
+					<p className="text-secondary text-sm tabular-nums">{formatLocalDay(focus.date)}</p>
+				</div>
+				<p className="text-base font-semibold">{loadBalanceFeedbackLabel(focus.feedback)}</p>
+			</div>
+			<div className="grid gap-4 lg:grid-cols-3">
+				{focus.rows.map((row) => (
+					<LoadFocusRow key={row.label} label={row.label} value={row.value} target={{ min: row.min, max: row.max }} scale={scale} fill={row.fill} />
+				))}
+			</div>
 			<OptimalRangeLegend />
-		</div>
+		</section>
 	);
 }

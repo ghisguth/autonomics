@@ -295,18 +295,13 @@ interface WellnessBodyProps {
 }
 
 function WellnessBody({ family, data, rows, shortSleepHours, markers, hiddenCount, onlyWithData, onOnlyWithDataChange, today }: WellnessBodyProps) {
-	const caption = family.caption?.(data.days) ?? null;
+	const caption = family.id === "load" ? null : (family.caption?.(data.days) ?? null);
 	const { shown, empty } = visibleCharts(family, data.days);
 	const lastNarrow = shown.map((chart) => chart.wide === true).lastIndexOf(false);
 	const odd = shown.filter((chart) => chart.wide !== true).length % 2 === 1;
 	return (
 		<>
-			{(caption !== null || family.id === "load") && (
-				<div className="flex flex-wrap items-center gap-3">
-					{caption !== null && <p className="text-secondary text-sm">{caption}</p>}
-					{family.id === "load" && <LoadFocusBars days={data.days} />}
-				</div>
-			)}
+			{family.id === "load" ? <LoadFocusBars days={data.days} /> : caption !== null && <p className="text-secondary text-sm">{caption}</p>}
 			{family.id === "vo2" && <Vo2Section trend={data.vo2Trend} markers={markers} />}
 			<div className="grid gap-4 lg:grid-cols-2">
 				{shown.map((chart, index) => (

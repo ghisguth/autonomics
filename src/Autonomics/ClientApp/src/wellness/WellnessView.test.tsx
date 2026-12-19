@@ -441,12 +441,40 @@ describe("WellnessView", () => {
 		expect(within(table).queryByText("Wed, Nov 11")).not.toBeInTheDocument();
 	});
 
-	it("captions the load balance with the latest day that has a load focus, through the label map", () => {
+	it("renders the load focus card with the latest day's feedback and no floating duplicate caption", () => {
 		const base = wellnessResponse([]);
-		const days = [{ ...emptyDay("2026-11-10"), loadBalanceFeedback: "AEROBIC_LOW_FOCUS" }, { ...emptyDay("2026-11-11"), loadBalanceFeedback: "ANAEROBIC_SHORTAGE" }, emptyDay("2026-11-12")];
+		const loadDay = {
+			loadAerobicLow: 412,
+			loadAerobicLowTargetMin: 300,
+			loadAerobicLowTargetMax: 600,
+			loadAerobicHigh: 700,
+			loadAerobicHighTargetMin: 400,
+			loadAerobicHighTargetMax: 650,
+			loadAnaerobic: 20,
+			loadAnaerobicTargetMin: 10,
+			loadAnaerobicTargetMax: 50,
+		};
+		const days = [{ ...emptyDay("2026-11-10"), ...loadDay, loadBalanceFeedback: "AEROBIC_LOW_FOCUS" }, { ...emptyDay("2026-11-11"), ...loadDay, loadBalanceFeedback: "ANAEROBIC_SHORTAGE" }, emptyDay("2026-11-12")];
 		render(<WellnessView family="load" onFamilyChange={() => undefined} data={{ ...base, days }} />);
 
-		expect(screen.getByText("Load focus, Wed, Nov 11: Anaerobic shortage")).toHaveClass("text-secondary", "text-sm");
+		const card = within(screen.getByRole("region", { name: "Load focus" }));
+		expect(card.getByRole("heading", { level: 3, name: "Load focus" })).toHaveClass("text-sm", "font-medium");
+		expect(card.getByText("Wed, Nov 11")).toHaveClass("text-secondary", "text-sm", "tabular-nums");
+		expect(card.getByText("Anaerobic shortage")).toHaveClass("text-base", "font-semibold");
+		const rows = card.getAllByRole("img");
+		expect(rows).toHaveLength(3);
+		expect(rows[0].parentElement).toHaveClass("grid", "gap-4", "lg:grid-cols-3");
+		expect(card.getByText("Optimal range")).toBeInTheDocument();
+		expect(screen.queryByText(/^Load focus,/)).not.toBeInTheDocument();
+	});
+
+	it("shows no load focus card or caption when a day has a phrase without values and targets", () => {
+		const base = wellnessResponse([]);
+		const days = [{ ...emptyDay("2026-11-11"), loadBalanceFeedback: "ANAEROBIC_SHORTAGE" }, emptyDay("2026-11-12")];
+		render(<WellnessView family="load" onFamilyChange={() => undefined} data={{ ...base, days }} />);
+
+		expect(screen.queryByRole("heading", { level: 3, name: "Load focus" })).not.toBeInTheDocument();
+		expect(screen.queryByText(/^Load focus,/)).not.toBeInTheDocument();
 	});
 
 	it("shows no load focus caption when no day has a phrase", () => {

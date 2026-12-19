@@ -68,16 +68,24 @@ describe("LoadFocusBars", () => {
 		expect(Number.parseFloat(fill.style.width)).toBeCloseTo((100 / 2200) * 100, 3);
 	});
 
-	it("stacks each label above a full-width track capped at sm:max-w-sm and right-aligned tabular value without sm:w-72", () => {
+	it("renders a full-width card with header, formatted day, semibold feedback, 3-column grid from lg, and legend", () => {
 		const { container } = render(<LoadFocusBars days={[day]} />);
 
 		const root = container.firstElementChild as HTMLElement;
-		expect(root).toHaveClass("w-full", "sm:max-w-sm");
-		expect(root).not.toHaveClass("sm:w-72");
+		expect(root).toHaveClass("border-hairline", "bg-surface", "rounded-lg", "border", "p-4");
+		expect(root).not.toHaveClass("sm:max-w-sm");
+
+		const heading = screen.getByRole("heading", { level: 3, name: "Load focus" });
+		expect(heading).toHaveClass("text-sm", "font-medium");
+		expect(screen.getByText("Wed, Nov 11")).toHaveClass("text-secondary", "text-sm", "tabular-nums");
+		expect(screen.getByText("Low aerobic focus")).toHaveClass("text-base", "font-semibold");
 
 		const rows = screen.getAllByRole("img");
 		expect(rows).toHaveLength(3);
+		const grid = rows[0].parentElement as HTMLElement;
+		expect(grid).toHaveClass("grid", "gap-4", "lg:grid-cols-3");
 		for (const row of rows) {
+			expect(row.parentElement).toBe(grid);
 			expect(row).toHaveClass("flex-col");
 			const [label, barLine] = Array.from(row.children) as [HTMLElement, HTMLElement];
 			expect(label.tagName).toBe("SPAN");
@@ -90,7 +98,9 @@ describe("LoadFocusBars", () => {
 			expect(value).toHaveClass("tabular-nums", "text-right");
 		}
 
-		expect(screen.getByText("Optimal range")).toBeInTheDocument();
+		const legend = screen.getByText("Optimal range");
+		expect(legend).toBeInTheDocument();
+		expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("renders identical fill and target percentages to the dashboard loadFocus bars for the same day", () => {
