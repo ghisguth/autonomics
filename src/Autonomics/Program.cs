@@ -81,7 +81,9 @@ app.Use((context, next) =>
 });
 
 app.UseHttpsRedirection();
-app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = SetSpaCacheHeaders });
+var staticContentTypes = new FileExtensionContentTypeProvider();
+staticContentTypes.Mappings[".webmanifest"] = "application/manifest+json";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = staticContentTypes, OnPrepareResponse = SetSpaCacheHeaders });
 app.UseRouting();
 
 app.UseMiddleware<ApiTokenMiddleware>();
@@ -108,14 +110,19 @@ app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = 
 
 await app.RunAsync().ConfigureAwait(false);
 
-// index.html is revalidated every time (a 304 keeps it cheap); Vite's content-hashed files under assets/ never change.
+// index.html, sw.js and the manifest are revalidated every time (a 304 keeps them cheap); Vite's content-hashed
+// files under assets/ and Workbox's hashed runtime never change.
 static void SetSpaCacheHeaders(StaticFileResponseContext context)
 {
-	if (string.Equals(context.File.Name, "index.html", StringComparison.OrdinalIgnoreCase))
+	var fileName = context.File.Name;
+	if (string.Equals(fileName, "index.html", StringComparison.OrdinalIgnoreCase)
+		|| string.Equals(fileName, "sw.js", StringComparison.OrdinalIgnoreCase)
+		|| string.Equals(fileName, "manifest.webmanifest", StringComparison.OrdinalIgnoreCase))
 	{
 		context.Context.Response.Headers.CacheControl = "no-cache";
 	}
-	else if (context.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+	else if (context.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase)
+		|| (fileName.StartsWith("workbox-", StringComparison.OrdinalIgnoreCase) && fileName.EndsWith(".js", StringComparison.OrdinalIgnoreCase)))
 	{
 		context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
 	}
