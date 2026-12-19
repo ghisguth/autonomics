@@ -72,7 +72,7 @@ function view(props: { wellness?: Remote<WellnessResponse>; runs?: Remote<RunCom
 const tile = (name: string) => screen.getByRole("heading", { level: 3, name }).parentElement as HTMLElement;
 
 describe("TrainingSnapshotView", () => {
-	it("is one section of five tiles, in a grid that is one column, then two, then five", () => {
+	it("is one section of four tiles, in a grid that is one column then two with no xl column class", () => {
 		view();
 
 		const section = screen.getByRole("heading", { level: 2, name: "Training snapshot" }).closest("section") as HTMLElement;
@@ -80,14 +80,17 @@ describe("TrainingSnapshotView", () => {
 			within(section)
 				.getAllByRole("heading", { level: 3 })
 				.map((heading) => heading.textContent),
-		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days", "Daily steps"]);
+		).toEqual(["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]);
 		const grid = screen.getByTestId("snapshot-grid").className.split(" ");
-		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-5"]));
-		// Below xl the grid keeps two columns and the fifth tile spans both, so no tile sits alone beside an empty column.
-		expect(tile("Daily steps").className).toContain("sm:col-span-2");
+		expect(grid).toEqual(expect.arrayContaining(["grid-cols-1", "sm:grid-cols-2"]));
+		expect(grid.some((token) => token.startsWith("xl:grid-cols-"))).toBe(false);
+		expect(tile("Last 7 days").className).not.toContain("sm:col-span-2");
+		for (const name of ["VO2 max", "Load focus", "Acute:chronic", "Last 7 days"]) {
+			expect(tile(name).querySelector(".flex-1")).not.toBeNull();
+		}
 	});
 
-	it("judges the seven complete days before today against each day's own goal and links to the steps trend", () => {
+	it("shows the steps section inside Last 7 days for the seven complete days before today and links to the steps trend", () => {
 		const stepsDays = [
 			{ ...full, date: "2026-11-05", steps: 9000, stepGoal: 9000 },
 			{ ...full, date: "2026-11-06", steps: 8000, stepGoal: 10000 },
@@ -100,21 +103,23 @@ describe("TrainingSnapshotView", () => {
 		];
 		view({ wellness: wellnessOf(stepsDays), search: "?range=30d" });
 
-		const steps = tile("Daily steps");
-		expect(within(steps).getByText("Nov 5–11")).toBeInTheDocument();
-		expect(within(steps).getByText("3 / 5")).toBeInTheDocument();
-		expect(within(steps).getByText("3 days met")).toBeInTheDocument();
-		expect(
-			within(steps)
-				.getAllByRole("img")
-				.map((cell) => cell.className)
-				.map((className) => (className.includes("bg-good") ? "met" : className.includes("bg-bad") ? "missed" : "unjudged")),
-		).toEqual(["met", "missed", "unjudged", "unjudged", "met", "met", "missed"]);
-		expect(
-			within(steps)
-				.getAllByRole("img")
-				.map((cell) => cell.getAttribute("aria-label")),
-		).toEqual([
+		const week = tile("Last 7 days");
+		const steps = within(week).getByText("Steps · Nov 5–11").parentElement as HTMLElement;
+		expect(within(steps).getByText("3 / 5 days met")).toBeInTheDocument();
+		const cells = within(steps).getAllByRole("img");
+		for (const cell of cells) {
+			expect(cell).toHaveClass("h-3");
+		}
+		expect(cells.map((cell) => cell.className).map((className) => (className.includes("bg-good") ? "met" : className.includes("bg-bad") ? "missed" : "unjudged"))).toEqual([
+			"met",
+			"missed",
+			"unjudged",
+			"unjudged",
+			"met",
+			"met",
+			"missed",
+		]);
+		expect(cells.map((cell) => cell.getAttribute("aria-label"))).toEqual([
 			"Thu, Nov 5: 9,000 steps of 9,000 goal",
 			"Fri, Nov 6: 8,000 steps of 10,000 goal",
 			"Sat, Nov 7: 9,500 steps, no goal",
@@ -124,20 +129,20 @@ describe("TrainingSnapshotView", () => {
 			"Wed, Nov 11: 5,000 steps of 9,000 goal",
 		]);
 		expect(within(steps).getByText("5,000 / 9,000 steps")).toBeInTheDocument();
-		const link = within(steps).getByRole("link", { name: "Steps trend" });
+		const link = within(week).getByRole("link", { name: "Steps trend" });
 		expect(link).toHaveAttribute("href", "/wellness?range=30d&family=activity");
 	});
 
 	it("never counts today as missed while its steps are still counting", () => {
-		// The range ends today and today is far below its goal: a seventh judged day would read 3 / 6 with today missed.
+		// The range ends today and today is far below its goal: a seventh judged day would read 1 / 2 with today missed.
 		const stepsDays = [
 			{ ...full, date: "2026-11-06", steps: 9500, stepGoal: 9000 },
 			{ ...full, date: "2026-11-12", steps: 100, stepGoal: 9000 },
 		];
 		view({ wellness: wellnessOf(stepsDays) });
 
-		const steps = tile("Daily steps");
-		expect(within(steps).getByText("1 / 1")).toBeInTheDocument();
+		const steps = within(tile("Last 7 days")).getByText("Steps · Nov 5–11").parentElement as HTMLElement;
+		expect(within(steps).getByText("1 / 1 day met")).toBeInTheDocument();
 		expect(within(steps).queryByText(/Nov 12/)).not.toBeInTheDocument();
 		expect(
 			within(steps)
@@ -146,10 +151,10 @@ describe("TrainingSnapshotView", () => {
 		).toBe(false);
 	});
 
-	it("says so when the last seven days carry no step goals", () => {
+	it("says so inside Last 7 days when the last seven days carry no step goals", () => {
 		view({ wellness: wellnessOf([{ ...full, date: "2026-11-11", steps: 9500, stepGoal: null }]) });
 
-		expect(within(tile("Daily steps")).getByText("No step goals in the last 7 days")).toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getByText("No step goals in the last 7 days")).toBeInTheDocument();
 	});
 
 	it("shows the latest VO2 max, as of its day when that is not the range end, with the phase chip and the trend link", () => {
@@ -166,6 +171,7 @@ describe("TrainingSnapshotView", () => {
 		expect(trendLink).not.toHaveClass("text-brand");
 		expect(trendLink.querySelector("svg")).not.toBeNull();
 		expect(vo2.querySelector("svg path[data-line]")).not.toBeNull();
+		expect(vo2.querySelector("svg")).toHaveClass("h-14");
 	});
 
 	it("does not say as of when the latest value is on the range end", () => {
@@ -194,6 +200,7 @@ describe("TrainingSnapshotView", () => {
 		expect(within(acute).getByText("ACWR 0.89")).toBeInTheDocument();
 		expect(within(acute).getByText("Optimal").className).toContain("bg-good-subtle");
 		expect(acute.querySelector("path[data-range]")).not.toBeNull();
+		expect(acute.querySelector("svg")).toHaveClass("h-14");
 		expect(within(acute).getByRole("link", { name: "Acute load" })).toHaveAttribute("href", "/wellness?range=30d&family=load");
 	});
 
@@ -252,25 +259,27 @@ describe("TrainingSnapshotView", () => {
 		expect(within(tile("Load focus")).getByText("No load balance in the last 90 days")).toBeInTheDocument();
 		expect(within(tile("Acute:chronic")).getByText("No acute load in the last 90 days")).toBeInTheDocument();
 		expect(within(tile("Last 7 days")).getByText("No runs or strength in the last 7 days")).toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getByText("No step goals in the last 7 days")).toBeInTheDocument();
 		expect(screen.queryByText("343 / 385")).not.toBeInTheDocument();
 	});
 
-	it("says it is loading, per tile", () => {
+	it("says it is loading, one line per tile", () => {
 		view({ wellness: { state: "pending" }, runs: { state: "pending" }, strength: { state: "pending" } });
 
-		expect(within(tile("VO2 max")).getByText("Loading…")).toBeInTheDocument();
-		expect(within(tile("Load focus")).getByText("Loading…")).toBeInTheDocument();
-		expect(within(tile("Acute:chronic")).getByText("Loading…")).toBeInTheDocument();
-		expect(within(tile("Last 7 days")).getAllByText("Loading…")).toHaveLength(2);
+		expect(within(tile("VO2 max")).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(tile("Load focus")).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(tile("Acute:chronic")).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(tile("Last 7 days")).getAllByText("Loading…")).toHaveLength(1);
 	});
 
-	it("shows a wellness error in its three tiles, as alerts", () => {
+	it("shows a wellness error in its three tiles and the steps section of Last 7 days, as alerts", () => {
 		view({ wellness: { state: "error", message: "Server down" } });
 
 		expect(within(tile("VO2 max")).getByRole("alert")).toHaveTextContent("Server down");
 		expect(within(tile("Load focus")).getByRole("alert")).toHaveTextContent("Server down");
 		expect(within(tile("Acute:chronic")).getByRole("alert")).toHaveTextContent("Server down");
-		expect(within(tile("Last 7 days")).queryByRole("alert")).not.toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Last 7 days")).getByText("2 runs · 13.4 km")).toBeInTheDocument();
 	});
 
 	it("keeps the strength half standing when the runs read fails", () => {

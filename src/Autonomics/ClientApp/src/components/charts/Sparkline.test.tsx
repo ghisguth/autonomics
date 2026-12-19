@@ -80,4 +80,13 @@ describe("Sparkline", () => {
 
 		expect(container).toBeEmptyDOMElement();
 	});
+
+	it("uses h-10 by default and applies a caller height class", () => {
+		const { container, rerender } = render(<Sparkline {...window} points={[point("2026-11-01", 10), point("2026-11-02", 20)]} />);
+		expect(container.querySelector("svg")).toHaveClass("h-10", "w-full");
+
+		rerender(<Sparkline {...window} points={[point("2026-11-01", 10), point("2026-11-02", 20)]} height="h-14" />);
+		expect(container.querySelector("svg")).toHaveClass("h-14", "w-full");
+		expect(container.querySelector("svg")).not.toHaveClass("h-10");
+	});
 });
