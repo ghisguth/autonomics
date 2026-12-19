@@ -8410,3 +8410,20 @@ tasks:
     use path+rule allowlist entries in .gitleaks.toml instead; decide and prove a clean scan on a fresh export. No secrets,
     no publish, no artifact upload.'
   batch: B015
+- id: M5.39
+  milestone: M5
+  title: README screenshots refreshed from the production app after B015's deploy (Load focus full width, offline banner
+    absent online, version 0.1.0), same set and sizes, no identifier in any image
+  tier: T1
+  kind: docs
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-18, the owner''s word: "screenshots in docs old, can you add task to update screenshots?".
+    The README images (docs/images/dashboard-light.png, dashboard-dark.png, dashboard-phone-dark.png, hypotheses.png,
+    runs.png, wellness-recovery.png, wellness-vo2.png) date from f094509 (2026-12-15), before B014/B015 changed the Dashboard
+    (steps tile, Load focus bars full width, Max HR trend). Run after B015 is deployed to production. Capture the same
+    seven views at the same sizes (desktop 1280 wide light and dark, phone 390 dark) from the production app with real
+    data, as the owner did on 2026-12-15 — either the owner captures them, or an agent captures them read-only with a
+    browser against the production URL only with the owner''s go-ahead in that session. No URL bar, host name, e-mail,
+    name or GPS map in any image; strip PNG metadata; make check''s images check must pass and the falsifier must name
+    each image it opened. Replace the files in place (same names) so README needs no edit unless a view changed.'
