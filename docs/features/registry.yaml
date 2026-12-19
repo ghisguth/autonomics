@@ -8561,7 +8561,7 @@ tasks:
     wrap to a row of their own only when they do not (no tab ever clipped)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect 2026-12-19 from the owner screenshots (README dashboard-light.png of 2026-12-15 vs production 2026-12-19
     at about 1000 css px). 52de968 (M6.89) moved RangePicker out of the tabs row into its own always-on row from sm up
@@ -8577,6 +8577,10 @@ tasks:
   startedAt: 2026-12-19T14:36-08:00
   brief: docs/features/briefs/M6.120.md
   rejections: {tests: 1}
+  doneAt: 2026-12-19T14:58-08:00
+  report: docs/features/reports/M6.120.md
+  commits: [5494e7a8, e0b8c008, 93faf7bb, 1a7893d3]
+  falsifierGoSha: 1a7893d3
 - id: M6.121
   milestone: M6
   title: 'Wellness / Load balance: Load focus is a card like the chart cards (title, day, feedback line), its three bars
