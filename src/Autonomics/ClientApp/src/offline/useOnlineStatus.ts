@@ -35,8 +35,12 @@ function isHidden(): boolean {
 	return typeof document !== "undefined" && document.visibilityState === "hidden";
 }
 
+function isBrowserOffline(): boolean {
+	return typeof navigator !== "undefined" && !navigator.onLine;
+}
+
 function syncRecheckTimer(): void {
-	if (reachable || listeners.size === 0 || isHidden()) {
+	if (reachable || listeners.size === 0 || isHidden() || isBrowserOffline()) {
 		stopRecheckTimer();
 		return;
 	}
@@ -80,7 +84,7 @@ async function recheckServer(): Promise<void> {
 }
 
 function getSnapshot(): boolean {
-	if (typeof navigator !== "undefined" && !navigator.onLine) {
+	if (isBrowserOffline()) {
 		return false;
 	}
 
@@ -120,6 +124,7 @@ const onWindowOnline = () => {
 	}
 
 	// Browser regained connectivity (e.g. cellular), so verify the server actually answers before going online.
+	syncRecheckTimer();
 	void recheckServer();
 };
 

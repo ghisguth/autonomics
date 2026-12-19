@@ -178,4 +178,35 @@ describe("useOnlineStatus (server reachability)", () => {
 		expect(result.current).toBe(false);
 		expect(onlineManager.isOnline()).toBe(false);
 	});
+
+	it("skips the 60 s re-check timer while navigator.onLine is false and resumes it when online fires with a failing probe", async () => {
+		vi.useFakeTimers();
+		const { result } = renderHook(() => useOnlineStatus());
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 503 }));
+
+		await act(async () => {
+			Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+			window.dispatchEvent(new Event("offline"));
+		});
+		expect(result.current).toBe(false);
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(RECHECK_INTERVAL_MS * 2);
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
+
+		await act(async () => {
+			Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+			window.dispatchEvent(new Event("online"));
+			await Promise.resolve();
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(result.current).toBe(false);
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(RECHECK_INTERVAL_MS);
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(result.current).toBe(false);
+	});
 });
