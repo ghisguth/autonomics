@@ -456,5 +456,16 @@ class PublicExportTest(RepoCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
+    def test_read_objects_batch_fails_closed_on_a_missing_object(self):
+        """A sha the batch reader cannot read is an error, never silently left out of the scan."""
+        self.write("kept.txt", "kept\n")
+        self.commit("docs: kept")
+        sha = sh(self.repo, "rev-parse", "HEAD:kept.txt").strip()
+        self.assertEqual([(sha, b"kept\n")], list(public_export.read_objects_batch(self.repo, [sha])))
+        missing = "0" * 40
+        with self.assertRaises(public_export.ExportError) as raised:
+            list(public_export.read_objects_batch(self.repo, [sha, missing]))
+        self.assertIn(missing, str(raised.exception))
+
 if __name__ == "__main__":
     unittest.main()

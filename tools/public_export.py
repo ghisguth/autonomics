@@ -241,7 +241,8 @@ def batch_object_sizes(repo, shas):
 
 
 def read_objects_batch(repo, shas):
-    """Yield (sha, data_bytes) for each existing object in shas via git cat-file --batch."""
+    """Yield (sha, data_bytes) for each object in shas via git cat-file --batch. Fails closed: a missing object, a
+    short read or a failed git raises ExportError, so the verify never counts an unread blob as clean."""
     if not shas:
         return
     payload = ("\n".join(shas) + "\n").encode("ascii")
@@ -249,18 +250,25 @@ def read_objects_batch(repo, shas):
         feed.write(payload)
         feed.seek(0)
         proc = subprocess.Popen(["git", "-C", repo, "cat-file", "--batch"], stdin=feed, stdout=subprocess.PIPE)
-        while True:
-            header = proc.stdout.readline()
-            if not header:
-                break
-            parts = header.decode("ascii", errors="replace").split()
-            if len(parts) < 3 or parts[1] == "missing":
-                continue
-            sha, size = parts[0], int(parts[2])
-            data = proc.stdout.read(size)
-            proc.stdout.read(1)  # trailing newline
-            yield sha, data
-        proc.wait()
+        try:
+            while True:
+                header = proc.stdout.readline()
+                if not header:
+                    break
+                parts = header.decode("ascii", errors="replace").split()
+                if len(parts) < 3:
+                    raise ExportError("git cat-file could not read object: %s" % header.decode("ascii", "replace").strip())
+                sha, size = parts[0], int(parts[2])
+                data = proc.stdout.read(size)
+                if len(data) != size:
+                    raise ExportError("short read of object %s: %d of %d bytes" % (sha, len(data), size))
+                proc.stdout.read(1)  # trailing newline
+                yield sha, data
+        finally:
+            proc.stdout.close()
+            code = proc.wait()
+        if code != 0:
+            raise ExportError("git cat-file --batch exited %d" % code)
 
 
 def count_dropped_only_commits(repo, drop_paths):
