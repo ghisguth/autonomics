@@ -455,7 +455,6 @@ class PublicExportTest(RepoCase):
         proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=10)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
-
     def test_read_objects_batch_fails_closed_on_a_missing_object(self):
         """A sha the batch reader cannot read is an error, never silently left out of the scan."""
         self.write("kept.txt", "kept\n")
