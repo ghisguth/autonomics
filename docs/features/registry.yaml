@@ -8680,7 +8680,7 @@ tasks:
     deploy'
   tier: T2
   kind: infra
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
     let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why the fuck you
