@@ -8833,7 +8833,7 @@ tasks:
   title: Confirm M5.43 CI lint job passes on GitHub Actions on the next public-export push (report-only from owner evidence)
   tier: T1
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B016 review. M5.42 pushed 36c52819..60f75fc8 before M5.43 (1f141a9d) landed, so the CI run cited in M5.42 covered
     build-and-test, visual, and gitleaks only; M5.43 falsifier Round 1 listed actual GitHub Actions execution under Not
@@ -8853,6 +8853,8 @@ tasks:
     notes: 'run 50583252809 annotation on 96f12756: Node.js 20 is deprecated, actions/checkout@v4, setup-dotnet@v4, setup-node@v4,
       setup-python@v5 forced onto Node 24; owner 2026-12-19: add it to M5.44'}
   batch: B017
+  startedAt: 2026-12-19T21:15-08:00
+  brief: docs/features/briefs/M5.44.md
 - id: M4.79
   milestone: M4
   title: 'Gates out of the deploy: make deploy and make deploy-prod become skaffold run (local) and skaffold run -p prod
