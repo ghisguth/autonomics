@@ -8783,3 +8783,18 @@ tasks:
   report: docs/features/reports/M5.43.md
   commits: [1f141a9d]
   falsifierGoSha: 1f141a9d
+- id: M4.78
+  milestone: M4
+  title: 'Client test flakes under parallel load: App.test lazy routes (300ms Suspense throttle) and WellnessView multi-year
+    tests (5s timeout)'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: B016 review from M4.77 report Found, not fixed and falsifier Round 1 (E4, Observations). (1) App.test.tsx other
+    first-visited lazy routes (Settings, Runs, Strength, Wellness, Body, Hypotheses) wait 309-319ms unloaded vs 9-62ms
+    on second visit due to React 19 FALLBACK_THROTTLE_MS = 300; Settings hit 1049ms across two findBy calls in the baseline
+    parallel run. (2) WellnessView.test.tsx:318 "draws the steps 7-day mean over a multi-year range" (baseline run) and
+    :377 "draws the 7-day max HR peak over a multi-year range" (baseline run and extra run at load 34.32) timed out at
+    Vitest 5000ms default under heavy parallel CPU load. Neither was introduced by M4.77 (5e710bce).
+  fixes: none
