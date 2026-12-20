@@ -8901,10 +8901,12 @@ tasks:
     gitleaks in CI) stay'
   tier: T1
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Owner 2026-12-19: Remove public export tools, no more relevant. Add task to this batch for it, to clean it up.
     This repo is the public primary; no private checkout in work. Found: git grep -ln ''public_export|public-export''
     (Makefile:54,499-506, docs/infra/PUBLIC-EXPORT.md, tools/public_export.py, tools/public_export.yaml, tools/tests/test_public_export.py),
     .gitleaks.toml:2. docs/features history (registry notes, reports, DECISIONS) stays as written.'
   batch: B017
+  startedAt: 2026-12-19T21:46-08:00
+  brief: docs/features/briefs/M5.45.md
