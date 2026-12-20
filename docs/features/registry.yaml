@@ -8818,5 +8818,12 @@ tasks:
     Actions run 50583252809 on 96f12756 succeeded: build-and-test, lint (1m54s: dotnet format, ruff, eslint, prettier,
     typecheck all green), visual, gitleaks. The single annotation is GitHub''s Node.js 20 deprecation warning for actions/checkout@v4,
     setup-dotnet@v4, setup-node@v4, setup-python@v5 (forced onto Node 24), not a lint finding. Repo is public and pushed
-    directly (no export step).'
+    directly (no export step). [2026-12-19 item 2] Move the CI workflow actions off Node 20: actions/checkout, setup-dotnet,
+    setup-node, setup-python to their current major versions in .github/workflows/ci.yml (every job), test_ci.py kept
+    green (fixes none)'
   fixes: none
+  items:
+  - {n: 2, title: 'Move the CI workflow actions off Node 20: actions/checkout, setup-dotnet, setup-node, setup-python
+      to their current major versions in .github/workflows/ci.yml (every job), test_ci.py kept green', fixes: none, at: '2026-12-19T21:09-08:00',
+    notes: 'run 50583252809 annotation on 96f12756: Node.js 20 is deprecated, actions/checkout@v4, setup-dotnet@v4, setup-node@v4,
+      setup-python@v5 forced onto Node 24; owner 2026-12-19: add it to M5.44'}
