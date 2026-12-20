@@ -102,7 +102,7 @@ in the browser.
 ## 5. Observability
 OpenTelemetry for traces, metrics and logs (`Autonomics.ServiceDefaults`), exported to the shared aspire-dashboard
 locally and the otel-collector in production when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Health: `/livez` (process),
-`/readyz` (both databases), `/health` (JSON detail). Sync health metrics and alerts are backlog task M4.8.
+`/readyz` (both databases), `/health` (JSON detail).
 
 The metrics pipeline also listens to the `Npgsql` meter (database commands and connection pools). The dashboard
 "Autonomics service" (uid `autonomics`) lives in `deploy/grafana/autonomics.json`: overview, routes, outbound Garmin
@@ -110,6 +110,17 @@ calls, database, runtime summary, logs and traces, with a link to the shared .NE
 the file into the ConfigMap `grafana-dashboards-autonomics` in namespace `observability`, so `make deploy-prod` ships it
 and Grafana's provider loads it into the folder "Autonomics" within a minute (a dashboard titled like its folder is
 refused, hence the title). The local cluster has no Grafana.
+
+The app also emits its own Garmin-sync instruments on the `Autonomics` meter (`src/Autonomics/Sync/SyncMetrics.cs`):
+the counter `autonomics.sync.runs` (tags `sync_status`, `sync_trigger`), the histogram `autonomics.sync.run.duration`
+(ms) and the gauge `autonomics.sync.last_success.timestamp` (s). The dashboard's Sync row shows them as last
+successful sync, runs by status and p95 run duration. Two Grafana-managed alerts ship from
+`deploy/grafana/alerting/autonomics.yaml` as the ConfigMap `grafana-alerting-autonomics` in namespace `observability`
+(both prod overlays): `autonomics-sync-stale` (no success in 26 h — past the overnight gap; `noDataState: OK`, since
+a dead app's series drops) and `autonomics-sync-failing` (more than 2 failed runs in 2 h). They are Grafana-managed,
+without Alertmanager or contact point (channels deferred, 2026-12-09), so they surface in the Grafana UI only; the
+shared Grafana must mount the ConfigMap at its provisioning alerting directory (a user-run step, as the dashboard
+provider needed); until then the rules are inert.
 
 ## 6. Deployment view
 Skaffold builds three images (`autonomics`, `-migration`, `-e2e`, in the `AUTONOMICS_REGISTRY` registry) and
