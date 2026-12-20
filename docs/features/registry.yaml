@@ -8690,7 +8690,7 @@ tasks:
     as the plain-docker path. make deploy and make deploy-prod keep the full pipeline (tests, migrate, deploy, e2e)'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
     let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why the fuck you
@@ -8716,7 +8716,7 @@ tasks:
     ready] brief amended for skaffold v2.26.0 premise findings'
   fixes: none
   batch: B017
-  startedAt: 2026-12-19T21:16-08:00
+  startedAt: 2026-12-19T21:20-08:00
   brief: docs/features/briefs/M4.76.md
 - id: M4.77
   milestone: M4
