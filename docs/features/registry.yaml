@@ -8455,7 +8455,7 @@ tasks:
     at 390x844 @2x), README table updated, no identifier in any image'
   tier: T1
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: [M4.74, M6.118, M6.122]
   notes: 'Architect 2026-12-18, the owner''s word: "screenshots in docs old, can you add task to update screenshots?".
     The README images (docs/images/dashboard-light.png, dashboard-dark.png, dashboard-phone-dark.png, hypotheses.png,
@@ -8481,6 +8481,8 @@ tasks:
     Wellness HRV|Wellness VO2, phone light|phone dark (each phone img width=250, cells align=center). Capture with Chrome
     on macOS, GET only, same views every time (a script, not by hand). The falsifier names all eight images it opened.'
   batch: B015
+  startedAt: 2026-12-19T16:19-08:00
+  brief: docs/features/briefs/M5.39.md
 - id: M4.75
   milestone: M4
   title: 'Offline: no warm-cache prefetch before reachability is known on a cold start away from home, no 60 s re-check
