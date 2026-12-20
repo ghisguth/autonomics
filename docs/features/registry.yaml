@@ -8690,7 +8690,7 @@ tasks:
     as the plain-docker path. make deploy and make deploy-prod keep the full pipeline (tests, migrate, deploy, e2e)'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
     let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why the fuck you
@@ -8719,6 +8719,10 @@ tasks:
   startedAt: 2026-12-19T21:20-08:00
   brief: docs/features/briefs/M4.76.md
   rejections: {work: 1}
+  doneAt: 2026-12-19T21:46-08:00
+  report: docs/features/reports/M4.76.md
+  commits: [eb43249c, b8b6001d, 107755e4, 870567c4, 4df79b1f, 47255ccc]
+  falsifierGoSha: 47255ccc
 - id: M4.77
   milestone: M4
   title: 'Flaky client test: App.test "asks for the default range ending on the day in the configured zone" fails under
