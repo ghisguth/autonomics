@@ -8690,7 +8690,7 @@ tasks:
     as the plain-docker path. make deploy and make deploy-prod keep the full pipeline (tests, migrate, deploy, e2e)'
   tier: T2
   kind: infra
-  status: in-progress
+  status: blocked
   depends_on: []
   notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
     let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why the fuck you
@@ -8710,7 +8710,9 @@ tasks:
     in the target: make deploy and make deploy-prod run the tests, deploy, then e2e; (2) the gates also run on their own,
     outside any deploy: make test (unit and component), make e2e / make e2e-prod (in-cluster e2e, plus the sync proof
     locally), make check / check-task / check-batch. Both must still hold after this task; the report shows make test
-    and make e2e run alone on Rancher Desktop.'
+    and make e2e run alone on Rancher Desktop. [2026-12-19 blocked] premise: skaffold v2.26.0 (1) requires root prod profile
+    + both activeProfiles entries for -p prod; (2) deploy.kubectl.hooks.before runs in caller cwd (repo root); (3) skaffold
+    run -p prod runs build (push:true) and kustomize/prod-local render before deploy.kubectl.hooks.before'
   fixes: none
   batch: B017
   startedAt: 2026-12-19T21:16-08:00
