@@ -255,10 +255,14 @@ batches:
   proposal: []
 - id: B019
   milestone: M4
-  status: open
+  status: closed
   base: 8a3aba870a6e69b79668f5066d049f9e786a765c
   tasks: [M4.82, M4.83]
   openedAt: 2026-12-19T23:11-08:00
+  closedAt: 2026-12-20T13:51-08:00
+  review: docs/features/batches/B019.review.md
+  verdict: CONTINUE
+  proposal: [M4.71, M4.81, M4.8]
 tasks:
 - id: M0.1
   milestone: M0
