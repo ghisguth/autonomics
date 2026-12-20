@@ -1776,7 +1776,7 @@ tasks:
   title: Sync metrics on the Autonomics meter, on the Autonomics dashboard, and alerts (moved from M3.5)
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'User 2026-12-09: alerts go to the deep backlog; observability stays as for LetUsCook (OTLP to the shared observability
     stack: Grafana, Prometheus, Loki, Tempo; no Alertmanager, no alert rules, no dashboard provisioning). Findings for
@@ -1791,6 +1791,8 @@ tasks:
     job is autonomics/autonomics (honor_labels). New panels go in that file; rate panels need interval 4m (60s OTel export).
     Grafana is 10.2 with anonymous Admin; alerts would be Grafana-managed (no Alertmanager in the stack).'
   batch: B020
+  startedAt: 2026-12-20T15:39-08:00
+  brief: docs/features/briefs/M4.8.md
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
