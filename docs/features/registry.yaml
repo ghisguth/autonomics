@@ -38,10 +38,14 @@ milestones:
   status: done, notes: '[2026-12-10 exit] was ''tools/check.toml says profile = "full"; make check-batch runs every suite
     green; the sync-health alert fires in a drill.'': the sync-health alert drill moved to M4.8 (backlog), user 2026-12-09',
   closedAt: '2026-12-19T20:40-08:00', evidence: docs/features/batches/B016.review.md}
-- {id: M5, name: Open-source readiness, exit: 'A clean public export needs no hand edits: no machine-specific paths or
-    homelab names outside one site file, the time zone is configuration, docker compose runs the stack with MockGarmin,
-    credentials come from secrets, and a README, notices and PII rules for strangers exist.', status: open, notes: '[2026-12-11
-    added] User 2026-12-11: not publishing from this repo; simple changes now that bring a future public export closer'}
+- {id: M5, name: Open-source readiness, exit: 'The repository is public and is the primary: no machine-specific paths
+    or homelab names outside one site file, the time zone is configuration, docker compose runs the stack with MockGarmin,
+    credentials come from secrets, a README, notices and PII rules for strangers exist, and personal data is kept out
+    by make check and gitleaks in CI.', status: open, notes: '[2026-12-11 added] User 2026-12-11: not publishing from
+    this repo; simple changes now that bring a future public export closer [2026-12-19 exit] was ''A clean public export
+    needs no hand edits: no machine-specific paths or homelab names outside one site file, the time zone is configuration,
+    docker compose runs the stack with MockGarmin, credentials come from secrets, and a README, notices and PII rules
+    for strangers exist.'': owner 2026-12-19: no more public export; this repo is the public primary'}
 - {id: M6, name: Review fixes (2026-12-12 project review), exit: 'Every row filed from the 2026-12-12 project review (data/reviews,
     gitignored) is done, rejected, or moved to the M4 backlog', status: planned, notes: '[2026-12-12 added] User 2026-12-12:
     ingest the external project review into a new milestone; the architect verified each item against the code and local
