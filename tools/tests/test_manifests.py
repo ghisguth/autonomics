@@ -1286,7 +1286,10 @@ class GrafanaDashboardTests(unittest.TestCase):
                        if uid == "prometheus"]
         self.assertTrue(expressions)
         for title, expr in expressions:
-            self.assertRegex(expr, r'job=~?"\$job"', title)
+            selectors = re.findall(r"\w+\{[^}]*\}", expr)
+            self.assertTrue(selectors, title)
+            for selector in selectors:
+                self.assertRegex(selector, r'(?<!\w)job=~?"\$job"', f"{title}: {selector}")
 
     def test_rate_panels_use_a_min_interval_of_four_minutes(self):
         """The apps export metrics every 60 s and $__rate_interval is max(interval + 15 s scrape, 4 x scrape): only a
