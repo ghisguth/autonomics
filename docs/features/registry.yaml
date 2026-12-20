@@ -8208,7 +8208,7 @@ tasks:
   title: 'env: ClientApp node_modules/.bin was empty; npm ci repaired it (workstation-local)'
   tier: T0
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'M4.59 check-task went RED (spa-types, spa-lint, spa-format, all "tsc: command not found"-class) at 811d4c9c
     and GREEN on the rerun with no repo change: the local ClientApp node_modules had an empty .bin (broken/partial install
@@ -8218,6 +8218,9 @@ tasks:
   startedAt: 2026-12-20T15:09-08:00
   brief: docs/features/briefs/M4.71.md
   group: M4.71,M4.81
+  doneAt: 2026-12-20T15:36-08:00
+  report: docs/features/reports/M4.71.md
+  commits: [99d0e9ce, b9053f10]
 - id: M5.36
   milestone: M5
   title: 'Deploy tests: every skaffold profile string the scripts pass for production resolves offline; the db-seed TARGET=prod
@@ -8977,7 +8980,7 @@ tasks:
   title: Preserve real APFS directory casing for lane paths on macOS so dotnet test loads .editorconfig
   tier: T1
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: B017 review from M4.76 Found, not fixed. On macOS APFS, the lane path on disk used /private/tmp/autonomics/Autonomics/lanes/M4.76
     (capital A); invoking dotnet test through the lowercase alias /private/tmp/autonomics/autonomics/lanes/M4.76 dropped
@@ -8987,6 +8990,10 @@ tasks:
   startedAt: 2026-12-20T15:09-08:00
   brief: docs/features/briefs/M4.81.md
   group: M4.71,M4.81
+  doneAt: 2026-12-20T15:36-08:00
+  report: docs/features/reports/M4.81.md
+  commits: [99d0e9ce, b9053f10]
+  falsifierGoSha: b9053f10
 - id: M4.82
   milestone: M4
   title: 'Grafana dashboard for Autonomics shipped from this repo: deploy/grafana/autonomics.json as the ConfigMap grafana-dashboards-autonomics
