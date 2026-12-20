@@ -8740,3 +8740,13 @@ tasks:
     push 36c52819..60f75fc8 to the GitHub repo, CI green (build, tests, visual, gitleaks); make compose-up MOCK=1 in the
     fresh clone: all 6 containers healthy, app at http://localhost:8080/autonomics/, then compose-down. Only the report
     remains.'
+- id: M5.43
+  milestone: M5
+  title: 'CI lint job: dotnet format --verify-no-changes, ruff, eslint, prettier --check and the SPA type check run on
+    every push and pull request'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Owner 2026-12-19: CI runs build, tests, visual and gitleaks but no lint; make check holds them locally but also
+    checks history and the registry, which a public CI run cannot. One job, the five commands, unpiped.'
