@@ -106,9 +106,10 @@ locally and the otel-collector in production when `OTEL_EXPORTER_OTLP_ENDPOINT` 
 
 The metrics pipeline also listens to the `Npgsql` meter (database commands and connection pools). The dashboard
 "Autonomics service" (uid `autonomics`) lives in `deploy/grafana/autonomics.json`: overview, routes, outbound Garmin
-calls, database, runtime summary, logs and traces, with a link to the shared .NET dashboard. Both prod overlays turn the file
-into the ConfigMap `grafana-dashboards-autonomics` in namespace `observability`, so `make deploy-prod` ships it and
-Grafana's provider loads it into the folder "Autonomics" within a minute. The local cluster has no Grafana.
+calls, database, runtime summary, logs and traces, with a link to the shared .NET dashboard. Both prod overlays turn
+the file into the ConfigMap `grafana-dashboards-autonomics` in namespace `observability`, so `make deploy-prod` ships it
+and Grafana's provider loads it into the folder "Autonomics" within a minute (a dashboard titled like its folder is
+refused, hence the title). The local cluster has no Grafana.
 
 ## 6. Deployment view
 Skaffold builds three images (`autonomics`, `-migration`, `-e2e`, in the `AUTONOMICS_REGISTRY` registry) and
