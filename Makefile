@@ -346,7 +346,8 @@ initialize-storage-prod: ## Deploy the production volume, Postgres and the night
 
 skaffold-config-prod: ## Save the production registry as skaffold's default-repo for $(CTX_PROD) (writes ~/.skaffold/config)
 	@$(prod-guard)
-	@skaffold config set --kube-context=$(CTX_PROD) default-repo "$$(bash -c '. deploy/scripts/site.sh && site_value AUTONOMICS_REGISTRY')"
+	@repo="$$(bash -c '. deploy/scripts/site.sh && site_value AUTONOMICS_REGISTRY')" || exit $$?; \
+	skaffold config set --kube-context=$(CTX_PROD) default-repo "$$repo"
 
 initialize-rancher: infra-check deploy-dev-cert postgres-secret-upload initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
 	@echo "✅ Autonomics is up: https://localhost/autonomics/"

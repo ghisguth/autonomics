@@ -2198,6 +2198,29 @@ class SimpleDeployTests(unittest.TestCase):
         init_line = next(line for line in text.splitlines() if line.startswith("initialize-prod:"))
         self.assertIn("skaffold-config-prod", init_line.split("##")[0].split())
 
+    def test_skaffold_config_prod_refuses_empty_registry_without_calling_skaffold(self):
+        shutil.copy(os.path.join(ROOT, "Makefile"), self.tmp.name)
+        fake_bin = os.path.join(self.tmp.name, "bin")
+        os.makedirs(fake_bin)
+        calls = os.path.join(self.tmp.name, "skaffold.calls")
+        stub = os.path.join(fake_bin, "skaffold")
+        with open(stub, "w", encoding="utf-8") as handle:
+            handle.write(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{calls}"\n')
+        os.chmod(stub, 0o755)
+        env = {k: v for k, v in os.environ.items() if k not in ("MAKELEVEL", "MAKEFLAGS")}
+        env["PATH"] = fake_bin + os.pathsep + env["PATH"]
+        for name in ("deploy/site.env", "deploy/site.local.env"):
+            path = os.path.join(self.tmp.name, name)
+            with open(path, encoding="utf-8") as handle:
+                content = handle.read().replace(f"AUTONOMICS_REGISTRY={self.REGISTRY}", "AUTONOMICS_REGISTRY=")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(content)
+        result = subprocess.run(["make", "--no-print-directory", "skaffold-config-prod"],
+                                cwd=self.tmp.name, env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(0, result.returncode, result.stdout)
+        self.assertIn("AUTONOMICS_REGISTRY", result.stderr)
+        self.assertFalse(os.path.exists(calls), f"skaffold was called: {calls}")
+
     def test_deploy_script_drops_explicit_migrate_call_and_keeps_full_pipeline(self):
         with open(os.path.join(ROOT, "deploy", "scripts", "deploy.sh"), encoding="utf-8") as handle:
             text = handle.read()
