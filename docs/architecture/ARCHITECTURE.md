@@ -104,6 +104,12 @@ OpenTelemetry for traces, metrics and logs (`Autonomics.ServiceDefaults`), expor
 locally and the otel-collector in production when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Health: `/livez` (process),
 `/readyz` (both databases), `/health` (JSON detail). Sync health metrics and alerts are backlog task M4.8.
 
+The metrics pipeline also listens to the `Npgsql` meter (database commands and connection pools). The dashboard
+"Autonomics" (uid `autonomics`) lives in `deploy/grafana/autonomics.json`: overview, routes, outbound Garmin calls,
+database, runtime summary, logs and traces, with a link to the shared .NET dashboard. Both prod overlays turn the file
+into the ConfigMap `grafana-dashboards-autonomics` in namespace `observability`, so `make deploy-prod` ships it and
+Grafana's provider loads it into the folder "Autonomics" within a minute. The local cluster has no Grafana.
+
 ## 6. Deployment view
 Skaffold builds three images (`autonomics`, `-migration`, `-e2e`, in the `AUTONOMICS_REGISTRY` registry) and
 deploys per kube context; a `prod` profile per config is chosen by the scripts for the `AUTONOMICS_PROD_CONTEXT`
