@@ -61,6 +61,10 @@ profiles:
       - op: replace
         path: /deploy/kubectl/hooks/before/0/host/command/2
         value: "prod"
+      # Every prod object names its namespace and the Grafana ConfigMap lives in observability: a default namespace
+      # makes kubectl refuse it ("does not match the namespace").
+      - op: remove
+        path: /deploy/kubectl/defaultNamespace
   - name: prod-local
     # The same kustomize swap as the prod profile, repointed at kustomize/prod-local: the site ConfigMap there merges
     # deploy/site.env with the gitignored deploy/site.local.env, so the rendered manifests carry this deployment's

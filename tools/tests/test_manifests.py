@@ -1389,6 +1389,23 @@ class SiteProfileTests(unittest.TestCase):
             if os.path.basename(path) != "skaffold.yaml":
                 self.assertIn("prod", [p["name"] for p in config["profiles"]], path)
 
+    def test_prod_profile_drops_the_default_namespace_and_every_prod_object_names_its_own(self):
+        """A default namespace makes kubectl refuse the Grafana ConfigMap that lives in observability (M4.83)."""
+        with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+        prod = next(p for p in config["profiles"] if p["name"] == "prod")
+        removes = [p for p in prod["patches"] if p["op"] == "remove"]
+        self.assertEqual(["/deploy/kubectl/defaultNamespace"], [p["path"] for p in removes])
+        rendered = subprocess.run(
+            ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone",
+             os.path.join(ROOT, "deploy", "kustomize", "prod")],
+            capture_output=True, text=True, check=True).stdout
+        documents = [d for d in yaml.safe_load_all(rendered) if d]
+        self.assertIn("ConfigMap", [d["kind"] for d in documents])
+        unnamed = [f"{d['kind']}/{d['metadata']['name']}" for d in documents
+                   if d["kind"] != "Namespace" and not d["metadata"].get("namespace")]
+        self.assertEqual([], unnamed, "with no default namespace every prod object must name its own")
+
 
 class SiteMakefileTests(unittest.TestCase):
     """The Makefile takes both kube contexts from deploy/site.env (overridden by the gitignored deploy/site.local.env)

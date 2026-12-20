@@ -120,7 +120,7 @@ public sealed partial class SyncScheduleTests
 		}
 	}
 
-	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof. Extended by M5.30 for the prod-local profile, which only repoints the kustomize paths at kustomize/prod-local, and by M4.76 for the before-deploy context-guard mode patch.
+	// passes-at-base: locks the existing prod profile patches of deploy/skaffold-autonomics.yaml; the M2.28 falsifier's mutations of the profile are its red proof. Extended by M4.83 for the remove patch of the default namespace, by M5.30 for the prod-local profile, which only repoints the kustomize paths at kustomize/prod-local, and by M4.76 for the before-deploy context-guard mode patch.
 	[Fact]
 	public void SkaffoldProdProfilesShouldHoldOnlyTheKustomizeSwapPatches()
 	{
@@ -136,9 +136,9 @@ public sealed partial class SyncScheduleTests
 		var values = Regex.Matches(profiles, @"^\s*value:(.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim()).ToList();
 
 		// Assert
-		var because = "deploy/skaffold-autonomics.yaml prod profiles may only swap rawYaml for kustomize/prod, switch the before-deploy context guard to prod, and repoint kustomize paths for kustomize/prod-local; " + Together;
-		ops.ShouldBe(["replace", "add", "replace", "replace"], because);
-		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize", "/deploy/kubectl/hooks/before/0/host/command/2", "/manifests/kustomize/paths"], because);
+		var because = "deploy/skaffold-autonomics.yaml prod profiles may only swap rawYaml for kustomize/prod, switch the before-deploy context guard to prod, drop the kubectl default namespace (the observability ConfigMap would be refused), and repoint kustomize paths for kustomize/prod-local; " + Together;
+		ops.ShouldBe(["replace", "add", "replace", "remove", "replace"], because);
+		paths.ShouldBe(["/manifests/rawYaml", "/manifests/kustomize", "/deploy/kubectl/hooks/before/0/host/command/2", "/deploy/kubectl/defaultNamespace", "/manifests/kustomize/paths"], because);
 		kustomizeDirs.ShouldBe(["kustomize/prod"], because);
 		values.ShouldBe(["[]", string.Empty, "\"prod\"", "[\"kustomize/prod-local\"]"], because);
 		Regex.Count(profiles, @"^\s*- name:\s*\S+\s*$", RegexOptions.Multiline).ShouldBe(2, because);
