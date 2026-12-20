@@ -8810,9 +8810,13 @@ tasks:
   kind: infra
   status: ready
   depends_on: []
-  notes: B016 review. M5.42 pushed 36c52819..60f75fc8 before M5.43 (1f141a9d) landed, so the CI run cited in M5.42 covered
+  notes: 'B016 review. M5.42 pushed 36c52819..60f75fc8 before M5.43 (1f141a9d) landed, so the CI run cited in M5.42 covered
     build-and-test, visual, and gitleaks only; M5.43 falsifier Round 1 listed actual GitHub Actions execution under Not
     reviewed. On the next export push, record the lint job result (dotnet format, ruff, eslint, prettier, typecheck) and
     note repo visibility, export destination, and non-baseline image inspection omitted from the M5.42 note. Agents never
-    push; owner reports the CI result.
+    push; owner reports the CI result. [2026-12-19 note] owner 2026-12-19: pushed 96f12756 to the public repo; GitHub
+    Actions run 50583252809 on 96f12756 succeeded: build-and-test, lint (1m54s: dotnet format, ruff, eslint, prettier,
+    typecheck all green), visual, gitleaks. The single annotation is GitHub''s Node.js 20 deprecation warning for actions/checkout@v4,
+    setup-dotnet@v4, setup-node@v4, setup-python@v5 (forced onto Node 24), not a lint finding. Repo is public and pushed
+    directly (no export step).'
   fixes: none
