@@ -8683,7 +8683,7 @@ tasks:
   milestone: M4
   title: 'Deploy made simple: skaffold run deploys the app, MockGarmin and migrations to the local cluster; skaffold run
     -p prod --kube-context=<prod> deploys production; each refuses the other''s context; docker compose up documented
-    as the plain-docker path (the gates leave the deploy in M4.79)'
+    as the plain-docker path. make deploy and make deploy-prod keep the full pipeline (tests, migrate, deploy, e2e)'
   tier: T2
   kind: infra
   status: ready
@@ -8694,7 +8694,11 @@ tasks:
     docker." To do after B015 closes. [2026-12-19 retitle] was ''Deploy made simple: skaffold run deploys to the local
     cluster, skaffold run -p <prod profile> --kube-context=<prod> deploys production, docker compose up runs it locally;
     gates and tests stay separate make targets, never inside the deploy'': architect 2026-12-19: split into M4.76 (skaffold
-    entry points) and M4.79 (gates out of make deploy) so each brief stays within its four core files'
+    entry points) and M4.79 (gates out of make deploy) so each brief stays within its four core files [2026-12-19 retitle]
+    was ''Deploy made simple: skaffold run deploys the app, MockGarmin and migrations to the local cluster; skaffold run
+    -p prod --kube-context=<prod> deploys production; each refuses the other''s context; docker compose up documented
+    as the plain-docker path (the gates leave the deploy in M4.79)'': owner 2026-12-19: make deploy-prod runs tests, deploys,
+    then e2e, as in LetUsCook; M4.79 cancelled'
   fixes: none
   batch: B017
 - id: M4.77
