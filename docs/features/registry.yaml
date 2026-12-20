@@ -253,6 +253,12 @@ batches:
   review: docs/features/batches/B018.review.md
   verdict: MILESTONE-DONE
   proposal: []
+- id: B019
+  milestone: M4
+  status: open
+  base: 8a3aba870a6e69b79668f5066d049f9e786a765c
+  tasks: [M4.82]
+  openedAt: 2026-12-19T23:11-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -8963,7 +8969,7 @@ tasks:
     to the shared .NET dashboard; Npgsql metrics turned on'
   tier: T2
   kind: infra
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'Owner 2026-12-19: can we get better .net dashboard? explore what metrics we have and implement good .net dashboard;
     dashboards for autonomics from this repo; implement using a sonnet subagent; do not close the task, the owner reviews
@@ -8972,3 +8978,4 @@ tasks:
     at /etc/grafana/dashboards-autonomics (folder Autonomics). Autonomics publishes .NET 11 built-in metrics (dotnet_*,
     http_server_request_duration_seconds, kestrel_*, http_client_*, aspnetcore_*), no Npgsql metrics (tracing only, HostingExtensions.cs:110)
     and nothing on the Autonomics meter (sync metrics stay M4.8).'
+  batch: B019
