@@ -8794,7 +8794,7 @@ tasks:
     tests (5s timeout)'
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: B016 review from M4.77 report Found, not fixed and falsifier Round 1 (E4, Observations). (1) App.test.tsx other
     first-visited lazy routes (Settings, Runs, Strength, Wellness, Body, Hypotheses) wait 309-319ms unloaded vs 9-62ms
