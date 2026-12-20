@@ -211,7 +211,7 @@ batches:
   status: open
   base: 2a0e5680055a8b4055c2c23552bab62d818f3e79
   tasks: [M3.44, M3.45, M4.73, M5.31, M2.32, M5.35, M5.37, M2.11, M4.74, M6.118, M5.38, M4.75, M5.40, M6.119, M6.120,
-    M6.121, M6.122, M5.39]
+    M6.121, M6.122, M5.39, M5.41]
   openedAt: 2026-12-18T11:40-08:00
 tasks:
 - id: M0.1
@@ -8678,3 +8678,19 @@ tasks:
   notes: 'Architect 2026-12-19: check-task RED at 552227d9 (tests-client, 1 of 1375) then GREEN with no change; the test
     fakes Date (toFake: [Date]) and waits with findByRole for the summary, which times out under load. Log .git/arg/red/check-task.red-552227d9-20261220T002925344832Z.log.'
   fixes: none
+- id: M5.41
+  milestone: M5
+  title: 'public_export verify fails open: read_objects_batch skips missing objects and ignores git cat-file exit status,
+    so an unread blob is never scanned and verify still reports 0 findings'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'B015 review. tools/public_export.py:243-263 read_objects_batch: "missing" headers are skipped (continue), proc.returncode
+    is never checked after proc.wait(), proc.stdout never closed (the ResourceWarning M5.35 report lists under Found,
+    not fixed). verify_export at :467 scans only what the generator yields, so a blob listed by collect_commit_blobs but
+    not returned is silently unscanned; the PII verify is the gate before the public push (docs/infra/PUBLIC-EXPORT.md
+    Export steps 2-3). Done when: every requested blob is read or verify reports a finding/exits non-zero; a non-zero
+    cat-file exit fails; a test plants a missing blob and goes red at BASE.'
+  fixes: M5.35
+  batch: B015
