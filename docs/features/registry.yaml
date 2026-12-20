@@ -257,7 +257,7 @@ batches:
   milestone: M4
   status: open
   base: 8a3aba870a6e69b79668f5066d049f9e786a765c
-  tasks: [M4.82]
+  tasks: [M4.82, M4.83]
   openedAt: 2026-12-19T23:11-08:00
 tasks:
 - id: M0.1
@@ -8982,3 +8982,20 @@ tasks:
   startedAt: 2026-12-19T23:11-08:00
   brief: docs/features/briefs/M4.82.md
   rejections: {tests: 1, work: 1}
+- id: M4.83
+  milestone: M4
+  title: 'Production deploy refuses the Grafana dashboard ConfigMap: the app config''s kubectl defaultNamespace autonomics
+    makes kubectl reject an object in namespace observability; drop defaultNamespace in the prod profile (every prod object
+    names its namespace) and lock it with a test'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect 2026-12-20: after the owner''s make deploy-prod at 9c52151f, production runs the new app but configmap
+    grafana-dashboards-autonomics is absent from every namespace. skaffold render -p prod,prod-local,autonomics includes
+    it with namespace observability; deploy/skaffold-autonomics.yaml sets deploy.kubectl.defaultNamespace autonomics,
+    so kubectl apply -n autonomics fails: ''the namespace from the provided object "observability" does not match the
+    namespace "autonomics". You must pass --namespace=observability'' (reproduced with kubectl apply --dry-run=client).
+    deploy.sh then stops before rollout and e2e. check-batch cannot catch it: the local config has no prod overlay.'
+  fixes: M4.82
+  batch: B019
