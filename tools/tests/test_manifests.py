@@ -1323,7 +1323,8 @@ class GrafanaDashboardTests(unittest.TestCase):
             self.assertTrue(target["instant"], target["refId"])
             self.assertIn("[$__range]", target["expr"], target["refId"])
             self.assertNotIn("$__rate_interval", target["expr"], target["refId"])
-        self.assertIn("filterByValue", [t["id"] for t in panel["transformations"]], "routes without requests are hidden")
+        ids = [t["id"] for t in panel["transformations"]]
+        self.assertIn("filterByValue", ids, "routes without requests are hidden")
 
     def test_job_variable_defaults_to_the_autonomics_job(self):
         job = next(v for v in self.dashboard["templating"]["list"] if v["name"] == "job")
