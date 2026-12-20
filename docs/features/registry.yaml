@@ -8702,7 +8702,11 @@ tasks:
     deploy.sh stays the full pipeline (build, unit and component tests, migrations, deploy, rollout, in-cluster e2e, local
     sync proof), as LetUsCook''s deploy/scripts/deploy.sh. Its brief item 6 removes only the explicit migrate call because
     the before-deploy hook now migrates inside skaffold deploy, still after the tests and before the rollout; nothing
-    else leaves deploy.sh. The brief''s title note about M4.79 is void.'
+    else leaves deploy.sh. The brief''s title note about M4.79 is void. [2026-12-19 note] Owner 2026-12-19: (1) gates
+    in the target: make deploy and make deploy-prod run the tests, deploy, then e2e; (2) the gates also run on their own,
+    outside any deploy: make test (unit and component), make e2e / make e2e-prod (in-cluster e2e, plus the sync proof
+    locally), make check / check-task / check-batch. Both must still hold after this task; the report shows make test
+    and make e2e run alone on Rancher Desktop.'
   fixes: none
   batch: B017
 - id: M4.77
