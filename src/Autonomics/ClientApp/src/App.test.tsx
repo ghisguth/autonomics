@@ -57,13 +57,15 @@ describe("App", () => {
 	});
 
 	it("asks for the default range ending on the day in the configured zone", async () => {
+		// Preload the lazy SummaryPage chunk so its first transform does not eat into findByRole's wait, and allow headroom past React 19's 300ms Suspense fallback throttle under load.
+		await import("./summary/SummaryPage");
 		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T23:30:00Z") });
 		const answer = vi.mocked(fetch).getMockImplementation()!;
 		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/status" ? new Response(JSON.stringify({ ...status, timeZone: "Europe/Berlin" })) : answer(input, init)));
 
 		renderAt("/autonomics/summary");
 
-		await screen.findByRole("group", { name: "Avg HRV" });
+		await screen.findByRole("group", { name: "Avg HRV" }, { timeout: 3000 });
 		const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
 		expect(urls.some((url) => url.startsWith("/autonomics/api/summary?from=2026-09-12&to=2026-12-10"))).toBe(true);
 	});
