@@ -8735,4 +8735,8 @@ tasks:
   depends_on: [M5.41]
   notes: 'B015 review, proposed for B016. Owner goal 2026-12-19: after M2 closes, the public export (M5.35 tooling, M5.38/M5.40
     CI green on the private GitHub repo). docs/infra/PUBLIC-EXPORT.md Before the export 1-5 and Export steps 1-5; agents
-    never push, the owner does step 5 and reports the CI run. After M5.41 so the blob scan cannot fail open.'
+    never push, the owner does step 5 and reports the CI run. After M5.41 so the blob scan cannot fail open. [2026-12-19
+    note] Owner 2026-12-19 in the public clone: make public-export verify clean (0 findings, 9226 blobs, 3547 commits),
+    push 36c52819..60f75fc8 to the GitHub repo, CI green (build, tests, visual, gitleaks); make compose-up MOCK=1 in the
+    fresh clone: all 6 containers healthy, app at http://localhost:8080/autonomics/, then compose-down. Only the report
+    remains.'
