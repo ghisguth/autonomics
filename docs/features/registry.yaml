@@ -8718,6 +8718,7 @@ tasks:
   batch: B017
   startedAt: 2026-12-19T21:20-08:00
   brief: docs/features/briefs/M4.76.md
+  rejections: {work: 1}
 - id: M4.77
   milestone: M4
   title: 'Flaky client test: App.test "asks for the default range ending on the day in the configured zone" fails under
