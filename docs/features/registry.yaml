@@ -8969,7 +8969,7 @@ tasks:
     to the shared .NET dashboard; Npgsql metrics turned on'
   tier: T2
   kind: infra
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Owner 2026-12-19: can we get better .net dashboard? explore what metrics we have and implement good .net dashboard;
     dashboards for autonomics from this repo; implement using a sonnet subagent; do not close the task, the owner reviews
@@ -8979,3 +8979,5 @@ tasks:
     http_server_request_duration_seconds, kestrel_*, http_client_*, aspnetcore_*), no Npgsql metrics (tracing only, HostingExtensions.cs:110)
     and nothing on the Autonomics meter (sync metrics stay M4.8).'
   batch: B019
+  startedAt: 2026-12-19T23:11-08:00
+  brief: docs/features/briefs/M4.82.md
