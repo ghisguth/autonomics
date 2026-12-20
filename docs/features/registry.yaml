@@ -8798,3 +8798,16 @@ tasks:
     :377 "draws the 7-day max HR peak over a multi-year range" (baseline run and extra run at load 34.32) timed out at
     Vitest 5000ms default under heavy parallel CPU load. Neither was introduced by M4.77 (5e710bce).
   fixes: none
+- id: M5.44
+  milestone: M5
+  title: Confirm M5.43 CI lint job passes on GitHub Actions on the next public-export push (report-only from owner evidence)
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: B016 review. M5.42 pushed 36c52819..60f75fc8 before M5.43 (1f141a9d) landed, so the CI run cited in M5.42 covered
+    build-and-test, visual, and gitleaks only; M5.43 falsifier Round 1 listed actual GitHub Actions execution under Not
+    reviewed. On the next export push, record the lint job result (dotnet format, ruff, eslint, prettier, typecheck) and
+    note repo visibility, export destination, and non-baseline image inspection omitted from the M5.42 note. Agents never
+    push; owner reports the CI result.
+  fixes: none
