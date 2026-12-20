@@ -8924,3 +8924,14 @@ tasks:
   notes: B017 review from M5.45 Found, not fixed and falsifier Round 1 Observations. git grep -n filter-repo outside docs/features/
     finds only requirements-dev.txt:5:git-filter-repo==2.47.0 (left untouched per M5.45 brief Do not touch).
   fixes: none
+- id: M4.81
+  milestone: M4
+  title: Preserve real APFS directory casing for lane paths on macOS so dotnet test loads .editorconfig
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: B017 review from M4.76 Found, not fixed. On macOS APFS, the lane path on disk used /private/tmp/autonomics/Autonomics/lanes/M4.76
+    (capital A); invoking dotnet test through the lowercase alias /private/tmp/autonomics/autonomics/lanes/M4.76 dropped
+    .editorconfig sections and failed on CS1591/SA1633. Candidate fix in arg-process / tools/arg.py lane path construction
+    (os.path.realpath or case-canonical path).
