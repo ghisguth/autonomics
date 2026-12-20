@@ -8642,3 +8642,17 @@ tasks:
   startedAt: 2026-12-19T15:05-08:00
   brief: docs/features/briefs/M6.122.md
   rejections: {tests: 2}
+- id: M4.76
+  milestone: M4
+  title: 'Deploy made simple: skaffold run deploys to the local cluster, skaffold run -p <prod profile> --kube-context=<prod>
+    deploys production, docker compose up runs it locally; gates and tests stay separate make targets, never inside the
+    deploy'
+  tier: T2
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
+    let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why
+    the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster. docker compose
+    up - same as docker." To do after B015 closes.'
+  fixes: none
