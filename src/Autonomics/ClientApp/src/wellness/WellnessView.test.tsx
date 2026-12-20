@@ -315,7 +315,8 @@ describe("WellnessView", () => {
 	});
 
 	// passes-at-base: guards the O(N) trailing-mean rewrite (the drawn values are the same today); its red proof is the falsifier's window-shift experiment
-	it("draws the steps 7-day mean over a multi-year range", () => {
+	// Rendering 800 rows in jsdom takes ~740ms unloaded and can exceed Vitest's 5000ms default under heavy parallel CPU load.
+	it("draws the steps 7-day mean over a multi-year range", { timeout: 15000 }, () => {
 		const start = "2024-01-01";
 		const days = Array.from({ length: 800 }, (_, index) => ({ ...emptyDay(addDays(start, index)), steps: index === 397 ? null : 1000 + index }));
 		renderWith("activity", days);
@@ -374,7 +375,8 @@ describe("WellnessView", () => {
 		expect(cellsOf("Maximum heart rate", 7)).toEqual(["Sat, Nov 7", "106", "106"]);
 	});
 
-	it("draws the 7-day max HR peak over a multi-year range", () => {
+	// Rendering 800 rows in jsdom takes ~740ms unloaded and can exceed Vitest's 5000ms default under heavy parallel CPU load.
+	it("draws the 7-day max HR peak over a multi-year range", { timeout: 15000 }, () => {
 		const start = "2024-01-01";
 		const days = Array.from({ length: 800 }, (_, index) => ({ ...emptyDay(addDays(start, index)), maxHrBpm: 120 + index }));
 		renderWith("vitals", days);

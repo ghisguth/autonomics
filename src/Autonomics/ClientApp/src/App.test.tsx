@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { createQueryClient } from "./api/queries";
 import type { StatusResponse } from "./api/types";
@@ -31,6 +31,18 @@ function renderAt(url: string) {
 }
 
 describe("App", () => {
+	// Preload all seven lazy route chunks so cold transforms do not eat into findBy* waits under parallel load.
+	beforeAll(async () => {
+		await Promise.all([
+			import("./settings/SettingsPage"),
+			import("./summary/SummaryPage"),
+			import("./runs/RunsPage"),
+			import("./strength/StrengthPage"),
+			import("./wellness/WellnessPage"),
+			import("./body/BodyPage"),
+			import("./hypotheses/HypothesesPage"),
+		]);
+	});
 	beforeEach(() => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const url = String(input);
@@ -57,8 +69,7 @@ describe("App", () => {
 	});
 
 	it("asks for the default range ending on the day in the configured zone", async () => {
-		// Preload the lazy SummaryPage chunk so its first transform does not eat into findByRole's wait, and allow headroom past React 19's 300ms Suspense fallback throttle under load.
-		await import("./summary/SummaryPage");
+		// Allow headroom past React 19's 300ms Suspense fallback throttle under parallel load.
 		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T23:30:00Z") });
 		const answer = vi.mocked(fetch).getMockImplementation()!;
 		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/status" ? new Response(JSON.stringify({ ...status, timeZone: "Europe/Berlin" })) : answer(input, init)));
@@ -75,7 +86,7 @@ describe("App", () => {
 		vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/autonomics/api/settings" ? new Response("{}", { status: 503 }) : answer(input, init)));
 		renderAt("/autonomics/settings");
 
-		const card = await screen.findByRole("region", { name: "System status" });
+		const card = await screen.findByRole("region", { name: "System status" }, { timeout: 3000 });
 		expect(await within(card).findByText("1.0.0+test")).toBeInTheDocument();
 		expect(within(card).getByText("reachable")).toBeInTheDocument();
 		expect(within(card).getByText("not configured")).toBeInTheDocument();
@@ -102,7 +113,7 @@ describe("App", () => {
 	])("keeps the %s page title for screen readers only (%s)", async (url, title) => {
 		renderAt(url);
 
-		const heading = await screen.findByRole("heading", { level: 1, name: title });
+		const heading = await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 });
 		expect(heading).toHaveAttribute("class", "sr-only");
 	});
 
@@ -110,7 +121,7 @@ describe("App", () => {
 	it("resolves the route boundary until the fallback is gone", async () => {
 		renderAt("/autonomics/body");
 
-		expect(await screen.findByRole("table", { name: "Daily body measurements" })).toBeInTheDocument();
+		expect(await screen.findByRole("table", { name: "Daily body measurements" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
 	});
 
@@ -145,13 +156,13 @@ describe("App", () => {
 
 		renderAt("/autonomics/settings");
 
-		expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
+		expect(await screen.findByText(/API unreachable/, {}, { timeout: 3000 })).toBeInTheDocument();
 	});
 
 	it("renders the wellness families on /wellness with the VO2 keys requested", async () => {
 		renderAt("/autonomics/wellness?range=30d");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Wellness" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Wellness" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Wellness" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("button", { name: "VO2 and ACWR" })).toHaveAttribute("aria-pressed", "true");
@@ -166,7 +177,7 @@ describe("App", () => {
 	it("renders the body readings on /body with the range query", async () => {
 		renderAt("/autonomics/body?range=30d");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Body" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Body" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Body" })).toHaveAttribute("aria-current", "page");
 		expect(await screen.findByRole("button", { name: "Scale" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.getByRole("table", { name: "Daily body measurements" })).toBeInTheDocument();
@@ -176,7 +187,7 @@ describe("App", () => {
 	it("renders the run comparisons on /runs with the range queries", async () => {
 		renderAt("/autonomics/runs?range=30d");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Runs" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("heading", { level: 2, name: /Threshold/ })).toBeInTheDocument();
@@ -186,7 +197,7 @@ describe("App", () => {
 	it("renders the strength progression on /strength with the range queries", async () => {
 		renderAt("/autonomics/strength?range=30d");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Strength" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Strength" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Strength" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("heading", { level: 2, name: /Full Body A/ })).toBeInTheDocument();
@@ -196,7 +207,7 @@ describe("App", () => {
 	it("renders the summary page on /summary with its range queries", async () => {
 		renderAt("/autonomics/summary?range=30d");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Summary" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Summary" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Summary" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 		expect(await screen.findByRole("group", { name: "Avg HRV" })).toBeInTheDocument();
@@ -230,7 +241,7 @@ describe("App", () => {
 	it("shows the range from the URL and keeps it on nav links", async () => {
 		renderAt("/autonomics/runs?range=30d&tab=a");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Runs" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		expect(screen.getByRole("combobox", { name: "Date range" })).toHaveDisplayValue("Last 30 days");
 
@@ -243,7 +254,7 @@ describe("App", () => {
 	it("renders the settings form on /settings", async () => {
 		renderAt("/autonomics/settings");
 
-		expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { level: 1, name: "Settings" }, { timeout: 3000 })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
 		expect(screen.queryByText("Not built yet")).not.toBeInTheDocument();
 	});
@@ -251,7 +262,7 @@ describe("App", () => {
 	it("hides the range control on Settings", async () => {
 		renderAt("/autonomics/settings");
 
-		await screen.findByRole("heading", { level: 1, name: "Settings" });
+		await screen.findByRole("heading", { level: 1, name: "Settings" }, { timeout: 3000 });
 		expect(screen.queryByRole("combobox", { name: "Date range" })).not.toBeInTheDocument();
 	});
 
