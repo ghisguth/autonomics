@@ -8914,3 +8914,13 @@ tasks:
   report: docs/features/reports/M5.45.md
   commits: [a796d15f]
   falsifierGoSha: a796d15f
+- id: M4.80
+  milestone: M4
+  title: Remove unused git-filter-repo==2.47.0 pin from requirements-dev.txt (left after M5.45 retired public export)
+  tier: T0
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: B017 review from M5.45 Found, not fixed and falsifier Round 1 Observations. git grep -n filter-repo outside docs/features/
+    finds only requirements-dev.txt:5:git-filter-repo==2.47.0 (left untouched per M5.45 brief Do not touch).
+  fixes: none
