@@ -8956,3 +8956,19 @@ tasks:
     (capital A); invoking dotnet test through the lowercase alias /private/tmp/autonomics/autonomics/lanes/M4.76 dropped
     .editorconfig sections and failed on CS1591/SA1633. Candidate fix in arg-process / tools/arg.py lane path construction
     (os.path.realpath or case-canonical path).
+- id: M4.82
+  milestone: M4
+  title: 'Grafana dashboard for Autonomics shipped from this repo: deploy/grafana/autonomics.json as the ConfigMap grafana-dashboards-autonomics
+    (namespace observability) in the prod kustomize overlays; traffic, Garmin calls, database, logs and traces, linked
+    to the shared .NET dashboard; Npgsql metrics turned on'
+  tier: T2
+  kind: infra
+  status: backlog
+  depends_on: []
+  notes: 'Owner 2026-12-19: can we get better .net dashboard? explore what metrics we have and implement good .net dashboard;
+    dashboards for autonomics from this repo; implement using a sonnet subagent; do not close the task, the owner reviews
+    the metrics first. Architect research 2026-12-19: Prometheus had job=otel-collector for every app (app name only in
+    exported_job) - fixed by honor_labels in LetUsCook 3060e06be, which also mounts the optional ConfigMap grafana-dashboards-autonomics
+    at /etc/grafana/dashboards-autonomics (folder Autonomics). Autonomics publishes .NET 11 built-in metrics (dotnet_*,
+    http_server_request_duration_seconds, kestrel_*, http_client_*, aspnetcore_*), no Npgsql metrics (tracing only, HostingExtensions.cs:110)
+    and nothing on the Autonomics meter (sync metrics stay M4.8).'
