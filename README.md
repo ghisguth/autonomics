@@ -46,7 +46,9 @@ The screenshots show the author's own data.
       src="docs/images/wellness-vo2.png" width="400"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img alt="The dashboard on a phone, dark theme"
+    <td align="center"><img alt="The dashboard on a phone, light theme"
+      src="docs/images/dashboard-phone-light.png" width="250"></td>
+    <td align="center"><img alt="The dashboard on a phone, dark theme"
       src="docs/images/dashboard-phone-dark.png" width="250"></td>
   </tr>
 </table>
