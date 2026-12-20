@@ -2331,8 +2331,8 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "WARN"
+              "id": "byRegexp",
+              "options": "WARN|WARNING"
             },
             "properties": [
               {
@@ -2395,7 +2395,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (level) (count_over_time({job=\"$job\", instance=~\"$instance\"}[$__interval]))",
+          "expr": "sum by (level) (rate({job=\"$job\", instance=~\"$instance\"}[$__interval])) * 60",
           "legendFormat": "{{level}}",
           "refId": "A",
           "queryType": "range"
