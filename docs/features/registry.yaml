@@ -8688,12 +8688,14 @@ tasks:
     the full parallel vitest run and passes alone'
   tier: T1
   kind: fix
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'Architect 2026-12-19: check-task RED at 552227d9 (tests-client, 1 of 1375) then GREEN with no change; the test
     fakes Date (toFake: [Date]) and waits with findByRole for the summary, which times out under load. Log .git/arg/red/check-task.red-552227d9-20261220T002925344832Z.log.'
   fixes: none
   batch: B016
+  startedAt: 2026-12-19T18:11-08:00
+  brief: docs/features/briefs/M4.77.md
 - id: M5.41
   milestone: M5
   title: 'public_export verify fails open: read_objects_batch skips missing objects and ignores git cat-file exit status,
