@@ -29,6 +29,14 @@ manifests:
 deploy:
   kubectl:
     defaultNamespace: autonomics
+    hooks:
+      before:
+        # Host hooks run in the caller's cwd (repo root). The guard runs before migrate, so a wrong context never
+        # migrates or applies. Known skaffold v2.26.0 limit: deploy hooks run after build/render, not before build.
+        - host:
+            command: ["bash", "deploy/scripts/context-guard.sh", "local"]
+        - host:
+            command: ["bash", "-c", "bash deploy/scripts/migrate.sh \"$SKAFFOLD_KUBE_CONTEXT\""]
 profiles:
   - name: prod
     build:
@@ -50,6 +58,9 @@ profiles:
           buildArgs:
             - "--load-restrictor"
             - LoadRestrictionsNone
+      - op: replace
+        path: /deploy/kubectl/hooks/before/0/host/command/2
+        value: "prod"
   - name: prod-local
     # The same kustomize swap as the prod profile, repointed at kustomize/prod-local: the site ConfigMap there merges
     # deploy/site.env with the gitignored deploy/site.local.env, so the rendered manifests carry this deployment's

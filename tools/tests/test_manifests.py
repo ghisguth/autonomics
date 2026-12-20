@@ -1308,9 +1308,9 @@ class SiteMakefileTests(unittest.TestCase):
     TARGETS = ("deploy", "deploy-prod", "migrate-prod", "initialize-storage-prod", "db-backup")
 
     # Every target that reaches the production kube context, the *-prod names included (Amendment 1, 2026-12-17).
-    PRODUCTION_TARGETS = ("infra-check-prod", "prod-tls-copy", "initialize-storage-prod", "migrate-prod",
-                          "deploy-prod", "e2e-prod", "sync-run-prod", "db-backup", "db-restore", "backup-pull",
-                          "prod-pf-check", "postgres-secret-upload-prod", "postgres-secret-update-prod",
+    PRODUCTION_TARGETS = ("infra-check-prod", "skaffold-config-prod", "prod-tls-copy", "initialize-storage-prod",
+                          "migrate-prod", "deploy-prod", "e2e-prod", "sync-run-prod", "db-backup", "db-restore",
+                          "backup-pull", "prod-pf-check", "postgres-secret-upload-prod", "postgres-secret-update-prod",
                           "api-token-secret-upload-prod", "api-token-secret-update-prod",
                           "garmin-secret-upload-prod", "garmin-secret-update-prod")
 
@@ -2096,6 +2096,115 @@ class DbSecretScriptTests(unittest.TestCase):
                 self.assertEqual(1, result.returncode, result.stderr)
                 self.assertIn("lock", result.stdout + result.stderr)
                 self.assertIn(resource, result.stdout + result.stderr)
+
+
+class SimpleDeployTests(unittest.TestCase):
+    """M4.76: skaffold run defaults to local (app + MockGarmin + before-deploy hooks); -p prod activates prod-local;
+    context-guard.sh refuses the wrong context before migrate/apply; skaffold-config-prod sets the prod registry;
+    deploy.sh drops its explicit migrate call while keeping the full pipeline."""
+
+    PROD, LOCAL, REGISTRY = "test-prod", "test-local", "registry.test"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        scripts = os.path.join(self.tmp.name, "deploy", "scripts")
+        os.makedirs(scripts)
+        shutil.copy(os.path.join(ROOT, "deploy", "scripts", "site.sh"), scripts)
+        self.guard = os.path.join(scripts, "context-guard.sh")
+        src_guard = os.path.join(ROOT, "deploy", "scripts", "context-guard.sh")
+        if os.path.exists(src_guard):
+            shutil.copy(src_guard, self.guard)
+        with open(os.path.join(self.tmp.name, "deploy", "site.env"), "w", encoding="utf-8") as handle:
+            handle.write(f"AUTONOMICS_REGISTRY={self.REGISTRY}\nAUTONOMICS_PROD_CONTEXT={self.PROD}\n"
+                         f"AUTONOMICS_LOCAL_CONTEXT={self.LOCAL}\nAUTONOMICS_PROD_HOST_RULE=(Host(`x.test`))\n")
+        self.site_local = os.path.join(self.tmp.name, "deploy", "site.local.env")
+        shutil.copy(os.path.join(self.tmp.name, "deploy", "site.env"), self.site_local)
+
+    def _run_guard(self, mode, context):
+        env = {k: v for k, v in os.environ.items() if k != "SKAFFOLD_KUBE_CONTEXT"}
+        if context is not None:
+            env["SKAFFOLD_KUBE_CONTEXT"] = context
+        return subprocess.run(["bash", self.guard, *([mode] if mode is not None else [])], env=env,
+                              capture_output=True, text=True, check=False)
+
+    def test_context_guard_accepts_matching_context_and_refuses_others(self):
+        self.assertTrue(os.path.exists(self.guard), "deploy/scripts/context-guard.sh is missing")
+        for mode, good, wrong in (("local", self.LOCAL, self.PROD), ("prod", self.PROD, self.LOCAL)):
+            with self.subTest(mode=mode, case="matching"):
+                ok = self._run_guard(mode, good)
+                self.assertEqual(0, ok.returncode, ok.stderr)
+            for bad in (wrong, "other-context", "", None):
+                with self.subTest(mode=mode, case=repr(bad)):
+                    res = self._run_guard(mode, bad)
+                    self.assertEqual(2, res.returncode, res.stderr)
+                    self.assertIn(self.LOCAL, res.stderr)
+                    self.assertIn(self.PROD, res.stderr)
+                    self.assertIn("skaffold run", res.stderr)
+        os.remove(self.site_local)
+        res = self._run_guard("prod", self.PROD)
+        self.assertEqual(2, res.returncode, res.stderr)
+        self.assertIn("deploy/site.local.env", res.stderr)
+        self.assertIn(self.LOCAL, res.stderr)
+        self.assertIn(self.PROD, res.stderr)
+        self.assertEqual(0, self._run_guard("local", self.LOCAL).returncode)
+        self.assertEqual(2, self._run_guard("bogus", self.LOCAL).returncode)
+        self.assertEqual(2, self._run_guard(None, self.LOCAL).returncode)
+
+    def test_app_config_before_deploy_hooks_run_guard_before_migrate_and_prod_patches_guard(self):
+        with open(os.path.join(ROOT, "deploy", "skaffold-autonomics.yaml"), encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+        before = config["deploy"]["kubectl"]["hooks"]["before"]
+        self.assertEqual(2, len(before), before)
+        guard_cmd = before[0]["host"]["command"]
+        migrate_cmd = before[1]["host"]["command"]
+        self.assertEqual(["bash", "deploy/scripts/context-guard.sh", "local"], guard_cmd)
+        self.assertEqual("bash", migrate_cmd[0])
+        self.assertEqual("-c", migrate_cmd[1])
+        self.assertIn("deploy/scripts/migrate.sh", migrate_cmd[2])
+        self.assertIn("$SKAFFOLD_KUBE_CONTEXT", migrate_cmd[2])
+        prod = next(p for p in config["profiles"] if p["name"] == "prod")
+        patch = next((p for p in prod["patches"] if p["path"] == "/deploy/kubectl/hooks/before/0/host/command/2"), None)
+        self.assertIsNotNone(patch, prod["patches"])
+        self.assertEqual("replace", patch["op"])
+        self.assertEqual("prod", patch["value"])
+
+    def test_root_config_requires_app_and_mock_and_activates_prod_and_prod_local_by_prod(self):
+        with open(os.path.join(ROOT, "skaffold.yaml"), encoding="utf-8") as handle:
+            root = yaml.safe_load(handle)
+        paths = [entry["path"] for entry in root["requires"]]
+        self.assertEqual(["deploy/skaffold-autonomics.yaml", "deploy/skaffold-mock-garmin.yaml"], paths)
+        app = root["requires"][0]
+        self.assertEqual([{"name": "prod", "activatedBy": ["prod"]},
+                          {"name": "prod-local", "activatedBy": ["prod"]}], app.get("activeProfiles"))
+        profile_names = [p["name"] for p in root.get("profiles", [])]
+        self.assertIn("prod", profile_names)
+
+    def test_skaffold_config_prod_target_sets_default_repo_and_runs_in_initialize_prod(self):
+        shutil.copy(os.path.join(ROOT, "Makefile"), self.tmp.name)
+        env = {k: v for k, v in os.environ.items() if k not in ("MAKELEVEL", "MAKEFLAGS")}
+        result = subprocess.run(["make", "--no-print-directory", "-n", "skaffold-config-prod"],
+                                cwd=self.tmp.name, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"skaffold config set --kube-context={self.PROD} default-repo", result.stdout)
+        self.assertIn("site_value AUTONOMICS_REGISTRY", result.stdout)
+        os.remove(self.site_local)
+        refused = subprocess.run(["make", "--no-print-directory", "-n", "skaffold-config-prod"],
+                                 cwd=self.tmp.name, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(2, refused.returncode, refused.stdout)
+        self.assertIn("deploy/site.local.env", refused.stderr)
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as handle:
+            text = handle.read()
+        init_line = next(line for line in text.splitlines() if line.startswith("initialize-prod:"))
+        self.assertIn("skaffold-config-prod", init_line.split("##")[0].split())
+
+    def test_deploy_script_drops_explicit_migrate_call_and_keeps_full_pipeline(self):
+        with open(os.path.join(ROOT, "deploy", "scripts", "deploy.sh"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertNotIn("migrate.sh", text)
+        for needle in ("dotnet test Autonomics.slnx", "skaffold deploy", "rollout status deploy/autonomics",
+                       "skaffold verify", "sync-e2e.sh"):
+            self.assertIn(needle, text)
 
 
 if __name__ == "__main__":
