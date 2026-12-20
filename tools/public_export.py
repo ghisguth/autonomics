@@ -257,7 +257,8 @@ def read_objects_batch(repo, shas):
                     break
                 parts = header.decode("ascii", errors="replace").split()
                 if len(parts) < 3:
-                    raise ExportError("git cat-file could not read object: %s" % header.decode("ascii", "replace").strip())
+                    text = header.decode("ascii", "replace").strip()
+                    raise ExportError("git cat-file could not read object: %s" % text)
                 sha, size = parts[0], int(parts[2])
                 data = proc.stdout.read(size)
                 if len(data) != size:
