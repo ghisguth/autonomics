@@ -8994,7 +8994,7 @@ tasks:
     names its namespace) and lock it with a test'
   tier: T1
   kind: fix
-  status: in-progress
+  status: cancelled
   depends_on: []
   notes: 'Architect 2026-12-20: after the owner''s make deploy-prod at 9c52151f, production runs the new app but configmap
     grafana-dashboards-autonomics is absent from every namespace. skaffold render -p prod,prod-local,autonomics includes
@@ -9003,7 +9003,9 @@ tasks:
     namespace "autonomics". You must pass --namespace=observability'' (reproduced with kubectl apply --dry-run=client).
     deploy.sh then stops before rollout and e2e. check-batch cannot catch it: the local config has no prod overlay. [2026-12-20
     forced] beside M4.82 despite tools/tests/test_manifests.py, src/Autonomics.Tests/ReadModels/SyncScheduleTests.cs ~
-    src/Autonomics.Tests/: owner keeps M4.82 open for dashboard review; M4.83 fixes its prod deploy; owner word 2026-12-20'
+    src/Autonomics.Tests/: owner keeps M4.82 open for dashboard review; M4.83 fixes its prod deploy; owner word 2026-12-20
+    [2026-12-20 cancelled] its fix landed as M4.82''s own work (60ac2dc9, cherry-picked from this lane) because M4.82
+    held the landing while the owner validated it; deployed to prod and verified'
   fixes: M4.82
   batch: B019
   startedAt: 2026-12-20T10:44-08:00
