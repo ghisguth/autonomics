@@ -8981,4 +8981,4 @@ tasks:
   batch: B019
   startedAt: 2026-12-19T23:11-08:00
   brief: docs/features/briefs/M4.82.md
-  rejections: {tests: 1}
+  rejections: {tests: 1, work: 1}
