@@ -25,14 +25,14 @@ caps: {lanes: 3, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4, openFix
 milestones:
 - {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
     import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point
-    (a second round-trip is byte-identical); a backup restored into autonomics-restore-check on prodserver; the app serves on
-    https://autonomics.example/autonomics/.', status: done, closedAt: '2026-12-10T14:32-08:00', evidence: docs/features/batches/B001.review.md}
+    (a second round-trip is byte-identical); a backup restored into autonomics-restore-check on prodserver; the app serves
+    on https://autonomics.example/autonomics/.', status: done, closedAt: '2026-12-10T14:32-08:00', evidence: docs/features/batches/B001.review.md}
 - {id: M1, name: Analytics & report UX, exit: 'The dashboard on both clusters shows every M1 view from seeded data; the
     POC parity check passes for the 2026-08-14 to 2026-11-18 report on the listed metrics, every difference explained
     (a POC bug or a deliberate change).', status: done, closedAt: '2026-12-11T10:29-08:00', evidence: docs/features/batches/B003.review.md}
-- {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without manual
-    help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores Connected
-    and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: done, closedAt: '2026-12-19T17:24-08:00',
+- {id: M2, name: 'Garmin sync, reprocess & cron', exit: On prodserver the CronJobs sync on schedule for a week without
+    manual help; an expired token shows the banner and stops the CronJobs from calling Garmin; re-auth with MFA restores
+    Connected and catches up; POST /api/reprocess rebuilds every projection to identical rows., status: done, closedAt: '2026-12-19T17:24-08:00',
   evidence: docs/features/batches/B015.review.md}
 - {id: M3, name: Quality & ops, exit: tools/check.toml says profile = "full"; make check-batch runs every suite green.,
   status: open, notes: '[2026-12-10 exit] was ''tools/check.toml says profile = "full"; make check-batch runs every suite
@@ -359,9 +359,9 @@ tasks:
   notes: 'The stub uses postgres/postgres. A generated password in a Secret (make target, never printed), read by the
     app, migrations, backup CronJob and restore pod; local data targets read it via kubectl. docs/infra/SECRETS.md. [2026-12-08
     user] Low priority: local keeps the image default (LetUsCook never sets one); prod is optional. Trap if it is done
-    on prod: POSTGRES_PASSWORD only applies when initdb creates the data directory, and prodserver''s already exists, so the
-    change needs ALTER ROLE postgres on the running database (in the same deploy as the Secret), or the app and migrations
-    are locked out. [2026-12-08 cancelled] not needed; LetUsCook never sets one'
+    on prod: POSTGRES_PASSWORD only applies when initdb creates the data directory, and prodserver''s already exists,
+    so the change needs ALTER ROLE postgres on the running database (in the same deploy as the Secret), or the app and
+    migrations are locked out. [2026-12-08 cancelled] not needed; LetUsCook never sets one'
   batch: B001
 - id: M0.10
   milestone: M0
@@ -372,12 +372,12 @@ tasks:
   depends_on: []
   notes: 'F-007. Needs the user''s go-ahead (production). make db-backup, make db-restore DUMP=... into the scratch database,
     row counts compared with the live database; evidence in the report; docs/infra/BACKUP-RESTORE.md updated with the
-    real timings. [2026-12-09 blocked] Production: may the restore drill run on prodserver into autonomics-restore-check (needs
-    M0.11 and a prod backup first)? [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user runs every
-    production command [2026-12-09 depends] added -; removed M0.11 [2026-12-09 note] M2.4 (35bdf65) adds the data_protection_keys
-    table in autonomics: once production runs that migration (the M0.11 redeploy), the restore drill compares it like
-    every other table; before that, production has no such table and the drill notes its absence. [2026-12-09 depends]
-    added M0.11; removed - [2026-12-10 note] [2026-12-10] The user ran the drill before M0.11 (backup 20261210-154530,
+    real timings. [2026-12-09 blocked] Production: may the restore drill run on prodserver into autonomics-restore-check
+    (needs M0.11 and a prod backup first)? [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user
+    runs every production command [2026-12-09 depends] added -; removed M0.11 [2026-12-09 note] M2.4 (35bdf65) adds the
+    data_protection_keys table in autonomics: once production runs that migration (the M0.11 redeploy), the restore drill
+    compares it like every other table; before that, production has no such table and the drill notes its absence. [2026-12-09
+    depends] added M0.11; removed - [2026-12-10 note] [2026-12-10] The user ran the drill before M0.11 (backup 20261210-154530,
     both restores, scratch DB dropped); output in docs/features/runs/M0.10/restore-drill-2026-12-10.log. The restored
     copies were dropped before the per-table and sha256 comparisons ran. [2026-12-10 depends] added -; removed M0.11'
   batch: B001
@@ -397,32 +397,32 @@ tasks:
     M1.28, M1.29, M1.30, M2.20, M2.21, M0.24, M1.33, M1.34, M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42, M1.46, M1.47,
     M1.48, M1.49, M1.50, M0.26]
   notes: 'Needs the user''s go-ahead (production). make initialize-prod, make deploy-prod (after make check-batch), TARGET=prod
-    db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/. [2026-12-09 blocked]
-    Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the machine
-    that runs make db-seed against prod. [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the user runs
-    every production command [2026-12-09 depends] added M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10, M0.19; removed
-    - [2026-12-09 note] Last but one in B001 is now enforced by dependencies: make order ranks the open milestone first
-    (tools/arg.py plan_order), so without them M0.11 came right after M1.5. It waits on every B001 task nothing else waits
-    on (M1.15-M1.18, M1.20, M2.8-M2.10, M0.19). Seeding fills only the raw layer: after db-seed (raw rows and, with M1.19,
-    settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every projection is built
-    on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24; removed - [2026-12-09 retitle]
-    was ''First production deploy and seed on prodserver'': first production deploy, seed and reprocess were done by hand on
-    2026-12-09; the row now covers redeploying the B001 code and verifying it [2026-12-09 note] First deploy by hand 2026-12-09:
-    make deploy-prod WHY=... (825 tests, migrations, 3 end-to-end tests green), TARGET=prod db-seed (62,394 rows) and
-    blob-seed (1,493), POST /api/reprocess {} (3,438 daily, 754 body, 1,493 activities); read-only verified, daysWithData
-    97/97. HR zone profile still to be added by the user. Remaining scope: the user redeploys after B001 (M1.23, M1.24,
-    M2.8-M2.10 code), migrations, reprocess if a projection changed, read-only verification. Prod deploys are run by the
-    user. [2026-12-09 depends] added M2.15; removed - [2026-12-10 depends] added M1.27; removed - [2026-12-10 depends]
-    added M2.19; removed - [2026-12-10 depends] added M1.28; removed - [2026-12-10 depends] added M1.29; removed - [2026-12-10
-    depends] added M1.30; removed - [2026-12-10 depends] added M2.20; removed - [2026-12-10 depends] added M2.21; removed
-    - [2026-12-10 depends] added M0.24; removed - [2026-12-10 depends] added M1.33; removed - [2026-12-10 depends] added
-    M1.34; removed - [2026-12-10 depends] added M0.25, M1.37, M1.38, M1.39, M1.40, M1.41, M1.42; removed - [2026-12-10
-    depends] added M1.42, M1.46, M1.47; removed - [2026-12-10 depends] added M1.48; removed - [2026-12-10 note] [2026-12-10]
-    The user deployed main to production (with M1.33) and uploaded the latest FitIndex export there; it was validated
-    and seeded, and the Body page shows readings through Dec 10. The upload ran the body projection with the new code.
-    M0.11 still runs the full body reprocess and its comparisons, against the baseline it takes from production. [2026-12-10
-    depends] added M1.49; removed - [2026-12-10 depends] added M1.50; removed - [2026-12-10 depends] added M0.26; removed
-    -'
+    db-seed and blob-seed through the port-forward; curl checks on https://autonomics.example/autonomics/. [2026-12-09
+    blocked] Production: may the first deploy and seed run on prodserver (production) now? Seeding needs data/ on the
+    machine that runs make db-seed against prod. [2026-12-09 ready] user answered on 2026-12-09: runs last in B001, the
+    user runs every production command [2026-12-09 depends] added M1.15, M1.16, M1.17, M1.18, M1.20, M2.8, M2.9, M2.10,
+    M0.19; removed - [2026-12-09 note] Last but one in B001 is now enforced by dependencies: make order ranks the open
+    milestone first (tools/arg.py plan_order), so without them M0.11 came right after M1.5. It waits on every B001 task
+    nothing else waits on (M1.15-M1.18, M1.20, M2.8-M2.10, M0.19). Seeding fills only the raw layer: after db-seed (raw
+    rows and, with M1.19, settings and HR zone profiles) and blob-seed, the user runs POST /api/reprocess with {} so every
+    projection is built on prodserver; the brief checks projection row counts. [2026-12-09 depends] added M1.23, M1.24;
+    removed - [2026-12-09 retitle] was ''First production deploy and seed on prodserver'': first production deploy, seed
+    and reprocess were done by hand on 2026-12-09; the row now covers redeploying the B001 code and verifying it [2026-12-09
+    note] First deploy by hand 2026-12-09: make deploy-prod WHY=... (825 tests, migrations, 3 end-to-end tests green),
+    TARGET=prod db-seed (62,394 rows) and blob-seed (1,493), POST /api/reprocess {} (3,438 daily, 754 body, 1,493 activities);
+    read-only verified, daysWithData 97/97. HR zone profile still to be added by the user. Remaining scope: the user redeploys
+    after B001 (M1.23, M1.24, M2.8-M2.10 code), migrations, reprocess if a projection changed, read-only verification.
+    Prod deploys are run by the user. [2026-12-09 depends] added M2.15; removed - [2026-12-10 depends] added M1.27; removed
+    - [2026-12-10 depends] added M2.19; removed - [2026-12-10 depends] added M1.28; removed - [2026-12-10 depends] added
+    M1.29; removed - [2026-12-10 depends] added M1.30; removed - [2026-12-10 depends] added M2.20; removed - [2026-12-10
+    depends] added M2.21; removed - [2026-12-10 depends] added M0.24; removed - [2026-12-10 depends] added M1.33; removed
+    - [2026-12-10 depends] added M1.34; removed - [2026-12-10 depends] added M0.25, M1.37, M1.38, M1.39, M1.40, M1.41,
+    M1.42; removed - [2026-12-10 depends] added M1.42, M1.46, M1.47; removed - [2026-12-10 depends] added M1.48; removed
+    - [2026-12-10 note] [2026-12-10] The user deployed main to production (with M1.33) and uploaded the latest FitIndex
+    export there; it was validated and seeded, and the Body page shows readings through Dec 10. The upload ran the body
+    projection with the new code. M0.11 still runs the full body reprocess and its comparisons, against the baseline it
+    takes from production. [2026-12-10 depends] added M1.49; removed - [2026-12-10 depends] added M1.50; removed - [2026-12-10
+    depends] added M0.26; removed -'
   batch: B001
   startedAt: 2026-12-10T13:10-08:00
   brief: docs/features/briefs/M0.11.md
@@ -831,8 +831,8 @@ tasks:
   depends_on: [M0.9]
   notes: 'Decision for the user in the brief: keys in a Secret/PV or in the database; either way covered by backups and
     the restore drill. [2026-12-09 blocked] D1 in docs/features/briefs/M2.4.md: Data Protection key ring in a table in
-    the autonomics database (A, recommended) or a hostPath directory on prodserver with a key tarball in each backup (B). [2026-12-09
-    ready] user answered on 2026-12-09; answers in the brief''s Decisions section'
+    the autonomics database (A, recommended) or a hostPath directory on prodserver with a key tarball in each backup (B).
+    [2026-12-09 ready] user answered on 2026-12-09; answers in the brief''s Decisions section'
   batch: B001
   startedAt: 2026-12-09T21:18-08:00
   brief: docs/features/briefs/M2.4.md
@@ -2201,8 +2201,8 @@ tasks:
   kind: infra
   status: done
   depends_on: [M0.24, M3.10]
-  notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/ is
-    a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
+  notes: 'Holistic review 2026-12-10. Backups and the Postgres volume live on one disk on prodserver; db-sync into data/
+    is a partial manual copy (no sync_runs, garmin_auth_state, Data Protection keys). Once the real sync runs, production
     holds data the archive cannot rebuild. Decision for the user before the brief: the target (the Mac over rsync/ssh,
     a NAS, or cloud storage via rclone) and how often; the brief then adds a copy step after a successful dump, its retention
     and a restore-from-copy line in the M0.10 drill. [2026-12-10 note] User decision 2026-12-10: the off-host copy goes
@@ -2213,18 +2213,18 @@ tasks:
     what it copied and pruned. Trap: the dumps are root-owned with mode 600 (see the db-backup output), so a plain scp
     as the ssh user cannot read them; the brief picks sudo over ssh or a kubectl cp from a temporary pod that mounts the
     backup hostPath (the db-restore pattern). The M0.10 drill and BACKUP-RESTORE.md gain a restore-from-the-Mac-copy line.
-    No personal paths or host names beyond autonomics.example in git. [2026-12-10 depends] added M0.24; removed - [2026-12-10 blocked]
-    Brief uses kubectl (temporary pod) as transport, not ssh as the user decided (f3f17fb): reads root-owned 600 dumps
-    without sudo, no host/user/key anywhere. Confirm kubectl or require ssh [2026-12-10 ready] user answered 2026-12-10:
-    keep kubectl [2026-12-10 depends] added M3.10; removed - [2026-12-10 note] After M3.10 lands, db-restore''s logic
-    lives in deploy/scripts/db-restore.sh (the Makefile recipe only passes env vars). FROM= is implemented there: env
-    var FROM, the prod lock when DUMP or FROM is set, staging and cleanup in its EXIT trap; pg-restore.sh is called unchanged.
-    This replaces the brief''s Makefile edits for FROM= and its stale line references (architect, 2026-12-10). [2026-12-10
-    forced] beside M1.44 despite Makefile (implicitly shared): M3.9 edits the Makefile backup-pull/db-restore FROM= targets,
-    backup-pull.sh and test_manifests.py; M1.44 touches only SPA charts/wellness/format and M3.2 only component tests;
-    user''s word, 2026-12-10 [2026-12-10 forced] beside M3.2 despite Makefile (implicitly shared), wireContract.json (implicitly
-    shared): M3.9 edits the Makefile backup-pull/db-restore FROM= targets, backup-pull.sh and test_manifests.py; M1.44
-    touches only SPA charts/wellness/format and M3.2 only component tests; user''s word, 2026-12-10'
+    No personal paths or host names beyond autonomics.example in git. [2026-12-10 depends] added M0.24; removed - [2026-12-10
+    blocked] Brief uses kubectl (temporary pod) as transport, not ssh as the user decided (f3f17fb): reads root-owned
+    600 dumps without sudo, no host/user/key anywhere. Confirm kubectl or require ssh [2026-12-10 ready] user answered
+    2026-12-10: keep kubectl [2026-12-10 depends] added M3.10; removed - [2026-12-10 note] After M3.10 lands, db-restore''s
+    logic lives in deploy/scripts/db-restore.sh (the Makefile recipe only passes env vars). FROM= is implemented there:
+    env var FROM, the prod lock when DUMP or FROM is set, staging and cleanup in its EXIT trap; pg-restore.sh is called
+    unchanged. This replaces the brief''s Makefile edits for FROM= and its stale line references (architect, 2026-12-10).
+    [2026-12-10 forced] beside M1.44 despite Makefile (implicitly shared): M3.9 edits the Makefile backup-pull/db-restore
+    FROM= targets, backup-pull.sh and test_manifests.py; M1.44 touches only SPA charts/wellness/format and M3.2 only component
+    tests; user''s word, 2026-12-10 [2026-12-10 forced] beside M3.2 despite Makefile (implicitly shared), wireContract.json
+    (implicitly shared): M3.9 edits the Makefile backup-pull/db-restore FROM= targets, backup-pull.sh and test_manifests.py;
+    M1.44 touches only SPA charts/wellness/format and M3.2 only component tests; user''s word, 2026-12-10'
   batch: B002
   startedAt: 2026-12-10T17:34-08:00
   brief: docs/features/briefs/M3.9.md
@@ -2416,24 +2416,25 @@ tasks:
   kind: fix
   status: done
   depends_on: []
-  notes: 'Architect, UX review 2026-12-10 (WebKit iPhone 13 and Chromium 375x812 against autonomics.example, the user''s phone
-    screenshots). (1) Header takes ~240 px of 812: name+status+3 icon buttons wrap to two rows, then tabs, then a full-width
-    select and two date inputs (iOS renders them as wide native pills, ''Sep 12, 2026'', the second clipped). Target below
-    sm: row 1 = name, status as icon plus short age (''42m''; full ''Synced · 42 min ago'' and the timestamp stay in title
-    and aria-label), Sync now, upload, theme, all one row; row 2 = the tabs (scrollable, the active tab scrolled into
-    view); range = one compact button showing the current range (''Last 90 days'' or ''Sep 12 – Dec 10'') that opens a
-    panel (Radix Popover or a sheet) with the presets and the From/To dates. Only rows 1-2 are sticky on mobile (about
-    88 px); sm and up keep today''s layout. (2) Page-wide sideways scroll at 375: documentElement.scrollWidth 448 on /summary,
-    489 /wellness, 543 /wellness?family=load, 499 /body (runs and strength are fine): a grid or flex child without min-w-0
-    lets the DailyTable/weekly table (534-1750 px wide) widen the page instead of scrolling inside its overflow-x-auto
-    wrapper. (3) Dashboard at 375 scrolls to 3525 px while main ends at 1359: ThrottleStripView.tsx:80 and TimeSeriesChart.tsx:222
-    put sr-only on a <table>, and a table ignores height:1px, so its 90 rows add blank scroll. Wrap each sr-only table
-    in a sr-only div. (4) Daily tables on mobile: sticky first (date) column. Proof: vitest for the header and range panel;
-    a check at 375 that scrollWidth == clientWidth on every route and scrollHeight stays within main + footer (Playwright
-    in WebKit is fine as a one-off evidence script; M3.6 baselines follow later). Answers the user''s Q1, Q3 and the ''header
-    takes too much space'' note. [2026-12-10 note] Correction to item (2) above, verified by the brief writer and the
-    architect at 375 px on prod: the sideways scroll comes from the same sr-only tables as item (3), not a missing min-w-0.
-    Wrapping them in a sr-only div brings /wellness?family=load from 542 to 375. The brief (ec89559) is authoritative.'
+  notes: 'Architect, UX review 2026-12-10 (WebKit iPhone 13 and Chromium 375x812 against autonomics.example, the user''s
+    phone screenshots). (1) Header takes ~240 px of 812: name+status+3 icon buttons wrap to two rows, then tabs, then
+    a full-width select and two date inputs (iOS renders them as wide native pills, ''Sep 12, 2026'', the second clipped).
+    Target below sm: row 1 = name, status as icon plus short age (''42m''; full ''Synced · 42 min ago'' and the timestamp
+    stay in title and aria-label), Sync now, upload, theme, all one row; row 2 = the tabs (scrollable, the active tab
+    scrolled into view); range = one compact button showing the current range (''Last 90 days'' or ''Sep 12 – Dec 10'')
+    that opens a panel (Radix Popover or a sheet) with the presets and the From/To dates. Only rows 1-2 are sticky on
+    mobile (about 88 px); sm and up keep today''s layout. (2) Page-wide sideways scroll at 375: documentElement.scrollWidth
+    448 on /summary, 489 /wellness, 543 /wellness?family=load, 499 /body (runs and strength are fine): a grid or flex
+    child without min-w-0 lets the DailyTable/weekly table (534-1750 px wide) widen the page instead of scrolling inside
+    its overflow-x-auto wrapper. (3) Dashboard at 375 scrolls to 3525 px while main ends at 1359: ThrottleStripView.tsx:80
+    and TimeSeriesChart.tsx:222 put sr-only on a <table>, and a table ignores height:1px, so its 90 rows add blank scroll.
+    Wrap each sr-only table in a sr-only div. (4) Daily tables on mobile: sticky first (date) column. Proof: vitest for
+    the header and range panel; a check at 375 that scrollWidth == clientWidth on every route and scrollHeight stays within
+    main + footer (Playwright in WebKit is fine as a one-off evidence script; M3.6 baselines follow later). Answers the
+    user''s Q1, Q3 and the ''header takes too much space'' note. [2026-12-10 note] Correction to item (2) above, verified
+    by the brief writer and the architect at 375 px on prod: the sideways scroll comes from the same sr-only tables as
+    item (3), not a missing min-w-0. Wrapping them in a sr-only div brings /wellness?family=load from 542 to 375. The
+    brief (ec89559) is authoritative.'
   batch: B001
   startedAt: 2026-12-10T10:28-08:00
   brief: docs/features/briefs/M1.37.md
@@ -2897,9 +2898,9 @@ tasks:
   depends_on: []
   notes: 'External code review 2026-12-10, verified: deploy/scripts/deploy.sh:10-14 and e2e.sh:8-12 set PROFILE_PREFIX=prod,
     only from an optional second argument, so ''deploy.sh production'' run by hand takes the local profiles (mock-garmin,
-    local manifests) against production. Derive prod mode from KUBE_CONTEXT == production as migrate.sh does;
-    exit 2 when $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged.
-    Red tests in tools/tests/test_manifests.py.'
+    local manifests) against production. Derive prod mode from KUBE_CONTEXT == production as migrate.sh does; exit 2 when
+    $2 is given and disagrees with the context. make deploy/deploy-prod/e2e/e2e-prod keep working unchanged. Red tests
+    in tools/tests/test_manifests.py.'
   batch: B002
   startedAt: 2026-12-10T16:54-08:00
   brief: docs/features/briefs/M3.11.md
@@ -3130,11 +3131,11 @@ tasks:
   notes: 'B002 review. The last make parity is M1.34 (B001); M1.43 (projection version 2, migration 20261210000400), M1.44,
     M1.45, M1.48, M1.49 came after. Production runs de7b6414 (runs/M2.11/day0.md), before M1.35, M1.36, M1.43, M1.44,
     M1.45. Steps: make mock-clean then make parity locally (exit 0, every difference explained); the user runs make db-backup
-    and make deploy-prod, then POST /api/reprocess; read-only check of every route on autonomics.example. Needs the user go-ahead
-    for production; timing against the M2.11 live week is the user decision in B002.review.md section 7. [2026-12-10 depends]
-    added M1.52; removed - [2026-12-10 note] Done 2026-12-10: production deploy of b879fc66 and a full reprocess. Remaining:
-    make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration); then a read-only
-    check of every route on autonomics.example.'
+    and make deploy-prod, then POST /api/reprocess; read-only check of every route on autonomics.example. Needs the user
+    go-ahead for production; timing against the M2.11 live week is the user decision in B002.review.md section 7. [2026-12-10
+    depends] added M1.52; removed - [2026-12-10 note] Done 2026-12-10: production deploy of b879fc66 and a full reprocess.
+    Remaining: make mock-clean and make parity locally at HEAD; the user deploys after M1.52 (SPA only, no migration);
+    then a read-only check of every route on autonomics.example.'
   batch: B003
   startedAt: 2026-12-10T22:54-08:00
   brief: docs/features/briefs/M1.53.md
@@ -3164,13 +3165,13 @@ tasks:
   kind: feature
   status: done
   depends_on: []
-  notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
-    the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
-    at 375 px, both themes. Scope: components/charts/*, components/DailyTable.tsx, index.css (+ tokens test). (1) Chart
-    header shows the latest value with unit and the range average (e.g. 42 bpm · avg 44.9); the rotated y-axis unit label
-    goes. (2) Legend only when the chart has 2 or more entries (series plus ranges); TimeSeriesChart.tsx:286 renders it
-    always. (3) No permanent dots on dense daily lines; dottedLine stays only where a series is sparse (Acute load uses
-    dottedLine today, wellnessFamilies.ts:124, 90 beads on a phone). Active dot on hover. (4) Y ticks: fixed decimals
+  notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the
+    code by the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone
+    checks at 375 px, both themes. Scope: components/charts/*, components/DailyTable.tsx, index.css (+ tokens test). (1)
+    Chart header shows the latest value with unit and the range average (e.g. 42 bpm · avg 44.9); the rotated y-axis unit
+    label goes. (2) Legend only when the chart has 2 or more entries (series plus ranges); TimeSeriesChart.tsx:286 renders
+    it always. (3) No permanent dots on dense daily lines; dottedLine stays only where a series is sparse (Acute load
+    uses dottedLine today, wellnessFamilies.ts:124, 90 beads on a phone). Active dot on hover. (4) Y ticks: fixed decimals
     per unit (kg and % 1, bpm/steps/load 0, ratio 2), never 21 next to 20.6; values >= 10,000 as 10k. (5) Translucent
     band tokens --chart-band-positive/-negative/-neutral (about 12% light, 16% dark) used by ranges and VO2 phase bands;
     no dark: forks. (6) New static references prop: a constant band [from,to] and a dashed threshold line with a label,
@@ -3196,15 +3197,15 @@ tasks:
   kind: feature
   status: done
   depends_on: []
-  notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the code by
-    the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone checks
-    at 375 px, both themes. Measured on autonomics.example at 375 px: Wellness Load balance''s first chart starts at 683 px of
-    812; header 89 px, h1 at 157 px, family tabs wrap to 3 rows. Scope: shell/*, components/FamilyTabs.tsx (Wellness and
-    Body), dateRange/*, the h1 line of each page (Dashboard, Summary, Runs, Strength, Wellness, Body, Settings: keep the
-    h1 for a11y as sr-only, the active nav tab names the page; page meta such as ''Data on 90 of 90 days'' stays as one
-    slim line). (1) FamilyTabs: one row, horizontal scroll with an edge fade, 44 px tap height, active tab scrolled into
-    view; underline style on desktop. (2) Date range: previous and next period buttons beside the picker that shift the
-    window by its length, never past today. (3) StatusBar diagnostics (Version, Environment, Database, Blob database)
+  notes: 'UX polish 2026-12-10 (user: polish UX phase; external page review checked against autonomics.example and the
+    code by the architect). Every visual baseline that changes is re-accepted and listed under Visual baselines. Phone
+    checks at 375 px, both themes. Measured on autonomics.example at 375 px: Wellness Load balance''s first chart starts
+    at 683 px of 812; header 89 px, h1 at 157 px, family tabs wrap to 3 rows. Scope: shell/*, components/FamilyTabs.tsx
+    (Wellness and Body), dateRange/*, the h1 line of each page (Dashboard, Summary, Runs, Strength, Wellness, Body, Settings:
+    keep the h1 for a11y as sr-only, the active nav tab names the page; page meta such as ''Data on 90 of 90 days'' stays
+    as one slim line). (1) FamilyTabs: one row, horizontal scroll with an edge fade, 44 px tap height, active tab scrolled
+    into view; underline style on desktop. (2) Date range: previous and next period buttons beside the picker that shift
+    the window by its length, never past today. (3) StatusBar diagnostics (Version, Environment, Database, Blob database)
     leave the global footer and become a read-only System status card at the bottom of Settings; the header''s Synced
     chip stays. (4) Interactive controls use :focus-visible, no ring after a mouse or tap. The page tasks that follow
     depend on this one because it edits every page''s title line.'
@@ -3225,17 +3226,18 @@ tasks:
   depends_on: [M4.20, M4.21]
   notes: 'UX polish 2026-12-10, built on M4.20 (chart/table primitives) and M4.21 (shell). Every changed visual baseline
     re-accepted and listed. Phone 375 px and desktop, both themes. Scope: shell/DashboardPage.tsx, throttle/*. Seen on
-    autonomics.example: four nested bordered gate cards with equal-weight key/value rows and wraps (''LOW, UNBALANCED or POOR'',
-    ''Previous 3-day average''); on a phone they push the by-day strip off screen. (1) The four gates (HRV, Sleep, Readiness,
-    Short sleep) become one strip inside the verdict container, 4 columns desktop, 2x2 phone, no inner borders. Each leads
-    with its hero value (24-28 px, tabular-nums) and its margin to the threshold in the gate''s tone (e.g. +8.7 vs floor,
-    +31m vs 5h), a thin bar showing value against floor and baseline, and one muted meta line (60d base 54.4 · 0/5 bad
-    days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks along the axis and
-    a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens). Keep: the Condition
-    headline and action line, the 5-row matrix. [2026-12-10 blocked] Two decisions in the brief: (1) gate labels and meta
-    line at 375 px: A short forms with details in the tooltip (rec) or B keep wording, break at the dot on phones; (2)
-    softer light-mode fills: A opacity modifier bg-good/80 dark:bg-good in ThrottleStripView (rec) or B new status-fill
-    tokens in index.css after M4.20 [2026-12-11 ready] user: 1A short forms; 2A (recommended, taken by orchestrator)'
+    autonomics.example: four nested bordered gate cards with equal-weight key/value rows and wraps (''LOW, UNBALANCED
+    or POOR'', ''Previous 3-day average''); on a phone they push the by-day strip off screen. (1) The four gates (HRV,
+    Sleep, Readiness, Short sleep) become one strip inside the verdict container, 4 columns desktop, 2x2 phone, no inner
+    borders. Each leads with its hero value (24-28 px, tabular-nums) and its margin to the threshold in the gate''s tone
+    (e.g. +8.7 vs floor, +31m vs 5h), a thin bar showing value against floor and baseline, and one muted meta line (60d
+    base 54.4 · 0/5 bad days). Labels shortened so nothing wraps at 375 px. (2) Readiness Throttle by day: month ticks
+    along the axis and a faint divider each Monday; status fills slightly softer in light mode (opacity on existing tokens).
+    Keep: the Condition headline and action line, the 5-row matrix. [2026-12-10 blocked] Two decisions in the brief: (1)
+    gate labels and meta line at 375 px: A short forms with details in the tooltip (rec) or B keep wording, break at the
+    dot on phones; (2) softer light-mode fills: A opacity modifier bg-good/80 dark:bg-good in ThrottleStripView (rec)
+    or B new status-fill tokens in index.css after M4.20 [2026-12-11 ready] user: 1A short forms; 2A (recommended, taken
+    by orchestrator)'
   batch: B003
   startedAt: 2026-12-11T08:46-08:00
   brief: docs/features/briefs/M4.22.md
@@ -3622,19 +3624,20 @@ tasks:
   status: done
   depends_on: []
   notes: 'Open-source readiness 2026-12-11 (user: not publishing from this repo; make simple changes now that bring a
-    future clean public export closer). Architect scan of tracked files the same day. Found: autonomics.example as image registry
-    in 15 tracked files (deploy/manifests/autonomics/*.yaml, skaffold), autonomics.example/autonomics.example ingress hosts (ingressroute-prod.yaml:11),
-    production in 20 files (Makefile, deploy scripts, docs), rancher-desktop in 15. Do: one site file (e.g. deploy/site.env
-    or Make variables with defaults) that names the registry, the ingress hosts and the prod and local kube contexts;
-    manifests and skaffold take them from it (kustomize overlay or skaffold profiles, following the k8s-declarative skill,
-    no ad-hoc kubectl); this deployment''s values live in that file. The prod guard (deploy.sh refuses when context and
-    prod mode disagree, M3.11) keeps working on the configured context. Docs name the variables, not the hosts. Verify
-    by a local deploy (make check-batch) and a dry run of the prod render (skaffold render or kubectl diff), never a prod
-    apply without the user. [2026-12-11 note] External review 2026-12-11, checked by the architect. The brief decides
-    between a gitignored site file with a committed neutral example (a public export needs no edit) and a committed site
-    file (lane and scratch worktrees see it without copying); if gitignored, worktree creation and check-batch must still
-    find it, as check.py does for resources/redact.json (this tree''s, else the main worktree''s). tools/tests/test_manifests.py
-    asserts production and rancher-desktop directly (M3.11): those tests read the site settings too.'
+    future clean public export closer). Architect scan of tracked files the same day. Found: autonomics.example as image
+    registry in 15 tracked files (deploy/manifests/autonomics/*.yaml, skaffold), autonomics.example/autonomics.example
+    ingress hosts (ingressroute-prod.yaml:11), production in 20 files (Makefile, deploy scripts, docs), rancher-desktop
+    in 15. Do: one site file (e.g. deploy/site.env or Make variables with defaults) that names the registry, the ingress
+    hosts and the prod and local kube contexts; manifests and skaffold take them from it (kustomize overlay or skaffold
+    profiles, following the k8s-declarative skill, no ad-hoc kubectl); this deployment''s values live in that file. The
+    prod guard (deploy.sh refuses when context and prod mode disagree, M3.11) keeps working on the configured context.
+    Docs name the variables, not the hosts. Verify by a local deploy (make check-batch) and a dry run of the prod render
+    (skaffold render or kubectl diff), never a prod apply without the user. [2026-12-11 note] External review 2026-12-11,
+    checked by the architect. The brief decides between a gitignored site file with a committed neutral example (a public
+    export needs no edit) and a committed site file (lane and scratch worktrees see it without copying); if gitignored,
+    worktree creation and check-batch must still find it, as check.py does for resources/redact.json (this tree''s, else
+    the main worktree''s). tools/tests/test_manifests.py asserts production and rancher-desktop directly (M3.11): those
+    tests read the site settings too.'
   batch: B006
   startedAt: 2026-12-11T23:53-08:00
   brief: docs/features/briefs/M5.4.md
@@ -4088,8 +4091,8 @@ tasks:
     into deploy/site.env and covers the deploy plumbing plus docs/infra/DEPLOY.md. This row updates the rest to name the
     site variables instead of the hosts: AGENTS.md:6, README.md:22, docs/ROADMAP.md:46, docs/infra/{BACKUP-RESTORE,DATA,DATABASE-MIGRATIONS,LOCAL-DEV}.md,
     docs/architecture/{ARCHITECTURE,GARMIN}.md, .claude/skills/k8s-declarative/SKILL.md (lines 3 and 8), .claude/skills/csharp-testing/SKILL.md:114,
-    tools/tests/test_poc_parity.py:351 (its autonomics.example fixture URL becomes an .example host). T1, not T0: it edits .claude/
-    and a test. Workflow history under docs/features/ stays. Line numbers are from base e99fcac; re-check.'
+    tools/tests/test_poc_parity.py:351 (its autonomics.example fixture URL becomes an .example host). T1, not T0: it edits
+    .claude/ and a test. Workflow history under docs/features/ stays. Line numbers are from base e99fcac; re-check.'
   batch: B006
   startedAt: 2026-12-12T00:53-08:00
   brief: docs/features/briefs/M5.11.md
@@ -5081,8 +5084,8 @@ tasks:
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-027.3; verified by the
     architect against the code. make initialize-rancher runs infra-check, which tells a stranger to run make initialize-traefik
-    in ../LetUsCook; make initialize-prod runs prod-tls-copy, which copies the TLS secret from the default namespace
-    and fails without it (Makefile:280-283, 299-301); docs/infra/LOCAL-DEV.md Prerequisites names neither. Do: infra-check
+    in ../LetUsCook; make initialize-prod runs prod-tls-copy, which copies the TLS secret from the default namespace and
+    fails without it (Makefile:280-283, 299-301); docs/infra/LOCAL-DEV.md Prerequisites names neither. Do: infra-check
     says what is missing in general terms (Traefik with its CRDs, as Rancher Desktop ships it); the TLS source namespace
     and secret become site settings in deploy/site.env with today''s values; LOCAL-DEV.md and DEPLOY.md list the prerequisites.
     [2026-12-12 note] Architect 2026-12-12: retiered T1 to T2. The brief changes the production make targets (prod-tls-copy,
@@ -5104,11 +5107,11 @@ tasks:
   status: done
   depends_on: []
   notes: 'Project review 2026-12-12 (data/reviews/2026-12-12-project-review.md, gitignored), F-027.1-2 and 4; verified
-    by the architect against the code. ''prodserver'' appears as the production machine in docs/infra/BACKUP-RESTORE.md, docs/ROADMAP.md,
-    docs/infra/DATA.md and docs/architecture/GARMIN.md (git grep -nw prodserver -- '':!docs/features''). Every commit carries
-    the owner''s name and personal mailbox, and deploy/site.env is tracked on purpose (M5.4). Do: say ''the production
-    machine'' (or ''the server'') in docs/infra and docs/architecture; add a short docs/infra/PUBLIC-EXPORT.md: publish
-    a fresh-history export of a tag, never this repository; leave out docs/features, .claude, .agents, .omp, AGENTS.md
+    by the architect against the code. ''prodserver'' appears as the production machine in docs/infra/BACKUP-RESTORE.md,
+    docs/ROADMAP.md, docs/infra/DATA.md and docs/architecture/GARMIN.md (git grep -nw prodserver -- '':!docs/features'').
+    Every commit carries the owner''s name and personal mailbox, and deploy/site.env is tracked on purpose (M5.4). Do:
+    say ''the production machine'' (or ''the server'') in docs/infra and docs/architecture; add a short docs/infra/PUBLIC-EXPORT.md:
+    publish a fresh-history export of a tag, never this repository; leave out docs/features, .claude, .agents, .omp, AGENTS.md
     and deploy/site.env (ship site.example.env); built images and binaries are never published (M5.16).'
   batch: B010
   startedAt: 2026-12-12T20:46-08:00
@@ -7206,8 +7209,8 @@ tasks:
 - id: M5.35
   milestone: M5
   title: 'Open source: tools/public_export.py rewrites a fresh clone''s history with git filter-repo (every record kept,
-    identifiers replaced, prodserver renamed prodserver, old sample blobs stripped), verifies it blob by blob and against today''s
-    HEAD, and rehearses the export'
+    identifiers replaced, prodserver renamed prodserver, old sample blobs stripped), verifies it blob by blob and against
+    today''s HEAD, and rehearses the export'
   tier: T2
   kind: infra
   status: done
@@ -7218,9 +7221,9 @@ tasks:
     rewrites a fresh clone''s history with git filter-repo (records dropped, identifiers replaced, old sample blobs stripped),
     verifies it and rehearses the export'': The 2026-12-18 brief amendment keeps every record (the owner''s requirements)
     [2026-12-18 retitle] was ''Open source: tools/public_export.py rewrites a fresh clone''s history with git filter-repo
-    (every record kept, identifiers replaced, prodserver renamed prod-server, old sample blobs stripped), verifies it blob by
-    blob and against today''s HEAD, and rehearses the export'': Brief Amendment 2 (87bc74f): the code name is prodserver,
-    a valid identifier'
+    (every record kept, identifiers replaced, prodserver renamed prod-server, old sample blobs stripped), verifies it
+    blob by blob and against today''s HEAD, and rehearses the export'': Brief Amendment 2 (87bc74f): the code name is
+    prodserver, a valid identifier'
   batch: B015
   startedAt: 2026-12-18T21:00-08:00
   brief: docs/features/briefs/M5.35.md
@@ -7234,11 +7237,12 @@ tasks:
   title: 'Gate flake record: make check-task tests-cs transient EF/Hosting failure, re-run green with no change'
   tier: T0
   kind: infra
-  status: backlog
+  status: cancelled
   depends_on: []
   notes: 'B013 M6.51 run: the first make check-task at bd193105 failed tests-cs (exit 2, EF Database.Connection and Hosting
     noise) while make test on main passed (2103); the re-run gate is GREEN with no code change. Row exists so the report''s
-    Gate reruns line has a registry id; no work intended.'
+    Gate reruns line has a registry id; no work intended. [2026-12-19 cancelled] record only (a gate rerun that went green
+    with no change); nothing to fix; closing M6 on the owner''s word 2026-12-19'
 - id: M6.92
   milestone: M6
   title: 'Settings form: fields with help text sit higher than their row (items-end grid); align every input''s top'
@@ -8667,9 +8671,9 @@ tasks:
   status: backlog
   depends_on: []
   notes: 'Owner 2026-12-19 after a skaffold run with the local profile against production pulled a local-only image: "In
-    let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why
-    the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster. docker compose
-    up - same as docker." To do after B015 closes.'
+    let us cook I used skaffold run -p default --kube-context=production; skaffold run -p workers ... Why the fuck you
+    make simple things complex. skaffold run - should be able to deploy to local cluster. docker compose up - same as
+    docker." To do after B015 closes.'
   fixes: none
 - id: M4.77
   milestone: M4
