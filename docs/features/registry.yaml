@@ -1779,7 +1779,11 @@ tasks:
     signal from the app or the backup job. [2026-12-10 note] Carried from the M3 ROADMAP text that M4.9 removed (f6942e0):
     decide where Autonomics'' Grafana dashboards are provisioned (today LetUsCook provisions the shared Grafana). [2026-12-20
     retitle] was ''Sync metrics, Grafana dashboard and alerts (moved from M3.5)'': M4.82 shipped the dashboard and its
-    provisioning from this repo (B019 review); what is left is sync instruments, their panels and alerts'
+    provisioning from this repo (B019 review); what is left is sync instruments, their panels and alerts [2026-12-20 note]
+    B019 (2026-12-20): M4.82 shipped deploy/grafana/autonomics.json (uid autonomics, folder Autonomics, title ''Autonomics
+    service'') as the ConfigMap grafana-dashboards-autonomics in observability, provisioned by the LetUsCook stack; Prometheus
+    job is autonomics/autonomics (honor_labels). New panels go in that file; rate panels need interval 4m (60s OTel export).
+    Grafana is 10.2 with anonymous Admin; alerts would be Grafana-managed (no Alertmanager in the stack).'
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
