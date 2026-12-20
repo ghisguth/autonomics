@@ -72,7 +72,7 @@ function view(props: { wellness?: Remote<WellnessResponse>; runs?: Remote<RunCom
 const tile = (name: string) => screen.getByRole("heading", { level: 3, name }).parentElement as HTMLElement;
 
 describe("TrainingSnapshotView", () => {
-	it("is one section of four tiles, in a grid that is one column then two with no xl column class", () => {
+	it("is one section of four tiles, in a grid that is one column, then two, then four from xl", () => {
 		view();
 
 		const section = screen.getByRole("heading", { level: 2, name: "Training snapshot" }).closest("section") as HTMLElement;
@@ -220,6 +220,51 @@ describe("TrainingSnapshotView", () => {
 				.getAllByRole("listitem")
 				.map((item) => item.textContent),
 		).toEqual(["Full Body A · 18 sets"]);
+	});
+
+	it("names the day instead of Today when the range does not end today, and counts 0 sessions when no strength was logged", () => {
+		view({
+			today: "2026-11-18",
+			strength: { state: "ready", data: { ...(strength.state === "ready" ? strength.data : ({} as StrengthResponse)), routines: [] } },
+		});
+
+		const week = tile("Last 7 days");
+		expect(within(week).getByText("Thu, Nov 12")).toBeInTheDocument();
+		expect(within(week).queryByText("Today")).not.toBeInTheDocument();
+		expect(within(week).getByText("0 sessions")).toBeInTheDocument();
+	});
+
+	it("shows a wellness error in its three tiles as alerts while Last 7 days, which reads no wellness, stands", () => {
+		view({ wellness: { state: "error", message: "Server down" } });
+
+		expect(within(tile("VO2 max")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Load focus")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Acute:chronic")).getByRole("alert")).toHaveTextContent("Server down");
+		expect(within(tile("Last 7 days")).queryByRole("alert")).not.toBeInTheDocument();
+		expect(within(tile("Last 7 days")).getByText("2 runs · 13.4 km")).toBeInTheDocument();
+	});
+
+	it("keeps the strength line while only the runs read is pending, with one loading line for the runs", () => {
+		view({ runs: { state: "pending" } });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(week).getByText("2 sessions · 30 sets")).toBeInTheDocument();
+	});
+
+	it("keeps the runs line while only the strength read is pending, with one loading line for strength", () => {
+		view({ strength: { state: "pending" } });
+
+		const week = tile("Last 7 days");
+		expect(within(week).getAllByText("Loading…")).toHaveLength(1);
+		expect(within(week).getByText("2 runs · 13.4 km")).toBeInTheDocument();
+	});
+
+	it("has no steps in the Dashboard: no steps line, strip or Steps trend link", () => {
+		view({});
+
+		expect(screen.queryByText(/steps/i)).not.toBeInTheDocument();
+		expect(screen.queryByRole("link", { name: "Steps trend" })).not.toBeInTheDocument();
 	});
 
 	it("puts each load focus row on one line inside a container wrapper and shows the optimal range legend", () => {
