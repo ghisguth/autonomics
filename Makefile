@@ -46,7 +46,7 @@ PF_CHECK  = { nc -z localhost 5441 2>/dev/null || { echo "❌ No port-forward to
 .PHONY: land set-cap batch-move scratch save-review
 .PHONY: data-import data-export samples db-seed blob-seed db-sync blob-sync mock-clean prod-pf-check
 .PHONY: infra-check infra-check-prod deploy-dev-cert prod-tls-copy initialize-storage initialize-storage-prod
-.PHONY: initialize-rancher initialize-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
+.PHONY: initialize-rancher initialize-prod skaffold-config-prod migrate migrate-prod deploy deploy-prod e2e e2e-prod sync-run sync-run-prod
 .PHONY: postgres-secret-upload postgres-secret-upload-prod postgres-secret-update postgres-secret-update-prod
 .PHONY: compose-up compose-down compose-seed compose-proof compose-backup compose-restore
 .PHONY: db-backup db-restore backup-pull api-token-secret-upload api-token-secret-upload-prod api-token-secret-update
@@ -344,10 +344,14 @@ initialize-storage-prod: ## Deploy the production volume, Postgres and the night
 	@bash deploy/scripts/db-secret.sh check $(CTX_PROD)
 	@$(LOCK) prod run $@ bash -c 'skaffold run --profile prod,storage-volume --kube-context=$(CTX_PROD) && skaffold run --profile prod,storage --kube-context=$(CTX_PROD)'
 
+skaffold-config-prod: ## Save the production registry as skaffold's default-repo for $(CTX_PROD) (writes ~/.skaffold/config)
+	@$(prod-guard)
+	@skaffold config set --kube-context=$(CTX_PROD) default-repo "$$(bash -c '. deploy/scripts/site.sh && site_value AUTONOMICS_REGISTRY')"
+
 initialize-rancher: infra-check deploy-dev-cert postgres-secret-upload initialize-storage api-token-secret-upload migrate deploy ## First local deploy: infra check, cert, storage, token, migrations, app
 	@echo "✅ Autonomics is up: https://localhost/autonomics/"
 
-initialize-prod: infra-check-prod postgres-secret-upload-prod initialize-storage-prod prod-tls-copy api-token-secret-upload-prod migrate-prod ## First production setup (then make deploy-prod)
+initialize-prod: infra-check-prod skaffold-config-prod postgres-secret-upload-prod initialize-storage-prod prod-tls-copy api-token-secret-upload-prod migrate-prod ## First production setup (then make deploy-prod)
 	@echo "✅ Production prepared. Next: make garmin-secret-upload-prod (if not done) and make deploy-prod."
 
 migrate: ## Run the dbmate migration Jobs on Rancher Desktop

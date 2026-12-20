@@ -69,9 +69,6 @@ fi
 echo "🧪 Running unit and component tests..."
 dotnet test Autonomics.slnx -c Release -p:SkipClientApp=true
 
-echo "🗄️  Running migrations..."
-bash deploy/scripts/migrate.sh "${KUBE_CONTEXT}"
-
 echo "🚀 Deploying to [${KUBE_CONTEXT}]..."
 skaffold deploy --kube-context="${KUBE_CONTEXT}" -p "${PROFILE_PREFIX}autonomics" -a "$_BUILD_JSON"
 kubectl --context="${KUBE_CONTEXT}" -n autonomics rollout status deploy/autonomics --timeout=300s
