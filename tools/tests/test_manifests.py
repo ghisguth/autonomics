@@ -1288,6 +1288,15 @@ class GrafanaDashboardTests(unittest.TestCase):
         for title, expr in expressions:
             self.assertRegex(expr, r'job=~?"\$job"', title)
 
+    def test_rate_panels_use_a_min_interval_of_one_minute(self):
+        """The apps export metrics every 60 s: a one-minute rate window zigzags, so $__rate_interval must be 4 m."""
+        checked = 0
+        for panel, target, uid in dashboard_targets(self.dashboard):
+            if uid == "prometheus" and re.search(r"\b(rate|increase)\(", target["expr"]):
+                checked += 1
+                self.assertRegex(panel.get("interval", ""), r"^([1-9]\d*m|\d+h)$", panel["title"])
+        self.assertGreater(checked, 0)
+
     def test_job_variable_defaults_to_the_autonomics_job(self):
         job = next(v for v in self.dashboard["templating"]["list"] if v["name"] == "job")
         self.assertEqual("autonomics/autonomics", job["current"]["value"])

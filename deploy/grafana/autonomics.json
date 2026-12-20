@@ -168,7 +168,8 @@
           "legendFormat": "",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 3,
@@ -236,7 +237,8 @@
           "legendFormat": "",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 4,
@@ -303,7 +305,8 @@
           "legendFormat": "",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 5,
@@ -430,7 +433,8 @@
           "legendFormat": "",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 7,
@@ -660,7 +664,8 @@
           "legendFormat": "p99",
           "refId": "C"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 11,
@@ -735,7 +740,8 @@
           "legendFormat": "{{http_response_status_code}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 12,
@@ -949,7 +955,8 @@
           "range": false,
           "format": "table"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 13,
@@ -1024,7 +1031,8 @@
           "legendFormat": "{{http_route}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 14,
@@ -1112,7 +1120,8 @@
           "legendFormat": "{{server_address}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 16,
@@ -1187,7 +1196,8 @@
           "legendFormat": "{{server_address}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 17,
@@ -1271,7 +1281,8 @@
           "legendFormat": "{{server_address}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 18,
@@ -1421,7 +1432,8 @@
           "legendFormat": "{{dns_question_name}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 20,
@@ -1509,7 +1521,8 @@
           "legendFormat": "commands",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 22,
@@ -1584,7 +1597,8 @@
           "legendFormat": "p95",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 23,
@@ -1754,7 +1768,8 @@
           "legendFormat": "pending connection requests",
           "refId": "B"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 25,
@@ -1852,7 +1867,8 @@
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 27,
@@ -2080,7 +2096,8 @@
           "legendFormat": "paused",
           "refId": "A"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 30,
