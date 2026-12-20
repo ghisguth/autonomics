@@ -18,6 +18,14 @@ M538_BRIEF_PATH_REGEX = r"^docs/features/briefs/M5\.38\.md$"
 # publish folder, a release or an artifact.
 FORBIDDEN_STEP_WORDS = ("secrets", "upload-artifact", "docker", "publish", "release", "push", "gh ")
 
+# Latest upstream major tags running on Node.js 24 (verified 2026-12-19/20 against GitHub releases and action.yml).
+EXPECTED_ACTION_REFS = {
+    "actions/checkout": "actions/checkout@v7",
+    "actions/setup-dotnet": "actions/setup-dotnet@v6",
+    "actions/setup-node": "actions/setup-node@v7",
+    "actions/setup-python": "actions/setup-python@v7",
+}
+
 
 class CiWorkflowTests(unittest.TestCase):
     """The workflow runs build/test, visual and gitleaks on ubuntu-latest with read-only permissions and no secrets."""
@@ -41,6 +49,23 @@ class CiWorkflowTests(unittest.TestCase):
         for name, job in self.config["jobs"].items():
             with self.subTest(job=name):
                 self.assertEqual("ubuntu-latest", job["runs-on"])
+
+    def test_actions_use_node24_major_versions(self):
+        seen = dict.fromkeys(EXPECTED_ACTION_REFS, 0)
+        for job_name, job in self.config["jobs"].items():
+            for step in job["steps"]:
+                uses = step.get("uses")
+                if not uses:
+                    continue
+                action = uses.split("@", 1)[0]
+                if action not in EXPECTED_ACTION_REFS:
+                    continue
+                seen[action] += 1
+                with self.subTest(job=job_name, action=action):
+                    self.assertEqual(EXPECTED_ACTION_REFS[action], uses)
+        for action, count in seen.items():
+            with self.subTest(action=action):
+                self.assertGreater(count, 0, f"expected at least one step using {action}")
 
     def test_no_step_uses_secrets_or_publishes_anything(self):
         for job_name, job in self.config["jobs"].items():
@@ -115,7 +140,7 @@ class CiWorkflowTests(unittest.TestCase):
 
     def test_gitleaks_job_scans_full_history_without_artifact_upload(self):
         steps = self.steps("gitleaks")
-        checkout = next(step for step in steps if step.get("uses") == "actions/checkout@v4")
+        checkout = next(step for step in steps if step.get("uses") == EXPECTED_ACTION_REFS["actions/checkout"])
         self.assertEqual(0, checkout["with"]["fetch-depth"])
         scan = next(step for step in steps if step.get("uses") == "gitleaks/gitleaks-action@v3")
         env = scan["env"]
