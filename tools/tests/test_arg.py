@@ -1860,6 +1860,26 @@ class LanesCase(ArgCase):
         return self.read("docs/features/runs/%s/lanes.log" % unit)
 
 
+class LanePathTest(unittest.TestCase):
+    """M4.81: a lane path built through a differently-cased alias carries the real on-disk casing (APFS is
+    case-insensitive but case-preserving), so .editorconfig resolves inside the lane."""
+
+    def test_lane_dir_returns_the_on_disk_casing(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = os.path.realpath(work.name)
+        os.mkdir(os.path.join(root, "Checkout"))
+        alias = os.path.join(root, "checkout")
+        if not os.path.isdir(alias):
+            self.skipTest("the temp filesystem is case-sensitive; this regression needs case-preserving APFS")
+        os.makedirs(os.path.join(root, "Checkout", "lanes"))
+        with (mock.patch.object(check, "WORK_ROOT", root),
+              mock.patch.object(check, "workflow_root", return_value=alias)):
+            lane = arg.lane_dir("repo", "M0.2")
+        self.assertEqual(lane, os.path.join(root, "Checkout", "lanes", "M0.2"))
+        self.assertNotEqual(lane, os.path.join(alias, "lanes", "M0.2"))
+
+
 class LaneStartTest(LanesCase):
     def test_start_makes_a_lane_worktree_and_leaves_mains_markers_alone(self):
         check.write_arg(self.repo, "base", self.base)
