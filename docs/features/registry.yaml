@@ -8694,3 +8694,17 @@ tasks:
     cat-file exit fails; a test plants a missing blob and goes red at BASE.'
   fixes: M5.35
   batch: B015
+- id: M6.123
+  milestone: M6
+  title: 'LoadFocusBars.tsx doc comments describe the superseded layout: 18rem stacking (code: 12rem) and a 3-column grid
+    from lg (code: two columns from md)'
+  tier: T0
+  kind: docs
+  status: blocked
+  depends_on: []
+  notes: 'B015 review. src/Autonomics/ClientApp/src/wellness/LoadFocusBars.tsx:34 says "narrower than 18rem", the row
+    uses @max-[12rem]; :64 says "a 3-column grid from lg", the section at :73 is md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]
+    (owner rework 71ca0d2). M6.122 report Found, not fixed lists it. Comment-only. [2026-12-19 blocked] a defect in M6.122,
+    itself a fix: fix it in B015 too? Only on the user''s word: tools/arg.py unblock M6.123 and batch-add M6.123, or cancel
+    it'
+  fixes: M6.122
