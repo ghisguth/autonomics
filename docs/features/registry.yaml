@@ -41,13 +41,14 @@ milestones:
 - {id: M5, name: Open-source readiness, exit: 'The repository is public and is the primary: no machine-specific paths
     or homelab names outside one site file, the time zone is configuration, docker compose runs the stack with MockGarmin,
     credentials come from secrets, a README, notices and PII rules for strangers exist, and personal data is kept out
-    by make check and gitleaks in CI.', status: open, notes: '[2026-12-11 added] User 2026-12-11: not publishing from
+    by make check and gitleaks in CI.', status: done, notes: '[2026-12-11 added] User 2026-12-11: not publishing from
     this repo; simple changes now that bring a future public export closer [2026-12-19 exit] was ''A clean public export
     needs no hand edits: no machine-specific paths or homelab names outside one site file, the time zone is configuration,
     docker compose runs the stack with MockGarmin, credentials come from secrets, and a README, notices and PII rules
-    for strangers exist.'': owner 2026-12-19: no more public export; this repo is the public primary'}
+    for strangers exist.'': owner 2026-12-19: no more public export; this repo is the public primary', closedAt: '2026-12-19T22:13-08:00',
+  evidence: docs/features/batches/B017.review.md}
 - {id: M6, name: Review fixes (2026-12-12 project review), exit: 'Every row filed from the 2026-12-12 project review (data/reviews,
-    gitignored) is done, rejected, or moved to the M4 backlog', status: planned, notes: '[2026-12-12 added] User 2026-12-12:
+    gitignored) is done, rejected, or moved to the M4 backlog', status: open, notes: '[2026-12-12 added] User 2026-12-12:
     ingest the external project review into a new milestone; the architect verified each item against the code and local
     data before filing'}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
@@ -234,10 +235,14 @@ batches:
   proposal: [M4.76, M4.78, M5.44]
 - id: B017
   milestone: M5
-  status: open
+  status: closed
   base: f3ed2533ce6e7349afccae5ab3c313ca57f57af8
   tasks: [M4.76, M4.78, M5.44, M5.45]
   openedAt: 2026-12-19T21:11-08:00
+  closedAt: 2026-12-19T22:13-08:00
+  review: docs/features/batches/B017.review.md
+  verdict: MILESTONE-DONE
+  proposal: []
 tasks:
 - id: M0.1
   milestone: M0
