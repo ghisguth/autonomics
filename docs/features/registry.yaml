@@ -217,6 +217,12 @@ batches:
   review: docs/features/batches/B015.review.md
   verdict: MILESTONE-DONE
   proposal: [M4.77, M4.76, M5.42]
+- id: B016
+  milestone: M3
+  status: open
+  base: bc78825ecd5822857353ccef0401667847a346f2
+  tasks: [M5.42, M5.43, M6.123, M4.77]
+  openedAt: 2026-12-19T18:02-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -8687,6 +8693,7 @@ tasks:
   notes: 'Architect 2026-12-19: check-task RED at 552227d9 (tests-client, 1 of 1375) then GREEN with no change; the test
     fakes Date (toFake: [Date]) and waits with findByRole for the summary, which times out under load. Log .git/arg/red/check-task.red-552227d9-20261220T002925344832Z.log.'
   fixes: none
+  batch: B016
 - id: M5.41
   milestone: M5
   title: 'public_export verify fails open: read_objects_batch skips missing objects and ignores git cat-file exit status,
@@ -8724,6 +8731,7 @@ tasks:
     itself a fix: fix it in B015 too? Only on the user''s word: tools/arg.py unblock M6.123 and batch-add M6.123, or cancel
     it [2026-12-19 ready] owner 2026-12-19: start B016 with M5.42, M5.43, M6.123, M4.77'
   fixes: M6.122
+  batch: B016
 - id: M5.42
   milestone: M5
   title: 'Public export rehearsal at HEAD: make public-export into a fresh directory, verify exits 0 with 0 findings,
@@ -8740,6 +8748,7 @@ tasks:
     push 36c52819..60f75fc8 to the GitHub repo, CI green (build, tests, visual, gitleaks); make compose-up MOCK=1 in the
     fresh clone: all 6 containers healthy, app at http://localhost:8080/autonomics/, then compose-down. Only the report
     remains.'
+  batch: B016
 - id: M5.43
   milestone: M5
   title: 'CI lint job: dotnet format --verify-no-changes, ruff, eslint, prettier --check and the SPA type check run on
@@ -8750,3 +8759,4 @@ tasks:
   depends_on: []
   notes: 'Owner 2026-12-19: CI runs build, tests, visual and gitleaks but no lint; make check holds them locally but also
     checks history and the registry, which a public CI run cannot. One job, the five commands, unpiped.'
+  batch: B016
