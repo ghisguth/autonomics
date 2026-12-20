@@ -189,6 +189,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 				if (prelude.Skipped is { } skipped)
 				{
+					SyncMetrics.RecordSkipped(skipped);
 					return new SyncSkipped(skipped);
 				}
 
@@ -264,6 +265,12 @@ internal sealed class SyncService : ISyncService, IDisposable
 		else
 		{
 			lastSuccess = await _runs.GetLastSuccessAsync(cancellationToken).ConfigureAwait(false);
+			if (lastSuccess is { } success)
+			{
+				// The gauge's seed: the store's last success, already read for the window, so a restarted process recovers the true value here.
+				SyncMetrics.SetLastSuccess(success.StartedAt);
+			}
+
 			var newestDay = await _raw.GetNewestDailyDateAsync(cancellationToken).ConfigureAwait(false);
 			window = SyncWindow.Plan(today, _calendar, lastSuccess, newestDay);
 		}
@@ -377,6 +384,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 
 				if (prelude.Skipped is { } skipped)
 				{
+					SyncMetrics.RecordSkipped(skipped);
 					finished = skipped;
 					break;
 				}
@@ -473,6 +481,7 @@ internal sealed class SyncService : ISyncService, IDisposable
 		}
 
 		SyncLog.RunFinished(_logger, finished.Id, trigger, finished.Status, SyncDayFormat.Format(window.From), SyncDayFormat.Format(window.To), finish.CountsJson);
+		SyncMetrics.RecordFinished(finished);
 		return finished;
 	}
 
