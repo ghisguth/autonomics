@@ -21,7 +21,7 @@
 #             tags each [item n]; DECISIONS.md #66).
 #             `kind: bootstrap` rows were built before the workflow existed: no brief and no falsifier.
 
-caps: {lanes: 3, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4, openFixes: 10, bundleItems: 6}
+caps: {lanes: 2, batchTasks: 40, groupMax: 4, workNoGo: 3, testsNoGo: 4, openFixes: 10, bundleItems: 6}
 milestones:
 - {id: M0, name: Foundation & seeder, exit: 'Both schemas migrated locally and on prodserver; make db-seed and make blob-seed
     import the full archive with before/after tables; make db-sync + make blob-sync reproduce the archive as a fixed point
