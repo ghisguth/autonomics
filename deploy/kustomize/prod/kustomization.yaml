@@ -24,6 +24,14 @@ configMapGenerator:
       disableNameSuffixHash: true
       annotations:
         config.kubernetes.io/local-config: "true"
+# The Autonomics Grafana dashboard for the shared observability stack: applied (no local-config), read by Grafana's
+# provider for the folder "Autonomics" (docs/architecture/ARCHITECTURE.md, "Observability").
+  - name: grafana-dashboards-autonomics
+    namespace: observability
+    files:
+      - autonomics.json=../../grafana/autonomics.json
+    options:
+      disableNameSuffixHash: true
 replacements:
   - source:
       kind: ConfigMap

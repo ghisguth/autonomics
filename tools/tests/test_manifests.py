@@ -1194,8 +1194,8 @@ class SiteNamesTests(unittest.TestCase):
         self.assertEqual(prod["resources"], overlay["resources"], "the same base as prod")
         self.assertEqual(prod["sortOptions"], overlay["sortOptions"])
         self.assertEqual({"site": ["../../site.env"], "site-local": ["../../site.local.env"]},
-                         {g["name"]: g["envs"] for g in overlay["configMapGenerator"]})
-        for generator in overlay["configMapGenerator"]:
+                         {g["name"]: g["envs"] for g in overlay["configMapGenerator"] if "envs" in g})
+        for generator in [g for g in overlay["configMapGenerator"] if "envs" in g]:
             self.assertTrue(generator["options"]["disableNameSuffixHash"])
             self.assertEqual("true", generator["options"]["annotations"]["config.kubernetes.io/local-config"])
         sources = [r["source"]["name"] for r in overlay["replacements"]]
@@ -1240,6 +1240,57 @@ class SiteNamesTests(unittest.TestCase):
         for name, placeholder in placeholders.items():
             with open(os.path.join(MANIFESTS, "autonomics", name), encoding="utf-8") as handle:
                 self.assertIn(placeholder, handle.read(), name)
+
+
+DASHBOARD = os.path.join(ROOT, "deploy", "grafana", "autonomics.json")
+
+
+def dashboard_targets(node):
+    """Every target of every panel (rows included) of a dashboard JSON, with the datasource uid it queries."""
+    for panel in node["panels"]:
+        yield from dashboard_targets(panel) if "panels" in panel else ()
+        for target in panel.get("targets", []):
+            yield panel, target, (target.get("datasource") or panel.get("datasource"))["uid"]
+
+
+class GrafanaDashboardTests(unittest.TestCase):
+    """The Autonomics dashboard is a real file under deploy/grafana, shipped by both prod overlays as a ConfigMap."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(DASHBOARD, encoding="utf-8") as handle:
+            cls.dashboard = json.load(handle)
+
+    def test_both_overlays_generate_the_dashboard_configmap_from_the_file(self):
+        for path in (KUSTOMIZATION, PROD_LOCAL_KUSTOMIZATION):
+            with open(path, encoding="utf-8") as handle:
+                generators = yaml.safe_load(handle)["configMapGenerator"]
+            generator = next((g for g in generators if g["name"] == "grafana-dashboards-autonomics"), None)
+            self.assertIsNotNone(generator, path)
+            self.assertEqual("observability", generator["namespace"])
+            self.assertEqual(["autonomics.json=../../grafana/autonomics.json"], generator["files"])
+            self.assertTrue(generator["options"]["disableNameSuffixHash"])
+            self.assertNotIn("annotations", generator["options"], "the ConfigMap is applied, not local-config")
+            self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), "../../grafana",
+                                                                         "autonomics.json"))))
+
+    def test_dashboard_has_its_uid_and_only_the_known_datasources(self):
+        self.assertEqual("autonomics", self.dashboard["uid"])
+        self.assertFalse(self.dashboard["editable"])
+        uids = {uid for _, _, uid in dashboard_targets(self.dashboard)}
+        self.assertTrue(uids, "the dashboard has no queries")
+        self.assertLessEqual(uids, {"prometheus", "loki", "tempo"})
+
+    def test_every_prometheus_expression_filters_on_the_job_variable(self):
+        expressions = [(panel["title"], target["expr"]) for panel, target, uid in dashboard_targets(self.dashboard)
+                       if uid == "prometheus"]
+        self.assertTrue(expressions)
+        for title, expr in expressions:
+            self.assertRegex(expr, r'job=~?"\$job"', title)
+
+    def test_job_variable_defaults_to_the_autonomics_job(self):
+        job = next(v for v in self.dashboard["templating"]["list"] if v["name"] == "job")
+        self.assertEqual("autonomics/autonomics", job["current"]["value"])
 
 
 class SiteScriptTests(unittest.TestCase):
