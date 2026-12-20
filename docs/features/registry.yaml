@@ -8708,3 +8708,15 @@ tasks:
     itself a fix: fix it in B015 too? Only on the user''s word: tools/arg.py unblock M6.123 and batch-add M6.123, or cancel
     it'
   fixes: M6.122
+- id: M5.42
+  milestone: M5
+  title: 'Public export rehearsal at HEAD: make public-export into a fresh directory, verify exits 0 with 0 findings,
+    gitleaks 8.30.1 clean, make compose-up MOCK=1 starts in the export; the owner pushes it to the private GitHub repository
+    and CI runs green'
+  tier: T1
+  kind: infra
+  status: backlog
+  depends_on: [M5.41]
+  notes: 'B015 review, proposed for B016. Owner goal 2026-12-19: after M2 closes, the public export (M5.35 tooling, M5.38/M5.40
+    CI green on the private GitHub repo). docs/infra/PUBLIC-EXPORT.md Before the export 1-5 and Export steps 1-5; agents
+    never push, the owner does step 5 and reports the CI run. After M5.41 so the blob scan cannot fail open.'
