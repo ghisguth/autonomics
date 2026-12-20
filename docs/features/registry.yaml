@@ -243,6 +243,12 @@ batches:
   review: docs/features/batches/B017.review.md
   verdict: MILESTONE-DONE
   proposal: []
+- id: B018
+  milestone: M6
+  status: open
+  base: a6e88e6612f36d8b465091277490a029ce5c4358
+  tasks: [M4.80]
+  openedAt: 2026-12-19T22:18-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -8924,11 +8930,12 @@ tasks:
   title: Remove unused git-filter-repo==2.47.0 pin from requirements-dev.txt (left after M5.45 retired public export)
   tier: T0
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: B017 review from M5.45 Found, not fixed and falsifier Round 1 Observations. git grep -n filter-repo outside docs/features/
     finds only requirements-dev.txt:5:git-filter-repo==2.47.0 (left untouched per M5.45 brief Do not touch).
   fixes: none
+  batch: B018
 - id: M4.81
   milestone: M4
   title: Preserve real APFS directory casing for lane paths on macOS so dotnet test loads .editorconfig
