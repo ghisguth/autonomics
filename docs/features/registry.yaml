@@ -8663,3 +8663,14 @@ tasks:
     the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster. docker compose
     up - same as docker." To do after B015 closes.'
   fixes: none
+- id: M4.77
+  milestone: M4
+  title: 'Flaky client test: App.test "asks for the default range ending on the day in the configured zone" fails under
+    the full parallel vitest run and passes alone'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'Architect 2026-12-19: check-task RED at 552227d9 (tests-client, 1 of 1375) then GREEN with no change; the test
+    fakes Date (toFake: [Date]) and waits with findByRole for the summary, which times out under load. Log .git/arg/red/check-task.red-552227d9-20261220T002925344832Z.log.'
+  fixes: none
