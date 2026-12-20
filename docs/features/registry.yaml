@@ -8723,7 +8723,7 @@ tasks:
     from lg (code: two columns from md)'
   tier: T0
   kind: docs
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'B015 review. src/Autonomics/ClientApp/src/wellness/LoadFocusBars.tsx:34 says "narrower than 18rem", the row
     uses @max-[12rem]; :64 says "a 3-column grid from lg", the section at :73 is md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]
@@ -8732,6 +8732,8 @@ tasks:
     it [2026-12-19 ready] owner 2026-12-19: start B016 with M5.42, M5.43, M6.123, M4.77'
   fixes: M6.122
   batch: B016
+  startedAt: 2026-12-19T18:06-08:00
+  brief: docs/features/briefs/M6.123.md
 - id: M5.42
   milestone: M5
   title: 'Public export rehearsal at HEAD: make public-export into a fresh directory, verify exits 0 with 0 findings,
