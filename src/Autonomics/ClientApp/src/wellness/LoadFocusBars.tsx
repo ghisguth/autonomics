@@ -31,7 +31,7 @@ function rowsOf(days: readonly DailyWellnessDto[]): FocusSummary | null {
 	return rows.length === candidates.length ? { date: latest.date, feedback: latest.loadBalanceFeedback, rows } : null;
 }
 
-/** One load-focus category row: label, track and value sit on one line, stacking only inside a container narrower than 18rem. */
+/** One load-focus category row: label, track and value sit on one line, stacking only inside a container narrower than 12rem. */
 export function LoadFocusRow({ label, value, target, scale, fill }: { readonly label: string; readonly value: number; readonly target: { readonly min: number; readonly max: number } | null; readonly scale: number; readonly fill: string }) {
 	const percent = (n: number) => `${(n / scale) * 100}%`;
 	const targetLabel = target === null ? "no target" : `target ${formatWhole(target.min)} to ${formatWhole(target.max)}`;
@@ -61,7 +61,7 @@ export function OptimalRangeLegend() {
 	);
 }
 
-/** A full-width summary card of the latest day's load balance: header, feedback label, three category rows in a 3-column grid from `lg`, and optimal-range legend. Not drawn without a full day. */
+/** A full-width summary card of the latest day's load balance: header and feedback label beside the three category rows and optimal-range legend in a two-column grid from `md`. Not drawn without a full day. */
 export function LoadFocusBars({ days }: { days: readonly DailyWellnessDto[] }) {
 	const focus = rowsOf(days);
 	if (focus === null) {
