@@ -10,8 +10,10 @@ Docker with Compose v2 (Rancher Desktop, Docker Desktop or Docker Engine). `make
 
 ## First run
 ```bash
-cp .env.example .env     # then fill in the empty values; .env is gitignored
-make compose-up          # builds, migrates, starts and waits until the app is healthy
+cp .env.example .env          # then fill in the empty values; .env is gitignored
+make compose-up               # builds, migrates, starts and waits until the app is healthy
+# or plain docker:
+docker compose up -d --build  # same stack (still needs .env)
 ```
 Three values are required in `.env`: `POSTGRES_PASSWORD` and `AUTONOMICS_API_TOKEN` (both plain letters and digits, for
 example `openssl rand -hex 24`: the password goes into a connection string and a URL) and `AUTONOMICS_TIME_ZONE` (an

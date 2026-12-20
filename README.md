@@ -96,8 +96,10 @@ reached): a service worker caches the app shell and IndexedDB caches the latest 
 You need Docker with Compose v2 and `make`.
 
 ```bash
-cp .env.example .env     # fill in the empty values; .env is gitignored
-make compose-up          # builds, migrates, starts, and waits until the app is healthy
+cp .env.example .env          # fill in the empty values; .env is gitignored
+make compose-up               # builds, migrates, starts, and waits until the app is healthy
+# or plain docker:
+docker compose up -d --build  # same stack (still needs .env)
 ```
 
 The app answers on `http://localhost:8080/autonomics/`. To try it without a Garmin account, run

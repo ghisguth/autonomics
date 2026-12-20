@@ -80,12 +80,28 @@ namespace. In production: Traefik with its CRDs and a `websecure` entry point, t
 collector, and a TLS secret for the hosts in the namespace `AUTONOMICS_PROD_TLS_NAMESPACE` names.
 
 ## 2. Skaffold layout
-`skaffold.yaml` (root) only routes profiles to `deploy/skaffold-*.yaml`: `autonomics` (default: app, CronJobs),
-`config` (ConfigMap), `storage`, `storage-volume` (prod PV/PVC, kept separate so teardowns never delete data),
-`migration`, `verify` (end-to-end Job), `mock-garmin` (local only: its `prod` profile builds and applies nothing, and
-`deploy.sh` runs it only without the `prod` prefix). Every sub-config has a `prod` profile that swaps in the `-prod`
-manifests and turns on push. Nothing activates it by kube context: the scripts and the Makefile always pass
-`-p prod,<name>`.
+`skaffold.yaml` (root) defaults to the local cluster: it requires both `deploy/skaffold-autonomics.yaml` and
+`deploy/skaffold-mock-garmin.yaml`, and the app config's `deploy.kubectl.hooks.before` host hooks run
+`deploy/scripts/context-guard.sh` (refuses the wrong kube context with exit 2) and then `deploy/scripts/migrate.sh`
+before every deploy. Passing `-p prod` activates both `prod` and `prod-local` on the app config (and empties
+`mock-garmin`); the root `prod` profile is declared so skaffold v2.26.0 forwards activation and orders `prod` before
+`prod-local`.
+
+The named router profiles stay for the scripts and Makefile: `autonomics`, `config`, `storage`, `storage-volume`
+(prod PV/PVC, kept separate so teardowns never delete data), `migration`, `verify` (end-to-end Job) and `mock-garmin`
+(local only: its `prod` profile builds and applies nothing, and `deploy.sh` runs it only without the `prod` prefix).
+Nothing activates by kube context.
+
+Direct skaffold commands (from the repo root):
+```bash
+skaffold run                                         # local: app, MockGarmin and migrations (Rancher Desktop)
+make skaffold-config-prod                            # once: save AUTONOMICS_REGISTRY in ~/.skaffold/config
+skaffold run -p prod --kube-context=<prod>           # prod: app (prod-local overlay) and migrations
+```
+Known skaffold v2.26.0 limitation: `deploy.kubectl.hooks.before` guards apply and migrate, not `build` (skaffold
+does not pass `SKAFFOLD_KUBE_CONTEXT` to `build.hooks.before`). A wrong context passed to `skaffold run -p prod` still
+runs the `prod` build stage before the guard fires; `skaffold deploy -p prod` hits the guard before any apply or push,
+and `make deploy` / `make deploy-prod` check the context before building.
 
 Host directories on the production host are never made by hand: the PV (`/data/k3s-pv/autonomics-postgres`) and the
 backup volume (`/data/k3s-pv/autonomics-backups`) are `hostPath` with `type: DirectoryOrCreate`, so the kubelet (root)
@@ -93,12 +109,13 @@ creates them on the first mount; your user cannot `mkdir` under the root-owned `
 its data directory to uid 999 with mode 700, which the host lists as `dnsmasq` (as for `default-postgres`). The PV
 and PVC come from `make initialize-storage-prod` (profile `storage-volume`, part of `make initialize-prod`).
 
-`deploy/scripts/deploy.sh <context> [prod]` is the pipeline behind `make deploy` / `make deploy-prod`:
-1. `skaffold build` (app, migration, e2e images);
+`deploy/scripts/deploy.sh <context> [prod]` is the full pipeline behind `make deploy` / `make deploy-prod`:
+1. `skaffold build` (app, e2e, and locally MockGarmin images);
 2. unit + component tests (`dotnet test`), blocking;
-3. migration Jobs (deleted and re-created), waited for;
-4. `skaffold deploy` with the built tags, rollout waited for;
-5. `skaffold verify`: the end-to-end Job runs in-cluster against `http://autonomics.autonomics.svc.cluster.local`.
+3. `skaffold deploy` with the built tags — its before-deploy hooks run the context guard and migration Jobs (deleted,
+   re-created, waited for) before applying, then rollout waited for;
+4. `skaffold verify`: the end-to-end Job runs in-cluster against `http://autonomics.autonomics.svc.cluster.local`;
+5. locally only: `deploy/scripts/sync-e2e.sh` proves the CronJob sync against MockGarmin.
 
 ## 3. First time on a cluster
 ```bash
@@ -122,7 +139,12 @@ An existing production database keeps the password it was created with (`POSTGRE
 .NET dev certificate into the `autonomics` namespace.
 
 ## 4. Routine
-- `make deploy` — build, test, migrate, deploy, verify on Rancher Desktop. Locally it also deploys MockGarmin and ends
+- `skaffold run` — build, migrate (via the before-deploy hook), and deploy the app and MockGarmin to the local
+  cluster (`AUTONOMICS_LOCAL_CONTEXT`). Refuses any other context with exit 2 before migrate/apply.
+- `skaffold run -p prod --kube-context=<prod>` — build, migrate (via the before-deploy hook), and deploy production
+  with the `prod-local` overlay (`make skaffold-config-prod` once sets the registry in `~/.skaffold/config`).
+- `make deploy` — build, test, migrate (via the before-deploy hook), deploy, verify on Rancher Desktop. Locally it also
+  deploys MockGarmin and ends
   with `deploy/scripts/sync-e2e.sh`: restart the mock, log in (`mock-password`), create a Job from `garmin-sync-day`,
   and pass only when its run ends `succeeded` (`ok    sync run <id> succeeded (...)`). It refuses every context but
   the local context; the C# e2e suite never runs a sync, because it also runs against production. That suite reads
