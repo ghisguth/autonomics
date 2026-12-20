@@ -1276,6 +1276,9 @@ class GrafanaDashboardTests(unittest.TestCase):
 
     def test_dashboard_has_its_uid_and_only_the_known_datasources(self):
         self.assertEqual("autonomics", self.dashboard["uid"])
+        # Grafana refuses to save a dashboard titled like its folder ("Dashboard name cannot be the same as folder"),
+        # and the provider in the observability stack puts this file in the folder "Autonomics".
+        self.assertNotEqual("autonomics", self.dashboard["title"].strip().lower())
         self.assertFalse(self.dashboard["editable"])
         uids = {uid for _, _, uid in dashboard_targets(self.dashboard)}
         self.assertTrue(uids, "the dashboard has no queries")
