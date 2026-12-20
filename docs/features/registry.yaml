@@ -8846,7 +8846,9 @@ tasks:
     make sync-e2e and make check-batch'
   tier: T2
   kind: infra
-  status: ready
+  status: cancelled
   depends_on: [M4.76]
   notes: 'Split from M4.76 (its title: gates and tests stay separate make targets, never inside the deploy). Owner 2026-12-19:
-    Why the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster.'
+    Why the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster. [2026-12-19
+    cancelled] owner 2026-12-19: make deploy-prod has to run unit tests, component tests, then deploy, then end-to-end
+    tests, as LetUsCook''s deploy.sh does; the architect misread the row and never asked. deploy.sh keeps its full pipeline.'
