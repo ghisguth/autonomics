@@ -263,6 +263,12 @@ batches:
   review: docs/features/batches/B019.review.md
   verdict: CONTINUE
   proposal: [M4.71, M4.81, M4.8]
+- id: B020
+  milestone: M4
+  status: open
+  base: ecb75119b22f8f0b4d61b99730bb542fe825e603
+  tasks: [M4.71, M4.81, M4.8]
+  openedAt: 2026-12-20T14:22-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -1770,7 +1776,7 @@ tasks:
   title: Sync metrics on the Autonomics meter, on the Autonomics dashboard, and alerts (moved from M3.5)
   tier: T2
   kind: infra
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'User 2026-12-09: alerts go to the deep backlog; observability stays as for LetUsCook (OTLP to the shared observability
     stack: Grafana, Prometheus, Loki, Tempo; no Alertmanager, no alert rules, no dashboard provisioning). Findings for
@@ -1784,6 +1790,7 @@ tasks:
     service'') as the ConfigMap grafana-dashboards-autonomics in observability, provisioned by the LetUsCook stack; Prometheus
     job is autonomics/autonomics (honor_labels). New panels go in that file; rate panels need interval 4m (60s OTel export).
     Grafana is 10.2 with anonymous Admin; alerts would be Grafana-managed (no Alertmanager in the stack).'
+  batch: B020
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
@@ -8201,12 +8208,13 @@ tasks:
   title: 'env: ClientApp node_modules/.bin was empty; npm ci repaired it (workstation-local)'
   tier: T0
   kind: infra
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'M4.59 check-task went RED (spa-types, spa-lint, spa-format, all "tsc: command not found"-class) at 811d4c9c
     and GREEN on the rerun with no repo change: the local ClientApp node_modules had an empty .bin (broken/partial install
     on this workstation, not repo code). Repaired with npm ci; kept as the registry id the Gate reruns line cites. No
     repo file involved.'
+  batch: B020
 - id: M5.36
   milestone: M5
   title: 'Deploy tests: every skaffold profile string the scripts pass for production resolves offline; the db-seed TARGET=prod
@@ -8966,12 +8974,13 @@ tasks:
   title: Preserve real APFS directory casing for lane paths on macOS so dotnet test loads .editorconfig
   tier: T1
   kind: process
-  status: backlog
+  status: ready
   depends_on: []
   notes: B017 review from M4.76 Found, not fixed. On macOS APFS, the lane path on disk used /private/tmp/autonomics/Autonomics/lanes/M4.76
     (capital A); invoking dotnet test through the lowercase alias /private/tmp/autonomics/autonomics/lanes/M4.76 dropped
     .editorconfig sections and failed on CS1591/SA1633. Candidate fix in arg-process / tools/arg.py lane path construction
     (os.path.realpath or case-canonical path).
+  batch: B020
 - id: M4.82
   milestone: M4
   title: 'Grafana dashboard for Autonomics shipped from this repo: deploy/grafana/autonomics.json as the ConfigMap grafana-dashboards-autonomics
