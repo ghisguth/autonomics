@@ -3,13 +3,23 @@ kind: Config
 metadata:
   name: autonomics-root
 
-# The root only routes profiles to the configs under deploy/. Each of those has a `prod` profile, and nothing activates
-# it by kube context: `--profile prod,<name>` selects the production variant, always passed by the deploy scripts and
-# the Makefile (docs/infra/DEPLOY.md).
+# The root defaults to the local cluster (app + MockGarmin; before-deploy hooks guard the context and run migrations).
+# `-p prod` activates both `prod` and `prod-local` on the app config (skaffold v2.26.0 needs `prod` declared on the root
+# and listed before `prod-local` in `activeProfiles`). Nothing activates by kube context (docs/infra/DEPLOY.md).
 requires:
   - path: deploy/skaffold-autonomics.yaml
+    activeProfiles:
+      - name: prod
+        activatedBy:
+          - prod
+      - name: prod-local
+        activatedBy:
+          - prod
+  - path: deploy/skaffold-mock-garmin.yaml
 
 profiles:
+  - name: prod
+    patches: []
   - name: autonomics
     patches:
       - op: replace
