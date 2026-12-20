@@ -48,11 +48,11 @@ milestones:
     for strangers exist.'': owner 2026-12-19: no more public export; this repo is the public primary', closedAt: '2026-12-19T22:13-08:00',
   evidence: docs/features/batches/B017.review.md}
 - {id: M6, name: Review fixes (2026-12-12 project review), exit: 'Every row filed from the 2026-12-12 project review (data/reviews,
-    gitignored) is done, rejected, or moved to the M4 backlog', status: open, notes: '[2026-12-12 added] User 2026-12-12:
+    gitignored) is done, rejected, or moved to the M4 backlog', status: done, notes: '[2026-12-12 added] User 2026-12-12:
     ingest the external project review into a new milestone; the architect verified each item against the code and local
-    data before filing'}
+    data before filing', closedAt: '2026-12-19T22:48-08:00', evidence: docs/features/batches/B018.review.md}
 - {id: M4, name: Backlog (post-v1), exit: 'Never closed: a task leaves M4 only when a batch review proposes it with a
-    reason and the user approves.', status: planned}
+    reason and the user approves.', status: open}
 batches:
 - id: B001
   milestone: M0
@@ -245,10 +245,14 @@ batches:
   proposal: []
 - id: B018
   milestone: M6
-  status: open
+  status: closed
   base: a6e88e6612f36d8b465091277490a029ce5c4358
   tasks: [M4.80]
   openedAt: 2026-12-19T22:18-08:00
+  closedAt: 2026-12-19T22:48-08:00
+  review: docs/features/batches/B018.review.md
+  verdict: MILESTONE-DONE
+  proposal: []
 tasks:
 - id: M0.1
   milestone: M0
