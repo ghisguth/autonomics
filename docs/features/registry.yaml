@@ -8768,10 +8768,14 @@ tasks:
     every push and pull request'
   tier: T1
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Owner 2026-12-19: CI runs build, tests, visual and gitleaks but no lint; make check holds them locally but also
     checks history and the registry, which a public CI run cannot. One job, the five commands, unpiped.'
   batch: B016
   startedAt: 2026-12-19T18:06-08:00
   brief: docs/features/briefs/M5.43.md
+  doneAt: 2026-12-19T18:22-08:00
+  report: docs/features/reports/M5.43.md
+  commits: [1f141a9d]
+  falsifierGoSha: 1f141a9d
