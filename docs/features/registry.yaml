@@ -8825,7 +8825,7 @@ tasks:
     tests (5s timeout)'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: B016 review from M4.77 report Found, not fixed and falsifier Round 1 (E4, Observations). (1) App.test.tsx other
     first-visited lazy routes (Settings, Runs, Strength, Wellness, Body, Hypotheses) wait 309-319ms unloaded vs 9-62ms
@@ -8837,6 +8837,10 @@ tasks:
   batch: B017
   startedAt: 2026-12-19T21:15-08:00
   brief: docs/features/briefs/M4.78.md
+  doneAt: 2026-12-19T21:36-08:00
+  report: docs/features/reports/M4.78.md
+  commits: [64f196ec]
+  falsifierGoSha: 64f196ec
 - id: M5.44
   milestone: M5
   title: 'CI evidence and upkeep: record that the M5.43 lint job passed on GitHub Actions (run 50583252809), and move
