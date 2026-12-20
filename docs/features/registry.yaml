@@ -8641,7 +8641,7 @@ tasks:
   batch: B015
   startedAt: 2026-12-19T15:05-08:00
   brief: docs/features/briefs/M6.122.md
-  rejections: {tests: 2}
+  rejections: {tests: 3}
 - id: M4.76
   milestone: M4
   title: 'Deploy made simple: skaffold run deploys to the local cluster, skaffold run -p <prod profile> --kube-context=<prod>
