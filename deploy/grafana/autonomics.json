@@ -121,7 +121,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
+        "w": 3,
         "x": 0,
         "y": 1
       },
@@ -183,7 +183,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 4,
+        "x": 3,
         "y": 1
       },
       "fieldConfig": {
@@ -252,7 +252,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 7,
+        "x": 6,
         "y": 1
       },
       "fieldConfig": {
@@ -320,7 +320,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 10,
+        "x": 9,
         "y": 1
       },
       "fieldConfig": {
@@ -378,8 +378,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 13,
+        "w": 4,
+        "x": 12,
         "y": 1
       },
       "fieldConfig": {
@@ -607,8 +607,9 @@
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
             "lineInterpolation": "linear",
             "stacking": {
               "mode": "none",
@@ -703,8 +704,9 @@
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 15,
-            "showPoints": "never",
-            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
             "lineInterpolation": "linear",
             "stacking": {
               "mode": "normal",
@@ -779,6 +781,31 @@
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Route"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "(SPA and static files)"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "": {
+                        "text": "(SPA and static files)"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -995,6 +1022,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1083,8 +1111,9 @@
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
             "lineInterpolation": "linear",
             "stacking": {
               "mode": "none",
@@ -1159,8 +1188,9 @@
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
             "lineInterpolation": "linear",
             "stacking": {
               "mode": "none",
@@ -1243,8 +1273,9 @@
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
             "lineInterpolation": "linear",
             "stacking": {
               "mode": "none",
@@ -1321,6 +1352,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1396,6 +1428,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1485,6 +1518,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1561,6 +1595,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1637,6 +1672,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1688,7 +1724,7 @@
     {
       "id": 24,
       "type": "timeseries",
-      "title": "Failed commands and pending requests",
+      "title": "Failures and queue",
       "description": "Commands that failed, and callers waiting for a pooled connection. Waits for the Npgsql meter in production (db_client_*); no data until that build is deployed.",
       "datasource": {
         "type": "prometheus",
@@ -1722,6 +1758,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1829,6 +1866,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1907,6 +1945,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -1983,6 +2022,7 @@
             "lineWidth": 1,
             "fillOpacity": 15,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -2059,6 +2099,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -2136,6 +2177,7 @@
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -2240,7 +2282,7 @@
     {
       "id": 33,
       "type": "timeseries",
-      "title": "Log rate by level",
+      "title": "Log lines per minute by level",
       "description": "",
       "datasource": {
         "type": "loki",
@@ -2270,10 +2312,11 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 1,
             "fillOpacity": 15,
             "showPoints": "never",
+            "pointSize": 4,
             "spanNulls": true,
             "lineInterpolation": "linear",
             "stacking": {
@@ -2303,8 +2346,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "ERROR"
+              "id": "byRegexp",
+              "options": "ERROR|FATAL|CRITICAL"
             },
             "properties": [
               {
@@ -2357,7 +2400,8 @@
           "refId": "A",
           "queryType": "range"
         }
-      ]
+      ],
+      "interval": "1m"
     },
     {
       "id": 34,
