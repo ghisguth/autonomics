@@ -232,7 +232,7 @@ batches:
   milestone: M5
   status: open
   base: f3ed2533ce6e7349afccae5ab3c313ca57f57af8
-  tasks: [M4.76, M4.78, M5.44]
+  tasks: [M4.76, M4.78, M5.44, M5.45]
   openedAt: 2026-12-19T21:11-08:00
 tasks:
 - id: M0.1
@@ -8873,3 +8873,18 @@ tasks:
     Why the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster. [2026-12-19
     cancelled] owner 2026-12-19: make deploy-prod has to run unit tests, component tests, then deploy, then end-to-end
     tests, as LetUsCook''s deploy.sh does; the architect misread the row and never asked. deploy.sh keeps its full pipeline.'
+- id: M5.45
+  milestone: M5
+  title: 'Retire the public export: delete tools/public_export.py, tools/public_export.yaml, tools/tests/test_public_export.py,
+    the public-export and public-export-plan make targets and docs/infra/PUBLIC-EXPORT.md; drop the export wording from
+    .gitleaks.toml and every doc that still points at it; the personal-data checks (make check with resources/redact.json,
+    gitleaks in CI) stay'
+  tier: T1
+  kind: infra
+  status: ready
+  depends_on: []
+  notes: 'Owner 2026-12-19: Remove public export tools, no more relevant. Add task to this batch for it, to clean it up.
+    This repo is the public primary; no private checkout in work. Found: git grep -ln ''public_export|public-export''
+    (Makefile:54,499-506, docs/infra/PUBLIC-EXPORT.md, tools/public_export.py, tools/public_export.yaml, tools/tests/test_public_export.py),
+    .gitleaks.toml:2. docs/features history (registry notes, reports, DECISIONS) stays as written.'
+  batch: B017
