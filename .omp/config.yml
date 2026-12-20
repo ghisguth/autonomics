@@ -8,7 +8,10 @@ task:
   # ImplG1, 137 turns without thinking; 2026-12-14-model-effort-report.md, third analysis). In B013, 22 sessions at
   # high thought on 87-100% of their turns, the longest run without thinking 1 turn (B013-implementer-effort.md).
   # A run of 20 turns without thinking sends arg-implement back to xhigh; arg-falsify at high is a trial from B020 on.
-  # The main session (arg-orchestrate) takes the level given on the command line: start it with `omp --thinking high`.
+  # The main session (arg-orchestrate) takes the level given on the command line: start it with `omp --thinking xhigh`.
+  # Since omp 19.8.5 a subagent never thinks harder than its parent: the parent's level caps each agent's
+  # `thinking-level`. At `--thinking high` arg-brief and arg-review were served at high (B020, 2026-12-20); at xhigh
+  # they keep xhigh, and arg-implement and arg-falsify keep their own high (the cap never raises a level).
   enableEffort: false
   # The completion probe asks a running subagent for a progress estimate as a second request beside its stream:
   # on one local server that is a second lane, which halves decode (B013: 100 probes, 10.5 min of server time).
