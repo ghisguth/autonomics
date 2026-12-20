@@ -232,7 +232,7 @@ batches:
   milestone: M5
   status: open
   base: f3ed2533ce6e7349afccae5ab3c313ca57f57af8
-  tasks: [M4.76, M4.79, M4.78, M5.44]
+  tasks: [M4.76, M4.78, M5.44]
   openedAt: 2026-12-19T21:11-08:00
 tasks:
 - id: M0.1
@@ -8850,4 +8850,3 @@ tasks:
   depends_on: [M4.76]
   notes: 'Split from M4.76 (its title: gates and tests stay separate make targets, never inside the deploy). Owner 2026-12-19:
     Why the fuck you make simple things complex. skaffold run - should be able to deploy to local cluster.'
-  batch: B017
