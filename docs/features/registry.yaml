@@ -8731,7 +8731,7 @@ tasks:
     and CI runs green'
   tier: T1
   kind: infra
-  status: backlog
+  status: ready
   depends_on: [M5.41]
   notes: 'B015 review, proposed for B016. Owner goal 2026-12-19: after M2 closes, the public export (M5.35 tooling, M5.38/M5.40
     CI green on the private GitHub repo). docs/infra/PUBLIC-EXPORT.md Before the export 1-5 and Export steps 1-5; agents
