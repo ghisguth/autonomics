@@ -466,5 +466,24 @@ class PublicExportTest(RepoCase):
             list(public_export.read_objects_batch(self.repo, [sha, missing]))
         self.assertIn(missing, str(raised.exception))
 
+    def fake_cat_file(self, output, code):
+        """A stand-in for `git cat-file --batch` that prints `output` and exits `code`."""
+        proc = mock.Mock()
+        proc.stdout = io.BytesIO(output)
+        proc.wait.return_value = code
+        return mock.patch.object(public_export.subprocess, "Popen", return_value=proc)
+
+    def test_read_objects_batch_fails_closed_on_a_short_read(self):
+        """A header promising more bytes than the body holds is an error, not a truncated blob."""
+        with self.fake_cat_file(b"aaaa blob 10\nabc", 0), self.assertRaises(public_export.ExportError) as raised:
+            list(public_export.read_objects_batch(self.repo, ["aaaa"]))
+        self.assertIn("short read", str(raised.exception))
+
+    def test_read_objects_batch_fails_closed_when_git_fails(self):
+        """A failed `git cat-file` is an error even when everything it printed was read."""
+        with self.fake_cat_file(b"aaaa blob 3\nabc\n", 128), self.assertRaises(public_export.ExportError) as raised:
+            list(public_export.read_objects_batch(self.repo, ["aaaa"]))
+        self.assertIn("exited 128", str(raised.exception))
+
 if __name__ == "__main__":
     unittest.main()
