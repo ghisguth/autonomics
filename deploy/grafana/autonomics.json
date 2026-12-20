@@ -169,7 +169,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 3,
@@ -238,7 +238,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 4,
@@ -306,7 +306,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 5,
@@ -434,7 +434,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 7,
@@ -665,7 +665,7 @@
           "refId": "C"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 11,
@@ -741,7 +741,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 12,
@@ -956,7 +956,7 @@
           "format": "table"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 13,
@@ -1032,7 +1032,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 14,
@@ -1121,7 +1121,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 16,
@@ -1197,7 +1197,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 17,
@@ -1282,7 +1282,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 18,
@@ -1433,7 +1433,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 20,
@@ -1522,7 +1522,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 22,
@@ -1598,7 +1598,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 23,
@@ -1769,7 +1769,7 @@
           "refId": "B"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 25,
@@ -1868,7 +1868,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 27,
@@ -2097,7 +2097,7 @@
           "refId": "A"
         }
       ],
-      "interval": "1m"
+      "interval": "4m"
     },
     {
       "id": 30,
