@@ -1,7 +1,6 @@
 """The CI workflow (.github/workflows/ci.yml) and gitleaks config: read-only checks, publishes nothing."""
 
 import os
-import re
 import tomllib
 import unittest
 
@@ -11,7 +10,6 @@ from helpers import ROOT
 
 CI = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 GITLEAKS = os.path.join(ROOT, ".gitleaks.toml")
-PUBLIC_EXPORT_DOC = os.path.join(ROOT, "docs", "infra", "PUBLIC-EXPORT.md")
 M538_BRIEF_PATH_REGEX = r"^docs/features/briefs/M5\.38\.md$"
 
 # The FIT SDK licence forbids redistribution (THIRD-PARTY-NOTICES.md): CI never builds or ships an image, a
@@ -149,9 +147,6 @@ class CiWorkflowTests(unittest.TestCase):
         self.assertEqual("${{ github.token }}", env["GITHUB_TOKEN"])
         version = str(env.get("GITLEAKS_VERSION", ""))
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
-        with open(PUBLIC_EXPORT_DOC, encoding="utf-8") as handle:
-            doc = handle.read()
-        self.assertRegex(doc, rf"gitleaks `{re.escape(version)}`")
 
     def test_gitleaks_config_extends_defaults_with_and_allowlists(self):
         self.assertTrue(os.path.exists(GITLEAKS), ".gitleaks.toml is missing")

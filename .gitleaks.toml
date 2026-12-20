@@ -1,5 +1,5 @@
 # Allow only the verified generic-api-key false positives (exact file + anchored secret value; M5.38's brief by path
-# for generic-api-key only) so SHA-rewritten public exports and main both scan clean without muting any other value.
+# for generic-api-key only) so main scans clean without muting any other value.
 
 [extend]
 useDefault = true
