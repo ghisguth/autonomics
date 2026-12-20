@@ -97,7 +97,8 @@ public static class HostingExtensions
 				metrics.AddAspNetCoreInstrumentation()
 					.AddHttpClientInstrumentation()
 					.AddRuntimeInstrumentation()
-					.AddMeter(AutonomicsMetrics.MeterName);
+					.AddMeter(AutonomicsMetrics.MeterName)
+					.AddMeter("Npgsql");
 			})
 			.WithTracing(tracing =>
 			{
