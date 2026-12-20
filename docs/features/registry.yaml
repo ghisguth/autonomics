@@ -8684,7 +8684,7 @@ tasks:
     so an unread blob is never scanned and verify still reports 0 findings'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B015 review. tools/public_export.py:243-263 read_objects_batch: "missing" headers are skipped (continue), proc.returncode
     is never checked after proc.wait(), proc.stdout never closed (the ResourceWarning M5.35 report lists under Found,
@@ -8697,6 +8697,10 @@ tasks:
   startedAt: 2026-12-19T16:51-08:00
   brief: docs/features/briefs/M5.41.md
   rejections: {tests: 1}
+  doneAt: 2026-12-19T17:03-08:00
+  report: docs/features/reports/M5.41.md
+  commits: [18acf813, f7a8e735, b2dc49c6, cd6e6802]
+  falsifierGoSha: cd6e6802
 - id: M6.123
   milestone: M6
   title: 'LoadFocusBars.tsx doc comments describe the superseded layout: 18rem stacking (code: 12rem) and a 3-column grid
