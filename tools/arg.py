@@ -1661,9 +1661,34 @@ def lanes_on(reg):
     return cap(reg, "lanes") > 1
 
 
+def real_casing(path):
+    """path with every existing component's real on-disk name (APFS is case-insensitive but case-preserving, so a
+    joined path can differ in case from the directory on disk; a component missing on disk is kept as given)."""
+    parent, name = os.path.split(path)
+    if not parent or parent == path:
+        return path
+    if not os.path.isdir(parent):
+        return os.path.join(real_casing(parent), name)
+    try:
+        real = os.stat(os.path.join(parent, name))
+    except OSError:
+        return os.path.join(real_casing(parent), name)
+    chosen = name
+    for entry in os.listdir(parent):
+        try:
+            found = os.stat(os.path.join(parent, entry))
+        except OSError:  # a broken symlink under WORK_ROOT is not this path
+            continue
+        if (found.st_dev, found.st_ino) == (real.st_dev, real.st_ino):
+            chosen = entry
+            break
+    return os.path.join(real_casing(parent), chosen)
+
+
 def lane_dir(repo, unit):
-    """/tmp/autonomics/<checkout>/lanes/<unit>: the lane worktree of a unit (its first id); not created here."""
-    return os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "lanes", unit)
+    """/tmp/autonomics/<checkout>/lanes/<unit>: the lane worktree of a unit (its first id); not created here, in the
+    real on-disk casing so tools run through it load .editorconfig (M4.81)."""
+    return real_casing(os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "lanes", unit))
 
 
 def branch_exists(repo, branch):
