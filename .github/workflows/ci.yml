@@ -32,6 +32,29 @@ jobs:
       - run: make test-py
       - run: make test-client
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: make bootstrap
+      - run: dotnet format Autonomics.slnx --verify-no-changes
+      - run: .venv/bin/ruff check .
+      - run: npm run lint
+        working-directory: src/Autonomics/ClientApp
+      - run: npm run ispretty
+        working-directory: src/Autonomics/ClientApp
+      - run: npm run typecheck
+        working-directory: src/Autonomics/ClientApp
+
   visual:
     runs-on: ubuntu-latest
     steps:

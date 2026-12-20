@@ -69,6 +69,44 @@ class CiWorkflowTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.assertIn(f"make {target}", runs)
 
+    def test_lint_job_runs_the_five_checks_unpiped_with_pinned_toolchains(self):
+        self.assertIn("lint", self.config["jobs"])
+        self.assertEqual("ubuntu-latest", self.config["jobs"]["lint"]["runs-on"])
+        steps = self.steps("lint")
+        withs = [step.get("with") or {} for step in steps]
+        for entry in withs:
+            self.assertNotIn("global-file", entry)
+        dotnet = next(w for w in withs if "dotnet-version" in w)
+        self.assertEqual("11.0.x", str(dotnet["dotnet-version"]))
+        node = next(w for w in withs if "node-version" in w)
+        self.assertEqual("22", str(node["node-version"]))
+        python = next(w for w in withs if "python-version" in w)
+        self.assertEqual("3.12", str(python["python-version"]))
+        runs = [step.get("run", "") for step in steps]
+        for run in runs:
+            self.assertNotIn("|", run, f"lint step is piped: {run!r}")
+        for step in steps:
+            text = " ".join(str(step.get(key, "")) for key in ("uses", "run", "with")).lower()
+            for word in FORBIDDEN_STEP_WORDS:
+                with self.subTest(word=word):
+                    self.assertNotIn(word, text, f"step {step.get('uses') or step.get('run')!r} holds {word!r}")
+        self.assertIn("make bootstrap", runs)
+        bootstrap_idx = runs.index("make bootstrap")
+        expected = [
+            ("dotnet format Autonomics.slnx --verify-no-changes", None),
+            (".venv/bin/ruff check .", None),
+            ("npm run lint", "src/Autonomics/ClientApp"),
+            ("npm run ispretty", "src/Autonomics/ClientApp"),
+            ("npm run typecheck", "src/Autonomics/ClientApp"),
+        ]
+        for cmd, workdir in expected:
+            with self.subTest(cmd=cmd):
+                matching = [i for i, step in enumerate(steps) if step.get("run") == cmd]
+                self.assertEqual(1, len(matching), f"expected exactly one step running {cmd!r}")
+                idx = matching[0]
+                self.assertGreater(idx, bootstrap_idx, f"{cmd!r} must run after make bootstrap")
+                self.assertEqual(workdir, steps[idx].get("working-directory"))
+
     def test_visual_job_runs_make_visual_without_uploads(self):
         steps = self.steps("visual")
         runs = [step.get("run", "") for step in steps]
