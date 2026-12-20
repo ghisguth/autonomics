@@ -8000,11 +8000,12 @@ tasks:
   title: 'Gate rerun record: M6.92 check-task visual-baselines RED at 0cb8c28b, re-run GREEN with no code change'
   tier: T0
   kind: infra
-  status: backlog
+  status: cancelled
   depends_on: []
   notes: 'B013 M6.92 run: the first make check-task on main failed visual-baselines because the draft report did not list
     the two changed settings PNGs; the implementer fixed the report (workflow file, no code change) and the re-run gate
-    is GREEN. Row exists so the report''s Gate reruns line has a registry id; no work intended.'
+    is GREEN. Row exists so the report''s Gate reruns line has a registry id; no work intended. [2026-12-19 cancelled]
+    record only (a gate rerun that went green with no change); nothing to fix; closing M6 on the owner''s word 2026-12-19'
 - id: M2.33
   milestone: M2
   title: 'ThrottleStripView moveSelection lower clamp is untestable: a dropped clamp throws inside the keydown handler
