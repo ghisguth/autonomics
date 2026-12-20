@@ -1310,11 +1310,20 @@ class GrafanaDashboardTests(unittest.TestCase):
         self.assertRegex(panel["targets"][0]["expr"], r"rate\(\{.*\}\[\$__interval\]\)\) \* 60$")
 
     def test_routes_table_names_the_empty_route(self):
-        panel = next(p for p in self.dashboard["panels"] if p["title"] == "Routes by request rate")
+        panel = next(p for p in self.dashboard["panels"] if p["title"] == "Routes (selected range)")
         route = next(o for o in panel["fieldConfig"]["overrides"] if o["matcher"]["options"] == "Route")
         props = {p["id"]: p["value"] for p in route["properties"]}
         self.assertEqual("(SPA and static files)", props["noValue"])
         self.assertEqual("(SPA and static files)", props["mappings"][0]["options"][""]["text"])
+
+    def test_routes_table_summarises_the_selected_range(self):
+        panel = next(p for p in self.dashboard["panels"] if p["title"] == "Routes (selected range)")
+        self.assertGreaterEqual(len(panel["targets"]), 4)
+        for target in panel["targets"]:
+            self.assertTrue(target["instant"], target["refId"])
+            self.assertIn("[$__range]", target["expr"], target["refId"])
+            self.assertNotIn("$__rate_interval", target["expr"], target["refId"])
+        self.assertIn("filterByValue", [t["id"] for t in panel["transformations"]], "routes without requests are hidden")
 
     def test_job_variable_defaults_to_the_autonomics_job(self):
         job = next(v for v in self.dashboard["templating"]["list"] if v["name"] == "job")
