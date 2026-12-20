@@ -5,7 +5,7 @@ description: >-
   check-task; appends a round with the experiment it ran to docs/features/runs/<ID>/falsifier.md. Input is a brief, a
   diff and a claim, bounded on purpose.
 tools: read, grep, glob, bash, write, edit, lsp
-thinking-level: xhigh
+thinking-level: high
 blocking: true
 autoloadSkills:
   - arg-falsify
