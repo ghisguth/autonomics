@@ -8625,7 +8625,7 @@ tasks:
     one-line Load focus rows on Dashboard and Wellness, sparklines and tiles that fill; builds on M6.120 and M6.121'
   tier: T2
   kind: fix
-  status: in-progress
+  status: done
   depends_on: [M6.120, M6.121]
   notes: 'Architect 2026-12-19 from a read-only review of production (build 8b039ec6) at 390, 768, 1024, 1280 and 1440
     px and the owner screenshots (README dashboard-light.png of 2026-12-15 vs today). Causes: 124ef90 (steps tile, xl:grid-cols-5
@@ -8642,6 +8642,11 @@ tasks:
   startedAt: 2026-12-19T15:05-08:00
   brief: docs/features/briefs/M6.122.md
   rejections: {tests: 3}
+  doneAt: 2026-12-19T16:18-08:00
+  report: docs/features/reports/M6.122.md
+  commits: [32f4a7b8, 89d1cd26, 31e923f8, 454f09fd, 3478d53e, ce5c86ee, ba1866e0, 1f0f5218, f902e284, 17fdfa3f, 7d63164a,
+    71ca0d24, 69f3d53e, 69be2088, 26a9106d]
+  falsifierGoSha: 26a9106d
 - id: M4.76
   milestone: M4
   title: 'Deploy made simple: skaffold run deploys to the local cluster, skaffold run -p <prod profile> --kube-context=<prod>
