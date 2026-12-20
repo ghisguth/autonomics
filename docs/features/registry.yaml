@@ -8698,7 +8698,11 @@ tasks:
     was ''Deploy made simple: skaffold run deploys the app, MockGarmin and migrations to the local cluster; skaffold run
     -p prod --kube-context=<prod> deploys production; each refuses the other''s context; docker compose up documented
     as the plain-docker path (the gates leave the deploy in M4.79)'': owner 2026-12-19: make deploy-prod runs tests, deploys,
-    then e2e, as in LetUsCook; M4.79 cancelled'
+    then e2e, as in LetUsCook; M4.79 cancelled [2026-12-19 note] Owner 2026-12-19 overrides the brief where they differ:
+    deploy.sh stays the full pipeline (build, unit and component tests, migrations, deploy, rollout, in-cluster e2e, local
+    sync proof), as LetUsCook''s deploy/scripts/deploy.sh. Its brief item 6 removes only the explicit migrate call because
+    the before-deploy hook now migrates inside skaffold deploy, still after the tests and before the rollout; nothing
+    else leaves deploy.sh. The brief''s title note about M4.79 is void.'
   fixes: none
   batch: B017
 - id: M4.77
