@@ -1,0 +1,95 @@
+# The Autonomics sync alerts, Grafana-managed and provisioned from this repo (docs/architecture/ARCHITECTURE.md,
+# "Observability"): no Alertmanager and no contact point — the channels are deferred (2026-12-09), so the alerts
+# surface in the Grafana UI only until a channel is decided. Both prod overlays ship this file as the ConfigMap
+# `grafana-alerting-autonomics` (namespace observability); the shared Grafana (LetUsCook repo) must mount it at its
+# provisioning alerting directory — the same user-run step M4.82 needed for the dashboard provider; until then the
+# rules are inert. The metric names are the Prometheus names the collector writes (M3.5): the counter's `_total`.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: autonomics-sync
+    folder: Autonomics
+    interval: 1m
+    rules:
+      # 26 h survives the overnight gap: the crons run 5:30/6:30/7:30 and 9-23 h apart
+      # (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml). noDataState: OK because a dead app drops the
+      # series entirely, and a restarted process recovers the gauge at its first run.
+      - uid: autonomics-sync-stale
+        title: Sync stale
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              queryType: range
+              expr: time() - max(autonomics_sync_last_success_timestamp_seconds{job="autonomics/autonomics"}) > 26 * 3600
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: []
+                  reducer:
+                    type: last
+                    params: []
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: No successful Garmin sync in over 26 hours.
+        labels:
+          severity: warning
+        isPaused: false
+      # Auth-expired and rate-limit outcomes are `skipped`, not `failed`, so `failed` means a real fault.
+      - uid: autonomics-sync-failing
+        title: Sync failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 7200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              queryType: range
+              expr: sum(increase(autonomics_sync_runs_total{job="autonomics/autonomics", sync_status="failed"}[2h])) > 2
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: []
+                  reducer:
+                    type: last
+                    params: []
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: More than 2 failed Garmin sync runs in 2 hours.
+        labels:
+          severity: warning
+        isPaused: false

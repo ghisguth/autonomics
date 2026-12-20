@@ -43,6 +43,14 @@ configMapGenerator:
       - autonomics.json=../../grafana/autonomics.json
     options:
       disableNameSuffixHash: true
+# The Autonomics sync alerts for the shared observability stack: applied (no local-config), read by Grafana's
+# provisioning alerting directory (docs/architecture/ARCHITECTURE.md, "Observability").
+  - name: grafana-alerting-autonomics
+    namespace: observability
+    files:
+      - autonomics.yaml=../../grafana/alerting/autonomics.yaml
+    options:
+      disableNameSuffixHash: true
 # The merge first: the override's six keys land in the `site` ConfigMap, key by key.
 replacements:
   - source:

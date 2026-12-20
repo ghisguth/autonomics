@@ -1243,6 +1243,7 @@ class SiteNamesTests(unittest.TestCase):
 
 
 DASHBOARD = os.path.join(ROOT, "deploy", "grafana", "autonomics.json")
+ALERTING = os.path.join(ROOT, "deploy", "grafana", "alerting", "autonomics.yaml")
 
 
 def dashboard_targets(node):
@@ -1332,6 +1333,82 @@ class GrafanaDashboardTests(unittest.TestCase):
     def test_job_variable_defaults_to_the_autonomics_job(self):
         job = next(v for v in self.dashboard["templating"]["list"] if v["name"] == "job")
         self.assertEqual("autonomics/autonomics", job["current"]["value"])
+
+    def test_dashboard_has_a_sync_row_with_the_three_sync_panels(self):
+        """The Sync row shows the app's own Garmin-sync instruments (M4.8) on their Prometheus names: the counter's
+        `_total`, the histogram's `_milliseconds` unit suffix — the OTel names silently show nothing (M3.5)."""
+        self.assertIn("Sync", [p["title"] for p in self.dashboard["panels"]])
+        stat = next(p for p in self.dashboard["panels"] if p["title"] == "Last successful sync")
+        self.assertEqual('time() - max(autonomics_sync_last_success_timestamp_seconds'
+                         '{job="$job", instance=~"$instance"})',
+                         stat["targets"][0]["expr"])
+        runs = next(p for p in self.dashboard["panels"] if p["title"] == "Sync runs by status")
+        self.assertEqual("4m", runs.get("interval"))
+        self.assertEqual('sum by (sync_status) (increase(autonomics_sync_runs_total'
+                         '{job="$job", instance=~"$instance"}[$__rate_interval]))',
+                         runs["targets"][0]["expr"])
+        p95 = next(p for p in self.dashboard["panels"] if p["title"] == "Sync run p95 duration")
+        self.assertEqual("4m", p95.get("interval"))
+        self.assertEqual('histogram_quantile(0.95, sum by (le) (rate(autonomics_sync_run_duration_milliseconds_bucket'
+                         '{job="$job", instance=~"$instance"}[$__rate_interval])))',
+                         p95["targets"][0]["expr"])
+
+
+class GrafanaAlertRuleTests(unittest.TestCase):
+    """The sync alerts ship from this repo as Grafana-managed, file-provisioned rules (M4.8): no Alertmanager and no
+    contact point — the channels are deferred (2026-12-09), so the alerts surface in the Grafana UI only."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(ALERTING, encoding="utf-8") as handle:
+            cls.rules = yaml.safe_load(handle)
+
+    def test_both_overlays_generate_the_alerting_configmap_from_the_file(self):
+        for path in (KUSTOMIZATION, PROD_LOCAL_KUSTOMIZATION):
+            with open(path, encoding="utf-8") as handle:
+                generators = yaml.safe_load(handle)["configMapGenerator"]
+            generator = next((g for g in generators if g["name"] == "grafana-alerting-autonomics"), None)
+            self.assertIsNotNone(generator, path)
+            self.assertEqual("observability", generator["namespace"])
+            self.assertEqual(["autonomics.yaml=../../grafana/alerting/autonomics.yaml"], generator["files"])
+            self.assertTrue(generator["options"]["disableNameSuffixHash"])
+            self.assertNotIn("annotations", generator["options"], "the ConfigMap is applied, not local-config")
+            self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path),
+                                                                         "../../grafana/alerting/autonomics.yaml"))))
+
+    def test_the_rule_file_is_a_v1_provisioning_file_with_one_group(self):
+        self.assertEqual(1, self.rules["apiVersion"])
+        self.assertNotIn("contactPoints", self.rules, "no Alertmanager: the channels are deferred (2026-12-09)")
+        self.assertEqual(1, len(self.rules["groups"]))
+        group = self.rules["groups"][0]
+        self.assertEqual("autonomics-sync", group["name"])
+        self.assertEqual("Autonomics", group["folder"])
+        self.assertEqual("1m", group["interval"])
+
+    def test_every_rule_has_a_prefixed_uid_a_for_and_a_no_data_state_and_filters_on_the_job(self):
+        for rule in self.rules["groups"][0]["rules"]:
+            self.assertTrue(rule["uid"].startswith("autonomics-"), rule["uid"])
+            self.assertIn("for", rule, rule["uid"])
+            # A dead app drops the series entirely (M3.5): Alerting here would fire the alert on every deploy.
+            self.assertEqual("OK", rule["noDataState"], rule["uid"])
+            exprs = [query["model"]["expr"] for query in rule["data"] if "expr" in query["model"]]
+            self.assertTrue(exprs, rule["uid"])
+            for expr in exprs:
+                self.assertIn('job="autonomics/autonomics"', expr, rule["uid"])
+
+    def test_the_two_sync_alerts(self):
+        by_uid = {rule["uid"]: rule for rule in self.rules["groups"][0]["rules"]}
+        self.assertEqual({"autonomics-sync-stale", "autonomics-sync-failing"}, set(by_uid))
+        # 26 h survives the overnight gap: the crons run 5:30/6:30/7:30 and 9-23 h apart.
+        stale = by_uid["autonomics-sync-stale"]["data"][0]["model"]["expr"]
+        self.assertRegex(stale, r"time\(\) - max\(autonomics_sync_last_success_timestamp_seconds"
+                                r"\{job=\"autonomics/autonomics\"\}\) > 26 \* 3600")
+        self.assertEqual("10m", by_uid["autonomics-sync-stale"]["for"])
+        # Auth-expired and rate-limit outcomes are `skipped`, not `failed`, so `failed` means a real fault.
+        failing = by_uid["autonomics-sync-failing"]["data"][0]["model"]["expr"]
+        self.assertRegex(failing, r"sum\(increase\(autonomics_sync_runs_total"
+                                  r"\{job=\"autonomics/autonomics\", sync_status=\"failed\"\}\[2h\]\)\) > 2")
+        self.assertEqual("5m", by_uid["autonomics-sync-failing"]["for"])
 
 
 class SiteScriptTests(unittest.TestCase):
