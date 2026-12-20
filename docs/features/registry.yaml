@@ -8969,7 +8969,7 @@ tasks:
     to the shared .NET dashboard; Npgsql metrics turned on'
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Owner 2026-12-19: can we get better .net dashboard? explore what metrics we have and implement good .net dashboard;
     dashboards for autonomics from this repo; implement using a sonnet subagent; do not close the task, the owner reviews
@@ -8982,6 +8982,11 @@ tasks:
   startedAt: 2026-12-19T23:11-08:00
   brief: docs/features/briefs/M4.82.md
   rejections: {tests: 1, work: 1}
+  doneAt: 2026-12-20T13:50-08:00
+  report: docs/features/reports/M4.82.md
+  commits: [107da2c0, bb28beb7, fb3d89e2, 5382c0ae, 7fdf2cc4, e0f881d1, 8f1553c1, 31690fca, a3fe0d02, 972b31d7, 9c52151f,
+    60ac2dc9, ff9d3ac0, '78958257']
+  falsifierGoSha: '78958257'
 - id: M4.83
   milestone: M4
   title: 'Production deploy refuses the Grafana dashboard ConfigMap: the app config''s kubectl defaultNamespace autonomics
