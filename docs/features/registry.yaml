@@ -8716,13 +8716,13 @@ tasks:
     from lg (code: two columns from md)'
   tier: T0
   kind: docs
-  status: blocked
+  status: ready
   depends_on: []
   notes: 'B015 review. src/Autonomics/ClientApp/src/wellness/LoadFocusBars.tsx:34 says "narrower than 18rem", the row
     uses @max-[12rem]; :64 says "a 3-column grid from lg", the section at :73 is md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]
     (owner rework 71ca0d2). M6.122 report Found, not fixed lists it. Comment-only. [2026-12-19 blocked] a defect in M6.122,
     itself a fix: fix it in B015 too? Only on the user''s word: tools/arg.py unblock M6.123 and batch-add M6.123, or cancel
-    it'
+    it [2026-12-19 ready] owner 2026-12-19: start B016 with M5.42, M5.43, M6.123, M4.77'
   fixes: M6.122
 - id: M5.42
   milestone: M5
