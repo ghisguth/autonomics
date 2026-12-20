@@ -485,5 +485,6 @@ class PublicExportTest(RepoCase):
             list(public_export.read_objects_batch(self.repo, ["aaaa"]))
         self.assertIn("exited 128", str(raised.exception))
 
+
 if __name__ == "__main__":
     unittest.main()
