@@ -22,6 +22,7 @@ Usage: arg.py COMMAND [options]              (exit 0 ok, 1 refused or a rule bro
   reject ID --class work|tests   record a falsifier NO-GO; at the cap, stop
   block|fail|cancel ID --why TEXT
   unblock ID --why TEXT       blocked -> ready (the question was answered)
+  reopen ID --why TEXT        failed -> ready with fresh rejection caps; lane/<ID> is kept as lane-old/<ID>-<n>
   note ID TEXT                append a dated note to a task
   retitle ID --title T --why TEXT   a new title for a task not done or cancelled; the old title goes to a note
   milestone-exit M --text T --why TEXT   a new exit condition for a milestone not done; the old text goes to a note
@@ -107,7 +108,7 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 LANE_PAIRS = re.compile(r"^lane pairs: .*$", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "batch-move", "unblock", "note", "retitle", "milestone-exit", "milestone-add",
+          "batch-add", "batch-remove", "batch-move", "unblock", "reopen", "note", "retitle", "milestone-exit", "milestone-add",
           "save-brief", "depends", "land", "cap", "relane", "fold", "save-review")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
@@ -2067,6 +2068,13 @@ def relane_problems(repo, reg, ids):
     return problems
 
 
+def next_old_lane(repo, unit):
+    """The next free name lane-old/<unit>-<n> for a lane branch that is kept."""
+    taken = check.git(repo, "for-each-ref", "--format=%(refname)", "refs/heads/lane-old/").stdout.split()
+    n = 1 + sum(1 for ref in taken if re.fullmatch(r"refs/heads/lane-old/%s-\d+" % re.escape(unit), ref))
+    return "lane-old/%s-%d" % (unit, n)
+
+
 def cmd_relane(repo, args):
     """arg.py relane ID[,ID] --why TEXT, under the registry lock: keep lane/<ID> as lane-old/<ID>-<n>, make a fresh lane
     at main's HEAD (new BASE, no stamp), note it on the task (DECISIONS.md #34)."""
@@ -2076,9 +2084,7 @@ def cmd_relane(repo, args):
     if problems:
         raise RefusedError("cannot relane %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
     unit, branch = ids[0], LANE_BRANCH % ids[0]
-    taken = check.git(repo, "for-each-ref", "--format=%(refname)", "refs/heads/lane-old/").stdout.split()
-    n = 1 + sum(1 for ref in taken if re.fullmatch(r"refs/heads/lane-old/%s-\d+" % re.escape(unit), ref))
-    old = "lane-old/%s-%d" % (unit, n)
+    old = next_old_lane(repo, unit)
     remove_lane(repo, unit)
     check.git(repo, "branch", "-m", branch, old)
     lanes_log(repo, unit, "relaned: %s kept as %s (%s)" % (branch, old, why))
@@ -2357,6 +2363,30 @@ def cmd_end(repo, args):
 def cmd_unblock(repo, args):
     """arg.py unblock ID --why: blocked -> ready (the question was answered)."""
     return transition(repo, args.id, ("blocked",), "ready", "unblocked", args.why)
+
+
+def cmd_reopen(repo, args):
+    """arg.py reopen ID --why TEXT: failed -> ready with fresh rejection caps; lane/<ID> is renamed lane-old/<ID>-<n>."""
+    why = args.why.strip()
+    if not why:
+        raise RefusedError("--why is empty")
+    unit, branch = args.id, LANE_BRANCH % args.id
+    status = task_of(load(repo), unit).get("status")
+    if status != "failed":
+        raise RefusedError("%s is %s, not failed" % (unit, status))
+    if os.path.isdir(lane_dir(repo, unit)):
+        raise RefusedError("the lane directory of %s still exists: remove it first (%s)" % (unit, lane_dir(repo, unit)))
+    old = next_old_lane(repo, unit) if branch_exists(repo, branch) else None
+    if old:
+        check.git(repo, "branch", "-m", branch, old)
+        sys.stdout.write("renamed %s to %s (kept, never deleted)\n" % (branch, old))
+
+    def change(_reg, task):
+        append_note(task, "reopened", "%s; rejections were %s" % (why, dict(task.get("rejections") or {})))
+        task["status"] = "ready"
+        task.pop("rejections", None)
+    update_task(repo, unit, change, "reopened")
+    return 0
 
 
 def append_note(task, label, text):
@@ -2864,6 +2894,9 @@ def build_parser():
     unblock = sub.add_parser("unblock")
     unblock.add_argument("id")
     unblock.add_argument("--why", required=True)
+    reopen = sub.add_parser("reopen")
+    reopen.add_argument("id")
+    reopen.add_argument("--why", required=True)
     sub.add_parser("save-brief", help="commit a task's brief as soon as it is written").add_argument("id")
     note = sub.add_parser("note")
     note.add_argument("id")
@@ -2902,7 +2935,7 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "note": cmd_note, "fold": cmd_fold,
+            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "reopen": cmd_reopen, "note": cmd_note, "fold": cmd_fold,
             "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,

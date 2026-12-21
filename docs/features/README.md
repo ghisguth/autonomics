@@ -133,6 +133,7 @@ The B002 pilot rule is retired (decision 29).
 | `make batch-add IDS=M1.2,M1.3 [NEXT=1]` | move existing tasks (any milestone) into the open batch, in dependency order |
 | `make batch-move IDS=M1.3 NEXT=1` / `BEFORE=M1.2` | change the run order of not-started tasks already in the batch |
 | `.venv/bin/python tools/arg.py unblock|note|depends …` | answer a blocked task, append a note, change dependencies |
+| `.venv/bin/python tools/arg.py reopen ID --why …` | a failed task back to ready with fresh rejection caps; its `lane/<ID>` is kept as `lane-old/<ID>-<n>` |
 | `.venv/bin/python tools/arg.py retitle ID --title … --why …` | a new title (not when done or cancelled); the old one goes to a note |
 | `.venv/bin/python tools/arg.py milestone-exit M --text … --why …` | a new exit condition (not when done); the old one goes to a note |
 | `.venv/bin/python tools/arg.py milestone-add M --name … --exit … [--why …]` | a new planned milestone, before the M4 pool |
