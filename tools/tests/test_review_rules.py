@@ -1,5 +1,9 @@
 """The B013 review rules (DECISIONS.md #64): brief facts, falsifier rounds, branch and baseline coverage, target-size
 claims and test seams. Each fixture is the cited B013 case, cut down."""
+import os
+import re
+import subprocess
+import sys
 import unittest
 
 from helpers import RepoCase, check
@@ -290,6 +294,81 @@ class BriefFactsTest(RepoCase):
         # `make test-py` is a command, not a `-k`, and the good brief still passes clean.
         self.assertEqual(self.facts(self.GOOD + "\n`make test-py`\n"), [])
         self.assertEqual(self.facts(self.GOOD), [])
+
+    def real_k_selects(self, pattern):
+        """True when `unittest discover -s tools/tests -k <pattern>` really runs a collected test in this repo."""
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        proc = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tools/tests", "-k", pattern],
+                              cwd=self.repo, env=env, capture_output=True, text=True, check=False)
+        ran = re.search(r"^Ran (\d+) test", proc.stderr, re.MULTILINE)
+        return bool(ran) and int(ran.group(1)) > 0 and "_FailedTest" not in proc.stderr
+
+    def k_facts(self, pattern):
+        """brief_fact_findings of a good brief whose body runs `discover -s tools/tests -k <pattern>` here."""
+        return self.facts(self.GOOD + "\n`.venv/bin/python -m unittest discover -s tools/tests -k %s`\n" % pattern)
+
+    def test_m4_86_loader_a_class_that_is_not_a_testcase_is_no_match(self):
+        # Round 4's escape: a plain class with `test_` methods looks running to a source scan, but discovery
+        # loads only TestCase subclasses, so `-k Fake` exits 5 in real unittest.
+        self.write("tools/tests/test_corner.py",
+                   "import unittest\n\n\nclass Fake:\n    def test_a(self):\n        pass\n\n\n"
+                   "class Real(unittest.TestCase):\n    def test_real(self):\n        pass\n")
+        self.commit("tests: corners")
+        self.assertFalse(self.real_k_selects("Fake"))
+        self.assertIn("selects no test", self.k_facts("Fake")[0])
+        self.assertTrue(self.real_k_selects("Real"))
+        self.assertEqual(self.k_facts("Real"), [])
+
+    def test_m4_86_loader_a_mixin_base_is_no_match_but_its_inherited_test_is(self):
+        # Rounds 2-3: the mixin itself is no test id, but `Real(Mixin, TestCase)` runs its `test_mix`.
+        self.write("tools/tests/test_corner.py",
+                   "import unittest\n\n\nclass Mixin:\n    def test_mix(self):\n        pass\n\n\n"
+                   "class Real(Mixin, unittest.TestCase):\n    pass\n")
+        self.commit("tests: corners")
+        self.assertFalse(self.real_k_selects("Mixin"))
+        self.assertIn("selects no test", self.k_facts("Mixin")[0])
+        self.assertTrue(self.real_k_selects("test_mix"))
+        self.assertEqual(self.k_facts("test_mix"), [])
+
+    def test_m4_86_loader_a_module_level_test_function_is_no_match(self):
+        # Round 3's corner: discovery never collects a module-level function, `-k` on it exits 5.
+        self.write("tools/tests/test_corner.py",
+                   "import unittest\n\n\ndef test_loose():\n    pass\n\n\n"
+                   "class Real(unittest.TestCase):\n    def test_real(self):\n        pass\n")
+        self.commit("tests: corners")
+        self.assertFalse(self.real_k_selects("test_loose"))
+        self.assertIn("selects no test", self.k_facts("test_loose")[0])
+        self.assertTrue(self.real_k_selects("Real"))
+        self.assertEqual(self.k_facts("Real"), [])
+
+    def test_m4_86_loader_a_nested_class_is_no_match(self):
+        # Round 4 E6: discovery loads only top-level classes, so `-k Inner` and `-k test_inner` exit 5.
+        self.write("tools/tests/test_corner.py",
+                   "import unittest\n\n\nclass Outer(unittest.TestCase):\n    def test_outer(self):\n        pass\n"
+                   "\n    class Inner(unittest.TestCase):\n        def test_inner(self):\n            pass\n")
+        self.commit("tests: corners")
+        self.assertFalse(self.real_k_selects("Inner"))
+        self.assertIn("selects no test", self.k_facts("Inner")[0])
+        self.assertFalse(self.real_k_selects("test_inner"))
+        self.assertIn("selects no test", self.k_facts("test_inner")[0])
+        self.assertTrue(self.real_k_selects("Outer"))
+        self.assertEqual(self.k_facts("Outer"), [])
+
+    def test_m4_86_loader_a_module_that_fails_to_import_is_named(self):
+        # A `_FailedTest` is no selected test: a broken module cannot make `-k` look satisfied, and the
+        # brief gets one finding naming it.
+        self.write("tools/tests/test_corner.py", "import no_such_module_m486\n")
+        self.write("tools/tests/test_real.py",
+                   "import unittest\n\n\nclass Real(unittest.TestCase):\n    def test_real(self):\n        pass\n")
+        self.commit("tests: corners")
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        proc = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tools/tests"],
+                              cwd=self.repo, env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("no_such_module_m486", proc.stderr)
+        found = self.k_facts("Real")
+        self.assertIn("test_corner.py", found[0])
+        self.assertIn("import", found[0])
 
 
 class TestSeamTest(RepoCase):
