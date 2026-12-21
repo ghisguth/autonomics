@@ -267,7 +267,7 @@ batches:
   milestone: M4
   status: open
   base: ecb75119b22f8f0b4d61b99730bb542fe825e603
-  tasks: [M4.71, M4.81, M4.8]
+  tasks: [M4.71, M4.81, M4.8, M4.87]
   openedAt: 2026-12-20T14:22-08:00
 tasks:
 - id: M0.1
@@ -9094,3 +9094,18 @@ tasks:
     - the make test-py runner - works). The implementer had to find the working form. For arg-brief/arg-process: a Python
     failing example must be the runnable discovery or make test-py form, executed at authoring time. B020 review finding.'
   fixes: none
+- id: M4.87
+  milestone: M4
+  title: 'Sync alerts never evaluate: the threshold evaluator in deploy/grafana/alerting/autonomics.yaml has params []
+    (Grafana 10.2.0: ''incorrect number of arguments: got 0 but need 1''), so both rules go to Error and fire error alerts
+    once mounted'
+  tier: T1
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'Architect B020 review 2026-12-20, reproduced in a throwaway grafana/grafana:10.2.0 (the prod image) with the
+    file provisioned: both rules ''Failed to build rule evaluator''. With evaluator params [0] both rules evaluate via
+    /api/v1/eval against a synthetic Prometheus (stale: A=100004 s, B=1; failing: A=211, B=1). Fix: params [0] on both
+    evaluators; GrafanaAlertingTests pin the evaluator to type gt with exactly one param 0, red before the fix.'
+  fixes: M4.8
+  batch: B020
