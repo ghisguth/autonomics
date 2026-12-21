@@ -9153,12 +9153,13 @@ tasks:
     unittest''s own loader (not a static name scan)'
   tier: T2
   kind: fix
-  status: ready
+  status: cancelled
   depends_on: []
   notes: 'M4.86 failed on the falsifier work cap: its static -k name scan re-implemented unittest discovery and each round
     found one more corner (base classes, module-level functions, non-TestCase classes). The fix keeps lane/M4.86''s dotted-form
     refusal, new-test marker, SKILL.md and tests, and replaces the static scan with unittest.TestLoader.discover + testNamePatterns
     + countTestCases in a subprocess, which is discovery by definition. [2026-12-20 note] joined B020 on the user''s word:
-    it hjas to be fixed. This is LAST batch, of whole effort.'
+    it hjas to be fixed. This is LAST batch, of whole effort. [2026-12-20 cancelled] owner: no new task to re-open a batch
+    task; M4.86 is reopened with this design in its own brief'
   fixes: M4.86
   batch: B020
