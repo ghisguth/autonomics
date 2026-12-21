@@ -81,6 +81,11 @@ class CommitSubjectHookTest(CtxCase):
         log = sh(self.repo, "log", "--format=%s", self.base + "..HEAD")
         self.assertEqual(log.splitlines(), list(subjects)[::-1])  # git log lists newest first
 
+    def test_bootstrap_sets_the_hook_path(self):
+        """The dry run of make bootstrap prints the recipe that enables the hook (DECISIONS 78); -n never executes."""
+        out = subprocess.run(["make", "-n", "-C", ROOT, "bootstrap"], capture_output=True, text=True)
+        self.assertIn("git config core.hooksPath tools/hooks", out.stdout)
+
     def test_subject_command_reads_a_message_file(self):
         self.write("good.msg", "tests: the hook\n# a comment line\n")
         self.write("bad.msg", "test: x\n")

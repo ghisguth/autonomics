@@ -922,6 +922,8 @@ class StartTest(ArgCase):
         out = self.ok("start", "M0.2")
         self.assertEqual(self.subject(), "task(M0.2): started")
         self.assertEqual(check.read_arg(self.repo, "base"), self.head())
+        # start-task enables the commit-msg hook idempotently, in every checkout and lane (DECISIONS 78)
+        self.assertEqual(sh(self.repo, "config", "--get", "core.hooksPath").strip(), "tools/hooks")
         self.assertIsNone(check.read_arg(self.repo, "falsifier-go"))
         self.assertIn("R=docs/features/runs/M0.2", out)
         self.assertTrue(os.path.isdir(os.path.join(self.repo, "docs/features/runs/M0.2")))
