@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuse a commit whose subject is outside AREAS before the commit exists (DECISIONS 78). core.hooksPath points here
+# (set by make bootstrap and make start-task; relative, so git resolves it in each worktree and lane). The check runs
+# from this hook's own checkout (its .venv, symlinked into lanes; python3 as the fallback). `git commit --no-verify`
+# skips the hook and make check's history gate stays the backstop.
+checkout=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd) || exit 1
+if [ -x "$checkout/.venv/bin/python" ]; then
+  python="$checkout/.venv/bin/python"
+else
+  python=python3
+fi
+exec "$python" "$checkout/tools/check.py" subject "$1"

@@ -93,6 +93,7 @@ help: ## Show this help
 
 ##@ 🛠️ Setup
 bootstrap: ## Create .venv (ruff, PyYAML), install SPA packages, restore .NET packages (needs network)
+	@git config core.hooksPath tools/hooks  # the commit-msg hook refuses a bad subject at commit time (DECISIONS 78)
 	@[ -d $(VENV) ] || python3 -m venv $(VENV)
 	$(VENV)/bin/python -m pip install --quiet --upgrade pip
 	$(VENV)/bin/python -m pip install --quiet -r requirements-dev.txt

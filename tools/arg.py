@@ -2190,6 +2190,7 @@ def cmd_start(repo, args):
         problems.append("--force lifts a lane clash, and at caps.lanes 1 there are no lanes (make set-cap LANES=2)")
     if problems:
         raise RefusedError("cannot start %s:\n  - %s" % (args.id, "\n  - ".join(problems)))
+    check.git(repo, "config", "core.hooksPath", "tools/hooks")  # idempotent: the commit-msg hook, every worktree
     sys.stdout.write("".join("info: %s\n" % note for note in notes))
     said = ["beside %s despite %s: %s" % (other, ", ".join(hard), reason) for other, hard in forced]
     sys.stdout.write("".join("forced: %s starts %s\n" % (args.id, line) for line in said))
