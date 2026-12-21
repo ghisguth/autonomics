@@ -108,8 +108,8 @@ COLOR_HELP = ("colors: --color[=always|never|auto] (a bare --color is always), -
 PROPOSAL = re.compile(r"^proposal:\s*\[([^\]]*)\]", re.MULTILINE)
 LANE_PAIRS = re.compile(r"^lane pairs: .*$", re.MULTILINE)
 WRITES = ("add", "promote", "retier", "reject", "block", "fail", "cancel", "start", "end", "batch-start", "batch-end",
-          "batch-add", "batch-remove", "batch-move", "unblock", "reopen", "note", "retitle", "milestone-exit", "milestone-add",
-          "save-brief", "depends", "land", "cap", "relane", "fold", "save-review")
+          "batch-add", "batch-remove", "batch-move", "unblock", "reopen", "note", "retitle", "milestone-exit",
+          "milestone-add", "save-brief", "depends", "land", "cap", "relane", "fold", "save-review")
 LANE_CAPS = (1, 2, 3)
 LANE_RANGE = "%d to %d" % (LANE_CAPS[0], LANE_CAPS[-1])
 LANE_BRANCH = "lane/%s"
@@ -2366,7 +2366,7 @@ def cmd_unblock(repo, args):
 
 
 def cmd_reopen(repo, args):
-    """arg.py reopen ID --why TEXT: failed -> ready with fresh rejection caps; lane/<ID> is renamed lane-old/<ID>-<n>."""
+    """arg.py reopen ID --why TEXT: failed -> ready, fresh rejection caps; lane/<ID> is renamed lane-old/<ID>-<n>."""
     why = args.why.strip()
     if not why:
         raise RefusedError("--why is empty")
@@ -2935,7 +2935,8 @@ COMMANDS = {"next": cmd_next, "status": cmd_status, "status-short": cmd_status, 
             "promote": cmd_promote, "retier": cmd_retier, "reject": cmd_reject, "block": cmd_settle, "fail": cmd_settle,
             "cancel": cmd_settle, "start": cmd_start, "end": cmd_end, "batch-start": cmd_batch_start,
             "batch-end": cmd_batch_end, "batch-add": cmd_batch_add, "batch-remove": cmd_batch_remove,
-            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "reopen": cmd_reopen, "note": cmd_note, "fold": cmd_fold,
+            "batch-move": cmd_batch_move, "unblock": cmd_unblock, "reopen": cmd_reopen, "note": cmd_note,
+            "fold": cmd_fold,
             "retitle": cmd_retitle,
             "milestone-exit": cmd_milestone_exit, "milestone-add": cmd_milestone_add, "save-brief": cmd_save_brief,
             "depends": cmd_depends, "land": cmd_land, "cap": cmd_cap,

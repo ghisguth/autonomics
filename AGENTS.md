@@ -130,9 +130,9 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   old GO is never stamped again. The falsifier runs `tools/check.py verdict --task <ID>` before answering; the stamp
   refuses a file it fails.
 - **Registry writes** go through `tools/arg.py` (`add`, `promote`, `retier`, `reject`, `block`, `unblock`, `reopen`,
-  `fail`, `cancel`, `relane`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`, `batch-remove`,
-  `batch-move`, `fold`, and the make targets); each commits only its own files as `task(<ID>): …` or `batch(<B>): …`.
-  The
+  `fail`, `cancel`, `relane`, `note`, `retitle`, `milestone-exit`, `milestone-add`, `depends`, `batch-add`,
+  `batch-remove`, `batch-move`, `fold`, and the make targets); each commits only its own files as
+  `task(<ID>): …` or `batch(<B>): …`. The
   user's word on scope is the approval: carry it out with these commands. A dependency that is done or cancelled no
   longer holds a task back.
 - **Stamps** live in `$(git rev-parse --git-path arg)`: `base`, `falsifier-go`, `check-task.pass`, `batch-base`,
