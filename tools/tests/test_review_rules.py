@@ -354,6 +354,18 @@ class BriefFactsTest(RepoCase):
         self.assertTrue(self.real_k_selects("Outer"))
         self.assertEqual(self.k_facts("Outer"), [])
 
+    def test_m4_86_loader_a_start_dir_variant_is_judged_by_its_own_dir(self):
+        # Round 5's escape: a trailing slash is still tools/tests and must be judged there, while a bare
+        # `discover -k` starts at "." where tools/tests is no package, so it selects nothing.
+        self.write("tools/tests/test_corner.py",
+                   "import unittest\n\n\nclass Real(unittest.TestCase):\n    def test_real(self):\n        pass\n")
+        self.commit("tests: start dirs")
+        slash = "\n`.venv/bin/python -m unittest discover -s tools/tests/ -k %s`\n"
+        bare = "\n`.venv/bin/python -m unittest discover -k %s`\n"
+        self.assertIn("selects no test", self.facts(self.GOOD + slash % "Fake")[0])
+        self.assertEqual(self.facts(self.GOOD + slash % "Real"), [])
+        self.assertIn("selects no test", self.facts(self.GOOD + bare % "Real")[0])
+
     def test_m4_86_loader_a_module_that_fails_to_import_is_named(self):
         # A `_FailedTest` is no selected test: a broken module cannot make `-k` look satisfied, and the
         # brief gets one finding naming it.
