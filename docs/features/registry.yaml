@@ -9117,7 +9117,7 @@ tasks:
   batch: B020
   startedAt: 2026-12-20T22:08-08:00
   brief: docs/features/briefs/M4.86.md
-  rejections: {work: 2}
+  rejections: {work: 3}
 - id: M4.87
   milestone: M4
   title: 'Sync alerts never evaluate: the threshold evaluator in deploy/grafana/alerting/autonomics.yaml has params []
