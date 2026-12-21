@@ -9215,3 +9215,16 @@ tasks:
   report: docs/features/reports/M4.90.md
   commits: [2f5dcfa6, b66aa6ea]
   falsifierGoSha: b66aa6ea
+- id: M4.91
+  milestone: M4
+  title: 'OMP: set task.capEffortAtParent: false in .omp/config.yml (omp 19.8.8) so each agent keeps its own thinking-level
+    (arg-brief and arg-review xhigh) whatever level the orchestrator was started at; drop the 19.8.5 cap comment and the
+    runbook''s xhigh-start reason (527ae609)'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'omp 19.8.8 binary ships task.capEffortAtParent (default true; PR can1357/oh-my-pi#23614); the cap and the workaround:
+    .omp/config.yml task: comment, docs/features/README.md runbook (527ae609); B020 run served arg-brief/arg-review at
+    high under --thinking high'
+  fixes: none
