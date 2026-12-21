@@ -9187,5 +9187,14 @@ tasks:
     returns [] at the registry base and the visual-refusal problem at the marker base, with the B020 review as the text.
     cmd_end_task reads the task-base marker and is correct; the defect dates from 42c26149 (DECISIONS 59), before any
     B020 task. Fix: cmd_batch_end passes the batch-base marker (it is removed after the check) to red_runs, registry base
-    as fallback, plus a red test in tools/tests.'
+    as fallback, plus a red test in tools/tests. [2026-12-21 item 2] tools/arg.py reopen clears rejections, but check.py
+    rejection_findings counts every NO-GO round in falsifier.md (which continues across a reopen), so end-task forces
+    the old NO-GOs to be re-recorded and the row passes its cap (M4.86: 53df0faf..cb00cce5, {work: 5}); keep the pre-reopen
+    counts in a field the cap ignores and count them in rejection_findings (fixes none)'
   fixes: none
+  items:
+  - {n: 2, title: 'tools/arg.py reopen clears rejections, but check.py rejection_findings counts every NO-GO round in
+      falsifier.md (which continues across a reopen), so end-task forces the old NO-GOs to be re-recorded and the row
+      passes its cap (M4.86: 53df0faf..cb00cce5, {work: 5}); keep the pre-reopen counts in a field the cap ignores and
+      count them in rejection_findings', fixes: none, at: '2026-12-21T09:26-08:00', notes: 'reopen pops rejections at
+      tools/arg.py:2385-2387 (52fa66d1); rejection_findings tools/check.py:3623; M4.86 re-record 53df0faf..cb00cce5'}
