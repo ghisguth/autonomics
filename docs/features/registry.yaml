@@ -9169,3 +9169,19 @@ tasks:
     task; M4.86 is reopened with this design in its own brief'
   fixes: M4.86
   batch: B020
+- id: M4.90
+  milestone: M4
+  title: 'tools/arg.py: batch-end''s DECISIONS 59 red-run check never fires - red_runs filters the kept RED logs by the
+    registry batch base (the open commit''s parent) while check-batch stamps them with the batch-base marker (the open
+    commit), so a RED check-batch rerun that went GREEN with no change closes unexplained'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'B020 review finding, verified 2026-12-21: registry base ecb75119 (parent of eeb8b877 batch(B020): opened) vs
+    the arg/batch-base marker and both kept RED logs (base=eeb8b877, .git/arg/red/, moved to batches/ at end-batch); check.gate_rerun_problems
+    returns [] at the registry base and the visual-refusal problem at the marker base, with the B020 review as the text.
+    cmd_end_task reads the task-base marker and is correct; the defect dates from 42c26149 (DECISIONS 59), before any
+    B020 task. Fix: cmd_batch_end passes the batch-base marker (it is removed after the check) to red_runs, registry base
+    as fallback, plus a red test in tools/tests.'
+  fixes: none
