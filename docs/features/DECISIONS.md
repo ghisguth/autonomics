@@ -923,3 +923,24 @@ happened in the OMP sessions, and the owner set the scope in this one.
 
     Now impossible: a brief compliant with `arg-brief` and its template that omits a toolchain-forced file, prescribes
     an uncompilable `IDE0052` red recipe, or leaves SPA validation branches and golden re-accepts unpinned.
+
+78. **The commit-msg hook refuses a commit subject outside AREAS before the commit exists** (2026-12-20, M4.85). The
+    subject rule (`SUBJECT`, built from `AREAS` in `tools/check.py`) was enforced only after the fact: `check_history`
+    reports each commit in BASE..HEAD whose subject fails it, and `commit_plan_findings` (decision 62, the M3.41
+    family) only checks the brief's planned subjects. A commit added beyond the plan exists before any check sees it,
+    and a lane may not amend, so the M4.8 lane commit `1bc5d520` (`test: …`) cost a relane (86a2bfeb).
+
+    What changed: `tools/check.py subject <file>` exits 0 when a message file's first line matches `SUBJECT`, else 1
+    with one stderr line (the history finding's wording; no second regex); `tools/hooks/commit-msg` (mode 755, `sh`)
+    runs it with the hook's own checkout `.venv/bin/python` (`python3` as the fallback); `core.hooksPath=tools/hooks`
+    — relative, so git resolves it in each worktree and lane — is set idempotently by `make bootstrap`
+    and by `make start-task`. The owner's own commits on main get the check too: the same rule `make check`
+    already enforces. `git commit --no-verify` skips the hook and the history gate stays the backstop, unchanged;
+    rebase and cherry-pick do not run `commit-msg`, so `make land` and relane are unaffected. The user settled the
+    mechanism (a versioned hook vs a cheaper relane) on the B020 review (2026-12-20).
+
+    Red proof: `CommitSubjectHookTest` (temp repos, `core.hooksPath` per repo, never this repo's config) fails at
+    BASE — no hook, no `subject` subcommand — and after, a temp-repo `git commit -m "test: x"` exits non-zero with
+    HEAD unmoved while `tests: x`, `task(M1.2): x` and `batch(B001): x` commit.
+
+    Now impossible: a lane commit whose subject `make check` would refuse exists and costs a relane.

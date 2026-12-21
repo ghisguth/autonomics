@@ -57,7 +57,9 @@ On Oh My Pi a skill is loaded with the `read` tool at `skill://<name>`, never th
 ## Rules
 - Small commits, subject `area: subject` with an area from
   `api spa models garmin analytics storage console seeder mock db deploy tools tests workflow build docs data chore`;
-  registry commits are `task(<ID>): …` and `batch(<B>): …` (made by `tools/arg.py`). `make check` enforces it.
+  registry commits are `task(<ID>): …` and `batch(<B>): …` (made by `tools/arg.py`). The `tools/hooks/commit-msg` hook
+  (`core.hooksPath`, set by `make bootstrap` and `make start-task`) refuses a bad subject at commit time; `--no-verify`
+  skips it and `make check`'s history gate stays the backstop.
 - **Never amend, squash, reset or force anything; never push; never `git rebase` by hand** — the only rebase is inside
   `make land` on an unlanded lane branch. A fix to committed work is a new commit on top. Stage with `git add <paths>`,
   never `-A` or `commit -a`.

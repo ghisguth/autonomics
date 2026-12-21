@@ -74,6 +74,10 @@ lowering it below the units in progress is refused. Above `1`:
   overlap there is only a note (decision 33). The reason is printed, noted on the task in the `started` commit
   and logged to `runs/<ID>/lanes.log`. `make land` decides as always: the second to land gets a `NEW ROUND` (or
   exit `1` on a conflict).
+- Every checkout and lane refuses a bad commit subject at commit time: the `tools/hooks/commit-msg` hook
+  (`core.hooksPath=tools/hooks`, set by `make bootstrap` and `make start-task`) runs `tools/check.py subject` on the
+  message, so a lane never costs a relane over one (decision 78). `--no-verify` skips it and `make check`'s history
+  gate stays the backstop; rebase and cherry-pick never run it, so `make land` is unaffected.
 - The implementer works only in `LANE` up to the falsifier stamp, writes the draft report in main, and hands back
   `READY-TO-LAND <ID> <sha>`. It never runs `make check-task` or `make end-task` there. `make land` refuses a unit
   whose members have no draft report in main, a T0 included (decision 53).
