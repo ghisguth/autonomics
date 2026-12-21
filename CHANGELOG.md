@@ -4,9 +4,9 @@ All notable changes to Autonomics are documented in this file. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-21
 
-First public source release (unreleased until the public push).
+First public source release.
 
 ### Added
 - **Sync and reprocess.** Scheduled, resumable Garmin Connect sync for daily wellness, activities, and FIT archives,
@@ -32,6 +32,16 @@ First public source release (unreleased until the public push).
 - **Deploy and local development.** Docker Compose stack (including a `MOCK=1` mode backed by
   `tools/Autonomics.MockGarmin`), k3s manifests and skaffold profiles with dbmate migrations, nightly backup and restore
   scripts, and neutral RFC 2606 defaults in `deploy/site.env` with gitignored `deploy/site.local.env` overrides.
+- **Use on iPhone.** Installable web app (manifest, icons, iOS meta tags) with a service worker for the app shell and
+  a persisted query cache: away from the home network the cached pages open with an offline banner, server actions
+  are disabled, and the app refreshes once the home network is back.
+- **Observability.** OpenTelemetry metrics including the Npgsql meter and sync instruments (runs, run duration, last
+  success time); an Autonomics Grafana dashboard (traffic, logs, routes, a Sync row) and two Grafana-managed alerts
+  (sync failing, sync stale), shipped as ConfigMaps for a shared Grafana in the `observability` namespace.
+- **One-command deploys.** `skaffold run` deploys locally with MockGarmin by default, `skaffold run -p prod` deploys
+  to production behind a kube-context guard and before-deploy hooks.
+- **CI.** GitHub Actions for build and tests, a lint job (format, ruff, eslint, prettier, type check), visual
+  baselines and a secret scan.
 
 ### Known limits
 - Single user, no accounts, and no multi-tenancy.
