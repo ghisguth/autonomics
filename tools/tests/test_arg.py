@@ -2408,6 +2408,45 @@ class RelaneTest(LanesCase):
         self.assertIn("has landed", self.refused("relane", "M0.2", "--why", "x"))
 
 
+class ReopenTest(LanesCase):
+    def failed(self):
+        """M0.2 started in its lane, rejected once, then failed; returns the lane branch tip."""
+        self.started()
+        tip = self.stamped("M0.2")
+        self.ok("reject", "M0.2", "--class", "work")
+        self.ok("fail", "M0.2", "--why", "cap hit")
+        return tip
+
+    def test_a_failed_task_goes_back_to_ready_with_fresh_caps_and_a_note(self):
+        self.failed()
+        out = self.ok("reopen", "M0.2", "--why", "the brief was fixed")
+        self.assertEqual(sh(self.repo, "log", "-1", "--format=%s").strip(), "task(M0.2): reopened")
+        task = self.row("M0.2")
+        self.assertEqual(task["status"], "ready")
+        self.assertFalse(task.get("rejections"))
+        self.assertIn("reopened] the brief was fixed; rejections were {'work': 1}", task["notes"])
+        self.assertIn("cap hit", task["notes"])
+        self.assertIn("lane-old/M0.2-1", out)
+
+    def test_the_old_lane_branch_is_renamed_and_a_new_lane_starts(self):
+        tip = self.failed()
+        self.ok("reopen", "M0.2", "--why", "again")
+        self.assertEqual(sh(self.repo, "rev-parse", "lane-old/M0.2-1").strip(), tip)
+        self.assertNotEqual(sh(self.repo, "branch", "--list", "lane/M0.2").strip(), "lane/M0.2")
+        self.ok("start", "M0.2")
+        self.assertEqual(sh(self.lane("M0.2"), "rev-parse", "--abbrev-ref", "HEAD").strip(), "lane/M0.2")
+
+    def test_only_a_failed_task_with_a_reason_and_no_lane_directory(self):
+        self.assertIn("is ready, not failed", self.refused("reopen", "M0.3", "--why", "x"))
+        self.started()
+        self.assertIn("not failed", self.refused("reopen", "M0.2", "--why", "x"))
+        self.ok("fail", "M0.2", "--why", "stuck")
+        self.assertIn("--why is empty", self.refused("reopen", "M0.2", "--why", " "))
+        os.makedirs(self.lane("M0.2"))
+        self.assertIn("remove", self.refused("reopen", "M0.2", "--why", "x"))
+        self.assertEqual(self.row("M0.2")["status"], "failed")
+
+
 class LaneSettleTest(LanesCase):
     def ended(self):
         """M0.2 landed, check-task green on main, report written; returns the landed head."""
