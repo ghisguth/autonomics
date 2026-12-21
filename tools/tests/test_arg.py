@@ -1880,6 +1880,41 @@ class LanePathTest(unittest.TestCase):
         self.assertNotEqual(lane, os.path.join(alias, "lanes", "M0.2"))
 
 
+class ScratchPathTest(unittest.TestCase):
+    """M4.84: the falsifier's scratch worktree paths carry the real on-disk casing (APFS is case-insensitive but
+    case-preserving), as lane paths have since M4.81, so dotnet in a scratch worktree loads .editorconfig."""
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = os.path.realpath(work.name)
+        os.mkdir(os.path.join(self.root, "Checkout"))
+        self.alias = os.path.join(self.root, "checkout")
+        if not os.path.isdir(self.alias):
+            self.skipTest("the temp filesystem is case-sensitive; this regression needs case-preserving APFS")
+        os.makedirs(os.path.join(self.root, "Checkout", "worktrees", "falsify-M0.2"))
+        work_root = mock.patch.object(check, "WORK_ROOT", self.root)
+        work_root.start()
+        self.addCleanup(work_root.stop)
+        workflow = mock.patch.object(check, "workflow_root", return_value=self.alias)
+        workflow.start()
+        self.addCleanup(workflow.stop)
+
+    def test_scratch_dir_returns_the_on_disk_casing(self):
+        scratch = arg.scratch_dir("repo", "M0.2")
+        self.assertEqual(scratch, os.path.join(self.root, "Checkout", "worktrees", "falsify-M0.2"))
+        self.assertNotEqual(scratch, os.path.join(self.alias, "worktrees", "falsify-M0.2"))
+
+    def test_scratch_worktrees_lists_a_real_cased_worktree_exactly_once(self):
+        """Git lists the worktree under the real casing while the folder is reached through the alias: both sides
+        must compare in the real casing, so the worktree is found once, not lost or duplicated (M4.84)."""
+        real = os.path.join(self.root, "Checkout", "worktrees", "falsify-M0.2")
+        listed = mock.Mock(stdout="worktree %s\n" % real)
+        with mock.patch.object(check, "git", return_value=listed):
+            found = arg.scratch_worktrees("repo")
+        self.assertEqual([real], found)
+
+
 class LaneStartTest(LanesCase):
     def test_start_makes_a_lane_worktree_and_leaves_mains_markers_alone(self):
         check.write_arg(self.repo, "base", self.base)
