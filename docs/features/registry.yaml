@@ -273,6 +273,12 @@ batches:
   review: docs/features/batches/B020.review.md
   verdict: CONTINUE
   proposal: [M4.90]
+- id: B021
+  milestone: M4
+  status: open
+  base: fc9799df125eeb0aaa4b8d7c13e773fe511ac002
+  tasks: [M4.90]
+  openedAt: 2026-12-21T09:26-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -9198,3 +9204,4 @@ tasks:
       passes its cap (M4.86: 53df0faf..cb00cce5, {work: 5}); keep the pre-reopen counts in a field the cap ignores and
       count them in rejection_findings', fixes: none, at: '2026-12-21T09:26-08:00', notes: 'reopen pops rejections at
       tools/arg.py:2385-2387 (52fa66d1); rejection_findings tools/check.py:3623; M4.86 re-record 53df0faf..cb00cce5'}
+  batch: B021
