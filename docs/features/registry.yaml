@@ -9087,7 +9087,7 @@ tasks:
 - id: M4.86
   milestone: M4
   title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
-  tier: T1
+  tier: T2
   kind: process
   status: ready
   depends_on: []
