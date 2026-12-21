@@ -9058,7 +9058,7 @@ tasks:
     M4.81 fixed for lane_dir'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'M4.81 report Found-not-fixed (verified at HEAD): lane_dir got real_casing (99d0e9ce) but scratch_worktrees (tools/arg.py:1816)
     and scratch_dir (:1849-1850) still join WORK_ROOT + basename(workflow_root) + worktrees via os.path.realpath, which
@@ -9071,6 +9071,10 @@ tasks:
   startedAt: 2026-12-20T18:59-08:00
   brief: docs/features/briefs/M4.84.md
   group: M4.87,M4.84
+  doneAt: 2026-12-20T20:46-08:00
+  report: docs/features/reports/M4.84.md
+  commits: [002222c8, 06d9f1c8, b750e3b2]
+  falsifierGoSha: b750e3b2
 - id: M4.85
   milestone: M4
   title: 'Lane handoff: a commit subject outside AREAS made in the lane (not in the brief plan) still costs a relane -
@@ -9110,7 +9114,7 @@ tasks:
     once mounted'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'Architect B020 review 2026-12-20, reproduced in a throwaway grafana/grafana:10.2.0 (the prod image) with the
     file provisioned: both rules ''Failed to build rule evaluator''. With evaluator params [0] both rules evaluate via
@@ -9121,3 +9125,7 @@ tasks:
   startedAt: 2026-12-20T18:59-08:00
   brief: docs/features/briefs/M4.87.md
   group: M4.87,M4.84
+  doneAt: 2026-12-20T20:46-08:00
+  report: docs/features/reports/M4.87.md
+  commits: [002222c8, 06d9f1c8, b750e3b2]
+  falsifierGoSha: b750e3b2
