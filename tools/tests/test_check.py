@@ -52,6 +52,46 @@ class SubjectTest(unittest.TestCase):
             self.assertFalse(check.SUBJECT.match(subject), subject)
 
 
+class CommitSubjectHookTest(CtxCase):
+    """The versioned commit-msg hook refuses a subject outside AREAS at commit time (DECISIONS 78): a temp repo points
+    core.hooksPath at this checkout's tools/hooks (never this repo's config) and symlinks .venv like a lane does."""
+
+    def setUp(self):
+        """The repo with the hook on and the checkout's venv linked (the hook runs its python)."""
+        super().setUp()
+        sh(self.repo, "config", "core.hooksPath", os.path.join(TOOLS, "hooks"))
+        os.symlink(os.path.join(ROOT, ".venv"), os.path.join(self.repo, ".venv"))
+
+    def refuses(self, message):
+        """A commit the hook must refuse: git exits non-zero and HEAD does not move."""
+        head = self.head()
+        with self.assertRaises(subprocess.CalledProcessError):
+            sh(self.repo, "commit", "-q", "--allow-empty", "-m", message)
+        self.assertEqual(self.head(), head)
+
+    def test_subjects_outside_areas_are_refused(self):
+        for subject in ("test: x", "client: x"):
+            self.refuses(subject)
+
+    # passes-at-base: the registry subjects the hook must keep accepting (no-regression next to the refusals)
+    def test_registry_subjects_are_accepted(self):
+        subjects = ("tests: x", "task(M1.2): x", "batch(B001): x")
+        for subject in subjects:
+            sh(self.repo, "commit", "-q", "--allow-empty", "-m", subject)
+        log = sh(self.repo, "log", "--format=%s", self.base + "..HEAD")
+        self.assertEqual(log.splitlines(), list(subjects)[::-1])  # git log lists newest first
+
+    def test_subject_command_reads_a_message_file(self):
+        self.write("good.msg", "tests: the hook\n# a comment line\n")
+        self.write("bad.msg", "test: x\n")
+        good = subprocess.run([PYTHON, os.path.join(TOOLS, "check.py"), "subject",
+                               os.path.join(self.repo, "good.msg")], capture_output=True, text=True)
+        bad = subprocess.run([PYTHON, os.path.join(TOOLS, "check.py"), "subject",
+                              os.path.join(self.repo, "bad.msg")], capture_output=True, text=True)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(bad.returncode, 1, bad.stderr)
+
+
 class HistoryTest(CtxCase):
     def test_good_subjects_pass(self):
         self.write("a.txt", "a\n")
