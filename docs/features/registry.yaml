@@ -9081,7 +9081,7 @@ tasks:
     second hit of the M3.41 family'
   tier: T2
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'M4.8 relane (registry note, 86a2bfeb): lane commit 1bc5d520 subject test: is not in AREAS; the history gate
     sees a bad subject only after the commit exists and the lane never amends (AGENTS.md), so the fix was a fresh lane
@@ -9093,6 +9093,10 @@ tasks:
   batch: B020
   startedAt: 2026-12-20T21:01-08:00
   brief: docs/features/briefs/M4.85.md
+  doneAt: 2026-12-20T21:32-08:00
+  report: docs/features/reports/M4.85.md
+  commits: [2018fef1, 366be7c1, 530a93ec, 228cde2e, cb587530]
+  falsifierGoSha: cb587530
 - id: M4.86
   milestone: M4
   title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
