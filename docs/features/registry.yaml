@@ -267,7 +267,7 @@ batches:
   milestone: M4
   status: open
   base: ecb75119b22f8f0b4d61b99730bb542fe825e603
-  tasks: [M4.71, M4.81, M4.8, M4.87]
+  tasks: [M4.71, M4.81, M4.8, M4.87, M4.84, M4.85, M4.86]
   openedAt: 2026-12-20T14:22-08:00
 tasks:
 - id: M0.1
@@ -9058,7 +9058,7 @@ tasks:
     M4.81 fixed for lane_dir'
   tier: T1
   kind: fix
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'M4.81 report Found-not-fixed (verified at HEAD): lane_dir got real_casing (99d0e9ce) but scratch_worktrees (tools/arg.py:1816)
     and scratch_dir (:1849-1850) still join WORK_ROOT + basename(workflow_root) + worktrees via os.path.realpath, which
@@ -9067,13 +9067,14 @@ tasks:
     falsifier runs in. No failure observed in B020 (the falsifier runs were green), so hardening, not a batch defect:
     wrap both roots in real_casing like lane_dir, red test in tools/tests/test_arg.py. B020 review finding.'
   fixes: none
+  batch: B020
 - id: M4.85
   milestone: M4
   title: 'Lane handoff: a commit subject outside AREAS made in the lane (not in the brief plan) still costs a relane -
     second hit of the M3.41 family'
   tier: T1
   kind: process
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'M4.8 relane (registry note, 86a2bfeb): lane commit 1bc5d520 subject test: is not in AREAS; the history gate
     sees a bad subject only after the commit exists and the lane never amends (AGENTS.md), so the fix was a fresh lane
@@ -9082,18 +9083,20 @@ tasks:
     subjects against AREAS before the falsifier is called (lane commit helper or a pre-handoff quick check), or a cheaper
     recovery than relane. B020 review finding.'
   fixes: none
+  batch: B020
 - id: M4.86
   milestone: M4
   title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
   tier: T1
   kind: process
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'M4.81 report Found-not-fixed: the brief failing example .venv/bin/python -m unittest tools.tests.test_arg dies
     with ModuleNotFoundError: No module named helpers (test_arg.py imports helpers from the tests dir; only discovery
     - the make test-py runner - works). The implementer had to find the working form. For arg-brief/arg-process: a Python
     failing example must be the runnable discovery or make test-py form, executed at authoring time. B020 review finding.'
   fixes: none
+  batch: B020
 - id: M4.87
   milestone: M4
   title: 'Sync alerts never evaluate: the threshold evaluator in deploy/grafana/alerting/autonomics.yaml has params []
