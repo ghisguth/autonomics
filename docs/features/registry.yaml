@@ -9067,3 +9067,18 @@ tasks:
     falsifier runs in. No failure observed in B020 (the falsifier runs were green), so hardening, not a batch defect:
     wrap both roots in real_casing like lane_dir, red test in tools/tests/test_arg.py. B020 review finding.'
   fixes: none
+- id: M4.85
+  milestone: M4
+  title: 'Lane handoff: a commit subject outside AREAS made in the lane (not in the brief plan) still costs a relane -
+    second hit of the M3.41 family'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'M4.8 relane (registry note, 86a2bfeb): lane commit 1bc5d520 subject test: is not in AREAS; the history gate
+    sees a bad subject only after the commit exists and the lane never amends (AGENTS.md), so the fix was a fresh lane
+    + cherry-pick. M3.41 (cancelled, DECISIONS 62) closed the brief-plan side - check.py validates the Commit plan areas
+    - but commits an implementer adds beyond the plan are unchecked until handoff. For arg-process: check lane commit
+    subjects against AREAS before the falsifier is called (lane commit helper or a pre-handoff quick check), or a cheaper
+    recovery than relane. B020 review finding.'
+  fixes: none
