@@ -17,7 +17,8 @@ namespace Autonomics.ComponentTests;
 /// <summary>
 /// The Garmin-sync instruments on the Autonomics meter, read through the app's real OpenTelemetry pipeline (the
 /// NpgsqlMetricsTests pattern on the component host): a manual run exports the runs counter with its tags, the run
-/// duration and the last-success gauge, and a cool-down-skipped run exports the skipped status.
+/// duration and the last-success gauge, and runs skipped on the cool-down — the main path and a backfill chunk's —
+/// export the skipped status.
 /// </summary>
 public sealed class SyncMetricsTests(PostgresFixture postgres)
 {
@@ -67,6 +68,46 @@ public sealed class SyncMetricsTests(PostgresFixture postgres)
 		var runs = collector.Points("autonomics.sync.runs");
 		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "failed" && p.Tags.GetValueOrDefault("sync_trigger") == "manual");
 		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "skipped" && p.Tags.GetValueOrDefault("sync_trigger") == "manual");
+	}
+
+	[Fact]
+	public async Task BackfillChunkSkippedDuringThePauseShouldExportTheSkippedStatusAsync()
+	{
+		// Arrange
+		using var collector = new SyncMetricCollector();
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: CollectMetricsFrom(collector), backfillPause: "00:10:00");
+
+		// Act
+		var start = await harness.Sync.StartBackfillAsync(new DateOnly(2026, 10, 20), TestContext.Current.CancellationToken);
+		var started = start.ShouldBeOfType<SyncStarted>();
+		await harness.Clock.TimerCreatedAsync(0).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// A scheduled run during the pause hits the scripted 429 and records the stop; the job's next chunk is then skipped (SyncBackfillComponentTests' recipe).
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.RateLimited, null) : null;
+		var duringPause = await harness.Sync.StartAsync(SyncTrigger.Schedule, TestContext.Current.CancellationToken);
+		var scheduled = await duringPause.ShouldBeOfType<SyncStarted>().Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		scheduled.Status.ShouldBe(SyncRunStatus.Failed);
+
+		// Step the fake clock once per pause the job creates until the job completes.
+		for (var index = 0; !started.Completion.IsCompleted; index++)
+		{
+			var next = harness.Clock.TimerCreatedAsync(index);
+			await Task.WhenAny(next, started.Completion).Unwrap().WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+			if (started.Completion.IsCompleted)
+			{
+				break;
+			}
+
+			harness.Time.Advance(TimeSpan.FromMinutes(11));
+		}
+
+		var finished = await started.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		finished.Status.ShouldBe(SyncRunStatus.Skipped);
+		harness.Services.GetRequiredService<MeterProvider>().ForceFlush().ShouldBeTrue();
+		var runs = collector.Points("autonomics.sync.runs");
+		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "skipped" && p.Tags.GetValueOrDefault("sync_trigger") == "backfill");
 	}
 
 	// The reader the app's own meter pipeline collects with: the real host builds it, so no SyncService seam is needed.
