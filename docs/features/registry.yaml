@@ -1796,7 +1796,7 @@ tasks:
   batch: B020
   startedAt: 2026-12-20T15:39-08:00
   brief: docs/features/briefs/M4.8.md
-  rejections: {tests: 1}
+  rejections: {tests: 2}
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
