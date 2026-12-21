@@ -955,10 +955,12 @@ happened in the OMP sessions, and the owner set the scope in this one.
     pattern must select a test — or the brief must call the pattern itself a new test or new class (the identifier
     follows the phrase, nothing else in between) — or it gets a finding. The selection is decided by running
     unittest's own loader in one child process (`python_k_probe`): `sys.executable`, cwd the repo, the patterns as
-    arguments, `TestLoader.testNamePatterns` with the `*<p>*` wrapping `unittest.main` builds, and
-    `.discover("tools/tests")`, counting every selected test except a `_FailedTest`, so the check agrees with real
-    discovery by construction. A test module that fails to import is one finding naming it and never satisfies
-    `-k`. Placeholders (`<Name>`, `...`), a dangling `-k` and `-s` aimed elsewhere are not judged.
+    arguments, `TestLoader.testNamePatterns` with the `*<p>*` wrapping `unittest.main` builds, and `.discover` from
+    the line's own resolved start dir (`-s tools/tests/` is tools/tests; a bare `discover` starts at `.`, where
+    tools/tests is no package and selects nothing), counting every selected test except a `_FailedTest`, so the
+    check agrees with real discovery by construction. A test module that fails to import is one finding naming it
+    and never satisfies `-k`. Placeholders (`<Name>`, `...`), a dangling `-k` and `-s` aimed elsewhere are not
+    judged.
 
     Why the loader and not a source scan: the first attempt (lane `lane-old/M4.86-1`, 5bf65e4f) scanned
     `tools/tests/*.py` for `class` and `def test_` names, and falsifier rounds 1-4 each found one more corner
