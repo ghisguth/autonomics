@@ -3050,6 +3050,16 @@ def read_text(path):
     return "" if data is None else data.decode("utf-8", errors="replace")
 
 
+def cmd_subject(path):
+    """`check.py subject <file>` for the commit-msg hook (DECISIONS 78): 0 when the message's first line matches
+    SUBJECT, else 1 with one stderr line (check_history's wording). SUBJECT and AREAS only, no second regex."""
+    subject = read_text(path).split("\n", 1)[0]
+    if SUBJECT.match(subject):
+        return 0
+    sys.stderr.write("subject %r is not 'area: text' (areas: %s)\n" % (subject, " ".join(AREAS)))
+    return 1
+
+
 def load_registry(repo):
     """The registry (in the main worktree) as a dict, or None when it does not exist."""
     path = os.path.join(workflow_root(repo), REGISTRY)
@@ -3531,6 +3541,9 @@ def build_parser():
             cmd.add_argument("--base", help="the task's BASE: also judge the branch and baseline coverage since it")
     gate = sub.add_parser("deploy-gate", help="refuse a production deploy without check-batch.pass at HEAD")
     gate.add_argument("--why", help="override the gate, with the reason printed")
+    subject = sub.add_parser("subject", help="read-only: exit 0 when a commit message file's subject is 'area: text' "
+                                             "(the commit-msg hook, DECISIONS 78); else 1, naming it and the areas")
+    subject.add_argument("file", help="the commit message file (git passes the commit-msg hook its path)")
     return parser
 
 
@@ -3642,6 +3655,8 @@ def command_levels(repo, args):
 def main(argv=None):
     """Entry point: dispatch the command and map errors to exit codes."""
     args = build_parser().parse_args(argv)
+    if args.command == "subject":
+        return cmd_subject(args.file)
     setup_colors(sys.stdout, os.environ)
     try:
         repo = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip()
