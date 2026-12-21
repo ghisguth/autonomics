@@ -9072,7 +9072,7 @@ tasks:
   milestone: M4
   title: 'Lane handoff: a commit subject outside AREAS made in the lane (not in the brief plan) still costs a relane -
     second hit of the M3.41 family'
-  tier: T1
+  tier: T2
   kind: process
   status: ready
   depends_on: []
