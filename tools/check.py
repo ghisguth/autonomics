@@ -627,16 +627,17 @@ def module_of(entry):
 
 
 seen = set()
-for pattern in sys.argv[1:]:
+args = sys.argv[1:]
+for pattern, start in zip(args[0::2], args[1::2]):
     loader = unittest.TestLoader()
     loader.testNamePatterns = [pattern if "*" in pattern else "*%s*" % pattern]
-    suite = flatten(loader.discover("tools/tests"))
+    suite = flatten(loader.discover(start))
     for entry in loader.errors:
         module = module_of(entry)
         if module not in seen:
             seen.add(module)
             print("broken\\t%s" % module)
-    print("count\\t%s\\t%d" % (pattern, sum(1 for t in suite if "_FailedTest" not in t.id())))
+    print("count\\t%s\\t%s\\t%d" % (pattern, start, sum(1 for t in suite if "_FailedTest" not in t.id())))
 """
 TEST_NAMESPACE = re.compile(r"^namespace\s+([\w.]+)", re.MULTILINE)
 CS_CLASS_OR_TEST = re.compile(r"\bclass\s+(\w+)|"
@@ -728,15 +729,15 @@ def paragraph_at(text, start, end):
     return text[begin + 2 if begin != -1 else 0:stop if stop != -1 else len(text)]
 
 
-def python_k_probe(repo, patterns):
-    """(count per pattern, broken modules, error) from unittest's own loader in one child process: the same
-    TestLoader, testNamePatterns (`*<p>*` wrapping, as unittest.main builds it) and discover `-k` runs, so the
-    check agrees with real discovery by construction. A `_FailedTest` never counts: a broken module cannot make
-    `-k` look satisfied. `env` drops PYTHONPATH so a broken one cannot leak into the child (M4.86 trap)."""
+def python_k_probe(repo, keeps):
+    """(count per (pattern, start dir), broken modules, error) from unittest's own loader in one child process:
+    the same TestLoader, testNamePatterns (`*<p>*` wrapping, as unittest.main builds it) and discover `-k` runs,
+    so the check agrees with real discovery by construction. A `_FailedTest` never counts: a broken module cannot
+    make `-k` look satisfied. `env` drops PYTHONPATH so a broken one cannot leak into the child (M4.86 trap)."""
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     try:
-        proc = subprocess.run([sys.executable, "-c", PY_LOADER] + list(patterns), cwd=repo, env=env,
-                              capture_output=True, text=True, timeout=60, check=False)
+        proc = subprocess.run([sys.executable, "-c", PY_LOADER] + [x for pair in keeps for x in pair],
+                              cwd=repo, env=env, capture_output=True, text=True, timeout=60, check=False)
     except subprocess.TimeoutExpired:
         return {}, [], "`-k` check: unittest's loader did not answer within 60 s"
     if proc.returncode != 0:
@@ -746,15 +747,17 @@ def python_k_probe(repo, patterns):
     for line in proc.stdout.splitlines():
         fields = line.split("\t")
         if fields[0] == "count":
-            counts["\t".join(fields[1:-1])] = int(fields[-1])
+            counts[("\t".join(fields[1:-2]), fields[-2])] = int(fields[-1])
         elif fields[0] == "broken":
             broken.append(fields[-1])
     return counts, broken, None
 
 
 def discover_k_patterns(code):
-    """The `-k` patterns of the real `discover -s tools/tests` lines in one code block: a placeholder or a missing
-    pattern names no real command, and `-s` aimed elsewhere is no tools/tests command, so none is judged (M4.86)."""
+    """The (`-k` pattern, start dir) of the real `discover` lines in one code block: a placeholder or a missing
+    pattern names no real command, and a `-s` that resolves elsewhere is no tools/tests command, so none is
+    judged. A bare `discover` starts at the repo root, where tools/tests is no package, so its start dir is `.`
+    (M4.86, round 5: `-s tools/tests/` is still tools/tests; a trailing slash does not change what runs)."""
     patterns = []
     for line in code.splitlines():
         if not PY_DISCOVER.search(line):
@@ -768,9 +771,13 @@ def discover_k_patterns(code):
         i = words.index("-k")
         if i + 1 >= len(words) or placeholder(words[i + 1]):
             continue
-        if "-s" in words and words[words.index("-s") + 1:words.index("-s") + 2] != ["tools/tests"]:
-            continue
-        patterns.append(words[i + 1])
+        start = "."
+        if "-s" in words:
+            given = words[words.index("-s") + 1:words.index("-s") + 2]
+            if not given or os.path.normpath(given[0]) != "tools/tests":
+                continue
+            start = "tools/tests"
+        patterns.append((words[i + 1], start))
     return patterns
 
 
@@ -852,8 +859,8 @@ def python_test_findings(repo, text):
             for module in broken:
                 found.append("`tools/tests/%s.py` fails to import during discovery, so no `-k` count over "
                              "tools/tests can be trusted until it does: fix the import" % module.replace(".", "/"))
-            for pattern in keeps:
-                if not counts.get(pattern) and not marks_new_test(text, pattern):
+            for pattern, start in keeps:
+                if not counts.get((pattern, start)) and not marks_new_test(text, pattern):
                     found.append("`-k %s` selects no test in tools/tests: -k matches, case-sensitively, a class or "
                                  "`def test_` name there (a module name too), so the test must exist or the brief "
                                  "must call it a new test or new class" % pattern)
