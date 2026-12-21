@@ -9052,3 +9052,18 @@ tasks:
   batch: B019
   startedAt: 2026-12-20T10:44-08:00
   brief: docs/features/briefs/M4.83.md
+- id: M4.84
+  milestone: M4
+  title: 'tools/arg.py: scratch worktree paths keep alias casing (realpath-of-join at :1816 and :1849), the bug class
+    M4.81 fixed for lane_dir'
+  tier: T1
+  kind: fix
+  status: backlog
+  depends_on: []
+  notes: 'M4.81 report Found-not-fixed (verified at HEAD): lane_dir got real_casing (99d0e9ce) but scratch_worktrees (tools/arg.py:1816)
+    and scratch_dir (:1849-1850) still join WORK_ROOT + basename(workflow_root) + worktrees via os.path.realpath, which
+    does not fix plain-component casing on case-insensitive APFS. A falsifier dotnet run through an alias-cased scratch
+    worktree path drops .editorconfig and fails on CS1591/SA1633 - the M4.76 failure mode, now at the scratch path the
+    falsifier runs in. No failure observed in B020 (the falsifier runs were green), so hardening, not a batch defect:
+    wrap both roots in real_casing like lane_dir, red test in tools/tests/test_arg.py. B020 review finding.'
+  fixes: none
