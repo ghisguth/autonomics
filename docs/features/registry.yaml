@@ -1789,7 +1789,10 @@ tasks:
     B019 (2026-12-20): M4.82 shipped deploy/grafana/autonomics.json (uid autonomics, folder Autonomics, title ''Autonomics
     service'') as the ConfigMap grafana-dashboards-autonomics in observability, provisioned by the LetUsCook stack; Prometheus
     job is autonomics/autonomics (honor_labels). New panels go in that file; rate panels need interval 4m (60s OTel export).
-    Grafana is 10.2 with anonymous Admin; alerts would be Grafana-managed (no Alertmanager in the stack).'
+    Grafana is 10.2 with anonymous Admin; alerts would be Grafana-managed (no Alertmanager in the stack). [2026-12-20
+    relane] lane/M4.8 kept as lane-old/M4.8-1; subject test: on 1bc5d520 is not in AREAS and the lane never amends or
+    rebases by hand (AGENTS.md); fresh lane, cherry-pick the five commits with the corrected tests: subject, then the
+    Amendment expr change and falsifier round 3'
   batch: B020
   startedAt: 2026-12-20T15:39-08:00
   brief: docs/features/briefs/M4.8.md
