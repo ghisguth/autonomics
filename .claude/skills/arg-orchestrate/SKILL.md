@@ -190,6 +190,9 @@ unit at a time. `make next` shows a row per lane and the next ready task whose S
    ready): run them like any other (sections 1 and 2), then `make check-batch` again (step 1). The review is not run
    again; each fix has its own falsifier. A row blocked as a fix of a fix is the user's question: list it under
    Decisions for you.
+   A row the review filed outside the batch (`--fixes none`) is the user's question too: ask "pull <ID> into <B>
+   before end-batch?" first in Decisions for you, and never call the batch finished while it waits; on a yes,
+   `make batch-add IDS=<ID>` and run it here.
 4. Print the report below and stop. The user reads the review; on their approval
    `make end-batch REVIEW=docs/features/batches/<B>.review.md` closes the batch (and the milestone on `MILESTONE-DONE`).
 

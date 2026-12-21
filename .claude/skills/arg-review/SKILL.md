@@ -44,6 +44,9 @@ per finding pays a unit's fixed cost each, DECISIONS 66):
 batch joins this batch and `make end-batch` waits until it is done or cancelled: the batch fixes its own defects. A
 defect in a task that is itself a fix is not filed into the batch: the row is blocked with the question for the user
 (the chain stops there). Never propose such a row for the next batch.
+A defect in older code (`--fixes none`) found by this review is offered for this batch, never parked: the
+review lists it under "Decisions for you" as "pull <ID> into <B> before end-batch?"; on the user's yes,
+`make batch-add IDS=<ID>` and the batch runs it before `make end-batch`. It goes to the backlog only on the user's no.
 A task of this batch that failed or is unfinished is never filed again, never replaced by a narrower row, never
 proposed for a later batch: the review names it under "What went wrong" and its verdict is ASK, so the user reopens
 it (`tools/arg.py reopen <ID> --why`) with its own brief fixed, and the batch runs it before `make end-batch`.
