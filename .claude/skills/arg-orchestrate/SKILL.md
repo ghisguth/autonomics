@@ -106,7 +106,10 @@ subagent a complete input, check what it hands back, and report the truth. The r
    The implementer says the task outgrew its tier: change the row's tier (`tools/arg.py retier <ID> T2`) and run it
    again from step 1. Any failure: resume the same implementer with one message holding the exact failure (Claude
    Code `SendMessage`; Antigravity `send_message` to its `conversationId`), or spawn a fresh one with the brief and the
-   failure. Two failed rounds on one task: `tools/arg.py fail <ID> --why '…'`, keep its commits, move on.
+   failure. Two failed rounds on one task: `tools/arg.py fail <ID> --why '…'`, keep its commits, then stop and ask
+   the user before the batch closes. The answer is a reopen: the user or architect fixes the task's own brief, then
+   `tools/arg.py reopen <ID> --why '…'` and the task runs again in this batch. Never file a new row for a task of the
+   batch, never narrow its scope to close it, never defer it to the next batch (AGENTS.md, Agent workflow).
 
 Spawning, per harness (at `caps.lanes` 1 one subagent at a time; wait for the result: on async harnesses, end the turn
 until the reply arrives). Never a harness worktree: no Claude Code `isolation="worktree"` (`.claude/worktrees`

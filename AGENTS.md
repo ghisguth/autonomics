@@ -108,6 +108,10 @@ committed under `docs/features/`. Subagents: `.claude/agents/`, `.agents/agents/
   `make end-task ID=…` → `make check-batch` → `arg-review` (a defect in a task of the batch: `add --fixes <ID>` joins
   the batch, then run it and `make check-batch` again), which commits its review with `make save-review` →
   `make end-batch REVIEW=…`.
+- **A batch task is never refiled**: a task of the open batch that failed or is not finished is reopened
+  (`tools/arg.py reopen <ID> --why`), its own brief fixed (`save-brief`) and run again, in this batch. Never a new row
+  for it (`add`, `--fixes` included: that is only for a defect in a done task), never its scope narrowed to close it,
+  never deferred to a later batch. A task stuck at a falsifier cap stops and asks the user; the answer is a reopen.
 - **Lanes**: up to `caps.lanes` tasks in flight (1 to 3, set by the user with `make set-cap LANES=…`). Above 1,
   `make start-task` makes a lane worktree `/tmp/autonomics/<checkout>/lanes/<ID>` and prints `LANE=` and `R=`; the
   implementer works only there (never `.claude/worktrees` or a harness worktree) up to the stamp and hands back

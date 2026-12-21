@@ -44,6 +44,9 @@ per finding pays a unit's fixed cost each, DECISIONS 66):
 batch joins this batch and `make end-batch` waits until it is done or cancelled: the batch fixes its own defects. A
 defect in a task that is itself a fix is not filed into the batch: the row is blocked with the question for the user
 (the chain stops there). Never propose such a row for the next batch.
+A task of this batch that failed or is unfinished is never filed again, never replaced by a narrower row, never
+proposed for a later batch: the review names it under "What went wrong" and its verdict is ASK, so the user reopens
+it (`tools/arg.py reopen <ID> --why`) with its own brief fixed, and the batch runs it before `make end-batch`.
 A process problem (a skill, a check, a tier rule) is `--kind process` and goes
 to `arg-process` later; never change the workflow yourself. At most 5 new rows per review; more means the batch should
 be re-scoped, which is an `ASK`.
