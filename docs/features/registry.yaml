@@ -9143,5 +9143,7 @@ tasks:
   title: 'Gate flake record: B020 check-batch tests-cs transient failures (21) at 9a81ff80, re-run green with no change'
   tier: T0
   kind: infra
-  status: backlog
+  status: cancelled
   depends_on: []
+  notes: '[2026-12-20 cancelled] record only (a gate rerun that went green with no change); nothing to fix; the batch
+    review Gate reruns line cites this id'
