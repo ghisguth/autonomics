@@ -603,6 +603,41 @@ PY_DEAD = re.compile(r"\b(?:dies?|died|falsif\w*|ModuleNotFoundError|NO\s+TESTS\
                      r"doesn'?t\s+run|does\s+not\s+run|would\s+not\s+run)\b", re.IGNORECASE)
 PY_NEW_TEST = re.compile(r"\bnew\s+(?:tests?|class(?:es)?)\b(?:\s+(?:tests?|class(?:es)?))*", re.IGNORECASE)
 PY_RUNNABLE = ".venv/bin/python -m unittest discover -s tools/tests -k <Name>"
+# Runs in a child process with the brief's `-k` patterns as arguments: unittest's own TestLoader answers what
+# `-k` selects (DECISIONS 79), so the check cannot disagree with real discovery the way a source scan did.
+PY_LOADER = """import sys
+import unittest
+
+
+def flatten(suite):
+    \"\"\"Yield the tests of a suite, descending into the per-module suites discovery nests.\"\"\"
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from flatten(test)
+        else:
+            yield test
+
+
+def module_of(entry):
+    \"\"\"A broken module's name from a loader.errors entry: a string in 3.12+, a (module, error) tuple before.\"\"\"
+    if isinstance(entry, tuple):
+        return str(entry[0])
+    first = str(entry).splitlines()[0]
+    return first.rsplit(": ", 1)[-1] if ": " in first else first
+
+
+seen = set()
+for pattern in sys.argv[1:]:
+    loader = unittest.TestLoader()
+    loader.testNamePatterns = [pattern if "*" in pattern else "*%s*" % pattern]
+    suite = flatten(loader.discover("tools/tests"))
+    for entry in loader.errors:
+        module = module_of(entry)
+        if module not in seen:
+            seen.add(module)
+            print("broken\\t%s" % module)
+    print("count\\t%s\\t%d" % (pattern, sum(1 for t in suite if "_FailedTest" not in t.id())))
+"""
 TEST_NAMESPACE = re.compile(r"^namespace\s+([\w.]+)", re.MULTILINE)
 CS_CLASS_OR_TEST = re.compile(r"\bclass\s+(\w+)|"
                               r"\b(?:public|internal)\s+(?:async\s+)?(?:Task|ValueTask|void)\s+(\w+)\s*\(")
@@ -693,34 +728,50 @@ def paragraph_at(text, start, end):
     return text[begin + 2 if begin != -1 else 0:stop if stop != -1 else len(text)]
 
 
-def python_test_names(repo):
-    """Every unittest test id `-k` can match in tools/tests: each tracked `test*.py` (what discovery loads, not the
-    helper modules beside them): the module name and each class that actually runs (defines a test, or inherits one
-    from a class of the same file), with its `def test_` names. Discovery collects no module-level function, and a
-    class no test id holds (a base class, a fake) runs nothing: `-k` on either exits 5, so neither is a match."""
-    names = set()
-    for path in git(repo, "ls-files", "--", "tools/tests/test*.py").stdout.splitlines():
-        stem = os.path.basename(path)[:-3]
-        names.add(stem)
-        try:
-            tree = ast.parse(read_text(os.path.join(repo, path)))
-        except SyntaxError:
+def python_k_probe(repo, patterns):
+    """(count per pattern, broken modules, error) from unittest's own loader in one child process: the same
+    TestLoader, testNamePatterns (`*<p>*` wrapping, as unittest.main builds it) and discover `-k` runs, so the
+    check agrees with real discovery by construction. A `_FailedTest` never counts: a broken module cannot make
+    `-k` look satisfied. `env` drops PYTHONPATH so a broken one cannot leak into the child (M4.86 trap)."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    try:
+        proc = subprocess.run([sys.executable, "-c", PY_LOADER] + list(patterns), cwd=repo, env=env,
+                              capture_output=True, text=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        return {}, [], "`-k` check: unittest's loader did not answer within 60 s"
+    if proc.returncode != 0:
+        detail = (proc.stderr.strip().splitlines() or ["no output"])[-1]
+        return {}, [], "`-k` check: unittest's loader failed in tools/tests: %s" % detail
+    counts, broken = {}, []
+    for line in proc.stdout.splitlines():
+        fields = line.split("\t")
+        if fields[0] == "count":
+            counts["\t".join(fields[1:-1])] = int(fields[-1])
+        elif fields[0] == "broken":
+            broken.append(fields[-1])
+    return counts, broken, None
+
+
+def discover_k_patterns(code):
+    """The `-k` patterns of the real `discover -s tools/tests` lines in one code block: a placeholder or a missing
+    pattern names no real command, and `-s` aimed elsewhere is no tools/tests command, so none is judged (M4.86)."""
+    patterns = []
+    for line in code.splitlines():
+        if not PY_DISCOVER.search(line):
             continue
-        classes = {}
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                tests = [f.name for f in node.body
-                         if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name.startswith("test_")]
-                classes[node.name] = (tests, [ast.unparse(b) for b in node.bases])
-        running = set()
-        for _ in range(len(classes) + 1):
-            for name, (tests, bases) in classes.items():
-                if name not in running and (tests or any(b in running for b in bases)):
-                    running.add(name)
-        for name in running:
-            names.add(stem + "." + name)
-            names.update("%s.%s.%s" % (stem, name, t) for t in classes[name][0])
-    return names
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        if "-k" not in words:
+            continue
+        i = words.index("-k")
+        if i + 1 >= len(words) or placeholder(words[i + 1]):
+            continue
+        if "-s" in words and words[words.index("-s") + 1:words.index("-s") + 2] != ["tools/tests"]:
+            continue
+        patterns.append(words[i + 1])
+    return patterns
 
 
 def placeholder(token):
@@ -776,10 +827,11 @@ def dotnet_test_findings(repo, text):
 def python_test_findings(repo, text):
     """The Python half of test_command_findings (DECISIONS 79): a dotted `tools.tests.` module dies on `helpers`
     before it tests anything (M4.81's brief), unless the paragraph quotes it as a dead example; a
-    `discover -s tools/tests -k` pattern must select a class, test or module in tools/tests, or be a new test the
-    brief creates. Placeholders (`<Name>`, `...`) name no real command."""
+    `discover -s tools/tests -k` pattern must select a test by unittest's own loader (python_k_probe, once per
+    brief), or be a new test the brief creates, and a test module that fails to import is named. Placeholders
+    (`<Name>`, `...`) name no real command."""
     found = []
-    py_names = None
+    keeps = []
     for code, end in brief_code(text):
         dead = None
         for m in PY_UNITTEST.finditer(code):
@@ -791,31 +843,20 @@ def python_test_findings(repo, text):
             if not dead:
                 found.append("`python -m unittest %s` cannot run: the modules in tools/tests import `helpers` by "
                              "name, so run it through discovery instead: `%s`" % (token, PY_RUNNABLE))
-        for line in code.splitlines():
-            if not PY_DISCOVER.search(line):
-                continue
-            try:
-                words = shlex.split(line)
-            except ValueError:
-                continue
-            if "-k" not in words:
-                continue
-            i = words.index("-k")
-            if i + 1 >= len(words) or placeholder(words[i + 1]):
-                continue
-            pattern = words[i + 1]
-            if "-s" in words and words[words.index("-s") + 1:words.index("-s") + 2] != ["tools/tests"]:
-                continue
-            py_names = python_test_names(repo) if py_names is None else py_names
-            if "*" in pattern:
-                hit = any(fnmatch.fnmatchcase(n, pattern) or fnmatch.fnmatchcase(n.rsplit(".", 1)[-1], pattern)
-                          for n in py_names)
-            else:
-                hit = any(pattern in n for n in py_names)
-            if not hit and not marks_new_test(text, pattern):
-                found.append("`-k %s` selects no test in tools/tests: -k matches, case-sensitively, a class or "
-                             "`def test_` name there (a module name too), so the test must exist or the brief must "
-                             "call it a new test or new class" % pattern)
+        keeps.extend(discover_k_patterns(code))
+    if keeps:
+        counts, broken, error = python_k_probe(repo, sorted(set(keeps)))
+        if error:
+            found.append(error)
+        else:
+            for module in broken:
+                found.append("`tools/tests/%s.py` fails to import during discovery, so no `-k` count over "
+                             "tools/tests can be trusted until it does: fix the import" % module.replace(".", "/"))
+            for pattern in keeps:
+                if not counts.get(pattern) and not marks_new_test(text, pattern):
+                    found.append("`-k %s` selects no test in tools/tests: -k matches, case-sensitively, a class or "
+                                 "`def test_` name there (a module name too), so the test must exist or the brief "
+                                 "must call it a new test or new class" % pattern)
     return found
 
 
