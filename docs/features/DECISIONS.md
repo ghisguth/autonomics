@@ -944,3 +944,36 @@ happened in the OMP sessions, and the owner set the scope in this one.
     HEAD unmoved while `tests: x`, `task(M1.2): x` and `batch(B001): x` commit.
 
     Now impossible: a lane commit whose subject `make check` would refuse exists and costs a relane.
+
+79. **`save-brief` refuses a brief whose Python test command cannot run, and judges `-k` with unittest's own loader**
+    (2026-12-20, M4.86). A dotted `-m unittest tools.tests.<module>` command dies on `helpers` before it tests
+    anything (M4.81's brief quoted one), and `discover -s tools/tests -k <pattern>` whose pattern selects no test
+    exits 5 `NO TESTS RAN`: a failing example or Done-when built on either never goes green.
+
+    What changed: `test_command_findings` reads Python unittest commands too. A dotted `tools.tests.` token is
+    refused unless its paragraph quotes it as a dead example (`PY_DEAD`); a real `discover -s tools/tests -k <p>`
+    pattern must select a test — or the brief must call the pattern itself a new test or new class (the identifier
+    follows the phrase, nothing else in between) — or it gets a finding. The selection is decided by running
+    unittest's own loader in one child process (`python_k_probe`): `sys.executable`, cwd the repo, the patterns as
+    arguments, `TestLoader.testNamePatterns` with the `*<p>*` wrapping `unittest.main` builds, and
+    `.discover("tools/tests")`, counting every selected test except a `_FailedTest`, so the check agrees with real
+    discovery by construction. A test module that fails to import is one finding naming it and never satisfies
+    `-k`. Placeholders (`<Name>`, `...`), a dangling `-k` and `-s` aimed elsewhere are not judged.
+
+    Why the loader and not a source scan: the first attempt (lane `lane-old/M4.86-1`, 5bf65e4f) scanned
+    `tools/tests/*.py` for `class` and `def test_` names, and falsifier rounds 1-4 each found one more corner
+    where the scan and discovery disagree — helper modules, base classes without tests, module-level `def test_`
+    functions, a non-`TestCase` class with test methods. A static copy of discovery never runs out of corners;
+    the loader answers exactly (architect probe at Base: 0.17 s, `*GrafanaAlertRuleTests*` → 5, `LanePathTest` → 1,
+    `NoSuchThingXyz` → 0).
+
+    The loader imports the test modules, so a module with import-time side effects would run them at save-brief.
+    Nothing in `tools/tests` has any today (pure definitions and the `helpers` import); one that grew them would
+    surface as the import-error finding above. The child drops `PYTHONPATH`; discovery puts `tools/tests` on
+    `sys.path` itself.
+
+    Red proof: the five `BriefFactsTest.test_m4_86_loader_…` tests (temp repos, each checked against what
+    `unittest discover -s tools/tests -k <p>` really does in the same repo) fail at BASE, and three of them also
+    fail against the first run's static scan (a non-`TestCase` class, a mixin base, a broken import).
+
+    Now impossible: a brief whose Python test command exits 5 before testing anything saves without a finding.
