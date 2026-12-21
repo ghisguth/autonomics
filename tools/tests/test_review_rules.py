@@ -369,6 +369,9 @@ class BriefFactsTest(RepoCase):
         found = self.k_facts("Real")
         self.assertIn("test_corner.py", found[0])
         self.assertIn("import", found[0])
+        # `-k test_corner` matches only the _FailedTest's id: it selects no test on top of the import finding.
+        self.assertFalse(self.real_k_selects("test_corner"))
+        self.assertIn("selects no test", " ".join(self.k_facts("test_corner")))
 
 
 class TestSeamTest(RepoCase):
