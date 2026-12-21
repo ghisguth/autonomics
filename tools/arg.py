@@ -2382,8 +2382,14 @@ def cmd_reopen(repo, args):
         sys.stdout.write("renamed %s to %s (kept, never deleted)\n" % (branch, old))
 
     def change(_reg, task):
-        append_note(task, "reopened", "%s; rejections were %s" % (why, dict(task.get("rejections") or {})))
+        rejections = dict(task.get("rejections") or {})
+        append_note(task, "reopened", "%s; rejections were %s" % (why, rejections))
         task["status"] = "ready"
+        if rejections:  # M4.90: falsifier.md continues across a reopen, so archive the counts for rejection_findings;
+            archived = dict(task.get("archivedRejections") or {})  # the caps (cmd_reject) still count rejections only.
+            for kind, count in rejections.items():
+                archived[kind] = int(archived.get(kind, 0)) + int(count)
+            task["archivedRejections"] = archived
         task.pop("rejections", None)
     update_task(repo, unit, change, "reopened")
     return 0

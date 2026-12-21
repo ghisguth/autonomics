@@ -1215,6 +1215,13 @@ class RejectionTest(FalsifierTest):
         self.registry("rejections: {work: 1, tests: 1}")
         self.assertEqual(check.rejection_findings(self.repo, ["M1.1"]), [])
 
+    def test_a_reopened_task_archived_counts_reconcile_its_old_no_go_rounds(self):
+        # M4.90: reopen pops rejections for a fresh cap, but falsifier.md continues across the reopen; the archived
+        # pre-reopen counts must count too, or the old NO-GO rounds have to be re-recorded (M4.86 recorded 5).
+        self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS)
+        self.registry("rejections: {work: 0, tests: 0}, archivedRejections: {work: 2, tests: 0}")
+        self.assertEqual(check.rejection_findings(self.repo, ["M1.1"]), [])
+
     def test_new_round_is_not_a_no_go(self):
         self.write("docs/features/runs/M1.1/falsifier.md", TWO_NO_GOS.split("## Round 2")[0].replace("NO-GO", "GO"))
         self.registry("rejections: {work: 0, tests: 0}")

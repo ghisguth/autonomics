@@ -2435,9 +2435,12 @@ class ReopenTest(LanesCase):
         task = self.row("M0.2")
         self.assertEqual(task["status"], "ready")
         self.assertFalse(task.get("rejections"))
+        self.assertEqual(task["archivedRejections"], {"work": 1})  # M4.90: the old NO-GO rounds stay reconciled
         self.assertIn("reopened] the brief was fixed; rejections were {'work': 1}", task["notes"])
         self.assertIn("cap hit", task["notes"])
         self.assertIn("lane-old/M0.2-1", out)
+        self.assertNotIn("rejected x", self.ok("--no-color", "status"))  # the archive never shows in the status cell
+        self.assertIn("M0.2: 1 work NO-GOs (cap 2)", self.ok("reject", "M0.2", "--class", "work"))
 
     def test_the_old_lane_branch_is_renamed_and_a_new_lane_starts(self):
         tip = self.failed()

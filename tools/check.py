@@ -3629,7 +3629,11 @@ def rejection_findings(repo, ids):
         task_id = row.get("id")
         nogo = sum(any(v == "NO-GO" and item in ("", task_id) for _, item, v in VERDICT.findall(section))
                    for section in sections)
-        rejected = sum(int(n or 0) for n in (row.get("rejections") or {}).values())
+        # plus the pre-reopen archive: falsifier.md survives a reopen, so its rounds must stay reconciled (M4.90)
+        counts = dict(row.get("rejections") or {})
+        for kind, count in (row.get("archivedRejections") or {}).items():
+            counts[kind] = int(counts.get(kind, 0)) + int(count or 0)
+        rejected = sum(int(n or 0) for n in counts.values())
         if nogo > rejected:
             found.append(fail("report", "", 0, "%s has %d NO-GO round(s) in falsifier.md but %d recorded rejection(s): "
                               "run tools/arg.py reject %s --class work|tests for each missing one (one per round)"
