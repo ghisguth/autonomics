@@ -9102,7 +9102,7 @@ tasks:
   title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
   tier: T2
   kind: process
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'M4.81 report Found-not-fixed: the brief failing example .venv/bin/python -m unittest tools.tests.test_arg dies
     with ModuleNotFoundError: No module named helpers (test_arg.py imports helpers from the tests dir; only discovery
@@ -9118,6 +9118,10 @@ tasks:
   startedAt: 2026-12-20T22:08-08:00
   brief: docs/features/briefs/M4.86.md
   rejections: {work: 5}
+  doneAt: 2026-12-20T23:06-08:00
+  report: docs/features/reports/M4.86.md
+  commits: [53b1fb8f, 1cd541e7, 9d01ec60, 4f2c3508, b578b4a4, 9da3961b, 6ce0a554, a5b28c59]
+  falsifierGoSha: a5b28c59
 - id: M4.87
   milestone: M4
   title: 'Sync alerts never evaluate: the threshold evaluator in deploy/grafana/alerting/autonomics.yaml has params []

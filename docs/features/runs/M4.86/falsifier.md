@@ -74,8 +74,8 @@ The Scope/Contracts hold: the diff touches exactly the four Touch files, `tools/
 `DOTNET_TEST` handling are untouched (`dotnet_test_findings` is a pure rename), and `save-brief` gains finding
 lines only.
 ### Not reviewed
-`make check` full run and `make check-task` (implementer's steps after the GO); the M4.84/M4.87 brief bodies beyond
-the findings run.
+`make check` full run and `make check-task` (implementer's steps after the GO); the M4.84/M4.87 brief bodies
+beyond the findings run.
 
 ## Round 2 — 5fcbc339 (re-check of round 1)
 **CODE:** NO-GO
@@ -297,3 +297,165 @@ the new-test marker or the dotnet half.
 The empirical lane probe timed out at 240 s after test_arg.py's first 30 classes; the remainder is covered by the
 corrected static scan in E5 (zero anchorless running classes), not by further real runs. The M4.84/M4.87 brief
 bodies beyond the findings run.
+
+## Round 5 — d95f459c (first pass, reopened run)
+**CODE:** NO-GO
+**Class:** work
+**TASK:** NO-GO
+**Experiment:** I ran the brief's three required mutations in `worktrees/falsify-M4.86` (each restored) — drop the
+`*<p>*` wrapping (5 red), count `_FailedTest` as selected (1 red, the d95f459c pin), detach at 1d2be26a for the
+static scan (3 red incl. the non-`TestCase` test) — mutated every branch the loader rewrite adds (all red), and probed
+the loader against real 3.15.3 discovery on the corner list the brief names: the loader agrees wherever it judges
+(canonical, glob, `-s=`, `--start-directory=`, case, PYTHONPATH poison, broken-import dedup all match), but the
+`-s` variants probe escaped: `-s tools/tests/` and a bare `discover -k` pass the check while the real command exits 5.
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | `discover -s tools/tests -k test_m4_86` and the literal `-k test_m4_8` at d95f459c | Done-when 5 | caught: `Ran 7 tests … OK` exit 0 both |
+| E2 | PY_LOADER wrapping off (`[pattern if "*" in pattern else "*%s*" % pattern]` → `[pattern]`, check.py:632), run `-k test_m4_86`, restore | Done-when 2, fix: tools/check.py:632 | caught: 5 red (selects-nothing, Fake, Mixin, module-level, nested) — the claim's table row reproduced |
+| E3 | count `_FailedTest` as selected (`sum(1 for t in suite if "_FailedTest" not in t.id())` → `sum(1 for t in suite)`, check.py:639), run, restore | Done-when 3, fix: tools/check.py:639 | caught: 1 red — `loader_a_module_that_fails_to_import`, the d95f459c pin bites |
+| E4 | `git checkout --detach 1d2be26a` (tests over the carried static scan), run `-k test_m4_86`, back to d95f459c | Done-when 2 | caught: 3 ERROR — non-`TestCase`, Mixin, import: the brief's "static scan back → non-TestCase test goes red" |
+| E5 | at a116121f: `hasattr(check, "python_test_findings")` → False; claim quotes make check "7 new Python tests fail at BASE, 0 waived" | Done-when 4 | caught: red-at-Base by construction — the function under test does not exist at BASE |
+| E6 | `timeout=60` → `timeout=0.001` (check.py:739), run, restore | fix: tools/check.py:739-741, check.py:849 | caught: 6 red (every probe-using test; the dotted test stays green — no probe), one error finding, no crash: the timeout and `if error:` paths work |
+| E7 | combined: `elif fields[0] == "broken"` → `elif False` (check.py:750) + `not counts.get(pattern)` → `pattern not in counts` (check.py:856), run, restore | fix: tools/check.py:856 | caught: 6 ERROR — a count-0 pattern present in counts passes, so every expect-finding assertion IndexErrors; the elif split below (E10) |
+| E8 | probe (unmutated): `os.environ["PYTHONPATH"]="/nonexistent-poison"` around `python_test_findings` on a temp repo | bug class: tools/check.py:736 | caught: good pattern passes, bad one FINDING — the child drops PYTHONPATH, the brief's trap handled |
+| E9 | probe (unmutated): `python_test_findings` on a repo with no tools/tests | fix: tools/check.py:742-744 | caught: one finding "`-k` check: unittest's loader failed in tools/tests: ImportError: Start director…", no crash — the returncode branch |
+| E10 | `elif fields[0] == "broken"` → `elif False` alone, run, restore | fix: tools/check.py:750 | caught: 1 ERROR — the import test alone; the broken-finding loop and text pinned |
+| E11 | flatten recursion off (`yield from flatten(test)` → `yield test`, check.py:615-616), run, restore | fix: tools/check.py:615-616 | caught: 6 FAIL — undiscovered per-module suites crash the child (`TestSuite` has no `.id()`), error finding everywhere |
+| E12 | `if keeps:` → `if False` (check.py:847), run, restore | fix: tools/check.py:847 | caught: 6 ERROR — the probe gate is pinned |
+| E13 | module_of ternary mutant (`return first`) + probe of the 3.15 errors shape: entries are `str`, first line `Failed to import test module: <name>` | fix: tools/check.py:623-626 | caught: the rsplit arm yields the bare module (the import test's `test_corner.py` pin); the else arm is unreachable on 3.15 and the tuple arm dead (str entries probed) — forcing the whole-line path keeps the suite green with a verbose but still-naming finding: cosmetic, no defect |
+| E14 | probe (unmutated): two `-k` patterns over a repo with one broken module | fix: tools/check.py:636 | caught: exactly 1 broken finding + 1 selects-nothing — the `seen` dedup holds |
+| E15 | agreement battery (unmutated, temp repo, 10 command variants vs real `unittest discover`): canonical good/bad, glob `-k Demo*`/`-k NoSuch*`, no `-s`, `--start-directory=`, `-s=`, multi-`-k` both orders | Done-when 6 | caught: every judged pattern agrees — glob included (stdlib `_convert_select_pattern`, unittest/main.py:50-53, is the same conditional wrap, verified in 3.15.3 source: `-k Demo*` FINDING, real exit 5); multi-`-k` only over-refuses (`-k Bad -k Good` refused, real exits 0) and never passes an exit-5 command — conservative, round 4 E6's precedent |
+| E16 | `-s` variants probe (unmutated): `-s tools/tests/ -k NoSuchThingXyz`; bare `discover -k DemoTests` (no `-s`), each vs real discovery | Done-when 6, fix: tools/check.py:771 | escaped: check passes both while the real commands exit 5 — see finding 1 |
+| E17 | carry-over honesty: `git diff lane-old/M4.86-1 54163230 -- <three files>`; `cmd_subject` counts (lane-old 0, a116121f 2, 54163230 2) | Done-when 1 | caught: delta vs the first run is only the 78→79 renumber plus main's M4.85 subject hunks preserved — the merge is honest and complete, the deviation disclosed in the claim |
+| E18 | `make check` in the lane tree at d95f459c | Done-when 7 | caught: `check: GREEN` exit 0, lane tree clean after |
+| E19 | Read `tools/check.py:617` (`else:` of the flatten `isinstance`): the normal arm — every real test of E1 and E15's counts descends through it; E11 (the `if` arm off) is red | fix: tools/check.py:617 | caught: probe showed the right behaviour — the arm all accepted patterns run through |
+| E20 | Read `tools/check.py:748` (`if fields[0] == "count":`): the sole source of `counts` — every accept/refuse decision in E1-E16 reads it; E6, E10, E12 (the parse or the probe starved) are red | fix: tools/check.py:748 | caught: as E19, by the runs that depend on it |
+| E21 | Carried-over guard `tools/check.py:760` (`if not PY_DISCOVER.search(line)`, byte-identical to lane-old per E17): a `pytest -k Foo` line is no discover line — round 1 probed exactly this (original `[]`, the mutant crashing); the diff's `make test-py` assertion is green through it | fix: tools/check.py:760 | caught: probe showed the right behaviour |
+| E22 | Carried-over guard `tools/check.py:764` (`except ValueError:` on shlex, identical since lane-old): an unterminated-quote line is skipped, not judged — round 1's E11 mutated the same guard (mutant crashes, original `[]`); the placeholder assertion is green through it | fix: tools/check.py:764 | caught: as E21, round 1's mutation of the identical line |
+| E23 | Carried-over guard `tools/check.py:766` (`if "-k" not in words:`): the selects-nothing test's `discover -s tools/tests` (no `-k`) assertion is green through it — a `-k`-less line reaching `words.index` would raise (round 1's E11 precedent on the identical guard) | fix: tools/check.py:766 | caught: the no-`-k` assertion pins it |
+| E24 | Carried-over guard `tools/check.py:769` (dangling or placeholder `-k`): the `<Name>` placeholder assertion is green through it; round 1's E12 mutated the identical guard (mutant IndexError on a dangling `-k`, original `[]`) | fix: tools/check.py:769 | caught: as E22 |
+| E25 | Carried-over `marks_new_test` guards `tools/check.py:788-790` (identical since lane-old): round 3's E13 (`if i < 0` → `if False`: empty tail exempts Q) and E14 (adjacency → `if True`: OldTest rides) both red; the marker assertions are green at E1 | fix: tools/check.py:788-790 | caught: round 3's mutations of the identical lines |
+| E26 | Carried-over dotted-branch guards `tools/check.py:839` and `:843` (identical since lane-old): round 1's E16 (placeholder tokens and the dotless `discover` flagged, both assertions red) and E2 (the finding deleted, the dotted test red); the diff's dotted test is green through both | fix: tools/check.py:839-843 | caught: round 1's mutations of the identical lines |
+| E27 | Read `tools/check.py:841` (`if dead is None:`): `PY_DEAD.search`/`paragraph_at` are pure, the recomputation idempotent | fix: tools/check.py:841 | equivalent: same result either way (rounds 1 E17, 2 E14, same line) |
+| E28 | Read `tools/check.py:728` (`paragraph_at`'s two ternaries, identical since lane-old): the dying-example assertion's "It dies with" sentence sits in the paragraph AFTER the code span — the assertion is green only while the span reaches it; round 1's E10 probed `PY_DEAD` on exactly that span | fix: tools/check.py:728 | caught: the dying-example assertion and round 1's span probe pin it |
+| E29 | `tools/check.py:771` `-s` skip → `if False:` (every line judged), probe `-s src/Other -k Foo`, restore | fix: tools/check.py:771 | caught: the mutant gains a false finding where the original returns [] (round 3's E17, the identical line); the original's strictness is finding 1's subject |
+| E30 | Read `tools/check.py:851` (`else:` of `if error:`): the only arm that yields findings in a healthy run — every accept/refuse of E1-E16 descends from it; E6 (the error arm) and E12 (no probe) show the arms distinct and both pinned | fix: tools/check.py:851 | caught: as E20, by the runs that depend on it |
+Carried-over branches (discover_k_patterns, placeholder, marks_new_test, paragraph_at, the dotted branch, PY_DEAD) are
+byte-identical to lane-old/M4.86-1 apart from the renumber (E17): rounds 1-3's mutation rows stand for them
+(1 E2/E11-E17, 2 E5-E14, 3 E13-E20); their new behaviour is probed at E15/E16.
+### Findings
+1. The `-s` variants of a real command under-refuse — the check passes what real discovery exits 5 on:
+   (a) `-s tools/tests/ -k NoSuchThingXyz` (trailing slash, the commonest human spelling): the strict
+   `words[words.index("-s")+1:…] != ["tools/tests"]` skip (tools/check.py:769) treats it as "aimed elsewhere" and
+   judges nothing; (b) a bare `discover -k DemoTests` with no `-s`: the line IS judged, but against `tools/tests`
+   while the real command discovers from the repo root, and `tools/tests` is not a package (no `__init__.py`), so
+   real discovery finds nothing (E16: check pass, real exit 5 both). This is rounds 1-4's exact defect class (check
+   passes, real exits 5), the extraction is carried-over code whose mutation branches rounds 1-3 covered but whose
+   spellings none probed, and the DECISIONS 79 text this diff adds says "a `-s` aimed elsewhere is not judged" —
+   `tools/tests/` is aimed AT tools/tests. The loader agrees with discovery everywhere it judges (E15); the gap is
+   which lines reach it. Smallest fix: judge each line by its own resolved start dir — pass the line's `-s` value
+   (normalized, missing → ".") to the loader child instead of the constant "tools/tests" and skip only dirs that do
+   not resolve to tools/tests — plus one temp-repo assertion each for (a) refused and (b) refused; or record an
+   Amendment accepting canonical-form-only judgement.
+### Outside the change
+none
+### Done-when
+- 1. Carry over the first run's three files, no DECISIONS, honest subject — met: E17 (delta vs lane-old is the
+  78→79 renumber plus the preserved M4.85 subject hunks; 54163230's subject says it is taken from 5bf65e4f; the
+  wholesale-checkout deviation is disclosed in the claim and justified — a wholesale checkout would delete the live
+  hook's `cmd_subject`);
+- 2. The loader mechanism as specified — met: TestLoader with the stdlib-identical conditional wrap (E15,
+  main.py:50-53), `.discover("tools/tests")`, one child per brief, `sys.executable`, cwd=repo, patterns as argv,
+  env minus PYTHONPATH (E8), 60 s timeout → one finding (E6); dotted/PY_DEAD/marks_new_test/finding texts carried
+  (E17);
+- 3. A broken-import module is one finding naming it, never a selected test — met: E3 (the pin bites), E10, E13,
+  E14 (one finding over two patterns);
+- 4. The five `test_m4_86_loader_…` tests red at Base, green after, first run's two stay — met: E5 (red at BASE by
+  construction), E4 (3 red over the static scan), E1 (`Ran 7 … OK`);
+- 5. `-k test_m4_8` OK and the four briefs `[]` — met: E1 (`Ran 7 … OK` exit 0) and the four-brief run at HEAD
+  (M4.84 `[]`, M4.85 `[]`, M4.86 `[]`, M4.87 `[]`);
+- 6. Falsifier experiments and agreement by construction — NOT met: the brief's three mutations ran and went red as
+  required (E2, E3, E4) and every added branch is mutated (E6-E12), but E16 escapes — a `-k` selecting nothing
+  passes on the `-s` spellings (finding 1);
+- 7. `make check` then `make check-task` green — pending: `make check` re-run GREEN exit 0 at d95f459c (E18);
+  check-task runs after the GO.
+### Observations
+Multi-`-k` on one line only over-refuses — the conservative direction round 4 accepted for a conservative gate.
+`make check` in the scratch worktree itself fails (exit 2, "unscoped … 'M3'") — a detached-HEAD context artifact
+of `arg.py` task
+resolution, not a code failure: the lane tree is GREEN. The claim's other two hunk-undo rows (dotted branch
+off, marks_new_test never true) target carried-over code and were not re-run; rounds 1-3's rows pin them.
+### Not reviewed
+The claim's full-suite log (make check covers it); the M4.84/M4.87 brief bodies beyond the findings run.
+
+## Round 6 — 2a3953c0 (re-check of round 5)
+**CODE:** GO
+**Class:** -
+**TASK:** GO
+**Experiment:** I re-ran round 5's two `-s` escapes as probes and as mutants of the new code in
+`worktrees/falsify-M4.86` (each restored): the trailing slash is now judged against `tools/tests` and the bare
+`discover` against `.` — both refuse what real 3.15.3 exits 5 on and accept what it runs — and the three required
+mutations at HEAD (drop the wrap, 6 red; count `_FailedTest`, 1 red; static scan back at 1d2be26a, 3 red) plus every
+branch the start-dir fix adds (all red) hold. A 16-variant `-s` battery against real discovery left only two classes
+of disagreement: over-refusals of long-form spellings (conservative, the direction rounds 4-5 accepted) and two
+pathological spellings (`..` paths, a doubled `-s`) where d95f459c passed them identically.
+### Experiments
+| # | What I changed or ran | Target | Result |
+| :-- | :-- | :-- | :-- |
+| E1 | Probe (unmutated, temp repo): `-s tools/tests/ -k NoSuchThingXyz` → real exit 5, check refuses; `-s tools/tests/ -k Real` → real OK exit 0, check `[]` (round-5 E16 re-run) | Done-when 6 | caught: round-5 finding 1(a) closed — the trailing slash is judged against `tools/tests`, the finding text and verdict agree with real |
+| E2 | Probe: bare `discover -k Real` and `-k NoSuchThingXyz` → real exit 5 both (tools/tests is no package from `.`), check refuses both (round-5 E16 re-run) | Done-when 6 | caught: finding 1(b) closed — the bare line is judged against `.` and refuses |
+| E3 | Probe: one brief with a slash line and a bare line for the same pattern — mixed `Real` → exactly 1 finding (the bare line); duplicate `Fake` slash lines → 2 findings | fix: tools/check.py:780 | caught: pairs are judged by their own line's dir — the zip at 630-631, the flatten at 739, the parse at 750 and the lookup at 863 wired end to end |
+| E4 | `not given` → `False` at check.py:777, probe a trailing dangling `-s`, restore | fix: tools/check.py:776-777 | caught: mutant crashes IndexError; original `[]` (real exit 2 — a dangling `-s` names no real command, round 5 E24's shape) |
+| E5 | Probe: `-s=tools/tests`, `--start-directory=tools/tests`, `--start-directory tools/tests`, `-stools/tests`, each `-k Real` | bug class: tools/check.py:775 | caught: check refuses all four (judged against `.`) while real exits 0 — over-refusal, the conservative direction rounds 4-5 accepted for this gate (4 E6, 5's multi-`-k` note); a regression vs d95f459c, which judged these against `tools/tests`; it never passes an exit-5 command, the Goal's one direction |
+| E6 | Probe: `-s ./tools/tests -k Real` → real 0, check `[]`; `-s tools/tests/../tools/tests -k Real` → real exit 1 ("not importable"), check `[]` | fix: tools/check.py:777 | caught: `./` judged against `tools/tests`, accepted as real runs it; the `..` path resolves to `tools/tests` under normpath — round 5's own smallest fix said "normalized" — and the `-k` verdict is true for the resolved dir; d95f459c passed it too (via the skip), so not a regression; real's refusal is the command's own pathology |
+| E7 | Probe: `-s tools/tests -s src/Other -k Real` → real exit 1 (argparse last wins), check `[]` | fix: tools/check.py:776 | caught: the line carries a `-s` aimed elsewhere, so DECISIONS 79's not-judged rule abstains — the outcome d95f459c gave as well (first-wins judged and accepted); a self-contradictory line, contrived |
+| E8 | Probe: `-s tools/tests/ -k Real*` → real exit 5 (fnmatch matches the whole id), check refuses | bug class: tools/check.py:633 | caught: the glob wrap semantics of round 5 E15 hold under a slash start |
+| E9 | Probe: `PYTHONPATH=/nonexistent-poison` around `python_test_findings`, good pattern | bug class: tools/check.py:737-740 | caught: 0 findings — the brief's trap still handled after the argv-pairing change |
+| E10 | Wrapping off at check.py:633 (`[pattern]`), run `-k test_m4_86`, restore | Done-when 6, fix: tools/check.py:633 | caught: 6 red (round 5 E2's 5 plus the new start-dir test) |
+| E11 | Count `_FailedTest` as selected (check.py:640 filter off), run the import test, restore | Done-when 3, fix: tools/check.py:640 | caught: 1 red — `loader_a_module_that_fails_to_import`, the d95f459c pin bites |
+| E12 | Static scan back: detach at 1d2be26a (tests over the carried scan), run `-k test_m4_86`, back to 2a3953c0 | Done-when 6 | caught: 3 ERROR — non-`TestCase`, Mixin, import (round 5 E4 reproduced at the new HEAD) |
+| E13 | New test over pre-fix tools: detach at 8469f15b, run it, back | Done-when 4 | caught: IndexError on the trailing-slash assertion — the red-before-fix the claim states, and the same assertion E14 below turns red at HEAD |
+| E14 | `os.path.normpath(given[0])` → `given[0]` at check.py:777, run the new test, restore | fix: tools/check.py:776-777 | caught: new test IndexError — the slash assertion; the normalisation is load-bearing |
+| E15 | Default `start = "."` → `"tools/tests"` at check.py:774, run the new test, restore | fix: tools/check.py:774-775 | caught: new test IndexError at test_review_rules.py:367 — the bare assertion; the bare-vs-`-s` split is load-bearing |
+| E16 | `counts.get((pattern, start))` → `counts.get(pattern)` at check.py:863, run the new test, restore | fix: tools/check.py:862-863 | caught: FAIL — the tuple-key lookup is pinned; with it, the whole pair plumbing (630-631, 640, 739, 750) is exercised by every accept/refuse in E1-E9 |
+| E17 | Probe: `discover -k Real -s tools/tests/` (reversed order) → real 0, check `[]`; `--start-directory=src/Other -k Real` → real exit 1, check refuses | bug class: tools/check.py:775 | caught: index-based extraction is order-independent as real argparse is; the long form aimed elsewhere is refused where d95f459c passed it — the fix tightens that corner too |
+| E18 | Read the DECISIONS 79 reword (2a3953c0) and the `discover_k_patterns` docstring against E1/E2's measurements | fix: tools/check.py:757-760 | equivalent: prose; "`-s tools/tests/` is tools/tests; a bare `discover` starts at `.`" matches the battery exactly |
+| E19 | Done-when runs at 2a3953c0: `discover -s tools/tests -k test_m4_86` (scratch worktree); `brief_fact_findings` M4.84 T1/M4.85 T2/M4.86 T2/M4.87 T1; `make check` (lane tree) | Done-when 5, 7 | caught: `Ran 8 tests … OK` exit 0; all four briefs `[]`; `check: GREEN` exit 0, lane tree clean after |
+| E20 | Read `tools/check.py:637` (`if module not in seen:` — broken-module dedup, unchanged since d95f459c): round 5 E14 probed the identical line unmutated — two `-k` over one broken module → exactly one broken finding | fix: tools/check.py:637 | caught: round 5 E14's probe showed the right behaviour |
+| E21 | Read `tools/check.py:749-751` (parse of the child's stdout; only 750's key changed): round 5 E10 mutated the identical `elif` (`elif False` → the import test alone ERRORed); round 5 E20 read the `count` arm — the sole source of `counts` | fix: tools/check.py:749-751 | caught: round 5 E10's mutation of the identical line |
+| E22 | Read `tools/check.py:763-767` (carried guards, identical since lane-old per round 5 E17): a non-discover line is skipped (round 5 E21, then 760); `except ValueError` skips an unterminated quote — round 1 E11 mutated the identical guard (mutant crashes, original `[]`) | fix: tools/check.py:763-767 | caught: round 1 E11's mutation of the identical line |
+| E23 | Read `tools/check.py:769-772` (carried guards): a `-k`-less line is skipped, the selects-nothing test asserts it (round 5 E23, then 766); dangling or placeholder `-k` skipped — round 1 E12 mutated the identical guard (mutant IndexError on a dangling `-k`, original `[]`; round 5 E24) | fix: tools/check.py:769-772 | caught: round 1 E12's mutation of the identical line |
+| E24 | Read `tools/check.py:795-797` (`marks_new_test`'s empty-tail and adjacency guards, unchanged): round 3 E13 (`if i < 0` → `if False`: an empty tail exempts Q) and round 3 E14 (adjacency → `if True`: OldTest rides) mutated the identical lines; the marker assertions are green at E19 | fix: tools/check.py:795-797 | caught: round 3 E13/E14's mutations of the identical lines |
+| E25 | Read `tools/check.py:846-850` (dotted-branch guards, identical since lane-old): round 1 E16 mutated the token guard (placeholder and dotless-discover assertions red); `if dead is None:` recomputes pure `PY_DEAD.search`, equivalent (round 5 E27); `if not dead:` — round 1 E2 deleted the finding → dotted test red | fix: tools/check.py:846-850 | caught: round 1 E16/E2's mutations of the identical lines |
+| E26 | Read `tools/check.py:854-858` (`if keeps`, `if error`, `else`): round 5 E12 (`if keeps:` → `if False` → 6 ERRORs), round 5 E6 (timeout → one error finding, no crash), round 5 E30 (the `else:` read — every healthy-run finding descends from it) | fix: tools/check.py:854-858 | caught: round 5 E12/E6's mutations of the identical lines |
+### Findings
+none
+### Outside the change
+none
+### Done-when
+- 1. Carry over the first run's three files, honest subject — met: round 5 E17; `d95f459c..2a3953c0` touches only
+  `tools/check.py`, `tools/tests/test_review_rules.py` and `docs/features/DECISIONS.md`, all Touch files, no image;
+- 2. The loader mechanism as specified — met: round 5 E15 (wrap, env, timeout) re-probed here (E9, E10) with the
+  per-line start dir replacing the constant — the brief's `.discover("tools/tests")` is now the `-s tools/tests`
+  line's resolved start, the Goal's "can't disagree" over the literal;
+- 3. A broken-import module is one finding naming it, never selected — met: E11 (the pin bites at HEAD);
+- 4. The `test_m4_86_loader_…` tests red at Base, green after, first run's two stay — met: E13 (the new test red at
+  8469f15b, pre-fix tools), E12 (3 red over the static scan), E19 (`Ran 8 … OK` at HEAD); round 5 E5 (red at BASE);
+- 5. `-k test_m4_8` OK and the four briefs `[]` — met: E19 (the literal `-k test_m4_8` matches all 8, `Ran 8 … OK`
+  exit 0; M4.84/M4.85/M4.86/M4.87 all `[]`);
+- 6. Falsifier experiments and agreement by construction — met: the three required mutations ran and went red
+  (E10, E11, E12), every branch the fix adds is mutated (E4, E14, E15, E16) or probed (E1-E3, E8, E17), round 5's
+  finding 1 fails in the right way (E1, E2); the only surviving disagreements are over-refusals of long-form
+  spellings (E5, conservative per rounds 4-5 precedent) and two pathological spellings where d95f459c was identical
+  (E6, E7);
+- 7. `make check` then `make check-task` green — pending: `make check` re-run GREEN exit 0 at 2a3953c0 (E19);
+  check-task runs after the GO.
+### Observations
+The finding text of a bare `discover` line still says the selection is over `tools/tests` although that line was
+judged from `.` — the finding texts are carried as the brief mandates ("stay as in the first run"), so this is
+wording, not behaviour. The long-form and attached `-s` spellings the gate now refuses are unaffected by the
+SKILL.md template's `-s` form.
+### Not reviewed
+The claim's full-suite log (`make check` covers it); round 5's carry-over-honesty row (E17 there) not re-run — no
+hunk in `d95f459c..2a3953c0` reverts it; the M4.84/M4.87 brief bodies beyond the findings run.
