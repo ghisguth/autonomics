@@ -9138,3 +9138,10 @@ tasks:
   report: docs/features/reports/M4.87.md
   commits: [002222c8, 06d9f1c8, b750e3b2]
   falsifierGoSha: b750e3b2
+- id: M4.88
+  milestone: M4
+  title: 'Gate flake record: B020 check-batch tests-cs transient failures (21) at 9a81ff80, re-run green with no change'
+  tier: T0
+  kind: infra
+  status: backlog
+  depends_on: []
