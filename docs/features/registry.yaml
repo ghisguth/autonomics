@@ -283,6 +283,12 @@ batches:
   review: docs/features/batches/B021.review.md
   verdict: ASK
   proposal: []
+- id: B022
+  milestone: M4
+  status: open
+  base: dfff9b1d9206b086d561471b9eb3fad556612036
+  tasks: [M4.91]
+  openedAt: 2026-12-21T15:58-08:00
 tasks:
 - id: M0.1
   milestone: M0
@@ -9222,9 +9228,10 @@ tasks:
     runbook''s xhigh-start reason (527ae609)'
   tier: T1
   kind: process
-  status: backlog
+  status: ready
   depends_on: []
   notes: 'omp 19.8.8 binary ships task.capEffortAtParent (default true; PR can1357/oh-my-pi#23614); the cap and the workaround:
     .omp/config.yml task: comment, docs/features/README.md runbook (527ae609); B020 run served arg-brief/arg-review at
     high under --thinking high'
   fixes: none
+  batch: B022
