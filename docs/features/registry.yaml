@@ -9082,3 +9082,15 @@ tasks:
     subjects against AREAS before the falsifier is called (lane commit helper or a pre-handoff quick check), or a cheaper
     recovery than relane. B020 review finding.'
   fixes: none
+- id: M4.86
+  milestone: M4
+  title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
+  tier: T1
+  kind: process
+  status: backlog
+  depends_on: []
+  notes: 'M4.81 report Found-not-fixed: the brief failing example .venv/bin/python -m unittest tools.tests.test_arg dies
+    with ModuleNotFoundError: No module named helpers (test_arg.py imports helpers from the tests dir; only discovery
+    - the make test-py runner - works). The implementer had to find the working form. For arg-brief/arg-process: a Python
+    failing example must be the runnable discovery or make test-py form, executed at authoring time. B020 review finding.'
+  fixes: none
