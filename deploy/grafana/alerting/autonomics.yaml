@@ -38,7 +38,7 @@ groups:
               conditions:
                 - evaluator:
                     type: gt
-                    params: []
+                    params: [0]
                   reducer:
                     type: last
                     params: []
@@ -78,7 +78,7 @@ groups:
               conditions:
                 - evaluator:
                     type: gt
-                    params: []
+                    params: [0]
                   reducer:
                     type: last
                     params: []

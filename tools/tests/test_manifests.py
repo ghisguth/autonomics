@@ -1412,6 +1412,26 @@ class GrafanaAlertRuleTests(unittest.TestCase):
                                   r"\{job=\"autonomics/autonomics\", sync_status=\"failed\"\}\[2h\]\)\) > 2")
         self.assertEqual("5m", by_uid["autonomics-sync-failing"]["for"])
 
+    def test_every_rule_condition_is_a_threshold_with_one_parameter(self):
+        """Grafana 10.2.0 fails a threshold evaluator with `params: []` ('incorrect number of arguments: got 0 but
+        need 1', M4.87): every rule's condition must be a threshold step whose evaluator takes exactly one numeric
+        param. The PromQL holds the real threshold, so the sync rules' param is 0: `B` only turns a non-empty
+        result into 1."""
+        for rule in self.rules["groups"][0]["rules"]:
+            ref_ids = [query["refId"] for query in rule["data"]]
+            condition = next(query for query in rule["data"] if query["refId"] == rule["condition"])
+            model = condition["model"]
+            self.assertEqual("threshold", model["type"], rule["uid"])
+            self.assertIn(model["expression"], ref_ids, rule["uid"])
+            self.assertNotEqual(model["expression"], rule["condition"], rule["uid"])
+            for step in model["conditions"]:
+                evaluator = step["evaluator"]
+                self.assertIn(evaluator["type"], ("gt", "lt"), rule["uid"])
+                self.assertEqual(1, len(evaluator["params"]), rule["uid"])
+                self.assertIsInstance(evaluator["params"][0], (int, float), rule["uid"])
+                if rule["uid"] in ("autonomics-sync-stale", "autonomics-sync-failing"):
+                    self.assertEqual(0, evaluator["params"][0], rule["uid"])
+
 
 class SiteScriptTests(unittest.TestCase):
     """deploy/scripts/site.sh reads deploy/site.env and then deploy/site.local.env when it exists: the override wins
