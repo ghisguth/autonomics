@@ -9102,7 +9102,7 @@ tasks:
   title: 'Briefs cite a failing example that cannot run: the M4.81 brief command dies on ModuleNotFoundError helpers'
   tier: T2
   kind: process
-  status: failed
+  status: ready
   depends_on: []
   notes: 'M4.81 report Found-not-fixed: the brief failing example .venv/bin/python -m unittest tools.tests.test_arg dies
     with ModuleNotFoundError: No module named helpers (test_arg.py imports helpers from the tests dir; only discovery
@@ -9110,12 +9110,13 @@ tasks:
     failing example must be the runnable discovery or make test-py form, executed at authoring time. B020 review finding.
     [2026-12-20 failed] falsifier work NO-GO cap (3) reached and the user-authorized round-4 re-check is NO-GO too (latent
     false-accept: a non-TestCase class with test methods counts as running, so a -k selecting nothing passes); user pre-ruled
-    fail and re-close without it; lane/M4.86 keeps 12 commits at 5bf65e4f'
+    fail and re-close without it; lane/M4.86 keeps 12 commits at 5bf65e4f [2026-12-20 reopened] owner 2026-12-20: ''it
+    has to be fixed. This is LAST batch''; brief rewritten: -k judged by unittest''s own loader, the first run''s files
+    carried over; rejections were {''work'': 3}'
   fixes: none
   batch: B020
   startedAt: 2026-12-20T19:00-08:00
   brief: docs/features/briefs/M4.86.md
-  rejections: {work: 3}
 - id: M4.87
   milestone: M4
   title: 'Sync alerts never evaluate: the threshold evaluator in deploy/grafana/alerting/autonomics.yaml has params []
