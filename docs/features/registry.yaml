@@ -267,7 +267,7 @@ batches:
   milestone: M4
   status: open
   base: ecb75119b22f8f0b4d61b99730bb542fe825e603
-  tasks: [M4.71, M4.81, M4.8, M4.87, M4.84, M4.85, M4.86]
+  tasks: [M4.71, M4.81, M4.8, M4.87, M4.84, M4.85, M4.86, M4.89]
   openedAt: 2026-12-20T14:22-08:00
 tasks:
 - id: M0.1
@@ -9147,3 +9147,18 @@ tasks:
   depends_on: []
   notes: '[2026-12-20 cancelled] record only (a gate rerun that went green with no change); nothing to fix; the batch
     review Gate reruns line cites this id'
+- id: M4.89
+  milestone: M4
+  title: 'Finish M4.86: save-brief refuses a Python test command that cannot run or selects nothing, with -k judged by
+    unittest''s own loader (not a static name scan)'
+  tier: T2
+  kind: fix
+  status: ready
+  depends_on: []
+  notes: 'M4.86 failed on the falsifier work cap: its static -k name scan re-implemented unittest discovery and each round
+    found one more corner (base classes, module-level functions, non-TestCase classes). The fix keeps lane/M4.86''s dotted-form
+    refusal, new-test marker, SKILL.md and tests, and replaces the static scan with unittest.TestLoader.discover + testNamePatterns
+    + countTestCases in a subprocess, which is discovery by definition. [2026-12-20 note] joined B020 on the user''s word:
+    it hjas to be fixed. This is LAST batch, of whole effort.'
+  fixes: M4.86
+  batch: B020
