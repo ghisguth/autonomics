@@ -13,7 +13,9 @@ groups:
     rules:
       # 26 h survives the overnight gap: the crons run 5:30/6:30/7:30 and 9-23 h apart
       # (deploy/manifests/autonomics/garmin-sync-*-cronjob.yaml). noDataState: OK because a dead app drops the
-      # series entirely, and a restarted process recovers the gauge at its first run.
+      # series entirely, and a restarted process recovers the gauge at its first run. The `and max(...) > 0`
+      # clause (Amendment 2026-12-20) restates zero-safety in the expr: a gauge that ever reports 0 must never
+      # fire this alert, whatever the collector does with an unset value.
       - uid: autonomics-sync-stale
         title: Sync stale
         condition: B
@@ -26,7 +28,7 @@ groups:
             model:
               refId: A
               queryType: range
-              expr: time() - max(autonomics_sync_last_success_timestamp_seconds{job="autonomics/autonomics"}) > 26 * 3600
+              expr: time() - max(autonomics_sync_last_success_timestamp_seconds{job="autonomics/autonomics"}) > 26 * 3600 and max(autonomics_sync_last_success_timestamp_seconds{job="autonomics/autonomics"}) > 0
           - refId: B
             datasourceUid: __expr__
             model:

@@ -1402,7 +1402,9 @@ class GrafanaAlertRuleTests(unittest.TestCase):
         # 26 h survives the overnight gap: the crons run 5:30/6:30/7:30 and 9-23 h apart.
         stale = by_uid["autonomics-sync-stale"]["data"][0]["model"]["expr"]
         self.assertRegex(stale, r"time\(\) - max\(autonomics_sync_last_success_timestamp_seconds"
-                                r"\{job=\"autonomics/autonomics\"\}\) > 26 \* 3600")
+                                r"\{job=\"autonomics/autonomics\"\}\) > 26 \* 3600"
+                                r" and max\(autonomics_sync_last_success_timestamp_seconds"
+                                r"\{job=\"autonomics/autonomics\"\}\) > 0")
         self.assertEqual("10m", by_uid["autonomics-sync-stale"]["for"])
         # Auth-expired and rate-limit outcomes are `skipped`, not `failed`, so `failed` means a real fault.
         failing = by_uid["autonomics-sync-failing"]["data"][0]["model"]["expr"]
