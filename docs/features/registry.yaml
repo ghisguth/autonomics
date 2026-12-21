@@ -9186,7 +9186,7 @@ tasks:
     commit), so a RED check-batch rerun that went GREEN with no change closes unexplained'
   tier: T1
   kind: fix
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'B020 review finding, verified 2026-12-21: registry base ecb75119 (parent of eeb8b877 batch(B020): opened) vs
     the arg/batch-base marker and both kept RED logs (base=eeb8b877, .git/arg/red/, moved to batches/ at end-batch); check.gate_rerun_problems
@@ -9207,3 +9207,7 @@ tasks:
   batch: B021
   startedAt: 2026-12-21T09:42-08:00
   brief: docs/features/briefs/M4.90.md
+  doneAt: 2026-12-21T10:01-08:00
+  report: docs/features/reports/M4.90.md
+  commits: [2f5dcfa6, b66aa6ea]
+  falsifierGoSha: b66aa6ea
