@@ -2788,7 +2788,10 @@ def cmd_batch_end(repo, args):
     problems += open_fixes(reg, batch)
     marker = check.marker_problem(repo, "check-batch.pass", "run make check-batch")
     problems += [marker] if marker else []
-    reds = check.red_runs(repo, "check-batch", batch.get("base") or check.root_commit(repo))
+    # The marker (the open commit, as resolve_base stored it for check-batch) comes first: the registry base is its
+    # parent, and a RED log stamped at the registry base matches nothing (M4.90). The fallbacks keep older batches.
+    base = check.read_arg(repo, "batch-base") or batch.get("base") or check.root_commit(repo)
+    reds = check.red_runs(repo, "check-batch", base)
     problems += check.gate_rerun_problems(reds, check.read_arg(repo, "check-batch.pass"),
                                           check.read_text(os.path.join(repo, review)), rows)
     if problems:

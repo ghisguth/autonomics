@@ -1147,7 +1147,7 @@ class BatchTest(ArgCase):
     def test_batch_end_accepts_env_for_an_unchanged_deploy_rerun_and_keeps_the_log_beside_the_batch(self):
         self.ok("batch-start", "--ids", "M0.4")
         self.ok("cancel", "M0.4", "--why", "duplicate")
-        base = self.reg()["batches"][0]["base"]
+        base = check.read_arg(self.repo, "batch-base")  # as check-batch resolves it, the marker, not the registry base
         name = os.path.basename(check.keep_red_run(self.repo, "batch", base, red_report("deploy"), "rollout\n"))
         check.write_arg(self.repo, "check-batch.pass", self.head())
         path = self.saved_review("CONTINUE", "M0.3")
@@ -1156,6 +1156,17 @@ class BatchTest(ArgCase):
         self.ok("save-review", "B001", path)
         self.ok("batch-end", "--review", path)
         self.assertTrue(os.path.isfile(os.path.join(self.repo, "docs/features/batches", "B001-" + name)))
+
+    def test_batch_end_finds_a_red_rerun_stamped_at_the_batch_base_marker(self):
+        # M4.90: check-batch resolves the batch base through the arg/batch-base marker (the open commit); the registry
+        # base is its parent, so red_runs at the registry base matched nothing and DECISIONS 59 never fired on B020.
+        self.ok("batch-start", "--ids", "M0.4")
+        self.ok("cancel", "M0.4", "--why", "duplicate")
+        check.keep_red_run(self.repo, "batch", check.read_arg(self.repo, "batch-base"), red_report("deploy"),
+                           "rollout\n")
+        check.write_arg(self.repo, "check-batch.pass", self.head())
+        path = self.saved_review("CONTINUE", "M0.3")
+        self.assertIn("or env: <cause>", self.refused("batch-end", "--review", path))
 
     def test_batch_end_refusals(self):
         self.ok("batch-start", "--ids", "M0.2")
