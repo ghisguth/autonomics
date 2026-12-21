@@ -1776,7 +1776,7 @@ tasks:
   title: Sync metrics on the Autonomics meter, on the Autonomics dashboard, and alerts (moved from M3.5)
   tier: T2
   kind: infra
-  status: in-progress
+  status: done
   depends_on: []
   notes: 'User 2026-12-09: alerts go to the deep backlog; observability stays as for LetUsCook (OTLP to the shared observability
     stack: Grafana, Prometheus, Loki, Tempo; no Alertmanager, no alert rules, no dashboard provisioning). Findings for
@@ -1797,6 +1797,10 @@ tasks:
   startedAt: 2026-12-20T15:39-08:00
   brief: docs/features/briefs/M4.8.md
   rejections: {tests: 2}
+  doneAt: 2026-12-20T17:25-08:00
+  report: docs/features/reports/M4.8.md
+  commits: [592850f4, 41d1b60d, 36d627a4, c8604a35, 00d38198, 18cf2746]
+  falsifierGoSha: 18cf2746
 - id: M2.15
   milestone: M2
   title: Garmin HttpClient spans and logs never carry the display name (url.full / url.path redacted)
