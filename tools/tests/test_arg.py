@@ -206,6 +206,7 @@ class ReadCommandsTest(ArgCase):
             self.assertNotIn("NOT scheduled", text)
 
     def test_pool_settled_keeps_the_old_output_with_a_backlog_row(self):
+        self.assertIn("[x] POOL M4", self.pool_text("done"))  # the contrast: a settled pool is drawn differently
         text = self.pool_text("backlog")
         self.assertIn("[ ] POOL M4", text)
         self.assertIn("NOT scheduled: a batch review proposes a row, the user approves", text)
