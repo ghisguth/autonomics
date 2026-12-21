@@ -189,6 +189,27 @@ class ReadCommandsTest(ArgCase):
         self.assertIn("brief file: docs/features/briefs/M0.2.md (missing)", self.ok("show", "M0.2"))
         self.assertIn("no task M9.1", self.refused("show", "M9.1"))
 
+    def pool_text(self, status):
+        """The POOL block of `status --no-color` when the one M4 row has the given status."""
+        reg = self.reg()
+        next(t for t in reg["tasks"] if t["id"] == "M4.1")["status"] = status
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        out = self.ok("--no-color", "status")
+        return " ".join(out[out.index("POOL") - 4:].split())
+
+    def test_pool_settled_when_every_row_is_done_or_cancelled(self):
+        for status in ("done", "cancelled"):
+            text = self.pool_text(status)
+            self.assertIn("[x] POOL M4", text)
+            self.assertIn("empty: every row done or cancelled; a batch review proposes new rows, the user approves",
+                          text)
+            self.assertNotIn("NOT scheduled", text)
+
+    def test_pool_settled_keeps_the_old_output_with_a_backlog_row(self):
+        text = self.pool_text("backlog")
+        self.assertIn("[ ] POOL M4", text)
+        self.assertIn("NOT scheduled: a batch review proposes a row, the user approves", text)
+
     def test_long_exit_conditions_are_wrapped(self):
         reg = self.reg()
         reg["milestones"][0]["exit"] = "every word of a long exit condition " * 8
