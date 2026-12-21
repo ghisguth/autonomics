@@ -275,10 +275,14 @@ batches:
   proposal: [M4.90]
 - id: B021
   milestone: M4
-  status: open
+  status: closed
   base: fc9799df125eeb0aaa4b8d7c13e773fe511ac002
   tasks: [M4.90]
   openedAt: 2026-12-21T09:26-08:00
+  closedAt: 2026-12-21T12:53-08:00
+  review: docs/features/batches/B021.review.md
+  verdict: ASK
+  proposal: []
 tasks:
 - id: M0.1
   milestone: M0
