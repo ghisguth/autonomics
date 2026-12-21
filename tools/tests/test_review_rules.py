@@ -234,6 +234,63 @@ class BriefFactsTest(RepoCase):
         self.assertEqual(self.facts(self.GOOD + measured), [])
         self.assertEqual(self.facts(self.GOOD + "\nThe `h-5` cells are 20 px, below the 44 px rule.\n"), [])
 
+    def test_m4_86_a_dotted_module_command_is_refused_with_the_runnable_form(self):
+        # M4.81's failing example `python -m unittest tools.tests.test_arg` died on ModuleNotFoundError before it
+        # tested anything: only discovery imports `helpers` from tools/tests/.
+        body = self.GOOD + "\n`.venv/bin/python -m unittest tools.tests.test_arg`\n"
+        found = self.facts(body)
+        self.assertEqual(len(found), 1)
+        self.assertIn("discover -s tools/tests -k <Name>", found[0])
+        # A quote the paragraph says dies is a negative example, not a command to run (DECISIONS 79).
+        dying = self.GOOD + "\nThe M4.81 brief's example was `python -m unittest tools.tests.test_arg`. " \
+                "It dies with `ModuleNotFoundError: No module named 'helpers'`.\n"
+        self.assertEqual(self.facts(dying), [])
+        # Placeholders are not commands: `<module>` and an ellipsis name no real module.
+        placeholder = self.GOOD + "\n`python -m unittest tools.tests.<module>` and `python -m unittest " \
+                "tools.tests...`\n"
+        self.assertEqual(self.facts(placeholder), [])
+
+    def test_m4_86_a_k_pattern_that_selects_nothing_is_refused(self):
+        self.write("tools/tests/test_demo.py",
+                   "import unittest\n\n\ndef test_loose():\n    pass\n\n\n"
+                   "class DemoTests(unittest.TestCase):\n"
+                   "    def test_alpha(self):\n        pass\n\n\n"
+                   "class BaseOnly:\n    def helper(self):\n        pass\n")
+        # The real tools/tests carries non-test modules beside the tests, as this one does.
+        self.write("tools/tests/fitdata.py", "class FitData:\n    pass\n")
+        self.write("tools/tests/helpers.py", "class RepoCase:\n    pass\n")
+        self.commit("tests: base")
+        run = "\n`.venv/bin/python -m unittest discover -s tools/tests -k %s`\n"
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "NoSuchThingXyz")[0])
+        # `-k` is case-sensitive, so a mis-cased pattern selects nothing too.
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "demotests")[0])
+        # A class, a method, a module: each is a match; discovery without `-k` runs everything.
+        self.assertEqual(self.facts(self.GOOD + run % "DemoTests"), [])
+        self.assertEqual(self.facts(self.GOOD + run % "test_alpha"), [])
+        self.assertEqual(self.facts(self.GOOD + run % "test_demo"), [])
+        self.assertEqual(self.facts(self.GOOD + "\n`.venv/bin/python -m unittest discover -s tools/tests`\n"), [])
+        # A pattern the brief creates as a new test or new class is exempt; any other pattern is not.
+        self.assertEqual(self.facts(self.GOOD + run % "ScratchPathTest" + "\nA new class `ScratchPathTest`.\n"), [])
+        self.assertEqual(self.facts(self.GOOD + run % "NoSuchThingXyz" + "\nA new test `NoSuchThingXyz`.\n"), [])
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "NoSuchThingXyz"
+                                                    + "\nThe `ScratchPathTest` class covers it.\n")[0])
+        # Non-test modules are no test ids: discovery loads test*.py, so a helper module or its class never matches.
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "fitdata")[0])
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "RepoCase")[0])
+        # The marker exempts the identifier it calls new, not any pattern riding the same line.
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "OldTest"
+                                                    + "\nA new test `ScratchPathTest` replaces OldTest.\n")[0])
+        # A class no test id holds runs nothing either: `-k BaseOnly` would exit 5 in real unittest.
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "BaseOnly")[0])
+        # Discovery never collects a module-level test function, so `-k test_loose` exits 5 too (3.15.3 probed).
+        self.assertIn("selects no test", self.facts(self.GOOD + run % "test_loose")[0])
+        # The marker phrase may be two words: "A new test class X" (M4.85's brief) calls X new.
+        self.assertEqual(self.facts(self.GOOD + run % "BrandNewTests"
+                                    + "\nA new test class `BrandNewTests` covers it.\n"), [])
+        # `make test-py` is a command, not a `-k`, and the good brief still passes clean.
+        self.assertEqual(self.facts(self.GOOD + "\n`make test-py`\n"), [])
+        self.assertEqual(self.facts(self.GOOD), [])
+
 
 class TestSeamTest(RepoCase):
     def ctx(self):

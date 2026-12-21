@@ -47,8 +47,13 @@ most. Do not commit it: the orchestrator commits it with `tools/arg.py save-brie
 6. Every number, count or list the brief states (a contrast ratio, a target size, the PNGs that change, the tests to
    migrate, "this guard is unpinned") is the output of a command you ran, quoted with it. `save-brief` refuses a path
    that does not exist (mark a file the task creates `(new)` after its span), a `path:line` past the end of the file,
-   a `dotnet test` filter that selects no test, a Diagnosis with no `path:line`, and a target size said to be met with
-   no test that measures it (DECISIONS 64). A coverage-gap claim quotes the mutation
+   a `dotnet test` filter that selects no test, a Python test command that cannot run or a `-k` that selects nothing
+   (DECISIONS 79), a Diagnosis with no `path:line`, and a target size said to be met with no test that measures it
+   (DECISIONS 64). A Python failing example uses
+   `.venv/bin/python -m unittest discover -s tools/tests -k <Name>` (or `make test-py`), never
+   `-m unittest tools.tests.<module>` (it dies on `helpers`); a `-k` pattern the task creates passes only where a
+   line calls it a new test or new class. Run every failing-example command before saving and paste what it printed
+   (M4.81's brief quoted one that died). A coverage-gap claim quotes the mutation
    that survives, run in `/tmp/autonomics/<checkout>/worktrees/brief-<ID>` (removed after). M6.39's premise was
    already pinned, M6.33 named 6 of 22 changed PNGs, M6.21's contrast math was wrong: none came from a command.
 7. Write the brief from the template below. Never write "see the spec", "as discussed" or "the usual approach": copy
@@ -67,7 +72,8 @@ Tier: <T0 | T1 | T2>
 <what the code does today, with path:line; what would falsify this diagnosis>
 
 ## Failing example
-<command>  →  today: <output>  →  after: <output>      (at least one; the implementer re-runs it at BASE first)
+<command>  →  today: <output>  →  after: <output>      (at least one; the implementer re-runs it at BASE first;
+a Python one uses `.venv/bin/python -m unittest discover -s tools/tests -k <Name>` or `make test-py`, run before saving)
 
 ## Done when
 - [ ] <command> prints <expected>              (every spec "Done when" item, literally)
