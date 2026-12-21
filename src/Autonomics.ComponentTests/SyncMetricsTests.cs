@@ -1,5 +1,6 @@
 using Autonomics.Garmin.Connect;
 using Autonomics.Models;
+using Autonomics.Storage;
 using Autonomics.Sync;
 using Autonomics.Testing;
 
@@ -50,7 +51,11 @@ public sealed class SyncMetricsTests(PostgresFixture postgres)
 		// Arrange
 		using var collector = new SyncMetricCollector();
 		await using var harness = await SyncHarness.CreateAsync(postgres, configure: CollectMetricsFrom(collector));
-		harness.Garmin.Session.Daily = (key, day) => key == "hrv" && day == new DateOnly(2026, 12, 9) ? new GarminFetchFailed<string>(GarminFetchFailure.Blocked, null) : null;
+
+		// A failed run at an instant no other harness runs at: the gauge must not carry it — only a succeeded run
+		// stamps, or a day of failed runs would keep the stale alert quiet.
+		harness.Time.SetUtcNow(new DateTimeOffset(2027, 1, 15, 6, 30, 0, TimeSpan.Zero));
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.Blocked, null) : null;
 		var first = await harness.RunAsync();
 
 		// Act
@@ -68,6 +73,67 @@ public sealed class SyncMetricsTests(PostgresFixture postgres)
 		var runs = collector.Points("autonomics.sync.runs");
 		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "failed" && p.Tags.GetValueOrDefault("sync_trigger") == "manual");
 		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "skipped" && p.Tags.GetValueOrDefault("sync_trigger") == "manual");
+		collector.Points("autonomics.sync.last_success.timestamp").ShouldNotContain(p => p.Value == first.StartedAt.ToUnixTimeSeconds());
+	}
+
+	[Fact]
+	public async Task PartialRunShouldExportThePartialStatusAsync()
+	{
+		// Arrange
+		using var collector = new SyncMetricCollector();
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: CollectMetricsFrom(collector));
+		harness.Garmin.Session.Daily = (key, day) => key == "steps" && day == new DateOnly(2026, 12, 8) ? new GarminFetchFailed<string>(GarminFetchFailure.ServerError, null) : key == "hrv" ? new GarminNoData<string>() : null;
+
+		// Act
+		var run = await harness.RunAsync();
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Partial);
+		harness.Services.GetRequiredService<MeterProvider>().ForceFlush().ShouldBeTrue();
+		collector.Points("autonomics.sync.runs").ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "partial" && p.Tags.GetValueOrDefault("sync_trigger") == "manual");
+	}
+
+	[Fact]
+	public async Task CatchUpRunShouldExportTheCatchUpTriggerAsync()
+	{
+		// Arrange
+		using var collector = new SyncMetricCollector();
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: CollectMetricsFrom(collector));
+
+		// Act
+		var start = await harness.Sync.StartAsync(SyncTrigger.CatchUp, TestContext.Current.CancellationToken);
+		var run = await start.ShouldBeOfType<SyncStarted>().Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		run.Status.ShouldBe(SyncRunStatus.Succeeded);
+		harness.Services.GetRequiredService<MeterProvider>().ForceFlush().ShouldBeTrue();
+		collector.Points("autonomics.sync.runs").ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "succeeded" && p.Tags.GetValueOrDefault("sync_trigger") == "catchUp");
+	}
+
+	[Fact]
+	public async Task ARunAfterARestartShouldSeedTheGaugeFromTheStoredLastSuccessAsync()
+	{
+		// Arrange
+		using var collector = new SyncMetricCollector();
+		await using var harness = await SyncHarness.CreateAsync(postgres, configure: CollectMetricsFrom(collector));
+
+		// A last success no run of this process can produce: the real store, at an instant the fake clock has not
+		// reached — the value a restarted process recovers at its first run, the stale alert's no-data rationale.
+		var stored = new DateTimeOffset(2027, 1, 8, 6, 30, 0, TimeSpan.Zero);
+		harness.Time.SetUtcNow(stored);
+		var runs = harness.Services.GetRequiredService<ISyncRunStore>();
+		var seeded = await runs.StartRunAsync(SyncTrigger.Schedule, DateOnly.FromDateTime(stored.Date), DateOnly.FromDateTime(stored.Date), "Connected", TestContext.Current.CancellationToken);
+		await runs.FinishRunAsync(seeded.Id, new SyncRunFinish(SyncRunStatus.Succeeded, null, 0, 0, 0, "{}", null), TestContext.Current.CancellationToken);
+
+		// Act: a run that fails never stamps, so the gauge can only carry the stored success through the seed.
+		harness.Garmin.Session.Daily = (key, _) => key == "hrv" ? new GarminFetchFailed<string>(GarminFetchFailure.Blocked, null) : null;
+		var start = await harness.Sync.StartAsync(SyncTrigger.Manual, TestContext.Current.CancellationToken);
+		var failed = await start.ShouldBeOfType<SyncStarted>().Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+		// Assert
+		failed.Status.ShouldBe(SyncRunStatus.Failed);
+		harness.Services.GetRequiredService<MeterProvider>().ForceFlush().ShouldBeTrue();
+		collector.Points("autonomics.sync.last_success.timestamp").ShouldContain(p => p.Value == stored.ToUnixTimeSeconds());
 	}
 
 	[Fact]
@@ -108,6 +174,9 @@ public sealed class SyncMetricsTests(PostgresFixture postgres)
 		harness.Services.GetRequiredService<MeterProvider>().ForceFlush().ShouldBeTrue();
 		var runs = collector.Points("autonomics.sync.runs");
 		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "skipped" && p.Tags.GetValueOrDefault("sync_trigger") == "backfill");
+
+		// The during-pause scheduled run reaches the finish point too: its failure exports as schedule/failed.
+		runs.ShouldContain(p => p.Tags.GetValueOrDefault("sync_status") == "failed" && p.Tags.GetValueOrDefault("sync_trigger") == "schedule");
 	}
 
 	// The reader the app's own meter pipeline collects with: the real host builds it, so no SyncService seam is needed.
