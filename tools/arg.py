@@ -1812,10 +1812,12 @@ def scratch_owner(reg, name):
 
 def scratch_worktrees(repo):
     """Paths of the falsify-*/undo-* worktrees of this checkout: those git lists and any folder of that name left on
-    disk (lanes and other worktrees left out)."""
-    root = os.path.realpath(os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "worktrees"))
+    disk (lanes and other worktrees left out), in the real on-disk casing (M4.84, like lane_dir in M4.81)."""
+    root = real_casing(os.path.realpath(
+        os.path.join(check.WORK_ROOT, os.path.basename(check.workflow_root(repo)), "worktrees")))
     listed = check.git(repo, "worktree", "list", "--porcelain").stdout.splitlines()
-    paths = [os.path.realpath(line[len("worktree "):]) for line in listed if line.startswith("worktree ")]
+    paths = [real_casing(os.path.realpath(line[len("worktree "):]))
+             for line in listed if line.startswith("worktree ")]
     paths += [os.path.join(root, n) for n in (os.listdir(root) if os.path.isdir(root) else [])]
     return sorted({p for p in paths if os.path.dirname(p) == root and os.path.basename(p).startswith(SCRATCH_PREFIXES)})
 
@@ -1846,9 +1848,10 @@ def sweep_scratch(repo, reg, ending):
 
 
 def scratch_dir(repo, unit):
-    """realpath(/tmp/autonomics)/<checkout>/worktrees/falsify-<unit>: the falsifier's scratch worktree."""
-    return os.path.join(os.path.realpath(check.WORK_ROOT), os.path.basename(check.workflow_root(repo)), "worktrees",
-                        "falsify-" + unit)
+    """realpath(/tmp/autonomics)/<checkout>/worktrees/falsify-<unit>: the falsifier's scratch worktree, in the real
+    on-disk casing so tools run through it load .editorconfig (M4.84, like lane_dir in M4.81)."""
+    return real_casing(os.path.join(os.path.realpath(check.WORK_ROOT),
+                                    os.path.basename(check.workflow_root(repo)), "worktrees", "falsify-" + unit))
 
 
 def cmd_scratch(repo, args):
