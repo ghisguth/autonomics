@@ -654,9 +654,11 @@ def pool_block(repo, reg, short, open_only=False):
     tasks = [t for t in reg["tasks"] if t.get("milestone") == BACKLOG_MILESTONE]
     if milestone is None and not tasks:
         return []
-    settled = all(t.get("status") in MET for t in tasks)
+    settled = bool(tasks) and all(t.get("status") in MET for t in tasks)
     note = "NOT scheduled: a batch review proposes a row, the user approves"
-    if settled:
+    if not tasks:
+        note = "empty: no rows yet; a batch review proposes a row, the user approves"
+    elif settled:
         note = "empty: every row done or cancelled; a batch review proposes new rows, the user approves"
     mark = paint(Clr.BGRN, "[x]") if settled else paint(Clr.RED, "[ ]")
     lines = ["%s %s %s  %s" % (mark, paint(Clr.BLD, "POOL"), BACKLOG_MILESTONE,
