@@ -18,7 +18,8 @@ Usage: check.py COMMAND [options]            (exit 0 green, 1 a check failed, 2 
   deploy-gate [--why TEXT]    refuse a production deploy unless check-batch.pass is HEAD (inert commits allowed)
 
 <arg> is `git rev-parse --git-path arg`. BASE comes from --base, the BASE environment variable, <arg>/base (written by
-`make start-task`), else the root commit. Old code is grandfathered: every style and content check looks only at added
+`make start-task`), else adopted_since in tools/check.toml (a repository older than the workflow), else the root
+commit. Old code is grandfathered: every style and content check looks only at added
 lines (committed, uncommitted and untracked). Workflow files (docs/features/{briefs,reports,runs,batches}/ and
 docs/features/registry.yaml) are inert: they never make the tree dirty for a gate. There is no warning level: a finding
 is a FAIL, or INFO (a fact, never a failure). A deliberate exception carries "arg-allow: <check> <reason>" after a hash
@@ -1096,15 +1097,18 @@ def root_commit(repo):
 
 
 def resolve_base(repo, arg=None, env=None, stored_name="base"):
-    """Return (sha, where it came from): --base, env BASE, the arg marker, else the root commit."""
+    """Return (sha, where it came from): --base, env BASE, the arg marker, adopted_since, else the root commit."""
     env = os.environ if env is None else env
     stored = read_arg(repo, stored_name)
+    adopted = str(check_config(repo).get("adopted_since", ""))
     if arg:
         source, ref = "--base", arg
     elif env.get("BASE"):
         source, ref = "env BASE", env["BASE"]
     elif stored:
         source, ref = "arg/%s marker" % stored_name, stored
+    elif adopted:
+        source, ref = "adopted_since in %s" % PROFILE_FILE, adopted
     else:
         source, ref = "root commit", root_commit(repo)
     proc = git(repo, "rev-parse", "--verify", "--quiet", ref + "^{commit}", check=False)
@@ -3706,7 +3710,7 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("quick", "task", "batch"):
         cmd = sub.add_parser(name, help="%s level checks" % name)
-        cmd.add_argument("--base", help="BASE commit (else env BASE, the recorded one, the root commit)")
+        cmd.add_argument("--base", help="BASE commit (else env BASE, the recorded one, adopted_since, the root commit)")
         cmd.add_argument("-v", "--verbose", action="store_true", help="show every finding, not 10 per check")
     wrap = sub.add_parser("wrap", help="split the Markdown lines over 120 columns in place, then lint the files")
     wrap.add_argument("files", nargs="+", help="Markdown files (a review, a brief, a report, a falsifier.md)")

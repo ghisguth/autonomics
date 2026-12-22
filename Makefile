@@ -153,7 +153,7 @@ locks: ## Show the resource-lock holders, ages and queues
 
 ##@ ✅ Checks (changes are judged on the lines added since BASE; old code is grandfathered)
 check: ## Quick checks (about a minute): Python, Markdown, history, personal data, registry, C# build, SPA lint
-##  BASE=sha  (default: the one make start-task recorded, else the root commit)   V=1  every finding
+##  BASE=sha  (default: the one make start-task recorded, else adopted_since or the root)   V=1  every finding
 	$(PYTHON) tools/check.py quick $(if $(BASE),--base $(BASE)) $(if $(V),-v)
 
 check-task: ## Everything a task needs (minutes): check, dotnet format, C#/Python/vitest suites, clean tree; writes the marker (queued on the tests lock)

@@ -7,3 +7,7 @@ profile = "full"
 # Floor commit for cs-suppressions (DECISIONS 28): suppressions already committed before this point in B001
 # are grandfathered so make check-batch stays green; every change after it is strictly gated.
 cs_suppressions_since = "cd0ec441ab47ded11190f273605a28d41f10b09e"
+
+# For a repository older than the workflow: the commit that BASE falls back to (instead of the root commit) when no
+# --base, BASE or recorded marker names one, so earlier history is not judged.
+# adopted_since = "<full sha>"
