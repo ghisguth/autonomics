@@ -1778,7 +1778,7 @@ def unscoped_commits(repo, ids, base):
     found = []
     for sha, subject in commits_since(repo, base):
         named = re.match(r"task\(([^)]*)\)", subject)
-        if sha in marks or (named and set(split_ids(named.group(1))) & set(ids)):
+        if sha in marks or (named and set(named.group(1).split(",")) & set(ids)):  # task(M2): a milestone, no unit
             continue
         paths = paths_of_commit(repo, sha)
         if all(is_inert(p) for p in paths):
