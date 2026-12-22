@@ -2761,6 +2761,16 @@ class AsideTest(ArgCase):
         self.assertEqual([(f[0], f[1]) for f in found], [("unscoped", "INFO")])
         self.assertIn(foreign[:8], found[0][4])
 
+    def test_a_milestone_commit_since_base_is_no_task_and_stops_nothing(self):
+        _, foreign = self.started()
+        base = check.read_arg(self.repo, "base")
+        self.ok("milestone-add", "M5", "--name", "OSS", "--exit", "ready")
+        self.assertIn("task(M5): milestone added", [s for _, s in check.commits_since(self.repo, base)])
+        self.assertEqual([sha for sha, _ in check.unscoped_commits(self.repo, ["M0.2"], base)], [foreign])
+        found = check.check_unscoped(check.Ctx(self.repo, base))
+        self.assertEqual([(f[0], f[1]) for f in found], [("unscoped", "INFO")])
+        self.assertIn(foreign[:8], found[0][4])
+
     def test_aside_leaves_the_commit_out_of_the_commits_and_the_coverage(self):
         work, foreign = self.started()
         base = check.read_arg(self.repo, "base")
