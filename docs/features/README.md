@@ -145,9 +145,9 @@ The B002 pilot rule is retired (decision 29).
    a proposal, then `make start-batch` (or `make start-batch IDS=…`).
 3. Run `/arg-orchestrate` in a main session (Claude Code, Antigravity or `omp`). It runs the batch to the end, runs
    `make check-batch`, spawns `arg-review`, and prints the batch report. On Oh My Pi start the session with
-   `omp --thinking xhigh` and send `/skill:arg-orchestrate`: the flag outranks the level of a user-level model role, and
-   since omp 19.8.5 the session's level caps every subagent's, so a lower one would hold arg-brief and arg-review below
-   their `xhigh` (`.omp/config.yml`).
+   `omp --thinking xhigh` and send `/skill:arg-orchestrate`: the flag outranks the level of a user-level model role,
+   and `task.capEffortAtParent` is off in `.omp/config.yml`, so each subagent keeps its own `thinking-level`
+   whatever the session's level.
 4. Read the review (the reviewer committed it); reject it and it is edited and saved again, or approve and run
    `make end-batch REVIEW=…`; deploy to prodserver with `make deploy-prod` when you want.
 5. Workflow wrong? Open an Opus session in plan mode with `/arg-process` — not in the session where it went wrong.
