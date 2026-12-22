@@ -2105,6 +2105,55 @@ class RedRunTest(RepoCase):
         self.assertEqual(check.check_tracked_logs(self.repo), [])
 
 
+class BaseEnvTest(RepoCase):
+    """make check BASE=sha exports BASE: no child test run may inherit it, its temporary repos lack that commit."""
+
+    MISSING = "0123456789" * 4
+
+    def setUp(self):
+        """A repo whose one tools test resolves the base there; BASE in this process names no commit of it."""
+        super().setUp()
+        self.write("tools/tests/test_inner.py", "import os\nimport sys\nimport unittest\n\n"
+                   "sys.path.insert(0, %r)\nimport check  # noqa: E402 the path is set just above\n\n\n"
+                   "class T(unittest.TestCase):\n    def test_resolve(self):\n"
+                   "        self.assertEqual(check.resolve_base(os.getcwd())[1], 'root commit')\n" % TOOLS)
+        env = mock.patch.dict(os.environ, {"BASE": self.MISSING})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def child_envs(self, call):
+        """The environments of the non-git commands that call() hands to run_cmd (stubbed)."""
+        envs = []
+        real = check.run_cmd
+
+        def fake(cmd, cwd, env=None, timeout=None):
+            if cmd[0] == "git":
+                return real(cmd, cwd, env, timeout)
+            envs.append(env)
+            return subprocess.CompletedProcess(cmd, 0, "Ran 1 test\n\nOK\nRESULT []\n", "")
+
+        with mock.patch.object(check, "run_cmd", fake):
+            call()
+        return envs
+
+    def test_base_env_is_not_passed_to_the_python_suite(self):
+        envs = self.child_envs(lambda: check.check_python_suite(self.repo, "py", self.base))
+        self.assertEqual(["BASE" in env for env in envs], [False])
+        self.assertEqual(names(check.check_python_suite(self.repo, PYTHON, self.base)), [])
+
+    def test_base_env_is_not_passed_to_the_run_at_base(self):
+        envs = self.child_envs(lambda: check.run_tests_at("py", self.repo, ["test_inner.T.test_resolve"]))
+        self.assertEqual(["BASE" in env for env in envs], [False])
+        self.assertEqual(check.run_tests_at(PYTHON, self.repo, ["test_inner.T.test_resolve"]),
+                         {"test_inner.T.test_resolve"})
+
+    def test_base_env_is_dropped_when_the_test_helpers_are_imported(self):
+        code = "import os\nimport helpers\nprint(helpers.check.resolve_base(os.getcwd())[1])\n"
+        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "tools", "tests"), PYTHONDONTWRITEBYTECODE="1")
+        proc = subprocess.run([PYTHON, "-c", code], cwd=self.repo, env=env, capture_output=True, text=True)
+        self.assertEqual((proc.returncode, proc.stdout), (0, "root commit\n"), proc.stderr)
+
+
 class PassesAtBaseMarkerTest(unittest.TestCase):
     def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):
         self.assertTrue(check.passes_at_base_waived(["# passes-at-base: pure refactor", "def test_x(self):"], 2))
