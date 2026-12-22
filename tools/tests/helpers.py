@@ -18,7 +18,7 @@ import pipe_guard  # noqa: E402, F401 re-exported to the tests
 import samples  # noqa: E402, F401 re-exported to the tests
 
 import arg  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
-import check  # noqa: E402, F401 re-exported to the tests
+import check  # noqa: E402 re-exported to the tests; tools/ is put on sys.path just above
 import review_facts  # noqa: E402, F401 re-exported to the tests
 
 # make BASE=sha (or an exported BASE) names a commit of this repository; check.resolve_base, or a nested make, would
