@@ -2910,7 +2910,7 @@ def dotnet_step(args, cwd):
         return None
 
 
-def cs_base_outcome(ctx, root, project, ids, where="BASE"):
+def cs_base_outcome(root, project, ids, where="BASE"):
     """(outcome, findings) of one test project at BASE: {id: passed} from its xunit report, or None when the project
     does not compile there (then every new test of it counts as failing, an INFO). A restore error, a build that fails
     without a compile error, a timeout or a missing report is a FAIL of the check, never read as a red test."""
@@ -2953,7 +2953,7 @@ def cs_at_base(ctx, root, projects, where="BASE"):
     for project, files in projects.items():
         copy_to_base(ctx, root, ctx.changed(lambda p, prefix=project + "/": p.startswith(prefix)))
         entries = [(path, test) for path, tests in files.items() for test in tests]
-        outcome, notes = cs_base_outcome(ctx, root, project, [test[0] for _, test in entries], where)
+        outcome, notes = cs_base_outcome(root, project, [test[0] for _, test in entries], where)
         found += notes
         for path, (tid, line, first, decl) in entries:
             if outcome is None or outcome.get(tid) is False:
