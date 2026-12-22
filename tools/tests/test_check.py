@@ -2477,6 +2477,31 @@ class HarnessLaneContractTest(unittest.TestCase):
 class MissingRegistryCheckTest(CtxCase):
     """M5.31: quick checks and make check pass when docs/features/ and registry.yaml are absent."""
 
+    def make_check_in_copy(self, clean, tools=TOOLS):
+        """make check, run in a fresh repository at clean holding a copy of tools and no docs/features/."""
+        for name in ("ruff.toml", "Makefile", "Autonomics.slnx"):
+            shutil.copy2(os.path.join(ROOT, name), os.path.join(clean, name))
+        os.makedirs(os.path.join(clean, "deploy"), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, "deploy", "site.env"), os.path.join(clean, "deploy", "site.env"))
+        shutil.copytree(tools, os.path.join(clean, "tools"),
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        with open(os.path.join(clean, "Autonomics.slnx"), encoding="utf-8") as f:
+            for rel in re.findall(r'Path="([^"]+\.csproj)"', f.read()):
+                full = os.path.join(clean, rel)
+                if not os.path.exists(full):
+                    os.makedirs(os.path.dirname(full), exist_ok=True)
+                    with open(full, "w", encoding="utf-8") as proj:
+                        proj.write("<Project />\n")
+        os.symlink(os.path.join(ROOT, ".venv"), os.path.join(clean, ".venv"))
+        sh(clean, "init", "-q")
+        sh(clean, "config", "user.name", "Test")
+        sh(clean, "config", "user.email", "dev@example.com")
+        sh(clean, "config", "commit.gpgsign", "false")
+        sh(clean, "add", "-A")
+        sh(clean, "commit", "-q", "-m", "chore: root")
+        return subprocess.run(["make", "check"], cwd=clean, env=dict(os.environ, **GIT_ENV), capture_output=True,
+                              text=True)
+
     # passes-at-base: locks existing check.py tolerance for missing docs/features
     def test_quick_checks_and_make_check_pass_without_docs_features(self):
         ctx = self.ctx()
@@ -2488,28 +2513,7 @@ class MissingRegistryCheckTest(CtxCase):
         self.assertEqual(check.check_visual_baselines(ctx), [])
         with tempfile.TemporaryDirectory() as tmp:
             clean = os.path.realpath(tmp)
-            for name in ("ruff.toml", "Makefile", "Autonomics.slnx"):
-                shutil.copy2(os.path.join(ROOT, name), os.path.join(clean, name))
-            os.makedirs(os.path.join(clean, "deploy"), exist_ok=True)
-            shutil.copy2(os.path.join(ROOT, "deploy", "site.env"), os.path.join(clean, "deploy", "site.env"))
-            shutil.copytree(TOOLS, os.path.join(clean, "tools"),
-                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-            with open(os.path.join(clean, "Autonomics.slnx"), encoding="utf-8") as f:
-                for rel in re.findall(r'Path="([^"]+\.csproj)"', f.read()):
-                    full = os.path.join(clean, rel)
-                    if not os.path.exists(full):
-                        os.makedirs(os.path.dirname(full), exist_ok=True)
-                        with open(full, "w", encoding="utf-8") as proj:
-                            proj.write("<Project />\n")
-            os.symlink(os.path.join(ROOT, ".venv"), os.path.join(clean, ".venv"))
-            sh(clean, "init", "-q")
-            sh(clean, "config", "user.name", "Test")
-            sh(clean, "config", "user.email", "dev@example.com")
-            sh(clean, "config", "commit.gpgsign", "false")
-            sh(clean, "add", "-A")
-            sh(clean, "commit", "-q", "-m", "chore: root")
-            env = dict(os.environ, **GIT_ENV)
-            proc = subprocess.run(["make", "check"], cwd=clean, env=env, capture_output=True, text=True)
+            proc = self.make_check_in_copy(clean)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertRegex(proc.stdout, r"(?m)^registry\s+INFO\b")
             buf = io.StringIO()
@@ -2521,6 +2525,22 @@ class MissingRegistryCheckTest(CtxCase):
                 result = check.run_task(report, clean, base)
             self.assertIsNotNone(result, buf.getvalue())
             self.assertEqual(report.failures(), 0, buf.getvalue())
+
+    def test_adopted_since_copy_passes_make_check(self):
+        with tempfile.TemporaryDirectory() as holder:
+            source = os.path.join(holder, "tools")
+            shutil.copytree(TOOLS, source, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            with open(os.path.join(source, "check.toml"), "a", encoding="utf-8") as f:
+                f.write('adopted_since = "%s"\n' % ("1" * 40))
+            with open(os.path.join(source, "check.toml"), encoding="utf-8") as f:
+                self.write("tools/check.toml", f.read())
+            # kept in a copy, the key names no commit there and stops every check
+            with self.assertRaisesRegex(check.UsageError, "adopted_since"):
+                check.resolve_base(self.repo, env={})
+            clean = os.path.join(os.path.realpath(holder), "copy")
+            os.makedirs(clean)
+            proc = self.make_check_in_copy(clean, source)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":
