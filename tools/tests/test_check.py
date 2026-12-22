@@ -2168,6 +2168,56 @@ class BaseEnvTest(RepoCase):
         self.assertEqual((proc.returncode, proc.stdout), (0, "[]\n"), proc.stderr)
 
 
+class AdoptedSinceTest(RepoCase):
+    """adopted_since in tools/check.toml is the BASE of a repository older than the workflow, after --base, env BASE and
+    the markers, before the root commit."""
+
+    SOURCE = "adopted_since in tools/check.toml"
+
+    def setUp(self):
+        """Three commits after the root: the floor the key names and two later ones."""
+        super().setUp()
+        self.floor, self.marked, self.given = (self.empty_commit("docs: %s" % n) for n in ("floor", "a", "b"))
+
+    def empty_commit(self, message):
+        """The sha of a new empty commit."""
+        sh(self.repo, "commit", "-q", "--allow-empty", "-m", message)
+        return self.head()
+
+    def set_key(self, value):
+        """tools/check.toml with adopted_since set to value."""
+        self.write("tools/check.toml", 'adopted_since = "%s"\n' % value)
+
+    def resolved(self, arg=None, env=None, stored_name="base"):
+        """resolve_base with only the given environment."""
+        return check.resolve_base(self.repo, arg, env or {}, stored_name)
+
+    def test_adopted_since_is_the_base_without_a_marker_or_base(self):
+        self.set_key(self.floor)
+        for stored_name in ("base", "batch-base"):
+            self.assertEqual(self.resolved(stored_name=stored_name), (self.floor, self.SOURCE))
+
+    def test_adopted_since_yields_to_the_option_the_environment_and_the_marker(self):
+        self.set_key(self.floor)
+        self.assertEqual(self.resolved(), (self.floor, self.SOURCE))
+        check.write_arg(self.repo, "base", self.marked)
+        self.assertEqual(self.resolved(), (self.marked, "arg/base marker"))
+        self.assertEqual(self.resolved(env={"BASE": self.given}), (self.given, "env BASE"))
+        self.assertEqual(self.resolved(self.given, {"BASE": self.marked}), (self.given, "--base"))
+        self.assertEqual(self.resolved(stored_name="batch-base"), (self.floor, self.SOURCE))
+
+    def test_adopted_since_naming_no_commit_is_refused_by_its_key(self):
+        self.set_key("0123456789" * 4)
+        with self.assertRaisesRegex(check.UsageError, "%s.* is not a commit" % self.SOURCE):
+            self.resolved()
+
+    def test_adopted_since_absent_leaves_the_root_commit(self):
+        self.set_key(self.floor)
+        self.assertEqual(self.resolved(), (self.floor, self.SOURCE))
+        self.write("tools/check.toml", 'profile = "full"\n')
+        self.assertEqual(self.resolved(), (self.base, "root commit"))
+
+
 class PassesAtBaseMarkerTest(unittest.TestCase):
     def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):
         self.assertTrue(check.passes_at_base_waived(["# passes-at-base: pure refactor", "def test_x(self):"], 2))
