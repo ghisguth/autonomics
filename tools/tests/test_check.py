@@ -2153,6 +2153,20 @@ class BaseEnvTest(RepoCase):
         proc = subprocess.run([PYTHON, "-c", code], cwd=self.repo, env=env, capture_output=True, text=True)
         self.assertEqual((proc.returncode, proc.stdout), (0, "root commit\n"), proc.stderr)
 
+    def test_base_env_from_a_make_command_line_is_not_passed_on_in_makeflags(self):
+        with mock.patch.dict(os.environ, {"MAKEFLAGS": " -- BASE=" + self.MISSING}):
+            envs = self.child_envs(lambda: check.check_python_suite(self.repo, "py", self.base))
+        self.assertEqual(["MAKEFLAGS" in env for env in envs], [False])
+
+    def test_base_env_in_makeflags_is_dropped_when_the_test_helpers_are_imported(self):
+        self.write("Makefile", "probe:\n\t@echo '[$(BASE)]'\n")
+        code = "import subprocess\nimport helpers  # noqa: F401\nsubprocess.run(['make', '-s', 'probe'])\n"
+        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "tools", "tests"), PYTHONDONTWRITEBYTECODE="1",
+                   MAKEFLAGS=" -- BASE=" + self.MISSING)
+        del env["BASE"]
+        proc = subprocess.run([PYTHON, "-c", code], cwd=self.repo, env=env, capture_output=True, text=True)
+        self.assertEqual((proc.returncode, proc.stdout), (0, "[]\n"), proc.stderr)
+
 
 class PassesAtBaseMarkerTest(unittest.TestCase):
     def test_python_and_csharp_markers_waive_and_a_bare_one_does_not(self):
