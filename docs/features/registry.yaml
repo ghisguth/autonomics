@@ -9228,10 +9228,12 @@ tasks:
     runbook''s xhigh-start reason (527ae609)'
   tier: T1
   kind: process
-  status: ready
+  status: in-progress
   depends_on: []
   notes: 'omp 19.8.8 binary ships task.capEffortAtParent (default true; PR can1357/oh-my-pi#23614); the cap and the workaround:
     .omp/config.yml task: comment, docs/features/README.md runbook (527ae609); B020 run served arg-brief/arg-review at
     high under --thinking high'
   fixes: none
   batch: B022
+  startedAt: 2026-12-21T16:07-08:00
+  brief: docs/features/briefs/M4.91.md
