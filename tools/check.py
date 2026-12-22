@@ -2695,13 +2695,20 @@ def suite_findings(name, returncode, output):
 PY_SUITE_BLIND = ("src/", "docs/")  # tools/tests reads tools/, deploy/, the harness folders, root files; never these
 
 
+def test_env(**extra):
+    """The environment of a child Python test run: this one without BASE (make BASE=... exports it, and the tests'
+    temporary repositories have no such commit), plus extra."""
+    env = {k: v for k, v in os.environ.items() if k != "BASE"}
+    return dict(env, PYTHONDONTWRITEBYTECODE="1", **extra)
+
+
 def check_python_suite(repo, python, base=None, always=True):
     """The Python tool tests (tools/tests); at the task level (always False) skipped when every path changed since
     base is under src/ or docs/, which the suite never reads (DECISIONS.md #66); the batch gate always runs it."""
     if not always and not [p for p in changed_paths(repo, base) if not p.startswith(PY_SUITE_BLIND)]:
         return [info("tests-py", "skipped: nothing outside src/ and docs/ changed since BASE")]
     proc = run_cmd([python, "-m", "unittest", "discover", "-s", "tools/tests"], repo,
-                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NO_COLOR="1"))
+                   env=test_env(NO_COLOR="1"))
     return suite_findings("tests-py", proc.returncode, proc.stdout + proc.stderr)
 
 
@@ -2783,7 +2790,7 @@ def passes_at_base_waived(lines, line):
 def run_tests_at(python, root, ids):
     """Ids of the tests that pass when run in the tree at root (the venv Python, PYTHONPATH on that tree's
     tools/tests, so PyYAML imports and each test file imports that tree's tools)."""
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.path.join(root, "tools", "tests"))
+    env = test_env(PYTHONPATH=os.path.join(root, "tools", "tests"))
     proc = run_cmd([python, "-c", TEST_RUNNER] + ids, root, env=env, timeout=600)
     for line in reversed(proc.stdout.splitlines()):
         if line.startswith("RESULT "):

@@ -11,6 +11,10 @@ TOOLS = os.path.join(ROOT, "tools")
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+# make BASE=sha (or an exported BASE) names a commit of this repository; check.resolve_base would look for it in the
+# tests' temporary ones.
+os.environ.pop("BASE", None)
+
 import data_archive  # noqa: E402, F401 re-exported to the tests
 import falsifier_guard  # noqa: E402, F401 re-exported to the tests
 import fit  # noqa: E402, F401 re-exported to the tests
