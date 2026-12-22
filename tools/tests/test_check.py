@@ -2474,6 +2474,14 @@ class HarnessLaneContractTest(unittest.TestCase):
         self.assertFalse("strictly one task at a time" in read_repo(".claude/skills/arg-orchestrate/SKILL.md"))
 
 
+def drop_adopted_since(toml):
+    """Remove the adopted_since line from a check.toml: its sha is no commit of a copy's fresh repository."""
+    with open(toml, encoding="utf-8") as f:
+        kept = [line for line in f if not re.match(r"\s*adopted_since\s*=", line)]
+    with open(toml, "w", encoding="utf-8") as f:
+        f.writelines(kept)
+
+
 class MissingRegistryCheckTest(CtxCase):
     """M5.31: quick checks and make check pass when docs/features/ and registry.yaml are absent."""
 
@@ -2485,6 +2493,7 @@ class MissingRegistryCheckTest(CtxCase):
         shutil.copy2(os.path.join(ROOT, "deploy", "site.env"), os.path.join(clean, "deploy", "site.env"))
         shutil.copytree(tools, os.path.join(clean, "tools"),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        drop_adopted_since(os.path.join(clean, "tools", "check.toml"))
         with open(os.path.join(clean, "Autonomics.slnx"), encoding="utf-8") as f:
             for rel in re.findall(r'Path="([^"]+\.csproj)"', f.read()):
                 full = os.path.join(clean, rel)
@@ -2530,6 +2539,7 @@ class MissingRegistryCheckTest(CtxCase):
         with tempfile.TemporaryDirectory() as holder:
             source = os.path.join(holder, "tools")
             shutil.copytree(TOOLS, source, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            drop_adopted_since(os.path.join(source, "check.toml"))  # this repository may set its own
             with open(os.path.join(source, "check.toml"), "a", encoding="utf-8") as f:
                 f.write('adopted_since = "%s"\n' % ("1" * 40))
             with open(os.path.join(source, "check.toml"), encoding="utf-8") as f:
