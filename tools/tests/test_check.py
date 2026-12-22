@@ -2553,5 +2553,21 @@ class MissingRegistryCheckTest(CtxCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
+# these files are copied whole into adopting repositories, where every line is an added line, so the strict pass
+# (judged on added lines here) must be clean on all of them
+COPIED_WHOLE = ["tools/%s.py" % name for name in ("check", "arg", "review_facts", "pipe_guard", "falsifier_guard")] + [
+    "tools/tests/%s.py" % name for name in ("helpers", "test_arg", "test_check", "test_review_rules",
+                                            "test_review_facts", "test_pipe_guard", "test_falsifier_guard")]
+
+
+class CopiedWorkflowTest(unittest.TestCase):
+    def test_workflow_files_pass_strict_ruff_whole(self):
+        if not os.path.isfile(RUFF):
+            self.skipTest(".venv/bin/ruff is missing")
+        proc = subprocess.run([RUFF, "check", "--config", "tools/ruff-strict.toml", "--output-format", "concise",
+                               "--no-cache"] + COPIED_WHOLE, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
