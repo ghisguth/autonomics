@@ -11,10 +11,6 @@ TOOLS = os.path.join(ROOT, "tools")
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-# make BASE=sha (or an exported BASE) names a commit of this repository; check.resolve_base would look for it in the
-# tests' temporary ones.
-os.environ.pop("BASE", None)
-
 import data_archive  # noqa: E402, F401 re-exported to the tests
 import falsifier_guard  # noqa: E402, F401 re-exported to the tests
 import fit  # noqa: E402, F401 re-exported to the tests
@@ -24,6 +20,11 @@ import samples  # noqa: E402, F401 re-exported to the tests
 import arg  # noqa: E402, F401 re-exported to the tests; tools/ is put on sys.path just above
 import check  # noqa: E402, F401 re-exported to the tests
 import review_facts  # noqa: E402, F401 re-exported to the tests
+
+# make BASE=sha (or an exported BASE) names a commit of this repository; check.resolve_base, or a nested make, would
+# look for it in the tests' temporary ones.
+for carrier in check.BASE_CARRIERS:
+    os.environ.pop(carrier, None)
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "Test",
            "GIT_COMMITTER_EMAIL": "dev@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}

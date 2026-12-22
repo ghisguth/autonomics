@@ -2695,10 +2695,13 @@ def suite_findings(name, returncode, output):
 PY_SUITE_BLIND = ("src/", "docs/")  # tools/tests reads tools/, deploy/, the harness folders, root files; never these
 
 
+BASE_CARRIERS = ("BASE", "MAKEFLAGS")  # make BASE=... exports both; MAKEFLAGS hands it to any nested make
+
+
 def test_env(**extra):
-    """The environment of a child Python test run: this one without BASE (make BASE=... exports it, and the tests'
-    temporary repositories have no such commit), plus extra."""
-    env = {k: v for k, v in os.environ.items() if k != "BASE"}
+    """The environment of a child Python test run: this one without the BASE carriers (the tests' temporary
+    repositories have no such commit), plus extra."""
+    env = {k: v for k, v in os.environ.items() if k not in BASE_CARRIERS}
     return dict(env, PYTHONDONTWRITEBYTECODE="1", **extra)
 
 
