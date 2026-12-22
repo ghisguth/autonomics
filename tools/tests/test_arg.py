@@ -211,6 +211,15 @@ class ReadCommandsTest(ArgCase):
         self.assertIn("[ ] POOL M4", text)
         self.assertIn("NOT scheduled: a batch review proposes a row, the user approves", text)
 
+    def test_pool_with_no_rows_is_not_drawn_as_settled(self):
+        reg = self.reg()
+        reg["tasks"] = [t for t in reg["tasks"] if t.get("milestone") != "M4"]
+        self.write(check.REGISTRY, yaml.safe_dump(reg, sort_keys=False))
+        out = " ".join(self.ok("--no-color", "status").split())
+        self.assertIn("[ ] POOL M4", out)
+        self.assertIn("empty: no rows yet; a batch review proposes a row, the user approves", out)
+        self.assertNotIn("[x] POOL", out)
+
     def test_long_exit_conditions_are_wrapped(self):
         reg = self.reg()
         reg["milestones"][0]["exit"] = "every word of a long exit condition " * 8
